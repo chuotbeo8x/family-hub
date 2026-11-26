@@ -3,6 +3,7 @@ import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/member_picker.dart';
 import '../data/genealogy_state.dart';
 import '../widgets/ego_network_graph_widget.dart';
 import '../widgets/patrilineal_tree_widget.dart';
@@ -244,44 +245,48 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                     },
                   ),
                 ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.edit_outlined, size: 18),
-                        label: const Text('Sửa hồ sơ'),
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          _showMemberEditorDialog(state, existing: member);
-                        },
-                      ),
-                    ),
-                    if (member.generation > 1 && member.side != 'SELF') ...[
-                      const SizedBox(width: 10),
+                if (FamilyHubScope.maybeOf(context)?.canEditGenealogy ??
+                    true) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
                       Expanded(
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppTheme.loveRose,
-                          ),
-                          icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                          label: const Text('Xóa'),
-                          onPressed: () async {
-                            final ok = await confirmDeleteDialog(
-                              ctx,
-                              title: 'Xóa hồ sơ thành viên?',
-                              message:
-                                  'Xóa "${member.name}" khỏi Cây Gia Phả? Hành động này không thể hoàn tác.',
-                            );
-                            if (!ok) return;
-                            state.removeMember(member.id);
-                            if (ctx.mounted) Navigator.pop(ctx);
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          label: const Text('Sửa hồ sơ'),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _showMemberEditorDialog(state, existing: member);
                           },
                         ),
                       ),
+                      if (member.generation > 1 && member.side != 'SELF') ...[
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppTheme.loveRose,
+                            ),
+                            icon: const Icon(Icons.delete_outline_rounded,
+                                size: 18),
+                            label: const Text('Xóa'),
+                            onPressed: () async {
+                              final ok = await confirmDeleteDialog(
+                                ctx,
+                                title: 'Xóa hồ sơ thành viên?',
+                                message:
+                                    'Xóa "${member.name}" khỏi Cây Gia Phả? Hành động này không thể hoàn tác.',
+                              );
+                              if (!ok) return;
+                              state.removeMember(member.id);
+                              if (ctx.mounted) Navigator.pop(ctx);
+                            },
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
-                ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -295,7 +300,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
     ClanMember? existing,
   }) {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    final relationCtrl = TextEditingController(text: existing?.relation ?? '');
+    String relation = existing?.relation ?? RelationPresets.clan.first;
     final branchCtrl =
         TextEditingController(text: existing?.branch ?? 'Chi 2 (Thứ)');
     final birthYearCtrl = TextEditingController(
@@ -369,9 +374,8 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
           final newMember = ClanMember(
             id: 'm_${DateTime.now().millisecondsSinceEpoch}',
             name: nameCtrl.text.trim(),
-            relation: relationCtrl.text.trim().isNotEmpty
-                ? relationCtrl.text.trim()
-                : 'Thành viên',
+            relation:
+                relation.trim().isNotEmpty ? relation.trim() : 'Thành viên',
             branch: branchCtrl.text.trim().isNotEmpty
                 ? branchCtrl.text.trim()
                 : 'Chi 2 (Thứ)',
@@ -394,9 +398,8 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
         } else {
           final updated = existing.copyWith(
             name: nameCtrl.text.trim(),
-            relation: relationCtrl.text.trim().isNotEmpty
-                ? relationCtrl.text.trim()
-                : existing.relation,
+            relation:
+                relation.trim().isNotEmpty ? relation.trim() : existing.relation,
             branch: branchCtrl.text.trim().isNotEmpty
                 ? branchCtrl.text.trim()
                 : existing.branch,
@@ -475,11 +478,11 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
               ),
             ],
             const SizedBox(height: 14),
-            TextField(
-              controller: relationCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Vai vế (vd: Con trai, Cháu gái)',
-              ),
+            HubRelationPicker(
+              space: AppSpace.clan,
+              initialValue: relation,
+              labelText: 'Vai vế trong họ *',
+              onChanged: (v) => relation = v,
             ),
             const SizedBox(height: 14),
             Row(
@@ -681,24 +684,27 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Material(
-                    color: AppTheme.inkPrimary,
-                    borderRadius: BorderRadius.circular(14),
-                    child: InkWell(
-                      onTap: () => _showMemberEditorDialog(state),
+                  if (FamilyHubScope.maybeOf(context)?.canEditGenealogy ??
+                      true) ...[
+                    const SizedBox(width: 10),
+                    Material(
+                      color: AppTheme.inkPrimary,
                       borderRadius: BorderRadius.circular(14),
-                      child: const SizedBox(
-                        width: 46,
-                        height: 46,
-                        child: Icon(
-                          Icons.person_add_alt_1_rounded,
-                          color: Colors.white,
-                          size: 20,
+                      child: InkWell(
+                        onTap: () => _showMemberEditorDialog(state),
+                        borderRadius: BorderRadius.circular(14),
+                        child: const SizedBox(
+                          width: 46,
+                          height: 46,
+                          child: Icon(
+                            Icons.person_add_alt_1_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),

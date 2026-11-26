@@ -114,14 +114,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 92),
         children: [
-          // 1. Space Filter Bar (Tất cả | Cá nhân | Gia đình | Dòng họ)
+          // 1. Space Filter Bar ([All icon] | Cá nhân | Gia đình | Dòng họ)
           SizedBox(
             height: 36,
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
-                _spaceChip(null, 'Tất cả', Icons.apps_rounded,
-                    AppTheme.primaryDeepPine),
+                _spaceChip(null, 'Tất cả không gian', Icons.apps_rounded,
+                    AppTheme.primaryDeepPine,
+                    iconOnly: true),
                 const SizedBox(width: 8),
                 ...AppSpace.values.map((sp) => Padding(
                       padding: const EdgeInsets.only(right: 8),
@@ -638,14 +639,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
     AppSpace? space,
     String label,
     IconData icon,
-    Color color,
-  ) {
+    Color color, {
+    bool iconOnly = false,
+  }) {
     final selected = _spaceFilter == space;
-    return GestureDetector(
+    final chip = GestureDetector(
       onTap: () => setState(() => _spaceFilter = space),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: EdgeInsets.symmetric(horizontal: iconOnly ? 11 : 12),
+        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? color : AppTheme.cardColor(context),
           borderRadius: BorderRadius.circular(100),
@@ -658,20 +661,25 @@ class _CalendarScreenState extends State<CalendarScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 15, color: selected ? Colors.white : color),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: selected ? Colors.white : AppTheme.ink(context),
+            Icon(icon,
+                size: iconOnly ? 17 : 15,
+                color: selected ? Colors.white : color),
+            if (!iconOnly) ...[
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.white : AppTheme.ink(context),
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
     );
+    return iconOnly ? Tooltip(message: label, child: chip) : chip;
   }
 
   Widget _typeChip(CalendarSourceType? type, String label) {

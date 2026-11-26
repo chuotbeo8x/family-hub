@@ -324,32 +324,178 @@ class UserProfileSettings {
       );
 }
 
+/// Cấp quyền quản trị thành viên theo từng Không gian.
+/// - Gia đình (3 cấp hiển thị): Quản trị (admin), Thành viên (member), Cần chăm sóc / Chỉ xem (viewer).
+/// - Dòng họ (4 cấp hiển thị): Trưởng họ / Quản trị (admin), Ban quản trị (manager), Thành viên họ (member), Chỉ xem (viewer).
+enum SpaceAccessLevel {
+  admin,
+  manager,
+  member,
+  viewer,
+}
+
+extension SpaceAccessLevelX on SpaceAccessLevel {
+  String labelFor(AppSpace space) {
+    switch (this) {
+      case SpaceAccessLevel.admin:
+        return space == AppSpace.clan ? 'Trưởng họ (Quản trị)' : 'Quản trị';
+      case SpaceAccessLevel.manager:
+        return space == AppSpace.clan ? 'Ban quản trị' : 'Đồng quản trị';
+      case SpaceAccessLevel.member:
+        return space == AppSpace.clan ? 'Thành viên họ' : 'Thành viên';
+      case SpaceAccessLevel.viewer:
+        return space == AppSpace.clan ? 'Chỉ xem' : 'Cần chăm sóc / Chỉ xem';
+    }
+  }
+
+  String shortLabelFor(AppSpace space) {
+    switch (this) {
+      case SpaceAccessLevel.admin:
+        return space == AppSpace.clan ? 'Trưởng họ' : 'Quản trị';
+      case SpaceAccessLevel.manager:
+        return space == AppSpace.clan ? 'Ban quản trị' : 'Đồng quản trị';
+      case SpaceAccessLevel.member:
+        return 'Thành viên';
+      case SpaceAccessLevel.viewer:
+        return space == AppSpace.clan ? 'Chỉ xem' : 'Chăm sóc';
+    }
+  }
+
+  Color get color {
+    switch (this) {
+      case SpaceAccessLevel.admin:
+        return const Color(0xFFD97706);
+      case SpaceAccessLevel.manager:
+        return const Color(0xFF4F46E5);
+      case SpaceAccessLevel.member:
+        return const Color(0xFF059669);
+      case SpaceAccessLevel.viewer:
+        return const Color(0xFF64748B);
+    }
+  }
+
+  IconData get icon {
+    switch (this) {
+      case SpaceAccessLevel.admin:
+        return Icons.workspace_premium_rounded;
+      case SpaceAccessLevel.manager:
+        return Icons.admin_panel_settings_rounded;
+      case SpaceAccessLevel.member:
+        return Icons.person_rounded;
+      case SpaceAccessLevel.viewer:
+        return Icons.visibility_rounded;
+    }
+  }
+
+  static List<SpaceAccessLevel> optionsFor(AppSpace space) {
+    if (space == AppSpace.clan) {
+      return const [
+        SpaceAccessLevel.admin,
+        SpaceAccessLevel.manager,
+        SpaceAccessLevel.member,
+        SpaceAccessLevel.viewer,
+      ];
+    }
+    return const [
+      SpaceAccessLevel.admin,
+      SpaceAccessLevel.member,
+      SpaceAccessLevel.viewer,
+    ];
+  }
+}
+
+/// Bộ mối quan hệ chuẩn hóa (chọn 1 chạm + mục "Khác" khi cần gọi riêng).
+class RelationPresets {
+  static const List<String> family = [
+    'Chồng',
+    'Vợ',
+    'Con trai',
+    'Con gái',
+    'Con dâu',
+    'Con rể',
+    'Bố',
+    'Mẹ',
+    'Ông nội',
+    'Bà nội',
+    'Ông ngoại',
+    'Bà ngoại',
+    'Anh trai',
+    'Chị gái',
+    'Em trai',
+    'Em gái',
+    'Cháu',
+    'Khác',
+  ];
+
+  static const List<String> clan = [
+    'Cụ Khởi Tổ',
+    'Cụ Ông',
+    'Cụ Bà',
+    'Ông Nội',
+    'Bà Nội',
+    'Ông Ngoại',
+    'Bà Ngoại',
+    'Bác Cả',
+    'Bác',
+    'Chú',
+    'Cô',
+    'Bố',
+    'Mẹ',
+    'Anh họ',
+    'Chị họ',
+    'Em họ',
+    'Con trưởng',
+    'Con thứ',
+    'Con trai',
+    'Con gái',
+    'Con dâu',
+    'Con rể',
+    'Cháu nội',
+    'Cháu ngoại',
+    'Khác',
+  ];
+
+  static List<String> forSpace(AppSpace space) =>
+      space == AppSpace.clan ? clan : family;
+}
+
 class SpaceMember {
   final String id;
   final String name;
   final String relation;
+  final String note;
   final String role;
+  final SpaceAccessLevel accessLevel;
   final String phone;
 
   const SpaceMember({
     required this.id,
     required this.name,
     required this.relation,
+    this.note = '',
     required this.role,
+    this.accessLevel = SpaceAccessLevel.member,
     this.phone = '',
   });
+
+  String get relationSummary =>
+      note.trim().isEmpty ? relation : '$relation • $note';
 
   SpaceMember copyWith({
     String? name,
     String? relation,
+    String? note,
     String? role,
+    SpaceAccessLevel? accessLevel,
     String? phone,
   }) {
     return SpaceMember(
       id: id,
       name: name ?? this.name,
       relation: relation ?? this.relation,
+      note: note ?? this.note,
       role: role ?? this.role,
+      accessLevel: accessLevel ?? this.accessLevel,
       phone: phone ?? this.phone,
     );
   }
@@ -358,17 +504,45 @@ class SpaceMember {
         'id': id,
         'name': name,
         'relation': relation,
+        'note': note,
         'role': role,
+        'accessLevel': accessLevel.name,
         'phone': phone,
       };
 
-  factory SpaceMember.fromJson(Map<String, dynamic> json) => SpaceMember(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        relation: json['relation'] as String? ?? '',
-        role: json['role'] as String? ?? 'Thành viên',
-        phone: json['phone'] as String? ?? '',
-      );
+  static SpaceAccessLevel _inferLevel(String? rawLevel, String roleText) {
+    if (rawLevel != null) {
+      for (final v in SpaceAccessLevel.values) {
+        if (v.name == rawLevel) return v;
+      }
+    }
+    final lower = roleText.toLowerCase();
+    if (lower.contains('quản trị') || lower.contains('trưởng họ')) {
+      return SpaceAccessLevel.admin;
+    }
+    if (lower.contains('thủ quỹ') ||
+        lower.contains('thư ký') ||
+        lower.contains('quỹ chung')) {
+      return SpaceAccessLevel.manager;
+    }
+    if (lower.contains('tiêm chủng') || lower.contains('chỉ xem')) {
+      return SpaceAccessLevel.viewer;
+    }
+    return SpaceAccessLevel.member;
+  }
+
+  factory SpaceMember.fromJson(Map<String, dynamic> json) {
+    final roleText = json['role'] as String? ?? 'Thành viên';
+    return SpaceMember(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      relation: json['relation'] as String? ?? '',
+      note: json['note'] as String? ?? '',
+      role: roleText,
+      accessLevel: _inferLevel(json['accessLevel'] as String?, roleText),
+      phone: json['phone'] as String? ?? '',
+    );
+  }
 }
 
 /// Tier 3: Per-Space Settings (independent configuration for Personal, Family, Clan).
@@ -565,29 +739,37 @@ class SpaceSettings {
             SpaceMember(
               id: 'fm1',
               name: 'Nguyễn Hùng',
-              relation: 'Chồng • Chủ hộ',
+              relation: 'Chồng',
+              note: 'Chủ hộ',
               role: 'Quản trị',
+              accessLevel: SpaceAccessLevel.admin,
               phone: '0987.654.321',
             ),
             SpaceMember(
               id: 'fm2',
               name: 'Trần Thị Mai',
-              relation: 'Vợ • Quản trị Quỹ',
-              role: 'Quỹ chung',
+              relation: 'Vợ',
+              note: 'Quản trị Quỹ chung',
+              role: 'Quản trị',
+              accessLevel: SpaceAccessLevel.admin,
               phone: '0988.222.333',
             ),
             SpaceMember(
               id: 'fm3',
               name: 'Nguyễn Minh An',
-              relation: 'Con trai • Lớp 7',
-              role: 'Học tập',
+              relation: 'Con trai',
+              note: 'Lớp 7',
+              role: 'Thành viên',
+              accessLevel: SpaceAccessLevel.member,
               phone: '',
             ),
             SpaceMember(
               id: 'fm4',
               name: 'Bé Bắp',
-              relation: '18 tháng tuổi',
-              role: 'Tiêm chủng',
+              relation: 'Con trai',
+              note: '18 tháng tuổi',
+              role: 'Cần chăm sóc',
+              accessLevel: SpaceAccessLevel.viewer,
               phone: '',
             ),
           ],
@@ -624,27 +806,54 @@ class SpaceSettings {
             SpaceMember(
               id: 'cm1',
               name: 'Nguyễn Khắc Cường',
-              relation: 'Bác Cả • Chi 1',
+              relation: 'Bác Cả',
+              note: 'Chi 1',
               role: 'Trưởng họ',
+              accessLevel: SpaceAccessLevel.admin,
               phone: '0912.345.678',
             ),
             SpaceMember(
               id: 'cm2',
               name: 'Nguyễn Minh Tuấn',
-              relation: 'Bố • Chi 2',
+              relation: 'Bố',
+              note: 'Chi 2',
               role: 'Thủ quỹ họ',
+              accessLevel: SpaceAccessLevel.manager,
               phone: '0989.111.222',
             ),
             SpaceMember(
               id: 'cm3',
               name: 'Nguyễn Hùng',
-              relation: 'Con trưởng • Chi 2',
+              relation: 'Con trưởng',
+              note: 'Chi 2',
               role: 'Thư ký gia phả',
+              accessLevel: SpaceAccessLevel.admin,
               phone: '0987.654.321',
             ),
           ],
         ),
       };
+}
+
+/// Unified member representation for HubMemberPicker across Personal, Family, and Clan spaces.
+class MemberCandidate {
+  final String id;
+  final String name;
+  final String relation;
+  final String phone;
+  final String groupLabel;
+  final SpaceAccessLevel? accessLevel;
+  final bool isDeceased;
+
+  const MemberCandidate({
+    required this.id,
+    required this.name,
+    required this.relation,
+    this.phone = '',
+    required this.groupLabel,
+    this.accessLevel,
+    this.isDeceased = false,
+  });
 }
 
 enum CalendarSourceType {

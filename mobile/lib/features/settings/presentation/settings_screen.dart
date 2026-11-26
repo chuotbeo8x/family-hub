@@ -5,6 +5,7 @@ import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/member_picker.dart';
 
 /// Unified 3-Tier Settings Center:
 /// Tab 0: Cài đặt Ứng dụng (Device / App)
@@ -813,6 +814,89 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 20),
+
+        const SectionHeader(title: 'Trải nghiệm dưới góc nhìn thành viên'),
+        const SizedBox(height: 6),
+        Text(
+          'Chuyển nhanh vai trò để kiểm tra quyền truy cập của từng cấp thành viên và bộ lọc "Việc của tôi".',
+          style: TextStyle(fontSize: 12.5, color: AppTheme.muted(context)),
+        ),
+        const SizedBox(height: 10),
+        SoftSurfaceCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  SoftIconBadge(
+                    icon: state.isPreviewingOtherMember
+                        ? Icons.visibility_rounded
+                        : Icons.workspace_premium_rounded,
+                    color: state.isPreviewingOtherMember
+                        ? AppTheme.primaryAmber
+                        : AppTheme.primaryEmerald,
+                    size: 42,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          state.actingDisplayName,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          state.isPreviewingOtherMember
+                              ? 'Gia đình: ${state.currentAccessLevel(AppSpace.family).shortLabelFor(AppSpace.family)} • Dòng họ: ${state.currentAccessLevel(AppSpace.clan).shortLabelFor(AppSpace.clan)}'
+                              : 'Tài khoản chính (Quản trị đầy đủ)',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: AppTheme.muted(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (state.isPreviewingOtherMember)
+                    TextButton(
+                      onPressed: () => state.setActingMember(null),
+                      child: const Text('Mặc định'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: Text('${profile.fullName} (Chính)'),
+                    selected: !state.isPreviewingOtherMember,
+                    onSelected: (_) => state.setActingMember(null),
+                  ),
+                  for (final m in [
+                    ...state.spaceSettings(AppSpace.family).members,
+                    ...state.spaceSettings(AppSpace.clan).members,
+                  ].where((m) =>
+                      m.name.toLowerCase() != profile.fullName.toLowerCase()))
+                    ChoiceChip(
+                      label: Text(
+                          '${m.name} (${m.accessLevel.shortLabelFor(state.spaceSettings(AppSpace.clan).members.any((c) => c.id == m.id) ? AppSpace.clan : AppSpace.family)})'),
+                      selected: state.actingMemberId == m.id,
+                      onSelected: (_) => state.setActingMember(m.id),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -822,6 +906,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // =========================================================================
   Widget _buildSpaceSettingsTab(BuildContext context, FamilyHubState state) {
     final cfg = state.spaceSettings(_editingSpace);
+    final canManageSpace = state.canManageSpace(_editingSpace);
+    final canManageMembers = state.canManageMembers(_editingSpace);
+    final currentLevel = state.currentAccessLevel(_editingSpace);
     const palette = [
       0xFF059669, // Emerald
       0xFF0284C7, // Sky
@@ -888,6 +975,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: 16),
 
+        if (!canManageSpace) ...[
+          SoftSurfaceCard(
+            padding: const EdgeInsets.all(14),
+            color: AppTheme.isDark(context)
+                ? const Color(0xFF422006)
+                : const Color(0xFFFFFBEB),
+            border: Border.all(
+              color: AppTheme.primaryAmber.withValues(alpha: 0.5),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.shield_outlined,
+                    color: AppTheme.primaryAmberDark, size: 22),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Bạn đang ở cấp "${currentLevel.labelFor(_editingSpace)}". Chỉ Quản trị viên mới có thể thay đổi cấu hình không gian ${_editingSpace.shortLabel}.',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.primaryAmberDark,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+
         // 1. Space identity card
         const SectionHeader(title: 'Thông tin không gian'),
         const SizedBox(height: 10),
@@ -927,10 +1044,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ],
                     ),
                   ),
-                  IconButton.filledTonal(
-                    icon: const Icon(Icons.edit_rounded, size: 18),
-                    onPressed: () => _showEditSpaceInfoDialog(context, state, cfg),
-                  ),
+                  if (canManageSpace)
+                    IconButton.filledTonal(
+                      icon: const Icon(Icons.edit_rounded, size: 18),
+                      onPressed: () =>
+                          _showEditSpaceInfoDialog(context, state, cfg),
+                    ),
                 ],
               ),
               const SizedBox(height: 14),
@@ -949,24 +1068,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   return Padding(
                     padding: const EdgeInsets.only(right: 10),
                     child: GestureDetector(
-                      onTap: () => state.updateSpaceSettings(
-                        cfg.copyWith(accentColorValue: hex),
-                      ),
-                      child: Container(
-                        width: 30,
-                        height: 30,
-                        decoration: BoxDecoration(
-                          color: Color(hex),
-                          shape: BoxShape.circle,
-                          border: active
-                              ? Border.all(
-                                  color: AppTheme.ink(context), width: 2.5)
+                      onTap: canManageSpace
+                          ? () => state.updateSpaceSettings(
+                                cfg.copyWith(accentColorValue: hex),
+                              )
+                          : null,
+                      child: Opacity(
+                        opacity: canManageSpace ? 1.0 : 0.45,
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: Color(hex),
+                            shape: BoxShape.circle,
+                            border: active
+                                ? Border.all(
+                                    color: AppTheme.ink(context), width: 2.5)
+                                : null,
+                          ),
+                          child: active
+                              ? const Icon(Icons.check_rounded,
+                                  size: 16, color: Colors.white)
                               : null,
                         ),
-                        child: active
-                            ? const Icon(Icons.check_rounded,
-                                size: 16, color: Colors.white)
-                            : null,
                       ),
                     ),
                   );
@@ -1042,8 +1166,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ),
                                 value: enabled,
                                 activeTrackColor: cfg.accentColor,
-                                onChanged: (v) => state.toggleModule(
-                                    meta.id, v, _editingSpace),
+                                onChanged: canManageSpace
+                                    ? (v) => state.toggleModule(
+                                        meta.id, v, _editingSpace)
+                                    : null,
                               );
                             }),
                           ],
@@ -1056,14 +1182,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
         }(),
         const SizedBox(height: 18),
 
-        // 3. Space Members (for Family & Clan)
+        // 3. Space Members & Access Hierarchy (for Family & Clan)
         if (_editingSpace != AppSpace.personal) ...[
           SectionHeader(
             title: _editingSpace == AppSpace.family
                 ? 'Thành viên trong Gia đình (${cfg.members.length})'
-                : 'Ban quản trị Dòng họ (${cfg.members.length})',
-            actionLabel: '+ Thêm',
-            onAction: () => _showSpaceMemberDialog(context, state, _editingSpace),
+                : 'Phân cấp Quản trị Dòng họ (${cfg.members.length})',
+            actionLabel: canManageMembers ? '+ Thêm' : null,
+            onAction: canManageMembers
+                ? () => _showSpaceMemberDialog(context, state, _editingSpace)
+                : null,
           ),
           const SizedBox(height: 10),
           SoftSurfaceCard(
@@ -1080,38 +1208,98 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     children: [
                       for (var i = 0; i < cfg.members.length; i++) ...[
                         if (i > 0) const Divider(height: 1, indent: 64),
-                        ListTile(
-                          leading: PersonMonogramAvatar(
-                            name: cfg.members[i].name,
-                            size: 40,
-                            startColor: cfg.accentColor,
-                            endColor: AppTheme.royalIndigo,
-                          ),
-                          title: Text(
-                            cfg.members[i].name,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
+                        Builder(builder: (_) {
+                          final m = cfg.members[i];
+                          final lvl = m.accessLevel;
+                          return InkWell(
+                            onTap: canManageMembers
+                                ? () => _showSpaceMemberDialog(
+                                      context,
+                                      state,
+                                      _editingSpace,
+                                      existing: m,
+                                    )
+                                : null,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 11),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  PersonMonogramAvatar(
+                                    name: m.name,
+                                    size: 40,
+                                    startColor: lvl.color,
+                                    endColor: lvl.color.withValues(alpha: 0.78),
+                                    badgeIcon: lvl == SpaceAccessLevel.admin
+                                        ? Icons.workspace_premium_rounded
+                                        : null,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          m.name,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 15,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          '${m.relationSummary}${m.phone.isNotEmpty ? " • ${m.phone}" : ""}',
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            color: AppTheme.muted(context),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Wrap(
+                                          spacing: 6,
+                                          runSpacing: 4,
+                                          children: [
+                                            StatusPill(
+                                              label: lvl.shortLabelFor(
+                                                  _editingSpace),
+                                              icon: lvl.icon,
+                                              backgroundColor: lvl.color
+                                                  .withValues(alpha: 0.12),
+                                              textColor: lvl.color,
+                                              fontSize: 11,
+                                            ),
+                                            if (m.role.isNotEmpty &&
+                                                m.role.toLowerCase() !=
+                                                    lvl
+                                                        .shortLabelFor(
+                                                            _editingSpace)
+                                                        .toLowerCase())
+                                              StatusPill(
+                                                label: m.role,
+                                                backgroundColor:
+                                                    AppTheme.subtleBg(context),
+                                                textColor:
+                                                    AppTheme.muted(context),
+                                                fontSize: 11,
+                                              ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (canManageMembers)
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 10),
+                                      child: Icon(Icons.chevron_right_rounded,
+                                          size: 18, color: AppTheme.inkMuted),
+                                    ),
+                                ],
+                              ),
                             ),
-                          ),
-                          subtitle: Text(
-                            '${cfg.members[i].relation}${cfg.members[i].phone.isNotEmpty ? " • ${cfg.members[i].phone}" : ""}',
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          trailing: StatusPill(
-                            label: cfg.members[i].role,
-                            backgroundColor:
-                                cfg.accentColor.withValues(alpha: 0.12),
-                            textColor: cfg.accentColor,
-                            fontSize: 11,
-                          ),
-                          onTap: () => _showSpaceMemberDialog(
-                            context,
-                            state,
-                            _editingSpace,
-                            existing: cfg.members[i],
-                          ),
-                        ),
+                          );
+                        }),
                       ],
                     ],
                   ),
@@ -1540,9 +1728,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _showEditEmergencyDialog(BuildContext context, FamilyHubState state) {
     final p = state.userProfile;
-    final sosNameCtrl = TextEditingController(text: p.emergencyContactName);
+    List<String> sosIds = HubMemberPicker.resolveInitialIds(
+      state,
+      AppSpace.family,
+      legacyName: p.emergencyContactName,
+    );
+    String sosName = p.emergencyContactName;
     final sosPhoneCtrl = TextEditingController(text: p.emergencyContactPhone);
-    final delegateCtrl = TextEditingController(text: p.breakGlassDelegateName);
+
+    List<String> delegateIds = HubMemberPicker.resolveInitialIds(
+      state,
+      AppSpace.family,
+      legacyName: p.breakGlassDelegateName,
+    );
+    String delegateName = p.breakGlassDelegateName;
     int waitHours = p.breakGlassWaitHours;
 
     openFullScreenForm(
@@ -1552,9 +1751,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       accentColor: AppTheme.loveRose,
       onSave: (pageCtx, setFormState) {
         state.updateUserProfile(p.copyWith(
-          emergencyContactName: sosNameCtrl.text.trim(),
+          emergencyContactName: sosName.trim(),
           emergencyContactPhone: sosPhoneCtrl.text.trim(),
-          breakGlassDelegateName: delegateCtrl.text.trim(),
+          breakGlassDelegateName: delegateName.trim(),
           breakGlassWaitHours: waitHours,
         ));
         return true;
@@ -1563,9 +1762,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
         HubFormSection(
           title: 'Liên hệ khẩn cấp (SOS)',
           children: [
-            TextField(
-              controller: sosNameCtrl,
-              decoration: const InputDecoration(labelText: 'Người nhận tin SOS'),
+            HubMemberPicker(
+              state: state,
+              space: AppSpace.family,
+              label: 'Người nhận tin SOS',
+              helperText: 'Chọn thành viên sẽ tự động điền SĐT và mối quan hệ.',
+              selectedIds: sosIds,
+              fallbackSelectedText: sosName,
+              onSelected: (picked) {
+                setFormState(() {
+                  sosIds = picked.map((c) => c.id).toList();
+                  if (picked.isNotEmpty) {
+                    final c = picked.first;
+                    sosName = c.relation.isNotEmpty
+                        ? '${c.name} (${c.relation.split(' • ').first})'
+                        : c.name;
+                    if (c.phone.isNotEmpty) {
+                      sosPhoneCtrl.text = c.phone;
+                    }
+                  }
+                });
+              },
             ),
             const SizedBox(height: 14),
             TextField(
@@ -1579,11 +1796,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
         HubFormSection(
           title: 'Ủy quyền mở Két Giấy Tờ khi khẩn cấp',
           children: [
-            TextField(
-              controller: delegateCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Người thân được ủy quyền',
-              ),
+            HubMemberPicker(
+              state: state,
+              space: AppSpace.family,
+              label: 'Người thân được ủy quyền',
+              selectedIds: delegateIds,
+              fallbackSelectedText: delegateName,
+              onSelected: (picked) {
+                setFormState(() {
+                  delegateIds = picked.map((c) => c.id).toList();
+                  if (picked.isNotEmpty) {
+                    final c = picked.first;
+                    delegateName = c.relation.isNotEmpty
+                        ? '${c.name} (${c.relation.split(' • ').first})'
+                        : c.name;
+                  }
+                });
+              },
             ),
             const SizedBox(height: 14),
             DropdownButtonFormField<int>(
@@ -1810,10 +2039,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
     SpaceMember? existing,
   }) {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    final relCtrl = TextEditingController(text: existing?.relation ?? '');
-    final roleCtrl =
-        TextEditingController(text: existing?.role ?? 'Thành viên');
+    String relation =
+        existing?.relation ?? RelationPresets.forSpace(space).first;
+    final noteCtrl = TextEditingController(text: existing?.note ?? '');
+    final options = SpaceAccessLevelX.optionsFor(space);
+    SpaceAccessLevel accessLevel = existing != null &&
+            options.contains(existing.accessLevel)
+        ? existing.accessLevel
+        : SpaceAccessLevel.member;
+    final roleCtrl = TextEditingController(
+      text: existing?.role ?? accessLevel.shortLabelFor(space),
+    );
     final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
+    final canRemove = existing != null &&
+        state.canRemoveSpaceMember(space, existing.id);
 
     openFullScreenForm(
       context: context,
@@ -1821,7 +2060,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       saveLabel: 'Lưu',
       accentColor: state.spaceSettings(space).accentColor,
       deleteLabel: 'Xóa thành viên này',
-      onDelete: existing == null
+      onDelete: !canRemove
           ? null
           : () => state.removeSpaceMember(space, existing.id),
       onSave: (pageCtx, setFormState) {
@@ -1834,16 +2073,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
           );
           return false;
         }
+        if (existing != null &&
+            !state.canChangeMemberAccessLevel(
+                space, existing.id, accessLevel)) {
+          ScaffoldMessenger.of(pageCtx).showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text(
+                'Không thể hạ quyền Quản trị viên cuối cùng. Hãy phân quyền Quản trị cho thành viên khác trước.',
+              ),
+            ),
+          );
+          return false;
+        }
+        final resolvedRelation =
+            relation.trim().isEmpty ? 'Thành viên' : relation.trim();
+        final resolvedRole = roleCtrl.text.trim().isEmpty
+            ? accessLevel.shortLabelFor(space)
+            : roleCtrl.text.trim();
         if (existing == null) {
           state.addSpaceMember(
             space,
             SpaceMember(
               id: 'mem_${DateTime.now().millisecondsSinceEpoch}',
               name: nameCtrl.text.trim(),
-              relation: relCtrl.text.trim(),
-              role: roleCtrl.text.trim().isEmpty
-                  ? 'Thành viên'
-                  : roleCtrl.text.trim(),
+              relation: resolvedRelation,
+              note: noteCtrl.text.trim(),
+              role: resolvedRole,
+              accessLevel: accessLevel,
               phone: phoneCtrl.text.trim(),
             ),
           );
@@ -1852,8 +2109,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             space,
             existing.copyWith(
               name: nameCtrl.text.trim(),
-              relation: relCtrl.text.trim(),
-              role: roleCtrl.text.trim(),
+              relation: resolvedRelation,
+              note: noteCtrl.text.trim(),
+              role: resolvedRole,
+              accessLevel: accessLevel,
               phone: phoneCtrl.text.trim(),
             ),
           );
@@ -1869,17 +2128,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
               decoration: const InputDecoration(labelText: 'Họ và tên *'),
             ),
             const SizedBox(height: 14),
-            TextField(
-              controller: relCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Quan hệ / Mô tả (VD: Vợ, Con trai...)',
-              ),
+            HubRelationPicker(
+              space: space,
+              initialValue: relation,
+              onChanged: (v) => relation = v,
             ),
             const SizedBox(height: 14),
             TextField(
-              controller: roleCtrl,
+              controller: noteCtrl,
               decoration: const InputDecoration(
-                labelText: 'Vai trò (VD: Quản trị, Quỹ chung...)',
+                labelText: 'Tên thân mật / Ghi chú ngắn (tùy chọn)',
+                hintText: 'VD: Bé Bắp (18 tháng), Chi 2...',
               ),
             ),
             const SizedBox(height: 14),
@@ -1889,6 +2148,60 @@ class _SettingsScreenState extends State<SettingsScreen> {
               decoration:
                   const InputDecoration(labelText: 'Số điện thoại (tùy chọn)'),
             ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        HubFormSection(
+          title: 'Phân cấp quản trị & Vai trò',
+          children: [
+            DropdownButtonFormField<SpaceAccessLevel>(
+              initialValue: accessLevel,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Cấp quyền trong không gian',
+              ),
+              items: options
+                  .map((lvl) => DropdownMenuItem(
+                        value: lvl,
+                        child: Row(
+                          children: [
+                            Icon(lvl.icon, size: 18, color: lvl.color),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(lvl.labelFor(space))),
+                          ],
+                        ),
+                      ))
+                  .toList(),
+              onChanged: (v) {
+                if (v == null) return;
+                setFormState(() {
+                  final prevShort = accessLevel.shortLabelFor(space);
+                  accessLevel = v;
+                  if (roleCtrl.text.trim().isEmpty ||
+                      roleCtrl.text.trim() == prevShort) {
+                    roleCtrl.text = v.shortLabelFor(space);
+                  }
+                });
+              },
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: roleCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Chức danh hiển thị (VD: Thủ quỹ họ, Thư ký...)',
+              ),
+            ),
+            if (existing != null && !canRemove) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Đây là Quản trị viên duy nhất của không gian ${space.shortLabel}, nên không thể xóa hoặc hạ quyền trước khi chỉ định Quản trị viên khác.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppTheme.primaryAmberDark,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ],
         ),
       ],

@@ -371,13 +371,54 @@ class _FamilyHubShell extends StatelessWidget {
           ),
         ],
       ),
-      body: IndexedStack(
-        index: state.currentTabIndex,
-        children: const [
-          TodayScreen(),
-          CalendarScreen(),
-          NotebookHubScreen(),
-          SpaceHubScreen(),
+      body: Column(
+        children: [
+          if (state.isPreviewingOtherMember)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              color: dark ? const Color(0xFF422006) : const Color(0xFFFEF3C7),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.visibility_rounded,
+                    size: 16,
+                    color: AppTheme.primaryAmberDark,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Đang xem dưới vai trò: ${state.actingDisplayName} (${state.currentAccessLevel().shortLabelFor(state.activeSpace)})',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.primaryAmberDark,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(0, 28),
+                    ),
+                    onPressed: () => state.setActingMember(null),
+                    child: const Text('Thoát'),
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: IndexedStack(
+              index: state.currentTabIndex,
+              children: const [
+                TodayScreen(),
+                CalendarScreen(),
+                NotebookHubScreen(),
+                SpaceHubScreen(),
+              ],
+            ),
+          ),
         ],
       ),
       bottomNavigationBar: _RefinedBottomDock(

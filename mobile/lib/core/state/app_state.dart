@@ -806,6 +806,7 @@ class SharedNote {
   final String updatedBy;
   final String spaceOwner; // 'FAMILY' | 'PERSONAL' | 'CLAN'
   final bool pinned;
+  final bool isSensitive;
 
   const SharedNote({
     required this.id,
@@ -814,6 +815,7 @@ class SharedNote {
     required this.updatedBy,
     this.spaceOwner = 'FAMILY',
     this.pinned = false,
+    this.isSensitive = false,
   });
 
   SharedNote copyWith({
@@ -822,6 +824,7 @@ class SharedNote {
     String? updatedBy,
     String? spaceOwner,
     bool? pinned,
+    bool? isSensitive,
   }) =>
       SharedNote(
         id: id,
@@ -830,6 +833,7 @@ class SharedNote {
         updatedBy: updatedBy ?? this.updatedBy,
         spaceOwner: spaceOwner ?? this.spaceOwner,
         pinned: pinned ?? this.pinned,
+        isSensitive: isSensitive ?? this.isSensitive,
       );
 
   Map<String, dynamic> toJson() => {
@@ -839,6 +843,7 @@ class SharedNote {
         'updatedBy': updatedBy,
         'spaceOwner': spaceOwner,
         'pinned': pinned,
+        'isSensitive': isSensitive,
       };
 
   factory SharedNote.fromJson(Map<String, dynamic> j) => SharedNote(
@@ -848,6 +853,7 @@ class SharedNote {
         updatedBy: j['updatedBy'] as String,
         spaceOwner: j['spaceOwner'] as String? ?? 'FAMILY',
         pinned: j['pinned'] as bool? ?? false,
+        isSensitive: j['isSensitive'] as bool? ?? false,
       );
 }
 
@@ -1127,20 +1133,279 @@ class FamilyHubState extends ChangeNotifier {
     _commit();
   }
 
-  void updateSpaceMember(AppSpace space, SpaceMember updated) {
+  /// Ensures at least 1 admin always remains in Family / Clan space.
+  bool canRemoveSpaceMember(AppSpace space, String memberId) {
+    final members = spaceSettings(space).members;
+    final target = members.where((m) => m.id == memberId).toList();
+    if (target.isEmpty) return true;
+    if (target.first.accessLevel != SpaceAccessLevel.admin) return true;
+    final adminCount =
+        members.where((m) => m.accessLevel == SpaceAccessLevel.admin).length;
+    return adminCount > 1;
+  }
+
+  bool canChangeMemberAccessLevel(
+    AppSpace space,
+    String memberId,
+    SpaceAccessLevel nextLevel,
+  ) {
+    if (nextLevel == SpaceAccessLevel.admin) return true;
+    return canRemoveSpaceMember(space, memberId);
+  }
+
+  bool updateSpaceMember(AppSpace space, SpaceMember updated) {
+    if (!canChangeMemberAccessLevel(space, updated.id, updated.accessLevel)) {
+      return false;
+    }
     final current = spaceSettings(space);
     final next = current.members
         .map((m) => m.id == updated.id ? updated : m)
         .toList();
     _spaceSettings[space] = current.copyWith(members: next);
     _commit();
+    return true;
   }
 
-  void removeSpaceMember(AppSpace space, String memberId) {
+  bool removeSpaceMember(AppSpace space, String memberId) {
+    if (!canRemoveSpaceMember(space, memberId)) return false;
     final current = spaceSettings(space);
     final next = current.members.where((m) => m.id != memberId).toList();
     _spaceSettings[space] = current.copyWith(members: next);
+    if (_actingMemberId == memberId) _actingMemberId = null;
     _commit();
+    return true;
+  }
+
+  // ==================== GOVERNANCE, ROLES & MEMBER RESOLUTION ====================
+  String? _actingMemberId; // null = chính chủ tài khoản (mặc định Quản trị)
+
+  String? get actingMemberId => _actingMemberId;
+
+  void setActingMember(String? memberId) {
+    _actingMemberId = memberId;
+    _commit();
+  }
+
+  SpaceMember? _findSpaceMemberById(String id) {
+    for (final space in AppSpace.values) {
+      for (final m in spaceSettings(space).members) {
+        if (m.id == id) return m;
+      }
+    }
+    return null;
+  }
+
+  SpaceMember? actingMemberForSpace([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    if (target == AppSpace.personal) return null;
+    final members = spaceSettings(target).members;
+    if (_actingMemberId != null) {
+      for (final m in members) {
+        if (m.id == _actingMemberId) return m;
+      }
+      final other = _findSpaceMemberById(_actingMemberId!);
+      if (other != null) {
+        for (final m in members) {
+          if (m.name.toLowerCase() == other.name.toLowerCase()) return m;
+        }
+        return SpaceMember(
+          id: other.id,
+          name: other.name,
+          relation: other.relation,
+          role: other.role,
+          accessLevel: other.accessLevel,
+          phone: other.phone,
+        );
+      }
+    }
+    for (final m in members) {
+      if (m.name.toLowerCase() == _userProfile.fullName.toLowerCase()) {
+        return m;
+      }
+    }
+    if (_actingMemberId == null) {
+      for (final m in members) {
+        if (m.accessLevel == SpaceAccessLevel.admin) return m;
+      }
+    }
+    return null;
+  }
+
+  String get actingDisplayName {
+    if (_actingMemberId == null) return _userProfile.fullName;
+    final found = _findSpaceMemberById(_actingMemberId!);
+    return found?.name ?? _userProfile.fullName;
+  }
+
+  bool get isPreviewingOtherMember => _actingMemberId != null;
+
+  SpaceAccessLevel currentAccessLevel([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    if (target == AppSpace.personal) return SpaceAccessLevel.admin;
+    final member = actingMemberForSpace(target);
+    if (member != null) return member.accessLevel;
+    return _actingMemberId == null
+        ? SpaceAccessLevel.admin
+        : SpaceAccessLevel.viewer;
+  }
+
+  bool canManageSpace([AppSpace? space]) =>
+      currentAccessLevel(space) == SpaceAccessLevel.admin;
+
+  bool canManageMembers([AppSpace? space]) {
+    final lvl = currentAccessLevel(space);
+    return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
+  }
+
+  bool canEditFinance([AppSpace? space]) {
+    final lvl = currentAccessLevel(space);
+    return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
+  }
+
+  bool canAccessSharedVault([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    if (target == AppSpace.personal) return true;
+    final lvl = currentAccessLevel(target);
+    if (lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager) {
+      return true;
+    }
+    return _emergencyGrant.isValidAt(DateTime.now());
+  }
+
+  bool get canEditGenealogy {
+    final lvl = currentAccessLevel(AppSpace.clan);
+    return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
+  }
+
+  bool canEditHeritage([AppSpace? space]) {
+    final lvl = currentAccessLevel(space);
+    return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
+  }
+
+  bool canDeleteRecords([AppSpace? space]) {
+    final lvl = currentAccessLevel(space);
+    return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
+  }
+
+  /// Returns structured list of selectable people for the given space (no freehand typing!).
+  List<MemberCandidate> memberCandidatesForSpace(
+    AppSpace space, {
+    bool includeClanRelatives = true,
+    bool includeDeceased = false,
+  }) {
+    final list = <MemberCandidate>[];
+    final seenNames = <String>{};
+
+    if (space == AppSpace.personal) {
+      list.add(MemberCandidate(
+        id: 'self',
+        name: _userProfile.fullName,
+        relation: 'Bản thân',
+        phone: _userProfile.phone,
+        groupLabel: 'Cá nhân',
+        accessLevel: SpaceAccessLevel.admin,
+      ));
+      seenNames.add(_userProfile.fullName.toLowerCase());
+      if (includeClanRelatives) {
+        for (final m in spaceSettings(AppSpace.family).members) {
+          if (seenNames.add(m.name.toLowerCase())) {
+            list.add(MemberCandidate(
+              id: m.id,
+              name: m.name,
+              relation: m.relationSummary,
+              phone: m.phone,
+              groupLabel: 'Gia đình',
+              accessLevel: m.accessLevel,
+            ));
+          }
+        }
+      }
+      return list;
+    }
+
+    // Group 1: Primary space members
+    final group1Label = space == AppSpace.family
+        ? 'Thành viên trong nhà'
+        : 'Ban quản trị & Thành viên họ';
+    for (final m in spaceSettings(space).members) {
+      if (seenNames.add(m.name.toLowerCase())) {
+        list.add(MemberCandidate(
+          id: m.id,
+          name: m.name,
+          relation: m.relationSummary,
+          phone: m.phone,
+          groupLabel: group1Label,
+          accessLevel: m.accessLevel,
+        ));
+      }
+    }
+
+    // Group 2: Relatives from Genealogy (living, or including ancestors when writing Nếp Nhà)
+    if (includeClanRelatives) {
+      final group2Label = space == AppSpace.family
+          ? 'Người thân từ Gia phả'
+          : 'Thành viên trên Cây Gia Phả';
+      for (final gm in genealogy.members) {
+        if (!includeDeceased && !gm.isAlive) continue;
+        if (seenNames.add(gm.name.toLowerCase())) {
+          list.add(MemberCandidate(
+            id: 'gen_${gm.id}',
+            name: gm.name,
+            relation: '${gm.relation} • ${gm.branch}',
+            phone: gm.phone,
+            groupLabel: gm.isAlive ? group2Label : 'Tiền nhân (Gia phả)',
+            isDeceased: !gm.isAlive,
+          ));
+        }
+      }
+    }
+
+    return list;
+  }
+
+  /// Resolves the freshest member display name by ID, falling back to stored text.
+  String resolveMemberName(String? id, String fallbackName) {
+    if (id == null || id.isEmpty) return fallbackName;
+    if (id == 'self') return _userProfile.fullName;
+    final spaceMem = _findSpaceMemberById(id);
+    if (spaceMem != null) return spaceMem.name;
+    if (id.startsWith('gen_')) {
+      final gm = genealogy.findMember(id.substring(4));
+      if (gm != null) return gm.name;
+    }
+    return fallbackName;
+  }
+
+  String resolveMemberNames(List<String> ids, String fallbackText) {
+    if (ids.isEmpty) return fallbackText;
+    final resolved = <String>[];
+    for (final id in ids) {
+      final name = resolveMemberName(id, '');
+      if (name.isNotEmpty) resolved.add(name);
+    }
+    return resolved.isEmpty ? fallbackText : resolved.join(', ');
+  }
+
+  bool isTaskAssignedToActingMember(HouseholdTask task) {
+    final activeName = actingDisplayName.toLowerCase();
+    final currentSpaceMember = actingMemberForSpace(task.spaceOwner);
+    if (task.assigneeIds.isNotEmpty) {
+      if (_actingMemberId == null && task.assigneeIds.contains('self')) {
+        return true;
+      }
+      if (_actingMemberId != null && task.assigneeIds.contains(_actingMemberId)) {
+        return true;
+      }
+      if (currentSpaceMember != null &&
+          task.assigneeIds.contains(currentSpaceMember.id)) {
+        return true;
+      }
+      for (final id in task.assigneeIds) {
+        if (resolveMemberName(id, '').toLowerCase() == activeName) return true;
+      }
+      return false;
+    }
+    return task.assignee.toLowerCase().contains(activeName);
   }
 
   // ==================== SPACE & NAVIGATION ====================
@@ -1302,6 +1567,7 @@ class FamilyHubState extends ChangeNotifier {
       id: 'task_1',
       title: 'Thay lõi lọc nước RO số 1, 2, 3 ở bếp',
       assignee: 'Nguyễn Hùng',
+      assigneeIds: const ['fm1'],
       dueDate: _todayDdMmYyyy(),
       recurrence: 'Hằng tháng',
       category: 'Việc nhà',
@@ -1311,7 +1577,8 @@ class FamilyHubState extends ChangeNotifier {
     HouseholdTask(
       id: 'task_2',
       title: 'Tổng vệ sinh phòng khách & giặt rèm cửa cuối tuần',
-      assignee: 'Hùng & Mai',
+      assignee: 'Nguyễn Hùng, Trần Thị Mai',
+      assigneeIds: const ['fm1', 'fm2'],
       dueDate: _todayDdMmYyyy(),
       recurrence: 'Hằng tuần',
       category: 'Việc nhà',
@@ -1322,6 +1589,7 @@ class FamilyHubState extends ChangeNotifier {
       id: 'task_3',
       title: 'Đọc 20 trang sách & đi bộ 30 phút buổi tối',
       assignee: 'Nguyễn Hùng',
+      assigneeIds: const ['self'],
       dueDate: _todayDdMmYyyy(),
       recurrence: 'Hằng ngày',
       category: 'Cá nhân',
@@ -1331,7 +1599,8 @@ class FamilyHubState extends ChangeNotifier {
     const HouseholdTask(
       id: 'task_4',
       title: 'Kiểm tra & dọn dẹp bàn thờ tổ trước ngày giỗ Chi 2',
-      assignee: 'Bác Cả & Chi 2',
+      assignee: 'Nguyễn Khắc Cường, Nguyễn Hùng',
+      assigneeIds: ['cm1', 'cm3'],
       dueDate: '02/12/2026',
       recurrence: 'Một lần',
       category: 'Việc họ',
@@ -1394,6 +1663,7 @@ class FamilyHubState extends ChangeNotifier {
       startDate: '12/06/2027',
       endDate: '16/06/2027',
       leader: 'Trần Thị Mai',
+      leaderId: 'fm2',
       budgetVnd: 22000000,
       spentVnd: 6500000,
       note: 'Ưu tiên khách sạn gần biển Mỹ Khê có hồ bơi cho Bé Bắp và ông bà nghỉ thoải mái.',
@@ -1403,16 +1673,19 @@ class FamilyHubState extends ChangeNotifier {
             id: 'ps_1',
             title: 'Đặt vé máy bay khứ hồi cho cả gia đình',
             assignee: 'Nguyễn Hùng',
+            assigneeId: 'fm1',
             done: true),
         PlanStep(
             id: 'ps_2',
             title: 'Chốt phòng khách sạn 4 đêm gần biển Mỹ Khê',
             assignee: 'Trần Thị Mai',
+            assigneeId: 'fm2',
             done: false),
         PlanStep(
             id: 'ps_3',
             title: 'Chuẩn bị thuốc men, kem chống nắng & đồ bơi cho bé',
             assignee: 'Trần Thị Mai',
+            assigneeId: 'fm2',
             done: false),
       ],
     ),
@@ -1421,7 +1694,8 @@ class FamilyHubState extends ChangeNotifier {
       title: 'Tổ chức Lễ Giỗ Tổ Đại Tộc & Họp mặt cuối năm 2026',
       startDate: '05/12/2026',
       endDate: '06/12/2026',
-      leader: 'Bác Cả Nguyễn Khắc Cường',
+      leader: 'Nguyễn Khắc Cường',
+      leaderId: 'cm1',
       budgetVnd: 18000000,
       spentVnd: 5000000,
       note: 'Dự kiến 12 mâm cỗ tại Nhà thờ Tổ Đông Sơn, mời đủ 3 chi về họp mặt và trao Quỹ Khuyến học.',
@@ -1431,16 +1705,19 @@ class FamilyHubState extends ChangeNotifier {
             id: 'ps_c1',
             title: 'Gửi giấy mời & xác nhận số lượng các chi tham dự',
             assignee: 'Nguyễn Hùng',
+            assigneeId: 'cm3',
             done: true),
         PlanStep(
             id: 'ps_c2',
             title: 'Đặt thực phẩm & phân công bếp nấu 12 mâm cỗ',
-            assignee: 'Các cô Chi 1 & Chi 2',
+            assignee: 'Nguyễn Minh Tuấn',
+            assigneeId: 'cm2',
             done: false),
         PlanStep(
             id: 'ps_c3',
             title: 'In danh sách Sổ Vàng & chuẩn bị phong bì Quỹ Khuyến học',
             assignee: 'Nguyễn Minh Tuấn',
+            assigneeId: 'cm2',
             done: false),
       ],
     ),
@@ -1450,6 +1727,7 @@ class FamilyHubState extends ChangeNotifier {
       startDate: '01/12/2026',
       endDate: '30/03/2027',
       leader: 'Nguyễn Hùng',
+      leaderId: 'self',
       budgetVnd: 6000000,
       spentVnd: 2000000,
       note: 'Mỗi tuần dành 4 buổi tối ôn tập, trích 2 triệu/tháng vào quỹ học tập.',
@@ -1459,11 +1737,13 @@ class FamilyHubState extends ChangeNotifier {
             id: 'ps_p1',
             title: 'Đăng ký khóa học & tải giáo trình ôn luyện',
             assignee: 'Nguyễn Hùng',
+            assigneeId: 'self',
             done: true),
         PlanStep(
             id: 'ps_p2',
             title: 'Hoàn thành 3 đề thi thử đạt trên 85%',
             assignee: 'Nguyễn Hùng',
+            assigneeId: 'self',
             done: false),
       ],
     ),
@@ -2628,6 +2908,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       updatedBy: 'Nguyễn Hùng',
       spaceOwner: 'FAMILY',
       pinned: true,
+      isSensitive: true,
     ),
     const SharedNote(
       id: 'note_2',
@@ -2667,7 +2948,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   List<SharedNote> get visibleNotes => notesForSpace(_activeSpace);
 
-  void addSharedNote(String title, String content, {String? spaceOwner}) {
+  void addSharedNote(
+    String title,
+    String content, {
+    String? spaceOwner,
+    bool isSensitive = false,
+  }) {
     if (title.trim().isEmpty || content.trim().isEmpty) return;
     _sharedNotes.insert(
       0,
@@ -2675,8 +2961,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         id: 'note_${DateTime.now().millisecondsSinceEpoch}',
         title: title.trim(),
         content: content.trim(),
-        updatedBy: _userProfile.fullName,
+        updatedBy: actingDisplayName,
         spaceOwner: spaceOwner ?? spaceToOwnerCode(_activeSpace),
+        isSensitive: isSensitive,
       ),
     );
     _commit();
@@ -3320,6 +3607,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         'tasks': _tasks.map((e) => e.toJson()).toList(),
         'plans': _plans.map((e) => e.toJson()).toList(),
         'heritageArticles': _heritageArticles.map((e) => e.toJson()).toList(),
+        'actingMemberId': _actingMemberId,
         'genealogy': genealogy.toJson(),
       };
 
@@ -3332,6 +3620,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
     if (j['isSeniorMode'] is bool) _isSeniorMode = j['isSeniorMode'] as bool;
     if (j['backendUrl'] is String) _backendUrl = j['backendUrl'] as String;
+    if (j.containsKey('actingMemberId')) {
+      _actingMemberId = j['actingMemberId'] as String?;
+    }
 
     if (j['appSettings'] is Map<String, dynamic>) {
       _appSettings =

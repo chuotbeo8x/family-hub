@@ -87,6 +87,9 @@ class VaultCryptoService {
   /// Triggers native Android BiometricPrompt / device credential unlock.
   /// Returns `(authenticated, usedNativeBiometric)`.
   Future<({bool authenticated, bool supported})> authenticateBiometric() async {
+    if (!Platform.isAndroid && !Platform.isIOS) {
+      return (authenticated: false, supported: false);
+    }
     try {
       final isSupported = await _localAuth.isDeviceSupported();
       final canCheck = await _localAuth.canCheckBiometrics;
@@ -94,7 +97,7 @@ class VaultCryptoService {
         return (authenticated: false, supported: false);
       }
       final didAuth = await _localAuth.authenticate(
-        localizedReason: 'Xác thực vân tay / mã PIN để mở Két Giấy Tờ AES-256',
+        localizedReason: 'Xác thực vân tay / mã PIN để mở nội dung bảo mật',
         biometricOnly: false,
         persistAcrossBackgrounding: true,
       );

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/member_picker.dart';
 import '../../finances/presentation/finances_screen.dart';
 import '../../hub/presentation/clan_pdf_export_page.dart';
 import '../../settings/presentation/settings_screen.dart';
@@ -1224,8 +1226,13 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     FamilyHubState state, {
     VaccineShot? existing,
   }) {
-    final memberCtrl =
-        TextEditingController(text: existing?.memberName ?? 'Bé Bắp (18 tháng)');
+    final targetSpace = existing?.spaceOwner ?? state.activeSpace;
+    List<String> memberIds = HubMemberPicker.resolveInitialIds(
+      state,
+      targetSpace,
+      legacyName: existing?.memberName ?? 'Bé Bắp',
+    );
+    String memberName = existing?.memberName ?? 'Bé Bắp';
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final dateCtrl =
         TextEditingController(text: existing?.scheduledDate ?? '15/12/2026');
@@ -1249,10 +1256,15 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           );
           return false;
         }
+        final resolvedMember = memberIds.isNotEmpty
+            ? state.resolveMemberName(memberIds.first, memberName)
+            : (memberName.trim().isEmpty
+                ? state.actingDisplayName
+                : memberName.trim());
         if (existing == null) {
           state.addVaccine(VaccineShot(
             id: 'vac_${DateTime.now().millisecondsSinceEpoch}',
-            memberName: memberCtrl.text.trim(),
+            memberName: resolvedMember,
             name: nameCtrl.text.trim(),
             scheduledDate: dateCtrl.text.trim(),
             clinicNote: noteCtrl.text.trim(),
@@ -1260,7 +1272,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           ));
         } else {
           state.updateVaccine(existing.copyWith(
-            memberName: memberCtrl.text.trim(),
+            memberName: resolvedMember,
             name: nameCtrl.text.trim(),
             scheduledDate: dateCtrl.text.trim(),
             clinicNote: noteCtrl.text.trim(),
@@ -1272,9 +1284,18 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         HubFormSection(
           title: 'Thông tin mũi tiêm',
           children: [
-            TextField(
-              controller: memberCtrl,
-              decoration: const InputDecoration(labelText: 'Thành viên'),
+            HubMemberPicker(
+              state: state,
+              space: targetSpace,
+              label: 'Thành viên tiêm chủng',
+              selectedIds: memberIds,
+              fallbackSelectedText: memberName,
+              onSelected: (picked) {
+                setFormState(() {
+                  memberIds = picked.map((c) => c.id).toList();
+                  memberName = picked.isEmpty ? '' : picked.first.name;
+                });
+              },
             ),
             const SizedBox(height: 14),
             TextField(
@@ -1309,11 +1330,16 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     FamilyHubState state, {
     MedicineDose? existing,
   }) {
+    final targetSpace = existing?.spaceOwner ?? state.activeSpace;
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final timeCtrl = TextEditingController(text: existing?.timeLabel ?? '08:00');
     final dosageCtrl = TextEditingController(text: existing?.dosage ?? '');
-    final memberCtrl =
-        TextEditingController(text: existing?.memberName ?? 'Ông Nội');
+    List<String> memberIds = HubMemberPicker.resolveInitialIds(
+      state,
+      targetSpace,
+      legacyName: existing?.memberName ?? 'Nguyễn Minh Tuấn',
+    );
+    String memberName = existing?.memberName ?? 'Ông Nội';
 
     openFullScreenForm(
       context: context,
@@ -1334,19 +1360,24 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           );
           return false;
         }
+        final resolvedMember = memberIds.isNotEmpty
+            ? state.resolveMemberName(memberIds.first, memberName)
+            : (memberName.trim().isEmpty
+                ? state.actingDisplayName
+                : memberName.trim());
         if (existing == null) {
           await state.addMedicineDose(
             title: titleCtrl.text,
             timeLabel: timeCtrl.text,
             dosage: dosageCtrl.text,
-            memberName: memberCtrl.text,
+            memberName: resolvedMember,
           );
         } else {
           await state.updateMedicineDose(existing.copyWith(
             title: titleCtrl.text.trim(),
             timeLabel: timeCtrl.text.trim(),
             dosage: dosageCtrl.text.trim(),
-            memberName: memberCtrl.text.trim(),
+            memberName: resolvedMember,
           ));
         }
         return true;
@@ -1360,23 +1391,24 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               decoration: const InputDecoration(labelText: 'Tên cữ thuốc *'),
             ),
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: timeCtrl,
-                    decoration:
-                        const InputDecoration(labelText: 'Giờ nhắc (HH:mm) *'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: memberCtrl,
-                    decoration: const InputDecoration(labelText: 'Người uống'),
-                  ),
-                ),
-              ],
+            TextField(
+              controller: timeCtrl,
+              decoration:
+                  const InputDecoration(labelText: 'Giờ nhắc (HH:mm) *'),
+            ),
+            const SizedBox(height: 14),
+            HubMemberPicker(
+              state: state,
+              space: targetSpace,
+              label: 'Người uống thuốc',
+              selectedIds: memberIds,
+              fallbackSelectedText: memberName,
+              onSelected: (picked) {
+                setFormState(() {
+                  memberIds = picked.map((c) => c.id).toList();
+                  memberName = picked.isEmpty ? '' : picked.first.name;
+                });
+              },
             ),
             const SizedBox(height: 14),
             TextField(
@@ -1567,9 +1599,13 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     FamilyHubState state, {
     ExamSchedule? existing,
   }) {
-    final studentCtrl = TextEditingController(
-      text: existing?.studentName ?? 'Nguyễn Minh An (Lớp 7)',
+    final targetSpace = existing?.spaceOwner ?? state.activeSpace;
+    List<String> studentIds = HubMemberPicker.resolveInitialIds(
+      state,
+      targetSpace,
+      legacyName: existing?.studentName ?? 'Nguyễn Minh An',
     );
+    String studentName = existing?.studentName ?? 'Nguyễn Minh An';
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final dateCtrl =
         TextEditingController(text: existing?.examDate ?? '18/12/2026');
@@ -1594,10 +1630,15 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           );
           return false;
         }
+        final resolvedStudent = studentIds.isNotEmpty
+            ? state.resolveMemberName(studentIds.first, studentName)
+            : (studentName.trim().isEmpty
+                ? state.actingDisplayName
+                : studentName.trim());
         if (existing == null) {
           state.addExamSchedule(ExamSchedule(
             id: 'ex_${DateTime.now().millisecondsSinceEpoch}',
-            studentName: studentCtrl.text.trim(),
+            studentName: resolvedStudent,
             title: titleCtrl.text.trim(),
             examDate: dateCtrl.text.trim(),
             notes: notesCtrl.text.trim(),
@@ -1605,7 +1646,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           ));
         } else {
           state.updateExamSchedule(existing.copyWith(
-            studentName: studentCtrl.text.trim(),
+            studentName: resolvedStudent,
             title: titleCtrl.text.trim(),
             examDate: dateCtrl.text.trim(),
             notes: notesCtrl.text.trim(),
@@ -1617,9 +1658,18 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         HubFormSection(
           title: 'Thông tin kỳ thi',
           children: [
-            TextField(
-              controller: studentCtrl,
-              decoration: const InputDecoration(labelText: 'Tên con / lớp'),
+            HubMemberPicker(
+              state: state,
+              space: targetSpace,
+              label: 'Con / Thành viên học tập',
+              selectedIds: studentIds,
+              fallbackSelectedText: studentName,
+              onSelected: (picked) {
+                setFormState(() {
+                  studentIds = picked.map((c) => c.id).toList();
+                  studentName = picked.isEmpty ? '' : picked.first.name;
+                });
+              },
             ),
             const SizedBox(height: 14),
             TextField(
@@ -1650,7 +1700,8 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
   }
 
   void _showAddScholarshipDialog(BuildContext context, FamilyHubState state) {
-    final nameCtrl = TextEditingController();
+    List<String> studentIds = [];
+    String studentName = '';
     final achCtrl = TextEditingController();
     final yearCtrl = TextEditingController(text: '2026 - 2027');
     final amtCtrl = TextEditingController(text: '500000');
@@ -1661,11 +1712,14 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       saveLabel: 'Lưu Sổ Vàng',
       accentColor: AppTheme.primaryAmber,
       onSave: (pageCtx, setFormState) {
-        if (nameCtrl.text.trim().isEmpty || achCtrl.text.trim().isEmpty) {
+        final resolvedName = studentIds.isNotEmpty
+            ? state.resolveMemberName(studentIds.first, studentName)
+            : studentName.trim();
+        if (resolvedName.isEmpty || achCtrl.text.trim().isEmpty) {
           ScaffoldMessenger.of(pageCtx).showSnackBar(
             const SnackBar(
               behavior: SnackBarBehavior.floating,
-              content: Text('Vui lòng nhập họ tên và thành tích đạt được.'),
+              content: Text('Vui lòng chọn thành viên và nhập thành tích đạt được.'),
             ),
           );
           return false;
@@ -1676,7 +1730,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             500000;
         state.addScholarshipAward(ScholarshipAward(
           id: 'sch_${DateTime.now().millisecondsSinceEpoch}',
-          studentName: nameCtrl.text.trim(),
+          studentName: resolvedName,
           achievement: achCtrl.text.trim(),
           schoolYear: yearCtrl.text.trim(),
           rewardAmount: amt,
@@ -1688,10 +1742,18 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         HubFormSection(
           title: 'Thông tin vinh danh Sổ Vàng',
           children: [
-            TextField(
-              controller: nameCtrl,
-              decoration:
-                  const InputDecoration(labelText: 'Họ tên cháu / chi họ *'),
+            HubMemberPicker(
+              state: state,
+              space: state.activeSpace,
+              label: 'Cháu / Thành viên được vinh danh *',
+              selectedIds: studentIds,
+              fallbackSelectedText: studentName,
+              onSelected: (picked) {
+                setFormState(() {
+                  studentIds = picked.map((c) => c.id).toList();
+                  studentName = picked.isEmpty ? '' : picked.first.name;
+                });
+              },
             ),
             const SizedBox(height: 14),
             TextField(
@@ -1967,9 +2029,15 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     FamilyHubState state, {
     VehicleRecord? existing,
   }) {
+    final targetSpace = existing?.spaceOwner ?? state.activeSpace;
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final plateCtrl = TextEditingController(text: existing?.plate ?? '');
-    final driverCtrl = TextEditingController(text: existing?.driver ?? 'Bố Hùng');
+    List<String> driverIds = HubMemberPicker.resolveInitialIds(
+      state,
+      targetSpace,
+      legacyName: existing?.driver ?? state.actingDisplayName,
+    );
+    String driverName = existing?.driver ?? state.actingDisplayName;
     final odoCtrl = TextEditingController(
       text: existing != null ? '${existing.odometerKm}' : '0',
     );
@@ -2001,12 +2069,17 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               odoCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
             ) ??
             0;
+        final resolvedDriver = driverIds.isNotEmpty
+            ? state.resolveMemberName(driverIds.first, driverName)
+            : (driverName.trim().isEmpty
+                ? state.actingDisplayName
+                : driverName.trim());
         if (existing == null) {
           state.addVehicle(VehicleRecord(
             id: 'veh_${DateTime.now().millisecondsSinceEpoch}',
             name: nameCtrl.text.trim(),
             plate: plateCtrl.text.trim(),
-            driver: driverCtrl.text.trim(),
+            driver: resolvedDriver,
             odometerKm: odo,
             inspectionDue: inspCtrl.text.trim(),
             insuranceDue: insCtrl.text.trim(),
@@ -2017,7 +2090,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           state.updateVehicle(existing.copyWith(
             name: nameCtrl.text.trim(),
             plate: plateCtrl.text.trim(),
-            driver: driverCtrl.text.trim(),
+            driver: resolvedDriver,
             odometerKm: odo,
             inspectionDue: inspCtrl.text.trim(),
             insuranceDue: insCtrl.text.trim(),
@@ -2040,23 +2113,24 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               decoration: const InputDecoration(labelText: 'Biển số *'),
             ),
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: driverCtrl,
-                    decoration: const InputDecoration(labelText: 'Người lái chính'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: odoCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Số ODO (km)'),
-                  ),
-                ),
-              ],
+            HubMemberPicker(
+              state: state,
+              space: targetSpace,
+              label: 'Người lái chính',
+              selectedIds: driverIds,
+              fallbackSelectedText: driverName,
+              onSelected: (picked) {
+                setFormState(() {
+                  driverIds = picked.map((c) => c.id).toList();
+                  driverName = picked.isEmpty ? '' : picked.first.name;
+                });
+              },
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: odoCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Số ODO (km)'),
             ),
           ],
         ),
@@ -2237,7 +2311,25 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     );
   }
 
-  // ==================== 5. SHARED NOTES (SPACE ISOLATED + PIN + FULL CRUD) ====================
+  // ==================== 5. SHARED NOTES (SPACE ISOLATED + PIN + SENSITIVE LOCK + FULL CRUD) ====================
+  Future<void> _handleOpenNote(
+    BuildContext context,
+    FamilyHubState state,
+    SharedNote note,
+  ) async {
+    if (note.isSensitive) {
+      final verified = await verifySensitiveAccess(
+        context,
+        state,
+        title: 'Mở ghi chú nhạy cảm',
+        subtitle:
+            'Ghi chú "${note.title}" được bảo vệ. Nhập mã PIN bảo mật để xem nội dung:',
+      );
+      if (!verified || !context.mounted) return;
+    }
+    _showNoteDetailSheet(context, state, note);
+  }
+
   void _showNoteDetailSheet(
     BuildContext context,
     FamilyHubState state,
@@ -2245,6 +2337,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
   ) {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
@@ -2265,11 +2358,27 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     ),
                   ),
                   IconButton(
+                    tooltip: 'Sao chép nội dung',
+                    icon: const Icon(Icons.copy_rounded, size: 20),
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: note.content));
+                      if (!ctx.mounted) return;
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        const SnackBar(
+                          behavior: SnackBarBehavior.floating,
+                          content: Text('Đã sao chép nội dung ghi chú.'),
+                        ),
+                      );
+                    },
+                  ),
+                  IconButton(
                     icon: Icon(
                       note.pinned
                           ? Icons.push_pin_rounded
                           : Icons.push_pin_outlined,
-                      color: note.pinned ? AppTheme.accentViolet : AppTheme.inkMuted,
+                      color: note.pinned
+                          ? AppTheme.accentViolet
+                          : AppTheme.inkMuted,
                     ),
                     onPressed: () {
                       state.togglePinNote(note.id);
@@ -2278,12 +2387,28 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   ),
                 ],
               ),
-              Text(
-                '${note.updatedBy} • ${note.spaceOwner == "PERSONAL" ? "Riêng tư Cá nhân" : "Dùng chung Gia đình"}',
-                style: const TextStyle(fontSize: 12.5, color: AppTheme.inkMuted),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    '${note.updatedBy} • ${note.spaceOwner == "PERSONAL" ? "Riêng tư Cá nhân" : "Dùng chung Gia đình"}',
+                    style:
+                        const TextStyle(fontSize: 12.5, color: AppTheme.inkMuted),
+                  ),
+                  if (note.isSensitive)
+                    const StatusPill(
+                      label: 'Đã mở khóa',
+                      icon: Icons.lock_open_rounded,
+                      backgroundColor: Color(0xFFEEF2FF),
+                      textColor: AppTheme.accentIndigo,
+                      fontSize: 11,
+                    ),
+                ],
               ),
               const Divider(height: 22, color: AppTheme.borderNeutral),
-              Text(
+              SelectableText(
                 note.content,
                 style: const TextStyle(fontSize: 14.5, height: 1.55),
               ),
@@ -2339,6 +2464,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     final bodyCtrl = TextEditingController(text: existing?.content ?? '');
     String spaceOwner = existing?.spaceOwner ??
         (state.activeSpace == AppSpace.personal ? 'PERSONAL' : 'FAMILY');
+    bool isSensitive = existing?.isSensitive ?? false;
 
     openFullScreenForm(
       context: context,
@@ -2364,12 +2490,14 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             titleCtrl.text,
             bodyCtrl.text,
             spaceOwner: spaceOwner,
+            isSensitive: isSensitive,
           );
         } else {
           state.updateSharedNote(existing.copyWith(
             title: titleCtrl.text.trim(),
             content: bodyCtrl.text.trim(),
             spaceOwner: spaceOwner,
+            isSensitive: isSensitive,
           ));
         }
         return true;
@@ -2385,7 +2513,8 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               initialValue: spaceOwner,
-              decoration: const InputDecoration(labelText: 'Không gian lưu trữ'),
+              decoration:
+                  const InputDecoration(labelText: 'Không gian lưu trữ'),
               items: const [
                 DropdownMenuItem(
                     value: 'FAMILY', child: Text('Dùng chung Gia đình')),
@@ -2395,6 +2524,29 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               onChanged: (v) {
                 if (v != null) setFormState(() => spaceOwner = v);
               },
+            ),
+            const SizedBox(height: 10),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              secondary: SoftIconBadge(
+                icon: isSensitive
+                    ? Icons.lock_rounded
+                    : Icons.lock_open_rounded,
+                color: isSensitive
+                    ? AppTheme.accentIndigo
+                    : AppTheme.muted(pageCtx),
+                size: 38,
+              ),
+              title: const Text(
+                'Ghi chú nhạy cảm',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+              ),
+              subtitle: const Text(
+                'Che nội dung ngoài danh sách và yêu cầu PIN / Sinh trắc học khi mở (mật khẩu WiFi, mã khóa cửa, số thẻ...).',
+                style: TextStyle(fontSize: 12),
+              ),
+              value: isSensitive,
+              onChanged: (v) => setFormState(() => isSensitive = v),
             ),
           ],
         ),
@@ -2407,7 +2559,8 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               minLines: 8,
               maxLines: 18,
               decoration: const InputDecoration(
-                hintText: 'Viết nội dung ghi chú, mật khẩu WiFi, danh sách việc cần làm...',
+                hintText:
+                    'Viết nội dung ghi chú, mật khẩu WiFi, mã khóa cửa, dặn dò hằng ngày...',
                 alignLabelWithHint: true,
               ),
             ),
@@ -2453,7 +2606,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: SoftSurfaceCard(
                     padding: const EdgeInsets.all(16),
-                    onTap: () => _showNoteDetailSheet(context, state, note),
+                    onTap: () => _handleOpenNote(context, state, note),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -2481,23 +2634,56 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                           ],
                         ),
                         const SizedBox(height: 6),
-                        StatusPill(
-                          label: note.updatedBy,
-                          backgroundColor: AppTheme.subtleBg(context),
-                          textColor: AppTheme.muted(context),
-                          fontSize: 11,
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            StatusPill(
+                              label: note.updatedBy,
+                              backgroundColor: AppTheme.subtleBg(context),
+                              textColor: AppTheme.muted(context),
+                              fontSize: 11,
+                            ),
+                            if (note.isSensitive)
+                              const StatusPill(
+                                label: 'Nhạy cảm',
+                                icon: Icons.lock_rounded,
+                                backgroundColor: Color(0xFFEEF2FF),
+                                textColor: AppTheme.accentIndigo,
+                                fontSize: 11,
+                              ),
+                          ],
                         ),
                         const Divider(height: 18, color: AppTheme.borderNeutral),
-                        Text(
-                          note.content,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            height: 1.55,
-                            color: AppTheme.inkSecondary,
+                        if (note.isSensitive)
+                          Row(
+                            children: [
+                              const Icon(Icons.visibility_off_rounded,
+                                  size: 16, color: AppTheme.accentIndigo),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  '•••••••• • Chạm để xác thực xem nội dung',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppTheme.accentIndigo,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        else
+                          Text(
+                            note.content,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              height: 1.55,
+                              color: AppTheme.inkSecondary,
+                            ),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                        ),
                       ],
                     ),
                   ),

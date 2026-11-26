@@ -4,6 +4,7 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/member_picker.dart';
 
 /// Tab 1: Hôm Nay — Xem tổng hợp tất cả không gian trong ngày (có bộ lọc nhanh).
 class TodayScreen extends StatefulWidget {
@@ -15,6 +16,7 @@ class TodayScreen extends StatefulWidget {
 
 class _TodayScreenState extends State<TodayScreen> {
   AppSpace? _spaceFilter; // null = Tất cả không gian cho ngày hôm nay
+  bool _onlyMyTasks = false;
 
   Future<void> _dial(BuildContext context, String name, String phone) async {
     final launched = await NativeActionsService.dialPhone(phone);
@@ -448,7 +450,12 @@ class _TodayScreenState extends State<TodayScreen> {
     final titleCtrl = TextEditingController(text: dose.title);
     final timeCtrl = TextEditingController(text: dose.timeLabel);
     final dosageCtrl = TextEditingController(text: dose.dosage);
-    final memberCtrl = TextEditingController(text: dose.memberName);
+    List<String> memberIds = HubMemberPicker.resolveInitialIds(
+      state,
+      dose.spaceOwner,
+      legacyName: dose.memberName,
+    );
+    String memberName = dose.memberName;
 
     openFullScreenForm(
       context: context,
@@ -467,11 +474,14 @@ class _TodayScreenState extends State<TodayScreen> {
           );
           return false;
         }
+        final resolvedMember = memberIds.isNotEmpty
+            ? state.resolveMemberName(memberIds.first, memberName)
+            : memberName.trim();
         await state.updateMedicineDose(dose.copyWith(
           title: titleCtrl.text.trim(),
           timeLabel: timeCtrl.text.trim(),
           dosage: dosageCtrl.text.trim(),
-          memberName: memberCtrl.text.trim(),
+          memberName: resolvedMember,
         ));
         return true;
       },
@@ -484,23 +494,24 @@ class _TodayScreenState extends State<TodayScreen> {
               decoration: const InputDecoration(labelText: 'Tên cữ thuốc *'),
             ),
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: timeCtrl,
-                    decoration:
-                        const InputDecoration(labelText: 'Giờ nhắc (HH:mm)'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: memberCtrl,
-                    decoration: const InputDecoration(labelText: 'Người uống'),
-                  ),
-                ),
-              ],
+            TextField(
+              controller: timeCtrl,
+              decoration:
+                  const InputDecoration(labelText: 'Giờ nhắc (HH:mm)'),
+            ),
+            const SizedBox(height: 14),
+            HubMemberPicker(
+              state: state,
+              space: dose.spaceOwner,
+              label: 'Người uống thuốc',
+              selectedIds: memberIds,
+              fallbackSelectedText: memberName,
+              onSelected: (picked) {
+                setFormState(() {
+                  memberIds = picked.map((c) => c.id).toList();
+                  memberName = picked.isEmpty ? '' : picked.first.name;
+                });
+              },
             ),
             const SizedBox(height: 14),
             TextField(
@@ -602,14 +613,16 @@ class _TodayScreenState extends State<TodayScreen> {
     AppSpace? space,
     String label,
     IconData icon,
-    Color color,
-  ) {
+    Color color, {
+    bool iconOnly = false,
+  }) {
     final selected = _spaceFilter == space;
-    return GestureDetector(
+    final chip = GestureDetector(
       onTap: () => setState(() => _spaceFilter = space),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: EdgeInsets.symmetric(horizontal: iconOnly ? 11 : 12),
+        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? color : AppTheme.cardColor(context),
           borderRadius: BorderRadius.circular(100),
@@ -622,20 +635,25 @@ class _TodayScreenState extends State<TodayScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 15, color: selected ? Colors.white : color),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: selected ? Colors.white : AppTheme.ink(context),
+            Icon(icon,
+                size: iconOnly ? 17 : 15,
+                color: selected ? Colors.white : color),
+            if (!iconOnly) ...[
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.white : AppTheme.ink(context),
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
     );
+    return iconOnly ? Tooltip(message: label, child: chip) : chip;
   }
 
   Widget _buildUnifiedRow(
@@ -741,7 +759,12 @@ class _TodayScreenState extends State<TodayScreen> {
         ? state.medicineDoses
         : state.medicinesForSpace(_spaceFilter);
     final todaySchedule = state.todayUnifiedItems(spaceFilter: _spaceFilter);
-    final todayTasksList = state.todayTasks(spaceFilter: _spaceFilter);
+    final rawTodayTasks = state.todayTasks(spaceFilter: _spaceFilter);
+    final todayTasksList = _onlyMyTasks
+        ? rawTodayTasks
+            .where((t) => state.isTaskAssignedToActingMember(t))
+            .toList()
+        : rawTodayTasks;
     final upcomingSchedule =
         state.upcomingUnifiedItems(days: 7, spaceFilter: _spaceFilter);
 
@@ -759,7 +782,7 @@ class _TodayScreenState extends State<TodayScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
       children: [
-        // 0. ALL-SPACES QUICK FILTER (Default: Tất cả không gian trong ngày hôm nay)
+        // 0. ALL-SPACES QUICK FILTER ([All icon] | Cá nhân | Gia đình | Dòng họ)
         SizedBox(
           height: 36,
           child: ListView(
@@ -769,8 +792,9 @@ class _TodayScreenState extends State<TodayScreen> {
                 state,
                 null,
                 'Tất cả hôm nay',
-                Icons.dashboard_rounded,
+                Icons.apps_rounded,
                 AppTheme.primaryDeepPine,
+                iconOnly: true,
               ),
               const SizedBox(width: 8),
               ...AppSpace.values.map((sp) => Padding(
@@ -1197,93 +1221,116 @@ class _TodayScreenState extends State<TodayScreen> {
             ),
           ),
 
-        // 4B. VIỆC CẦN LÀM HÔM NAY (Tất cả không gian)
-        if (todayTasksList.isNotEmpty) ...[
+        // 4B. VIỆC CẦN LÀM HÔM NAY (Tất cả không gian + Lọc nhanh "Việc của tôi")
+        if (rawTodayTasks.isNotEmpty) ...[
           const SizedBox(height: 20),
           SectionHeader(
             title:
                 'Việc Cần Làm Hôm Nay (${todayTasksList.where((t) => !t.completed).length})',
-            actionLabel: 'Sổ Tay',
-            onAction: () => state.setTabIndex(2),
-          ),
-          const SizedBox(height: 10),
-          SoftSurfaceCard(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Column(
-              children: [
-                for (var i = 0; i < todayTasksList.length; i++) ...[
-                  if (i > 0)
-                    const Divider(height: 1, indent: 56, endIndent: 16),
-                  Builder(builder: (_) {
-                    final task = todayTasksList[i];
-                    final spColor =
-                        state.spaceSettings(task.spaceOwner).accentColor;
-                    return InkWell(
-                      onTap: () => state.toggleTaskCompleted(task.id),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 10, 14, 10),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Checkbox(
-                              visualDensity: VisualDensity.compact,
-                              activeColor: AppTheme.accentTeal,
-                              value: task.completed,
-                              onChanged: (_) =>
-                                  state.toggleTaskCompleted(task.id),
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    task.title,
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800,
-                                      height: 1.3,
-                                      decoration: task.completed
-                                          ? TextDecoration.lineThrough
-                                          : null,
-                                      color: task.completed
-                                          ? AppTheme.muted(context)
-                                          : AppTheme.ink(context),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Wrap(
-                                    spacing: 6,
-                                    runSpacing: 4,
-                                    children: [
-                                      StatusPill(
-                                        label: task.spaceOwner.shortLabel,
-                                        backgroundColor:
-                                            spColor.withValues(alpha: 0.12),
-                                        textColor: spColor,
-                                        fontSize: 10.5,
-                                      ),
-                                      Text(
-                                        '${task.assignee} • ${task.recurrence}',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: AppTheme.muted(context),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }),
-                ],
-              ],
+            trailing: GestureDetector(
+              onTap: () => setState(() => _onlyMyTasks = !_onlyMyTasks),
+              child: StatusPill(
+                label: _onlyMyTasks ? 'Việc của tôi ✓' : 'Việc của tôi',
+                icon: Icons.person_pin_rounded,
+                backgroundColor: _onlyMyTasks
+                    ? AppTheme.accentTeal
+                    : AppTheme.subtleBg(context),
+                textColor: _onlyMyTasks ? Colors.white : AppTheme.muted(context),
+                fontSize: 11.5,
+              ),
             ),
           ),
+          const SizedBox(height: 10),
+          if (todayTasksList.isEmpty)
+            SoftSurfaceCard(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                'Hôm nay không có công việc nào được giao riêng cho ${state.actingDisplayName}.',
+                style: TextStyle(fontSize: 13.5, color: AppTheme.muted(context)),
+              ),
+            )
+          else
+            SoftSurfaceCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                children: [
+                  for (var i = 0; i < todayTasksList.length; i++) ...[
+                    if (i > 0)
+                      const Divider(height: 1, indent: 56, endIndent: 16),
+                    Builder(builder: (_) {
+                      final task = todayTasksList[i];
+                      final spColor =
+                          state.spaceSettings(task.spaceOwner).accentColor;
+                      final assigneeLabel = state.resolveMemberNames(
+                        task.assigneeIds,
+                        task.assignee,
+                      );
+                      return InkWell(
+                        onTap: () => state.toggleTaskCompleted(task.id),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 10, 14, 10),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Checkbox(
+                                visualDensity: VisualDensity.compact,
+                                activeColor: AppTheme.accentTeal,
+                                value: task.completed,
+                                onChanged: (_) =>
+                                    state.toggleTaskCompleted(task.id),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      task.title,
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                        height: 1.3,
+                                        decoration: task.completed
+                                            ? TextDecoration.lineThrough
+                                            : null,
+                                        color: task.completed
+                                            ? AppTheme.muted(context)
+                                            : AppTheme.ink(context),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      children: [
+                                        StatusPill(
+                                          label: task.spaceOwner.shortLabel,
+                                          backgroundColor:
+                                              spColor.withValues(alpha: 0.12),
+                                          textColor: spColor,
+                                          fontSize: 10.5,
+                                        ),
+                                        Text(
+                                          '$assigneeLabel • ${task.recurrence}',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: AppTheme.muted(context),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                ],
+              ),
+            ),
         ],
 
         if (upcomingSchedule.isNotEmpty) ...[

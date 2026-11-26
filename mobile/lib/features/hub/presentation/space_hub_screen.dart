@@ -243,18 +243,20 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                       _openSettings(context, 2, space: AppSpace.family),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 10),
+                        horizontal: 14, vertical: 11),
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         PersonMonogramAvatar(
                           name: famCfg.members[i].name,
                           size: 42,
-                          startColor: i.isEven
-                              ? AppTheme.primaryEmerald
-                              : famCfg.accentColor,
-                          endColor: i.isEven
-                              ? AppTheme.primaryEmeraldDark
-                              : AppTheme.royalIndigo,
+                          startColor: famCfg.members[i].accessLevel.color,
+                          endColor: famCfg.members[i].accessLevel.color
+                              .withValues(alpha: 0.78),
+                          badgeIcon: famCfg.members[i].accessLevel ==
+                                  SpaceAccessLevel.admin
+                              ? Icons.workspace_premium_rounded
+                              : null,
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -264,17 +266,29 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                               Text(
                                 famCfg.members[i].name,
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 15,
                                   color: AppTheme.ink(context),
                                 ),
                               ),
+                              const SizedBox(height: 2),
                               Text(
-                                famCfg.members[i].relation,
+                                famCfg.members[i].relationSummary,
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   color: AppTheme.muted(context),
                                 ),
+                              ),
+                              const SizedBox(height: 5),
+                              StatusPill(
+                                label: famCfg.members[i].accessLevel
+                                    .shortLabelFor(AppSpace.family),
+                                icon: famCfg.members[i].accessLevel.icon,
+                                backgroundColor: famCfg
+                                    .members[i].accessLevel.color
+                                    .withValues(alpha: 0.12),
+                                textColor: famCfg.members[i].accessLevel.color,
+                                fontSize: 11,
                               ),
                             ],
                           ),
@@ -287,12 +301,6 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                             onPressed: () => NativeActionsService.dialPhone(
                                 famCfg.members[i].phone),
                           ),
-                        StatusPill(
-                          label: famCfg.members[i].role,
-                          backgroundColor: AppTheme.surfaceSubtle,
-                          textColor: AppTheme.inkSecondary,
-                          fontSize: 11,
-                        ),
                       ],
                     ),
                   ),

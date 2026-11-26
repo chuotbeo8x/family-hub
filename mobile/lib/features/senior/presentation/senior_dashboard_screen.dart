@@ -4,6 +4,7 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/member_picker.dart';
 import '../../genealogy/presentation/genealogy_dual_view.dart';
 
 /// Chế Độ Người Cao Tuổi — Real 115 & Speed-Dial calls, Emergency SMS, Love Inbox History, Contact CRUD.
@@ -173,8 +174,13 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
     SeniorContact? existing,
   }) {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    final relCtrl = TextEditingController(text: existing?.relation ?? 'Con');
+    String relation = existing?.relation ?? 'Con trai';
     final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
+    List<String> pickedIds = HubMemberPicker.resolveInitialIds(
+      state,
+      AppSpace.family,
+      legacyName: existing?.name,
+    );
 
     openFullScreenForm(
       context: context,
@@ -195,23 +201,53 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
           );
           return false;
         }
+        final resolvedRel =
+            relation.trim().isEmpty ? 'Người thân' : relation.trim();
         if (existing == null) {
           state.addSeniorContact(SeniorContact(
             id: 'sc_${DateTime.now().millisecondsSinceEpoch}',
             name: nameCtrl.text.trim(),
-            relation: relCtrl.text.trim(),
+            relation: resolvedRel,
             phone: phoneCtrl.text.trim(),
           ));
         } else {
           state.updateSeniorContact(existing.copyWith(
             name: nameCtrl.text.trim(),
-            relation: relCtrl.text.trim(),
+            relation: resolvedRel,
             phone: phoneCtrl.text.trim(),
           ));
         }
         return true;
       },
       builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Chọn nhanh từ thành viên (tự động điền SĐT)',
+          children: [
+            HubMemberPicker(
+              state: state,
+              space: AppSpace.family,
+              label: 'Chọn người thân trong nhà / gia phả',
+              allowClear: true,
+              selectedIds: pickedIds,
+              onSelected: (picked) {
+                setFormState(() {
+                  pickedIds = picked.map((c) => c.id).toList();
+                  if (picked.isNotEmpty) {
+                    final c = picked.first;
+                    nameCtrl.text = c.name;
+                    if (c.relation.isNotEmpty) {
+                      relation = c.relation.split(' • ').first;
+                    }
+                    if (c.phone.isNotEmpty) {
+                      phoneCtrl.text = c.phone;
+                    }
+                  }
+                });
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
         HubFormSection(
           title: 'Thông tin người thân (Chữ lớn dễ đọc)',
           children: [
@@ -221,12 +257,11 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
               decoration: const InputDecoration(labelText: 'Họ tên *'),
             ),
             const SizedBox(height: 16),
-            TextField(
-              controller: relCtrl,
-              style: const TextStyle(fontSize: 18),
-              decoration: const InputDecoration(
-                labelText: 'Mối quan hệ (vd: Con trai, Con gái)',
-              ),
+            HubRelationPicker(
+              space: AppSpace.family,
+              initialValue: relation,
+              labelText: 'Mối quan hệ *',
+              onChanged: (v) => relation = v,
             ),
             const SizedBox(height: 16),
             TextField(

@@ -526,22 +526,55 @@ class _FinancesScreenState extends State<FinancesScreen> {
         final sortedCategories = categoryMap.entries.toList()
           ..sort((a, b) => b.value.compareTo(a.value));
 
+        final canEditFinance = state.canEditFinance(space);
+
         return Scaffold(
           backgroundColor: Colors.transparent,
-          floatingActionButton: FloatingActionButton.extended(
-            elevation: 2,
-            icon: const Icon(Icons.add_rounded),
-            label: const Text(
-              'Ghi Thu / Chi',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            backgroundColor: AppTheme.primaryEmeraldDark,
-            foregroundColor: Colors.white,
-            onPressed: () => _showExpenseEditorDialog(state),
-          ),
+          floatingActionButton: canEditFinance
+              ? FloatingActionButton.extended(
+                  elevation: 2,
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text(
+                    'Ghi Thu / Chi',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  backgroundColor: AppTheme.primaryEmeraldDark,
+                  foregroundColor: Colors.white,
+                  onPressed: () => _showExpenseEditorDialog(state),
+                )
+              : null,
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
             children: [
+              if (!canEditFinance) ...[
+                SoftSurfaceCard(
+                  padding: const EdgeInsets.all(12),
+                  color: AppTheme.isDark(context)
+                      ? const Color(0xFF422006)
+                      : const Color(0xFFFFFBEB),
+                  border: Border.all(
+                    color: AppTheme.primaryAmber.withValues(alpha: 0.45),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.visibility_rounded,
+                          size: 18, color: AppTheme.primaryAmberDark),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Chế độ chỉ xem sổ quỹ (${state.currentAccessLevel(space).shortLabelFor(space)}). Chỉ Quản trị / Thủ quỹ mới có thể thêm hoặc sửa thu chi.',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.primaryAmberDark,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               // 1. PREMIUM BANKING-STYLE JADE BALANCE CARD
               Container(
                 decoration: BoxDecoration(

@@ -10,11 +10,12 @@ AppSpace _parseSpaceSafe(dynamic raw, AppSpace fallback) {
   return fallback;
 }
 
-/// Việc nhà / Việc cần làm (hỗ trợ chu kỳ lặp, người phụ trách, hạn chót & cô lập theo không gian).
+/// Việc nhà / Việc cần làm (hỗ trợ giao đúng nhiều thành viên theo ID, chu kỳ lặp & cô lập theo không gian).
 class HouseholdTask {
   final String id;
   final String title;
   final String assignee;
+  final List<String> assigneeIds;
   final String dueDate; // dd/mm/yyyy
   final String recurrence; // 'Một lần' | 'Hằng ngày' | 'Hằng tuần' | 'Hằng tháng'
   final String category; // 'Việc nhà' | 'Cá nhân' | 'Việc họ' | 'Sửa chữa'
@@ -26,6 +27,7 @@ class HouseholdTask {
     required this.id,
     required this.title,
     required this.assignee,
+    this.assigneeIds = const [],
     required this.dueDate,
     this.recurrence = 'Một lần',
     this.category = 'Việc nhà',
@@ -37,6 +39,7 @@ class HouseholdTask {
   HouseholdTask copyWith({
     String? title,
     String? assignee,
+    List<String>? assigneeIds,
     String? dueDate,
     String? recurrence,
     String? category,
@@ -48,6 +51,7 @@ class HouseholdTask {
         id: id,
         title: title ?? this.title,
         assignee: assignee ?? this.assignee,
+        assigneeIds: assigneeIds ?? List<String>.from(this.assigneeIds),
         dueDate: dueDate ?? this.dueDate,
         recurrence: recurrence ?? this.recurrence,
         category: category ?? this.category,
@@ -60,6 +64,7 @@ class HouseholdTask {
         'id': id,
         'title': title,
         'assignee': assignee,
+        'assigneeIds': assigneeIds,
         'dueDate': dueDate,
         'recurrence': recurrence,
         'category': category,
@@ -72,6 +77,9 @@ class HouseholdTask {
         id: j['id'] as String,
         title: j['title'] as String,
         assignee: j['assignee'] as String? ?? 'Chưa giao',
+        assigneeIds: (j['assigneeIds'] as List<dynamic>? ?? const [])
+            .map((e) => e.toString())
+            .toList(),
         dueDate: j['dueDate'] as String? ?? '',
         recurrence: j['recurrence'] as String? ?? 'Một lần',
         category: j['category'] as String? ?? 'Việc nhà',
@@ -86,24 +94,28 @@ class PlanStep {
   final String id;
   final String title;
   final String assignee;
+  final String? assigneeId;
   final bool done;
 
   const PlanStep({
     required this.id,
     required this.title,
     this.assignee = '',
+    this.assigneeId,
     this.done = false,
   });
 
   PlanStep copyWith({
     String? title,
     String? assignee,
+    String? assigneeId,
     bool? done,
   }) =>
       PlanStep(
         id: id,
         title: title ?? this.title,
         assignee: assignee ?? this.assignee,
+        assigneeId: assigneeId ?? this.assigneeId,
         done: done ?? this.done,
       );
 
@@ -111,6 +123,7 @@ class PlanStep {
         'id': id,
         'title': title,
         'assignee': assignee,
+        'assigneeId': assigneeId,
         'done': done,
       };
 
@@ -118,6 +131,7 @@ class PlanStep {
         id: j['id'] as String,
         title: j['title'] as String,
         assignee: j['assignee'] as String? ?? '',
+        assigneeId: j['assigneeId'] as String?,
         done: j['done'] as bool? ?? false,
       );
 }
@@ -129,6 +143,7 @@ class FamilyPlan {
   final String startDate; // dd/mm/yyyy
   final String endDate; // dd/mm/yyyy
   final String leader;
+  final String? leaderId;
   final int budgetVnd;
   final int spentVnd;
   final String note;
@@ -141,6 +156,7 @@ class FamilyPlan {
     required this.startDate,
     required this.endDate,
     required this.leader,
+    this.leaderId,
     this.budgetVnd = 0,
     this.spentVnd = 0,
     this.note = '',
@@ -158,6 +174,7 @@ class FamilyPlan {
     String? startDate,
     String? endDate,
     String? leader,
+    String? leaderId,
     int? budgetVnd,
     int? spentVnd,
     String? note,
@@ -170,6 +187,7 @@ class FamilyPlan {
         startDate: startDate ?? this.startDate,
         endDate: endDate ?? this.endDate,
         leader: leader ?? this.leader,
+        leaderId: leaderId ?? this.leaderId,
         budgetVnd: budgetVnd ?? this.budgetVnd,
         spentVnd: spentVnd ?? this.spentVnd,
         note: note ?? this.note,
@@ -183,6 +201,7 @@ class FamilyPlan {
         'startDate': startDate,
         'endDate': endDate,
         'leader': leader,
+        'leaderId': leaderId,
         'budgetVnd': budgetVnd,
         'spentVnd': spentVnd,
         'note': note,
@@ -196,6 +215,7 @@ class FamilyPlan {
         startDate: j['startDate'] as String? ?? '',
         endDate: j['endDate'] as String? ?? '',
         leader: j['leader'] as String? ?? '',
+        leaderId: j['leaderId'] as String?,
         budgetVnd: (j['budgetVnd'] as num?)?.toInt() ?? 0,
         spentVnd: (j['spentVnd'] as num?)?.toInt() ?? 0,
         note: j['note'] as String? ?? '',
@@ -212,6 +232,7 @@ class HeritageArticle {
   final String title;
   final String category; // 'Văn cúng' | 'Gia phong' | 'Kinh nghiệm' | 'Ký ức'
   final String author;
+  final String? authorId;
   final String summary;
   final String content;
   final String updatedAt;
@@ -224,6 +245,7 @@ class HeritageArticle {
     required this.title,
     required this.category,
     required this.author,
+    this.authorId,
     required this.summary,
     required this.content,
     required this.updatedAt,
@@ -236,6 +258,7 @@ class HeritageArticle {
     String? title,
     String? category,
     String? author,
+    String? authorId,
     String? summary,
     String? content,
     String? updatedAt,
@@ -249,6 +272,7 @@ class HeritageArticle {
         title: title ?? this.title,
         category: category ?? this.category,
         author: author ?? this.author,
+        authorId: authorId ?? this.authorId,
         summary: summary ?? this.summary,
         content: content ?? this.content,
         updatedAt: updatedAt ?? this.updatedAt,
@@ -262,6 +286,7 @@ class HeritageArticle {
         'title': title,
         'category': category,
         'author': author,
+        'authorId': authorId,
         'summary': summary,
         'content': content,
         'updatedAt': updatedAt,
@@ -275,6 +300,7 @@ class HeritageArticle {
         title: j['title'] as String,
         category: j['category'] as String? ?? 'Gia phong',
         author: j['author'] as String? ?? '',
+        authorId: j['authorId'] as String?,
         summary: j['summary'] as String? ?? '',
         content: j['content'] as String? ?? '',
         updatedAt: j['updatedAt'] as String? ?? '',

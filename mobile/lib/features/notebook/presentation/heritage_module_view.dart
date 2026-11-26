@@ -6,6 +6,7 @@ import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/member_picker.dart';
 
 /// Module "Nếp Nhà" — Kho bài viết văn cúng, gia phong, kinh nghiệm & ký ức lưu truyền.
 class HeritageModuleView extends StatefulWidget {
@@ -44,13 +45,21 @@ class HeritageModuleView extends StatefulWidget {
   }) {
     final picker = ImagePicker();
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
-    final authorCtrl = TextEditingController(
-      text: existing?.author ?? state.userProfile.fullName,
+    AppSpace spaceOwner = existing?.spaceOwner ?? state.activeSpace;
+    List<String> authorIds = HubMemberPicker.resolveInitialIds(
+      state,
+      spaceOwner,
+      existingIds:
+          existing?.authorId != null ? [existing!.authorId!] : const [],
+      legacyName: existing?.author ?? state.actingDisplayName,
+      includeDeceased: true,
     );
+    String authorText = existing != null
+        ? state.resolveMemberName(existing.authorId, existing.author)
+        : state.actingDisplayName;
     final summaryCtrl = TextEditingController(text: existing?.summary ?? '');
     final contentCtrl = TextEditingController(text: existing?.content ?? '');
     String category = existing?.category ?? 'Văn cúng';
-    AppSpace spaceOwner = existing?.spaceOwner ?? state.activeSpace;
     String? imagePath = existing?.imagePath;
 
     openFullScreenForm(
@@ -59,7 +68,7 @@ class HeritageModuleView extends StatefulWidget {
       saveLabel: 'Lưu bài',
       accentColor: const Color(0xFFB45309),
       deleteLabel: 'Xóa bài viết này',
-      onDelete: existing == null
+      onDelete: (existing == null || !state.canDeleteRecords(spaceOwner))
           ? null
           : () => state.removeHeritageArticle(existing.id),
       onSave: (pageCtx, setFormState) {
@@ -81,13 +90,18 @@ class HeritageModuleView extends StatefulWidget {
                 .trim()
                 .replaceAll('\n', ' ')
                 .substring(0, contentCtrl.text.trim().length.clamp(0, 110));
+        final chosenAuthorId = authorIds.isNotEmpty ? authorIds.first : null;
+        final resolvedAuthor = chosenAuthorId != null
+            ? state.resolveMemberName(chosenAuthorId, authorText)
+            : authorText.trim();
 
         if (existing == null) {
           state.addHeritageArticle(HeritageArticle(
             id: 'her_${now.millisecondsSinceEpoch}',
             title: titleCtrl.text.trim(),
             category: category,
-            author: authorCtrl.text.trim(),
+            author: resolvedAuthor,
+            authorId: chosenAuthorId,
             summary: autoSummary,
             content: contentCtrl.text.trim(),
             updatedAt: dateStr,
@@ -98,7 +112,8 @@ class HeritageModuleView extends StatefulWidget {
           state.updateHeritageArticle(existing.copyWith(
             title: titleCtrl.text.trim(),
             category: category,
-            author: authorCtrl.text.trim(),
+            author: resolvedAuthor,
+            authorId: chosenAuthorId,
             summary: autoSummary,
             content: contentCtrl.text.trim(),
             updatedAt: dateStr,
@@ -119,7 +134,8 @@ class HeritageModuleView extends StatefulWidget {
               maxLines: 3,
               decoration: const InputDecoration(
                 labelText: 'Tiêu đề bài viết *',
-                hintText: 'VD: Văn khấn ngày Giỗ, Kinh nghiệm làm cỗ, Gia huấn...',
+                hintText:
+                    'VD: Văn khấn ngày Giỗ, Kinh nghiệm làm cỗ, Gia huấn...',
                 alignLabelWithHint: true,
               ),
             ),
@@ -165,11 +181,22 @@ class HeritageModuleView extends StatefulWidget {
               ],
             ),
             const SizedBox(height: 14),
-            TextField(
-              controller: authorCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Người biên soạn / Nguồn truyền lại',
-              ),
+            HubMemberPicker(
+              state: state,
+              space: spaceOwner,
+              label: 'Người biên soạn / Nguồn truyền lại',
+              helperText:
+                  'Có thể chọn thành viên hiện tại hoặc tiền nhân trên Gia phả.',
+              includeDeceased: true,
+              allowClear: true,
+              selectedIds: authorIds,
+              fallbackSelectedText: authorText,
+              onSelected: (picked) {
+                setFormState(() {
+                  authorIds = picked.map((c) => c.id).toList();
+                  authorText = picked.isEmpty ? '' : picked.first.name;
+                });
+              },
             ),
             const SizedBox(height: 14),
             TextField(
@@ -307,15 +334,20 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
       return true;
     }).toList();
 
+    final canEdit = state.canEditHeritage();
+
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.edit_note_rounded),
-        label: const Text('Viết bài mới'),
-        backgroundColor: const Color(0xFFB45309),
-        foregroundColor: Colors.white,
-        onPressed: () => HeritageModuleView.openArticleEditor(context, state),
-      ),
+      floatingActionButton: canEdit
+          ? FloatingActionButton.extended(
+              icon: const Icon(Icons.edit_note_rounded),
+              label: const Text('Viết bài mới'),
+              backgroundColor: const Color(0xFFB45309),
+              foregroundColor: Colors.white,
+              onPressed: () =>
+                  HeritageModuleView.openArticleEditor(context, state),
+            )
+          : null,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 92),
         children: [
@@ -371,6 +403,8 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
           else
             ...articles.map((art) {
               final c = _catColor(art.category);
+              final authorName =
+                  state.resolveMemberName(art.authorId, art.author);
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: SoftSurfaceCard(
@@ -427,10 +461,10 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
-                      if (art.author.isNotEmpty) ...[
+                      if (authorName.isNotEmpty) ...[
                         const SizedBox(height: 8),
                         Text(
-                          'Biên soạn: ${art.author}',
+                          'Biên soạn: $authorName',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -491,6 +525,10 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
           );
         }
         final article = found.first;
+        final authorName =
+            widget.state.resolveMemberName(article.authorId, article.author);
+        final canEdit = widget.state.canEditHeritage(article.spaceOwner);
+        final canDelete = widget.state.canDeleteRecords(article.spaceOwner);
 
         return Scaffold(
           appBar: AppBar(
@@ -512,25 +550,27 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                 onPressed: () => setState(
                     () => _fontSize = (_fontSize + 1.5).clamp(14.0, 28.0)),
               ),
-              IconButton(
-                tooltip: article.pinned ? 'Bỏ ghim' : 'Ghim lên đầu',
-                icon: Icon(
-                  article.pinned
-                      ? Icons.push_pin_rounded
-                      : Icons.push_pin_outlined,
+              if (canEdit)
+                IconButton(
+                  tooltip: article.pinned ? 'Bỏ ghim' : 'Ghim lên đầu',
+                  icon: Icon(
+                    article.pinned
+                        ? Icons.push_pin_rounded
+                        : Icons.push_pin_outlined,
+                  ),
+                  onPressed: () =>
+                      widget.state.togglePinHeritageArticle(article.id),
                 ),
-                onPressed: () =>
-                    widget.state.togglePinHeritageArticle(article.id),
-              ),
-              IconButton(
-                tooltip: 'Chỉnh sửa',
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: () => HeritageModuleView.openArticleEditor(
-                  context,
-                  widget.state,
-                  existing: article,
+              if (canEdit)
+                IconButton(
+                  tooltip: 'Chỉnh sửa',
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: () => HeritageModuleView.openArticleEditor(
+                    context,
+                    widget.state,
+                    existing: article,
+                  ),
                 ),
-              ),
             ],
           ),
           body: SafeArea(
@@ -538,7 +578,8 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
               children: [
                 StatusPill(
-                  label: '${article.category} • ${article.spaceOwner.shortLabel}',
+                  label:
+                      '${article.category} • ${article.spaceOwner.shortLabel}',
                   backgroundColor: const Color(0xFFFEF3C7),
                   textColor: AppTheme.primaryAmberDark,
                   fontSize: 12,
@@ -556,7 +597,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '${article.author.isNotEmpty ? "${article.author} • " : ""}Cập nhật ${article.updatedAt}',
+                  '${authorName.isNotEmpty ? "$authorName • " : ""}Cập nhật ${article.updatedAt}',
                   style: TextStyle(
                     fontSize: 13,
                     color: AppTheme.muted(context),
@@ -626,29 +667,31 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppTheme.loveRoseDark,
-                    side: BorderSide(
-                      color: AppTheme.loveRose.withValues(alpha: 0.45),
+                if (canDelete) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.loveRoseDark,
+                      side: BorderSide(
+                        color: AppTheme.loveRose.withValues(alpha: 0.45),
+                      ),
+                      minimumSize: const Size(double.infinity, 48),
                     ),
-                    minimumSize: const Size(double.infinity, 48),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                    label: const Text('Xóa bài viết này'),
+                    onPressed: () async {
+                      final ok = await confirmDeleteDialog(
+                        context,
+                        title: 'Xóa bài viết Nếp Nhà?',
+                        message:
+                            'Bài viết "${article.title}" sẽ bị xóa vĩnh viễn. Bạn chắc chắn muốn xóa?',
+                      );
+                      if (!ok) return;
+                      widget.state.removeHeritageArticle(article.id);
+                      if (context.mounted) Navigator.of(context).pop();
+                    },
                   ),
-                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                  label: const Text('Xóa bài viết này'),
-                  onPressed: () async {
-                    final ok = await confirmDeleteDialog(
-                      context,
-                      title: 'Xóa bài viết Nếp Nhà?',
-                      message:
-                          'Bài viết "${article.title}" sẽ bị xóa vĩnh viễn. Bạn chắc chắn muốn xóa?',
-                    );
-                    if (!ok) return;
-                    widget.state.removeHeritageArticle(article.id);
-                    if (context.mounted) Navigator.of(context).pop();
-                  },
-                ),
+                ],
               ],
             ),
           ),

@@ -300,20 +300,21 @@ void main() {
       await tester.pumpWidget(const FamilyHubApp());
       await tester.pumpAndSettle();
 
-      // Tab 1: Hôm Nay shows all-spaces filter & Nhịp cầu yêu thương
-      expect(find.text('Tất cả hôm nay'), findsOneWidget);
+      // Tab 1: Hôm Nay shows icon-only all-spaces filter & Nhịp cầu yêu thương
+      expect(find.byTooltip('Tất cả hôm nay'), findsOneWidget);
+      expect(find.text('Tất cả hôm nay'), findsNothing);
       expect(find.text('NHỊP CẦU YÊU THƯƠNG'), findsOneWidget);
       expect(find.text('Hôm Nay'), findsOneWidget);
       expect(find.text('Lịch'), findsOneWidget);
       expect(find.text('Sổ Tay'), findsOneWidget);
       expect(find.text('Gia Đình'), findsOneWidget);
 
-      // Tab 2: Lịch defaults to Week View with Space filters
+      // Tab 2: Lịch defaults to Week View with icon-only All Space filter
       await tester.tap(find.text('Lịch'));
       await tester.pumpAndSettle();
       expect(find.text('Tuần'), findsOneWidget);
       expect(find.text('Tháng'), findsOneWidget);
-      expect(find.text('Tất cả'), findsOneWidget);
+      expect(find.byTooltip('Tất cả không gian'), findsOneWidget);
 
       // Tab 3: Sổ Tay opens as 2-Tier Functional Group Grid WITHOUT redundant Tùy chỉnh button
       await tester.tap(find.text('Sổ Tay'));
@@ -383,6 +384,7 @@ void main() {
         id: 'task_test_1',
         title: 'Vệ sinh điều hòa phòng ngủ',
         assignee: 'Nguyễn Hùng',
+        assigneeIds: ['fm1'],
         dueDate: '22/12/2026',
         recurrence: 'Một lần',
         spaceOwner: AppSpace.family,
@@ -393,6 +395,7 @@ void main() {
         startDate: '24/12/2026',
         endDate: '28/12/2026',
         leader: 'Trần Thị Mai',
+        leaderId: 'fm2',
         budgetVnd: 15000000,
         spaceOwner: AppSpace.family,
         steps: [
@@ -433,6 +436,64 @@ void main() {
         s2.heritageArticlesForSpace(AppSpace.clan).any((a) => a.id == 'her_test_1'),
         isTrue,
       );
+    });
+
+    test('enforces SpaceAccessLevel permissions, last-admin protection, dynamic member resolution, and sensitive note persistence', () async {
+      final store = MemoryKeyValueStore();
+      final state = FamilyHubState(storage: store);
+      await state.loadFromStorage();
+
+      // Default Family has 2 admins (fm1, fm2). Demote fm2 -> succeeds.
+      final fm2 = state.spaceSettings(AppSpace.family).members.firstWhere((m) => m.id == 'fm2');
+      expect(
+        state.updateSpaceMember(AppSpace.family, fm2.copyWith(accessLevel: SpaceAccessLevel.member)),
+        isTrue,
+      );
+
+      // Now fm1 is the ONLY admin -> cannot demote or remove fm1 (Last-Admin Protection!)
+      final fm1 = state.spaceSettings(AppSpace.family).members.firstWhere((m) => m.id == 'fm1');
+      expect(state.canRemoveSpaceMember(AppSpace.family, 'fm1'), isFalse);
+      expect(state.removeSpaceMember(AppSpace.family, 'fm1'), isFalse);
+      expect(
+        state.updateSpaceMember(AppSpace.family, fm1.copyWith(accessLevel: SpaceAccessLevel.member)),
+        isFalse,
+      );
+
+      // Dynamic member resolution when renaming a SpaceMember
+      expect(
+        state.updateSpaceMember(AppSpace.family, fm1.copyWith(name: 'Nguyễn Văn Hùng')),
+        isTrue,
+      );
+      final task1 = state.tasks.firstWhere((t) => t.id == 'task_1');
+      expect(state.resolveMemberNames(task1.assigneeIds, task1.assignee), 'Nguyễn Văn Hùng');
+
+      // Role preview permission matrix (fm3 = member, fm4 = viewer)
+      state.setActingMember('fm3');
+      expect(state.currentAccessLevel(AppSpace.family), SpaceAccessLevel.member);
+      expect(state.canManageSpace(AppSpace.family), isFalse);
+      expect(state.canEditFinance(AppSpace.family), isFalse);
+      expect(state.canAccessSharedVault(AppSpace.family), isFalse);
+      expect(state.canDeleteRecords(AppSpace.family), isFalse);
+      expect(state.isTaskAssignedToActingMember(task1), isFalse);
+
+      // Reset to main account (admin)
+      state.setActingMember(null);
+      expect(state.canManageSpace(AppSpace.family), isTrue);
+      expect(state.canEditFinance(AppSpace.family), isTrue);
+      expect(state.canAccessSharedVault(AppSpace.family), isTrue);
+      expect(state.isTaskAssignedToActingMember(task1), isTrue);
+
+      // Sensitive Note persistence round-trip
+      state.addSharedNote(
+        'Mã két sắt phòng ngủ',
+        '886622',
+        spaceOwner: 'FAMILY',
+        isSensitive: true,
+      );
+      final restored = FamilyHubState(storage: store);
+      await restored.loadFromStorage();
+      final savedNote = restored.visibleNotes.firstWhere((n) => n.title == 'Mã két sắt phòng ngủ');
+      expect(savedNote.isSensitive, isTrue);
     });
 
     testWidgets(
@@ -477,6 +538,41 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text('A+'), findsOneWidget);
       expect(find.text('Xóa bài viết này'), findsOneWidget);
+    });
+
+    testWidgets(
+        'masks sensitive notes in list and requires PIN verification before revealing content',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(const FamilyHubApp());
+      await tester.pumpAndSettle();
+
+      // Go to Sổ Tay -> Nếp Nhà & Ghi Chép -> Ghi Chú Nhanh
+      await tester.tap(find.text('Sổ Tay'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Nếp Nhà & Ghi Chép'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Nếp Nhà & Ghi Chép'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ghi Chú Nhanh'));
+      await tester.pumpAndSettle();
+
+      // Sensitive seed note is masked and secret password is NOT exposed in list
+      expect(find.text('Mật Khẩu Wifi & Khóa Cửa Thông Minh'), findsOneWidget);
+      expect(find.text('Nhạy cảm'), findsOneWidget);
+      expect(find.text('•••••••• • Chạm để xác thực xem nội dung'), findsOneWidget);
+      expect(find.textContaining('HungMai2026@'), findsNothing);
+
+      // Tap sensitive note -> prompts PIN dialog (biometrics unsupported in test)
+      await tester.tap(find.text('Mật Khẩu Wifi & Khóa Cửa Thông Minh'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mở ghi chú nhạy cảm'), findsOneWidget);
+
+      // Enter default PIN 1234 and confirm -> reveals actual note content
+      await tester.enterText(find.byType(TextField).last, '1234');
+      await tester.tap(find.text('Xác nhận'));
+      await tester.pumpAndSettle();
+      expect(find.text('Đã mở khóa'), findsOneWidget);
+      expect(find.textContaining('HungMai2026@'), findsOneWidget);
     });
   });
 }

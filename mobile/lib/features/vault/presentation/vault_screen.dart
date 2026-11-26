@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/member_picker.dart';
 
 class VaultScreen extends StatefulWidget {
   const VaultScreen({super.key});
@@ -512,8 +513,13 @@ class _VaultScreenState extends State<VaultScreen> {
 
   void _showBreakGlassDialog(FamilyHubState state) {
     final current = state.emergencyGrant;
-    final nameCtrl = TextEditingController(text: current.grantedToName);
-    final relCtrl = TextEditingController(text: current.grantedToRelation);
+    List<String> delegateIds = HubMemberPicker.resolveInitialIds(
+      state,
+      AppSpace.family,
+      legacyName: current.grantedToName,
+    );
+    String delegateName = current.grantedToName;
+    String delegateRelation = current.grantedToRelation;
     int selectedHours = 24;
     bool active = current.active;
 
@@ -524,11 +530,11 @@ class _VaultScreenState extends State<VaultScreen> {
       accentColor: AppTheme.loveRose,
       onSave: (pageCtx, setFormState) {
         state.configureEmergencyBreakGlass(
-          grantedToName: nameCtrl.text.trim().isNotEmpty
-              ? nameCtrl.text.trim()
+          grantedToName: delegateName.trim().isNotEmpty
+              ? delegateName.trim()
               : current.grantedToName,
-          grantedToRelation: relCtrl.text.trim().isNotEmpty
-              ? relCtrl.text.trim()
+          grantedToRelation: delegateRelation.trim().isNotEmpty
+              ? delegateRelation.trim()
               : current.grantedToRelation,
           active: active,
           duration: Duration(hours: selectedHours),
@@ -548,15 +554,31 @@ class _VaultScreenState extends State<VaultScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            TextField(
-              controller: nameCtrl,
-              decoration:
-                  const InputDecoration(labelText: 'Họ tên người được ủy quyền'),
+            HubMemberPicker(
+              state: state,
+              space: AppSpace.family,
+              label: 'Người thân được ủy quyền',
+              helperText:
+                  'Chọn đúng thành viên để tự động liên kết mối quan hệ.',
+              selectedIds: delegateIds,
+              fallbackSelectedText: delegateName,
+              onSelected: (picked) {
+                setFormState(() {
+                  delegateIds = picked.map((c) => c.id).toList();
+                  if (picked.isNotEmpty) {
+                    delegateName = picked.first.name;
+                    delegateRelation =
+                        picked.first.relation.split(' • ').first;
+                  }
+                });
+              },
             ),
             const SizedBox(height: 14),
-            TextField(
-              controller: relCtrl,
-              decoration: const InputDecoration(labelText: 'Mối quan hệ'),
+            HubRelationPicker(
+              space: AppSpace.family,
+              initialValue: delegateRelation,
+              labelText: 'Mối quan hệ',
+              onChanged: (v) => delegateRelation = v,
             ),
           ],
         ),
@@ -618,8 +640,9 @@ class _VaultScreenState extends State<VaultScreen> {
         final grant = state.emergencyGrant;
         final grantValid = grant.isValidAt(DateTime.now());
         final docs = state.visibleVaultDocs;
+        final canAccessVault = state.canAccessSharedVault();
 
-        if (!_isUnlocked) {
+        if (!_isUnlocked || !canAccessVault) {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             children: [
@@ -652,23 +675,35 @@ class _VaultScreenState extends State<VaultScreen> {
                             height: 84,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: AppTheme.primaryEmerald.withValues(alpha: 0.16),
+                              color: AppTheme.primaryEmerald
+                                  .withValues(alpha: 0.16),
                               border: Border.all(
-                                color: AppTheme.primaryEmerald.withValues(alpha: 0.5),
+                                color: AppTheme.primaryEmerald
+                                    .withValues(alpha: 0.5),
                                 width: 1.5,
                               ),
                             ),
-                            child: const Icon(
-                              Icons.shield_rounded,
+                            child: Icon(
+                              canAccessVault
+                                  ? Icons.shield_rounded
+                                  : Icons.lock_person_rounded,
                               size: 42,
-                              color: Color(0xFF34D399),
+                              color: canAccessVault
+                                  ? const Color(0xFF34D399)
+                                  : AppTheme.primaryAmber,
                             ),
                           ),
                           const SizedBox(height: 18),
-                          const StatusPill(
-                            label: 'KHÓA BẢO MẬT RIÊNG TƯ',
-                            backgroundColor: Color(0x2210B981),
-                            textColor: Color(0xFF6EE7B7),
+                          StatusPill(
+                            label: canAccessVault
+                                ? 'KHÓA BẢO MẬT RIÊNG TƯ'
+                                : 'GIỚI HẠN QUYỀN TRUY CẬP',
+                            backgroundColor: canAccessVault
+                                ? const Color(0x2210B981)
+                                : const Color(0x22F59E0B),
+                            textColor: canAccessVault
+                                ? const Color(0xFF6EE7B7)
+                                : const Color(0xFFFCD34D),
                             fontSize: 10.5,
                           ),
                           const SizedBox(height: 12),
@@ -688,7 +723,9 @@ class _VaultScreenState extends State<VaultScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            '${docs.length} giấy tờ quan trọng được bảo vệ an toàn trong không gian ${state.spaceHubNavLabel}.',
+                            canAccessVault
+                                ? '${docs.length} giấy tờ quan trọng được bảo vệ an toàn trong không gian ${state.spaceHubNavLabel}.'
+                                : 'Bạn đang ở cấp "${state.currentAccessLevel().labelFor(state.activeSpace)}". Két Giấy Tờ chỉ dành cho Quản trị viên hoặc khi được bật ủy quyền khẩn cấp.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 13.5,
@@ -708,9 +745,14 @@ class _VaultScreenState extends State<VaultScreen> {
                                   borderRadius: BorderRadius.circular(16),
                                 ),
                               ),
-                              icon: const Icon(Icons.fingerprint_rounded, size: 26),
-                              label: const Text('Mở Khóa Két Giấy Tờ'),
-                              onPressed: () => _unlockVault(state),
+                              icon: const Icon(Icons.fingerprint_rounded,
+                                  size: 26),
+                              label: Text(canAccessVault
+                                  ? 'Mở Khóa Két Giấy Tờ'
+                                  : 'Cần quyền Quản trị để mở'),
+                              onPressed: canAccessVault
+                                  ? () => _unlockVault(state)
+                                  : null,
                             ),
                           ),
                         ],
