@@ -3,6 +3,7 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../notebook/presentation/heritage_module_view.dart';
 
 /// Tab 2: Lịch Âm–Dương Hợp Nhất — Mặc định hiển thị theo Tuần (Week View)
 /// với tùy chọn mở rộng Tháng, bộ lọc theo Không gian & Chủ đề, tự động tổng hợp
@@ -788,8 +789,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   Text(
                     item.title,
                     style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      height: 1.3,
                       color: AppTheme.ink(context),
                       decoration: item.isCompleted
                           ? TextDecoration.lineThrough
@@ -797,13 +799,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     ),
                   ),
                   if (item.subtitle.isNotEmpty) ...[
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     Text(
                       item.subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12.5,
+                        height: 1.35,
                         color: AppTheme.muted(context),
                       ),
                     ),
@@ -844,6 +845,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final isLoan = item.id.startsWith('u_loan_');
     final isVaccine = item.id.startsWith('u_vac_');
     final isVehicleInsp = item.id.startsWith('u_veh_insp_');
+    final isTask = item.id.startsWith('u_task_');
+    final isAnnivOrMoon = item.sourceType == CalendarSourceType.anniversary;
+    final prayers = isAnnivOrMoon ? state.allPrayerArticles() : const <HeritageArticle>[];
 
     showModalBottomSheet(
       context: context,
@@ -928,6 +932,24 @@ class _CalendarScreenState extends State<CalendarScreen> {
             const SizedBox(height: 20),
             Row(
               children: [
+                if (isTask)
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.accentTeal,
+                      ),
+                      icon: Icon(item.isCompleted
+                          ? Icons.undo_rounded
+                          : Icons.check_circle_rounded),
+                      label: Text(item.isCompleted
+                          ? 'Đánh dấu chưa xong'
+                          : 'Đánh dấu đã hoàn thành'),
+                      onPressed: () {
+                        state.toggleTaskCompleted(item.sourceId);
+                        Navigator.pop(ctx);
+                      },
+                    ),
+                  ),
                 if (isBill)
                   Expanded(
                     child: FilledButton.icon(
@@ -1002,18 +1024,52 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           backgroundColor: AppTheme.loveRose),
                       icon: const Icon(Icons.delete_rounded, size: 18),
                       label: const Text('Xóa'),
-                      onPressed: () {
+                      onPressed: () async {
+                        final ok = await confirmDeleteDialog(
+                          ctx,
+                          title: 'Xóa sự kiện này?',
+                          message:
+                              'Bạn chắc chắn muốn xóa sự kiện "${item.title}" khỏi lịch?',
+                        );
+                        if (!ok) return;
                         state.removeCustomEvent(item.sourceId);
-                        Navigator.pop(ctx);
+                        if (ctx.mounted) Navigator.pop(ctx);
                       },
                     ),
                   ),
                 ],
-                if (!isBill &&
+                if (isAnnivOrMoon && prayers.isNotEmpty && !isCustom)
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFFB45309),
+                      ),
+                      icon: const Icon(Icons.auto_stories_rounded, size: 18),
+                      label: const Text('Đọc Văn khấn (Nếp Nhà)'),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        final targetArticle = item.id.startsWith('u_moon_')
+                            ? prayers.firstWhere(
+                                (p) => p.title.toLowerCase().contains('rằm'),
+                                orElse: () => prayers.first,
+                              )
+                            : prayers.first;
+                        HeritageModuleView.openArticleReader(
+                          context,
+                          state,
+                          targetArticle,
+                          initialFontSize: 18,
+                        );
+                      },
+                    ),
+                  ),
+                if (!isTask &&
+                    !isBill &&
                     !isLoan &&
                     !isVaccine &&
                     !isVehicleInsp &&
-                    !isCustom)
+                    !isCustom &&
+                    !(isAnnivOrMoon && prayers.isNotEmpty))
                   Expanded(
                     child: FilledButton.tonal(
                       onPressed: () => Navigator.pop(ctx),

@@ -517,6 +517,13 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
                   icon: const Icon(Icons.delete_outline_rounded, size: 19),
                   label: Text(widget.deleteLabel ?? 'Xóa mục này'),
                   onPressed: () async {
+                    final confirmed = await confirmDeleteDialog(
+                      context,
+                      title: widget.deleteLabel ?? 'Xác nhận xóa',
+                      message:
+                          'Mục này sẽ bị xóa khỏi danh sách và không thể hoàn tác. Bạn chắc chắn muốn xóa?',
+                    );
+                    if (!confirmed) return;
                     await widget.onDelete!();
                     if (context.mounted) Navigator.of(context).pop();
                   },
@@ -528,4 +535,35 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
       ),
     );
   }
+}
+
+/// Shows a mandatory confirmation dialog before any destructive delete action.
+Future<bool> confirmDeleteDialog(
+  BuildContext context, {
+  required String title,
+  String? message,
+  String confirmLabel = 'Xóa',
+}) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Text(
+        message ??
+            'Hành động này sẽ xóa vĩnh viễn mục đã chọn. Bạn có chắc chắn muốn tiếp tục?',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Hủy'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppTheme.loveRose),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: Text(confirmLabel),
+        ),
+      ],
+    ),
+  );
+  return result == true;
 }

@@ -437,6 +437,14 @@ class _VaultScreenState extends State<VaultScreen> {
                       icon: const Icon(Icons.delete_outline_rounded, size: 18),
                       label: const Text('Xóa vĩnh viễn'),
                       onPressed: () async {
+                        final ok = await confirmDeleteDialog(
+                          ctx,
+                          title: 'Xóa vĩnh viễn giấy tờ?',
+                          message:
+                              'Giấy tờ "${item.title}" và ảnh đính kèm (nếu có) sẽ bị xóa khỏi Két bảo mật.',
+                          confirmLabel: 'Xóa vĩnh viễn',
+                        );
+                        if (!ok) return;
                         await state.removeVaultDocument(item.id);
                         if (ctx.mounted) Navigator.pop(ctx);
                       },

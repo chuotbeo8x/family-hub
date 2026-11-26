@@ -42,6 +42,9 @@ extension AppSpaceX on AppSpace {
 }
 
 enum OptionalModule {
+  tasks,
+  plans,
+  heritage,
   vehicles,
   education,
   loans,
@@ -57,12 +60,14 @@ class ModuleMeta {
   final String title;
   final String subtitle;
   final IconData icon;
+  final String groupTitle;
 
   const ModuleMeta({
     required this.id,
     required this.title,
     required this.subtitle,
     required this.icon,
+    this.groupTitle = 'Khác',
   });
 }
 
@@ -521,6 +526,9 @@ class SpaceSettings {
           billingCutoffDay: 1,
           careCycleDays: 5,
           enabledModules: {
+            OptionalModule.tasks: true,
+            OptionalModule.plans: true,
+            OptionalModule.heritage: false,
             OptionalModule.vehicles: true,
             OptionalModule.education: false,
             OptionalModule.loans: true,
@@ -535,12 +543,15 @@ class SpaceSettings {
         AppSpace.family: const SpaceSettings(
           space: AppSpace.family,
           name: 'Tổ Ấm Nhỏ (Hùng & Mai)',
-          subtitle: 'Hỏi thăm người thân, quỹ chung, giấy tờ nhà',
+          subtitle: 'Hỏi thăm người thân, quỹ chung, việc nhà & giấy tờ',
           accentColorValue: 0xFF0284C7,
           monthlyBudget: 25000000,
           billingCutoffDay: 1,
           careCycleDays: 5,
           enabledModules: {
+            OptionalModule.tasks: true,
+            OptionalModule.plans: true,
+            OptionalModule.heritage: true,
             OptionalModule.vehicles: true,
             OptionalModule.education: true,
             OptionalModule.loans: true,
@@ -584,7 +595,7 @@ class SpaceSettings {
         AppSpace.clan: const SpaceSettings(
           space: AppSpace.clan,
           name: 'Đại Tộc Nguyễn Văn',
-          subtitle: 'Gia phả, lịch giỗ họ, Quỹ Khuyến Học',
+          subtitle: 'Gia phả, Nếp nhà, lịch giỗ họ & Quỹ Khuyến Học',
           accentColorValue: 0xFFD97706,
           monthlyBudget: 30000000,
           billingCutoffDay: 1,
@@ -597,11 +608,14 @@ class SpaceSettings {
           anniversaryRemindDaysBefore: 3,
           requireApprovalForGenealogy: false,
           enabledModules: {
+            OptionalModule.tasks: true,
+            OptionalModule.plans: true,
+            OptionalModule.heritage: true,
             OptionalModule.vehicles: false,
             OptionalModule.education: false,
             OptionalModule.loans: false,
             OptionalModule.health: false,
-            OptionalModule.notes: true,
+            OptionalModule.notes: false,
             OptionalModule.mealPlan: false,
             OptionalModule.scholarship: true,
             OptionalModule.genealogyBook: true,
@@ -636,6 +650,8 @@ class SpaceSettings {
 enum CalendarSourceType {
   anniversary,
   event,
+  task,
+  plan,
   finance,
   health,
   education,
@@ -649,6 +665,10 @@ extension CalendarSourceTypeX on CalendarSourceType {
         return 'Giỗ chạp';
       case CalendarSourceType.event:
         return 'Sự kiện';
+      case CalendarSourceType.task:
+        return 'Công việc';
+      case CalendarSourceType.plan:
+        return 'Kế hoạch';
       case CalendarSourceType.finance:
         return 'Tài chính';
       case CalendarSourceType.health:
@@ -666,6 +686,10 @@ extension CalendarSourceTypeX on CalendarSourceType {
         return Icons.local_fire_department_rounded;
       case CalendarSourceType.event:
         return Icons.event_rounded;
+      case CalendarSourceType.task:
+        return Icons.task_alt_rounded;
+      case CalendarSourceType.plan:
+        return Icons.flag_rounded;
       case CalendarSourceType.finance:
         return Icons.receipt_long_rounded;
       case CalendarSourceType.health:
@@ -683,6 +707,10 @@ extension CalendarSourceTypeX on CalendarSourceType {
         return const Color(0xFFD97706);
       case CalendarSourceType.event:
         return const Color(0xFF4F46E5);
+      case CalendarSourceType.task:
+        return const Color(0xFF0D9488);
+      case CalendarSourceType.plan:
+        return const Color(0xFF9333EA);
       case CalendarSourceType.finance:
         return const Color(0xFF059669);
       case CalendarSourceType.health:

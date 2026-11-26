@@ -315,13 +315,14 @@ void main() {
       expect(find.text('Tháng'), findsOneWidget);
       expect(find.text('Tất cả'), findsOneWidget);
 
-      // Tab 3: Sổ Tay opens as Feature Grid + Tùy chỉnh button
+      // Tab 3: Sổ Tay opens as 2-Tier Functional Group Grid WITHOUT redundant Tùy chỉnh button
       await tester.tap(find.text('Sổ Tay'));
       await tester.pumpAndSettle();
       expect(find.text('Sổ Tay Gia Đình'), findsOneWidget);
-      expect(find.text('Thu & Chi'), findsOneWidget);
-      expect(find.text('Két Giấy Tờ'), findsOneWidget);
-      expect(find.text('Tùy chỉnh'), findsOneWidget);
+      expect(find.text('Tài Chính'), findsOneWidget);
+      expect(find.text('Công Việc & Kế Hoạch'), findsOneWidget);
+      expect(find.text('Nếp Nhà & Ghi Chép'), findsOneWidget);
+      expect(find.text('Tùy chỉnh'), findsNothing);
 
       // Open 3-Tier Settings from AppBar
       await tester.tap(find.byTooltip('Cài đặt'));
@@ -371,6 +372,111 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('Họp mặt cuối tuần'), findsOneWidget);
+    });
+
+    test('persists HouseholdTask, FamilyPlan, and HeritageArticle and syncs tasks/plans to Calendar', () async {
+      final store = MemoryKeyValueStore();
+      final s1 = FamilyHubState(storage: store);
+      await s1.loadFromStorage();
+
+      s1.addTask(const HouseholdTask(
+        id: 'task_test_1',
+        title: 'Vệ sinh điều hòa phòng ngủ',
+        assignee: 'Nguyễn Hùng',
+        dueDate: '22/12/2026',
+        recurrence: 'Một lần',
+        spaceOwner: AppSpace.family,
+      ));
+      s1.addPlan(const FamilyPlan(
+        id: 'plan_test_1',
+        title: 'Sửa lại tủ bếp cuối năm',
+        startDate: '24/12/2026',
+        endDate: '28/12/2026',
+        leader: 'Trần Thị Mai',
+        budgetVnd: 15000000,
+        spaceOwner: AppSpace.family,
+        steps: [
+          PlanStep(id: 'st_1', title: 'Đo đạc kích thước', done: true),
+          PlanStep(id: 'st_2', title: 'Chọn gỗ chống ẩm', done: false),
+        ],
+      ));
+      s1.addHeritageArticle(const HeritageArticle(
+        id: 'her_test_1',
+        title: 'Văn khấn Giao Thừa ngoài trời',
+        category: 'Văn cúng',
+        author: 'Bác Cả',
+        summary: 'Bài khấn đêm 30 Tết',
+        content: 'Nam mô A Di Đà Phật...',
+        updatedAt: '26/11/2026',
+        spaceOwner: AppSpace.clan,
+      ));
+
+      // Calendar aggregation checks
+      final dec22 = s1.unifiedEventsForDate(
+        DateTime(2026, 12, 22),
+        typeFilter: CalendarSourceType.task,
+      );
+      expect(dec22.any((e) => e.title == 'Vệ sinh điều hòa phòng ngủ'), isTrue);
+
+      final dec24 = s1.unifiedEventsForDate(
+        DateTime(2026, 12, 24),
+        typeFilter: CalendarSourceType.plan,
+      );
+      expect(dec24.any((e) => e.title.contains('Sửa lại tủ bếp cuối năm')), isTrue);
+
+      // Restore into fresh instance
+      final s2 = FamilyHubState(storage: store);
+      await s2.loadFromStorage();
+      expect(s2.tasks.any((t) => t.id == 'task_test_1'), isTrue);
+      expect(s2.plans.any((p) => p.id == 'plan_test_1' && p.completedSteps == 1), isTrue);
+      expect(
+        s2.heritageArticlesForSpace(AppSpace.clan).any((a) => a.id == 'her_test_1'),
+        isTrue,
+      );
+    });
+
+    testWidgets(
+        'opens Nếp Nhà reader from 2-tier Sổ Tay and requires confirmation dialog before deleting',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(const FamilyHubApp());
+      await tester.pumpAndSettle();
+
+      // Switch to Sổ Tay tab
+      await tester.tap(find.text('Sổ Tay'));
+      await tester.pumpAndSettle();
+
+      // Bring Nếp Nhà & Ghi Chép card into viewport and open it
+      await tester.ensureVisible(find.text('Nếp Nhà & Ghi Chép'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Nếp Nhà & Ghi Chép'));
+      await tester.pumpAndSettle();
+
+      // Shows 2-tier sub-tabs (Nếp Nhà + Ghi Chú Nhanh) and article title
+      expect(find.text('Nếp Nhà'), findsWidgets);
+      expect(find.text('Ghi Chú Nhanh'), findsOneWidget);
+      expect(find.text('Văn khấn Rằm & Mùng 1 hằng tháng tại gia'), findsOneWidget);
+
+      // Tap article to open full-screen book reader
+      await tester.tap(find.text('Văn khấn Rằm & Mùng 1 hằng tháng tại gia'));
+      await tester.pumpAndSettle();
+      expect(find.text('A+'), findsOneWidget);
+
+      // Scroll to delete button and tap -> MUST show confirmation AlertDialog first
+      await tester.drag(find.byType(ListView).first, const Offset(0, -1000));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Xóa bài viết này'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Xóa bài viết này'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text('Xóa bài viết Nếp Nhà?'), findsOneWidget);
+
+      // Tap Hủy -> reader stays open and article was NOT deleted
+      await tester.tap(find.text('Hủy'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('A+'), findsOneWidget);
+      expect(find.text('Xóa bài viết này'), findsOneWidget);
     });
   });
 }

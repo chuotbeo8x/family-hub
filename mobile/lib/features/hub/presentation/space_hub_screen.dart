@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../genealogy/presentation/genealogy_dual_view.dart';
 import '../../settings/presentation/settings_screen.dart';
+import 'clan_pdf_export_page.dart';
 
 /// Tab 4: Cá Nhân / Gia Đình / Dòng Họ — Dữ liệu động từ Settings 3 tầng + Gia Phả.
 class SpaceHubScreen extends StatefulWidget {
@@ -15,8 +16,6 @@ class SpaceHubScreen extends StatefulWidget {
 }
 
 class _SpaceHubScreenState extends State<SpaceHubScreen> {
-  bool _exportingPdf = false;
-
   void _openSettings(BuildContext context, int initialTab, {AppSpace? space}) {
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -24,99 +23,6 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
           initialTab: initialTab,
           initialSpace: space,
         ),
-      ),
-    );
-  }
-
-  Future<void> _exportRealPdf(BuildContext context, FamilyHubState state) async {
-    final clanCfg = state.spaceSettings(AppSpace.clan);
-    setState(() => _exportingPdf = true);
-    try {
-      final filePath = await NativeActionsService.generateAndShareGenealogyPdf(
-        clanName: state.spaceTitleFor(AppSpace.clan),
-        members: state.genealogy.members,
-        preface: clanCfg.genealogyBookPreface,
-        clanHeadName: clanCfg.clanHeadName,
-        hometown: clanCfg.clanHometown,
-        shareImmediately: true,
-      );
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text('Đã xuất file PDF Sách Gia Phả tại: $filePath'),
-        ),
-      );
-    } catch (e) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text('Không thể xuất PDF: $e'),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _exportingPdf = false);
-    }
-  }
-
-  void _showGenealogyBookSummary(BuildContext context, FamilyHubState state) {
-    final clanCfg = state.spaceSettings(AppSpace.clan);
-    final members = state.genealogy.members;
-    final deceased = members.where((m) => !m.isAlive).toList();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Sách Gia Phả In Ấn (PDF)'),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                state.spaceTitleFor(AppSpace.clan).toUpperCase(),
-                style:
-                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-              ),
-              const SizedBox(height: 6),
-              Text('Tổng số hồ sơ phả đồ: ${members.length} thành viên'),
-              Text('Số ngày giỗ đã lưu: ${deceased.length} ngày giỗ Âm lịch'),
-              if (clanCfg.genealogyBookPreface.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  '"${clanCfg.genealogyBookPreface}"',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-              ],
-              const Divider(height: 20),
-              ...members.map((m) => Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(
-                      '• Đời ${m.generation} | ${m.name} (${m.relation} - ${m.branch})'
-                      '${!m.isAlive && m.deathAnniversaryLunar != null ? " — Giỗ: ${m.deathAnniversaryLunar}" : ""}',
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                  )),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Đóng')),
-          FilledButton.icon(
-            icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
-            label: const Text('Xuất & Chia Sẻ File PDF'),
-            onPressed: _exportingPdf
-                ? null
-                : () {
-                    Navigator.pop(ctx);
-                    _exportRealPdf(context, state);
-                  },
-          ),
-        ],
       ),
     );
   }
@@ -505,11 +411,9 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                       Text(
                         'Trưởng họ: ${clanCfg.clanHeadName} • ${state.genealogy.members.length} hồ sơ',
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 12.5,
                           color: AppTheme.primaryAmberDark,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
@@ -524,17 +428,9 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                     OptionalModule.genealogyBook, AppSpace.clan)) ...[
                   const SizedBox(width: 4),
                   IconButton.filledTonal(
-                    icon: _exportingPdf
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.picture_as_pdf_rounded),
-                    tooltip: 'Xuất Sách Gia Phả PDF',
-                    onPressed: _exportingPdf
-                        ? null
-                        : () => _showGenealogyBookSummary(context, state),
+                    icon: const Icon(Icons.picture_as_pdf_rounded),
+                    tooltip: 'Xuất PDF Gia Phả & Lịch Giỗ',
+                    onPressed: () => openClanPdfExportPage(context, state),
                   ),
                 ],
               ],

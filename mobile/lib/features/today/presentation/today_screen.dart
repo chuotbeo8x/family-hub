@@ -234,7 +234,15 @@ class _TodayScreenState extends State<TodayScreen> {
                               IconButton(
                                 icon: const Icon(Icons.delete_outline_rounded,
                                     size: 20, color: AppTheme.loveRose),
-                                onPressed: () => state.removeCareSuggestion(c.id),
+                                onPressed: () async {
+                                  final ok = await confirmDeleteDialog(
+                                    ctx,
+                                    title: 'Xóa khỏi Vòng Tròn Yêu Thương?',
+                                    message:
+                                        'Xóa "${c.personName}" khỏi danh sách nhắc hỏi thăm?',
+                                  );
+                                  if (ok) state.removeCareSuggestion(c.id);
+                                },
                               ),
                             ],
                           ),
@@ -314,7 +322,15 @@ class _TodayScreenState extends State<TodayScreen> {
                           IconButton(
                             icon: const Icon(Icons.close_rounded,
                                 size: 18, color: AppTheme.inkMuted),
-                            onPressed: () => state.deleteLoveMessage(m.id),
+                            onPressed: () async {
+                              final ok = await confirmDeleteDialog(
+                                ctx,
+                                title: 'Xóa lời chúc này?',
+                                message:
+                                    'Xóa lời chúc đã gửi tới "${m.recipient}" khỏi lịch sử?',
+                              );
+                              if (ok) state.deleteLoveMessage(m.id);
+                            },
                           ),
                         ],
                       ),
@@ -679,25 +695,24 @@ class _TodayScreenState extends State<TodayScreen> {
                   Text(
                     item.title,
                     style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      height: 1.3,
                       color: AppTheme.ink(context),
                       decoration:
                           item.isCompleted ? TextDecoration.lineThrough : null,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                  if (item.subtitle.isNotEmpty)
+                  if (item.subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 2),
                     Text(
                       item.subtitle,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 12.5,
                         color: AppTheme.muted(context),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
+                  ],
                 ],
               ),
             ),
@@ -726,6 +741,7 @@ class _TodayScreenState extends State<TodayScreen> {
         ? state.medicineDoses
         : state.medicinesForSpace(_spaceFilter);
     final todaySchedule = state.todayUnifiedItems(spaceFilter: _spaceFilter);
+    final todayTasksList = state.todayTasks(spaceFilter: _spaceFilter);
     final upcomingSchedule =
         state.upcomingUnifiedItems(days: 7, spaceFilter: _spaceFilter);
 
@@ -1181,6 +1197,95 @@ class _TodayScreenState extends State<TodayScreen> {
             ),
           ),
 
+        // 4B. VIỆC CẦN LÀM HÔM NAY (Tất cả không gian)
+        if (todayTasksList.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          SectionHeader(
+            title:
+                'Việc Cần Làm Hôm Nay (${todayTasksList.where((t) => !t.completed).length})',
+            actionLabel: 'Sổ Tay',
+            onAction: () => state.setTabIndex(2),
+          ),
+          const SizedBox(height: 10),
+          SoftSurfaceCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              children: [
+                for (var i = 0; i < todayTasksList.length; i++) ...[
+                  if (i > 0)
+                    const Divider(height: 1, indent: 56, endIndent: 16),
+                  Builder(builder: (_) {
+                    final task = todayTasksList[i];
+                    final spColor =
+                        state.spaceSettings(task.spaceOwner).accentColor;
+                    return InkWell(
+                      onTap: () => state.toggleTaskCompleted(task.id),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 10, 14, 10),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Checkbox(
+                              visualDensity: VisualDensity.compact,
+                              activeColor: AppTheme.accentTeal,
+                              value: task.completed,
+                              onChanged: (_) =>
+                                  state.toggleTaskCompleted(task.id),
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    task.title,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.3,
+                                      decoration: task.completed
+                                          ? TextDecoration.lineThrough
+                                          : null,
+                                      color: task.completed
+                                          ? AppTheme.muted(context)
+                                          : AppTheme.ink(context),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    children: [
+                                      StatusPill(
+                                        label: task.spaceOwner.shortLabel,
+                                        backgroundColor:
+                                            spColor.withValues(alpha: 0.12),
+                                        textColor: spColor,
+                                        fontSize: 10.5,
+                                      ),
+                                      Text(
+                                        '${task.assignee} • ${task.recurrence}',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: AppTheme.muted(context),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+              ],
+            ),
+          ),
+        ],
+
         if (upcomingSchedule.isNotEmpty) ...[
           const SizedBox(height: 18),
           SectionHeader(
@@ -1382,7 +1487,15 @@ class _TodayScreenState extends State<TodayScreen> {
                               visualDensity: VisualDensity.compact,
                               icon: const Icon(Icons.close_rounded,
                                   size: 17, color: AppTheme.inkMuted),
-                              onPressed: () => state.removeShoppingItem(item.id),
+                              onPressed: () async {
+                                final ok = await confirmDeleteDialog(
+                                  context,
+                                  title: 'Xóa món cần mua?',
+                                  message:
+                                      'Xóa "${item.name}" khỏi danh sách đi chợ?',
+                                );
+                                if (ok) state.removeShoppingItem(item.id);
+                              },
                             ),
                           ],
                         ),
@@ -1415,6 +1528,7 @@ class _MedicineRow extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SoftIconBadge(
               icon: dose.taken
@@ -1427,49 +1541,60 @@ class _MedicineRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // Full-width medicine title, never truncated
                   Text(
                     '${dose.title} • ${dose.timeLabel}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14.5,
-                      color: AppTheme.inkPrimary,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      height: 1.3,
+                      color: AppTheme.ink(context),
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    dose.taken
-                        ? 'Đã uống lúc ${dose.takenAtLabel ?? ""} • Đã tắt chuông'
-                        : '${dose.memberName} • ${dose.dosage}',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: dose.taken
-                          ? AppTheme.primaryEmeraldDark
-                          : AppTheme.inkMuted,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          dose.taken
+                              ? 'Đã uống lúc ${dose.takenAtLabel ?? ""} • Đã tắt chuông'
+                              : '${dose.memberName} • ${dose.dosage}',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: dose.taken
+                                ? AppTheme.primaryEmeraldDark
+                                : AppTheme.muted(context),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      GestureDetector(
+                        onTap: onToggle,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: dose.taken
+                                ? const Color(0xFFD1FAE5)
+                                : AppTheme.loveRose,
+                            borderRadius: BorderRadius.circular(100),
+                          ),
+                          child: Text(
+                            dose.taken ? '✓ Xong' : 'Đã uống',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: dose.taken
+                                  ? AppTheme.primaryEmeraldDark
+                                  : Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            GestureDetector(
-              onTap: onToggle,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: dose.taken ? const Color(0xFFD1FAE5) : AppTheme.loveRose,
-                  borderRadius: BorderRadius.circular(100),
-                ),
-                child: Text(
-                  dose.taken ? '✓ Xong' : 'Đã uống',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: dose.taken ? AppTheme.primaryEmeraldDark : Colors.white,
-                  ),
-                ),
               ),
             ),
           ],

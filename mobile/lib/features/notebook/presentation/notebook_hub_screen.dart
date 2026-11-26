@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
-import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../finances/presentation/finances_screen.dart';
+import '../../hub/presentation/clan_pdf_export_page.dart';
 import '../../settings/presentation/settings_screen.dart';
 import '../../vault/presentation/vault_screen.dart';
+import 'heritage_module_view.dart';
+import 'tasks_plans_views.dart';
 
 /// Opens Space Settings (Tab 2) for configuring the active space's features.
 void showModuleConfigSheet(BuildContext context, FamilyHubState state) {
@@ -19,28 +21,39 @@ void showModuleConfigSheet(BuildContext context, FamilyHubState state) {
   );
 }
 
-class _GridModuleCardData {
+class _SubModuleEntry {
   final String id;
+  final String label;
+  final IconData icon;
+
+  const _SubModuleEntry({
+    required this.id,
+    required this.label,
+    required this.icon,
+  });
+}
+
+class _GroupModuleCardData {
   final String title;
   final String primaryMetric;
   final String secondaryMetric;
   final IconData icon;
   final Color color;
   final bool hasAlert;
+  final List<_SubModuleEntry> children;
 
-  const _GridModuleCardData({
-    required this.id,
+  const _GroupModuleCardData({
     required this.title,
     required this.primaryMetric,
     required this.secondaryMetric,
     required this.icon,
     required this.color,
+    required this.children,
     this.hasAlert = false,
   });
 }
 
-/// Tab 3: Sổ Tay — Grid chức năng + thông tin tổng hợp sống theo từng Không gian.
-/// Chạm vào từng ô sẽ dẫn vào màn hình quản lý danh sách & chi tiết item của module đó.
+/// Tab 3: Sổ Tay — Phân cấp 2 tầng (Nhóm chức năng lớn -> Mô-đun con bên trong) gọn gàng theo từng Không gian.
 class NotebookHubScreen extends StatefulWidget {
   const NotebookHubScreen({super.key});
 
@@ -72,37 +85,89 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     }
   }
 
-  void _openModulePage(
+  void _openGroupPage(
     BuildContext context,
     FamilyHubState state,
-    _GridModuleCardData card,
+    _GroupModuleCardData group,
   ) {
+    if (group.children.isEmpty) return;
+
+    // Smart Collapse: nếu chỉ có 1 mô-đun con đang bật -> mở thẳng không hiện tab thừa
+    if (group.children.length == 1) {
+      final only = group.children.first;
+      if (only.id == 'genealogy_book') {
+        openClanPdfExportPage(context, state);
+        return;
+      }
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => Scaffold(
+            appBar: AppBar(
+              title: Text(group.title),
+              actions: [_spacePill(state)],
+            ),
+            body: AnimatedBuilder(
+              animation: state,
+              builder: (ctx, _) => _buildSelectedModuleBody(ctx, state, only.id),
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+
+    // Nhóm có >= 2 mô-đun con đang bật -> mở trang phân tab con mượt mà
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => Scaffold(
-          appBar: AppBar(
-            title: Text(card.title),
-            actions: [
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: Center(
-                  child: StatusPill(
-                    label: state.activeSpace.shortLabel,
-                    backgroundColor: state
-                        .spaceSettings()
-                        .accentColor
-                        .withValues(alpha: 0.14),
-                    textColor: state.spaceSettings().accentColor,
-                    fontSize: 11,
-                  ),
+        builder: (_) => DefaultTabController(
+          length: group.children.length,
+          child: Scaffold(
+            appBar: AppBar(
+              title: Text(group.title),
+              actions: [_spacePill(state)],
+              bottom: TabBar(
+                isScrollable: group.children.length > 2,
+                tabAlignment:
+                    group.children.length > 2 ? TabAlignment.start : TabAlignment.fill,
+                indicatorColor: group.color,
+                labelColor: group.color,
+                labelStyle: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13.5,
                 ),
+                tabs: group.children
+                    .map((c) => Tab(
+                          text: c.label,
+                          icon: Icon(c.icon, size: 18),
+                          iconMargin: const EdgeInsets.only(bottom: 3),
+                        ))
+                    .toList(),
               ),
-            ],
+            ),
+            body: AnimatedBuilder(
+              animation: state,
+              builder: (ctx, _) => TabBarView(
+                children: group.children
+                    .map((c) => _buildSelectedModuleBody(ctx, state, c.id))
+                    .toList(),
+              ),
+            ),
           ),
-          body: AnimatedBuilder(
-            animation: state,
-            builder: (ctx, _) => _buildSelectedModuleBody(ctx, state, card.id),
-          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _spacePill(FamilyHubState state) {
+    final color = state.spaceSettings().accentColor;
+    return Padding(
+      padding: const EdgeInsets.only(right: 12),
+      child: Center(
+        child: StatusPill(
+          label: state.activeSpace.shortLabel,
+          backgroundColor: color.withValues(alpha: 0.14),
+          textColor: color,
+          fontSize: 11,
         ),
       ),
     );
@@ -120,132 +185,252 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     final spaceBalance = state.balanceForSpace(space);
     final spaceExpenseTotal = state.expenseTotalForSpace(space);
 
-    final spaceVaultDocs = state.vaultDocsForSpace(space);
     final spaceLoans = state.loansForSpace(space);
     final totalDebt =
         spaceLoans.fold<int>(0, (sum, l) => sum + l.remainingAmount);
+
+    final spaceTasks = state.tasksForSpace(space);
+    final pendingTasks = spaceTasks.where((t) => !t.completed).length;
+    final spacePlans = state.plansForSpace(space);
 
     final spaceMeds = state.medicinesForSpace(space);
     final takenMeds = spaceMeds.where((m) => m.taken).length;
     final spaceVaccines = state.vaccinesForSpace(space);
     final pendingVaccines = spaceVaccines.where((v) => !v.completed).length;
-
     final spaceExams = state.examsForSpace(space);
+
+    final spaceVaultDocs = state.vaultDocsForSpace(space);
     final spaceVehicles = state.vehiclesForSpace(space);
+
+    final spaceHeritage = state.heritageArticlesForSpace(space);
     final spaceNotes = state.notesForSpace(space);
     final pinnedNotes = spaceNotes.where((n) => n.pinned).length;
+
     final spaceAwards = state.scholarshipsForSpace(space);
     final totalAwardsVnd =
         spaceAwards.fold<int>(0, (sum, a) => sum + a.rewardAmount);
 
-    final cards = <_GridModuleCardData>[
-      _GridModuleCardData(
+    final groups = <_GroupModuleCardData>[];
+
+    // 1. TÀI CHÍNH (Thu & Chi + Vay & Trả góp)
+    final financeChildren = <_SubModuleEntry>[
+      _SubModuleEntry(
         id: 'finance',
-        title: space == AppSpace.clan ? 'Quỹ Dòng Họ' : 'Thu & Chi',
-        primaryMetric: space == AppSpace.personal
-            ? 'Chi ${_shortMoney(spaceExpenseTotal)}'
-            : 'Số dư ${_shortMoney(spaceBalance)}',
-        secondaryMetric: unpaidBills > 0
-            ? '${spaceExpenses.length} mục • $unpaidBills hóa đơn chưa trả'
-            : '${spaceExpenses.length} giao dịch đã ghi',
+        label: space == AppSpace.clan ? 'Quỹ & Thu Chi' : 'Thu & Chi',
         icon: Icons.account_balance_wallet_rounded,
-        color: AppTheme.primaryEmeraldDark,
-        hasAlert: unpaidBills > 0,
-      ),
-      _GridModuleCardData(
-        id: 'vault',
-        title: space == AppSpace.clan ? 'Tư Liệu Họ' : 'Két Giấy Tờ',
-        primaryMetric: '${spaceVaultDocs.length} giấy tờ',
-        secondaryMetric: 'Khóa bảo mật riêng tư',
-        icon: Icons.shield_rounded,
-        color: AppTheme.royalIndigo,
       ),
       if (state.isModuleEnabled(OptionalModule.loans, space))
-        _GridModuleCardData(
+        const _SubModuleEntry(
           id: 'loans',
-          title: 'Vay & Nợ',
-          primaryMetric:
-              spaceLoans.isEmpty ? 'Không có nợ' : 'Dư ${_shortMoney(totalDebt)}',
-          secondaryMetric: '${spaceLoans.length} khoản đang theo dõi',
+          label: 'Vay & Trả Góp',
           icon: Icons.credit_card_rounded,
-          color: AppTheme.accentIndigo,
-          hasAlert: spaceLoans.any((l) => !l.paidThisMonth),
-        ),
-      if (state.isModuleEnabled(OptionalModule.health, space))
-        _GridModuleCardData(
-          id: 'health',
-          title: 'Sức Khỏe',
-          primaryMetric: '${spaceMeds.length} cữ thuốc',
-          secondaryMetric:
-              'Đã uống $takenMeds/${spaceMeds.length} • ${spaceVaccines.length} mũi tiêm',
-          icon: Icons.medical_services_rounded,
-          color: AppTheme.loveRose,
-          hasAlert: pendingVaccines > 0 || takenMeds < spaceMeds.length,
-        ),
-      if (state.isModuleEnabled(OptionalModule.education, space))
-        _GridModuleCardData(
-          id: 'education',
-          title: 'Học Tập',
-          primaryMetric: '${spaceExams.length} kỳ thi',
-          secondaryMetric: spaceExams.isEmpty
-              ? 'Chưa có lịch thi mới'
-              : spaceExams.first.studentName,
-          icon: Icons.school_rounded,
-          color: AppTheme.primaryAmberDark,
-        ),
-      if (state.isModuleEnabled(OptionalModule.vehicles, space))
-        _GridModuleCardData(
-          id: 'vehicles',
-          title: 'Xe Cộ',
-          primaryMetric: '${spaceVehicles.length} phương tiện',
-          secondaryMetric: spaceVehicles.isEmpty
-              ? 'Chưa thêm xe nào'
-              : spaceVehicles.first.name,
-          icon: Icons.directions_car_rounded,
-          color: AppTheme.accentSky,
-        ),
-      if (state.isModuleEnabled(OptionalModule.notes, space))
-        _GridModuleCardData(
-          id: 'notes',
-          title: 'Ghi Chú',
-          primaryMetric: '${spaceNotes.length} ghi chú',
-          secondaryMetric:
-              pinnedNotes > 0 ? '$pinnedNotes ghi chú đang ghim' : 'Lưu ý nhanh',
-          icon: Icons.sticky_note_2_rounded,
-          color: AppTheme.accentViolet,
-        ),
-      if (state.isModuleEnabled(OptionalModule.mealPlan, space))
-        _GridModuleCardData(
-          id: 'meals',
-          title: 'Thực Đơn',
-          primaryMetric: '${state.weeklyMeals.length} ngày tuần',
-          secondaryMetric: state.tonightDinner,
-          icon: Icons.restaurant_menu_rounded,
-          color: AppTheme.accentTeal,
-        ),
-      if (state.isModuleEnabled(OptionalModule.scholarship, space))
-        _GridModuleCardData(
-          id: 'scholarship',
-          title: 'Quỹ Khuyến Học',
-          primaryMetric: _shortMoney(totalAwardsVnd),
-          secondaryMetric: '${spaceAwards.length} suất khen thưởng',
-          icon: Icons.emoji_events_rounded,
-          color: AppTheme.primaryAmber,
-        ),
-      if (state.isModuleEnabled(OptionalModule.genealogyBook, space))
-        _GridModuleCardData(
-          id: 'genealogy_book',
-          title: 'Sách Gia Phả',
-          primaryMetric: '${state.genealogy.members.length} hồ sơ',
-          secondaryMetric: 'Tổng hợp & xuất bản PDF',
-          icon: Icons.menu_book_rounded,
-          color: const Color(0xFF92400E),
         ),
     ];
+    groups.add(_GroupModuleCardData(
+      title: financeChildren.length == 1
+          ? (space == AppSpace.clan ? 'Quỹ Dòng Họ' : 'Thu & Chi')
+          : 'Tài Chính',
+      primaryMetric: space == AppSpace.personal
+          ? 'Chi ${_shortMoney(spaceExpenseTotal)}'
+          : 'Dư ${_shortMoney(spaceBalance)}',
+      secondaryMetric: financeChildren.length > 1 && spaceLoans.isNotEmpty
+          ? '${spaceExpenses.length} giao dịch • Dư nợ ${_shortMoney(totalDebt)}'
+          : (unpaidBills > 0
+              ? '$unpaidBills hóa đơn chưa thanh toán'
+              : '${spaceExpenses.length} giao dịch đã ghi'),
+      icon: Icons.account_balance_wallet_rounded,
+      color: AppTheme.primaryEmeraldDark,
+      hasAlert: unpaidBills > 0 || spaceLoans.any((l) => !l.paidThisMonth),
+      children: financeChildren,
+    ));
+
+    // 2. CÔNG VIỆC & KẾ HOẠCH (Việc nhà/Việc cần làm + Kế hoạch)
+    final workChildren = <_SubModuleEntry>[
+      if (state.isModuleEnabled(OptionalModule.tasks, space))
+        _SubModuleEntry(
+          id: 'tasks',
+          label: space == AppSpace.family
+              ? 'Việc Nhà'
+              : (space == AppSpace.clan ? 'Việc Họ' : 'Việc Cần Làm'),
+          icon: Icons.task_alt_rounded,
+        ),
+      if (state.isModuleEnabled(OptionalModule.plans, space))
+        const _SubModuleEntry(
+          id: 'plans',
+          label: 'Kế Hoạch',
+          icon: Icons.flag_rounded,
+        ),
+    ];
+    if (workChildren.isNotEmpty) {
+      final single = workChildren.length == 1 ? workChildren.first : null;
+      groups.add(_GroupModuleCardData(
+        title: single != null ? single.label : 'Công Việc & Kế Hoạch',
+        primaryMetric: single?.id == 'plans'
+            ? '${spacePlans.length} kế hoạch'
+            : '$pendingTasks việc chưa xong',
+        secondaryMetric: workChildren.length > 1
+            ? '${spacePlans.length} kế hoạch đang theo dõi'
+            : (single?.id == 'plans'
+                ? 'Checklist & ngân sách'
+                : '${spaceTasks.length} đầu việc tổng cộng'),
+        icon: single?.id == 'plans'
+            ? Icons.flag_rounded
+            : Icons.task_alt_rounded,
+        color: AppTheme.accentTeal,
+        hasAlert: pendingTasks > 0,
+        children: workChildren,
+      ));
+    }
+
+    // 3. CHĂM SÓC & ĐỜI SỐNG (Y tế + Thực đơn + Học tập)
+    final lifeChildren = <_SubModuleEntry>[
+      if (state.isModuleEnabled(OptionalModule.health, space))
+        const _SubModuleEntry(
+          id: 'health',
+          label: 'Y Tế & Thuốc',
+          icon: Icons.medical_services_rounded,
+        ),
+      if (state.isModuleEnabled(OptionalModule.mealPlan, space))
+        const _SubModuleEntry(
+          id: 'meals',
+          label: 'Thực Đơn',
+          icon: Icons.restaurant_menu_rounded,
+        ),
+      if (state.isModuleEnabled(OptionalModule.education, space))
+        const _SubModuleEntry(
+          id: 'education',
+          label: 'Học Tập',
+          icon: Icons.school_rounded,
+        ),
+    ];
+    if (lifeChildren.isNotEmpty) {
+      final single = lifeChildren.length == 1 ? lifeChildren.first : null;
+      groups.add(_GroupModuleCardData(
+        title: single != null ? single.label : 'Chăm Sóc & Đời Sống',
+        primaryMetric: state.isModuleEnabled(OptionalModule.health, space)
+            ? 'Thuốc $takenMeds/${spaceMeds.length}'
+            : (state.isModuleEnabled(OptionalModule.education, space)
+                ? '${spaceExams.length} kỳ thi'
+                : 'Thực đơn tuần'),
+        secondaryMetric: lifeChildren.length > 1
+            ? '${spaceVaccines.length} mũi tiêm • ${spaceExams.length} lịch thi'
+            : (single?.id == 'health'
+                ? '${spaceVaccines.length} mũi tiêm chủng'
+                : (single?.id == 'meals'
+                    ? state.tonightDinner
+                    : 'Lịch thi & ôn tập')),
+        icon: single?.icon ?? Icons.favorite_rounded,
+        color: AppTheme.loveRose,
+        hasAlert: state.isModuleEnabled(OptionalModule.health, space) &&
+            (pendingVaccines > 0 || takenMeds < spaceMeds.length),
+        children: lifeChildren,
+      ));
+    }
+
+    // 4. TÀI SẢN & GIẤY TỜ (Két Giấy Tờ + Phương tiện)
+    final assetChildren = <_SubModuleEntry>[
+      _SubModuleEntry(
+        id: 'vault',
+        label: space == AppSpace.clan ? 'Tư Liệu Họ' : 'Két Giấy Tờ',
+        icon: Icons.shield_rounded,
+      ),
+      if (state.isModuleEnabled(OptionalModule.vehicles, space))
+        const _SubModuleEntry(
+          id: 'vehicles',
+          label: 'Phương Tiện',
+          icon: Icons.directions_car_rounded,
+        ),
+    ];
+    groups.add(_GroupModuleCardData(
+      title: assetChildren.length == 1
+          ? (space == AppSpace.clan ? 'Tư Liệu Họ' : 'Két Giấy Tờ')
+          : 'Tài Sản & Giấy Tờ',
+      primaryMetric: '${spaceVaultDocs.length} giấy tờ két',
+      secondaryMetric: assetChildren.length > 1
+          ? '${spaceVehicles.length} phương tiện đang theo dõi'
+          : 'Bảo mật riêng tư',
+      icon: Icons.shield_rounded,
+      color: AppTheme.royalIndigo,
+      children: assetChildren,
+    ));
+
+    // 5. NẾP NHÀ & GHI CHÉP (Nếp Nhà + Ghi chú nhanh)
+    final knowledgeChildren = <_SubModuleEntry>[
+      if (state.isModuleEnabled(OptionalModule.heritage, space))
+        const _SubModuleEntry(
+          id: 'heritage',
+          label: 'Nếp Nhà',
+          icon: Icons.auto_stories_rounded,
+        ),
+      if (state.isModuleEnabled(OptionalModule.notes, space))
+        const _SubModuleEntry(
+          id: 'notes',
+          label: 'Ghi Chú Nhanh',
+          icon: Icons.sticky_note_2_rounded,
+        ),
+    ];
+    if (knowledgeChildren.isNotEmpty) {
+      final single =
+          knowledgeChildren.length == 1 ? knowledgeChildren.first : null;
+      groups.add(_GroupModuleCardData(
+        title: single != null ? single.label : 'Nếp Nhà & Ghi Chép',
+        primaryMetric: single?.id == 'notes'
+            ? '${spaceNotes.length} ghi chú'
+            : '${spaceHeritage.length} bài viết',
+        secondaryMetric: knowledgeChildren.length > 1
+            ? 'Văn cúng, gia phong • ${spaceNotes.length} ghi chú'
+            : (single?.id == 'heritage'
+                ? 'Văn cúng, gia phong, kinh nghiệm'
+                : (pinnedNotes > 0
+                    ? '$pinnedNotes ghi chú đang ghim'
+                    : 'WiFi, mã cửa, ghi chép nhanh')),
+        icon: single?.icon ?? Icons.auto_stories_rounded,
+        color: single?.id == 'notes'
+            ? AppTheme.accentViolet
+            : const Color(0xFFB45309),
+        children: knowledgeChildren,
+      ));
+    }
+
+    // 6. CỘI NGUỒN & KHUYẾN HỌC (Quỹ Khuyến học + Xuất PDF Gia phả / Lịch giỗ)
+    final clanChildren = <_SubModuleEntry>[
+      if (state.isModuleEnabled(OptionalModule.scholarship, space))
+        const _SubModuleEntry(
+          id: 'scholarship',
+          label: 'Khuyến Học',
+          icon: Icons.emoji_events_rounded,
+        ),
+      if (state.isModuleEnabled(OptionalModule.genealogyBook, space))
+        const _SubModuleEntry(
+          id: 'genealogy_book',
+          label: 'Xuất PDF',
+          icon: Icons.picture_as_pdf_rounded,
+        ),
+    ];
+    if (clanChildren.isNotEmpty) {
+      final single = clanChildren.length == 1 ? clanChildren.first : null;
+      groups.add(_GroupModuleCardData(
+        title: single != null ? single.label : 'Cội Nguồn & Khuyến Học',
+        primaryMetric: single?.id == 'genealogy_book'
+            ? '${state.genealogy.members.length} hồ sơ'
+            : _shortMoney(totalAwardsVnd),
+        secondaryMetric: clanChildren.length > 1
+            ? '${spaceAwards.length} suất thưởng • In Gia phả & Lịch giỗ'
+            : (single?.id == 'genealogy_book'
+                ? 'Xuất Sách Gia Phả & Lịch Giỗ'
+                : '${spaceAwards.length} suất khen thưởng'),
+        icon: single?.icon ?? Icons.emoji_events_rounded,
+        color: AppTheme.primaryAmberDark,
+        children: clanChildren,
+      ));
+    }
 
     final totalManagedItems = spaceExpenses.length +
         spaceVaultDocs.length +
         spaceLoans.length +
+        spaceTasks.length +
+        spacePlans.length +
+        spaceHeritage.length +
         spaceMeds.length +
         spaceVaccines.length +
         spaceExams.length +
@@ -256,65 +441,25 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: [
-        // 1. Dynamic Space Notebook Header
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        // 1. Clean Space Notebook Header (NO redundant Tùy chỉnh button)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _notebookTitle(space),
-                    style: TextStyle(
-                      fontSize: 21,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                      color: AppTheme.ink(context),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${state.spaceTitleFor(space)} • ${cards.length} chức năng đang bật',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: AppTheme.muted(context),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
+            Text(
+              _notebookTitle(space),
+              style: TextStyle(
+                fontSize: 21,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.4,
+                color: AppTheme.ink(context),
               ),
             ),
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: () => showModuleConfigSheet(context, state),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: AppTheme.cardColor(context),
-                  borderRadius: BorderRadius.circular(100),
-                  border: Border.all(
-                    color: AppTheme.borderNeutral.withValues(alpha: 0.7),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.tune_rounded,
-                        size: 15, color: spaceCfg.accentColor),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Tùy chỉnh',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.ink(context),
-                      ),
-                    ),
-                  ],
-                ),
+            const SizedBox(height: 2),
+            Text(
+              '${state.spaceTitleFor(space)} • ${groups.length} nhóm chức năng',
+              style: TextStyle(
+                fontSize: 13,
+                color: AppTheme.muted(context),
               ),
             ),
           ],
@@ -346,12 +491,12 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               ),
               _summaryDivider(),
               _summaryKpi(
-                label: 'Giấy tờ két',
-                value: '${spaceVaultDocs.length} mục',
+                label: 'Việc chưa xong',
+                value: '$pendingTasks việc',
               ),
               _summaryDivider(),
               _summaryKpi(
-                label: 'Tổng quản lý',
+                label: 'Tổng mục lưu',
                 value: '$totalManagedItems mục',
               ),
             ],
@@ -359,22 +504,22 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         ),
         const SizedBox(height: 16),
 
-        // 3. 2-Column Functional Module Grid
+        // 3. 2-Column Tier-1 Functional Group Grid (4-6 clean cards, never overwhelming)
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          itemCount: cards.length,
+          itemCount: groups.length,
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            childAspectRatio: 1.06,
+            childAspectRatio: 0.98,
           ),
           itemBuilder: (ctx, idx) {
-            final card = cards[idx];
+            final group = groups[idx];
             return SoftSurfaceCard(
               padding: const EdgeInsets.all(15),
-              onTap: () => _openModulePage(context, state, card),
+              onTap: () => _openGroupPage(context, state, group),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -382,11 +527,11 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       SoftIconBadge(
-                        icon: card.icon,
-                        color: card.color,
+                        icon: group.icon,
+                        color: group.color,
                         size: 42,
                       ),
-                      if (card.hasAlert)
+                      if (group.hasAlert)
                         Container(
                           width: 9,
                           height: 9,
@@ -405,35 +550,33 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   ),
                   const Spacer(),
                   Text(
-                    card.title,
+                    group.title,
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
+                      height: 1.25,
                       color: AppTheme.ink(context),
                       letterSpacing: -0.2,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 4),
                   Text(
-                    card.primaryMetric,
+                    group.primaryMetric,
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w800,
-                      color: card.color,
+                      color: group.color,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Text(
-                    card.secondaryMetric,
+                    group.secondaryMetric,
                     style: TextStyle(
                       fontSize: 11.5,
+                      height: 1.3,
                       color: AppTheme.muted(context),
                     ),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
@@ -462,12 +605,10 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           Text(
             value,
             style: const TextStyle(
-              fontSize: 17,
+              fontSize: 16.5,
               fontWeight: FontWeight.w800,
               color: Colors.white,
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
@@ -493,6 +634,12 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         return const FinancesScreen(isSeniorMode: false);
       case 'vault':
         return const VaultScreen();
+      case 'tasks':
+        return TasksModuleView(state: state);
+      case 'plans':
+        return PlansModuleView(state: state);
+      case 'heritage':
+        return HeritageModuleView(state: state);
       case 'loans':
         return _buildLoansView(context, state);
       case 'health':
@@ -522,37 +669,46 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       children: [
         SoftSurfaceCard(
           padding: const EdgeInsets.all(18),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SoftIconBadge(
-                icon: Icons.emoji_events_rounded,
-                color: AppTheme.primaryAmber,
-                size: 48,
+              Row(
+                children: [
+                  const SoftIconBadge(
+                    icon: Icons.emoji_events_rounded,
+                    color: AppTheme.primaryAmber,
+                    size: 48,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Tổng thưởng khuyến học đã trao',
+                          style: TextStyle(fontSize: 12.5, color: AppTheme.inkMuted),
+                        ),
+                        Text(
+                          '${_fmt(total)} đ',
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            color: AppTheme.primaryAmberDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Tổng thưởng khuyến học đã trao',
-                      style: TextStyle(fontSize: 12.5, color: AppTheme.inkMuted),
-                    ),
-                    Text(
-                      '${_fmt(total)} đ',
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
-                        color: AppTheme.primaryAmberDark,
-                      ),
-                    ),
-                  ],
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('Đề xuất khen thưởng mới'),
+                  onPressed: () => _showAddScholarshipDialog(context, state),
                 ),
-              ),
-              FilledButton.icon(
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Thêm'),
-                onPressed: () => _showAddScholarshipDialog(context, state),
               ),
             ],
           ),
@@ -571,52 +727,50 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 padding: const EdgeInsets.only(bottom: 10),
                 child: SoftSurfaceCard(
                   padding: const EdgeInsets.all(15),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const SoftIconBadge(
-                        icon: Icons.workspace_premium_rounded,
-                        color: AppTheme.primaryAmberDark,
-                        size: 42,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              award.studentName,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 14.5,
-                                color: AppTheme.ink(context),
-                              ),
-                            ),
-                            Text(
-                              '${award.achievement} (${award.schoolYear})',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: AppTheme.muted(context),
-                              ),
-                            ),
-                          ],
+                      // Full-width student name, never truncated
+                      Text(
+                        award.studentName,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                          color: AppTheme.ink(context),
                         ),
                       ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                      const SizedBox(height: 4),
+                      Text(
+                        '${award.achievement} (${award.schoolYear})',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          height: 1.4,
+                          color: AppTheme.muted(context),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            '${_fmt(award.rewardAmount)}đ',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.primaryEmeraldDark,
-                            ),
+                          StatusPill(
+                            label: 'Thưởng ${_fmt(award.rewardAmount)} đ',
+                            backgroundColor: const Color(0xFFD1FAE5),
+                            textColor: AppTheme.primaryEmeraldDark,
+                            fontSize: 12,
                           ),
                           IconButton(
                             visualDensity: VisualDensity.compact,
                             icon: const Icon(Icons.delete_outline_rounded,
-                                size: 18, color: AppTheme.inkMuted),
-                            onPressed: () =>
-                                state.removeScholarshipAward(award.id),
+                                size: 20, color: AppTheme.loveRose),
+                            onPressed: () async {
+                              final ok = await confirmDeleteDialog(
+                                context,
+                                title: 'Xóa bản ghi khen thưởng?',
+                                message:
+                                    'Bạn chắc chắn muốn xóa khen thưởng của "${award.studentName}"?',
+                              );
+                              if (ok) state.removeScholarshipAward(award.id);
+                            },
                           ),
                         ],
                       ),
@@ -658,32 +812,20 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   height: 1.45,
                 ),
               ),
-              const SizedBox(height: 10),
-              Text(
-                '"${clanCfg.genealogyBookPreface}"',
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontStyle: FontStyle.italic,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
                 children: [
-                  Expanded(
-                    child: StatusPill(
-                      label: '${members.length} thành viên phả đồ',
-                      backgroundColor: const Color(0xFFD1FAE5),
-                      textColor: AppTheme.primaryEmeraldDark,
-                    ),
+                  StatusPill(
+                    label: '${members.length} thành viên phả đồ',
+                    backgroundColor: const Color(0xFFD1FAE5),
+                    textColor: AppTheme.primaryEmeraldDark,
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: StatusPill(
-                      label: '${deceased.length} ngày giỗ Âm lịch',
-                      backgroundColor: const Color(0xFFFEF3C7),
-                      textColor: AppTheme.primaryAmberDark,
-                    ),
+                  StatusPill(
+                    label: '${deceased.length} ngày giỗ Âm lịch',
+                    backgroundColor: const Color(0xFFFEF3C7),
+                    textColor: AppTheme.primaryAmberDark,
                   ),
                 ],
               ),
@@ -692,34 +834,15 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 width: double.infinity,
                 child: FilledButton.icon(
                   icon: const Icon(Icons.picture_as_pdf_rounded),
-                  label: const Text('Xuất & Chia Sẻ Sách Gia Phả PDF'),
-                  onPressed: () async {
-                    try {
-                      await NativeActionsService.generateAndShareGenealogyPdf(
-                        clanName: state.spaceTitleFor(AppSpace.clan),
-                        members: members,
-                        preface: clanCfg.genealogyBookPreface,
-                        clanHeadName: clanCfg.clanHeadName,
-                        hometown: clanCfg.clanHometown,
-                        shareImmediately: true,
-                      );
-                    } catch (e) {
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          behavior: SnackBarBehavior.floating,
-                          content: Text('Không thể xuất PDF: $e'),
-                        ),
-                      );
-                    }
-                  },
+                  label: const Text('Chọn xuất Sách Gia Phả hoặc Lịch Giỗ (PDF)'),
+                  onPressed: () => openClanPdfExportPage(context, state),
                 ),
               ),
             ],
           ),
         ),
         const SizedBox(height: 14),
-        const SectionHeader(title: 'Danh sách thành viên trong sách'),
+        const SectionHeader(title: 'Danh sách thành viên trong gia phả'),
         const SizedBox(height: 8),
         SoftSurfaceCard(
           padding: const EdgeInsets.symmetric(vertical: 6),
@@ -728,14 +851,16 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               for (var i = 0; i < members.length; i++) ...[
                 if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
                 ListTile(
-                  dense: true,
                   title: Text(
-                    'Đời ${members[i].generation} • ${members[i].name}',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                    members[i].name,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
                   ),
                   subtitle: Text(
-                    '${members[i].relation} (${members[i].branch})'
-                    '${!members[i].isAlive && members[i].deathAnniversaryLunar != null ? " — Giỗ ${members[i].deathAnniversaryLunar}" : ""}',
+                    'Đời ${members[i].generation} • ${members[i].relation} (${members[i].branch})'
+                    '${!members[i].isAlive && members[i].deathAnniversaryLunar != null ? " • Giỗ ${members[i].deathAnniversaryLunar}" : ""}',
                   ),
                 ),
               ],
@@ -832,9 +957,16 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       ),
                       icon: const Icon(Icons.delete_outline_rounded, size: 18),
                       label: const Text('Xóa'),
-                      onPressed: () {
+                      onPressed: () async {
+                        final ok = await confirmDeleteDialog(
+                          ctx,
+                          title: 'Xóa khoản vay này?',
+                          message:
+                              'Bạn chắc chắn muốn xóa khoản vay "${loan.title}"?',
+                        );
+                        if (!ok) return;
                         state.removeLoan(loan.id);
-                        Navigator.pop(ctx);
+                        if (ctx.mounted) Navigator.pop(ctx);
                       },
                     ),
                   ),
@@ -1010,25 +1142,20 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            loan.title,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15.5,
-                              color: AppTheme.inkPrimary,
-                            ),
-                          ),
-                        ),
-                        StatusPill(
-                          label: loan.lender,
-                          backgroundColor: const Color(0xFFEEF2FF),
-                          textColor: AppTheme.accentIndigo,
-                        ),
-                      ],
+                    Text(
+                      loan.title,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                        height: 1.3,
+                        color: AppTheme.ink(context),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    StatusPill(
+                      label: loan.lender,
+                      backgroundColor: const Color(0xFFEEF2FF),
+                      textColor: AppTheme.accentIndigo,
                     ),
                     const SizedBox(height: 10),
                     Text(
@@ -1728,7 +1855,15 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     IconButton(
                       icon: const Icon(Icons.delete_outline_rounded,
                           size: 18, color: AppTheme.inkMuted),
-                      onPressed: () => state.removeScholarshipAward(award.id),
+                      onPressed: () async {
+                        final ok = await confirmDeleteDialog(
+                          context,
+                          title: 'Xóa bản ghi khen thưởng?',
+                          message:
+                              'Bạn chắc chắn muốn xóa khen thưởng của "${award.studentName}"?',
+                        );
+                        if (ok) state.removeScholarshipAward(award.id);
+                      },
                     ),
                   ],
                 ),
@@ -1805,9 +1940,16 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       ),
                       icon: const Icon(Icons.delete_outline_rounded, size: 18),
                       label: const Text('Xóa xe'),
-                      onPressed: () {
+                      onPressed: () async {
+                        final ok = await confirmDeleteDialog(
+                          ctx,
+                          title: 'Xóa phương tiện này?',
+                          message:
+                              'Bạn chắc chắn muốn xóa xe "${v.name} (${v.plate})"?',
+                        );
+                        if (!ok) return;
                         state.removeVehicle(v.id);
-                        Navigator.pop(ctx);
+                        if (ctx.mounted) Navigator.pop(ctx);
                       },
                     ),
                   ),
@@ -1995,11 +2137,12 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const SoftIconBadge(
                             icon: Icons.directions_car_rounded,
                             color: Color(0xFF0284C7),
-                            size: 46,
+                            size: 44,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -2008,37 +2151,47 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                               children: [
                                 Text(
                                   v.name,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w800,
-                                    fontSize: 15.5,
+                                    fontSize: 16,
+                                    height: 1.3,
+                                    color: AppTheme.ink(context),
                                   ),
                                 ),
-                                Text(
-                                  '${v.driver} • ODO ${_fmt(v.odometerKm)} km',
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    color: AppTheme.inkMuted,
-                                  ),
+                                const SizedBox(height: 5),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppTheme.subtleBg(context),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        v.plate,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 12,
+                                          letterSpacing: 0.4,
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      '${v.driver} • ODO ${_fmt(v.odometerKm)} km',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: AppTheme.muted(context),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppTheme.surfaceSubtle,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              v.plate,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 12.5,
-                                letterSpacing: 0.4,
-                              ),
                             ),
                           ),
                         ],
@@ -2155,9 +2308,16 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       ),
                       icon: const Icon(Icons.delete_outline_rounded, size: 18),
                       label: const Text('Xóa'),
-                      onPressed: () {
+                      onPressed: () async {
+                        final ok = await confirmDeleteDialog(
+                          ctx,
+                          title: 'Xóa ghi chú này?',
+                          message:
+                              'Ghi chú "${note.title}" sẽ bị xóa vĩnh viễn.',
+                        );
+                        if (!ok) return;
                         state.removeSharedNote(note.id);
-                        Navigator.pop(ctx);
+                        if (ctx.mounted) Navigator.pop(ctx);
                       },
                     ),
                   ),
@@ -2298,35 +2458,34 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            if (note.pinned) ...[
+                              const Padding(
+                                padding: EdgeInsets.only(top: 2, right: 6),
+                                child: Icon(Icons.push_pin_rounded,
+                                    size: 16, color: AppTheme.accentViolet),
+                              ),
+                            ],
                             Expanded(
-                              child: Row(
-                                children: [
-                                  if (note.pinned) ...[
-                                    const Icon(Icons.push_pin_rounded,
-                                        size: 16, color: AppTheme.accentViolet),
-                                    const SizedBox(width: 6),
-                                  ],
-                                  Expanded(
-                                    child: Text(
-                                      note.title,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 15,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                              child: Text(
+                                note.title,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 15.5,
+                                  height: 1.3,
+                                  color: AppTheme.ink(context),
+                                ),
                               ),
                             ),
-                            StatusPill(
-                              label: note.updatedBy,
-                              backgroundColor: AppTheme.surfaceSubtle,
-                              textColor: AppTheme.inkSecondary,
-                              fontSize: 11,
-                            ),
                           ],
+                        ),
+                        const SizedBox(height: 6),
+                        StatusPill(
+                          label: note.updatedBy,
+                          backgroundColor: AppTheme.subtleBg(context),
+                          textColor: AppTheme.muted(context),
+                          fontSize: 11,
                         ),
                         const Divider(height: 18, color: AppTheme.borderNeutral),
                         Text(

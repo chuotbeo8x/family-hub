@@ -250,9 +250,16 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       ),
                       icon: const Icon(Icons.delete_outline_rounded, size: 18),
                       label: const Text('Xóa'),
-                      onPressed: () {
+                      onPressed: () async {
+                        final ok = await confirmDeleteDialog(
+                          ctx,
+                          title: 'Xóa giao dịch này?',
+                          message:
+                              'Bạn chắc chắn muốn xóa giao dịch "${item.title}"?',
+                        );
+                        if (!ok) return;
                         state.removeExpense(item.id);
-                        Navigator.pop(ctx);
+                        if (ctx.mounted) Navigator.pop(ctx);
                       },
                     ),
                   ),
@@ -790,52 +797,90 @@ class _FinancesScreenState extends State<FinancesScreen> {
                               ),
                             Builder(builder: (_) {
                               final bill = spaceBills[i];
-                              return ListTile(
-                                leading: SoftIconBadge(
-                                  icon: bill.paidThisMonth
-                                      ? Icons.check_circle_rounded
-                                      : Icons.receipt_long_rounded,
-                                  color: bill.paidThisMonth
-                                      ? AppTheme.primaryEmerald
-                                      : AppTheme.primaryAmber,
-                                  size: 40,
-                                ),
-                                title: Text(
-                                  bill.title,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  'Hạn ngày ${bill.dueDayOfMonth} • ~${_formatCurrency(bill.estimatedAmount)} đ',
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
+                              return Padding(
+                                padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    GestureDetector(
-                                      onTap: () =>
-                                          state.toggleRecurringBillPaid(bill.id),
-                                      child: StatusPill(
-                                        label: bill.paidThisMonth
-                                            ? 'Đã đóng ✓'
-                                            : 'Đóng ngay',
-                                        backgroundColor: bill.paidThisMonth
-                                            ? const Color(0xFFD1FAE5)
-                                            : const Color(0xFFFEF3C7),
-                                        textColor: bill.paidThisMonth
-                                            ? AppTheme.primaryEmeraldDark
-                                            : AppTheme.primaryAmberDark,
-                                        fontSize: 11,
-                                      ),
+                                    SoftIconBadge(
+                                      icon: bill.paidThisMonth
+                                          ? Icons.check_circle_rounded
+                                          : Icons.receipt_long_rounded,
+                                      color: bill.paidThisMonth
+                                          ? AppTheme.primaryEmerald
+                                          : AppTheme.primaryAmber,
+                                      size: 40,
                                     ),
-                                    IconButton(
-                                      visualDensity: VisualDensity.compact,
-                                      icon: const Icon(Icons.close_rounded,
-                                          size: 16, color: AppTheme.inkMuted),
-                                      onPressed: () =>
-                                          state.removeRecurringBill(bill.id),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            bill.title,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 15,
+                                              height: 1.3,
+                                              color: AppTheme.ink(context),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  'Hạn ngày ${bill.dueDayOfMonth} • ~${_formatCurrency(bill.estimatedAmount)} đ',
+                                                  style: TextStyle(
+                                                    fontSize: 12.5,
+                                                    color: AppTheme.muted(context),
+                                                  ),
+                                                ),
+                                              ),
+                                              GestureDetector(
+                                                onTap: () => state
+                                                    .toggleRecurringBillPaid(
+                                                        bill.id),
+                                                child: StatusPill(
+                                                  label: bill.paidThisMonth
+                                                      ? 'Đã đóng ✓'
+                                                      : 'Đóng ngay',
+                                                  backgroundColor:
+                                                      bill.paidThisMonth
+                                                          ? const Color(0xFFD1FAE5)
+                                                          : const Color(0xFFFEF3C7),
+                                                  textColor: bill.paidThisMonth
+                                                      ? AppTheme.primaryEmeraldDark
+                                                      : AppTheme.primaryAmberDark,
+                                                  fontSize: 11,
+                                                ),
+                                              ),
+                                              IconButton(
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                                icon: const Icon(
+                                                    Icons.delete_outline_rounded,
+                                                    size: 18,
+                                                    color: AppTheme.loveRose),
+                                                onPressed: () async {
+                                                  final ok =
+                                                      await confirmDeleteDialog(
+                                                    context,
+                                                    title: 'Xóa hóa đơn định kỳ?',
+                                                    message:
+                                                        'Bạn chắc chắn muốn xóa hóa đơn "${bill.title}"?',
+                                                  );
+                                                  if (ok) {
+                                                    state.removeRecurringBill(
+                                                        bill.id);
+                                                  }
+                                                },
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -1037,6 +1082,7 @@ class _TransactionRow extends StatelessWidget {
         child: Column(
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SoftIconBadge(icon: iconData, color: iconColor),
                 const SizedBox(width: 12),
@@ -1046,33 +1092,40 @@ class _TransactionRow extends StatelessWidget {
                     children: [
                       Text(
                         item.title,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14.5,
-                          color: AppTheme.inkPrimary,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                          height: 1.3,
+                          color: AppTheme.ink(context),
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${item.category} • ${item.date} • ${item.isShared ? "Quỹ chung" : "Riêng tư"}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppTheme.inkMuted,
-                        ),
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${item.category} • ${item.date}',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: AppTheme.muted(context),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '${item.isIncome ? "+" : "-"}$formattedAmount đ',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14.5,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                              color: item.isIncome
+                                  ? AppTheme.primaryEmeraldDark
+                                  : AppTheme.ink(context),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '${item.isIncome ? "+" : "-"}$formattedAmount đ',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14.5,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    color: item.isIncome
-                        ? AppTheme.primaryEmeraldDark
-                        : AppTheme.inkPrimary,
                   ),
                 ),
               ],

@@ -5,8 +5,10 @@ import '../security/vault_crypto_service.dart';
 import '../storage/local_database.dart';
 import '../utils/lunar_calendar.dart';
 import '../../features/genealogy/data/genealogy_state.dart';
+import 'extra_module_models.dart';
 import 'settings_models.dart';
 
+export 'extra_module_models.dart';
 export 'settings_models.dart';
 
 AppSpace _parseSpace(dynamic raw, AppSpace fallback) {
@@ -1196,55 +1198,84 @@ class FamilyHubState extends ChangeNotifier {
     _commit();
   }
 
-  // ==================== PER-SPACE MODULES ====================
+  // ==================== PER-SPACE MODULES (2-TIER GROUPED) ====================
   static const List<ModuleMeta> optionalModulesMeta = [
     ModuleMeta(
-      id: OptionalModule.vehicles,
-      title: 'Xe Cộ',
-      subtitle: 'Hạn đăng kiểm, bảo hiểm và bảo dưỡng',
-      icon: Icons.directions_car_rounded,
-    ),
-    ModuleMeta(
-      id: OptionalModule.education,
-      title: 'Học Tập',
-      subtitle: 'Theo dõi lịch thi và tiến độ học tập',
-      icon: Icons.school_rounded,
-    ),
-    ModuleMeta(
       id: OptionalModule.loans,
-      title: 'Vay & Nợ',
+      title: 'Vay & Trả Góp',
       subtitle: 'Theo dõi dư nợ và kỳ trả góp hàng tháng',
       icon: Icons.credit_card_rounded,
+      groupTitle: 'Tài chính',
+    ),
+    ModuleMeta(
+      id: OptionalModule.tasks,
+      title: 'Việc Nhà & Việc Cần Làm',
+      subtitle: 'Phân công việc lặp định kỳ và đầu việc trong ngày',
+      icon: Icons.task_alt_rounded,
+      groupTitle: 'Công việc & Kế hoạch',
+    ),
+    ModuleMeta(
+      id: OptionalModule.plans,
+      title: 'Kế Hoạch & Dự Án',
+      subtitle: 'Du lịch, sửa nhà, tổ chức giỗ họ kèm checklist & ngân sách',
+      icon: Icons.flag_rounded,
+      groupTitle: 'Công việc & Kế hoạch',
     ),
     ModuleMeta(
       id: OptionalModule.health,
-      title: 'Sức Khỏe',
+      title: 'Y Tế & Tiêm Chủng',
       subtitle: 'Tủ thuốc, lịch uống thuốc và sổ tiêm chủng',
       icon: Icons.medical_services_rounded,
-    ),
-    ModuleMeta(
-      id: OptionalModule.notes,
-      title: 'Ghi Chú',
-      subtitle: 'Lưu mật khẩu Wifi, mã khóa cửa, dặn dò',
-      icon: Icons.sticky_note_2_rounded,
+      groupTitle: 'Chăm sóc & Đời sống',
     ),
     ModuleMeta(
       id: OptionalModule.mealPlan,
-      title: 'Thực Đơn',
-      subtitle: 'Kế hoạch bữa ăn trong tuần và đi chợ',
+      title: 'Thực Đơn & Đi Chợ',
+      subtitle: 'Thực đơn trong tuần, bữa tối nay và danh sách mua sắm',
       icon: Icons.restaurant_menu_rounded,
+      groupTitle: 'Chăm sóc & Đời sống',
+    ),
+    ModuleMeta(
+      id: OptionalModule.education,
+      title: 'Học Tập & Kỳ Thi',
+      subtitle: 'Theo dõi lịch thi và tiến độ học tập của con',
+      icon: Icons.school_rounded,
+      groupTitle: 'Chăm sóc & Đời sống',
+    ),
+    ModuleMeta(
+      id: OptionalModule.vehicles,
+      title: 'Phương Tiện & Bảo Dưỡng',
+      subtitle: 'Hạn đăng kiểm, bảo hiểm TNDS và lịch thay dầu xe',
+      icon: Icons.directions_car_rounded,
+      groupTitle: 'Tài sản & Giấy tờ',
+    ),
+    ModuleMeta(
+      id: OptionalModule.heritage,
+      title: 'Nếp Nhà',
+      subtitle: 'Tủ bài viết văn cúng, gia phong, kinh nghiệm & ký ức',
+      icon: Icons.auto_stories_rounded,
+      groupTitle: 'Nếp Nhà & Ghi chép',
+    ),
+    ModuleMeta(
+      id: OptionalModule.notes,
+      title: 'Ghi Chú Nhanh',
+      subtitle: 'Lưu mật khẩu Wifi, mã khóa cửa, dặn dò hằng ngày',
+      icon: Icons.sticky_note_2_rounded,
+      groupTitle: 'Nếp Nhà & Ghi chép',
     ),
     ModuleMeta(
       id: OptionalModule.scholarship,
-      title: 'Quỹ Khuyến Học',
-      subtitle: 'Sổ vàng khen thưởng học tập trong dòng họ',
+      title: 'Quỹ Khuyến Học & Sổ Vàng',
+      subtitle: 'Vinh danh và trao thưởng học tập trong dòng họ',
       icon: Icons.emoji_events_rounded,
+      groupTitle: 'Cội nguồn & Khuyến học',
     ),
     ModuleMeta(
       id: OptionalModule.genealogyBook,
-      title: 'Sách Gia Phả',
-      subtitle: 'Tổng hợp phả đồ và xuất bản file PDF in ấn',
+      title: 'Xuất PDF Gia Phả & Lịch Giỗ',
+      subtitle: 'Xuất Sách Gia Phả hoặc Lịch Giỗ Chạp cả năm dạng PDF',
       icon: Icons.menu_book_rounded,
+      groupTitle: 'Cội nguồn & Khuyến học',
     ),
   ];
 
@@ -1257,6 +1288,397 @@ class FamilyHubState extends ChangeNotifier {
     final nextMap = Map<OptionalModule, bool>.from(current.enabledModules)
       ..[module] = enabled;
     _spaceSettings[target] = current.copyWith(enabledModules: nextMap);
+    _commit();
+  }
+
+  // ==================== VIỆC NHÀ & VIỆC CẦN LÀM ====================
+  static String _todayDdMmYyyy() {
+    final n = DateTime.now();
+    return '${n.day.toString().padLeft(2, '0')}/${n.month.toString().padLeft(2, '0')}/${n.year}';
+  }
+
+  final List<HouseholdTask> _tasks = [
+    HouseholdTask(
+      id: 'task_1',
+      title: 'Thay lõi lọc nước RO số 1, 2, 3 ở bếp',
+      assignee: 'Nguyễn Hùng',
+      dueDate: _todayDdMmYyyy(),
+      recurrence: 'Hằng tháng',
+      category: 'Việc nhà',
+      note: 'Mua bộ lõi Karofi chính hãng, nhớ xả nước 15 phút sau khi thay.',
+      spaceOwner: AppSpace.family,
+    ),
+    HouseholdTask(
+      id: 'task_2',
+      title: 'Tổng vệ sinh phòng khách & giặt rèm cửa cuối tuần',
+      assignee: 'Hùng & Mai',
+      dueDate: _todayDdMmYyyy(),
+      recurrence: 'Hằng tuần',
+      category: 'Việc nhà',
+      note: 'Chia nhau lau quạt trần và hút bụi ghế sofa.',
+      spaceOwner: AppSpace.family,
+    ),
+    HouseholdTask(
+      id: 'task_3',
+      title: 'Đọc 20 trang sách & đi bộ 30 phút buổi tối',
+      assignee: 'Nguyễn Hùng',
+      dueDate: _todayDdMmYyyy(),
+      recurrence: 'Hằng ngày',
+      category: 'Cá nhân',
+      note: 'Duy trì thói quen sức khỏe cá nhân.',
+      spaceOwner: AppSpace.personal,
+    ),
+    const HouseholdTask(
+      id: 'task_4',
+      title: 'Kiểm tra & dọn dẹp bàn thờ tổ trước ngày giỗ Chi 2',
+      assignee: 'Bác Cả & Chi 2',
+      dueDate: '02/12/2026',
+      recurrence: 'Một lần',
+      category: 'Việc họ',
+      note: 'Chuẩn bị hương, hoa cúc vàng, chè khô và trầu cau mới.',
+      spaceOwner: AppSpace.clan,
+    ),
+  ];
+
+  List<HouseholdTask> get tasks => List.unmodifiable(_tasks);
+
+  List<HouseholdTask> tasksForSpace([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    return _tasks.where((t) => t.spaceOwner == target).toList();
+  }
+
+  List<HouseholdTask> todayTasks({AppSpace? spaceFilter}) {
+    final today = DateTime.now();
+    return _tasks.where((t) {
+      if (spaceFilter != null && t.spaceOwner != spaceFilter) return false;
+      if (t.recurrence == 'Hằng ngày') return true;
+      final dt = parseDdMmYyyy(t.dueDate);
+      if (dt == null) return false;
+      if (t.recurrence == 'Hằng tuần') return dt.weekday == today.weekday;
+      if (t.recurrence == 'Hằng tháng') return dt.day == today.day;
+      return dt.year == today.year && dt.month == today.month && dt.day == today.day;
+    }).toList();
+  }
+
+  void addTask(HouseholdTask task) {
+    _tasks.insert(0, task);
+    _commit();
+  }
+
+  void updateTask(HouseholdTask updated) {
+    final idx = _tasks.indexWhere((t) => t.id == updated.id);
+    if (idx != -1) {
+      _tasks[idx] = updated;
+      _commit();
+    }
+  }
+
+  void toggleTaskCompleted(String id) {
+    final idx = _tasks.indexWhere((t) => t.id == id);
+    if (idx != -1) {
+      _tasks[idx] = _tasks[idx].copyWith(completed: !_tasks[idx].completed);
+      _commit();
+    }
+  }
+
+  void removeTask(String id) {
+    _tasks.removeWhere((t) => t.id == id);
+    _commit();
+  }
+
+  // ==================== KẾ HOẠCH & DỰ ÁN ====================
+  final List<FamilyPlan> _plans = [
+    const FamilyPlan(
+      id: 'plan_1',
+      title: 'Kế hoạch du lịch Đà Nẵng – Hội An dịp hè cho cả nhà',
+      startDate: '12/06/2027',
+      endDate: '16/06/2027',
+      leader: 'Trần Thị Mai',
+      budgetVnd: 22000000,
+      spentVnd: 6500000,
+      note: 'Ưu tiên khách sạn gần biển Mỹ Khê có hồ bơi cho Bé Bắp và ông bà nghỉ thoải mái.',
+      spaceOwner: AppSpace.family,
+      steps: [
+        PlanStep(
+            id: 'ps_1',
+            title: 'Đặt vé máy bay khứ hồi cho cả gia đình',
+            assignee: 'Nguyễn Hùng',
+            done: true),
+        PlanStep(
+            id: 'ps_2',
+            title: 'Chốt phòng khách sạn 4 đêm gần biển Mỹ Khê',
+            assignee: 'Trần Thị Mai',
+            done: false),
+        PlanStep(
+            id: 'ps_3',
+            title: 'Chuẩn bị thuốc men, kem chống nắng & đồ bơi cho bé',
+            assignee: 'Trần Thị Mai',
+            done: false),
+      ],
+    ),
+    const FamilyPlan(
+      id: 'plan_2',
+      title: 'Tổ chức Lễ Giỗ Tổ Đại Tộc & Họp mặt cuối năm 2026',
+      startDate: '05/12/2026',
+      endDate: '06/12/2026',
+      leader: 'Bác Cả Nguyễn Khắc Cường',
+      budgetVnd: 18000000,
+      spentVnd: 5000000,
+      note: 'Dự kiến 12 mâm cỗ tại Nhà thờ Tổ Đông Sơn, mời đủ 3 chi về họp mặt và trao Quỹ Khuyến học.',
+      spaceOwner: AppSpace.clan,
+      steps: [
+        PlanStep(
+            id: 'ps_c1',
+            title: 'Gửi giấy mời & xác nhận số lượng các chi tham dự',
+            assignee: 'Nguyễn Hùng',
+            done: true),
+        PlanStep(
+            id: 'ps_c2',
+            title: 'Đặt thực phẩm & phân công bếp nấu 12 mâm cỗ',
+            assignee: 'Các cô Chi 1 & Chi 2',
+            done: false),
+        PlanStep(
+            id: 'ps_c3',
+            title: 'In danh sách Sổ Vàng & chuẩn bị phong bì Quỹ Khuyến học',
+            assignee: 'Nguyễn Minh Tuấn',
+            done: false),
+      ],
+    ),
+    const FamilyPlan(
+      id: 'plan_3',
+      title: 'Kế hoạch hoàn thành chứng chỉ chuyên môn & quỹ dự phòng',
+      startDate: '01/12/2026',
+      endDate: '30/03/2027',
+      leader: 'Nguyễn Hùng',
+      budgetVnd: 6000000,
+      spentVnd: 2000000,
+      note: 'Mỗi tuần dành 4 buổi tối ôn tập, trích 2 triệu/tháng vào quỹ học tập.',
+      spaceOwner: AppSpace.personal,
+      steps: [
+        PlanStep(
+            id: 'ps_p1',
+            title: 'Đăng ký khóa học & tải giáo trình ôn luyện',
+            assignee: 'Nguyễn Hùng',
+            done: true),
+        PlanStep(
+            id: 'ps_p2',
+            title: 'Hoàn thành 3 đề thi thử đạt trên 85%',
+            assignee: 'Nguyễn Hùng',
+            done: false),
+      ],
+    ),
+  ];
+
+  List<FamilyPlan> get plans => List.unmodifiable(_plans);
+
+  List<FamilyPlan> plansForSpace([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    return _plans.where((p) => p.spaceOwner == target).toList();
+  }
+
+  void addPlan(FamilyPlan plan) {
+    _plans.insert(0, plan);
+    _commit();
+  }
+
+  void updatePlan(FamilyPlan updated) {
+    final idx = _plans.indexWhere((p) => p.id == updated.id);
+    if (idx != -1) {
+      _plans[idx] = updated;
+      _commit();
+    }
+  }
+
+  void removePlan(String id) {
+    _plans.removeWhere((p) => p.id == id);
+    _commit();
+  }
+
+  void togglePlanStep(String planId, String stepId) {
+    final idx = _plans.indexWhere((p) => p.id == planId);
+    if (idx == -1) return;
+    final plan = _plans[idx];
+    final nextSteps = plan.steps
+        .map((s) => s.id == stepId ? s.copyWith(done: !s.done) : s)
+        .toList();
+    _plans[idx] = plan.copyWith(steps: nextSteps);
+    _commit();
+  }
+
+  void addPlanStep(String planId, PlanStep step) {
+    final idx = _plans.indexWhere((p) => p.id == planId);
+    if (idx == -1) return;
+    final plan = _plans[idx];
+    _plans[idx] = plan.copyWith(steps: [...plan.steps, step]);
+    _commit();
+  }
+
+  void removePlanStep(String planId, String stepId) {
+    final idx = _plans.indexWhere((p) => p.id == planId);
+    if (idx == -1) return;
+    final plan = _plans[idx];
+    _plans[idx] = plan.copyWith(
+      steps: plan.steps.where((s) => s.id != stepId).toList(),
+    );
+    _commit();
+  }
+
+  // ==================== NẾP NHÀ (BÀI VIẾT VĂN CÚNG, GIA PHONG, KINH NGHIỆM) ====================
+  final List<HeritageArticle> _heritageArticles = [
+    const HeritageArticle(
+      id: 'her_1',
+      title: 'Văn khấn Ngày Giỗ Gia Tiên (Bản chuẩn Đại Tộc Nguyễn Văn)',
+      category: 'Văn cúng',
+      author: 'Bác Cả Nguyễn Khắc Cường biên soạn',
+      summary:
+          'Bài văn khấn trang trọng dùng trong các ngày giỗ cụ tổ, ông bà tại Nhà thờ Họ và tại gia.',
+      updatedAt: '20/11/2026',
+      pinned: true,
+      spaceOwner: AppSpace.clan,
+      content: '''Nam mô A Di Đà Phật! (3 lần)
+
+Con lạy chín phương Trời, mười phương Chư Phật, Chư Phật mười phương.
+Con kính lạy Đức Hoàng Thiên Hậu Thổ chư vị Tôn thần.
+Con kính lạy ngài Đông Trù Tư mệnh Táo phủ Thần quân.
+Con kính lạy các ngài Thần linh, Thổ địa cai quản trong xứ này.
+Con kính lạy Tổ tiên nội ngoại họ Nguyễn Văn chư vị chân linh.
+
+Hôm nay là ngày ... tháng ... năm ... (Âm lịch), nhằm ngày Chính kỵ của ... (húy danh cụ/ông/bà).
+Tín chủ (chúng) con là: ... cùng toàn thể con cháu trong gia tộc, cư ngụ tại: ...
+
+Nhân ngày húy nhật, nhớ ơn sâu nghĩa nặng công đức sinh thành dưỡng dục, chúng con thành tâm sắm sửa lễ vật, hương hoa trà quả, thắp nén tâm hương dâng lên trước án.
+
+Cúi xin chân linh các cụ Tổ tiên, ông bà thương xót con cháu, giáng lâm trước án, chứng giám lòng thành, thụ hưởng lễ vật. Phù hộ độ trì cho toàn thể con cháu trong họ mạnh khỏe bình an, gia đạo hưng thịnh, con cháu hiếu thảo học hành tấn tới, mọi sự hanh thông.
+
+Chúng con lễ bạc tâm thành, cúi xin chứng giám!
+Nam mô A Di Đà Phật! (3 lần)''',
+    ),
+    const HeritageArticle(
+      id: 'her_2',
+      title: 'Quy ước xưng hô, lễ nghi & nếp tổ chức Giỗ Họ hàng năm',
+      category: 'Gia phong',
+      author: 'Hội đồng Gia tộc Chi 1 & Chi 2',
+      summary:
+          'Những điều con cháu cần nhớ về thứ bậc vai vế theo đời, cách thưa gửi và tinh thần đoàn kết khi họp họ.',
+      updatedAt: '15/11/2026',
+      pinned: true,
+      spaceOwner: AppSpace.clan,
+      content: '''1. Về thứ bậc xưng hô trong họ:
+- Trong họ luôn giữ nếp gọi theo vai vế đời (không phân biệt tuổi tác chênh lệch), kính trên nhường dưới để giữ tôn ti trật tự.
+- Con cháu đi xa về quê dịp lễ Tết, Giỗ Tổ cần vào Nhà thờ Tổ thắp hương trình báo trước rồi mới sang thăm hỏi các bác, các chú.
+
+2. Về lễ vật & tổ chức cỗ giỗ:
+- Tổ chức gọn gàng, ấm cúng, tránh phô trương lãng phí; đề cao sự sum vầy để các thế hệ trẻ biết mặt, nhớ tên nhau.
+- Các cháu đạt thành tích học tập xuất sắc trong năm nộp giấy khen trước ngày Giỗ Tổ 10 ngày để Ban Khuyến học ghi tên vào Sổ Vàng.
+
+3. Lời dặn của các cụ:
+"Anh em hòa thuận là phúc lớn nhất của dòng họ. Dù đi đâu làm gì cũng nhớ ngày giỗ Tổ và giữ chữ tín, chữ hiếu."''',
+    ),
+    const HeritageArticle(
+      id: 'her_3',
+      title: 'Ký ức Nhà thờ Tổ Đông Sơn & hành trình lập nghiệp của Chi 2',
+      category: 'Ký ức',
+      author: 'Ông Nguyễn Minh Tuấn ghi chép',
+      summary:
+          'Ghi lại dấu mốc dựng lại mái ngói Nhà thờ Tổ năm 1998 và những câu chuyện xưa của Cụ Tổ Đời 1.',
+      updatedAt: '10/11/2026',
+      pinned: false,
+      spaceOwner: AppSpace.clan,
+      content: '''Ngôi Nhà thờ Tổ tại xã Đông Sơn được các cụ xây dựng từ những năm đầu thế kỷ XX với ba gian gỗ xoan ngâm bùn bền chắc qua nhiều mùa bão lũ.
+
+Năm 1998, con cháu cả hai chi cùng nhau góp công, góp của lợp lại toàn bộ mái ngói mũi hài và lát sân gạch Bát Tràng đỏ như ngày nay. Bức hoành phi "Đức Lưu Quang" treo chính giữa gian thờ được Cụ Khởi Tổ thỉnh về với mong ước con cháu đời sau luôn sống ngay thẳng, đức độ.
+
+Mỗi dịp Thanh minh và Giỗ Tổ tháng Chạp, sân gạch trước nhà thờ lại rộn rã tiếng cười của ba, bốn thế hệ quây quần bên nồi bánh chưng và mâm cơm họ.''',
+    ),
+    const HeritageArticle(
+      id: 'her_4',
+      title: 'Văn khấn Rằm & Mùng 1 hằng tháng tại gia',
+      category: 'Văn cúng',
+      author: 'Trần Thị Mai sưu tầm',
+      summary:
+          'Bài khấn ngắn gọn, dễ đọc cho các ngày Sóc (Mùng 1) và Vọng (Ngày Rằm) tại bàn thờ gia đình.',
+      updatedAt: '18/11/2026',
+      pinned: true,
+      spaceOwner: AppSpace.family,
+      content: '''Nam mô A Di Đà Phật! (3 lần)
+
+Con kính lạy chín phương Trời, mười phương Chư Phật, Chư Phật mười phương.
+Con kính lạy ngài Bản cảnh Thành hoàng, ngài Bản xứ Thổ địa, ngài Bản gia Táo quân cùng chư vị Tôn thần.
+Con kính lạy Tổ tiên, Ông Bà nội ngoại hai bên gia tộc.
+
+Hôm nay là ngày Mùng 1 (hoặc ngày Rằm) tháng ... năm ... (Âm lịch).
+Tín chủ con là: ... cùng gia đình, ngụ tại: ...
+
+Thành tâm sửa biện hương hoa, lễ vật, trà quả, đốt nén hương thơm dâng lên trước án. Cúi xin chư vị Tôn thần và Gia tiên chứng giám lòng thành, thụ hưởng lễ vật, phù hộ độ trì cho toàn gia chúng con luôn mạnh khỏe, bình an, công việc thuận lợi, con cái chăm ngoan học giỏi, gia đình hòa thuận ấm êm.
+
+Nam mô A Di Đà Phật! (3 lần)''',
+    ),
+    const HeritageArticle(
+      id: 'her_5',
+      title: 'Kinh nghiệm chuẩn bị 5 mâm cỗ giỗ tại nhà gọn nhẹ & đủ vị',
+      category: 'Kinh nghiệm',
+      author: 'Trần Thị Mai chia sẻ',
+      summary:
+          'Định lượng thực phẩm thực tế, thứ tự sơ chế từ tối hôm trước để sáng hôm sau làm cỗ không bị cập rập.',
+      updatedAt: '08/11/2026',
+      pinned: false,
+      spaceOwner: AppSpace.family,
+      content: '''Thực đơn chuẩn 5 mâm (mỗi mâm 6 người) dễ làm, ai cũng thích:
+1. Gà ta luộc lá chanh: 3 con (~2kg/con), chia đĩa đều 5 mâm + 1 đĩa cúng riêng.
+2. Nem rán truyền thống: 70–75 chiếc (cuốn sẵn từ tối hôm trước, chiên sơ 1 lần, gần ăn chiên giòn lại).
+3. Bò sốt vang hoặc thịt đông/giò lụa: 1,5 kg bắp bò hầm sẵn từ tối hôm trước càng mềm thơm.
+4. Canh bóng thập cẩm hoặc canh măng móng giò: ninh nước dùng xương từ sáng sớm.
+5. Nộm su hào cà rốt tai heo + rau xào thập cẩm cho đỡ ngán.
+6. Xôi gấc / xôi đỗ xanh: 1,5 kg gạo nếp cái hoa vàng (ngâm từ tối hôm trước).
+
+Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn phụ từ tối hôm trước giúp sáng hôm sau tiết kiệm hơn 1 tiếng đồng hồ.''',
+    ),
+  ];
+
+  List<HeritageArticle> get heritageArticles =>
+      List.unmodifiable(_heritageArticles);
+
+  List<HeritageArticle> heritageArticlesForSpace([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    final list = _heritageArticles.where((a) => a.spaceOwner == target).toList();
+    list.sort((a, b) {
+      if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+      return b.id.compareTo(a.id);
+    });
+    return list;
+  }
+
+  List<HeritageArticle> allPrayerArticles() {
+    final list =
+        _heritageArticles.where((a) => a.category == 'Văn cúng').toList();
+    list.sort((a, b) => a.pinned == b.pinned ? 0 : (a.pinned ? -1 : 1));
+    return list;
+  }
+
+  void addHeritageArticle(HeritageArticle article) {
+    _heritageArticles.insert(0, article);
+    _commit();
+  }
+
+  void updateHeritageArticle(HeritageArticle updated) {
+    final idx = _heritageArticles.indexWhere((a) => a.id == updated.id);
+    if (idx != -1) {
+      _heritageArticles[idx] = updated;
+      _commit();
+    }
+  }
+
+  void togglePinHeritageArticle(String id) {
+    final idx = _heritageArticles.indexWhere((a) => a.id == id);
+    if (idx != -1) {
+      _heritageArticles[idx] =
+          _heritageArticles[idx].copyWith(pinned: !_heritageArticles[idx].pinned);
+      _commit();
+    }
+  }
+
+  void removeHeritageArticle(String id) {
+    _heritageArticles.removeWhere((a) => a.id == id);
     _commit();
   }
 
@@ -2663,6 +3085,60 @@ class FamilyHubState extends ChangeNotifier {
       }
     }
 
+    // 9. Household Tasks & To-dos (due date or recurring)
+    for (final task in _tasks) {
+      final dt = parseDdMmYyyy(task.dueDate);
+      final matchesRecurrence = task.recurrence == 'Hằng ngày' ||
+          (task.recurrence == 'Hằng tuần' && dt != null && dt.weekday == date.weekday) ||
+          (task.recurrence == 'Hằng tháng' && dt != null && dt.day == date.day) ||
+          (dt != null && _isSameDay(dt, date));
+      if (matchesRecurrence && matches(task.spaceOwner, CalendarSourceType.task)) {
+        items.add(UnifiedCalendarItem(
+          id: 'u_task_${task.id}_${date.year}_${date.month}_${date.day}',
+          sourceId: task.id,
+          sourceType: CalendarSourceType.task,
+          space: task.spaceOwner,
+          date: date,
+          title: task.title,
+          subtitle: '${task.assignee} • ${task.recurrence}',
+          isCompleted: task.completed,
+        ));
+      }
+    }
+
+    // 10. Family / Clan Plans (start & end dates)
+    for (final plan in _plans) {
+      final start = parseDdMmYyyy(plan.startDate);
+      final end = parseDdMmYyyy(plan.endDate);
+      if (matches(plan.spaceOwner, CalendarSourceType.plan)) {
+        if (start != null && _isSameDay(start, date)) {
+          items.add(UnifiedCalendarItem(
+            id: 'u_plan_start_${plan.id}',
+            sourceId: plan.id,
+            sourceType: CalendarSourceType.plan,
+            space: plan.spaceOwner,
+            date: date,
+            title: 'Bắt đầu kế hoạch: ${plan.title}',
+            subtitle:
+                'Phụ trách: ${plan.leader} • ${plan.completedSteps}/${plan.steps.length} bước xong',
+            isCompleted: plan.steps.isNotEmpty && plan.completedSteps == plan.steps.length,
+          ));
+        } else if (end != null && _isSameDay(end, date)) {
+          items.add(UnifiedCalendarItem(
+            id: 'u_plan_end_${plan.id}',
+            sourceId: plan.id,
+            sourceType: CalendarSourceType.plan,
+            space: plan.spaceOwner,
+            date: date,
+            title: 'Mốc hoàn thành: ${plan.title}',
+            subtitle:
+                'Phụ trách: ${plan.leader} • ${plan.completedSteps}/${plan.steps.length} bước xong',
+            isCompleted: plan.steps.isNotEmpty && plan.completedSteps == plan.steps.length,
+          ));
+        }
+      }
+    }
+
     return items;
   }
 
@@ -2841,6 +3317,9 @@ class FamilyHubState extends ChangeNotifier {
         'scholarshipAwards': _scholarshipAwards.map((e) => e.toJson()).toList(),
         'seniorContacts': _seniorContacts.map((e) => e.toJson()).toList(),
         'customEvents': _customEvents.map((e) => e.toJson()).toList(),
+        'tasks': _tasks.map((e) => e.toJson()).toList(),
+        'plans': _plans.map((e) => e.toJson()).toList(),
+        'heritageArticles': _heritageArticles.map((e) => e.toJson()).toList(),
         'genealogy': genealogy.toJson(),
       };
 
@@ -2930,6 +3409,9 @@ class FamilyHubState extends ChangeNotifier {
     loadList('scholarshipAwards', _scholarshipAwards, ScholarshipAward.fromJson);
     loadList('seniorContacts', _seniorContacts, SeniorContact.fromJson);
     loadList('customEvents', _customEvents, CustomCalendarEvent.fromJson);
+    loadList('tasks', _tasks, HouseholdTask.fromJson);
+    loadList('plans', _plans, FamilyPlan.fromJson);
+    loadList('heritageArticles', _heritageArticles, HeritageArticle.fromJson);
     if (j['genealogy'] is Map<String, dynamic>) {
       genealogy.loadFromJson(j['genealogy'] as Map<String, dynamic>);
     }

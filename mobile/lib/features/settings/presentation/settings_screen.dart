@@ -983,47 +983,77 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Bật hoặc tắt các mục hiển thị riêng cho không gian này. Thu & Chi và Két Giấy Tờ luôn sẵn sàng khi bạn cần.',
+          'Bật hoặc tắt các mô-đun con theo từng nhóm cho không gian này. Thu & Chi và Két Giấy Tờ luôn sẵn sàng khi bạn cần.',
           style: TextStyle(fontSize: 12.5, color: AppTheme.muted(context)),
         ),
-        const SizedBox(height: 10),
-        SoftSurfaceCard(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          child: Column(
-            children: [
-              for (var i = 0; i < FamilyHubState.optionalModulesMeta.length; i++) ...[
-                if (i > 0) const Divider(height: 1),
-                Builder(builder: (_) {
-                  final meta = FamilyHubState.optionalModulesMeta[i];
-                  final enabled = cfg.isModuleEnabled(meta.id);
-                  return SwitchListTile.adaptive(
-                    contentPadding: const EdgeInsets.symmetric(vertical: 2),
-                    secondary: SoftIconBadge(
-                      icon: meta.icon,
-                      color: enabled ? cfg.accentColor : AppTheme.inkMuted,
-                      size: 38,
-                    ),
-                    title: Text(
-                      meta.title,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
+        const SizedBox(height: 12),
+        ...() {
+          final grouped = <String, List<ModuleMeta>>{};
+          for (final meta in FamilyHubState.optionalModulesMeta) {
+            grouped.putIfAbsent(meta.groupTitle, () => []).add(meta);
+          }
+          return grouped.entries.map((entry) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4, bottom: 6),
+                      child: Text(
+                        entry.key.toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.4,
+                          color: AppTheme.muted(context),
+                        ),
                       ),
                     ),
-                    subtitle: Text(
-                      meta.subtitle,
-                      style: const TextStyle(fontSize: 12),
+                    SoftSurfaceCard(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 6),
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < entry.value.length; i++) ...[
+                            if (i > 0) const Divider(height: 1),
+                            Builder(builder: (_) {
+                              final meta = entry.value[i];
+                              final enabled = cfg.isModuleEnabled(meta.id);
+                              return SwitchListTile.adaptive(
+                                contentPadding:
+                                    const EdgeInsets.symmetric(vertical: 2),
+                                secondary: SoftIconBadge(
+                                  icon: meta.icon,
+                                  color: enabled
+                                      ? cfg.accentColor
+                                      : AppTheme.inkMuted,
+                                  size: 38,
+                                ),
+                                title: Text(
+                                  meta.title,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14.5,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  meta.subtitle,
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                                value: enabled,
+                                activeTrackColor: cfg.accentColor,
+                                onChanged: (v) => state.toggleModule(
+                                    meta.id, v, _editingSpace),
+                              );
+                            }),
+                          ],
+                        ],
+                      ),
                     ),
-                    value: enabled,
-                    activeTrackColor: cfg.accentColor,
-                    onChanged: (v) =>
-                        state.toggleModule(meta.id, v, _editingSpace),
-                  );
-                }),
-              ],
-            ],
-          ),
-        ),
+                  ],
+                ),
+              ));
+        }(),
         const SizedBox(height: 18),
 
         // 3. Space Members (for Family & Clan)

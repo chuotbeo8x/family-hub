@@ -266,9 +266,16 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                           ),
                           icon: const Icon(Icons.delete_outline_rounded, size: 18),
                           label: const Text('Xóa'),
-                          onPressed: () {
+                          onPressed: () async {
+                            final ok = await confirmDeleteDialog(
+                              ctx,
+                              title: 'Xóa hồ sơ thành viên?',
+                              message:
+                                  'Xóa "${member.name}" khỏi Cây Gia Phả? Hành động này không thể hoàn tác.',
+                            );
+                            if (!ok) return;
                             state.removeMember(member.id);
-                            Navigator.pop(ctx);
+                            if (ctx.mounted) Navigator.pop(ctx);
                           },
                         ),
                       ),

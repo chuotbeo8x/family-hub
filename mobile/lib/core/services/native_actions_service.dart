@@ -6,9 +6,10 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../features/genealogy/data/genealogy_state.dart';
+import '../utils/lunar_calendar.dart';
 
 /// Native OS bridge for Phone Calls (`tel:`), Emergency SMS (`sms:`),
-/// and printable Genealogy Book PDF generation + native Android share sheet.
+/// and printable Genealogy Book / Anniversary Calendar PDF generation + native Android share sheet.
 class NativeActionsService {
   static Future<bool> dialPhone(String rawPhone) async {
     final cleaned = rawPhone.replaceAll(RegExp(r'[^0-9+]'), '');
@@ -39,13 +40,24 @@ class NativeActionsService {
     }
   }
 
-  /// Generates a real multi-page printable Genealogy Book PDF and opens Android share sheet.
+  static Future<void> shareTextContent({
+    required String subject,
+    required String text,
+  }) async {
+    await SharePlus.instance.share(
+      ShareParams(subject: subject, text: text),
+    );
+  }
+
+  /// Generates a printable Genealogy Book PDF (with optional Nếp Nhà Gia phong appendix).
   static Future<String> generateAndShareGenealogyPdf({
     required String clanName,
     required List<ClanMember> members,
     String? preface,
     String? clanHeadName,
     String? hometown,
+    List<({String title, String author, String content})> heritageAppendix =
+        const [],
     bool shareImmediately = true,
   }) async {
     final pdf = pw.Document(
@@ -75,7 +87,7 @@ class NativeActionsService {
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
                 pw.Text(
-                  'GIA PHA DONG HO',
+                  'SACH GIA PHA DONG HO',
                   style: pw.TextStyle(
                     color: PdfColor.fromHex('#FBBF24'),
                     fontSize: 12,
@@ -132,7 +144,7 @@ class NativeActionsService {
           ],
           pw.SizedBox(height: 20),
           pw.Text(
-            '1. DANH SACH THANH VIEN THEO DOI',
+            '1. DANH SACH PHA DO THEO DOI',
             style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
           ),
           pw.SizedBox(height: 8),
@@ -147,21 +159,21 @@ class NativeActionsService {
             ),
             cellStyle: const pw.TextStyle(fontSize: 9.5),
             cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-            headers: ['Doi', 'Ho va Ten', 'Vai ve', 'Chi ho', 'Trang thai'],
+            headers: ['Doi', 'Ho va Ten', 'Vai ve', 'Chi ho', 'Nam sinh / Trang thai'],
             data: sorted
                 .map((m) => [
                       'Doi ${m.generation}',
                       asciiSafe(m.name),
                       asciiSafe(m.relation),
                       asciiSafe(m.branch),
-                      m.isAlive ? 'Con song' : 'Da khuat',
+                      '${m.birthYear ?? "-"} • ${m.isAlive ? "Con song" : "Da khuat"}',
                     ])
                 .toList(),
           ),
           if (deceased.isNotEmpty) ...[
             pw.SizedBox(height: 22),
             pw.Text(
-              '2. LICH GIO CHAP NAM $currentYear',
+              '2. BANG TONG HOP NGAY GIO NAM $currentYear',
               style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
             ),
             pw.SizedBox(height: 8),
@@ -188,6 +200,49 @@ class NativeActionsService {
                   .toList(),
             ),
           ],
+          if (heritageAppendix.isNotEmpty) ...[
+            pw.SizedBox(height: 22),
+            pw.Text(
+              '3. PHU LUC NEP NHA & GIA PHONG',
+              style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
+            ),
+            pw.SizedBox(height: 8),
+            for (final art in heritageAppendix) ...[
+              pw.Container(
+                margin: const pw.EdgeInsets.only(bottom: 10),
+                padding: const pw.EdgeInsets.all(10),
+                decoration: pw.BoxDecoration(
+                  color: PdfColor.fromHex('#F8FAFC'),
+                  borderRadius: pw.BorderRadius.circular(6),
+                ),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text(
+                      asciiSafe(art.title),
+                      style: pw.TextStyle(
+                        fontSize: 11,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                    if (art.author.isNotEmpty)
+                      pw.Text(
+                        'Bien soan: ${asciiSafe(art.author)}',
+                        style: const pw.TextStyle(
+                          fontSize: 8.5,
+                          color: PdfColors.grey700,
+                        ),
+                      ),
+                    pw.SizedBox(height: 4),
+                    pw.Text(
+                      asciiSafe(art.content),
+                      style: const pw.TextStyle(fontSize: 9.5),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
         ],
       ),
     );
@@ -201,8 +256,182 @@ class NativeActionsService {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(filePath)],
-          subject: 'Gia phả $clanName ($currentYear)',
-          text: 'Sách Gia Phả & Lịch Giỗ Chạp xuất từ Family Hub',
+          subject: 'Sách Gia Phả $clanName ($currentYear)',
+          text: 'Sách Gia Phả xuất từ Family Hub',
+        ),
+      );
+    }
+
+    return filePath;
+  }
+
+  /// Generates a dedicated chronological Anniversary Calendar PDF for a selected year.
+  static Future<String> generateAndShareAnniversaryCalendarPdf({
+    required String clanName,
+    required List<ClanMember> members,
+    required int year,
+    String? clanHeadName,
+    String? hometown,
+    bool shareImmediately = true,
+  }) async {
+    final pdf = pw.Document(
+      title: 'Lich Gio Chap $clanName Nam $year',
+      author: 'Family Hub',
+    );
+    String asciiSafe(String input) => _stripVietnameseDiacritics(input);
+
+    final entries = <({
+      ClanMember member,
+      SolarDate? solar,
+      String weekday,
+      String lunarLabel,
+    })>[];
+
+    for (final m in members) {
+      if (!m.isAlive && m.deathLunarDay != null && m.deathLunarMonth != null) {
+        final solar = VietnameseLunarCalendar.getDeathAnniversarySolar(
+          m.deathLunarDay!,
+          m.deathLunarMonth!,
+          m.deathLunarLeap,
+          year,
+        );
+        final weekday =
+            VietnameseLunarCalendar.getWeekdayVietnamese(solar.toDateTime());
+        final lunarStr =
+            '${m.deathLunarDay.toString().padLeft(2, '0')}/${m.deathLunarMonth.toString().padLeft(2, '0')}${m.deathLunarLeap ? " nhuan" : ""} Am';
+        entries.add((
+          member: m,
+          solar: solar,
+          weekday: weekday,
+          lunarLabel: lunarStr,
+        ));
+      }
+    }
+
+    entries.sort((a, b) {
+      final ad = a.solar?.toDateTime() ?? DateTime(year, 12, 31);
+      final bd = b.solar?.toDateTime() ?? DateTime(year, 12, 31);
+      return ad.compareTo(bd);
+    });
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(32),
+        build: (ctx) => [
+          pw.Container(
+            padding: const pw.EdgeInsets.all(20),
+            decoration: pw.BoxDecoration(
+              color: PdfColor.fromHex('#78350F'),
+              borderRadius: pw.BorderRadius.circular(10),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  'LICH GIO CHAP NAM $year',
+                  style: pw.TextStyle(
+                    color: PdfColor.fromHex('#FDE68A'),
+                    fontSize: 12,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+                pw.SizedBox(height: 6),
+                pw.Text(
+                  asciiSafe(clanName).toUpperCase(),
+                  style: pw.TextStyle(
+                    color: PdfColors.white,
+                    fontSize: 22,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+                if (hometown != null && hometown.trim().isNotEmpty) ...[
+                  pw.SizedBox(height: 4),
+                  pw.Text(
+                    'Nha tho to / Que quan: ${asciiSafe(hometown)}',
+                    style: const pw.TextStyle(
+                      color: PdfColors.grey200,
+                      fontSize: 10,
+                    ),
+                  ),
+                ],
+                pw.SizedBox(height: 6),
+                pw.Text(
+                  'Tong cong ${entries.length} ngay gio trong nam $year (da quy doi sang Duong lich)'
+                  '${clanHeadName != null && clanHeadName.isNotEmpty ? " • Truong ho: ${asciiSafe(clanHeadName)}" : ""}',
+                  style: const pw.TextStyle(
+                    color: PdfColors.grey200,
+                    fontSize: 10,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 18),
+          if (entries.isEmpty)
+            pw.Text(
+              'Chua co du lieu ngay gio Am lich nao trong ho so Gia pha.',
+              style: const pw.TextStyle(fontSize: 11),
+            )
+          else
+            pw.TableHelper.fromTextArray(
+              headerStyle: pw.TextStyle(
+                fontWeight: pw.FontWeight.bold,
+                color: PdfColors.white,
+                fontSize: 9.5,
+              ),
+              headerDecoration: pw.BoxDecoration(
+                color: PdfColor.fromHex('#B45309'),
+              ),
+              cellStyle: const pw.TextStyle(fontSize: 9.5),
+              cellPadding:
+                  const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              headers: [
+                'STT',
+                'Ngay Gio Am',
+                'Duong Lich $year',
+                'Ho va Ten',
+                'Vai ve / Doi',
+                'Chi ho',
+              ],
+              data: [
+                for (var i = 0; i < entries.length; i++)
+                  [
+                    '${i + 1}',
+                    entries[i].lunarLabel,
+                    entries[i].solar != null
+                        ? '${asciiSafe(entries[i].weekday)}, ${entries[i].solar!.formatted}'
+                        : '-',
+                    asciiSafe(entries[i].member.name),
+                    '${asciiSafe(entries[i].member.relation)} (Doi ${entries[i].member.generation})',
+                    asciiSafe(entries[i].member.branch),
+                  ],
+              ],
+            ),
+          pw.SizedBox(height: 16),
+          pw.Text(
+            'Ghi chu: Lich Duong quy doi theo thuat toan Am lich Viet Nam (Ho Ngoc Duc).',
+            style: pw.TextStyle(
+              fontSize: 8.5,
+              color: PdfColors.grey700,
+              fontStyle: pw.FontStyle.italic,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final bytes = await pdf.save();
+    final dir = await getApplicationDocumentsDirectory();
+    final filePath = p.join(dir.path, 'family_hub_lich_gio_$year.pdf');
+    await File(filePath).writeAsBytes(bytes, flush: true);
+
+    if (shareImmediately) {
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(filePath)],
+          subject: 'Lịch Giỗ Chạp $clanName năm $year',
+          text: 'Bảng Lịch Giỗ Chạp năm $year (đã quy đổi Dương lịch) xuất từ Family Hub',
         ),
       );
     }
