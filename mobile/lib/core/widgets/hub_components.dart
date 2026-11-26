@@ -1,9 +1,462 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 
-/// Soft elevated porcelain card with diffused shadow and subtle warm hairline.
+/// Restrained, tactile haptic cues for key interactions.
+class HubHaptics {
+  HubHaptics._();
+
+  static void selection() {
+    try {
+      HapticFeedback.selectionClick();
+    } catch (_) {}
+  }
+
+  static void light() {
+    try {
+      HapticFeedback.lightImpact();
+    } catch (_) {}
+  }
+
+  static void medium() {
+    try {
+      HapticFeedback.mediumImpact();
+    } catch (_) {}
+  }
+}
+
+/// Smooth Material 3 fade + subtle directional slide transition route.
+class HubPageRoute<T> extends PageRouteBuilder<T> {
+  HubPageRoute({
+    required WidgetBuilder builder,
+    super.fullscreenDialog = false,
+    super.settings,
+  }) : super(
+          transitionDuration: const Duration(milliseconds: 220),
+          reverseTransitionDuration: const Duration(milliseconds: 180),
+          pageBuilder: (context, animation, secondaryAnimation) =>
+              builder(context),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            final curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeInCubic,
+            );
+            final beginOffset = fullscreenDialog
+                ? const Offset(0, 0.045)
+                : const Offset(0.045, 0);
+            return FadeTransition(
+              opacity: Tween<double>(begin: 0.0, end: 1.0).animate(curved),
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: beginOffset,
+                  end: Offset.zero,
+                ).animate(curved),
+                child: child,
+              ),
+            );
+          },
+        );
+}
+
+/// Standardized floating SnackBar with optional icon and 1-tap Undo action.
+void showHubSnackBar(
+  BuildContext context,
+  String message, {
+  IconData? icon,
+  Color? accentColor,
+  String? undoLabel,
+  VoidCallback? onUndo,
+  Duration duration = const Duration(seconds: 3),
+}) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        duration: duration,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        shape: RoundedRectangleBorder(borderRadius: HubRadius.smAll),
+        content: Row(
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 18, color: accentColor ?? const Color(0xFF34D399)),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+        action: onUndo != null
+            ? SnackBarAction(
+                label: undoLabel ?? 'Hoàn tác',
+                textColor: const Color(0xFF6EE7B7),
+                onPressed: () {
+                  HubHaptics.selection();
+                  onUndo();
+                },
+              )
+            : null,
+      ),
+    );
+}
+
+/// Standardized bottom-sheet drag indicator.
+class HubSheetHandle extends StatelessWidget {
+  const HubSheetHandle({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        width: 38,
+        height: 4,
+        decoration: BoxDecoration(
+          color: AppTheme.isDark(context)
+              ? const Color(0xFF475569)
+              : const Color(0xFFCBD5E1),
+          borderRadius: HubRadius.pillAll,
+        ),
+      ),
+    );
+  }
+}
+
+/// Standardized empty state card with consistent icon, title, subtitle & CTA.
+class HubEmptyState extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  const HubEmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.color = AppTheme.primaryEmerald,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SoftSurfaceCard(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SoftIconBadge(icon: icon, color: color, size: 52),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.ink(context),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.45,
+              color: AppTheme.muted(context),
+            ),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 14),
+            FilledButton.tonal(
+              onPressed: () {
+                HubHaptics.light();
+                onAction!();
+              },
+              child: Text(actionLabel!),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Shared 3-space filter bar (`[All] | Cá nhân | Gia đình | Dòng họ`) used across Today & Calendar.
+class HubSpaceFilterBar extends StatelessWidget {
+  final FamilyHubState state;
+  final AppSpace? selectedSpace;
+  final String allTooltip;
+  final ValueChanged<AppSpace?> onChanged;
+
+  const HubSpaceFilterBar({
+    super.key,
+    required this.state,
+    required this.selectedSpace,
+    required this.allTooltip,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final allSelected = selectedSpace == null;
+    final dark = AppTheme.isDark(context);
+
+    return Row(
+      children: [
+        Tooltip(
+          message: allTooltip,
+          child: Material(
+            color: allSelected
+                ? (dark ? AppTheme.primaryEmerald : AppTheme.inkPrimary)
+                : AppTheme.cardColor(context),
+            borderRadius: HubRadius.smAll,
+            child: InkWell(
+              onTap: () {
+                if (!allSelected) {
+                  HubHaptics.selection();
+                  onChanged(null);
+                }
+              },
+              borderRadius: HubRadius.smAll,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                curve: Curves.easeOutCubic,
+                width: 40,
+                height: 36,
+                decoration: BoxDecoration(
+                  borderRadius: HubRadius.smAll,
+                  border: Border.all(
+                    color: allSelected
+                        ? (dark ? AppTheme.primaryEmerald : AppTheme.inkPrimary)
+                        : AppTheme.border(context),
+                  ),
+                ),
+                child: Icon(
+                  Icons.apps_rounded,
+                  size: 18,
+                  color: allSelected ? Colors.white : AppTheme.muted(context),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        for (final sp in AppSpace.values) ...[
+          Expanded(
+            child: _SpaceFilterChip(
+              label: sp.shortLabel,
+              accent: state.spaceSettings(sp).accentColor,
+              selected: selectedSpace == sp,
+              onTap: () {
+                HubHaptics.selection();
+                onChanged(selectedSpace == sp ? null : sp);
+              },
+            ),
+          ),
+          if (sp != AppSpace.clan) const SizedBox(width: 6),
+        ],
+      ],
+    );
+  }
+}
+
+class _SpaceFilterChip extends StatelessWidget {
+  final String label;
+  final Color accent;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _SpaceFilterChip({
+    required this.label,
+    required this.accent,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      borderRadius: HubRadius.smAll,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: HubRadius.smAll,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
+          height: 36,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          decoration: BoxDecoration(
+            color: selected ? accent : AppTheme.cardColor(context),
+            borderRadius: HubRadius.smAll,
+            border: Border.all(
+              color: selected ? accent : AppTheme.border(context),
+            ),
+          ),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: selected ? Colors.white : AppTheme.inkSecondaryOf(context),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Adaptive Light/Dark segmented pill bar (replaces ad-hoc _FilterPill / _ModePill).
+class HubSegmentedBar<T> extends StatelessWidget {
+  final List<({T value, String label, IconData? icon})> items;
+  final T value;
+  final ValueChanged<T> onChanged;
+  final Color? activeAccent;
+
+  const HubSegmentedBar({
+    super.key,
+    required this.items,
+    required this.value,
+    required this.onChanged,
+    this.activeAccent,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppTheme.isDark(context);
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceSecondary(context),
+        borderRadius: HubRadius.smAll,
+      ),
+      child: Row(
+        children: [
+          for (final item in items)
+            Expanded(
+              child: GestureDetector(
+                onTap: () {
+                  if (item.value != value) {
+                    HubHaptics.selection();
+                    onChanged(item.value);
+                  }
+                },
+                behavior: HitTestBehavior.opaque,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+                  decoration: BoxDecoration(
+                    color: item.value == value
+                        ? (activeAccent ?? AppTheme.cardColor(context))
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(11),
+                    boxShadow: item.value == value && !dark
+                        ? [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.06),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (item.icon != null) ...[
+                        Icon(
+                          item.icon,
+                          size: 16,
+                          color: item.value == value
+                              ? (activeAccent != null
+                                  ? Colors.white
+                                  : AppTheme.ink(context))
+                              : AppTheme.muted(context),
+                        ),
+                        const SizedBox(width: 5),
+                      ],
+                      Flexible(
+                        child: Text(
+                          item.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: item.value == value
+                                ? FontWeight.w800
+                                : FontWeight.w600,
+                            color: item.value == value
+                                ? (activeAccent != null
+                                    ? Colors.white
+                                    : AppTheme.ink(context))
+                                : AppTheme.muted(context),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lightweight tactile press-scale feedback (0.985) without interfering with InkWell/scroll.
+class _PressableScale extends StatefulWidget {
+  final Widget child;
+  const _PressableScale({required this.child});
+
+  @override
+  State<_PressableScale> createState() => _PressableScaleState();
+}
+
+class _PressableScaleState extends State<_PressableScale> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (_) {
+        if (!_pressed) setState(() => _pressed = true);
+      },
+      onPointerUp: (_) {
+        if (_pressed) setState(() => _pressed = false);
+      },
+      onPointerCancel: (_) {
+        if (_pressed) setState(() => _pressed = false);
+      },
+      child: AnimatedScale(
+        scale: _pressed ? 0.985 : 1.0,
+        duration: const Duration(milliseconds: 90),
+        curve: Curves.easeOutCubic,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Soft elevated porcelain card with diffused shadow, adaptive dark parity, and subtle tactile press.
 class SoftSurfaceCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -29,13 +482,15 @@ class SoftSurfaceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = AppTheme.isDark(context);
-    final radius = borderRadius ?? BorderRadius.circular(20);
+    final radius = borderRadius ?? HubRadius.mdAll;
     final resolvedColor = color == null
         ? AppTheme.cardColor(context)
         : (dark && (color == Colors.white || color == AppTheme.surfaceCard)
-            ? const Color(0xFF1E293B)
-            : (dark && color == AppTheme.warmIvoryBg
-                ? const Color(0xFF0F172A)
+            ? AppTheme.darkCard
+            : (dark &&
+                    (color == AppTheme.warmIvoryBg ||
+                        color == AppTheme.surfaceSubtle)
+                ? AppTheme.darkSubtle
                 : color));
     final content = Container(
       decoration: BoxDecoration(
@@ -44,9 +499,7 @@ class SoftSurfaceCard extends StatelessWidget {
         borderRadius: radius,
         border: border ??
             Border.all(
-              color: dark
-                  ? const Color(0xFF334155)
-                  : const Color(0xFF0F172A).withValues(alpha: 0.06),
+              color: AppTheme.border(context),
               width: 1,
             ),
         boxShadow: boxShadow ?? (dark ? const [] : AppTheme.softShadow),
@@ -65,7 +518,7 @@ class SoftSurfaceCard extends StatelessWidget {
       ),
     );
 
-    return content;
+    return onTap != null ? _PressableScale(child: content) : content;
   }
 }
 
@@ -109,10 +562,10 @@ class SectionHeader extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
               child: Text(
                 actionLabel!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: AppTheme.primaryEmeraldDark,
+                  color: AppTheme.onTintEmerald(context),
                 ),
               ),
             ),
@@ -380,7 +833,7 @@ Future<void> openFullScreenForm({
       builder,
 }) {
   return Navigator.of(context).push(
-    MaterialPageRoute<void>(
+    HubPageRoute<void>(
       fullscreenDialog: true,
       builder: (routeCtx) => _FullScreenFormScaffold(
         title: title,
@@ -436,6 +889,7 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
     try {
       final shouldClose = await widget.onSave(context, setState);
       if (shouldClose && mounted) {
+        HubHaptics.light();
         Navigator.of(context).pop();
       }
     } finally {
@@ -464,7 +918,7 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
                 minimumSize: const Size(76, 38),
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(100),
+                  borderRadius: HubRadius.pillAll,
                 ),
               ),
               onPressed: _saving ? null : _handleSave,
@@ -484,6 +938,7 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
+          physics: AppTheme.scrollPhysics,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
           child: Column(

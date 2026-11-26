@@ -9,7 +9,8 @@ import '../../notebook/presentation/heritage_module_view.dart';
 
 /// Tab 1: Hôm Nay — Xem tổng hợp tất cả không gian trong ngày (có bộ lọc nhanh).
 class TodayScreen extends StatefulWidget {
-  const TodayScreen({super.key});
+  final ScrollController? scrollController;
+  const TodayScreen({super.key, this.scrollController});
 
   @override
   State<TodayScreen> createState() => _TodayScreenState();
@@ -21,34 +22,34 @@ class _TodayScreenState extends State<TodayScreen> {
   bool _refreshingCare = false;
 
   Future<void> _dial(BuildContext context, String name, String phone) async {
+    HubHaptics.light();
     final launched = await NativeActionsService.dialPhone(phone);
     if (!context.mounted) return;
     if (!launched) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text('Số điện thoại $name: $phone'),
-        ),
+      showHubSnackBar(
+        context,
+        'Số điện thoại $name: $phone',
+        icon: Icons.call_rounded,
       );
     }
   }
 
   Future<void> _refreshCareSignals(
     BuildContext context,
-    FamilyHubState state,
-  ) async {
+    FamilyHubState state, {
+    bool showFeedback = true,
+  }) async {
     if (_refreshingCare) return;
     setState(() => _refreshingCare = true);
     await state.refreshLocationAndWeather(requestPermissionIfNeeded: true);
     if (!mounted) return;
     setState(() => _refreshingCare = false);
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        behavior: SnackBarBehavior.floating,
-        duration: Duration(seconds: 2),
-        content: Text('Đã cập nhật vị trí & thời tiết cho Nhịp Cầu Yêu Thương.'),
-      ),
+    if (!context.mounted || !showFeedback) return;
+    showHubSnackBar(
+      context,
+      'Đã cập nhật vị trí & thời tiết cho Nhịp Cầu Yêu Thương.',
+      icon: Icons.my_location_rounded,
+      duration: const Duration(seconds: 2),
     );
   }
 
@@ -106,11 +107,11 @@ class _TodayScreenState extends State<TodayScreen> {
       ],
       onSave: (pageCtx, setFormState) {
         if (msgCtrl.text.trim().isEmpty) {
-          ScaffoldMessenger.of(pageCtx).showSnackBar(
-            const SnackBar(
-              behavior: SnackBarBehavior.floating,
-              content: Text('Vui lòng nhập lời hỏi thăm.'),
-            ),
+          showHubSnackBar(
+            pageCtx,
+            'Vui lòng nhập lời hỏi thăm.',
+            icon: Icons.info_outline_rounded,
+            accentColor: const Color(0xFFFBBF24),
           );
           return false;
         }
@@ -120,13 +121,11 @@ class _TodayScreenState extends State<TodayScreen> {
           message: msgCtrl.text,
           suggestionId: suggestion.id,
         );
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            content: Text(
-              'Đã gửi lời chúc vào Hộp thư của ${suggestion.personName}!',
-            ),
-          ),
+        showHubSnackBar(
+          context,
+          'Đã gửi lời chúc vào Hộp thư của ${suggestion.personName}!',
+          icon: Icons.favorite_rounded,
+          accentColor: const Color(0xFFF43F5E),
         );
         return true;
       },
@@ -205,22 +204,14 @@ class _TodayScreenState extends State<TodayScreen> {
             maxChildSize: 0.94,
             builder: (ctx, scrollCtrl) => ListView(
               controller: scrollCtrl,
+              physics: AppTheme.scrollPhysics,
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
               children: [
-                Center(
-                  child: Container(
-                    width: 38,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFCBD5E1),
-                      borderRadius: BorderRadius.circular(100),
-                    ),
-                  ),
-                ),
+                const HubSheetHandle(),
                 const SizedBox(height: 16),
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -229,14 +220,15 @@ class _TodayScreenState extends State<TodayScreen> {
                             style: TextStyle(
                               fontSize: 19,
                               fontWeight: FontWeight.w800,
+                              color: AppTheme.ink(ctx),
                             ),
                           ),
-                          SizedBox(height: 2),
+                          const SizedBox(height: 2),
                           Text(
                             'Tự động gợi ý theo chu kỳ hỏi thăm, khoảng cách, thời tiết, ngày lễ, sinh nhật, lịch giỗ và sức khỏe.',
                             style: TextStyle(
                               fontSize: 12.5,
-                              color: AppTheme.inkMuted,
+                              color: AppTheme.muted(ctx),
                               height: 1.35,
                             ),
                           ),
@@ -267,12 +259,12 @@ class _TodayScreenState extends State<TodayScreen> {
                     icon: const Icon(Icons.restore_rounded, size: 16),
                     label: const Text('Hiện lại tất cả người đã ẩn / tạm hoãn'),
                     onPressed: () {
+                      HubHaptics.light();
                       state.unmuteAllCarePeople();
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        const SnackBar(
-                          behavior: SnackBarBehavior.floating,
-                          content: Text('Đã khôi phục toàn bộ gợi ý hỏi thăm.'),
-                        ),
+                      showHubSnackBar(
+                        ctx,
+                        'Đã khôi phục toàn bộ gợi ý hỏi thăm.',
+                        icon: Icons.restore_rounded,
                       );
                     },
                   ),
@@ -419,19 +411,30 @@ class _TodayScreenState extends State<TodayScreen> {
                                 ActionChip(
                                   avatar: const Icon(Icons.check_rounded,
                                       size: 15,
-                                      color: AppTheme.primaryEmeraldDark),
+                                      color: AppTheme.primaryEmerald),
                                   label: const Text('Đã thăm/gọi',
                                       style: TextStyle(fontSize: 12)),
-                                  onPressed: () =>
-                                      state.markCareContacted(c.personId),
+                                  onPressed: () {
+                                    HubHaptics.light();
+                                    state.markCareContacted(c.personId);
+                                  },
                                 ),
                                 ActionChip(
                                   avatar: const Icon(Icons.snooze_rounded,
                                       size: 15),
                                   label: const Text('Nhắc sau 3 ngày',
                                       style: TextStyle(fontSize: 12)),
-                                  onPressed: () =>
-                                      state.snoozeCarePerson(c.personId),
+                                  onPressed: () {
+                                    HubHaptics.selection();
+                                    state.snoozeCarePerson(c.personId);
+                                    showHubSnackBar(
+                                      context,
+                                      'Đã tạm hoãn nhắc ${c.personName} trong 3 ngày.',
+                                      icon: Icons.snooze_rounded,
+                                      onUndo: () =>
+                                          state.unsnoozeCarePerson(c.personId),
+                                    );
+                                  },
                                 ),
                                 ActionChip(
                                   avatar: const Icon(
@@ -439,8 +442,17 @@ class _TodayScreenState extends State<TodayScreen> {
                                       size: 15),
                                   label: const Text('Ẩn người này',
                                       style: TextStyle(fontSize: 12)),
-                                  onPressed: () =>
-                                      state.muteCarePerson(c.personId),
+                                  onPressed: () {
+                                    HubHaptics.selection();
+                                    state.muteCarePerson(c.personId);
+                                    showHubSnackBar(
+                                      context,
+                                      'Đã ẩn ${c.personName} khỏi Nhịp Cầu Yêu Thương.',
+                                      icon: Icons.visibility_off_outlined,
+                                      onUndo: () =>
+                                          state.unmuteCarePerson(c.personId),
+                                    );
+                                  },
                                 ),
                               ],
                             ),
@@ -676,54 +688,6 @@ class _TodayScreenState extends State<TodayScreen> {
     );
   }
 
-  Widget _spaceChip(
-    FamilyHubState state,
-    AppSpace? space,
-    String label,
-    IconData icon,
-    Color color, {
-    bool iconOnly = false,
-  }) {
-    final selected = _spaceFilter == space;
-    final chip = GestureDetector(
-      onTap: () => setState(() => _spaceFilter = space),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: EdgeInsets.symmetric(horizontal: iconOnly ? 11 : 12),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? color : AppTheme.cardColor(context),
-          borderRadius: BorderRadius.circular(100),
-          border: Border.all(
-            color: selected
-                ? color
-                : AppTheme.borderNeutral.withValues(alpha: 0.7),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon,
-                size: iconOnly ? 17 : 15,
-                color: selected ? Colors.white : color),
-            if (!iconOnly) ...[
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? Colors.white : AppTheme.ink(context),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-    return iconOnly ? Tooltip(message: label, child: chip) : chip;
-  }
-
   Widget _buildUnifiedRow(
     BuildContext context,
     FamilyHubState state,
@@ -856,241 +820,230 @@ class _TodayScreenState extends State<TodayScreen> {
 
     final primaryCare = filteredCare.isNotEmpty ? filteredCare.first : null;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
-      children: [
-        // 0. ALL-SPACES QUICK FILTER ([All icon] | Cá nhân | Gia đình | Dòng họ)
-        SizedBox(
-          height: 36,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              _spaceChip(
-                state,
-                null,
-                'Tất cả hôm nay',
-                Icons.apps_rounded,
-                AppTheme.primaryDeepPine,
-                iconOnly: true,
-              ),
-              const SizedBox(width: 8),
-              ...AppSpace.values.map((sp) => Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: _spaceChip(
-                      state,
-                      sp,
-                      sp.shortLabel,
-                      sp.icon,
-                      state.spaceSettings(sp).accentColor,
-                    ),
-                  )),
-            ],
+    return RefreshIndicator(
+      color: AppTheme.primaryEmerald,
+      onRefresh: () async {
+        HubHaptics.light();
+        await _refreshCareSignals(context, state, showFeedback: false);
+      },
+      child: ListView(
+        controller: widget.scrollController,
+        physics: AppTheme.scrollPhysics,
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+        children: [
+          // 0. ALL-SPACES QUICK FILTER ([All icon] | Cá nhân | Gia đình | Dòng họ)
+          HubSpaceFilterBar(
+            state: state,
+            selectedSpace: _spaceFilter,
+            allTooltip: 'Tất cả hôm nay',
+            onChanged: (sp) => setState(() => _spaceFilter = sp),
           ),
-        ),
-        const SizedBox(height: 12),
+          const SizedBox(height: 12),
 
-        // 1. HERO BANNER (Deep Midnight Slate -> Royal Indigo)
-        Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            gradient: const LinearGradient(
-              colors: [
-                Color(0xFF0F172A),
-                Color(0xFF1E3A5F),
-                Color(0xFF0F5E59),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            boxShadow: AppTheme.coloredShadow(const Color(0xFF0F172A)),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: CustomPaint(
-              painter: const HeritagePatternPainter(),
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // 1. HERO BANNER (Deep Midnight Slate -> Royal Indigo)
+          RepaintBoundary(
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: HubRadius.lgAll,
+                gradient: const LinearGradient(
+                  colors: [
+                    Color(0xFF0F172A),
+                    Color(0xFF1E3A5F),
+                    Color(0xFF0F5E59),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                boxShadow: AppTheme.coloredShadow(const Color(0xFF0F172A)),
+              ),
+              child: ClipRRect(
+                borderRadius: HubRadius.lgAll,
+                child: CustomPaint(
+                  painter: const HeritagePatternPainter(),
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Flexible(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Flexible(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.14),
+                                  borderRadius: HubRadius.pillAll,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.nights_stay_rounded,
+                                      size: 13,
+                                      color: Color(0xFFFDE68A),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Flexible(
+                                      child: Text(
+                                        '${todayLunar.day}/${todayLunar.month}${todayLunar.leap ? " nhuận" : ""} ÂL • $canChi • Tiết $solarTerm',
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFBBF24),
+                                borderRadius: HubRadius.pillAll,
+                              ),
+                              child: Text(
+                                '$pendingCount việc hôm nay',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF451A03),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          '$weekday, ${todaySolar.formatted}',
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.auto_awesome_rounded,
+                              size: 14,
+                              color: Colors.white.withValues(alpha: 0.78),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'Chào ${state.userProfile.nickname} • Giờ Hoàng đạo: $auspicious',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (primaryMarker != null) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 9),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(100),
+                              color: Colors.white.withValues(alpha: 0.13),
+                              borderRadius: HubRadius.smAll,
+                              border: Border.all(
+                                color: const Color(0xFFFDE68A).withValues(alpha: 0.4),
+                              ),
                             ),
                             child: Row(
-                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(
-                                  Icons.nights_stay_rounded,
-                                  size: 13,
-                                  color: Color(0xFFFDE68A),
-                                ),
-                                const SizedBox(width: 5),
-                                Flexible(
-                                  child: Text(
-                                    '${todayLunar.day}/${todayLunar.month}${todayLunar.leap ? " nhuận" : ""} ÂL • $canChi • Tiết $solarTerm',
-                                    style: const TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.white,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
+                                const Icon(Icons.celebration_rounded,
+                                    size: 17, color: Color(0xFFFDE68A)),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        primaryMarker.title,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      if (primaryMarker.subtitle.isNotEmpty)
+                                        Text(
+                                          primaryMarker.subtitle,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color:
+                                                Colors.white.withValues(alpha: 0.82),
+                                          ),
+                                        ),
+                                    ],
                                   ),
                                 ),
+                                if (matchingHeritage != null)
+                                  TextButton(
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: const Color(0xFFFDE68A),
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8),
+                                    ),
+                                    onPressed: () =>
+                                        HeritageModuleView.openArticleReader(
+                                      context,
+                                      state,
+                                      matchingHeritage,
+                                    ),
+                                    child: const Text(
+                                      'Văn khấn',
+                                      style: TextStyle(fontWeight: FontWeight.w800),
+                                    ),
+                                  )
+                                else if (primaryMarker.isTombSweepingOccasion)
+                                  TextButton(
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: const Color(0xFFFDE68A),
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8),
+                                    ),
+                                    onPressed: () {
+                                      state.setSpace(AppSpace.clan);
+                                      state.setTabIndex(3);
+                                    },
+                                    child: const Text(
+                                      'Mộ phần',
+                                      style: TextStyle(fontWeight: FontWeight.w800),
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFBBF24),
-                            borderRadius: BorderRadius.circular(100),
-                          ),
-                          child: Text(
-                            '$pendingCount việc hôm nay',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF451A03),
-                            ),
-                          ),
-                        ),
+                        ],
                       ],
                     ),
-                    const SizedBox(height: 14),
-                    Text(
-                      '$weekday, ${todaySolar.formatted}',
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.auto_awesome_rounded,
-                          size: 14,
-                          color: Colors.white.withValues(alpha: 0.78),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            'Chào ${state.userProfile.nickname} • Giờ Hoàng đạo: $auspicious',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: Colors.white.withValues(alpha: 0.85),
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (primaryMarker != null) ...[
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 9),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.13),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: const Color(0xFFFDE68A).withValues(alpha: 0.4),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.celebration_rounded,
-                                size: 17, color: Color(0xFFFDE68A)),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    primaryMarker.title,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  if (primaryMarker.subtitle.isNotEmpty)
-                                    Text(
-                                      primaryMarker.subtitle,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        color:
-                                            Colors.white.withValues(alpha: 0.82),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            if (matchingHeritage != null)
-                              TextButton(
-                                style: TextButton.styleFrom(
-                                  foregroundColor: const Color(0xFFFDE68A),
-                                  visualDensity: VisualDensity.compact,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8),
-                                ),
-                                onPressed: () =>
-                                    HeritageModuleView.openArticleReader(
-                                  context,
-                                  state,
-                                  matchingHeritage,
-                                ),
-                                child: const Text(
-                                  'Văn khấn',
-                                  style: TextStyle(fontWeight: FontWeight.w800),
-                                ),
-                              )
-                            else if (primaryMarker.isTombSweepingOccasion)
-                              TextButton(
-                                style: TextButton.styleFrom(
-                                  foregroundColor: const Color(0xFFFDE68A),
-                                  visualDensity: VisualDensity.compact,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8),
-                                ),
-                                onPressed: () {
-                                  state.setSpace(AppSpace.clan);
-                                  state.setTabIndex(3);
-                                },
-                                child: const Text(
-                                  'Mộ phần',
-                                  style: TextStyle(fontWeight: FontWeight.w800),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
 
         const SizedBox(height: 16),
 
@@ -1259,8 +1212,10 @@ class _TodayScreenState extends State<TodayScreen> {
                           size: 16),
                       label: const Text('Đã thăm/gọi',
                           style: TextStyle(fontSize: 12.5)),
-                      onPressed: () =>
-                          state.markCareContacted(primaryCare.personId),
+                      onPressed: () {
+                        HubHaptics.light();
+                        state.markCareContacted(primaryCare.personId);
+                      },
                     ),
                     const SizedBox(width: 4),
                     TextButton.icon(
@@ -1271,8 +1226,17 @@ class _TodayScreenState extends State<TodayScreen> {
                       icon: const Icon(Icons.snooze_rounded, size: 16),
                       label: const Text('Nhắc sau 3 ngày',
                           style: TextStyle(fontSize: 12.5)),
-                      onPressed: () =>
-                          state.snoozeCarePerson(primaryCare.personId),
+                      onPressed: () {
+                        HubHaptics.selection();
+                        state.snoozeCarePerson(primaryCare.personId);
+                        showHubSnackBar(
+                          context,
+                          'Đã tạm hoãn nhắc ${primaryCare.personName} trong 3 ngày.',
+                          icon: Icons.snooze_rounded,
+                          onUndo: () =>
+                              state.unsnoozeCarePerson(primaryCare.personId),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -1303,11 +1267,11 @@ class _TodayScreenState extends State<TodayScreen> {
                         ),
                         Text(
                           '$takenMeds/$totalMeds',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
-                            color: AppTheme.primaryEmeraldDark,
-                            fontFeatures: [FontFeature.tabularFigures()],
+                            color: AppTheme.onTintEmerald(context),
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                       ],
@@ -1323,11 +1287,11 @@ class _TodayScreenState extends State<TodayScreen> {
                     ),
                     const SizedBox(height: 6),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(100),
+                      borderRadius: HubRadius.pillAll,
                       child: LinearProgressIndicator(
                         value: totalMeds == 0 ? 0 : takenMeds / totalMeds,
                         minHeight: 6,
-                        backgroundColor: AppTheme.surfaceSubtle,
+                        backgroundColor: AppTheme.surfaceSecondary(context),
                         valueColor: const AlwaysStoppedAnimation(
                           AppTheme.primaryEmerald,
                         ),
@@ -1358,8 +1322,8 @@ class _TodayScreenState extends State<TodayScreen> {
                             label: nextAnniversary.daysUntil == 0
                                 ? 'Hôm nay'
                                 : 'Còn ${nextAnniversary.daysUntil} ngày',
-                            backgroundColor: const Color(0xFFFEF3C7),
-                            textColor: AppTheme.primaryAmberDark,
+                            backgroundColor: AppTheme.tintAmber(context),
+                            textColor: AppTheme.onTintAmber(context),
                             fontSize: 11,
                           ),
                       ],
@@ -1436,7 +1400,12 @@ class _TodayScreenState extends State<TodayScreen> {
               children: [
                 for (var i = 0; i < todaySchedule.length; i++) ...[
                   if (i > 0)
-                    const Divider(height: 1, indent: 64, endIndent: 16),
+                    Divider(
+                      height: 1,
+                      indent: 64,
+                      endIndent: 16,
+                      color: AppTheme.divider(context),
+                    ),
                   _buildUnifiedRow(context, state, todaySchedule[i]),
                 ],
               ],
@@ -1450,7 +1419,10 @@ class _TodayScreenState extends State<TodayScreen> {
             title:
                 'Việc Cần Làm Hôm Nay (${todayTasksList.where((t) => !t.isCompletedAt(now)).length})',
             trailing: GestureDetector(
-              onTap: () => setState(() => _onlyMyTasks = !_onlyMyTasks),
+              onTap: () {
+                HubHaptics.selection();
+                setState(() => _onlyMyTasks = !_onlyMyTasks);
+              },
               child: StatusPill(
                 label: _onlyMyTasks ? 'Việc của tôi ✓' : 'Việc của tôi',
                 icon: Icons.person_pin_rounded,
@@ -1478,7 +1450,12 @@ class _TodayScreenState extends State<TodayScreen> {
                 children: [
                   for (var i = 0; i < todayTasksList.length; i++) ...[
                     if (i > 0)
-                      const Divider(height: 1, indent: 56, endIndent: 16),
+                      Divider(
+                        height: 1,
+                        indent: 56,
+                        endIndent: 16,
+                        color: AppTheme.divider(context),
+                      ),
                     Builder(builder: (_) {
                       final task = todayTasksList[i];
                       final doneNow = task.isCompletedAt(now);
@@ -1489,7 +1466,10 @@ class _TodayScreenState extends State<TodayScreen> {
                         task.assignee,
                       );
                       return InkWell(
-                        onTap: () => state.toggleTaskCompleted(task.id),
+                        onTap: () {
+                          HubHaptics.light();
+                          state.toggleTaskCompleted(task.id);
+                        },
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(8, 10, 14, 10),
                           child: Row(
@@ -1499,8 +1479,10 @@ class _TodayScreenState extends State<TodayScreen> {
                                 visualDensity: VisualDensity.compact,
                                 activeColor: AppTheme.accentTeal,
                                 value: doneNow,
-                                onChanged: (_) =>
-                                    state.toggleTaskCompleted(task.id),
+                                onChanged: (_) {
+                                  HubHaptics.light();
+                                  state.toggleTaskCompleted(task.id);
+                                },
                               ),
                               const SizedBox(width: 4),
                               Expanded(
@@ -1529,7 +1511,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                         StatusPill(
                                           label: task.spaceOwner.shortLabel,
                                           backgroundColor:
-                                              spColor.withValues(alpha: 0.12),
+                                              spColor.withValues(alpha: 0.14),
                                           textColor: spColor,
                                           fontSize: 10.5,
                                         ),
@@ -1572,7 +1554,12 @@ class _TodayScreenState extends State<TodayScreen> {
                     i < upcomingSchedule.take(4).length;
                     i++) ...[
                   if (i > 0)
-                    const Divider(height: 1, indent: 64, endIndent: 16),
+                    Divider(
+                      height: 1,
+                      indent: 64,
+                      endIndent: 16,
+                      color: AppTheme.divider(context),
+                    ),
                   _buildUnifiedRow(context, state, upcomingSchedule[i],
                       showDate: true),
                 ],
@@ -1588,8 +1575,8 @@ class _TodayScreenState extends State<TodayScreen> {
             title: 'Nhắc Uống Thuốc Hôm Nay',
             trailing: StatusPill(
               label: '$takenMeds/$totalMeds đã uống',
-              backgroundColor: const Color(0xFFD1FAE5),
-              textColor: AppTheme.primaryEmeraldDark,
+              backgroundColor: AppTheme.tintEmerald(context),
+              textColor: AppTheme.onTintEmerald(context),
               fontSize: 11,
             ),
           ),
@@ -1600,18 +1587,20 @@ class _TodayScreenState extends State<TodayScreen> {
               children: [
                 for (var i = 0; i < filteredMeds.length; i++) ...[
                   if (i > 0)
-                    const Divider(
+                    Divider(
                       height: 1,
                       indent: 68,
                       endIndent: 16,
-                      color: AppTheme.borderNeutral,
+                      color: AppTheme.divider(context),
                     ),
                   _MedicineRow(
                     dose: filteredMeds[i],
                     onTapDetail: () =>
                         _showMedicineDetailSheet(context, state, filteredMeds[i]),
-                    onToggle: () =>
-                        state.toggleMedicineTaken(filteredMeds[i].alarmId),
+                    onToggle: () {
+                      HubHaptics.light();
+                      state.toggleMedicineTaken(filteredMeds[i].alarmId);
+                    },
                   ),
                 ],
               ],
@@ -1638,15 +1627,15 @@ class _TodayScreenState extends State<TodayScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF0FDF8),
-                    borderRadius: BorderRadius.circular(14),
+                    color: AppTheme.tintEmerald(context),
+                    borderRadius: HubRadius.smAll,
                   ),
                   child: Row(
                     children: [
-                      const SoftIconBadge(
+                      SoftIconBadge(
                         icon: Icons.restaurant_menu_rounded,
                         color: AppTheme.primaryEmerald,
-                        backgroundColor: Colors.white,
+                        backgroundColor: AppTheme.cardColor(context),
                         size: 40,
                       ),
                       const SizedBox(width: 12),
@@ -1656,20 +1645,20 @@ class _TodayScreenState extends State<TodayScreen> {
                           children: [
                             Text(
                               state.dinnerPlanner.toUpperCase(),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 0.6,
-                                color: AppTheme.primaryEmeraldDark,
+                                color: AppTheme.onTintEmerald(context),
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               state.tonightDinner,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14.5,
                                 fontWeight: FontWeight.w700,
-                                color: AppTheme.inkPrimary,
+                                color: AppTheme.ink(context),
                               ),
                             ),
                           ],
@@ -1684,27 +1673,30 @@ class _TodayScreenState extends State<TodayScreen> {
                   children: [
                     Text(
                       'Đi chợ cùng nhau (${state.shoppingList.where((s) => s.bought).length}/${state.shoppingList.length})',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 13.5,
-                        color: AppTheme.inkSecondary,
+                        color: AppTheme.inkSecondaryOf(context),
                       ),
                     ),
                     GestureDetector(
                       onTap: () => _showAddShoppingDialog(context, state),
-                      child: const StatusPill(
+                      child: StatusPill(
                         label: 'Thêm món',
                         icon: Icons.add_rounded,
-                        backgroundColor: AppTheme.surfaceSubtle,
-                        textColor: AppTheme.inkPrimary,
+                        backgroundColor: AppTheme.surfaceSecondary(context),
+                        textColor: AppTheme.ink(context),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
                 ...state.shoppingList.map((item) => InkWell(
-                      onTap: () => state.toggleShoppingItem(item.id),
-                      borderRadius: BorderRadius.circular(10),
+                      onTap: () {
+                        HubHaptics.light();
+                        state.toggleShoppingItem(item.id);
+                      },
+                      borderRadius: HubRadius.xsAll,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Row(
@@ -1721,7 +1713,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                 border: Border.all(
                                   color: item.bought
                                       ? AppTheme.primaryEmerald
-                                      : const Color(0xFFCBD5E1),
+                                      : AppTheme.border(context),
                                   width: 1.8,
                                 ),
                               ),
@@ -1748,15 +1740,15 @@ class _TodayScreenState extends State<TodayScreen> {
                                       ? TextDecoration.lineThrough
                                       : null,
                                   color: item.bought
-                                      ? AppTheme.inkMuted
-                                      : AppTheme.inkPrimary,
+                                      ? AppTheme.muted(context)
+                                      : AppTheme.ink(context),
                                 ),
                               ),
                             ),
                             IconButton(
                               visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.close_rounded,
-                                  size: 17, color: AppTheme.inkMuted),
+                              icon: Icon(Icons.close_rounded,
+                                  size: 17, color: AppTheme.muted(context)),
                               onPressed: () async {
                                 final ok = await confirmDeleteDialog(
                                   context,
@@ -1776,6 +1768,7 @@ class _TodayScreenState extends State<TodayScreen> {
           ),
         ],
       ],
+      ),
     );
   }
 }
@@ -1832,7 +1825,7 @@ class _MedicineRow extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12.5,
                             color: dose.taken
-                                ? AppTheme.primaryEmeraldDark
+                                ? AppTheme.onTintEmerald(context)
                                 : AppTheme.muted(context),
                           ),
                         ),
@@ -1846,9 +1839,9 @@ class _MedicineRow extends StatelessWidget {
                               horizontal: 12, vertical: 7),
                           decoration: BoxDecoration(
                             color: dose.taken
-                                ? const Color(0xFFD1FAE5)
+                                ? AppTheme.tintEmerald(context)
                                 : AppTheme.loveRose,
-                            borderRadius: BorderRadius.circular(100),
+                            borderRadius: HubRadius.pillAll,
                           ),
                           child: Text(
                             dose.taken ? '✓ Xong' : 'Đã uống',
@@ -1856,7 +1849,7 @@ class _MedicineRow extends StatelessWidget {
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: dose.taken
-                                  ? AppTheme.primaryEmeraldDark
+                                  ? AppTheme.onTintEmerald(context)
                                   : Colors.white,
                             ),
                           ),

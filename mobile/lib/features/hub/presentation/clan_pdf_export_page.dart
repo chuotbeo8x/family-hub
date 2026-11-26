@@ -8,8 +8,9 @@ import '../../../core/widgets/hub_components.dart';
 /// Opens the dedicated PDF export screen allowing users to choose between
 /// exporting the Genealogy Book (Sách Gia Phả) or the Annual Anniversary Calendar (Lịch Giỗ Chạp).
 void openClanPdfExportPage(BuildContext context, FamilyHubState state) {
+  HubHaptics.selection();
   Navigator.of(context).push(
-    MaterialPageRoute(
+    HubPageRoute<void>(
       builder: (_) => ClanPdfExportPage(state: state),
     ),
   );

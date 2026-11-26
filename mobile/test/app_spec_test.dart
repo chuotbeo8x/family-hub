@@ -789,5 +789,94 @@ void main() {
       expect(restoredM1.burialPlace, 'Nghĩa trang Đồi Thông, Hải Dương');
       expect(restoredM1.burialLat, closeTo(20.9501, 0.0001));
     });
+
+    test('memoizes CareEngine and unifiedEventsForDate by stateRevision and invalidates on mutation', () {
+      final state = FamilyHubState();
+      final today = DateTime.now();
+      final rev0 = state.stateRevision;
+
+      final ev1 = state.unifiedEventsForDate(today);
+      final ev2 = state.unifiedEventsForDate(today);
+      expect(identical(ev1, ev2), isTrue);
+
+      final care1 = state.computeCareSuggestions();
+      final care2 = state.computeCareSuggestions();
+      expect(identical(care1, care2), isTrue);
+
+      // Switching tabs should NOT invalidate data caches
+      state.setTabIndex(1);
+      expect(state.stateRevision, rev0);
+      expect(identical(ev1, state.unifiedEventsForDate(today)), isTrue);
+
+      // Data mutation bumps stateRevision and invalidates caches
+      state.addTask(HouseholdTask(
+        id: 't_cache_test',
+        title: 'Kiểm tra cache v10',
+        assignee: 'An',
+        dueDate:
+            '${today.day.toString().padLeft(2, '0')}/${today.month.toString().padLeft(2, '0')}/${today.year}',
+        dueTime: '10:00',
+        spaceOwner: AppSpace.family,
+      ));
+      expect(state.stateRevision, greaterThan(rev0));
+      final ev3 = state.unifiedEventsForDate(today);
+      expect(identical(ev1, ev3), isFalse);
+      expect(ev3.any((e) => e.title == 'Kiểm tra cache v10'), isTrue);
+
+      // Undo helpers for snooze & mute restore the person immediately
+      final firstCare = state.computeCareSuggestions().first;
+      state.snoozeCarePerson(firstCare.personId);
+      expect(
+        state.computeCareSuggestions().any((c) => c.personId == firstCare.personId),
+        isFalse,
+      );
+      state.unsnoozeCarePerson(firstCare.personId);
+      expect(
+        state.computeCareSuggestions().any((c) => c.personId == firstCare.personId),
+        isTrue,
+      );
+
+      state.muteCarePerson(firstCare.personId);
+      expect(
+        state.computeCareSuggestions().any((c) => c.personId == firstCare.personId),
+        isFalse,
+      );
+      state.unmuteCarePerson(firstCare.personId);
+      expect(
+        state.computeCareSuggestions().any((c) => c.personId == firstCare.personId),
+        isTrue,
+      );
+    });
+
+    testWidgets('renders all 4 tabs cleanly in Dark Mode with dynamic space accent', (tester) async {
+      final state = FamilyHubState();
+      state.updateAppSettings(
+        state.appSettings.copyWith(themePreference: AppThemePreference.dark),
+      );
+
+      await tester.pumpWidget(FamilyHubApp(initialState: state));
+      await tester.pumpAndSettle();
+
+      // Tab 1: Today
+      expect(find.text('NHỊP CẦU YÊU THƯƠNG'), findsOneWidget);
+
+      // Tab 2: Calendar
+      await tester.tap(find.text('Lịch'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tuần'), findsOneWidget);
+
+      // Tab 3: Notebook
+      await tester.tap(find.text('Sổ Tay'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sổ Tay Gia Đình'), findsOneWidget);
+
+      // Tab 4: Space Hub (Family -> Clan Genealogy)
+      await tester.tap(find.text('Gia Đình'));
+      await tester.pumpAndSettle();
+      state.setSpace(AppSpace.clan);
+      await tester.pumpAndSettle();
+      expect(find.text('Cây Phụ Hệ'), findsOneWidget);
+      expect(find.text('Mạng Lưới 360°'), findsOneWidget);
+    });
   });
 }

@@ -309,16 +309,7 @@ class _VaultScreenState extends State<VaultScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFCBD5E1),
-                    borderRadius: BorderRadius.circular(100),
-                  ),
-                ),
-              ),
+              const HubSheetHandle(),
               const SizedBox(height: 16),
               Row(
                 children: [
@@ -462,23 +453,26 @@ class _VaultScreenState extends State<VaultScreen> {
                   shrinkWrap: true,
                   itemCount: state.vaultAuditLogs.length,
                   separatorBuilder: (_, __) =>
-                      const Divider(height: 14, color: AppTheme.borderNeutral),
-                  itemBuilder: (_, idx) {
+                      Divider(height: 14, color: AppTheme.divider(context)),
+                  itemBuilder: (logCtx, idx) {
                     final log = state.vaultAuditLogs[idx];
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         StatusPill(
                           label: log.timestamp,
-                          backgroundColor: AppTheme.surfaceSubtle,
-                          textColor: AppTheme.inkSecondary,
+                          backgroundColor: AppTheme.surfaceSecondary(logCtx),
+                          textColor: AppTheme.inkSecondaryOf(logCtx),
                           fontSize: 10.5,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             log.action,
-                            style: const TextStyle(fontSize: 13.5),
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              color: AppTheme.ink(logCtx),
+                            ),
                           ),
                         ),
                       ],
@@ -623,118 +617,121 @@ class _VaultScreenState extends State<VaultScreen> {
 
         if (!state.isSecuritySessionUnlocked || !canAccessVault) {
           return ListView(
+            physics: AppTheme.scrollPhysics,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             children: [
               // DARK OBSIDIAN VAULT HERO CARD
-              Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(26),
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  boxShadow: AppTheme.coloredShadow(const Color(0xFF0F172A)),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(26),
-                  child: CustomPaint(
-                    painter: const HeritagePatternPainter(
-                      color: Color(0x1410B981),
+              RepaintBoundary(
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: HubRadius.lgAll,
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 30,
+                    boxShadow: AppTheme.coloredShadow(const Color(0xFF0F172A)),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: HubRadius.lgAll,
+                    child: CustomPaint(
+                      painter: const HeritagePatternPainter(
+                        color: Color(0x1410B981),
                       ),
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 84,
-                            height: 84,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: AppTheme.primaryEmerald
-                                  .withValues(alpha: 0.16),
-                              border: Border.all(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 30,
+                        ),
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 84,
+                              height: 84,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
                                 color: AppTheme.primaryEmerald
-                                    .withValues(alpha: 0.5),
-                                width: 1.5,
-                              ),
-                            ),
-                            child: Icon(
-                              canAccessVault
-                                  ? Icons.shield_rounded
-                                  : Icons.lock_person_rounded,
-                              size: 42,
-                              color: canAccessVault
-                                  ? const Color(0xFF34D399)
-                                  : AppTheme.primaryAmber,
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-                          StatusPill(
-                            label: canAccessVault
-                                ? 'KHÓA BẢO MẬT RIÊNG TƯ'
-                                : 'GIỚI HẠN QUYỀN TRUY CẬP',
-                            backgroundColor: canAccessVault
-                                ? const Color(0x2210B981)
-                                : const Color(0x22F59E0B),
-                            textColor: canAccessVault
-                                ? const Color(0xFF6EE7B7)
-                                : const Color(0xFFFCD34D),
-                            fontSize: 10.5,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            state.activeSpace == AppSpace.clan
-                                ? 'Tư Liệu Dòng Họ'
-                                : (state.activeSpace == AppSpace.personal
-                                    ? 'Két Giấy Tờ Cá Nhân'
-                                    : 'Két Giấy Tờ Gia Đình'),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                              letterSpacing: -0.4,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            canAccessVault
-                                ? '${docs.length} giấy tờ quan trọng được bảo vệ an toàn trong không gian ${state.spaceHubNavLabel}.'
-                                : 'Bạn đang ở cấp "${state.currentAccessLevel().labelFor(state.activeSpace)}". Két Giấy Tờ chỉ dành cho Quản trị viên hoặc khi được bật ủy quyền khẩn cấp.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              color: Colors.white.withValues(alpha: 0.72),
-                              height: 1.5,
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          SizedBox(
-                            width: double.infinity,
-                            height: 52,
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: AppTheme.primaryEmerald,
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
+                                    .withValues(alpha: 0.16),
+                                border: Border.all(
+                                  color: AppTheme.primaryEmerald
+                                      .withValues(alpha: 0.5),
+                                  width: 1.5,
                                 ),
                               ),
-                              icon: const Icon(Icons.fingerprint_rounded,
-                                  size: 26),
-                              label: Text(canAccessVault
-                                  ? 'Mở Khóa Két Giấy Tờ'
-                                  : 'Cần quyền Quản trị để mở'),
-                              onPressed: canAccessVault
-                                  ? () => _unlockVault(state)
-                                  : null,
+                              child: Icon(
+                                canAccessVault
+                                    ? Icons.shield_rounded
+                                    : Icons.lock_person_rounded,
+                                size: 42,
+                                color: canAccessVault
+                                    ? const Color(0xFF34D399)
+                                    : AppTheme.primaryAmber,
+                              ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 18),
+                            StatusPill(
+                              label: canAccessVault
+                                  ? 'KHÓA BẢO MẬT RIÊNG TƯ'
+                                  : 'GIỚI HẠN QUYỀN TRUY CẬP',
+                              backgroundColor: canAccessVault
+                                  ? const Color(0x2210B981)
+                                  : const Color(0x22F59E0B),
+                              textColor: canAccessVault
+                                  ? const Color(0xFF6EE7B7)
+                                  : const Color(0xFFFCD34D),
+                              fontSize: 10.5,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              state.activeSpace == AppSpace.clan
+                                  ? 'Tư Liệu Dòng Họ'
+                                  : (state.activeSpace == AppSpace.personal
+                                      ? 'Két Giấy Tờ Cá Nhân'
+                                      : 'Két Giấy Tờ Gia Đình'),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                                letterSpacing: -0.4,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              canAccessVault
+                                  ? '${docs.length} giấy tờ quan trọng được bảo vệ an toàn trong không gian ${state.spaceHubNavLabel}.'
+                                  : 'Bạn đang ở cấp "${state.currentAccessLevel().labelFor(state.activeSpace)}". Két Giấy Tờ chỉ dành cho Quản trị viên hoặc khi được bật ủy quyền khẩn cấp.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                color: Colors.white.withValues(alpha: 0.72),
+                                height: 1.5,
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 52,
+                              child: FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppTheme.primaryEmerald,
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: HubRadius.smAll,
+                                  ),
+                                ),
+                                icon: const Icon(Icons.fingerprint_rounded,
+                                    size: 26),
+                                label: Text(canAccessVault
+                                    ? 'Mở Khóa Két Giấy Tờ'
+                                    : 'Cần quyền Quản trị để mở'),
+                                onPressed: canAccessVault
+                                    ? () => _unlockVault(state)
+                                    : null,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -778,10 +775,10 @@ class _VaultScreenState extends State<VaultScreen> {
                         ],
                       ),
                     ),
-                    const StatusPill(
+                    StatusPill(
                       label: 'Cài đặt',
-                      backgroundColor: AppTheme.surfaceSubtle,
-                      textColor: AppTheme.inkPrimary,
+                      backgroundColor: AppTheme.surfaceSecondary(context),
+                      textColor: AppTheme.ink(context),
                     ),
                   ],
                 ),
@@ -791,6 +788,7 @@ class _VaultScreenState extends State<VaultScreen> {
         }
 
         return ListView(
+          physics: AppTheme.scrollPhysics,
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
           children: [
             Row(
@@ -798,10 +796,11 @@ class _VaultScreenState extends State<VaultScreen> {
               children: [
                 Text(
                   'Giấy Tờ (${docs.length})',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 17,
                     letterSpacing: -0.3,
+                    color: AppTheme.ink(context),
                   ),
                 ),
                 Row(
@@ -826,6 +825,7 @@ class _VaultScreenState extends State<VaultScreen> {
                       icon: const Icon(Icons.lock_rounded, size: 16),
                       label: const Text('Khóa'),
                       onPressed: () {
+                        HubHaptics.light();
                         state.logVaultAudit('Khóa két giấy tờ');
                         state.lockSecurityNow();
                       },
@@ -842,45 +842,46 @@ class _VaultScreenState extends State<VaultScreen> {
                 children: [
                   SoftIconBadge(
                     icon: Icons.health_and_safety_rounded,
-                    color: grantValid ? AppTheme.primaryAmber : AppTheme.inkMuted,
+                    color: grantValid ? AppTheme.primaryAmber : AppTheme.muted(context),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Ủy quyền khẩn cấp cho người thân',
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
+                            color: AppTheme.ink(context),
                           ),
                         ),
                         Text(
                           grantValid
                               ? 'Đang cấp tạm cho ${grant.grantedToName}'
                               : 'Tắt • Nhấn để thiết lập quyền mở khẩn cấp',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: AppTheme.inkMuted,
+                            color: AppTheme.muted(context),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right_rounded, color: AppTheme.inkMuted),
+                  Icon(Icons.chevron_right_rounded, color: AppTheme.muted(context)),
                 ],
               ),
             ),
             const SizedBox(height: 14),
             if (docs.isEmpty)
-              const SoftSurfaceCard(
-                padding: EdgeInsets.all(20),
+              SoftSurfaceCard(
+                padding: const EdgeInsets.all(20),
                 child: Center(
                   child: Text(
                     'Chưa có giấy tờ nào trong không gian này. Bấm + để thêm mới.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: AppTheme.inkMuted),
+                    style: TextStyle(color: AppTheme.muted(context)),
                   ),
                 ),
               )
@@ -891,11 +892,11 @@ class _VaultScreenState extends State<VaultScreen> {
                   children: [
                     for (var i = 0; i < docs.length; i++) ...[
                       if (i > 0)
-                        const Divider(
+                        Divider(
                           height: 1,
                           indent: 68,
                           endIndent: 16,
-                          color: AppTheme.borderNeutral,
+                          color: AppTheme.divider(context),
                         ),
                       _VaultDocRow(
                         item: docs[i],
@@ -945,25 +946,25 @@ class _VaultDocRow extends StatelessWidget {
                 children: [
                   Text(
                     item.title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 14.5,
-                      color: AppTheme.inkPrimary,
+                      color: AppTheme.ink(context),
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     '${item.type} • ${item.encryptedSize} • ${item.updatedAt}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: AppTheme.inkMuted,
+                      color: AppTheme.muted(context),
                     ),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded,
-                color: AppTheme.inkMuted, size: 20),
+            Icon(Icons.chevron_right_rounded,
+                color: AppTheme.muted(context), size: 20),
           ],
         ),
       ),

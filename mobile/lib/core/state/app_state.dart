@@ -1065,6 +1065,25 @@ class FamilyHubState extends ChangeNotifier {
   bool _hydrated = false;
   bool get isHydrated => _hydrated;
 
+  int _stateRevision = 0;
+  int get stateRevision => _stateRevision;
+
+  // Revision-keyed memoization caches for hot calendar & CareEngine queries
+  int _careCacheRevision = -1;
+  String? _careCacheDayKey;
+  List<CareSuggestion>? _careCache;
+
+  int _calendarCacheRevision = -1;
+  final Map<String, List<UnifiedCalendarItem>> _calendarCache = {};
+
+  void _invalidateComputedCaches() {
+    _stateRevision++;
+    _careCache = null;
+    _careCacheRevision = -1;
+    _calendarCache.clear();
+    _calendarCacheRevision = -1;
+  }
+
   FamilyHubState({
     LocalAlarmService? alarmService,
     LocalKeyValueStore? storage,
@@ -1079,6 +1098,7 @@ class FamilyHubState extends ChangeNotifier {
   }
 
   void _onGenealogyChanged() {
+    _invalidateComputedCaches();
     _persist();
     notifyListeners();
   }
@@ -1112,6 +1132,7 @@ class FamilyHubState extends ChangeNotifier {
     } finally {
       _hydrated = true;
       await _scheduleInitialAlarms();
+      _invalidateComputedCaches();
       notifyListeners();
     }
   }
@@ -1123,6 +1144,7 @@ class FamilyHubState extends ChangeNotifier {
   }
 
   void _commit() {
+    _invalidateComputedCaches();
     _persist();
     notifyListeners();
   }
@@ -2134,19 +2156,24 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         changed = true;
       }
     }
-    if (changed) notifyListeners();
+    if (changed) {
+      _invalidateComputedCaches();
+      notifyListeners();
+    }
   }
 
   /// Injects a deterministic weather snapshot for a province (used in tests).
   void setProvinceWeatherForTest(String provinceName, WeatherSnapshot snap) {
     final prov = VietnamLocationCatalog.findByText(provinceName);
     _provinceWeather[prov?.name ?? provinceName] = snap;
+    _invalidateComputedCaches();
     notifyListeners();
   }
 
   void setUserLocationForTest(double lat, double lng) {
     _lastUserLat = lat;
     _lastUserLng = lng;
+    _invalidateComputedCaches();
     notifyListeners();
   }
 
@@ -2246,6 +2273,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   List<CareSuggestion> computeCareSuggestions([DateTime? referenceNow]) {
     final now = referenceNow ?? DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
+    final dayKey = '${today.year}-${today.month}-${today.day}';
+    if (referenceNow == null &&
+        _careCache != null &&
+        _careCacheRevision == _stateRevision &&
+        _careCacheDayKey == dayKey) {
+      return _careCache!;
+    }
     final markersToday = VietnameseLunarCalendar.getCulturalMarkersForDate(now);
     final nextAnniv = getNextAnniversary(now);
 
@@ -2505,7 +2539,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (a.contacted != b.contacted) return a.contacted ? 1 : -1;
       return b.priorityScore.compareTo(a.priorityScore);
     });
-    return results;
+    final frozen = List<CareSuggestion>.unmodifiable(results);
+    if (referenceNow == null) {
+      _careCache = frozen;
+      _careCacheRevision = _stateRevision;
+      _careCacheDayKey = dayKey;
+    }
+    return frozen;
   }
 
   List<CareSuggestion> get careSuggestions => computeCareSuggestions();
@@ -2536,10 +2576,24 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _commit();
   }
 
+  void unsnoozeCarePerson(String idOrPersonId) {
+    final key = _extractPersonId(idOrPersonId);
+    if (_careSnoozedUntilIso.remove(key) != null) {
+      _commit();
+    }
+  }
+
   void muteCarePerson(String idOrPersonId) {
     final key = _extractPersonId(idOrPersonId);
     _careMutedPersonIds.add(key);
     _commit();
+  }
+
+  void unmuteCarePerson(String idOrPersonId) {
+    final key = _extractPersonId(idOrPersonId);
+    if (_careMutedPersonIds.remove(key)) {
+      _commit();
+    }
   }
 
   void unmuteAllCarePeople() {
@@ -3689,6 +3743,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     CalendarSourceType? typeFilter,
   }) {
     final date = DateTime(rawDate.year, rawDate.month, rawDate.day);
+    final cacheKey =
+        '${date.year}-${date.month}-${date.day}-${spaceFilter?.name ?? 'all'}-${typeFilter?.name ?? 'all'}';
+    if (_calendarCacheRevision != _stateRevision) {
+      _calendarCache.clear();
+      _calendarCacheRevision = _stateRevision;
+    } else {
+      final cached = _calendarCache[cacheKey];
+      if (cached != null) return cached;
+    }
     final solar = SolarDate(day: date.day, month: date.month, year: date.year);
     final lunar = VietnameseLunarCalendar.solarToLunar(solar);
     final items = <UnifiedCalendarItem>[];
@@ -3948,7 +4011,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       }
     }
 
-    return items;
+    final frozen = List<UnifiedCalendarItem>.unmodifiable(items);
+    _calendarCache[cacheKey] = frozen;
+    return frozen;
   }
 
   List<UnifiedCalendarItem> unifiedEventsInRange(
@@ -4091,6 +4156,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     );
     _applyJson(fresh.toJson());
     fresh.dispose();
+    _invalidateComputedCaches();
     await _persist();
     notifyListeners();
   }

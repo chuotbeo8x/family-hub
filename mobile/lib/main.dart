@@ -37,17 +37,29 @@ class FamilyHubApp extends StatefulWidget {
   State<FamilyHubApp> createState() => _FamilyHubAppState();
 }
 
-class _FamilyHubAppState extends State<FamilyHubApp> {
+class _FamilyHubAppState extends State<FamilyHubApp>
+    with WidgetsBindingObserver {
   late final FamilyHubState _state = widget.initialState ?? FamilyHubState();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_state.refreshLocationAndWeather());
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if ((state == AppLifecycleState.paused ||
+            state == AppLifecycleState.hidden) &&
+        _state.appSettings.autoLockMinutes == 0) {
+      _state.lockSecurityNow();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     if (widget.initialState == null) {
       _state.dispose();
     }
@@ -75,11 +87,14 @@ class _FamilyHubAppState extends State<FamilyHubApp> {
                 : _state.appSettings.flutterThemeMode,
             builder: (context, child) {
               final mq = MediaQuery.of(context);
-              return MediaQuery(
-                data: mq.copyWith(
-                  textScaler: TextScaler.linear(textScale),
+              return AnnotatedRegion<SystemUiOverlayStyle>(
+                value: AppTheme.systemOverlayStyle(context),
+                child: MediaQuery(
+                  data: mq.copyWith(
+                    textScaler: TextScaler.linear(textScale),
+                  ),
+                  child: child ?? const SizedBox.shrink(),
                 ),
-                child: child ?? const SizedBox.shrink(),
               );
             },
             home: const _FamilyHubShell(),
@@ -90,12 +105,61 @@ class _FamilyHubAppState extends State<FamilyHubApp> {
   }
 }
 
-class _FamilyHubShell extends StatelessWidget {
+class _FamilyHubShell extends StatefulWidget {
   const _FamilyHubShell();
 
+  @override
+  State<_FamilyHubShell> createState() => _FamilyHubShellState();
+}
+
+class _FamilyHubShellState extends State<_FamilyHubShell> {
+  final ScrollController _todayScroll = ScrollController();
+  final ScrollController _calendarScroll = ScrollController();
+  final ScrollController _notebookScroll = ScrollController();
+  final ScrollController _spaceScroll = ScrollController();
+
+  @override
+  void dispose() {
+    _todayScroll.dispose();
+    _calendarScroll.dispose();
+    _notebookScroll.dispose();
+    _spaceScroll.dispose();
+    super.dispose();
+  }
+
+  ScrollController _controllerForTab(int idx) {
+    switch (idx) {
+      case 0:
+        return _todayScroll;
+      case 1:
+        return _calendarScroll;
+      case 2:
+        return _notebookScroll;
+      default:
+        return _spaceScroll;
+    }
+  }
+
+  void _handleTabSelected(FamilyHubState state, int idx) {
+    HubHaptics.selection();
+    if (state.currentTabIndex == idx) {
+      final controller = _controllerForTab(idx);
+      if (controller.hasClients && controller.offset > 0) {
+        controller.animateTo(
+          0,
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+        );
+      }
+      return;
+    }
+    state.setTabIndex(idx);
+  }
+
   void _openSettings(BuildContext context, int initialTab, {AppSpace? space}) {
+    HubHaptics.selection();
     Navigator.of(context).push(
-      MaterialPageRoute(
+      HubPageRoute<void>(
         builder: (_) => SettingsScreen(
           initialTab: initialTab,
           initialSpace: space,
@@ -105,6 +169,7 @@ class _FamilyHubShell extends StatelessWidget {
   }
 
   void _showSpacePicker(BuildContext context, FamilyHubState state) {
+    HubHaptics.selection();
     showModalBottomSheet(
       context: context,
       builder: (ctx) => SafeArea(
@@ -114,16 +179,7 @@ class _FamilyHubShell extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFCBD5E1),
-                    borderRadius: BorderRadius.circular(100),
-                  ),
-                ),
-              ),
+              const HubSheetHandle(),
               const SizedBox(height: 18),
               const Text(
                 'Chuyển Không Gian',
@@ -168,14 +224,15 @@ class _FamilyHubShell extends StatelessWidget {
     return SoftSurfaceCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
       color: selected
-          ? color.withValues(alpha: AppTheme.isDark(ctx) ? 0.18 : 0.08)
+          ? AppTheme.tintSurface(ctx, color)
           : AppTheme.cardColor(ctx),
       border: Border.all(
-        color: selected ? color : AppTheme.borderNeutral.withValues(alpha: 0.7),
+        color: selected ? color : AppTheme.border(ctx),
         width: selected ? 1.8 : 1,
       ),
       boxShadow: selected && !AppTheme.isDark(ctx) ? AppTheme.softShadow : const [],
       onTap: () {
+        HubHaptics.selection();
         state.setSpace(space);
         Navigator.pop(ctx);
       },
@@ -276,7 +333,7 @@ class _FamilyHubShell extends StatelessWidget {
                 padding: const EdgeInsets.only(right: 16),
                 child: Material(
                   color: AppTheme.inkPrimary,
-                  borderRadius: BorderRadius.circular(100),
+                  borderRadius: HubRadius.pillAll,
                   child: InkWell(
                     onTap: () async {
                       final confirm = await showDialog<bool>(
@@ -308,7 +365,7 @@ class _FamilyHubShell extends StatelessWidget {
                         state.toggleSeniorMode(false);
                       }
                     },
-                    borderRadius: BorderRadius.circular(100),
+                    borderRadius: HubRadius.pillAll,
                     child: const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       child: Text(
@@ -346,22 +403,19 @@ class _FamilyHubShell extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
             decoration: BoxDecoration(
               color: AppTheme.cardColor(context),
-              borderRadius: BorderRadius.circular(100),
-              border: Border.all(
-                color: dark
-                    ? const Color(0xFF334155)
-                    : const Color(0xFF0F172A).withValues(alpha: 0.06),
-              ),
+              borderRadius: HubRadius.pillAll,
+              border: Border.all(color: AppTheme.border(context)),
               boxShadow: dark ? const [] : AppTheme.softShadow,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.14),
+                    color: accent.withValues(alpha: dark ? 0.22 : 0.14),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(_spaceIcon(state.activeSpace), color: accent, size: 18),
@@ -399,28 +453,26 @@ class _FamilyHubShell extends StatelessWidget {
                   ? Icons.visibility_off_rounded
                   : Icons.visibility_outlined,
               color: privacyOn
-                  ? (dark ? const Color(0xFFFBBF24) : AppTheme.primaryAmberDark)
+                  ? AppTheme.onTintAmber(context)
                   : AppTheme.muted(context),
               bgColor: privacyOn
-                  ? AppTheme.primaryAmber
-                      .withValues(alpha: dark ? 0.22 : 0.15)
+                  ? AppTheme.tintAmber(context)
                   : AppTheme.cardColor(context),
               onTap: () {
+                HubHaptics.light();
                 final next = !privacyOn;
                 state.togglePrivacyMode(next);
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    SnackBar(
-                      behavior: SnackBarBehavior.floating,
-                      duration: const Duration(seconds: 2),
-                      content: Text(
-                        next
-                            ? 'Đã bật Chế độ Riêng tư — tạm ẩn số tiền & SĐT.'
-                            : 'Đã tắt Chế độ Riêng tư — hiển thị đầy đủ thông tin.',
-                      ),
-                    ),
-                  );
+                showHubSnackBar(
+                  context,
+                  next
+                      ? 'Đã bật Chế độ Riêng tư — tạm ẩn số tiền & SĐT.'
+                      : 'Đã tắt Chế độ Riêng tư — hiển thị đầy đủ thông tin.',
+                  icon: next
+                      ? Icons.visibility_off_rounded
+                      : Icons.visibility_rounded,
+                  accentColor: next ? const Color(0xFFFBBF24) : const Color(0xFF34D399),
+                  duration: const Duration(seconds: 2),
+                );
               },
             ),
             const SizedBox(width: 8),
@@ -443,15 +495,13 @@ class _FamilyHubShell extends StatelessWidget {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              color: dark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+              color: AppTheme.subtleBg(context),
               child: Row(
                 children: [
                   Icon(
                     Icons.visibility_off_rounded,
                     size: 15,
-                    color: dark
-                        ? const Color(0xFFFBBF24)
-                        : AppTheme.primaryAmberDark,
+                    color: AppTheme.onTintAmber(context),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -470,7 +520,10 @@ class _FamilyHubShell extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       minimumSize: const Size(0, 26),
                     ),
-                    onPressed: () => state.togglePrivacyMode(false),
+                    onPressed: () {
+                      HubHaptics.selection();
+                      state.togglePrivacyMode(false);
+                    },
                     child: const Text('Hiện lại'),
                   ),
                 ],
@@ -480,22 +533,22 @@ class _FamilyHubShell extends StatelessWidget {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-              color: dark ? const Color(0xFF422006) : const Color(0xFFFEF3C7),
+              color: AppTheme.tintAmber(context),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.visibility_rounded,
                     size: 16,
-                    color: AppTheme.primaryAmberDark,
+                    color: AppTheme.onTintAmber(context),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Đang xem dưới vai trò: ${state.actingDisplayName} (${state.currentAccessLevel().shortLabelFor(state.activeSpace)})',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: AppTheme.primaryAmberDark,
+                        color: AppTheme.onTintAmber(context),
                       ),
                     ),
                   ),
@@ -512,23 +565,34 @@ class _FamilyHubShell extends StatelessWidget {
               ),
             ),
           Expanded(
-            child: IndexedStack(
-              index: state.currentTabIndex,
-              children: const [
-                TodayScreen(),
-                CalendarScreen(),
-                NotebookHubScreen(),
-                SpaceHubScreen(),
-              ],
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey<int>(state.currentTabIndex),
+              tween: Tween<double>(begin: 0.88, end: 1.0),
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOutCubic,
+              builder: (context, opacity, child) => Opacity(
+                opacity: opacity,
+                child: child,
+              ),
+              child: IndexedStack(
+                index: state.currentTabIndex,
+                children: [
+                  TodayScreen(scrollController: _todayScroll),
+                  CalendarScreen(scrollController: _calendarScroll),
+                  NotebookHubScreen(scrollController: _notebookScroll),
+                  SpaceHubScreen(scrollController: _spaceScroll),
+                ],
+              ),
             ),
           ),
         ],
       ),
       bottomNavigationBar: _RefinedBottomDock(
         currentIndex: state.currentTabIndex,
-        onSelected: state.setTabIndex,
+        onSelected: (idx) => _handleTabSelected(state, idx),
         spaceLabel: state.spaceHubNavLabel,
         spaceIcon: _spaceIcon(state.activeSpace),
+        accentColor: accent,
       ),
     );
   }
@@ -566,11 +630,7 @@ class _HeaderIconPill extends StatelessWidget {
             height: 42,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(
-                color: dark
-                    ? const Color(0xFF334155)
-                    : const Color(0xFF0F172A).withValues(alpha: 0.06),
-              ),
+              border: Border.all(color: AppTheme.border(context)),
               boxShadow: dark ? const [] : AppTheme.softShadow,
             ),
             child: Icon(icon, color: color, size: 20),
@@ -586,17 +646,27 @@ class _RefinedBottomDock extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final String spaceLabel;
   final IconData spaceIcon;
+  final Color accentColor;
 
   const _RefinedBottomDock({
     required this.currentIndex,
     required this.onSelected,
     required this.spaceLabel,
     required this.spaceIcon,
+    required this.accentColor,
   });
+
+  Color _readableAccent(bool dark) {
+    if (!dark) return accentColor;
+    // Lift dark-mode icon/text luminance while preserving space hue
+    final hsl = HSLColor.fromColor(accentColor);
+    return hsl.withLightness(hsl.lightness.clamp(0.62, 0.78)).toColor();
+  }
 
   @override
   Widget build(BuildContext context) {
     final dark = AppTheme.isDark(context);
+    final activeFg = _readableAccent(dark);
     final items = [
       (icon: Icons.wb_sunny_rounded, outline: Icons.wb_sunny_outlined, label: 'Hôm Nay'),
       (icon: Icons.calendar_month_rounded, outline: Icons.calendar_month_outlined, label: 'Lịch'),
@@ -609,7 +679,7 @@ class _RefinedBottomDock extends StatelessWidget {
         color: AppTheme.cardColor(context),
         border: Border(
           top: BorderSide(
-            color: dark ? const Color(0xFF334155) : AppTheme.borderNeutral,
+            color: AppTheme.divider(context),
             width: 0.8,
           ),
         ),
@@ -631,21 +701,19 @@ class _RefinedBottomDock extends StatelessWidget {
             children: List.generate(items.length, (idx) {
               final item = items[idx];
               final active = idx == currentIndex;
-              final activeColor =
-                  dark ? const Color(0xFF34D399) : AppTheme.primaryEmeraldDark;
               return Expanded(
                 child: InkWell(
                   onTap: () => onSelected(idx),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: HubRadius.smAll,
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
+                    duration: const Duration(milliseconds: 200),
                     curve: Curves.easeOutCubic,
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     decoration: BoxDecoration(
                       color: active
-                          ? AppTheme.primaryEmerald.withValues(alpha: 0.13)
+                          ? accentColor.withValues(alpha: dark ? 0.22 : 0.12)
                           : Colors.transparent,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: HubRadius.smAll,
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -653,7 +721,7 @@ class _RefinedBottomDock extends StatelessWidget {
                         Icon(
                           active ? item.icon : item.outline,
                           size: 22,
-                          color: active ? activeColor : AppTheme.muted(context),
+                          color: active ? activeFg : AppTheme.muted(context),
                         ),
                         const SizedBox(height: 3),
                         Text(
@@ -661,7 +729,7 @@ class _RefinedBottomDock extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: active ? FontWeight.w800 : FontWeight.w500,
-                            color: active ? activeColor : AppTheme.muted(context),
+                            color: active ? activeFg : AppTheme.muted(context),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

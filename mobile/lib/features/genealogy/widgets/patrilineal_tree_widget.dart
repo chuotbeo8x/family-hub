@@ -59,7 +59,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
         children: [
           for (var i = 0; i < roots.length; i++) ...[
             if (i > 0) const SizedBox(width: 40),
-            _buildSubTree(roots[i], patrilineal, <String>{}),
+            _buildSubTree(context, roots[i], patrilineal, <String>{}),
           ],
         ],
       ),
@@ -75,6 +75,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
   }
 
   Widget _buildSubTree(
+    BuildContext context,
     ClanMember node,
     List<ClanMember> all,
     Set<String> visited,
@@ -86,7 +87,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _buildNodeCard(node, cardWidth),
+        _buildNodeCard(context, node, cardWidth),
         if (children.isNotEmpty) ...[
           SizedBox(
             height: 36,
@@ -96,7 +97,9 @@ class PatrilinealTreeWidget extends StatelessWidget {
             child: CustomPaint(
               painter: _TreeBranchPainter(
                 childCount: children.length,
-                color: const Color(0xFF94A3B8),
+                color: AppTheme.isDark(context)
+                    ? const Color(0xFF475569)
+                    : const Color(0xFF94A3B8),
               ),
             ),
           ),
@@ -106,7 +109,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
             children: [
               for (var i = 0; i < children.length; i++) ...[
                 if (i > 0) const SizedBox(width: 20),
-                _buildSubTree(children[i], all, Set<String>.from(visited)),
+                _buildSubTree(context, children[i], all, Set<String>.from(visited)),
               ],
             ],
           ),
@@ -115,7 +118,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildNodeCard(ClanMember member, double cardWidth) {
+  Widget _buildNodeCard(BuildContext context, ClanMember member, double cardWidth) {
     final isRoot = member.generation == 1;
     final isSelf = member.side == 'SELF';
     final spouse = _findSpouse(member);
@@ -138,6 +141,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
       avatarEnd = const Color(0xFF0369A1);
     }
 
+    final dark = AppTheme.isDark(context);
     return Opacity(
       opacity: isHighlighted ? 1.0 : 0.32,
       child: GestureDetector(
@@ -155,21 +159,23 @@ class PatrilinealTreeWidget extends StatelessWidget {
                 : null,
             color: isRoot
                 ? null
-                : (isSelf ? const Color(0xFFECFDF5) : Colors.white),
-            borderRadius: BorderRadius.circular(20),
+                : (isSelf
+                    ? AppTheme.tintEmerald(context)
+                    : AppTheme.cardColor(context)),
+            borderRadius: HubRadius.mdAll,
             border: Border.all(
               color: isRoot
-                  ? const Color(0xFF0F172A)
+                  ? const Color(0xFF334155)
                   : (isSelf
                       ? AppTheme.primaryEmerald
                       : (member.isAlive
-                          ? const Color(0xFFE2E8F0)
+                          ? AppTheme.border(context)
                           : const Color(0xFFF59E0B))),
               width: isSelf ? 1.8 : 1.2,
             ),
             boxShadow: isRoot
                 ? AppTheme.coloredShadow(const Color(0xFF0F172A))
-                : AppTheme.softShadow,
+                : (dark ? const [] : AppTheme.softShadow),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -198,7 +204,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
                             letterSpacing: 0.4,
                             color: isRoot
                                 ? const Color(0xFFA7F3D0)
-                                : AppTheme.inkMuted,
+                                : AppTheme.muted(context),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -209,7 +215,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
                           style: TextStyle(
                             fontSize: largeText ? 15.5 : 13.5,
                             fontWeight: FontWeight.w800,
-                            color: isRoot ? Colors.white : AppTheme.inkPrimary,
+                            color: isRoot ? Colors.white : AppTheme.ink(context),
                             letterSpacing: -0.2,
                           ),
                           maxLines: 1,
@@ -228,9 +234,9 @@ class PatrilinealTreeWidget extends StatelessWidget {
                   color: isRoot
                       ? Colors.white.withValues(alpha: 0.12)
                       : (member.isAlive
-                          ? const Color(0xFFF1F5F9)
-                          : const Color(0xFFFEF3C7)),
-                  borderRadius: BorderRadius.circular(10),
+                          ? AppTheme.subtleBg(context)
+                          : AppTheme.tintAmber(context)),
+                  borderRadius: HubRadius.xsAll,
                 ),
                 child: Text(
                   !member.isAlive && member.deathAnniversaryLunar != null
@@ -242,8 +248,8 @@ class PatrilinealTreeWidget extends StatelessWidget {
                     color: isRoot
                         ? const Color(0xFFFDE68A)
                         : (member.isAlive
-                            ? AppTheme.inkSecondary
-                            : AppTheme.primaryAmberDark),
+                            ? AppTheme.inkSecondaryOf(context)
+                            : AppTheme.onTintAmber(context)),
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -261,8 +267,8 @@ class PatrilinealTreeWidget extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFFF1F2),
-                      borderRadius: BorderRadius.circular(10),
+                      color: AppTheme.tintRose(context),
+                      borderRadius: HubRadius.xsAll,
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -273,10 +279,10 @@ class PatrilinealTreeWidget extends StatelessWidget {
                         Flexible(
                           child: Text(
                             spouse.name,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
-                              color: AppTheme.loveRoseDark,
+                              color: AppTheme.onTintRose(context),
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

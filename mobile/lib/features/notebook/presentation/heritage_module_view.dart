@@ -28,8 +28,9 @@ class HeritageModuleView extends StatefulWidget {
     HeritageArticle article, {
     double initialFontSize = 16.5,
   }) {
+    HubHaptics.selection();
     Navigator.of(context).push(
-      MaterialPageRoute(
+      HubPageRoute<void>(
         builder: (_) => HeritageArticleReaderPage(
           state: state,
           articleId: article.id,

@@ -221,16 +221,20 @@ class _SatelliteChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = AppTheme.isDark(context);
     return GestureDetector(
       onTap: onTap,
       child: Container(
         width: 116,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppTheme.cardColor(context),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: color.withValues(alpha: 0.35), width: 1.4),
-          boxShadow: AppTheme.softShadow,
+          border: Border.all(
+            color: color.withValues(alpha: dark ? 0.55 : 0.35),
+            width: 1.4,
+          ),
+          boxShadow: dark ? const [] : AppTheme.softShadow,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -260,7 +264,7 @@ class _SatelliteChip extends StatelessWidget {
               style: TextStyle(
                 fontSize: largeText ? 12.5 : 11.5,
                 fontWeight: FontWeight.w700,
-                color: AppTheme.inkPrimary,
+                color: AppTheme.ink(context),
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

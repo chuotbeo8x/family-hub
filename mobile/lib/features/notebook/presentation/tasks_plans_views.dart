@@ -839,8 +839,9 @@ class PlansModuleView extends StatelessWidget {
   }
 
   void _openPlanDetail(BuildContext context, FamilyPlan plan) {
+    HubHaptics.selection();
     Navigator.of(context).push(
-      MaterialPageRoute(
+      HubPageRoute<void>(
         builder: (_) => _PlanDetailPage(state: state, planId: plan.id),
       ),
     );

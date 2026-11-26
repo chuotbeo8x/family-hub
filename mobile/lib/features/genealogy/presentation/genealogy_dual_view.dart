@@ -64,16 +64,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(
-                  child: Container(
-                    width: 38,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFCBD5E1),
-                      borderRadius: BorderRadius.circular(100),
-                    ),
-                  ),
-                ),
+                const HubSheetHandle(),
                 const SizedBox(height: 16),
                 Row(
                   children: [
@@ -148,20 +139,20 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                       if (parent != null)
                         StatusPill(
                           label: 'Con của: ${parent.name}',
-                          backgroundColor: const Color(0xFFE0F2FE),
-                          textColor: const Color(0xFF0369A1),
+                          backgroundColor: AppTheme.tintSky(ctx),
+                          textColor: AppTheme.onTintSky(ctx),
                         ),
                       if (spouse != null)
                         StatusPill(
                           label: 'Vợ/Chồng: ${spouse.name}',
-                          backgroundColor: const Color(0xFFFFE4E6),
-                          textColor: AppTheme.loveRoseDark,
+                          backgroundColor: AppTheme.tintRose(ctx),
+                          textColor: AppTheme.onTintRose(ctx),
                         ),
                       if (children.isNotEmpty)
                         StatusPill(
                           label: 'Con: ${children.map((c) => c.name).join(", ")}',
-                          backgroundColor: const Color(0xFFD1FAE5),
-                          textColor: AppTheme.primaryEmeraldDark,
+                          backgroundColor: AppTheme.tintEmerald(ctx),
+                          textColor: AppTheme.onTintEmerald(ctx),
                         ),
                     ],
                   ),
@@ -170,7 +161,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 if (!member.isAlive && member.deathAnniversaryLunar != null) ...[
                   SoftSurfaceCard(
                     padding: const EdgeInsets.all(14),
-                    color: const Color(0xFFFFFBEB),
+                    color: AppTheme.tintAmber(ctx),
                     boxShadow: const [],
                     child: Row(
                       children: [
@@ -185,17 +176,17 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                             children: [
                               Text(
                                 'Ngày giỗ Âm lịch: ${member.deathAnniversaryLunar}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 14,
-                                  color: AppTheme.inkPrimary,
+                                  color: AppTheme.ink(ctx),
                                 ),
                               ),
                               Text(
                                 'Dương lịch $currentYear: ${computedSolar ?? "Đang tính"}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
-                                  color: AppTheme.primaryAmberDark,
+                                  color: AppTheme.onTintAmber(ctx),
                                 ),
                               ),
                             ],
@@ -209,9 +200,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 if (!member.isAlive && member.hasBurialInfo) ...[
                   SoftSurfaceCard(
                     padding: const EdgeInsets.all(14),
-                    color: AppTheme.isDark(ctx)
-                        ? const Color(0xFF0F2924)
-                        : const Color(0xFFF0FDF8),
+                    color: AppTheme.tintEmerald(ctx),
                     border: Border.all(
                       color: AppTheme.primaryEmerald.withValues(alpha: 0.35),
                     ),
@@ -1031,43 +1020,35 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: AppTheme.surfaceSubtle,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
-                        children: [
-                          _ModePill(
-                            label: 'Cây Phụ Hệ',
-                            icon: Icons.account_tree_rounded,
-                            active: _mode == GenealogyViewMode.patrilineal,
-                            onTap: () => setState(
-                              () => _mode = GenealogyViewMode.patrilineal,
-                            ),
-                          ),
-                          _ModePill(
-                            label: 'Mạng Lưới 360°',
-                            icon: Icons.hub_rounded,
-                            active: _mode == GenealogyViewMode.egoCentric,
-                            onTap: () => setState(
-                              () => _mode = GenealogyViewMode.egoCentric,
-                            ),
-                          ),
-                        ],
-                      ),
+                    child: HubSegmentedBar<GenealogyViewMode>(
+                      value: _mode,
+                      onChanged: (next) => setState(() => _mode = next),
+                      items: const [
+                        (
+                          value: GenealogyViewMode.patrilineal,
+                          label: 'Cây Phụ Hệ',
+                          icon: Icons.account_tree_rounded,
+                        ),
+                        (
+                          value: GenealogyViewMode.egoCentric,
+                          label: 'Mạng Lưới 360°',
+                          icon: Icons.hub_rounded,
+                        ),
+                      ],
                     ),
                   ),
                   if (FamilyHubScope.maybeOf(context)?.canEditGenealogy ??
                       true) ...[
                     const SizedBox(width: 10),
                     Material(
-                      color: AppTheme.inkPrimary,
-                      borderRadius: BorderRadius.circular(14),
+                      color: AppTheme.primaryEmerald,
+                      borderRadius: HubRadius.smAll,
                       child: InkWell(
-                        onTap: () => _showMemberEditorDialog(state),
-                        borderRadius: BorderRadius.circular(14),
+                        onTap: () {
+                          HubHaptics.light();
+                          _showMemberEditorDialog(state);
+                        },
+                        borderRadius: HubRadius.smAll,
                         child: const SizedBox(
                           width: 46,
                           height: 46,
@@ -1096,19 +1077,17 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                       decoration: BoxDecoration(
                         color: AppTheme.cardColor(context),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: const Color(0xFF0F172A).withValues(alpha: 0.08),
-                        ),
+                        border: Border.all(color: AppTheme.border(context)),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.search_rounded,
-                              size: 18, color: AppTheme.inkMuted),
+                          Icon(Icons.search_rounded,
+                              size: 18, color: AppTheme.muted(context)),
                           const SizedBox(width: 8),
                           Expanded(
                             child: TextField(
                               onChanged: (v) => setState(() => _searchQuery = v),
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
                                 filled: false,
                                 border: InputBorder.none,
                                 focusedBorder: InputBorder.none,
@@ -1117,7 +1096,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                 hintText: 'Tìm tên, vai vế (không dấu OK)...',
                                 hintStyle: TextStyle(
                                   fontSize: 13,
-                                  color: AppTheme.inkMuted,
+                                  color: AppTheme.muted(context),
                                 ),
                               ),
                             ),
@@ -1152,9 +1131,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                       decoration: BoxDecoration(
                         color: AppTheme.cardColor(context),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: const Color(0xFF0F172A).withValues(alpha: 0.08),
-                        ),
+                        border: Border.all(color: AppTheme.border(context)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -1187,31 +1164,33 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                 child: SoftSurfaceCard(
                   padding: EdgeInsets.zero,
-                  color: const Color(0xFFF8FAFC),
+                  color: AppTheme.subtleBg(context),
                   child: Stack(
                     children: [
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(20),
-                        child: InteractiveViewer(
-                          boundaryMargin: const EdgeInsets.all(160),
-                          minScale: 0.45,
-                          maxScale: 2.8,
-                          constrained: false,
-                          child: _mode == GenealogyViewMode.patrilineal
-                              ? PatrilinealTreeWidget(
-                                  members: state.members,
-                                  highlightedIds: highlightIds,
-                                  largeText: widget.largeText,
-                                  onSelectMember: (m) =>
-                                      _showMemberDetails(state, m),
-                                )
-                              : EgoNetworkGraphWidget(
-                                  members: state.members,
-                                  egoMemberId: state.egoMemberId,
-                                  largeText: widget.largeText,
-                                  onSelectMember: (m) =>
-                                      _showMemberDetails(state, m),
-                                ),
+                        borderRadius: HubRadius.mdAll,
+                        child: RepaintBoundary(
+                          child: InteractiveViewer(
+                            boundaryMargin: const EdgeInsets.all(160),
+                            minScale: 0.45,
+                            maxScale: 2.8,
+                            constrained: false,
+                            child: _mode == GenealogyViewMode.patrilineal
+                                ? PatrilinealTreeWidget(
+                                    members: state.members,
+                                    highlightedIds: highlightIds,
+                                    largeText: widget.largeText,
+                                    onSelectMember: (m) =>
+                                        _showMemberDetails(state, m),
+                                  )
+                                : EgoNetworkGraphWidget(
+                                    members: state.members,
+                                    egoMemberId: state.egoMemberId,
+                                    largeText: widget.largeText,
+                                    onSelectMember: (m) =>
+                                        _showMemberDetails(state, m),
+                                  ),
+                          ),
                         ),
                       ),
                       Positioned(
@@ -1223,22 +1202,26 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                             vertical: 5,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.92),
-                            borderRadius: BorderRadius.circular(100),
-                            boxShadow: AppTheme.softShadow,
+                            color: AppTheme.cardColor(context)
+                                .withValues(alpha: 0.92),
+                            borderRadius: HubRadius.pillAll,
+                            border: Border.all(color: AppTheme.border(context)),
+                            boxShadow: AppTheme.isDark(context)
+                                ? const []
+                                : AppTheme.softShadow,
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(Icons.pinch_rounded,
-                                  size: 14, color: AppTheme.inkMuted),
-                              SizedBox(width: 4),
+                                  size: 14, color: AppTheme.muted(context)),
+                              const SizedBox(width: 4),
                               Text(
                                 'Vuốt / Chụm • Chạm thẻ xem chi tiết',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
-                                  color: AppTheme.inkMuted,
+                                  color: AppTheme.muted(context),
                                 ),
                               ),
                             ],
@@ -1253,61 +1236,6 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
           ],
         );
       },
-    );
-  }
-}
-
-class _ModePill extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool active;
-  final VoidCallback onTap;
-
-  const _ModePill({
-    required this.label,
-    required this.icon,
-    required this.active,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-          decoration: BoxDecoration(
-            color: active ? Colors.white : Colors.transparent,
-            borderRadius: BorderRadius.circular(11),
-            boxShadow: active ? AppTheme.softShadow : const [],
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: active ? AppTheme.inkPrimary : AppTheme.inkMuted,
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                    color: active ? AppTheme.inkPrimary : AppTheme.inkMuted,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
