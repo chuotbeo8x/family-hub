@@ -2,11 +2,9 @@ import 'package:flutter/material.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/lunar_calendar.dart';
+import '../../../core/widgets/hub_components.dart';
 
-/// Tab 2: Lịch (Calendar) — Spec Section 4.2
-/// - Lịch Âm - Dương chuẩn thiên văn Hồ Ngọc Đức (GMT+7)
-/// - Ngày hoàng đạo, ngày Rằm / Mùng 1, ngày Giỗ họ tự động quy đổi Âm -> Dương
-/// - Vòng Quay Quan Tâm Tuần Này
+/// Tab 2: Lịch Vạn Niên & Giỗ Chạp — Clean, borderless calendar matrix with lunar hero strip.
 class CalendarScreen extends StatefulWidget {
   final bool isSeniorMode;
   const CalendarScreen({super.key, this.isSeniorMode = false});
@@ -34,9 +32,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return FamilyHubScope.maybeOf(context) ?? _fallbackState;
   }
 
-  int _daysInMonth(int year, int month) {
-    return DateTime(year, month + 1, 0).day;
-  }
+  int _daysInMonth(int year, int month) => DateTime(year, month + 1, 0).day;
 
   void _changeMonth(int delta) {
     setState(() {
@@ -71,7 +67,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
-          title: const Text('Thêm Ngày Giỗ Họ / Sự Kiện'),
+          title: const Text('Thêm Ngày Giỗ / Sự Kiện'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -136,7 +132,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 SolarDate targetSolar = selectedSolar;
                 String lunarLabel = selectedLunar.fullLabel;
                 if (isAnniversary) {
-                  final lDay = int.tryParse(lunarDayCtrl.text.trim()) ?? selectedLunar.day;
+                  final lDay =
+                      int.tryParse(lunarDayCtrl.text.trim()) ?? selectedLunar.day;
                   final lMonth =
                       int.tryParse(lunarMonthCtrl.text.trim()) ?? selectedLunar.month;
                   targetSolar = VietnameseLunarCalendar.getDeathAnniversarySolar(
@@ -169,6 +166,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 Navigator.pop(ctx);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
+                    behavior: SnackBarBehavior.floating,
                     content: Text(
                       'Đã lưu sự kiện vào ngày Dương ${targetSolar.formatted}!',
                     ),
@@ -191,7 +189,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
       animation: state,
       builder: (context, _) {
         final daysInMonth = _daysInMonth(_currentYear, _currentMonth);
-        final firstWeekdayOffset = DateTime(_currentYear, _currentMonth, 1).weekday - 1;
+        final firstWeekdayOffset =
+            DateTime(_currentYear, _currentMonth, 1).weekday - 1;
         final totalCells = firstWeekdayOffset + daysInMonth;
 
         final selectedSolar = SolarDate(
@@ -201,305 +200,420 @@ class _CalendarScreenState extends State<CalendarScreen> {
         );
         final selectedLunar = VietnameseLunarCalendar.solarToLunar(selectedSolar);
         final canChiYear = VietnameseLunarCalendar.getCanChiYear(selectedLunar.year);
-        final auspiciousHours = VietnameseLunarCalendar.getAuspiciousHours(selectedSolar);
+        final auspiciousHours =
+            VietnameseLunarCalendar.getAuspiciousHours(selectedSolar);
         final dayEvents = state.eventsForDate(selectedSolar);
 
         return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
           children: [
-            // Month Navigation Header
-            Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.chevron_left),
-                  tooltip: 'Tháng trước',
-                  onPressed: () => _changeMonth(-1),
-                ),
-                Expanded(
-                  child: Column(
-                    children: [
-                      Text(
-                        'Tháng $_currentMonth / $_currentYear',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        'Tháng ${selectedLunar.month}${selectedLunar.leap ? " nhuận" : ""} Âm • Năm $canChiYear',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: AppTheme.primaryAmberDark,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.chevron_right),
-                  tooltip: 'Tháng sau',
-                  onPressed: () => _changeMonth(1),
-                ),
-                const SizedBox(width: 4),
-                IconButton.filledTonal(
-                  icon: const Icon(Icons.add),
-                  tooltip: 'Thêm ngày giỗ / sự kiện',
-                  onPressed: () => _showAddEventDialog(state),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            // Calendar Grid Card
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: const [
-                        _WeekHeader('T2'),
-                        _WeekHeader('T3'),
-                        _WeekHeader('T4'),
-                        _WeekHeader('T5'),
-                        _WeekHeader('T6'),
-                        _WeekHeader('T7'),
-                        _WeekHeader('CN', isSunday: true),
-                      ],
-                    ),
-                    const Divider(height: 16),
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 7,
-                        childAspectRatio: 0.86,
-                        crossAxisSpacing: 4,
-                        mainAxisSpacing: 4,
-                      ),
-                      itemCount: totalCells,
-                      itemBuilder: (context, index) {
-                        if (index < firstWeekdayOffset) {
-                          return const SizedBox.shrink();
-                        }
-                        final day = index - firstWeekdayOffset + 1;
-                        final cellSolar = SolarDate(
-                          day: day,
-                          month: _currentMonth,
-                          year: _currentYear,
-                        );
-                        final cellLunar =
-                            VietnameseLunarCalendar.solarToLunar(cellSolar);
-                        final events = state.eventsForDate(cellSolar);
-                        final isSelected = day == _selectedDay;
-                        final isAnniversary =
-                            events.any((e) => e.isClanAnniversary);
-                        final isMoonDay =
-                            VietnameseLunarCalendar.isFullOrNewMoon(cellLunar);
-                        final hasEvent = events.isNotEmpty;
-
-                        return InkWell(
-                          onTap: () => setState(() => _selectedDay = day),
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? AppTheme.primaryEmerald
-                                  : (isAnniversary
-                                      ? const Color(0xFFFEF3C7)
-                                      : (isMoonDay
-                                          ? const Color(0xFFFFF7ED)
-                                          : Colors.white)),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: isSelected
-                                    ? AppTheme.primaryEmeraldDark
-                                    : (isAnniversary
-                                        ? AppTheme.primaryAmber
-                                        : const Color(0xFFE5E7EB)),
-                                width: isSelected || isAnniversary ? 1.5 : 1,
-                              ),
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  '$day',
-                                  style: TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: isSelected
-                                        ? Colors.white
-                                        : const Color(0xFF0F172A),
-                                  ),
-                                ),
-                                Text(
-                                  cellLunar.day == 1
-                                      ? '1/${cellLunar.month}'
-                                      : '${cellLunar.day}',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: isSelected
-                                        ? const Color(0xFFD1FAE5)
-                                        : (isMoonDay
-                                            ? AppTheme.loveRose
-                                            : AppTheme.primaryAmberDark),
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                if (hasEvent)
-                                  Container(
-                                    margin: const EdgeInsets.only(top: 2),
-                                    width: 5,
-                                    height: 5,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: isSelected
-                                          ? Colors.white
-                                          : (isAnniversary
-                                              ? AppTheme.loveRose
-                                              : AppTheme.primaryEmerald),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 14),
-
-            // Selected Day Lunar Detail Banner
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFFBEB),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFFCD34D)),
-              ),
+            // 1. AIRY BORDERLESS CALENDAR CARD
+            SoftSurfaceCard(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Dương lịch: ${selectedSolar.formatted} • ${selectedLunar.fullLabel}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13.5,
-                      color: Color(0xFF78350F),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Giờ Hoàng đạo: $auspiciousHours',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: Color(0xFF92400E),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 14),
-
-            // Vòng Quay Quan Tâm Tuần Này (Spec 4.2)
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF1F2),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFFECDD3)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    children: const [
-                      Icon(Icons.favorite, color: AppTheme.loveRose, size: 18),
-                      SizedBox(width: 6),
-                      Text(
-                        'Vòng Quay Quan Tâm Tuần Này',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                          color: Color(0xFF881337),
+                    children: [
+                      _MonthArrowButton(
+                        icon: Icons.chevron_left_rounded,
+                        onTap: () => _changeMonth(-1),
+                      ),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Text(
+                              'Tháng $_currentMonth, $_currentYear',
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.3,
+                                color: AppTheme.inkPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Tháng ${selectedLunar.month}${selectedLunar.leap ? " nhuận" : ""} ÂL • $canChiYear',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.primaryAmberDark,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      _MonthArrowButton(
+                        icon: Icons.chevron_right_rounded,
+                        onTap: () => _changeMonth(1),
+                      ),
+                      const SizedBox(width: 8),
+                      Material(
+                        color: AppTheme.primaryEmerald,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          onTap: () => _showAddEventDialog(state),
+                          customBorder: const CircleBorder(),
+                          child: const SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: Icon(Icons.add_rounded,
+                                color: Colors.white, size: 20),
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  ...state.careSuggestions.map((c) => Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(
-                          '• ${c.personName}: ${c.reason}',
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: Color(0xFF4C0519),
-                            height: 1.35,
+                  const SizedBox(height: 16),
+                  const Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      _WeekHeader('T2'),
+                      _WeekHeader('T3'),
+                      _WeekHeader('T4'),
+                      _WeekHeader('T5'),
+                      _WeekHeader('T6'),
+                      _WeekHeader('T7'),
+                      _WeekHeader('CN', isSunday: true),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 7,
+                      childAspectRatio: 0.85,
+                      crossAxisSpacing: 4,
+                      mainAxisSpacing: 6,
+                    ),
+                    itemCount: totalCells,
+                    itemBuilder: (context, index) {
+                      if (index < firstWeekdayOffset) {
+                        return const SizedBox.shrink();
+                      }
+                      final day = index - firstWeekdayOffset + 1;
+                      final cellSolar = SolarDate(
+                        day: day,
+                        month: _currentMonth,
+                        year: _currentYear,
+                      );
+                      final cellLunar =
+                          VietnameseLunarCalendar.solarToLunar(cellSolar);
+                      final events = state.eventsForDate(cellSolar);
+                      final isSelected = day == _selectedDay;
+                      final isAnniversary =
+                          events.any((e) => e.isClanAnniversary);
+                      final isMoonDay =
+                          VietnameseLunarCalendar.isFullOrNewMoon(cellLunar);
+                      final hasEvent = events.isNotEmpty;
+
+                      return GestureDetector(
+                        onTap: () => setState(() => _selectedDay = day),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? AppTheme.primaryEmeraldDark
+                                : (isAnniversary
+                                    ? const Color(0xFFFEF3C7)
+                                    : Colors.transparent),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                '$day',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: isSelected || isAnniversary
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                  color: isSelected
+                                      ? Colors.white
+                                      : (isAnniversary
+                                          ? AppTheme.primaryAmberDark
+                                          : AppTheme.inkPrimary),
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                cellLunar.day == 1
+                                    ? '1/${cellLunar.month}'
+                                    : '${cellLunar.day}',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: isMoonDay || isAnniversary
+                                      ? FontWeight.w800
+                                      : FontWeight.w500,
+                                  color: isSelected
+                                      ? const Color(0xFFA7F3D0)
+                                      : (isMoonDay
+                                          ? AppTheme.loveRose
+                                          : AppTheme.inkMuted),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Container(
+                                width: 4.5,
+                                height: 4.5,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: !hasEvent
+                                      ? Colors.transparent
+                                      : (isSelected
+                                          ? const Color(0xFFFBBF24)
+                                          : (isAnniversary
+                                              ? AppTheme.loveRose
+                                              : AppTheme.primaryEmerald)),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      )),
+                      );
+                    },
+                  ),
                 ],
               ),
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
 
-            Text(
-              'Sự Kiện Ngày ${selectedSolar.formatted}:',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            // 2. SELECTED LUNAR DAY HERO STRIP
+            SoftSurfaceCard(
+              padding: const EdgeInsets.all(16),
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFFFCF5), Color(0xFFFEF6E4)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryAmber.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          '${selectedLunar.day}',
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w900,
+                            color: AppTheme.primaryAmberDark,
+                            height: 1.0,
+                          ),
+                        ),
+                        Text(
+                          'Thg ${selectedLunar.month}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.primaryAmberDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Dương lịch ${selectedSolar.formatted} • $canChiYear',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14.5,
+                            color: AppTheme.inkPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Giờ Hoàng đạo: $auspiciousHours',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppTheme.primaryAmberDark,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 8),
+
+            const SizedBox(height: 20),
+
+            // 3. EVENTS ON SELECTED DAY
+            SectionHeader(
+              title: 'Sự Kiện Ngày ${selectedSolar.formatted}',
+              actionLabel: '+ Thêm',
+              onAction: () => _showAddEventDialog(state),
+            ),
+            const SizedBox(height: 10),
 
             if (dayEvents.isNotEmpty)
               ...dayEvents.map((ev) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Card(
-                      child: ListTile(
-                        leading: Icon(
-                          ev.isClanAnniversary
-                              ? Icons.local_fire_department
-                              : Icons.event_note,
-                          color: ev.isClanAnniversary
-                              ? AppTheme.primaryAmber
-                              : AppTheme.primaryEmerald,
-                        ),
-                        title: Text(
-                          ev.title,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: Text(ev.lunarLabel),
-                        trailing: Chip(
-                          label: Text(
-                            ev.branch,
-                            style: const TextStyle(fontSize: 11),
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: SoftSurfaceCard(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 4,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: ev.isClanAnniversary
+                                  ? AppTheme.primaryAmber
+                                  : AppTheme.primaryEmerald,
+                              borderRadius: BorderRadius.circular(100),
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  ev.title,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14.5,
+                                    color: AppTheme.inkPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  ev.lunarLabel,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppTheme.inkMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          StatusPill(
+                            label: ev.branch,
+                            backgroundColor: ev.isClanAnniversary
+                                ? const Color(0xFFFEF3C7)
+                                : const Color(0xFFECFDF5),
+                            textColor: ev.isClanAnniversary
+                                ? AppTheme.primaryAmberDark
+                                : AppTheme.primaryEmeraldDark,
+                            fontSize: 11,
+                          ),
+                        ],
                       ),
                     ),
                   ))
             else
-              const Card(
-                child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Center(
-                    child: Text(
-                      'Không có ngày giỗ hay sự kiện nào trong ngày này.',
-                      style: TextStyle(color: Colors.grey),
+              SoftSurfaceCard(
+                padding: const EdgeInsets.all(20),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: const [
+                    Icon(Icons.event_available_rounded,
+                        size: 20, color: AppTheme.inkMuted),
+                    SizedBox(width: 8),
+                    Text(
+                      'Ngày bình an, không có lịch giỗ hay sự kiện.',
+                      style: TextStyle(color: AppTheme.inkMuted, fontSize: 13.5),
                     ),
-                  ),
+                  ],
                 ),
               ),
+
+            const SizedBox(height: 20),
+
+            // 4. VÒNG QUAY QUAN TÂM TUẦN NÀY
+            const SectionHeader(title: 'Vòng Quay Quan Tâm Tuần Này'),
+            const SizedBox(height: 10),
+            SoftSurfaceCard(
+              padding: const EdgeInsets.all(16),
+              color: const Color(0xFFFFF7F8),
+              child: Column(
+                children: [
+                  for (var i = 0; i < state.careSuggestions.length; i++) ...[
+                    if (i > 0)
+                      const Divider(height: 20, color: Color(0xFFFCE7EB)),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        PersonMonogramAvatar(
+                          name: state.careSuggestions[i].personName,
+                          size: 38,
+                          startColor: const Color(0xFFF43F5E),
+                          endColor: AppTheme.loveRoseDark,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                state.careSuggestions[i].personName,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                  color: AppTheme.inkPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                state.careSuggestions[i].reason,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: AppTheme.inkSecondary,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ],
         );
       },
+    );
+  }
+}
+
+class _MonthArrowButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+
+  const _MonthArrowButton({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppTheme.surfaceSubtle,
+      shape: const CircleBorder(),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: SizedBox(
+          width: 36,
+          height: 36,
+          child: Icon(icon, size: 22, color: AppTheme.inkPrimary),
+        ),
+      ),
     );
   }
 }
@@ -514,9 +628,9 @@ class _WeekHeader extends StatelessWidget {
     return Text(
       title,
       style: TextStyle(
-        fontWeight: FontWeight.bold,
-        fontSize: 13,
-        color: isSunday ? AppTheme.loveRose : const Color(0xFF475569),
+        fontWeight: FontWeight.w700,
+        fontSize: 12,
+        color: isSunday ? AppTheme.loveRose : AppTheme.inkMuted,
       ),
     );
   }

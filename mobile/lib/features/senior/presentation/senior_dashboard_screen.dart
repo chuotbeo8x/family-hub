@@ -2,14 +2,10 @@ import 'package:flutter/material.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/lunar_calendar.dart';
+import '../../../core/widgets/hub_components.dart';
 import '../../genealogy/presentation/genealogy_dual_view.dart';
 
-/// Chế Độ Người Cao Tuổi Chuẩn Mực & Nút Báo Động SOS — Spec Section 6
-/// - Typography 16-22px sắc nét, tương phản cao, chống mỏi mắt
-/// - Nút Báo Động SOS Cực Đại (bấm giữ hoặc bấm xác nhận -> báo toàn bộ con cháu + gọi 115)
-/// - Hộp thư nhận tin nhắn yêu thương từ con cháu
-/// - Xác nhận đã uống thuốc 1-chạm (Sáng & Tối) đồng bộ LocalAlarmService
-/// - Gọi nhanh con cháu & mở Cây Gia Phả / Quỹ Khuyến Học cỡ chữ lớn
+/// Chế Độ Người Cao Tuổi Chuẩn Mực & Nút Báo Động SOS — Serene, dignified, ultra-legible.
 class SeniorDashboardScreen extends StatefulWidget {
   const SeniorDashboardScreen({super.key});
 
@@ -28,17 +24,17 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFFFEE2E2),
+        backgroundColor: const Color(0xFFFFF5F5),
         title: const Row(
           children: [
-            Icon(Icons.warning_amber_rounded, color: Color(0xFFDC2626), size: 36),
+            Icon(Icons.warning_amber_rounded, color: Color(0xFFDC2626), size: 34),
             SizedBox(width: 8),
             Expanded(
               child: Text(
                 'Xác Nhận Báo Động SOS?',
                 style: TextStyle(
                   color: Color(0xFF991B1B),
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w800,
                   fontSize: 20,
                 ),
               ),
@@ -47,10 +43,10 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
         ),
         content: const Text(
           'Hệ thống sẽ ngay lập tức:\n'
-          '1. Đổ chuông báo động reo lớn trên máy Con Trai (Hùng) & Con Dâu (Mai).\n'
+          '1. Đổ chuông reo lớn trên máy Con Trai (Hùng) & Con Dâu (Mai).\n'
           '2. Gửi tọa độ GPS hiện tại cho gia đình.\n'
-          '3. Hiển thị nút gọi nhanh xe cấp cứu 115.',
-          style: TextStyle(fontSize: 17, color: Color(0xFF7F1D1D), height: 1.45),
+          '3. Sẵn sàng gọi xe cấp cứu 115.',
+          style: TextStyle(fontSize: 17, color: Color(0xFF7F1D1D), height: 1.5),
         ),
         actions: [
           TextButton(
@@ -61,13 +57,14 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFFDC2626),
             ),
-            icon: const Icon(Icons.phone_in_talk),
+            icon: const Icon(Icons.phone_in_talk_rounded),
             onPressed: () {
               Navigator.pop(ctx);
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
+                  behavior: SnackBarBehavior.floating,
                   content: Text(
-                    '🚨 ĐÃ PHÁT CHUÔNG BÁO ĐỘNG SOS TỚI CON CHÁU & SẴN SÀNG GỌI 115!',
+                    'ĐÃ PHÁT CHUÔNG BÁO ĐỘNG SOS TỚI CON CHÁU & SẴN SÀNG GỌI 115!',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   backgroundColor: Color(0xFFDC2626),
@@ -92,7 +89,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
           appBar: AppBar(
             title: const Text(
               'Cây Gia Phả Đại Tộc (Chữ Lớn)',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
           ),
           body: GenealogyDualView(state: state.genealogy, largeText: true),
@@ -106,8 +103,8 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text(
-          'Sổ Vàng Quỹ Khuyến Học Dòng Họ',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          'Sổ Vàng Quỹ Khuyến Học',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
         ),
         content: SingleChildScrollView(
           child: Column(
@@ -115,10 +112,10 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: state.scholarshipAwards
                 .map((a) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.only(bottom: 14),
                       child: Text(
-                        '🏆 ${a.studentName}\n${a.achievement} (${a.schoolYear})',
-                        style: const TextStyle(fontSize: 17, height: 1.4),
+                        '• ${a.studentName}\n${a.achievement} (${a.schoolYear})',
+                        style: const TextStyle(fontSize: 17, height: 1.45),
                       ),
                     ))
                 .toList(),
@@ -148,281 +145,323 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
         final canChi = VietnameseLunarCalendar.getCanChiYear(todayLunar.year);
         final auspicious = VietnameseLunarCalendar.getAuspiciousHours(todaySolar);
         final nextAnniv = state.getNextAnniversary(now);
-        final latestLove = state.loveMessages.isNotEmpty ? state.loveMessages.first : null;
+        final latestLove =
+            state.loveMessages.isNotEmpty ? state.loveMessages.first : null;
 
         return ListView(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
           children: [
-            // 1. NÚT BÁO ĐỘNG KHẨN CẤP (SOS) CỰC ĐẠI
-            Card(
-              color: const Color(0xFFFEF2F2),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-                side: const BorderSide(color: Color(0xFFDC2626), width: 2.5),
+            // 1. DIGNIFIED CRIMSON SOS HERO BANNER
+            Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFB91C1C), Color(0xFFDC2626)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                boxShadow: AppTheme.coloredShadow(const Color(0xFFDC2626)),
               ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    SizedBox(
-                      width: double.infinity,
-                      height: 66,
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFDC2626),
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(24),
+                child: InkWell(
+                  onTap: _triggerSos,
+                  onLongPress: _triggerSos,
+                  borderRadius: BorderRadius.circular(24),
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.emergency_share_rounded,
+                            color: Colors.white,
+                            size: 32,
                           ),
                         ),
-                        icon: const Icon(Icons.emergency_share, size: 32),
-                        label: const Text(
-                          'BÁO ĐỘNG KHẨN CẤP (SOS)',
-                          style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
-                        ),
-                        onPressed: _triggerSos,
-                        onLongPress: _triggerSos,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Bấm hoặc bấm giữ khi cần giúp đỡ • Gọi con cháu & 115 ngay lập tức',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        color: Color(0xFF991B1B),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 18),
-
-            // 2. THẺ LỊCH ÂM - DƯƠNG & GIỖ HỌ SẮP TỚI
-            Card(
-              color: const Color(0xFFF0FDF4),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-                side: const BorderSide(color: AppTheme.primaryEmerald, width: 2),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Hôm nay: $weekday, ${todaySolar.formatted}',
-                      style: const TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF064E3B),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Ngày ${todayLunar.day} Tháng ${todayLunar.month}${todayLunar.leap ? " Nhuận" : ""} Âm Lịch (Năm $canChi)',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.primaryAmberDark,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Giờ tốt Hoàng đạo: $auspicious',
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        color: Color(0xFF065F46),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    if (nextAnniv != null) ...[
-                      const SizedBox(height: 14),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFF1F2),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFFDA4AF)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'VIỆC DÒNG HỌ SẮP TỚI:',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF9F1239),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${nextAnniv.daysUntil == 0 ? "Hôm nay" : "Còn ${nextAnniv.daysUntil} ngày"}: Giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})',
-                              style: const TextStyle(
-                                fontSize: 17.5,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF881337),
-                              ),
-                            ),
-                            Text(
-                              '${nextAnniv.member.deathAnniversaryLunar} • Dương lịch: ${nextAnniv.solarDate.formatted}',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                color: Color(0xFF4C0519),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 18),
-
-            // 3. HỘP THƯ YÊU THƯƠNG NHẬN TỪ CON CHÁU
-            if (latestLove != null)
-              Card(
-                color: const Color(0xFFFDF2F8),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  side: const BorderSide(color: Color(0xFFF9A8D4), width: 1.8),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.mail, color: AppTheme.loveRose, size: 26),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Lời Yêu Thương từ ${latestLove.sender}:',
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF831843),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        '"${latestLove.message}"',
-                        style: const TextStyle(
-                          fontSize: 17.5,
-                          fontStyle: FontStyle.italic,
-                          color: Color(0xFF1F2937),
-                          height: 1.45,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        latestLove.timestampLabel,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          color: Color(0xFF9D174D),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-            const SizedBox(height: 18),
-
-            // 4. NHẮC THUỐC SÁNG & TỐI 1-CHẠM (Đồng bộ LocalAlarmService)
-            ...state.medicineDoses.map((dose) => Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: Card(
-                    color: dose.taken
-                        ? const Color(0xFFDCFCE7)
-                        : const Color(0xFFFFFBEB),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                      side: BorderSide(
-                        color: dose.taken
-                            ? AppTheme.primaryEmerald
-                            : AppTheme.primaryAmber,
-                        width: 2,
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
+                        const SizedBox(width: 14),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(
-                                dose.taken ? Icons.check_circle : Icons.medication,
-                                size: 36,
-                                color: dose.taken
-                                    ? AppTheme.primaryEmerald
-                                    : AppTheme.primaryAmber,
+                              Text(
+                                'BÁO ĐỘNG KHẨN CẤP (SOS)',
+                                style: TextStyle(
+                                  fontSize: 18.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
+                                ),
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '${dose.title} (${dose.timeLabel})',
-                                      style: const TextStyle(
-                                        fontSize: 19,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    Text(
-                                      dose.taken
-                                          ? 'Đã uống lúc ${dose.takenAtLabel ?? ""}'
-                                          : dose.dosage,
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        color: dose.taken
-                                            ? const Color(0xFF065F46)
-                                            : const Color(0xFF1F2937),
-                                      ),
-                                    ),
-                                  ],
+                              SizedBox(height: 3),
+                              Text(
+                                'Bấm khi cần giúp đỡ • Gọi con cháu & 115',
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  color: Color(0xFFFEE2E2),
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 14),
-                          SizedBox(
-                            width: double.infinity,
-                            height: 56,
-                            child: FilledButton(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: dose.taken
-                                    ? const Color(0xFF065F46)
-                                    : AppTheme.primaryEmerald,
-                              ),
-                              onPressed: () => state.toggleMedicineTaken(dose.alarmId),
-                              child: Text(
-                                dose.taken
-                                    ? '✓ ĐÃ BÁO CHO CON: ĐÃ UỐNG THUỐC'
-                                    : '✓ XÁC NHẬN ĐÃ UỐNG THUỐC',
-                                style: const TextStyle(
-                                  fontSize: 16.5,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 18),
+
+            // 2. LARGE TRADITIONAL LUNAR-SOLAR CALENDAR CARD
+            SoftSurfaceCard(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'HÔM NAY',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                          color: AppTheme.primaryEmeraldDark,
+                        ),
+                      ),
+                      StatusPill(
+                        label: 'Năm $canChi',
+                        backgroundColor: const Color(0xFFFEF3C7),
+                        textColor: AppTheme.primaryAmberDark,
+                        fontSize: 13,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '$weekday, ${todaySolar.formatted}',
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                      color: AppTheme.inkPrimary,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Ngày ${todayLunar.day} Tháng ${todayLunar.month}${todayLunar.leap ? " Nhuận" : ""} Âm Lịch',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.primaryAmberDark,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Giờ tốt Hoàng đạo: $auspicious',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      color: AppTheme.primaryEmeraldDark,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (nextAnniv != null) ...[
+                    const SizedBox(height: 16),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF8EB),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'VIỆC DÒNG HỌ SẮP TỚI',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                              color: AppTheme.primaryAmberDark,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${nextAnniv.daysUntil == 0 ? "Hôm nay" : "Còn ${nextAnniv.daysUntil} ngày"}: Giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.inkPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${nextAnniv.member.deathAnniversaryLunar} • Dương lịch: ${nextAnniv.solarDate.formatted}',
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              color: AppTheme.inkSecondary,
                             ),
                           ),
                         ],
                       ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 18),
+
+            // 3. WARM LOVE LETTER INBOX
+            if (latestLove != null)
+              SoftSurfaceCard(
+                padding: const EdgeInsets.all(20),
+                color: const Color(0xFFFFF6F8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        PersonMonogramAvatar(
+                          name: latestLove.sender,
+                          size: 44,
+                          startColor: const Color(0xFFF43F5E),
+                          endColor: AppTheme.loveRoseDark,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Lời chúc từ ${latestLove.sender}',
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppTheme.loveRoseDark,
+                                ),
+                              ),
+                              Text(
+                                latestLove.timestampLabel,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: AppTheme.inkMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.only(left: 14),
+                      decoration: const BoxDecoration(
+                        border: Border(
+                          left: BorderSide(color: AppTheme.loveRose, width: 3.5),
+                        ),
+                      ),
+                      child: Text(
+                        '"${latestLove.message}"',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontStyle: FontStyle.italic,
+                          color: AppTheme.inkPrimary,
+                          height: 1.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+            const SizedBox(height: 18),
+
+            // 4. BIG TACTILE MEDICINE REMINDER CARDS
+            ...state.medicineDoses.map((dose) => Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: SoftSurfaceCard(
+                    padding: const EdgeInsets.all(20),
+                    color: dose.taken ? const Color(0xFFF0FDF8) : Colors.white,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            SoftIconBadge(
+                              icon: dose.taken
+                                  ? Icons.check_circle_rounded
+                                  : Icons.medication_rounded,
+                              color: dose.taken
+                                  ? AppTheme.primaryEmerald
+                                  : AppTheme.primaryAmber,
+                              size: 50,
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${dose.title} (${dose.timeLabel})',
+                                    style: const TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    dose.taken
+                                        ? 'Đã uống lúc ${dose.takenAtLabel ?? ""}'
+                                        : dose.dosage,
+                                    style: TextStyle(
+                                      fontSize: 16.5,
+                                      color: dose.taken
+                                          ? AppTheme.primaryEmeraldDark
+                                          : AppTheme.inkSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 58,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: dose.taken
+                                  ? AppTheme.primaryEmeraldDark
+                                  : AppTheme.primaryEmerald,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            onPressed: () =>
+                                state.toggleMedicineTaken(dose.alarmId),
+                            child: Text(
+                              dose.taken
+                                  ? '✓ ĐÃ BÁO CHO CON: ĐÃ UỐNG THUỐC'
+                                  : '✓ XÁC NHẬN ĐÃ UỐNG THUỐC',
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 )),
@@ -431,17 +470,20 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
 
             // 5. DÒNG HỌ & GỌI CON CHÁU NHANH 1-CHẠM
             const Text(
-              'Dòng Họ & Gọi Con Cháu Nhanh:',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+              'Dòng Họ & Gọi Con Cháu Nhanh',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.inkPrimary,
+              ),
             ),
             const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
                   child: _buildActionTile(
-                    icon: Icons.account_tree,
+                    icon: Icons.account_tree_rounded,
                     color: AppTheme.primaryAmber,
-                    bg: const Color(0xFFFFFBEB),
                     title: 'Cây Gia Phả',
                     subtitle: '${state.genealogy.members.length} thành viên',
                     onTap: () => _openLargeGenealogyModal(context, state),
@@ -450,11 +492,10 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _buildActionTile(
-                    icon: Icons.emoji_events,
+                    icon: Icons.emoji_events_rounded,
                     color: AppTheme.primaryEmerald,
-                    bg: const Color(0xFFECFDF5),
                     title: 'Quỹ Khuyến Học',
-                    subtitle: 'Sổ vàng dòng họ',
+                    subtitle: 'Sổ vàng con cháu',
                     onTap: () => _openScholarshipDialog(context, state),
                   ),
                 ),
@@ -464,11 +505,21 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             Row(
               children: [
                 Expanded(
-                  child: _buildContactCard('Hùng (Con Trai)', '0987654321', Icons.man),
+                  child: _buildContactCard(
+                    'Hùng (Con Trai)',
+                    '0987654321',
+                    AppTheme.primaryEmerald,
+                    AppTheme.primaryEmeraldDark,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: _buildContactCard('Mai (Con Dâu)', '0909112233', Icons.woman),
+                  child: _buildContactCard(
+                    'Mai (Con Dâu)',
+                    '0909112233',
+                    const Color(0xFFF43F5E),
+                    AppTheme.loveRoseDark,
+                  ),
                 ),
               ],
             ),
@@ -481,80 +532,74 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
   Widget _buildActionTile({
     required IconData icon,
     required Color color,
-    required Color bg,
     required String title,
     required String subtitle,
     required VoidCallback onTap,
   }) {
-    return Card(
-      color: bg,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, color: color, size: 32),
-              const SizedBox(height: 8),
-              Text(
-                title,
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: const TextStyle(fontSize: 14, color: Color(0xFF475569)),
-              ),
-            ],
+    return SoftSurfaceCard(
+      padding: const EdgeInsets.all(18),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SoftIconBadge(icon: icon, color: color, size: 46),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800),
           ),
-        ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            style: const TextStyle(fontSize: 14.5, color: AppTheme.inkMuted),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildContactCard(String name, String phone, IconData icon) {
-    return Card(
-      child: InkWell(
-        onTap: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Đang quay số gọi $name ($phone)...',
-                style: const TextStyle(fontSize: 16),
-              ),
+  Widget _buildContactCard(
+    String name,
+    String phone,
+    Color start,
+    Color end,
+  ) {
+    return SoftSurfaceCard(
+      padding: const EdgeInsets.all(18),
+      onTap: () {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(
+              'Đang quay số gọi $name ($phone)...',
+              style: const TextStyle(fontSize: 16),
             ),
-          );
-        },
-        borderRadius: BorderRadius.circular(18),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: const Color(0xFFD1FAE5),
-                child: Icon(icon, color: AppTheme.primaryEmeraldDark, size: 30),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                name,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16.5),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Bấm để gọi',
-                style: TextStyle(
-                  color: AppTheme.primaryEmeraldDark,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                ),
-              ),
-            ],
           ),
-        ),
+        );
+      },
+      child: Column(
+        children: [
+          PersonMonogramAvatar(
+            name: name,
+            size: 56,
+            startColor: start,
+            endColor: end,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            name,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16.5),
+          ),
+          const SizedBox(height: 8),
+          const StatusPill(
+            label: 'Bấm để gọi',
+            icon: Icons.call_rounded,
+            backgroundColor: Color(0xFFD1FAE5),
+            textColor: AppTheme.primaryEmeraldDark,
+            fontSize: 14,
+          ),
+        ],
       ),
     );
   }

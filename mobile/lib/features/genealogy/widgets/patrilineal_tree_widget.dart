@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/hub_components.dart';
 import '../data/genealogy_state.dart';
 
-/// Dynamic Patrilineal Clan Tree (Cây Phụ Hệ Dòng Họ) rendering all generations recursively.
+/// Dynamic Patrilineal Clan Tree with real CustomPainter curved branch connectors
+/// and heritage portrait medallion cards.
 class PatrilinealTreeWidget extends StatelessWidget {
   final List<ClanMember> members;
   final void Function(ClanMember member)? onSelectMember;
@@ -22,38 +24,39 @@ class PatrilinealTreeWidget extends StatelessWidget {
         .toList();
 
     if (patrilineal.isEmpty) {
-      return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: const [
-              Icon(Icons.account_tree, size: 42, color: AppTheme.primaryEmerald),
-              SizedBox(height: 12),
-              Text(
-                'Chưa có thành viên nào trong Cây Phụ Hệ',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
+      return SoftSurfaceCard(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: const [
+            SoftIconBadge(
+              icon: Icons.account_tree_rounded,
+              color: AppTheme.primaryEmerald,
+              size: 48,
+            ),
+            SizedBox(height: 12),
+            Text(
+              'Chưa có thành viên nào trong Cây Phụ Hệ',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ],
         ),
       );
     }
 
-    // Find roots (no parent in patrilineal list)
     final ids = patrilineal.map((m) => m.id).toSet();
     final roots = patrilineal
         .where((m) => m.parentId == null || !ids.contains(m.parentId))
         .toList();
 
     return Padding(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(28),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (var i = 0; i < roots.length; i++) ...[
-            if (i > 0) const SizedBox(width: 32),
+            if (i > 0) const SizedBox(width: 40),
             _buildSubTree(roots[i], patrilineal, <String>{}),
           ],
         ],
@@ -66,37 +69,34 @@ class PatrilinealTreeWidget extends StatelessWidget {
     List<ClanMember> all,
     Set<String> visited,
   ) {
-    if (!visited.add(node.id)) {
-      return const SizedBox.shrink();
-    }
+    if (!visited.add(node.id)) return const SizedBox.shrink();
     final children = all.where((m) => m.parentId == node.id).toList();
+    final cardWidth = largeText ? 216.0 : 186.0;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _buildNodeCard(node),
+        _buildNodeCard(node, cardWidth),
         if (children.isNotEmpty) ...[
-          Container(width: 2, height: 22, color: const Color(0xFF94A3B8)),
-          if (children.length > 1)
-            Container(
-              height: 2,
-              width: (children.length * 184.0).clamp(160.0, 900.0),
-              color: const Color(0xFFCBD5E1),
+          SizedBox(
+            height: 36,
+            width: children.length == 1
+                ? 40
+                : (children.length * (cardWidth + 20) - 20),
+            child: CustomPaint(
+              painter: _TreeBranchPainter(
+                childCount: children.length,
+                color: const Color(0xFFCBBBA0),
+              ),
             ),
-          const SizedBox(height: 8),
+          ),
           Row(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (var i = 0; i < children.length; i++) ...[
                 if (i > 0) const SizedBox(width: 20),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(width: 2, height: 14, color: const Color(0xFF94A3B8)),
-                    _buildSubTree(children[i], all, Set<String>.from(visited)),
-                  ],
-                ),
+                _buildSubTree(children[i], all, Set<String>.from(visited)),
               ],
             ],
           ),
@@ -105,108 +105,185 @@ class PatrilinealTreeWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildNodeCard(ClanMember member) {
+  Widget _buildNodeCard(ClanMember member, double cardWidth) {
     final isRoot = member.generation == 1;
     final isSelf = member.side == 'SELF';
 
-    Color bgColor = Colors.white;
-    Color borderColor = const Color(0xFFCBD5E1);
+    Color avatarStart;
+    Color avatarEnd;
     if (isRoot) {
-      bgColor = AppTheme.primaryEmeraldDark;
-      borderColor = const Color(0xFF064E3B);
+      avatarStart = const Color(0xFFF59E0B);
+      avatarEnd = AppTheme.primaryAmberDark;
     } else if (isSelf) {
-      bgColor = const Color(0xFFECFDF5);
-      borderColor = AppTheme.primaryEmerald;
+      avatarStart = AppTheme.primaryEmerald;
+      avatarEnd = AppTheme.primaryEmeraldDark;
     } else if (!member.isAlive) {
-      bgColor = const Color(0xFFFFFBEB);
-      borderColor = const Color(0xFFF59E0B);
+      avatarStart = const Color(0xFFD97706);
+      avatarEnd = const Color(0xFF92400E);
+    } else {
+      avatarStart = const Color(0xFF0EA5E9);
+      avatarEnd = const Color(0xFF0369A1);
     }
 
-    return InkWell(
+    return GestureDetector(
       onTap: onSelectMember == null ? null : () => onSelectMember!(member),
-      borderRadius: BorderRadius.circular(14),
       child: Container(
-        width: largeText ? 210 : 176,
-        padding: const EdgeInsets.all(12),
+        width: cardWidth,
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(14),
+          gradient: isRoot
+              ? const LinearGradient(
+                  colors: [AppTheme.primaryDeepPine, AppTheme.primaryEmeraldDark],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                )
+              : null,
+          color: isRoot
+              ? null
+              : (isSelf
+                  ? const Color(0xFFF0FDF8)
+                  : (member.isAlive ? Colors.white : const Color(0xFFFFFCF4))),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: borderColor,
-            width: isRoot || isSelf ? 2 : 1.2,
+            color: isRoot
+                ? const Color(0xFF064E3B)
+                : (isSelf
+                    ? AppTheme.primaryEmerald
+                    : (member.isAlive
+                        ? AppTheme.borderNeutral
+                        : const Color(0xFFFDE68A))),
+            width: isSelf ? 1.8 : 1,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 6,
-              offset: const Offset(0, 3),
-            ),
-          ],
+          boxShadow: isRoot
+              ? AppTheme.coloredShadow(AppTheme.primaryEmeraldDark)
+              : AppTheme.softShadow,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(
-                  member.isAlive ? Icons.person : Icons.local_fire_department,
-                  size: largeText ? 18 : 15,
-                  color: isRoot
-                      ? const Color(0xFFA7F3D0)
-                      : (member.isAlive
-                          ? AppTheme.primaryEmerald
-                          : AppTheme.primaryAmber),
+                PersonMonogramAvatar(
+                  name: member.name,
+                  size: largeText ? 44 : 38,
+                  startColor: avatarStart,
+                  endColor: avatarEnd,
+                  badgeIcon:
+                      member.isAlive ? null : Icons.local_fire_department_rounded,
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    'Đời ${member.generation} • ${member.branch}',
-                    style: TextStyle(
-                      fontSize: largeText ? 12 : 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: isRoot ? const Color(0xFFD1FAE5) : const Color(0xFF64748B),
-                    ),
-                    overflow: TextOverflow.ellipsis,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'ĐỜI ${member.generation} • ${member.branch.toUpperCase()}',
+                        style: TextStyle(
+                          fontSize: largeText ? 10.5 : 9.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.4,
+                          color: isRoot
+                              ? const Color(0xFFA7F3D0)
+                              : AppTheme.inkMuted,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        member.name,
+                        style: TextStyle(
+                          fontSize: largeText ? 15.5 : 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: isRoot ? Colors.white : AppTheme.inkPrimary,
+                          letterSpacing: -0.2,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            Text(
-              member.name,
-              style: TextStyle(
-                fontSize: largeText ? 16 : 14,
-                fontWeight: FontWeight.bold,
-                color: isRoot ? Colors.white : const Color(0xFF0F172A),
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: isRoot
+                    ? Colors.white.withValues(alpha: 0.12)
+                    : (member.isAlive
+                        ? AppTheme.warmIvoryBg
+                        : const Color(0xFFFEF3C7)),
+                borderRadius: BorderRadius.circular(10),
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 3),
-            Text(
-              member.relation,
-              style: TextStyle(
-                fontSize: largeText ? 13.5 : 12,
-                color: isRoot ? const Color(0xFFECFDF5) : const Color(0xFF475569),
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            if (!member.isAlive && member.deathAnniversaryLunar != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                'Giỗ: ${member.deathAnniversaryLunar}',
+              child: Text(
+                !member.isAlive && member.deathAnniversaryLunar != null
+                    ? '${member.relation} • Giỗ ${member.deathAnniversaryLunar}'
+                    : member.relation,
                 style: TextStyle(
-                  fontSize: largeText ? 12 : 10.5,
+                  fontSize: largeText ? 12.5 : 11,
                   fontWeight: FontWeight.w600,
-                  color: isRoot ? const Color(0xFFFDE68A) : AppTheme.primaryAmberDark,
+                  color: isRoot
+                      ? const Color(0xFFFDE68A)
+                      : (member.isAlive
+                          ? AppTheme.inkSecondary
+                          : AppTheme.primaryAmberDark),
                 ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
               ),
-            ],
+            ),
           ],
         ),
       ),
     );
   }
+}
+
+class _TreeBranchPainter extends CustomPainter {
+  final int childCount;
+  final Color color;
+
+  const _TreeBranchPainter({
+    required this.childCount,
+    required this.color,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round;
+
+    final topCenter = Offset(size.width / 2, 0);
+    if (childCount == 1) {
+      canvas.drawLine(topCenter, Offset(size.width / 2, size.height), paint);
+      return;
+    }
+
+    final slotWidth = size.width / childCount;
+    for (var i = 0; i < childCount; i++) {
+      final childX = slotWidth * i + slotWidth / 2;
+      final path = Path()
+        ..moveTo(topCenter.dx, topCenter.dy)
+        ..cubicTo(
+          topCenter.dx,
+          size.height * 0.55,
+          childX,
+          size.height * 0.45,
+          childX,
+          size.height,
+        );
+      canvas.drawPath(path, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TreeBranchPainter oldDelegate) =>
+      oldDelegate.childCount != childCount || oldDelegate.color != color;
 }

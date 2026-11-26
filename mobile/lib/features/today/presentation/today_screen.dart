@@ -2,12 +2,9 @@ import 'package:flutter/material.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/lunar_calendar.dart';
+import '../../../core/widgets/hub_components.dart';
 
-/// Tab 1: Today (Hành Động Hôm Nay) — Spec Section 4.1
-/// - Banner Lịch Âm-Dương chuẩn Hồ Ngọc Đức + Giờ Hoàng đạo
-/// - Thẻ CORE: Nhịp Cầu Yêu Thương (luôn bật ở mọi không gian)
-/// - Nhắc việc gấp: Uống thuốc 1-chạm, Giỗ họ sắp tới, Hạn đăng kiểm xe
-/// - Bữa tối hôm nay & Danh sách đi chợ đồng bộ
+/// Tab 1: Today (Hành Động Hôm Nay) — Editorial Warm Porcelain & Heritage Jade design.
 class TodayScreen extends StatelessWidget {
   const TodayScreen({super.key});
 
@@ -20,12 +17,11 @@ class TodayScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Gửi Lời Yêu Thương tới ${suggestion.personName}'),
+        title: Text('Gửi Lời Yêu Thương\ntới ${suggestion.personName}'),
         content: TextField(
           controller: msgCtrl,
           maxLines: 4,
           decoration: const InputDecoration(
-            border: OutlineInputBorder(),
             hintText: 'Nhập lời hỏi thăm ân cần...',
           ),
         ),
@@ -36,7 +32,7 @@ class TodayScreen extends StatelessWidget {
           ),
           FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: AppTheme.loveRose),
-            icon: const Icon(Icons.send, size: 18),
+            icon: const Icon(Icons.send_rounded, size: 18),
             label: const Text('Gửi Ngay'),
             onPressed: () {
               if (msgCtrl.text.trim().isNotEmpty) {
@@ -49,8 +45,12 @@ class TodayScreen extends StatelessWidget {
                 Navigator.pop(ctx);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
+                    behavior: SnackBarBehavior.floating,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                     content: Text(
-                      'Đã gửi lời yêu thương tới ${suggestion.personName} (đã đồng bộ Hộp thư Người Cao Tuổi)!',
+                      'Đã gửi lời yêu thương tới ${suggestion.personName}!',
                     ),
                   ),
                 );
@@ -72,7 +72,6 @@ class TodayScreen extends StatelessWidget {
           controller: ctrl,
           autofocus: true,
           decoration: const InputDecoration(
-            labelText: 'Tên thực phẩm / đồ dùng',
             hintText: 'Ví dụ: 500g sườn non, 1 bó hành lá',
           ),
         ),
@@ -97,20 +96,18 @@ class TodayScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Cập Nhật Bữa Tối Hôm Nay'),
+        title: const Text('Bữa Tối Hôm Nay'),
         content: TextField(
           controller: ctrl,
           maxLines: 2,
-          decoration: const InputDecoration(
-            labelText: 'Thực đơn bữa tối',
-          ),
+          decoration: const InputDecoration(hintText: 'Nhập thực đơn tối nay...'),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
           FilledButton(
             onPressed: () {
               if (ctrl.text.trim().isNotEmpty) {
-                state.updateTonightDinner(ctrl.text, planner: 'Đã cập nhật vừa xong');
+                state.updateTonightDinner(ctrl.text, planner: 'Vừa cập nhật');
                 Navigator.pop(ctx);
               }
             },
@@ -132,165 +129,202 @@ class TodayScreen extends StatelessWidget {
     final auspicious = VietnameseLunarCalendar.getAuspiciousHours(todaySolar);
 
     final nextAnniversary = state.getNextAnniversary(now);
-    final pendingMeds = state.medicineDoses.where((d) => !d.taken).length;
+    final totalMeds = state.medicineDoses.length;
+    final takenMeds = state.medicineDoses.where((d) => d.taken).length;
     final pendingCare = state.careSuggestions.where((c) => !c.contacted).length;
-    final pendingCount = pendingMeds + pendingCare + (nextAnniversary != null ? 1 : 0);
+    final pendingCount =
+        (totalMeds - takenMeds) + pendingCare + (nextAnniversary != null ? 1 : 0);
 
     final primaryCare = state.careSuggestions.first;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: [
-        // 1. Banner Lịch Âm - Dương chuẩn Hồ Ngọc Đức
+        // 1. HERO HERITAGE BANNER (Deep Jade + Geometric Lunar Watermark)
         Container(
-          padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
             gradient: const LinearGradient(
-              colors: [AppTheme.primaryEmeraldDark, AppTheme.primaryEmerald],
+              colors: [
+                AppTheme.primaryDeepPine,
+                AppTheme.primaryEmeraldDark,
+                Color(0xFF0E7A5D),
+              ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.primaryEmerald.withValues(alpha: 0.22),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            boxShadow: AppTheme.coloredShadow(AppTheme.primaryEmeraldDark),
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: CustomPaint(
+              painter: const HeritagePatternPainter(),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'HÔM NAY • ${state.spaceHubNavLabel.toUpperCase()}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFFA7F3D0),
-                        letterSpacing: 0.8,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(100),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.nights_stay_rounded,
+                                size: 13,
+                                color: Color(0xFFFDE68A),
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                '${todayLunar.day}/${todayLunar.month}${todayLunar.leap ? " nhuận" : ""} ÂL • $canChi',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFBBF24),
+                            borderRadius: BorderRadius.circular(100),
+                          ),
+                          child: Text(
+                            '$pendingCount việc hôm nay',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF451A03),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 16),
                     Text(
                       '$weekday, ${todaySolar.formatted}',
                       style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 23,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
                         color: Colors.white,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        '${todayLunar.day}/${todayLunar.month}${todayLunar.leap ? " nhuận" : ""} Âm lịch (Năm $canChi)',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
                     const SizedBox(height: 6),
-                    Text(
-                      'Giờ Hoàng đạo: $auspicious',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: Color(0xFFD1FAE5),
-                      ),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.auto_awesome_rounded,
+                          size: 14,
+                          color: Colors.white.withValues(alpha: 0.78),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Giờ Hoàng đạo: $auspicious',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: Colors.white.withValues(alpha: 0.85),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFBBF24),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  '$pendingCount việc cần nhớ',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF451A03),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
 
         const SizedBox(height: 16),
 
-        // 2. THẺ CORE: NHỊP CẦU YÊU THƯƠNG (Luôn bật ở mọi không gian)
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFFFF1F2), Color(0xFFFDF2F8)],
-            ),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFFDA4AF), width: 1.5),
+        // 2. CORE MODULE: NHỊP CẦU YÊU THƯƠNG (Warm Silk Blush Editorial Card)
+        SoftSurfaceCard(
+          padding: const EdgeInsets.all(18),
+          gradient: const LinearGradient(
+            colors: [Color(0xFFFFF5F7), Color(0xFFFFFBF7)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          border: Border.all(
+            color: AppTheme.loveRose.withValues(alpha: 0.16),
+            width: 1,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: const [
-                      Icon(Icons.favorite, color: AppTheme.loveRose, size: 22),
-                      SizedBox(width: 8),
-                      Text(
-                        'NHỊP CẦU YÊU THƯƠNG',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 14,
-                          color: Color(0xFF881337),
-                          letterSpacing: 0.4,
-                        ),
-                      ),
-                    ],
+                  PersonMonogramAvatar(
+                    name: primaryCare.personName,
+                    size: 46,
+                    startColor: const Color(0xFFF43F5E),
+                    endColor: AppTheme.loveRoseDark,
+                    badgeIcon: Icons.favorite_rounded,
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: primaryCare.contacted
-                          ? const Color(0xFFD1FAE5)
-                          : const Color(0xFFFECDD3),
-                      borderRadius: BorderRadius.circular(8),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'NHỊP CẦU YÊU THƯƠNG',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.7,
+                            color: AppTheme.loveRoseDark,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          primaryCare.personName,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.inkPrimary,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                      ],
                     ),
-                    child: Text(
-                      primaryCare.contacted ? 'Đã hỏi thăm ✓' : 'CORE • Gợi ý hôm nay',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: primaryCare.contacted
-                            ? const Color(0xFF065F46)
-                            : const Color(0xFF9F1239),
-                      ),
-                    ),
+                  ),
+                  StatusPill(
+                    label: primaryCare.contacted ? 'Đã kết nối ✓' : 'Gợi ý',
+                    backgroundColor: primaryCare.contacted
+                        ? const Color(0xFFD1FAE5)
+                        : const Color(0xFFFFE4E6),
+                    textColor: primaryCare.contacted
+                        ? AppTheme.primaryEmeraldDark
+                        : AppTheme.loveRoseDark,
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Text(
                 primaryCare.reason,
                 style: const TextStyle(
                   fontSize: 14.5,
-                  color: Color(0xFF4C0519),
-                  height: 1.45,
+                  color: Color(0xFF3F1D28),
+                  height: 1.5,
                 ),
               ),
               const SizedBox(height: 14),
@@ -301,15 +335,20 @@ class TodayScreen extends StatelessWidget {
                       style: FilledButton.styleFrom(
                         backgroundColor: AppTheme.loveRose,
                         foregroundColor: Colors.white,
+                        minimumSize: const Size(48, 46),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
-                      icon: const Icon(Icons.call, size: 18),
+                      icon: const Icon(Icons.call_rounded, size: 18),
                       label: const Text('Gọi Ngay'),
                       onPressed: () {
                         state.markCareContacted(primaryCare.id);
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
+                            behavior: SnackBarBehavior.floating,
                             content: Text(
-                              'Đang kết nối cuộc gọi cho ${primaryCare.personName} (${primaryCare.phone})...',
+                              'Đang gọi ${primaryCare.personName} (${primaryCare.phone})...',
                             ),
                           ),
                         );
@@ -318,13 +357,19 @@ class TodayScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF9F1239),
-                        side: const BorderSide(color: Color(0xFFFDA4AF)),
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
                         backgroundColor: Colors.white,
+                        foregroundColor: AppTheme.loveRoseDark,
+                        minimumSize: const Size(48, 46),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(
+                            color: AppTheme.loveRose.withValues(alpha: 0.25),
+                          ),
+                        ),
                       ),
-                      icon: const Icon(Icons.mail_outline, size: 18),
+                      icon: const Icon(Icons.mail_outline_rounded, size: 18),
                       label: const Text('Gửi Lời Chúc'),
                       onPressed: () =>
                           _showSendLoveMessageDialog(context, state, primaryCare),
@@ -336,38 +381,228 @@ class TodayScreen extends StatelessWidget {
           ),
         ),
 
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
 
-        // 3. VIỆC CẦN XỬ LÝ NGAY
-        const Text(
-          'Việc Cần Xử Lý Ngay',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        // 3. QUICK GLANCE 2-UP TILES (Medicine Progress + Next Clan Anniversary)
+        Row(
+          children: [
+            Expanded(
+              child: SoftSurfaceCard(
+                padding: const EdgeInsets.all(15),
+                onTap: () => state.setTabIndex(2),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const SoftIconBadge(
+                          icon: Icons.medication_rounded,
+                          color: AppTheme.primaryEmerald,
+                          size: 36,
+                        ),
+                        Text(
+                          '$takenMeds/$totalMeds',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.primaryEmeraldDark,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Uống thuốc hôm nay',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.inkPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(100),
+                      child: LinearProgressIndicator(
+                        value: totalMeds == 0 ? 0 : takenMeds / totalMeds,
+                        minHeight: 6,
+                        backgroundColor: AppTheme.surfaceSubtle,
+                        valueColor: const AlwaysStoppedAnimation(
+                          AppTheme.primaryEmerald,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: SoftSurfaceCard(
+                padding: const EdgeInsets.all(15),
+                color: const Color(0xFFFFFCF5),
+                onTap: () => state.setTabIndex(1),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const SoftIconBadge(
+                          icon: Icons.local_fire_department_rounded,
+                          color: AppTheme.primaryAmber,
+                          size: 36,
+                        ),
+                        if (nextAnniversary != null)
+                          StatusPill(
+                            label: nextAnniversary.daysUntil == 0
+                                ? 'Hôm nay'
+                                : 'Còn ${nextAnniversary.daysUntil} ngày',
+                            backgroundColor: const Color(0xFFFEF3C7),
+                            textColor: AppTheme.primaryAmberDark,
+                            fontSize: 11,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      nextAnniversary != null
+                          ? 'Giỗ ${nextAnniversary.member.relation}'
+                          : 'Lịch giỗ họ',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.inkPrimary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      nextAnniversary != null
+                          ? '${nextAnniversary.member.deathAnniversaryLunar} • ${nextAnniversary.solarDate.formatted}'
+                          : 'Chưa có lịch giỗ sắp tới',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppTheme.inkMuted,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 10),
 
-        // Uống thuốc 1-chạm (đồng bộ LocalAlarmService & Senior Mode)
-        ...state.medicineDoses.map((dose) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Card(
-                child: Padding(
+        const SizedBox(height: 22),
+
+        // 4. GROUPED INSET ACTION LIST (Medicines & Vehicle Reminder)
+        const SectionHeader(title: 'Việc Cần Xử Lý Ngay'),
+        const SizedBox(height: 10),
+        SoftSurfaceCard(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            children: [
+              for (var i = 0; i < state.medicineDoses.length; i++) ...[
+                if (i > 0)
+                  const Divider(
+                    height: 1,
+                    indent: 68,
+                    endIndent: 16,
+                    color: AppTheme.borderNeutral,
+                  ),
+                _MedicineRow(
+                  dose: state.medicineDoses[i],
+                  onToggle: () =>
+                      state.toggleMedicineTaken(state.medicineDoses[i].alarmId),
+                ),
+              ],
+              if (state.isModuleEnabled(OptionalModule.vehicles) &&
+                  state.vehicles.isNotEmpty) ...[
+                const Divider(
+                  height: 1,
+                  indent: 68,
+                  endIndent: 16,
+                  color: AppTheme.borderNeutral,
+                ),
+                InkWell(
+                  onTap: () => state.setTabIndex(2),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        const SoftIconBadge(
+                          icon: Icons.directions_car_rounded,
+                          color: Color(0xFF0284C7),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Đăng kiểm ${state.vehicles.first.name}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14.5,
+                                  color: AppTheme.inkPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Biển ${state.vehicles.first.plate} • Hạn ${state.vehicles.first.inspectionDue}',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: AppTheme.inkMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppTheme.inkMuted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+
+        // 5. TONIGHT'S DINNER & SHARED SHOPPING LIST
+        if (state.isModuleEnabled(OptionalModule.mealPlan)) ...[
+          const SizedBox(height: 22),
+          SectionHeader(
+            title: 'Bếp Nhà & Đi Chợ',
+            actionLabel: 'Đổi thực đơn',
+            onAction: () => _showEditDinnerDialog(context, state),
+          ),
+          const SizedBox(height: 10),
+          SoftSurfaceCard(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: double.infinity,
                   padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0FDF8),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                   child: Row(
                     children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: dose.taken
-                              ? const Color(0xFFD1FAE5)
-                              : const Color(0xFFFFF1F2),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          dose.taken ? Icons.check_circle : Icons.medication,
-                          color: dose.taken
-                              ? AppTheme.primaryEmerald
-                              : AppTheme.loveRose,
-                        ),
+                      const SoftIconBadge(
+                        icon: Icons.restaurant_menu_rounded,
+                        color: AppTheme.primaryEmerald,
+                        backgroundColor: Colors.white,
+                        size: 40,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -375,229 +610,189 @@ class TodayScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${dose.title} (${dose.timeLabel}) • ${dose.memberName}',
+                              state.dinnerPlanner.toUpperCase(),
                               style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.6,
+                                color: AppTheme.primaryEmeraldDark,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              dose.taken
-                                  ? 'Đã uống lúc ${dose.takenAtLabel ?? ""} (Đã tắt chuông báo)'
-                                  : dose.dosage,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: dose.taken
-                                    ? AppTheme.primaryEmeraldDark
-                                    : const Color(0xFF64748B),
+                              state.tonightDinner,
+                              style: const TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.inkPrimary,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: dose.taken
-                              ? AppTheme.primaryEmerald
-                              : AppTheme.loveRose,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          minimumSize: const Size(48, 42),
-                        ),
-                        onPressed: () => state.toggleMedicineTaken(dose.alarmId),
-                        child: Text(
-                          dose.taken ? '✓ Xong' : 'Đã uống',
-                          style: const TextStyle(fontSize: 12.5),
-                        ),
-                      ),
                     ],
                   ),
                 ),
-              ),
-            )),
-
-        // Giỗ họ sắp tới (tính động bằng thuật toán Hồ Ngọc Đức)
-        if (nextAnniversary != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: const BorderSide(color: Color(0xFFFCD34D)),
-              ),
-              child: ListTile(
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                leading: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Icons.local_fire_department,
-                    color: AppTheme.primaryAmber,
-                  ),
-                ),
-                title: Text(
-                  'Giỗ ${nextAnniversary.member.relation} (${nextAnniversary.member.name})',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                ),
-                subtitle: Text(
-                  '${nextAnniversary.member.deathAnniversaryLunar} • Dương lịch: ${nextAnniversary.solarDate.formatted}',
-                  style: const TextStyle(fontSize: 12.5),
-                ),
-                trailing: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFEF3C7),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    nextAnniversary.daysUntil == 0
-                        ? 'Hôm nay'
-                        : 'Còn ${nextAnniversary.daysUntil} ngày',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.primaryAmberDark,
-                    ),
-                  ),
-                ),
-                onTap: () => state.setTabIndex(1),
-              ),
-            ),
-          ),
-
-        // Hạn đăng kiểm xe (hiển thị khi mô-đun Xe Cộ bật)
-        if (state.isModuleEnabled(OptionalModule.vehicles) &&
-            state.vehicles.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Card(
-              child: ListTile(
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                leading: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE0F2FE),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(Icons.directions_car, color: Color(0xFF0284C7)),
-                ),
-                title: Text(
-                  'Hạn đăng kiểm ${state.vehicles.first.name} (${state.vehicles.first.plate})',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                ),
-                subtitle: Text(
-                  'Hạn: ${state.vehicles.first.inspectionDue} • ${state.vehicles.first.inspectionBooked ? "Đã đặt lịch ✓" : "Chưa đặt lịch"}',
-                  style: const TextStyle(fontSize: 12.5),
-                ),
-                trailing: TextButton(
-                  onPressed: () => state.setTabIndex(2),
-                  child: const Text('Chi tiết'),
-                ),
-              ),
-            ),
-          ),
-
-        // 4. BỮA TỐI HÔM NAY & DANH SÁCH ĐI CHỢ ĐỒNG BỘ
-        if (state.isModuleEnabled(OptionalModule.mealPlan)) ...[
-          const SizedBox(height: 8),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: const [
-                          Icon(Icons.restaurant_menu,
-                              color: AppTheme.primaryEmerald, size: 22),
-                          SizedBox(width: 8),
-                          Text(
-                            'Bữa Tối Hôm Nay',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                      TextButton(
-                        onPressed: () => _showEditDinnerDialog(context, state),
-                        child: Text(
-                          state.dinnerPlanner,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFECFDF5),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      state.tonightDinner,
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Đi chợ cùng nhau (${state.shoppingList.where((s) => s.bought).length}/${state.shoppingList.length})',
                       style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF064E3B),
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                        color: AppTheme.inkSecondary,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Danh sách đi chợ đồng bộ:',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    GestureDetector(
+                      onTap: () => _showAddShoppingDialog(context, state),
+                      child: const StatusPill(
+                        label: 'Thêm món',
+                        icon: Icons.add_rounded,
+                        backgroundColor: AppTheme.surfaceSubtle,
+                        textColor: AppTheme.inkPrimary,
                       ),
-                      TextButton.icon(
-                        icon: const Icon(Icons.add, size: 18),
-                        label: const Text('Thêm món'),
-                        onPressed: () => _showAddShoppingDialog(context, state),
-                      ),
-                    ],
-                  ),
-                  ...state.shoppingList.map((item) => CheckboxListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        activeColor: AppTheme.primaryEmerald,
-                        value: item.bought,
-                        onChanged: (_) => state.toggleShoppingItem(item.id),
-                        title: Text(
-                          item.bought && item.boughtBy != null
-                              ? '${item.name} (${item.boughtBy})'
-                              : item.name,
-                          style: TextStyle(
-                            fontSize: 14,
-                            decoration:
-                                item.bought ? TextDecoration.lineThrough : null,
-                            color: item.bought
-                                ? const Color(0xFF94A3B8)
-                                : const Color(0xFF1F2937),
-                          ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ...state.shoppingList.map((item) => InkWell(
+                      onTap: () => state.toggleShoppingItem(item.id),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Row(
+                          children: [
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              width: 22,
+                              height: 22,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: item.bought
+                                    ? AppTheme.primaryEmerald
+                                    : Colors.transparent,
+                                border: Border.all(
+                                  color: item.bought
+                                      ? AppTheme.primaryEmerald
+                                      : const Color(0xFFCBD5E1),
+                                  width: 1.8,
+                                ),
+                              ),
+                              child: item.bought
+                                  ? const Icon(
+                                      Icons.check_rounded,
+                                      size: 14,
+                                      color: Colors.white,
+                                    )
+                                  : null,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                item.bought && item.boughtBy != null
+                                    ? '${item.name} • ${item.boughtBy}'
+                                    : item.name,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: item.bought
+                                      ? FontWeight.w400
+                                      : FontWeight.w600,
+                                  decoration: item.bought
+                                      ? TextDecoration.lineThrough
+                                      : null,
+                                  color: item.bought
+                                      ? AppTheme.inkMuted
+                                      : AppTheme.inkPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      )),
-                ],
-              ),
+                      ),
+                    )),
+              ],
             ),
           ),
         ],
       ],
+    );
+  }
+}
+
+class _MedicineRow extends StatelessWidget {
+  final MedicineDose dose;
+  final VoidCallback onToggle;
+
+  const _MedicineRow({required this.dose, required this.onToggle});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          SoftIconBadge(
+            icon: dose.taken
+                ? Icons.check_circle_rounded
+                : Icons.medication_rounded,
+            color: dose.taken ? AppTheme.primaryEmerald : AppTheme.loveRose,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${dose.title} • ${dose.timeLabel}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
+                    color: AppTheme.inkPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  dose.taken
+                      ? 'Đã uống lúc ${dose.takenAtLabel ?? ""} • Đã tắt chuông'
+                      : '${dose.memberName} • ${dose.dosage}',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: dose.taken
+                        ? AppTheme.primaryEmeraldDark
+                        : AppTheme.inkMuted,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          GestureDetector(
+            onTap: onToggle,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: dose.taken
+                    ? const Color(0xFFD1FAE5)
+                    : AppTheme.loveRose,
+                borderRadius: BorderRadius.circular(100),
+              ),
+              child: Text(
+                dose.taken ? '✓ Xong' : 'Đã uống',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: dose.taken ? AppTheme.primaryEmeraldDark : Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
