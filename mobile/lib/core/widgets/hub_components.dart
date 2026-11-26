@@ -36,7 +36,7 @@ class SoftSurfaceCard extends StatelessWidget {
         borderRadius: radius,
         border: border ??
             Border.all(
-              color: const Color(0xFF0F172A).withValues(alpha: 0.045),
+              color: const Color(0xFF0F172A).withValues(alpha: 0.06),
               width: 1,
             ),
         boxShadow: boxShadow ?? AppTheme.softShadow,

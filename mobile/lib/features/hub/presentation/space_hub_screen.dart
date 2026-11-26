@@ -413,15 +413,12 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
           child: SoftSurfaceCard(
             padding: const EdgeInsets.all(14),
-            gradient: const LinearGradient(
-              colors: [Color(0xFFFFFCF5), Color(0xFFFEF6E4)],
-            ),
+            color: Colors.white,
             child: Row(
               children: [
                 const SoftIconBadge(
                   icon: Icons.account_balance_rounded,
                   color: AppTheme.primaryAmberDark,
-                  backgroundColor: Colors.white,
                   size: 44,
                 ),
                 const SizedBox(width: 12),

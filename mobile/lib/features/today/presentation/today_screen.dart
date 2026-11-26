@@ -140,20 +140,20 @@ class TodayScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: [
-        // 1. HERO HERITAGE BANNER (Deep Jade + Geometric Lunar Watermark)
+        // 1. HERO BANNER (Deep Midnight Slate -> Royal Indigo for crisp contrast)
         Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
             gradient: const LinearGradient(
               colors: [
-                AppTheme.primaryDeepPine,
-                AppTheme.primaryEmeraldDark,
-                Color(0xFF0E7A5D),
+                Color(0xFF0F172A),
+                Color(0xFF1E3A5F),
+                Color(0xFF0F5E59),
               ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
-            boxShadow: AppTheme.coloredShadow(AppTheme.primaryEmeraldDark),
+            boxShadow: AppTheme.coloredShadow(const Color(0xFF0F172A)),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(24),
@@ -256,18 +256,10 @@ class TodayScreen extends StatelessWidget {
 
         const SizedBox(height: 16),
 
-        // 2. CORE MODULE: NHỊP CẦU YÊU THƯƠNG (Warm Silk Blush Editorial Card)
+        // 2. CORE MODULE: NHỊP CẦU YÊU THƯƠNG (Pure White Card + Vivid Rose Accent)
         SoftSurfaceCard(
           padding: const EdgeInsets.all(18),
-          gradient: const LinearGradient(
-            colors: [Color(0xFFFFF5F7), Color(0xFFFFFBF7)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          border: Border.all(
-            color: AppTheme.loveRose.withValues(alpha: 0.16),
-            width: 1,
-          ),
+          color: Colors.white,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -291,7 +283,7 @@ class TodayScreen extends StatelessWidget {
                             fontSize: 11,
                             fontWeight: FontWeight.w900,
                             letterSpacing: 0.7,
-                            color: AppTheme.loveRoseDark,
+                            color: AppTheme.loveRose,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -323,7 +315,7 @@ class TodayScreen extends StatelessWidget {
                 primaryCare.reason,
                 style: const TextStyle(
                   fontSize: 14.5,
-                  color: Color(0xFF3F1D28),
+                  color: AppTheme.inkSecondary,
                   height: 1.5,
                 ),
               ),
@@ -359,14 +351,11 @@ class TodayScreen extends StatelessWidget {
                   Expanded(
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: AppTheme.loveRoseDark,
+                        backgroundColor: const Color(0xFFF1F5F9),
+                        foregroundColor: AppTheme.inkPrimary,
                         minimumSize: const Size(48, 46),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
-                          side: BorderSide(
-                            color: AppTheme.loveRose.withValues(alpha: 0.25),
-                          ),
                         ),
                       ),
                       icon: const Icon(Icons.mail_outline_rounded, size: 18),
@@ -383,7 +372,7 @@ class TodayScreen extends StatelessWidget {
 
         const SizedBox(height: 16),
 
-        // 3. QUICK GLANCE 2-UP TILES (Medicine Progress + Next Clan Anniversary)
+        // 3. QUICK GLANCE 2-UP TILES (Pure Crisp White Cards with Distinct Accents)
         Row(
           children: [
             Expanded(
@@ -441,7 +430,7 @@ class TodayScreen extends StatelessWidget {
             Expanded(
               child: SoftSurfaceCard(
                 padding: const EdgeInsets.all(15),
-                color: const Color(0xFFFFFCF5),
+                color: Colors.white,
                 onTap: () => state.setTabIndex(1),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

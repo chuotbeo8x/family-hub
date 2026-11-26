@@ -1,49 +1,51 @@
 import 'package:flutter/material.dart';
 
-/// Refined Material Design 3 ("Warm Porcelain & Emerald Heritage") Design System.
-/// Preserves Spec Section 2 tokens:
-/// - Primary: Emerald Green (#059669 / Deep Jade #0B5D47)
-/// - Secondary: Warm Heritage Amber (#D97706 / Bronze #9A4A06)
-/// - Tertiary: Warm Rose (#E11D48) for Nhịp Cầu Yêu Thương
-/// - Canvas: Warm Silk Ivory (#F6F4EF)
-/// - Touch Targets >= 48x48dp, refined radii & soft ambient elevation.
+/// High-Contrast Modern Material Design 3 Design System for Family Hub & Clan OS.
+/// Cool crisp canvas (#F1F5F9) + Pure white elevated surfaces (#FFFFFF) + rich
+/// multi-accent semantic palette (Emerald, Royal Indigo, Sky Blue, Rose, Heritage Gold).
 class AppTheme {
   static const Color primaryEmerald = Color(0xFF059669);
-  static const Color primaryEmeraldDark = Color(0xFF0B5D47);
-  static const Color primaryDeepPine = Color(0xFF073B2E);
+  static const Color primaryEmeraldDark = Color(0xFF047857);
+  static const Color primaryDeepPine = Color(0xFF0F172A); // Deep Midnight Slate
+  static const Color royalIndigo = Color(0xFF1E3A8A);
+  static const Color accentIndigo = Color(0xFF4F46E5);
+  static const Color accentSky = Color(0xFF0284C7);
+  static const Color accentViolet = Color(0xFF7C3AED);
+  static const Color accentTeal = Color(0xFF0D9488);
   static const Color primaryAmber = Color(0xFFD97706);
-  static const Color primaryAmberDark = Color(0xFF9A4A06);
+  static const Color primaryAmberDark = Color(0xFFB45309);
   static const Color loveRose = Color(0xFFE11D48);
-  static const Color loveRoseDark = Color(0xFF9F1239);
+  static const Color loveRoseDark = Color(0xFFBE123C);
 
-  static const Color warmIvoryBg = Color(0xFFF6F4EF);
+  // Cool, crisp high-contrast neutral canvas (replaces warm beige)
+  static const Color warmIvoryBg = Color(0xFFF1F5F9);
   static const Color surfaceCard = Color(0xFFFFFFFF);
-  static const Color surfaceSubtle = Color(0xFFF3F0EA);
-  static const Color borderNeutral = Color(0xFFEAE6DF);
+  static const Color surfaceSubtle = Color(0xFFE2E8F0);
+  static const Color borderNeutral = Color(0xFFCBD5E1);
 
-  static const Color inkPrimary = Color(0xFF111827);
-  static const Color inkSecondary = Color(0xFF4B5563);
-  static const Color inkMuted = Color(0xFF8A94A6);
+  static const Color inkPrimary = Color(0xFF0F172A);
+  static const Color inkSecondary = Color(0xFF334155);
+  static const Color inkMuted = Color(0xFF64748B);
 
   // Backwards-compatible alias
   static const Color primaryGreen = primaryEmerald;
 
   static List<BoxShadow> get softShadow => [
         BoxShadow(
-          color: const Color(0xFF0F172A).withValues(alpha: 0.05),
-          blurRadius: 18,
-          offset: const Offset(0, 6),
+          color: const Color(0xFF0F172A).withValues(alpha: 0.07),
+          blurRadius: 16,
+          offset: const Offset(0, 5),
         ),
         BoxShadow(
-          color: const Color(0xFF0F172A).withValues(alpha: 0.025),
-          blurRadius: 4,
+          color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+          blurRadius: 3,
           offset: const Offset(0, 1),
         ),
       ];
 
   static List<BoxShadow> coloredShadow(Color color) => [
         BoxShadow(
-          color: color.withValues(alpha: 0.24),
+          color: color.withValues(alpha: 0.28),
           blurRadius: 20,
           offset: const Offset(0, 8),
         ),
@@ -53,7 +55,7 @@ class AppTheme {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: primaryEmerald,
       primary: primaryEmerald,
-      secondary: primaryAmber,
+      secondary: accentIndigo,
       tertiary: loveRose,
       surface: surfaceCard,
       brightness: Brightness.light,
@@ -64,7 +66,7 @@ class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: warmIvoryBg,
       materialTapTargetSize: MaterialTapTargetSize.padded,
-      dividerColor: borderNeutral,
+      dividerColor: const Color(0xFFE2E8F0),
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
           fontSize: 24,
@@ -149,7 +151,7 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: surfaceSubtle,
+        fillColor: const Color(0xFFF1F5F9),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide.none,
@@ -176,18 +178,18 @@ class AppTheme {
     );
   }
 
-  /// Dignified, serene Senior Mode Theme: warm paper ivory, crisp high-contrast ink, >= 54dp targets.
+  /// Crisp high-contrast Senior Mode Theme: clean pearl-slate canvas + stark white cards + deep ink.
   static ThemeData get seniorTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: const ColorScheme.light(
         primary: primaryEmeraldDark,
-        secondary: primaryAmberDark,
+        secondary: royalIndigo,
         tertiary: Color(0xFFDC2626),
         surface: Colors.white,
         onSurface: inkPrimary,
       ),
-      scaffoldBackgroundColor: const Color(0xFFFBF8F1),
+      scaffoldBackgroundColor: const Color(0xFFEEF2F6),
       materialTapTargetSize: MaterialTapTargetSize.padded,
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
@@ -215,7 +217,7 @@ class AppTheme {
         bodyMedium: TextStyle(
           fontSize: 16.5,
           fontWeight: FontWeight.w500,
-          color: Color(0xFF1F2937),
+          color: inkSecondary,
           height: 1.5,
         ),
         labelLarge: TextStyle(
@@ -224,7 +226,7 @@ class AppTheme {
         ),
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFFFBF8F1),
+        backgroundColor: Color(0xFFEEF2F6),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,

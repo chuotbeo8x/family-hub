@@ -321,11 +321,11 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
 
             const SizedBox(height: 18),
 
-            // 3. WARM LOVE LETTER INBOX
+            // 3. CRISP LOVE LETTER INBOX
             if (latestLove != null)
               SoftSurfaceCard(
                 padding: const EdgeInsets.all(20),
-                color: const Color(0xFFFFF6F8),
+                color: Colors.white,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

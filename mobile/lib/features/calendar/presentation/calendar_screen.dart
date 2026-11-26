@@ -313,7 +313,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           duration: const Duration(milliseconds: 180),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? AppTheme.primaryEmeraldDark
+                                ? AppTheme.inkPrimary
                                 : (isAnniversary
                                     ? const Color(0xFFFEF3C7)
                                     : Colors.transparent),
@@ -350,7 +350,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                       ? FontWeight.w800
                                       : FontWeight.w500,
                                   color: isSelected
-                                      ? const Color(0xFFA7F3D0)
+                                      ? const Color(0xFFFDE68A)
                                       : (isMoonDay
                                           ? AppTheme.loveRose
                                           : AppTheme.inkMuted),
@@ -365,10 +365,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                   color: !hasEvent
                                       ? Colors.transparent
                                       : (isSelected
-                                          ? const Color(0xFFFBBF24)
+                                          ? const Color(0xFF34D399)
                                           : (isAnniversary
                                               ? AppTheme.loveRose
-                                              : AppTheme.primaryEmerald)),
+                                              : AppTheme.accentIndigo)),
                                 ),
                               ),
                             ],
@@ -383,22 +383,26 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
             const SizedBox(height: 14),
 
-            // 2. SELECTED LUNAR DAY HERO STRIP
+            // 2. SELECTED LUNAR DAY HERO STRIP (High-Contrast Dark Slate-Indigo)
             SoftSurfaceCard(
               padding: const EdgeInsets.all(16),
               gradient: const LinearGradient(
-                colors: [Color(0xFFFFFCF5), Color(0xFFFEF6E4)],
+                colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
+              boxShadow: AppTheme.coloredShadow(const Color(0xFF0F172A)),
               child: Row(
                 children: [
                   Container(
                     width: 64,
                     height: 64,
                     decoration: BoxDecoration(
-                      color: AppTheme.primaryAmber.withValues(alpha: 0.14),
+                      color: const Color(0xFFFBBF24).withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: const Color(0xFFFBBF24).withValues(alpha: 0.35),
+                      ),
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -408,7 +412,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           style: const TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.w900,
-                            color: AppTheme.primaryAmberDark,
+                            color: Color(0xFFFBBF24),
                             height: 1.0,
                           ),
                         ),
@@ -417,7 +421,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: AppTheme.primaryAmberDark,
+                            color: Color(0xFFFDE68A),
                           ),
                         ),
                       ],
@@ -433,16 +437,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           style: const TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 14.5,
-                            color: AppTheme.inkPrimary,
+                            color: Colors.white,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           'Giờ Hoàng đạo: $auspiciousHours',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
-                            color: AppTheme.primaryAmberDark,
-                            fontWeight: FontWeight.w600,
+                            color: Colors.white.withValues(alpha: 0.78),
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ],
@@ -475,7 +479,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             decoration: BoxDecoration(
                               color: ev.isClanAnniversary
                                   ? AppTheme.primaryAmber
-                                  : AppTheme.primaryEmerald,
+                                  : AppTheme.accentIndigo,
                               borderRadius: BorderRadius.circular(100),
                             ),
                           ),
@@ -507,10 +511,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             label: ev.branch,
                             backgroundColor: ev.isClanAnniversary
                                 ? const Color(0xFFFEF3C7)
-                                : const Color(0xFFECFDF5),
+                                : const Color(0xFFEEF2FF),
                             textColor: ev.isClanAnniversary
                                 ? AppTheme.primaryAmberDark
-                                : AppTheme.primaryEmeraldDark,
+                                : AppTheme.accentIndigo,
                             fontSize: 11,
                           ),
                         ],
@@ -536,17 +540,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
             const SizedBox(height: 20),
 
-            // 4. VÒNG QUAY QUAN TÂM TUẦN NÀY
+            // 4. VÒNG QUAY QUAN TÂM TUẦN NÀY (Crisp Pure White Card)
             const SectionHeader(title: 'Vòng Quay Quan Tâm Tuần Này'),
             const SizedBox(height: 10),
             SoftSurfaceCard(
               padding: const EdgeInsets.all(16),
-              color: const Color(0xFFFFF7F8),
+              color: Colors.white,
               child: Column(
                 children: [
                   for (var i = 0; i < state.careSuggestions.length; i++) ...[
                     if (i > 0)
-                      const Divider(height: 20, color: Color(0xFFFCE7EB)),
+                      const Divider(height: 20, color: Color(0xFFE2E8F0)),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

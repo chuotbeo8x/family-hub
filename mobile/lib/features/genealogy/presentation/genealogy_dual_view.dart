@@ -504,13 +504,13 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
               ),
             ),
 
-            // Interactive Zoomable / Pannable Heritage Canvas
+            // Interactive Zoomable / Pannable Crisp Canvas
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                 child: SoftSurfaceCard(
                   padding: EdgeInsets.zero,
-                  color: const Color(0xFFFCFBF8),
+                  color: const Color(0xFFF8FAFC),
                   child: Stack(
                     children: [
                       ClipRRect(

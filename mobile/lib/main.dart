@@ -211,9 +211,9 @@ class _FamilyHubShell extends StatelessWidget {
   Color _spaceAccent(AppSpace space) {
     switch (space) {
       case AppSpace.personal:
-        return AppTheme.primaryEmerald;
+        return AppTheme.accentIndigo;
       case AppSpace.family:
-        return AppTheme.primaryEmeraldDark;
+        return AppTheme.accentSky;
       case AppSpace.clan:
         return AppTheme.primaryAmber;
     }
@@ -226,10 +226,10 @@ class _FamilyHubShell extends StatelessWidget {
     // Chế Độ Người Cao Tuổi (Spec Section 6)
     if (state.isSeniorMode) {
       return Scaffold(
-        backgroundColor: const Color(0xFFFBF8F1),
+        backgroundColor: const Color(0xFFEEF2F6),
         appBar: AppBar(
           toolbarHeight: 70,
-          backgroundColor: const Color(0xFFFBF8F1),
+          backgroundColor: const Color(0xFFEEF2F6),
           titleSpacing: 18,
           title: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -238,7 +238,7 @@ class _FamilyHubShell extends StatelessWidget {
                 'CHẾ ĐỘ NGƯỜI CAO TUỔI',
                 style: TextStyle(
                   fontSize: 11.5,
-                  color: AppTheme.primaryAmberDark,
+                  color: AppTheme.royalIndigo,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.8,
                 ),
@@ -299,6 +299,9 @@ class _FamilyHubShell extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(100),
+              border: Border.all(
+                color: const Color(0xFF0F172A).withValues(alpha: 0.06),
+              ),
               boxShadow: AppTheme.softShadow,
             ),
             child: Row(
@@ -308,7 +311,7 @@ class _FamilyHubShell extends StatelessWidget {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.12),
+                    color: accent.withValues(alpha: 0.14),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(_spaceIcon(state.activeSpace), color: accent, size: 18),
@@ -350,8 +353,8 @@ class _FamilyHubShell extends StatelessWidget {
             child: _HeaderIconPill(
               tooltip: 'Chế độ Người Cao Tuổi',
               icon: Icons.visibility_rounded,
-              color: AppTheme.primaryAmberDark,
-              bgColor: const Color(0xFFFEF3C7),
+              color: Colors.white,
+              bgColor: AppTheme.inkPrimary,
               onTap: () => state.toggleSeniorMode(true),
             ),
           ),

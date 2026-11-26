@@ -227,21 +227,61 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
 
-    final tabs = <({String id, String label, IconData icon})>[
-      (id: 'finance', label: 'Thu Chi', icon: Icons.account_balance_wallet_rounded),
-      (id: 'vault', label: 'Két AES-256', icon: Icons.shield_rounded),
+    final tabs = <({String id, String label, IconData icon, Color color})>[
+      (
+        id: 'finance',
+        label: 'Thu Chi',
+        icon: Icons.account_balance_wallet_rounded,
+        color: AppTheme.primaryEmeraldDark,
+      ),
+      (
+        id: 'vault',
+        label: 'Két AES-256',
+        icon: Icons.shield_rounded,
+        color: AppTheme.inkPrimary,
+      ),
       if (state.isModuleEnabled(OptionalModule.loans))
-        (id: 'loans', label: 'Vay & Nợ', icon: Icons.credit_card_rounded),
+        (
+          id: 'loans',
+          label: 'Vay & Nợ',
+          icon: Icons.credit_card_rounded,
+          color: AppTheme.accentIndigo,
+        ),
       if (state.isModuleEnabled(OptionalModule.health))
-        (id: 'health', label: 'Y Tế', icon: Icons.medical_services_rounded),
+        (
+          id: 'health',
+          label: 'Y Tế',
+          icon: Icons.medical_services_rounded,
+          color: AppTheme.loveRose,
+        ),
       if (state.isModuleEnabled(OptionalModule.education))
-        (id: 'education', label: 'Học Tập', icon: Icons.school_rounded),
+        (
+          id: 'education',
+          label: 'Học Tập',
+          icon: Icons.school_rounded,
+          color: AppTheme.primaryAmberDark,
+        ),
       if (state.isModuleEnabled(OptionalModule.vehicles))
-        (id: 'vehicles', label: 'Xe Cộ', icon: Icons.directions_car_rounded),
+        (
+          id: 'vehicles',
+          label: 'Xe Cộ',
+          icon: Icons.directions_car_rounded,
+          color: AppTheme.accentSky,
+        ),
       if (state.isModuleEnabled(OptionalModule.notes))
-        (id: 'notes', label: 'Ghi Chú', icon: Icons.sticky_note_2_rounded),
+        (
+          id: 'notes',
+          label: 'Ghi Chú',
+          icon: Icons.sticky_note_2_rounded,
+          color: AppTheme.accentViolet,
+        ),
       if (state.isModuleEnabled(OptionalModule.mealPlan))
-        (id: 'meals', label: 'Thực Đơn', icon: Icons.restaurant_menu_rounded),
+        (
+          id: 'meals',
+          label: 'Thực Đơn',
+          icon: Icons.restaurant_menu_rounded,
+          color: AppTheme.accentTeal,
+        ),
     ];
 
     if (!tabs.any((t) => t.id == _selectedSubTab)) {
@@ -277,14 +317,14 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.tune_rounded,
-                          size: 15, color: AppTheme.primaryEmeraldDark),
+                          size: 15, color: AppTheme.inkPrimary),
                       SizedBox(width: 6),
                       Text(
                         'Quản lý mô-đun',
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
-                          color: AppTheme.primaryEmeraldDark,
+                          color: AppTheme.inkPrimary,
                         ),
                       ),
                     ],
@@ -295,7 +335,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           ),
         ),
 
-        // Sleek horizontal animated pill switcher
+        // Sleek horizontal animated pill switcher with distinct per-module accent colors
         SizedBox(
           height: 44,
           child: ListView.separated(
@@ -312,10 +352,10 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   duration: const Duration(milliseconds: 200),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
-                    color: selected ? AppTheme.primaryEmeraldDark : Colors.white,
+                    color: selected ? tab.color : Colors.white,
                     borderRadius: BorderRadius.circular(100),
                     boxShadow: selected
-                        ? AppTheme.coloredShadow(AppTheme.primaryEmeraldDark)
+                        ? AppTheme.coloredShadow(tab.color)
                         : AppTheme.softShadow,
                   ),
                   child: Row(
@@ -324,7 +364,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       Icon(
                         tab.icon,
                         size: 16,
-                        color: selected ? Colors.white : AppTheme.inkSecondary,
+                        color: selected ? Colors.white : tab.color,
                       ),
                       const SizedBox(width: 6),
                       Text(
@@ -619,15 +659,12 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               padding: const EdgeInsets.only(bottom: 10),
               child: SoftSurfaceCard(
                 padding: const EdgeInsets.all(16),
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFFFFCF5), Color(0xFFFEF6E4)],
-                ),
+                color: Colors.white,
                 child: Row(
                   children: [
                     const SoftIconBadge(
                       icon: Icons.emoji_events_rounded,
                       color: AppTheme.primaryAmber,
-                      backgroundColor: Colors.white,
                       size: 46,
                     ),
                     const SizedBox(width: 12),

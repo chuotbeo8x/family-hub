@@ -266,7 +266,7 @@ class _ConstellationPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final ringPaint = Paint()
-      ..color = const Color(0xFFE5DFD3)
+      ..color = const Color(0xFFCBD5E1)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
 

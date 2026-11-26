@@ -86,7 +86,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
             child: CustomPaint(
               painter: _TreeBranchPainter(
                 childCount: children.length,
-                color: const Color(0xFFCBBBA0),
+                color: const Color(0xFF94A3B8),
               ),
             ),
           ),
@@ -133,29 +133,27 @@ class PatrilinealTreeWidget extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: isRoot
               ? const LinearGradient(
-                  colors: [AppTheme.primaryDeepPine, AppTheme.primaryEmeraldDark],
+                  colors: [Color(0xFF0F172A), Color(0xFF1E3A5F)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 )
               : null,
           color: isRoot
               ? null
-              : (isSelf
-                  ? const Color(0xFFF0FDF8)
-                  : (member.isAlive ? Colors.white : const Color(0xFFFFFCF4))),
+              : (isSelf ? const Color(0xFFECFDF5) : Colors.white),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isRoot
-                ? const Color(0xFF064E3B)
+                ? const Color(0xFF0F172A)
                 : (isSelf
                     ? AppTheme.primaryEmerald
                     : (member.isAlive
-                        ? AppTheme.borderNeutral
-                        : const Color(0xFFFDE68A))),
-            width: isSelf ? 1.8 : 1,
+                        ? const Color(0xFFE2E8F0)
+                        : const Color(0xFFF59E0B))),
+            width: isSelf ? 1.8 : 1.2,
           ),
           boxShadow: isRoot
-              ? AppTheme.coloredShadow(AppTheme.primaryEmeraldDark)
+              ? AppTheme.coloredShadow(const Color(0xFF0F172A))
               : AppTheme.softShadow,
         ),
         child: Column(
