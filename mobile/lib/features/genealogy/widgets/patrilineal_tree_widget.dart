@@ -3,16 +3,18 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../data/genealogy_state.dart';
 
-/// Dynamic Patrilineal Clan Tree with real CustomPainter curved branch connectors
-/// and heritage portrait medallion cards.
+/// Dynamic Patrilineal Clan Tree with smooth Bezier connectors, spouse pills,
+/// and highlight support for search/branch filtering.
 class PatrilinealTreeWidget extends StatelessWidget {
   final List<ClanMember> members;
+  final Set<String>? highlightedIds;
   final void Function(ClanMember member)? onSelectMember;
   final bool largeText;
 
   const PatrilinealTreeWidget({
     super.key,
     this.members = const [],
+    this.highlightedIds,
     this.onSelectMember,
     this.largeText = false,
   });
@@ -64,6 +66,14 @@ class PatrilinealTreeWidget extends StatelessWidget {
     );
   }
 
+  ClanMember? _findSpouse(ClanMember member) {
+    if (member.spouseId == null) return null;
+    for (final m in members) {
+      if (m.id == member.spouseId) return m;
+    }
+    return null;
+  }
+
   Widget _buildSubTree(
     ClanMember node,
     List<ClanMember> all,
@@ -71,7 +81,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
   ) {
     if (!visited.add(node.id)) return const SizedBox.shrink();
     final children = all.where((m) => m.parentId == node.id).toList();
-    final cardWidth = largeText ? 216.0 : 186.0;
+    final cardWidth = largeText ? 216.0 : 192.0;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -108,6 +118,9 @@ class PatrilinealTreeWidget extends StatelessWidget {
   Widget _buildNodeCard(ClanMember member, double cardWidth) {
     final isRoot = member.generation == 1;
     final isSelf = member.side == 'SELF';
+    final spouse = _findSpouse(member);
+    final isHighlighted =
+        highlightedIds == null || highlightedIds!.contains(member.id);
 
     Color avatarStart;
     Color avatarEnd;
@@ -125,116 +138,157 @@ class PatrilinealTreeWidget extends StatelessWidget {
       avatarEnd = const Color(0xFF0369A1);
     }
 
-    return GestureDetector(
-      onTap: onSelectMember == null ? null : () => onSelectMember!(member),
-      child: Container(
-        width: cardWidth,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          gradient: isRoot
-              ? const LinearGradient(
-                  colors: [Color(0xFF0F172A), Color(0xFF1E3A5F)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                )
-              : null,
-          color: isRoot
-              ? null
-              : (isSelf ? const Color(0xFFECFDF5) : Colors.white),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
+    return Opacity(
+      opacity: isHighlighted ? 1.0 : 0.32,
+      child: GestureDetector(
+        onTap: onSelectMember == null ? null : () => onSelectMember!(member),
+        child: Container(
+          width: cardWidth,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            gradient: isRoot
+                ? const LinearGradient(
+                    colors: [Color(0xFF0F172A), Color(0xFF1E3A5F)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  )
+                : null,
             color: isRoot
-                ? const Color(0xFF0F172A)
-                : (isSelf
-                    ? AppTheme.primaryEmerald
-                    : (member.isAlive
-                        ? const Color(0xFFE2E8F0)
-                        : const Color(0xFFF59E0B))),
-            width: isSelf ? 1.8 : 1.2,
+                ? null
+                : (isSelf ? const Color(0xFFECFDF5) : Colors.white),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isRoot
+                  ? const Color(0xFF0F172A)
+                  : (isSelf
+                      ? AppTheme.primaryEmerald
+                      : (member.isAlive
+                          ? const Color(0xFFE2E8F0)
+                          : const Color(0xFFF59E0B))),
+              width: isSelf ? 1.8 : 1.2,
+            ),
+            boxShadow: isRoot
+                ? AppTheme.coloredShadow(const Color(0xFF0F172A))
+                : AppTheme.softShadow,
           ),
-          boxShadow: isRoot
-              ? AppTheme.coloredShadow(const Color(0xFF0F172A))
-              : AppTheme.softShadow,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                PersonMonogramAvatar(
-                  name: member.name,
-                  size: largeText ? 44 : 38,
-                  startColor: avatarStart,
-                  endColor: avatarEnd,
-                  badgeIcon:
-                      member.isAlive ? null : Icons.local_fire_department_rounded,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  PersonMonogramAvatar(
+                    name: member.name,
+                    size: largeText ? 44 : 38,
+                    startColor: avatarStart,
+                    endColor: avatarEnd,
+                    badgeIcon: member.isAlive
+                        ? null
+                        : Icons.local_fire_department_rounded,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'ĐỜI ${member.generation} • ${member.branch.toUpperCase()}',
+                          style: TextStyle(
+                            fontSize: largeText ? 10.5 : 9.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.4,
+                            color: isRoot
+                                ? const Color(0xFFA7F3D0)
+                                : AppTheme.inkMuted,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          member.name,
+                          style: TextStyle(
+                            fontSize: largeText ? 15.5 : 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: isRoot ? Colors.white : AppTheme.inkPrimary,
+                            letterSpacing: -0.2,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: isRoot
+                      ? Colors.white.withValues(alpha: 0.12)
+                      : (member.isAlive
+                          ? const Color(0xFFF1F5F9)
+                          : const Color(0xFFFEF3C7)),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'ĐỜI ${member.generation} • ${member.branch.toUpperCase()}',
-                        style: TextStyle(
-                          fontSize: largeText ? 10.5 : 9.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.4,
-                          color: isRoot
-                              ? const Color(0xFFA7F3D0)
-                              : AppTheme.inkMuted,
+                child: Text(
+                  !member.isAlive && member.deathAnniversaryLunar != null
+                      ? '${member.relation} • Giỗ ${member.deathAnniversaryLunar}'
+                      : member.relation,
+                  style: TextStyle(
+                    fontSize: largeText ? 12.5 : 11,
+                    fontWeight: FontWeight.w600,
+                    color: isRoot
+                        ? const Color(0xFFFDE68A)
+                        : (member.isAlive
+                            ? AppTheme.inkSecondary
+                            : AppTheme.primaryAmberDark),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              if (spouse != null) ...[
+                const SizedBox(height: 6),
+                GestureDetector(
+                  onTap: onSelectMember == null
+                      ? null
+                      : () => onSelectMember!(spouse),
+                  child: Container(
+                    width: double.infinity,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF1F2),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.favorite_rounded,
+                            size: 12, color: AppTheme.loveRose),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            spouse.name,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.loveRoseDark,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        member.name,
-                        style: TextStyle(
-                          fontSize: largeText ? 15.5 : 13.5,
-                          fontWeight: FontWeight.w800,
-                          color: isRoot ? Colors.white : AppTheme.inkPrimary,
-                          letterSpacing: -0.2,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ],
-            ),
-            const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: isRoot
-                    ? Colors.white.withValues(alpha: 0.12)
-                    : (member.isAlive
-                        ? AppTheme.warmIvoryBg
-                        : const Color(0xFFFEF3C7)),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                !member.isAlive && member.deathAnniversaryLunar != null
-                    ? '${member.relation} • Giỗ ${member.deathAnniversaryLunar}'
-                    : member.relation,
-                style: TextStyle(
-                  fontSize: largeText ? 12.5 : 11,
-                  fontWeight: FontWeight.w600,
-                  color: isRoot
-                      ? const Color(0xFFFDE68A)
-                      : (member.isAlive
-                          ? AppTheme.inkSecondary
-                          : AppTheme.primaryAmberDark),
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -1,6 +1,10 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:family_hub/core/notifications/local_alarm_service.dart';
+import 'package:family_hub/core/security/vault_crypto_service.dart';
 import 'package:family_hub/core/state/app_state.dart';
+import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/utils/lunar_calendar.dart';
 import 'package:family_hub/features/genealogy/data/genealogy_state.dart';
 import 'package:family_hub/main.dart';
@@ -16,22 +20,41 @@ void main() {
     });
 
     test('calculates 2026 Mid-Autumn death anniversary accurately (15/8 -> 25/9/2026)', () {
-      final solar = VietnameseLunarCalendar.getDeathAnniversarySolar(15, 8, false, 2026);
+      final solar =
+          VietnameseLunarCalendar.getDeathAnniversarySolar(15, 8, false, 2026);
       expect(solar, const SolarDate(day: 25, month: 9, year: 2026));
       expect(VietnameseLunarCalendar.getCanChiYear(2026), 'Bính Ngọ');
     });
 
     test('handles leap-month death anniversary safely in non-leap year without crashing', () {
-      final solar = VietnameseLunarCalendar.getDeathAnniversarySolar(15, 4, true, 2026);
+      final solar =
+          VietnameseLunarCalendar.getDeathAnniversarySolar(15, 4, true, 2026);
       expect(solar.year, 2026);
       expect(solar.month, greaterThanOrEqualTo(5));
     });
   });
 
-  group('Genealogy Graph Review Focus (Cycles & Duplicate Detection)', () {
+  group('Real AES-256-CBC Vault Cryptography', () {
+    test('encrypts and decrypts document bytes cleanly without data loss', () {
+      final crypto = VaultCryptoService();
+      final secretText = 'CCCD 030088001234 - Sổ Đỏ Căn hộ A12 (Bảo mật)';
+      final plainBytes = Uint8List.fromList(utf8.encode(secretText));
+
+      final encrypted = crypto.encryptBytes(plainBytes);
+      expect(encrypted.cipherBytes, isNot(equals(plainBytes)));
+      expect(encrypted.ivBase64, isNotEmpty);
+
+      final decrypted = crypto.decryptBytes(
+        encrypted.cipherBytes,
+        encrypted.ivBase64,
+      );
+      expect(utf8.decode(decrypted), secretText);
+    });
+  });
+
+  group('Genealogy Graph Review Focus & Full CRUD', () {
     test('rejects cyclic parent-child relationship with CYCLIC_RELATIONSHIP_ERROR', () {
       final g = GenealogyState();
-      // m1 -> m2 -> m4 already exists; linking m4 -> m1 must be rejected
       final res = g.linkParentChild('m4', 'm1');
       expect(res.valid, isFalse);
       expect(res.error, 'CYCLIC_RELATIONSHIP_ERROR');
@@ -47,9 +70,71 @@ void main() {
       expect(dups.length, 1);
       expect(dups.first.id, 'm3');
     });
+
+    test('updates member details, switches Ego focus, and filters by search/branch', () {
+      final g = GenealogyState();
+      final m8 = g.findMember('m8')!;
+      final res = g.updateMember(m8.copyWith(biography: 'Giải Nhất Toán cấp Quận'));
+      expect(res.valid, isTrue);
+      expect(g.findMember('m8')?.biography, 'Giải Nhất Toán cấp Quận');
+
+      g.setEgoMember('m4');
+      expect(g.egoMember?.id, 'm4');
+
+      final found = g.searchMembers(query: 'Cường', branch: 'Chi 1 (Trưởng)');
+      expect(found.length, 1);
+      expect(found.first.id, 'm4');
+    });
   });
 
-  group('FamilyHubState Business Rules & Sync', () {
+  group('Phase 1 Persistence, Space Isolation & Full CRUD', () {
+    test('persists and restores all modules across app restarts via LocalKeyValueStore', () async {
+      final store = MemoryKeyValueStore();
+      final s1 = FamilyHubState(storage: store);
+
+      s1.addExpense(const ExpenseRecord(
+        id: 'persisted_exp',
+        title: 'Mua sách giáo khoa',
+        amount: 320000,
+        category: 'Học tập',
+        isShared: true,
+        date: 'Hôm nay',
+      ));
+      s1.addLoan(const LoanRecord(
+        id: 'persisted_loan',
+        title: 'Vay sửa nhà',
+        lender: 'BIDV',
+        originalAmount: 100000000,
+        remainingAmount: 80000000,
+        monthlyPayment: 5000000,
+        dueDate: '10/12/2026',
+      ));
+      s1.addSharedNote('Ghi chú cá nhân bí mật', 'Nội dung riêng', spaceOwner: 'PERSONAL');
+      await s1.addMedicineDose(
+        title: 'Thuốc trưa',
+        timeLabel: '12:30',
+        dosage: '1 viên Vitamin C',
+        memberName: 'Mẹ Hoa',
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      // Simulate fresh app restart
+      final s2 = FamilyHubState(storage: store);
+      await s2.loadFromStorage();
+
+      expect(s2.expenses.any((e) => e.id == 'persisted_exp'), isTrue);
+      expect(s2.loans.any((l) => l.id == 'persisted_loan'), isTrue);
+      expect(s2.medicineDoses.any((m) => m.title == 'Thuốc trưa'), isTrue);
+
+      // Verify space isolation on notes
+      s2.setSpace(AppSpace.personal);
+      expect(s2.visibleNotes.any((n) => n.title == 'Ghi chú cá nhân bí mật'), isTrue);
+      expect(s2.visibleNotes.every((n) => n.spaceOwner == 'PERSONAL'), isTrue);
+
+      s2.setSpace(AppSpace.family);
+      expect(s2.visibleNotes.any((n) => n.title == 'Ghi chú cá nhân bí mật'), isFalse);
+    });
+
     test('promotes only selected personal expense to family without leaking others', () {
       final state = FamilyHubState();
       state.addExpense(const ExpenseRecord(
@@ -69,7 +154,8 @@ void main() {
         date: 'Hôm nay',
       ));
 
-      final promoted = state.promoteExpenseToFamily('priv_a', targetFamilyId: 'fam-100');
+      final promoted =
+          state.promoteExpenseToFamily('priv_a', targetFamilyId: 'fam-100');
       expect(promoted, isTrue);
 
       final expA = state.expenses.firstWhere((e) => e.id == 'priv_a');
@@ -81,14 +167,15 @@ void main() {
     });
 
     test('parses Vietnamese quick-log expense accurately', () {
-      final parsed = FamilyHubState.parseQuickExpense('mua sua cho con 250k quy chung');
+      final parsed =
+          FamilyHubState.parseQuickExpense('mua sua cho con 250k quy chung');
       expect(parsed, isNotNull);
       expect(parsed!.amount, 250000);
       expect(parsed.isFamily, isTrue);
       expect(parsed.description, 'mua sua cho con');
     });
 
-    test('cancels local alarm immediately when medicine is marked taken', () async {
+    test('cancels local alarm immediately when medicine is marked taken or deleted', () async {
       final alarmService = MockLocalAlarmService();
       final state = FamilyHubState(alarmService: alarmService);
       await Future<void>.delayed(Duration.zero);
@@ -99,28 +186,30 @@ void main() {
       await state.toggleMedicineTaken(101);
       final afterAlarms = await alarmService.getActiveAlarms();
       expect(afterAlarms.any((a) => a.id == 101), isFalse);
+
+      await state.removeMedicineDose(102);
+      final afterDelete = await alarmService.getActiveAlarms();
+      expect(afterDelete.any((a) => a.id == 102), isFalse);
     });
   });
 
   group('FamilyHubApp Widget & Spec Integration Tests', () {
-    testWidgets('renders 4-tab navigation, switches to Senior Mode, and shows SOS & Love Inbox',
+    testWidgets(
+        'renders 4-tab navigation, switches to Senior Mode, and shows SOS & Love Inbox',
         (WidgetTester tester) async {
       await tester.pumpWidget(const FamilyHubApp());
       await tester.pumpAndSettle();
 
-      // Core Love Bridge is visible on Today tab
       expect(find.text('NHỊP CẦU YÊU THƯƠNG'), findsOneWidget);
       expect(find.text('Today'), findsOneWidget);
       expect(find.text('Lịch'), findsOneWidget);
       expect(find.text('Sổ Tay'), findsOneWidget);
       expect(find.text('Gia Đình'), findsOneWidget);
 
-      // Navigate to Sổ Tay tab
       await tester.tap(find.text('Sổ Tay'));
       await tester.pumpAndSettle();
       expect(find.text('Quản lý mô-đun'), findsOneWidget);
 
-      // Switch to Senior Mode
       await tester.tap(find.byTooltip('Chế độ Người Cao Tuổi'));
       await tester.pumpAndSettle();
       expect(find.text('BÁO ĐỘNG KHẨN CẤP (SOS)'), findsOneWidget);

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/widgets/hub_components.dart';
 
-/// Tab 2: Lịch Vạn Niên & Giỗ Chạp — Clean, borderless calendar matrix with lunar hero strip.
+/// Tab 2: Lịch Vạn Niên & Giỗ Chạp — Full CRUD, Event Detail Sheet, Today Jump & Filters.
 class CalendarScreen extends StatefulWidget {
   final bool isSeniorMode;
   const CalendarScreen({super.key, this.isSeniorMode = false});
@@ -17,6 +18,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   late int _currentYear;
   late int _currentMonth;
   late int _selectedDay;
+  String _eventFilter = 'ALL'; // 'ALL', 'ANNIVERSARY', 'OTHER'
   late final FamilyHubState _fallbackState = FamilyHubState();
 
   @override
@@ -33,6 +35,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   int _daysInMonth(int year, int month) => DateTime(year, month + 1, 0).day;
+
+  void _jumpToToday() {
+    final now = DateTime.now();
+    setState(() {
+      _currentYear = now.year;
+      _currentMonth = now.month;
+      _selectedDay = now.day;
+    });
+  }
 
   void _changeMonth(int delta) {
     setState(() {
@@ -52,22 +63,195 @@ class _CalendarScreenState extends State<CalendarScreen> {
     });
   }
 
-  void _showAddEventDialog(FamilyHubState state) {
-    final titleCtrl = TextEditingController();
-    final selectedSolar =
+  void _showEventDetailSheet(
+    FamilyHubState state,
+    CustomCalendarEvent ev,
+  ) {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(100),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  SoftIconBadge(
+                    icon: ev.isClanAnniversary
+                        ? Icons.local_fire_department_rounded
+                        : Icons.event_note_rounded,
+                    color: ev.isClanAnniversary
+                        ? AppTheme.primaryAmber
+                        : AppTheme.accentIndigo,
+                    size: 46,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          ev.title,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        StatusPill(
+                          label: ev.branch,
+                          backgroundColor: ev.isClanAnniversary
+                              ? const Color(0xFFFEF3C7)
+                              : const Color(0xFFEEF2FF),
+                          textColor: ev.isClanAnniversary
+                              ? AppTheme.primaryAmberDark
+                              : AppTheme.accentIndigo,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(height: 26, color: AppTheme.borderNeutral),
+              _detailLine(
+                Icons.calendar_today_rounded,
+                'Ngày Dương lịch',
+                ev.solarDate.formatted,
+              ),
+              const SizedBox(height: 10),
+              _detailLine(
+                Icons.nights_stay_rounded,
+                'Thông tin Âm lịch',
+                ev.lunarLabel,
+              ),
+              if (ev.note.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                _detailLine(Icons.notes_rounded, 'Ghi chú', ev.note),
+              ],
+              const SizedBox(height: 18),
+              if (ev.isEditable)
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: const Text('Sửa sự kiện'),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _showEventEditorDialog(state, existing: ev);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppTheme.loveRose,
+                        ),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                        label: const Text('Xóa'),
+                        onPressed: () {
+                          state.removeCustomEvent(ev.id);
+                          Navigator.pop(ctx);
+                        },
+                      ),
+                    ),
+                  ],
+                )
+              else
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.tonal(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      if (ev.isClanAnniversary) {
+                        state.setSpace(AppSpace.clan);
+                        state.setTabIndex(3);
+                      }
+                    },
+                    child: Text(
+                      ev.isClanAnniversary
+                          ? 'Mở Cây Phả Hệ để chỉnh sửa hồ sơ Cụ'
+                          : 'Đóng',
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _detailLine(IconData icon, String label, String value) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: AppTheme.inkMuted),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.inkMuted,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.inkPrimary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showEventEditorDialog(
+    FamilyHubState state, {
+    CustomCalendarEvent? existing,
+  }) {
+    final titleCtrl = TextEditingController(text: existing?.title ?? '');
+    final baseSolar = existing?.solarDate ??
         SolarDate(day: _selectedDay, month: _currentMonth, year: _currentYear);
-    final selectedLunar = VietnameseLunarCalendar.solarToLunar(selectedSolar);
-    final lunarDayCtrl = TextEditingController(text: '${selectedLunar.day}');
-    final lunarMonthCtrl = TextEditingController(text: '${selectedLunar.month}');
-    final branchCtrl = TextEditingController(text: 'Chi 2');
-    bool isAnniversary = true;
-    bool isLeapMonth = selectedLunar.leap;
+    final baseLunar = VietnameseLunarCalendar.solarToLunar(baseSolar);
+    final lunarDayCtrl = TextEditingController(text: '${baseLunar.day}');
+    final lunarMonthCtrl = TextEditingController(text: '${baseLunar.month}');
+    final branchCtrl = TextEditingController(text: existing?.branch ?? 'Chi 2');
+    final noteCtrl = TextEditingController(text: existing?.note ?? '');
+    bool isAnniversary = existing?.isClanAnniversary ?? true;
+    bool isLeapMonth = baseLunar.leap;
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
-          title: const Text('Thêm Ngày Giỗ / Sự Kiện'),
+          title: Text(existing == null
+              ? 'Thêm Ngày Giỗ / Sự Kiện'
+              : 'Sửa Ngày Giỗ / Sự Kiện'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -78,7 +262,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     labelText: 'Tên ngày giỗ / sự kiện *',
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Tính theo ngày Âm lịch (Giỗ họ)'),
@@ -117,6 +301,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   controller: branchCtrl,
                   decoration: const InputDecoration(labelText: 'Chi họ / Phân loại'),
                 ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: noteCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(labelText: 'Ghi chú chi tiết'),
+                ),
               ],
             ),
           ),
@@ -129,33 +319,47 @@ class _CalendarScreenState extends State<CalendarScreen> {
               onPressed: () {
                 if (titleCtrl.text.trim().isEmpty) return;
 
-                SolarDate targetSolar = selectedSolar;
-                String lunarLabel = selectedLunar.fullLabel;
+                SolarDate targetSolar = baseSolar;
+                String lunarLabel = baseLunar.fullLabel;
                 if (isAnniversary) {
                   final lDay =
-                      int.tryParse(lunarDayCtrl.text.trim()) ?? selectedLunar.day;
+                      int.tryParse(lunarDayCtrl.text.trim()) ?? baseLunar.day;
                   final lMonth =
-                      int.tryParse(lunarMonthCtrl.text.trim()) ?? selectedLunar.month;
+                      int.tryParse(lunarMonthCtrl.text.trim()) ?? baseLunar.month;
                   targetSolar = VietnameseLunarCalendar.getDeathAnniversarySolar(
                     lDay,
                     lMonth,
                     isLeapMonth,
-                    selectedLunar.year,
+                    baseLunar.year,
                   );
                   lunarLabel =
                       '$lDay/$lMonth${isLeapMonth ? " nhuận" : ""} Âm lịch • Dương: ${targetSolar.formatted}';
                 }
 
-                state.addCustomEvent(CustomCalendarEvent(
-                  id: 'ev_${DateTime.now().millisecondsSinceEpoch}',
-                  title: titleCtrl.text.trim(),
-                  solarDate: targetSolar,
-                  lunarLabel: lunarLabel,
-                  isClanAnniversary: isAnniversary,
-                  branch: branchCtrl.text.trim().isEmpty
-                      ? 'Gia Đình'
-                      : branchCtrl.text.trim(),
-                ));
+                if (existing == null) {
+                  state.addCustomEvent(CustomCalendarEvent(
+                    id: 'ev_${DateTime.now().millisecondsSinceEpoch}',
+                    title: titleCtrl.text.trim(),
+                    solarDate: targetSolar,
+                    lunarLabel: lunarLabel,
+                    isClanAnniversary: isAnniversary,
+                    branch: branchCtrl.text.trim().isEmpty
+                        ? 'Gia Đình'
+                        : branchCtrl.text.trim(),
+                    note: noteCtrl.text.trim(),
+                  ));
+                } else {
+                  state.updateCustomEvent(existing.copyWith(
+                    title: titleCtrl.text.trim(),
+                    solarDate: targetSolar,
+                    lunarLabel: lunarLabel,
+                    isClanAnniversary: isAnniversary,
+                    branch: branchCtrl.text.trim().isEmpty
+                        ? 'Gia Đình'
+                        : branchCtrl.text.trim(),
+                    note: noteCtrl.text.trim(),
+                  ));
+                }
 
                 setState(() {
                   _currentYear = targetSolar.year;
@@ -164,14 +368,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 });
 
                 Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    behavior: SnackBarBehavior.floating,
-                    content: Text(
-                      'Đã lưu sự kiện vào ngày Dương ${targetSolar.formatted}!',
-                    ),
-                  ),
-                );
               },
               child: const Text('Lưu'),
             ),
@@ -202,7 +398,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
         final canChiYear = VietnameseLunarCalendar.getCanChiYear(selectedLunar.year);
         final auspiciousHours =
             VietnameseLunarCalendar.getAuspiciousHours(selectedSolar);
-        final dayEvents = state.eventsForDate(selectedSolar);
+        final allDayEvents = state.eventsForDate(selectedSolar);
+        final dayEvents = allDayEvents.where((ev) {
+          if (_eventFilter == 'ANNIVERSARY') return ev.isClanAnniversary;
+          if (_eventFilter == 'OTHER') return !ev.isClanAnniversary;
+          return true;
+        }).toList();
 
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -246,12 +447,22 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         icon: Icons.chevron_right_rounded,
                         onTap: () => _changeMonth(1),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
+                      GestureDetector(
+                        onTap: _jumpToToday,
+                        child: const StatusPill(
+                          label: 'Hôm nay',
+                          backgroundColor: AppTheme.surfaceSubtle,
+                          textColor: AppTheme.inkPrimary,
+                          fontSize: 11,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
                       Material(
                         color: AppTheme.primaryEmerald,
                         shape: const CircleBorder(),
                         child: InkWell(
-                          onTap: () => _showAddEventDialog(state),
+                          onTap: () => _showEventEditorDialog(state),
                           customBorder: const CircleBorder(),
                           child: const SizedBox(
                             width: 36,
@@ -383,7 +594,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
             const SizedBox(height: 14),
 
-            // 2. SELECTED LUNAR DAY HERO STRIP (High-Contrast Dark Slate-Indigo)
+            // 2. SELECTED LUNAR DAY HERO STRIP
             SoftSurfaceCard(
               padding: const EdgeInsets.all(16),
               gradient: const LinearGradient(
@@ -456,13 +667,23 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ),
             ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
 
-            // 3. EVENTS ON SELECTED DAY
+            // 3. FILTER & EVENTS LIST (Tap any event for full detail + Edit/Delete)
             SectionHeader(
               title: 'Sự Kiện Ngày ${selectedSolar.formatted}',
               actionLabel: '+ Thêm',
-              onAction: () => _showAddEventDialog(state),
+              onAction: () => _showEventEditorDialog(state),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                _calFilterChip('Tất cả', 'ALL'),
+                const SizedBox(width: 8),
+                _calFilterChip('Giỗ họ', 'ANNIVERSARY'),
+                const SizedBox(width: 8),
+                _calFilterChip('Gia đình & Khác', 'OTHER'),
+              ],
             ),
             const SizedBox(height: 10),
 
@@ -471,6 +692,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: SoftSurfaceCard(
                       padding: const EdgeInsets.all(14),
+                      onTap: () => _showEventDetailSheet(state, ev),
                       child: Row(
                         children: [
                           Container(
@@ -540,7 +762,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
             const SizedBox(height: 20),
 
-            // 4. VÒNG QUAY QUAN TÂM TUẦN NÀY (Crisp Pure White Card)
+            // 4. VÒNG QUAY QUAN TÂM TUẦN NÀY (Tap to dial directly)
             const SectionHeader(title: 'Vòng Quay Quan Tâm Tuần Này'),
             const SizedBox(height: 10),
             SoftSurfaceCard(
@@ -585,6 +807,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             ],
                           ),
                         ),
+                        IconButton(
+                          icon: const Icon(Icons.call_rounded,
+                              color: AppTheme.primaryEmerald, size: 20),
+                          onPressed: () {
+                            final c = state.careSuggestions[i];
+                            state.markCareContacted(c.id);
+                            NativeActionsService.dialPhone(c.phone);
+                          },
+                        ),
                       ],
                     ),
                   ],
@@ -594,6 +825,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ],
         );
       },
+    );
+  }
+
+  Widget _calFilterChip(String label, String value) {
+    final active = _eventFilter == value;
+    return GestureDetector(
+      onTap: () => setState(() => _eventFilter = value),
+      child: StatusPill(
+        label: label,
+        backgroundColor: active ? AppTheme.inkPrimary : Colors.white,
+        textColor: active ? Colors.white : AppTheme.inkSecondary,
+        fontSize: 11.5,
+      ),
     );
   }
 }

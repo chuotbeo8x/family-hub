@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../../core/api/api_client.dart';
+import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../genealogy/presentation/genealogy_dual_view.dart';
 
-/// Tab 4: Cá Nhân / Gia Đình / Dòng Họ (Hub Hồ Sơ & Phả Hệ).
+/// Tab 4: Cá Nhân / Gia Đình / Dòng Họ — Real PDF Genealogy Book export + SQLite status.
 class SpaceHubScreen extends StatefulWidget {
   const SpaceHubScreen({super.key});
 
@@ -16,6 +17,7 @@ class SpaceHubScreen extends StatefulWidget {
 class _SpaceHubScreenState extends State<SpaceHubScreen> {
   String? _serverHealthStatus;
   bool _checkingServer = false;
+  bool _exportingPdf = false;
 
   Future<void> _testBackendHealth(FamilyHubState state) async {
     setState(() {
@@ -34,12 +36,40 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
       if (!mounted) return;
       setState(() {
         _serverHealthStatus =
-            'Chế độ Offline Preview (Chưa nối server ${state.backendUrl})';
+            'Chế độ Offline-First SQLite (Chưa nối server ${state.backendUrl})';
       });
     } finally {
       if (mounted) {
         setState(() => _checkingServer = false);
       }
+    }
+  }
+
+  Future<void> _exportRealPdf(BuildContext context, FamilyHubState state) async {
+    setState(() => _exportingPdf = true);
+    try {
+      final filePath = await NativeActionsService.generateAndShareGenealogyPdf(
+        clanName: 'Đại Tộc Nguyễn Văn - Chi 2',
+        members: state.genealogy.members,
+        shareImmediately: true,
+      );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text('Đã xuất file PDF Sách Gia Phả tại: $filePath'),
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text('Không thể xuất PDF: $e'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _exportingPdf = false);
     }
   }
 
@@ -49,7 +79,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Sách Gia Phả In Ấn'),
+        title: const Text('Sách Gia Phả In Ấn (PDF)'),
         content: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -78,16 +108,13 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Đóng')),
           FilledButton.icon(
             icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
-            label: const Text('Xuất Bản Gia Phả'),
-            onPressed: () {
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  behavior: SnackBarBehavior.floating,
-                  content: Text('Đã tổng hợp hồ sơ Sách Gia Phả sẵn sàng in ấn!'),
-                ),
-              );
-            },
+            label: const Text('Xuất & Chia Sẻ File PDF'),
+            onPressed: _exportingPdf
+                ? null
+                : () {
+                    Navigator.pop(ctx);
+                    _exportRealPdf(context, state);
+                  },
           ),
         ],
       ),
@@ -122,8 +149,8 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
               PersonMonogramAvatar(
                 name: 'Nguyễn Hùng',
                 size: 68,
-                startColor: AppTheme.primaryEmerald,
-                endColor: AppTheme.primaryDeepPine,
+                startColor: AppTheme.accentIndigo,
+                endColor: AppTheme.royalIndigo,
               ),
               SizedBox(height: 12),
               Text(
@@ -141,8 +168,8 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
               ),
               SizedBox(height: 12),
               StatusPill(
-                label: 'Không gian Cá nhân Riêng tư (RLS)',
-                icon: Icons.verified_user_rounded,
+                label: 'Lưu trữ SQLite Offline-First Đang Bật',
+                icon: Icons.storage_rounded,
                 backgroundColor: Color(0xFFD1FAE5),
                 textColor: AppTheme.primaryEmeraldDark,
               ),
@@ -187,7 +214,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
                 ),
                 subtitle: const Text(
-                  'Cỡ chữ lớn, tương phản cao & nút SOS',
+                  'Cỡ chữ lớn, tương phản cao & nút SOS 115',
                   style: TextStyle(fontSize: 12.5),
                 ),
                 trailing: Switch(
@@ -206,7 +233,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Đồng Bộ Máy Chủ (Google Cloud / API)',
+                'Đồng Bộ Máy Chủ (Giai đoạn 2 — Google Cloud)',
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
               ),
               const SizedBox(height: 10),
@@ -296,10 +323,10 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                         size: 42,
                         startColor: i.isEven
                             ? AppTheme.primaryEmerald
-                            : const Color(0xFF0EA5E9),
+                            : AppTheme.accentSky,
                         endColor: i.isEven
                             ? AppTheme.primaryEmeraldDark
-                            : const Color(0xFF0369A1),
+                            : AppTheme.royalIndigo,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -338,7 +365,6 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
         ),
         const SizedBox(height: 18),
 
-        // Heritage Clan Bridge Card
         Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
@@ -376,7 +402,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      '${state.genealogy.members.length} hồ sơ số hóa xuyên thế hệ. Mọi dữ liệu tài chính & bệnh án Tổ Ấm được tách biệt tuyệt đối khỏi cấp Dòng họ.',
+                      '${state.genealogy.members.length} hồ sơ số hóa xuyên thế hệ. Dữ liệu tài chính & bệnh án Tổ Ấm được tách biệt hoàn toàn khỏi cấp Dòng họ.',
                       style: TextStyle(
                         fontSize: 13,
                         color: Colors.white.withValues(alpha: 0.88),
@@ -445,9 +471,17 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                 ),
                 if (state.isModuleEnabled(OptionalModule.genealogyBook))
                   IconButton.filledTonal(
-                    icon: const Icon(Icons.menu_book_rounded),
-                    tooltip: 'Xuất Sách Gia Phả In Ấn',
-                    onPressed: () => _showGenealogyBookSummary(context, state),
+                    icon: _exportingPdf
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.picture_as_pdf_rounded),
+                    tooltip: 'Xuất Sách Gia Phả PDF',
+                    onPressed: _exportingPdf
+                        ? null
+                        : () => _showGenealogyBookSummary(context, state),
                   ),
               ],
             ),

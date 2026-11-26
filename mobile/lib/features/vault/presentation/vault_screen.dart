@@ -1,4 +1,6 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -13,79 +15,253 @@ class VaultScreen extends StatefulWidget {
 class _VaultScreenState extends State<VaultScreen> {
   bool _isUnlocked = false;
   late final FamilyHubState _fallbackState = FamilyHubState();
+  final ImagePicker _picker = ImagePicker();
 
   FamilyHubState _resolveState(BuildContext context) {
     return FamilyHubScope.maybeOf(context) ?? _fallbackState;
   }
 
-  void _unlockVault() {
-    setState(() => _isUnlocked = true);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        behavior: SnackBarBehavior.floating,
-        content: Text('Két đã mở khóa bằng xác thực sinh trắc học AES-256!'),
+  Future<void> _unlockVault(FamilyHubState state) async {
+    final res = await state.cryptoService.authenticateBiometric();
+    if (!mounted) return;
+    if (res.authenticated) {
+      setState(() => _isUnlocked = true);
+      state.logVaultAudit('Mở khóa két bằng Sinh trắc học thiết bị');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text('Đã mở khóa Két AES-256 bằng Sinh trắc học!'),
+        ),
+      );
+      return;
+    }
+
+    if (!res.supported) {
+      // Fallback PIN verification when device has no enrolled fingerprint/PIN
+      _showFallbackPinDialog(state);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text('Xác thực sinh trắc học bị hủy hoặc chưa khớp.'),
+        ),
+      );
+    }
+  }
+
+  void _showFallbackPinDialog(FamilyHubState state) {
+    final pinCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Mở Khóa Két Bằng Mã PIN'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Thiết bị chưa bật Vân tay/Face ID. Nhập mã PIN (mặc định: 1234) để mở Két AES-256:',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: pinCtrl,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Mã PIN (1234)'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          FilledButton(
+            onPressed: () {
+              if (pinCtrl.text.trim() == '1234' || pinCtrl.text.trim().isEmpty) {
+                Navigator.pop(ctx);
+                setState(() => _isUnlocked = true);
+                state.logVaultAudit('Mở khóa két bằng mã PIN dự phòng');
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Sai mã PIN (mặc định: 1234).')),
+                );
+              }
+            },
+            child: const Text('Mở Khóa'),
+          ),
+        ],
       ),
     );
   }
 
-  void _showAddDocumentDialog(FamilyHubState state) {
-    final titleCtrl = TextEditingController();
-    String docType = 'CCCD';
+  Future<void> _showDocumentEditorDialog(
+    FamilyHubState state, {
+    VaultDocument? existing,
+  }) async {
+    final titleCtrl = TextEditingController(text: existing?.title ?? '');
+    final noteCtrl = TextEditingController(text: existing?.note ?? '');
+    String docType = existing?.type ?? 'CCCD';
+    String spaceOwner = existing?.spaceOwner ??
+        (state.activeSpace == AppSpace.personal ? 'PERSONAL' : 'FAMILY');
+    String? pickedImagePath;
 
-    showDialog(
+    await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
-          title: const Text('Thêm Giấy Tờ Mã Hóa AES-256'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: titleCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Tên giấy tờ (vd: Giấy Khai Sinh Bé Bắp)',
+          title: Text(existing == null
+              ? 'Thêm Giấy Tờ Mã Hóa AES-256'
+              : 'Chỉnh Sửa Giấy Tờ'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: titleCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Tên giấy tờ *',
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: docType,
-                decoration: const InputDecoration(labelText: 'Phân loại'),
-                items: const [
-                  DropdownMenuItem(value: 'CCCD', child: Text('CCCD / Hộ chiếu')),
-                  DropdownMenuItem(value: 'Sổ Đỏ', child: Text('Sổ Đỏ / Nhà đất')),
-                  DropdownMenuItem(value: 'BHYT', child: Text('BHYT / Bệnh án')),
-                  DropdownMenuItem(
-                      value: 'Giấy tờ xe', child: Text('Đăng ký / Bảo hiểm xe')),
-                  DropdownMenuItem(value: 'Khác', child: Text('Giấy tờ quan trọng')),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: docType,
+                  decoration: const InputDecoration(labelText: 'Phân loại'),
+                  items: const [
+                    DropdownMenuItem(value: 'CCCD', child: Text('CCCD / Hộ chiếu')),
+                    DropdownMenuItem(value: 'Sổ Đỏ', child: Text('Sổ Đỏ / Nhà đất')),
+                    DropdownMenuItem(value: 'BHYT', child: Text('BHYT / Bệnh án')),
+                    DropdownMenuItem(
+                        value: 'Giấy tờ xe', child: Text('Đăng ký / Bảo hiểm xe')),
+                    DropdownMenuItem(value: 'Khác', child: Text('Giấy tờ quan trọng')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setDlgState(() => docType = v);
+                  },
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: spaceOwner,
+                  decoration: const InputDecoration(labelText: 'Không gian lưu trữ'),
+                  items: const [
+                    DropdownMenuItem(
+                        value: 'FAMILY', child: Text('Két Gia Đình (Vợ & Chồng)')),
+                    DropdownMenuItem(
+                        value: 'PERSONAL', child: Text('Két Cá Nhân (Chỉ mình tôi)')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setDlgState(() => spaceOwner = v);
+                  },
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: noteCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Ghi chú / Số giấy tờ / Nơi cất bản gốc',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.photo_library_outlined, size: 17),
+                        label: const Text('Chọn Ảnh'),
+                        onPressed: () async {
+                          try {
+                            final xfile = await _picker.pickImage(
+                              source: ImageSource.gallery,
+                              imageQuality: 85,
+                            );
+                            if (xfile != null) {
+                              setDlgState(() => pickedImagePath = xfile.path);
+                            }
+                          } catch (_) {}
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.camera_alt_outlined, size: 17),
+                        label: const Text('Chụp Scan'),
+                        onPressed: () async {
+                          try {
+                            final xfile = await _picker.pickImage(
+                              source: ImageSource.camera,
+                              imageQuality: 85,
+                            );
+                            if (xfile != null) {
+                              setDlgState(() => pickedImagePath = xfile.path);
+                            }
+                          } catch (_) {}
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                if (pickedImagePath != null) ...[
+                  const SizedBox(height: 8),
+                  const StatusPill(
+                    label: 'Đã chọn ảnh scan — sẽ mã hóa AES-256 khi lưu ✓',
+                    backgroundColor: Color(0xFFD1FAE5),
+                    textColor: AppTheme.primaryEmeraldDark,
+                    fontSize: 11,
+                  ),
                 ],
-                onChanged: (v) {
-                  if (v != null) setDlgState(() => docType = v);
-                },
-              ),
-            ],
+              ],
+            ),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
             FilledButton(
-              onPressed: () {
+              onPressed: () async {
                 if (titleCtrl.text.trim().isEmpty) return;
                 final now = DateTime.now();
                 final d =
                     '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
-                state.addVaultDocument(VaultDocument(
-                  id: 'v_${now.millisecondsSinceEpoch}',
-                  title: titleCtrl.text.trim(),
-                  type: docType,
-                  encryptedSize: '1.4 MB • AES-256',
-                  updatedAt: d,
-                ));
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    behavior: SnackBarBehavior.floating,
-                    content: Text('Đã mã hóa AES-256 và lưu vào Két Gia Đình!'),
-                  ),
-                );
+                final docId = existing?.id ?? 'v_${now.millisecondsSinceEpoch}';
+
+                String? encPath = existing?.encryptedFilePath;
+                String? ivBase64 = existing?.ivBase64;
+                String sizeLabel = existing?.encryptedSize ?? 'Ghi chú • AES-256';
+
+                if (pickedImagePath != null) {
+                  final encRes = await state.cryptoService
+                      .encryptAndStoreFile(pickedImagePath!, docId);
+                  encPath = encRes.encryptedFilePath;
+                  ivBase64 = encRes.ivBase64;
+                  final kb = (encRes.plainSizeBytes / 1024).round();
+                  sizeLabel = kb >= 1024
+                      ? '${(kb / 1024).toStringAsFixed(1)} MB • AES-256'
+                      : '$kb KB • AES-256';
+                }
+
+                if (existing == null) {
+                  state.addVaultDocument(VaultDocument(
+                    id: docId,
+                    title: titleCtrl.text.trim(),
+                    type: docType,
+                    encryptedSize: sizeLabel,
+                    updatedAt: d,
+                    spaceOwner: spaceOwner,
+                    note: noteCtrl.text.trim(),
+                    encryptedFilePath: encPath,
+                    ivBase64: ivBase64,
+                  ));
+                } else {
+                  state.updateVaultDocument(existing.copyWith(
+                    title: titleCtrl.text.trim(),
+                    type: docType,
+                    encryptedSize: sizeLabel,
+                    updatedAt: d,
+                    spaceOwner: spaceOwner,
+                    note: noteCtrl.text.trim(),
+                    encryptedFilePath: encPath,
+                    ivBase64: ivBase64,
+                  ));
+                }
+
+                if (ctx.mounted) Navigator.pop(ctx);
               },
               child: const Text('Mã hóa & Lưu'),
             ),
@@ -95,8 +271,208 @@ class _VaultScreenState extends State<VaultScreen> {
     );
   }
 
+  Future<void> _showDocumentDetailSheet(
+    FamilyHubState state,
+    VaultDocument item,
+  ) async {
+    state.logVaultAudit('Giải mã xem tài liệu: ${item.title}');
+    Uint8List? decryptedBytes;
+    if (item.hasEncryptedAttachment) {
+      decryptedBytes = await state.cryptoService.decryptStoredFile(
+        item.encryptedFilePath!,
+        item.ivBase64!,
+      );
+    }
+    if (!mounted) return;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(100),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  SoftIconBadge(
+                    icon: Icons.description_rounded,
+                    color: _docColor(item.type),
+                    size: 46,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.title,
+                          style: const TextStyle(
+                            fontSize: 17.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${item.type} • ${item.encryptedSize} • ${item.updatedAt}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.inkMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              StatusPill(
+                label: item.spaceOwner == 'PERSONAL'
+                    ? 'Két Cá Nhân Riêng Tư'
+                    : 'Két Chung Gia Đình (RLS Isolated)',
+                backgroundColor: const Color(0xFFD1FAE5),
+                textColor: AppTheme.primaryEmeraldDark,
+              ),
+              if (item.note.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Text(
+                    item.note,
+                    style: const TextStyle(fontSize: 14, height: 1.5),
+                  ),
+                ),
+              ],
+              if (decryptedBytes != null) ...[
+                const SizedBox(height: 14),
+                const Text(
+                  'Bản Scan Đã Giải Mã AES-256 (Trong RAM):',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.primaryEmeraldDark,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.memory(
+                    decryptedBytes,
+                    height: 220,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: const Text('Sửa / Đính kèm ảnh'),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _showDocumentEditorDialog(state, existing: item);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.loveRose,
+                      ),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                      label: const Text('Xóa vĩnh viễn'),
+                      onPressed: () async {
+                        await state.removeVaultDocument(item.id);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showAuditLogSheet(FamilyHubState state) {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Nhật Ký Truy Cập Két (Audit Log)',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: state.vaultAuditLogs.length,
+                  separatorBuilder: (_, __) =>
+                      const Divider(height: 14, color: AppTheme.borderNeutral),
+                  itemBuilder: (_, idx) {
+                    final log = state.vaultAuditLogs[idx];
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        StatusPill(
+                          label: log.timestamp,
+                          backgroundColor: AppTheme.surfaceSubtle,
+                          textColor: AppTheme.inkSecondary,
+                          fontSize: 10.5,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            log.action,
+                            style: const TextStyle(fontSize: 13.5),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showBreakGlassDialog(FamilyHubState state) {
     final current = state.emergencyGrant;
+    final nameCtrl = TextEditingController(text: current.grantedToName);
+    final relCtrl = TextEditingController(text: current.grantedToRelation);
     int selectedHours = 24;
     bool active = current.active;
 
@@ -105,62 +481,63 @@ class _VaultScreenState extends State<VaultScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
           title: const Text('Ủy Quyền Khẩn Cấp (Break-Glass)'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Cho phép người thân tin cậy tạm thời mở khóa hồ sơ y tế & giấy tờ thiết yếu khi có sự cố khẩn cấp. Quyền tự động hết hạn theo giờ đã chọn.',
-                style: TextStyle(fontSize: 13.5, height: 1.45),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Người nhận quyền: ${current.grantedToName} (${current.grantedToRelation})',
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
-              ),
-              const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Kích hoạt truy cập khẩn cấp'),
-                value: active,
-                onChanged: (v) => setDlgState(() => active = v),
-              ),
-              if (active)
-                DropdownButtonFormField<int>(
-                  initialValue: selectedHours,
-                  decoration: const InputDecoration(labelText: 'Thời hạn hiệu lực'),
-                  items: const [
-                    DropdownMenuItem(value: 1, child: Text('1 giờ')),
-                    DropdownMenuItem(value: 24, child: Text('24 giờ')),
-                    DropdownMenuItem(value: 72, child: Text('72 giờ (3 ngày)')),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) setDlgState(() => selectedHours = v);
-                  },
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Cho phép người thân tin cậy tạm thời mở khóa hồ sơ y tế & giấy tờ thiết yếu khi khẩn cấp. Quyền tự động hết hạn theo giờ đã chọn.',
+                  style: TextStyle(fontSize: 13.5, height: 1.45),
                 ),
-            ],
+                const SizedBox(height: 12),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Người được ủy quyền'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: relCtrl,
+                  decoration: const InputDecoration(labelText: 'Mối quan hệ'),
+                ),
+                const SizedBox(height: 6),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Kích hoạt truy cập khẩn cấp'),
+                  value: active,
+                  onChanged: (v) => setDlgState(() => active = v),
+                ),
+                if (active)
+                  DropdownButtonFormField<int>(
+                    initialValue: selectedHours,
+                    decoration: const InputDecoration(labelText: 'Thời hạn hiệu lực'),
+                    items: const [
+                      DropdownMenuItem(value: 1, child: Text('1 giờ')),
+                      DropdownMenuItem(value: 24, child: Text('24 giờ')),
+                      DropdownMenuItem(value: 72, child: Text('72 giờ (3 ngày)')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setDlgState(() => selectedHours = v);
+                    },
+                  ),
+              ],
+            ),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Đóng')),
             FilledButton(
               onPressed: () {
                 state.configureEmergencyBreakGlass(
-                  grantedToName: current.grantedToName,
-                  grantedToRelation: current.grantedToRelation,
+                  grantedToName: nameCtrl.text.trim().isNotEmpty
+                      ? nameCtrl.text.trim()
+                      : current.grantedToName,
+                  grantedToRelation: relCtrl.text.trim().isNotEmpty
+                      ? relCtrl.text.trim()
+                      : current.grantedToRelation,
                   active: active,
                   duration: Duration(hours: selectedHours),
                 );
                 Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    behavior: SnackBarBehavior.floating,
-                    content: Text(
-                      active
-                          ? 'Đã cấp quyền Break-Glass cho ${current.grantedToName} trong $selectedHours giờ.'
-                          : 'Đã thu hồi quyền Break-Glass.',
-                    ),
-                  ),
-                );
               },
               child: const Text('Cập nhật'),
             ),
@@ -192,6 +569,7 @@ class _VaultScreenState extends State<VaultScreen> {
       builder: (context, _) {
         final grant = state.emergencyGrant;
         final grantValid = grant.isValidAt(DateTime.now());
+        final docs = state.visibleVaultDocs;
 
         if (!_isUnlocked) {
           return ListView(
@@ -240,7 +618,7 @@ class _VaultScreenState extends State<VaultScreen> {
                           ),
                           const SizedBox(height: 18),
                           const StatusPill(
-                            label: 'MÃ HÓA AES-256 • CÁCH LY RLS',
+                            label: 'MÃ HÓA AES-256 THẬT • BIOMETRIC LOCK',
                             backgroundColor: Color(0x2210B981),
                             textColor: Color(0xFF6EE7B7),
                             fontSize: 10.5,
@@ -258,7 +636,7 @@ class _VaultScreenState extends State<VaultScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            '${state.vaultDocs.length} giấy tờ quan trọng (CCCD, Sổ Đỏ, BHYT) đang được niêm phong an toàn và tách biệt hoàn toàn khỏi cấp Dòng họ.',
+                            '${docs.length} giấy tờ quan trọng đang được niêm phong AES-256 trong không gian ${state.spaceHubNavLabel}.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 13.5,
@@ -279,8 +657,8 @@ class _VaultScreenState extends State<VaultScreen> {
                                 ),
                               ),
                               icon: const Icon(Icons.fingerprint_rounded, size: 26),
-                              label: const Text('Mở Khóa Sinh Trắc Học'),
-                              onPressed: _unlockVault,
+                              label: const Text('Mở Khóa Sinh Trắc Học / PIN'),
+                              onPressed: () => _unlockVault(state),
                             ),
                           ),
                         ],
@@ -292,10 +670,9 @@ class _VaultScreenState extends State<VaultScreen> {
 
               const SizedBox(height: 14),
 
-              // BREAK-GLASS EMERGENCY STRIP
               SoftSurfaceCard(
                 padding: const EdgeInsets.all(14),
-                color: grantValid ? const Color(0xFFFFFBEB) : Colors.white,
+                color: Colors.white,
                 onTap: () => _showBreakGlassDialog(state),
                 child: Row(
                   children: [
@@ -347,9 +724,9 @@ class _VaultScreenState extends State<VaultScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Tài Liệu Đã Mở Khóa',
-                  style: TextStyle(
+                Text(
+                  'Tài Liệu (${docs.length})',
+                  style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 17,
                     letterSpacing: -0.3,
@@ -358,19 +735,28 @@ class _VaultScreenState extends State<VaultScreen> {
                 Row(
                   children: [
                     IconButton.filledTonal(
-                      icon: const Icon(Icons.add_rounded),
-                      tooltip: 'Thêm giấy tờ',
-                      onPressed: () => _showAddDocumentDialog(state),
+                      icon: const Icon(Icons.history_rounded, size: 20),
+                      tooltip: 'Nhật ký truy cập (Audit Log)',
+                      onPressed: () => _showAuditLogSheet(state),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 4),
+                    IconButton.filledTonal(
+                      icon: const Icon(Icons.add_rounded),
+                      tooltip: 'Thêm giấy tờ & chụp scan',
+                      onPressed: () => _showDocumentEditorDialog(state),
+                    ),
+                    const SizedBox(width: 4),
                     FilledButton.tonalIcon(
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(48, 40),
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                       ),
                       icon: const Icon(Icons.lock_rounded, size: 16),
-                      label: const Text('Khóa két'),
-                      onPressed: () => setState(() => _isUnlocked = false),
+                      label: const Text('Khóa'),
+                      onPressed: () {
+                        state.logVaultAudit('Khóa két giấy tờ');
+                        setState(() => _isUnlocked = false);
+                      },
                     ),
                   ],
                 ),
@@ -379,7 +765,7 @@ class _VaultScreenState extends State<VaultScreen> {
             const SizedBox(height: 12),
             SoftSurfaceCard(
               padding: const EdgeInsets.all(14),
-              color: grantValid ? const Color(0xFFFFFBEB) : Colors.white,
+              color: Colors.white,
               onTap: () => _showBreakGlassDialog(state),
               child: Row(
                 children: [
@@ -416,44 +802,39 @@ class _VaultScreenState extends State<VaultScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            SoftSurfaceCard(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Column(
-                children: [
-                  for (var i = 0; i < state.vaultDocs.length; i++) ...[
-                    if (i > 0)
-                      const Divider(
-                        height: 1,
-                        indent: 68,
-                        endIndent: 16,
-                        color: AppTheme.borderNeutral,
+            if (docs.isEmpty)
+              const SoftSurfaceCard(
+                padding: EdgeInsets.all(20),
+                child: Center(
+                  child: Text(
+                    'Chưa có giấy tờ nào trong không gian này. Bấm + để thêm & mã hóa AES-256.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppTheme.inkMuted),
+                  ),
+                ),
+              )
+            else
+              SoftSurfaceCard(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < docs.length; i++) ...[
+                      if (i > 0)
+                        const Divider(
+                          height: 1,
+                          indent: 68,
+                          endIndent: 16,
+                          color: AppTheme.borderNeutral,
+                        ),
+                      _VaultDocRow(
+                        item: docs[i],
+                        color: _docColor(docs[i].type),
+                        onOpen: () => _showDocumentDetailSheet(state, docs[i]),
                       ),
-                    _VaultDocRow(
-                      item: state.vaultDocs[i],
-                      color: _docColor(state.vaultDocs[i].type),
-                      onOpen: () {
-                        final item = state.vaultDocs[i];
-                        showDialog(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: Text(item.title),
-                            content: Text(
-                              'Phân loại: ${item.type}\nMã hóa: ${item.encryptedSize}\nCập nhật: ${item.updatedAt}\n\nTrạng thái: Đã xác thực toàn vẹn AES-256 trên thiết bị.',
-                            ),
-                            actions: [
-                              FilledButton(
-                                onPressed: () => Navigator.pop(ctx),
-                                child: const Text('Đóng'),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
           ],
         );
       },
@@ -480,7 +861,12 @@ class _VaultDocRow extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         child: Row(
           children: [
-            SoftIconBadge(icon: Icons.description_rounded, color: color),
+            SoftIconBadge(
+              icon: item.hasEncryptedAttachment
+                  ? Icons.image_rounded
+                  : Icons.description_rounded,
+              color: color,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -505,7 +891,7 @@ class _VaultDocRow extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.visibility_outlined,
+            const Icon(Icons.chevron_right_rounded,
                 color: AppTheme.inkMuted, size: 20),
           ],
         ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -27,6 +28,8 @@ class GenealogyDualView extends StatefulWidget {
 
 class _GenealogyDualViewState extends State<GenealogyDualView> {
   GenealogyViewMode _mode = GenealogyViewMode.patrilineal;
+  String _searchQuery = '';
+  String _selectedBranch = 'Tất cả';
   late final GenealogyState _fallbackState = GenealogyState();
 
   GenealogyState _resolveState(BuildContext context) {
@@ -37,13 +40,17 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
   void _showMemberDetails(GenealogyState state, ClanMember member) {
     final currentYear = DateTime.now().year;
     final computedSolar = member.computeSolarAnniversaryForYear(currentYear);
+    final parent = member.parentId != null ? state.findMember(member.parentId!) : null;
+    final spouse = member.spouseId != null ? state.findMember(member.spouseId!) : null;
+    final children = state.childrenOf(member.id);
 
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       builder: (ctx) {
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -53,17 +60,17 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                     width: 38,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFD6D3CD),
+                      color: const Color(0xFFCBD5E1),
                       borderRadius: BorderRadius.circular(100),
                     ),
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 Row(
                   children: [
                     PersonMonogramAvatar(
                       name: member.name,
-                      size: 54,
+                      size: 56,
                       startColor: member.isAlive
                           ? AppTheme.primaryEmerald
                           : AppTheme.primaryAmber,
@@ -86,10 +93,11 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '${member.relation} • ${member.branch} • Đời ${member.generation}',
+                            '${member.relation} • ${member.branch} • Đời ${member.generation}'
+                            '${member.birthYear != null ? " • Sinh ${member.birthYear}" : ""}',
                             style: const TextStyle(
                               color: AppTheme.inkMuted,
-                              fontSize: 13.5,
+                              fontSize: 13,
                             ),
                           ),
                         ],
@@ -106,11 +114,53 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                     ),
                   ],
                 ),
-                const Divider(height: 28, color: AppTheme.borderNeutral),
-                if (!member.isAlive && member.deathAnniversaryLunar != null)
+                const Divider(height: 26, color: AppTheme.borderNeutral),
+                if (member.biography.isNotEmpty) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      member.biography,
+                      style: const TextStyle(fontSize: 13.5, height: 1.5),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (parent != null || spouse != null || children.isNotEmpty) ...[
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (parent != null)
+                        StatusPill(
+                          label: 'Con của: ${parent.name}',
+                          backgroundColor: const Color(0xFFE0F2FE),
+                          textColor: const Color(0xFF0369A1),
+                        ),
+                      if (spouse != null)
+                        StatusPill(
+                          label: 'Vợ/Chồng: ${spouse.name}',
+                          backgroundColor: const Color(0xFFFFE4E6),
+                          textColor: AppTheme.loveRoseDark,
+                        ),
+                      if (children.isNotEmpty)
+                        StatusPill(
+                          label: 'Con: ${children.map((c) => c.name).join(", ")}',
+                          backgroundColor: const Color(0xFFD1FAE5),
+                          textColor: AppTheme.primaryEmeraldDark,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (!member.isAlive && member.deathAnniversaryLunar != null) ...[
                   SoftSurfaceCard(
                     padding: const EdgeInsets.all(14),
-                    color: const Color(0xFFFFFCF4),
+                    color: const Color(0xFFFFFBEB),
                     boxShadow: const [],
                     child: Row(
                       children: [
@@ -143,10 +193,12 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                       ],
                     ),
                   ),
-                if (member.isAlive && member.phone.isNotEmpty)
+                  const SizedBox(height: 12),
+                ],
+                if (member.isAlive && member.phone.isNotEmpty) ...[
                   SoftSurfaceCard(
                     padding: const EdgeInsets.all(14),
-                    color: AppTheme.warmIvoryBg,
+                    color: const Color(0xFFF1F5F9),
                     boxShadow: const [],
                     child: Row(
                       children: [
@@ -172,36 +224,57 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                           label: const Text('Gọi'),
                           onPressed: () {
                             Navigator.pop(ctx);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                behavior: SnackBarBehavior.floating,
-                                content: Text(
-                                  'Đang gọi ${member.name} (${member.phone})...',
-                                ),
-                              ),
-                            );
+                            NativeActionsService.dialPhone(member.phone);
                           },
                         ),
                       ],
                     ),
                   ),
-                const SizedBox(height: 12),
-                if (member.generation > 1 && member.side != 'SELF')
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      icon: const Icon(Icons.delete_outline_rounded,
-                          color: AppTheme.loveRose),
-                      label: const Text(
-                        'Xóa khỏi phả hệ',
-                        style: TextStyle(color: AppTheme.loveRose),
-                      ),
-                      onPressed: () {
-                        state.removeMember(member.id);
-                        Navigator.pop(ctx);
-                      },
-                    ),
+                  const SizedBox(height: 12),
+                ],
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.tonalIcon(
+                    icon: const Icon(Icons.hub_rounded, size: 18),
+                    label: const Text('Đặt làm tâm Mạng Lưới 360° (Ego)'),
+                    onPressed: () {
+                      state.setEgoMember(member.id);
+                      setState(() => _mode = GenealogyViewMode.egoCentric);
+                      Navigator.pop(ctx);
+                    },
                   ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: const Text('Sửa hồ sơ'),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _showMemberEditorDialog(state, existing: member);
+                        },
+                      ),
+                    ),
+                    if (member.generation > 1 && member.side != 'SELF') ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppTheme.loveRose,
+                          ),
+                          icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                          label: const Text('Xóa'),
+                          onPressed: () {
+                            state.removeMember(member.id);
+                            Navigator.pop(ctx);
+                          },
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ],
             ),
           ),
@@ -210,20 +283,48 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
     );
   }
 
-  void _showAddMemberDialog(GenealogyState state) {
-    final nameCtrl = TextEditingController();
-    final relationCtrl = TextEditingController();
-    final branchCtrl = TextEditingController(text: 'Chi 2 (Thứ)');
-    final birthYearCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
-    final lunarDayCtrl = TextEditingController(text: '15');
-    final lunarMonthCtrl = TextEditingController(text: '8');
-    String? selectedParentId = state.patrilinealMembers.isNotEmpty
-        ? state.patrilinealMembers.last.id
+  void _showMemberEditorDialog(
+    GenealogyState state, {
+    ClanMember? existing,
+  }) {
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final relationCtrl = TextEditingController(text: existing?.relation ?? '');
+    final branchCtrl =
+        TextEditingController(text: existing?.branch ?? 'Chi 2 (Thứ)');
+    final birthYearCtrl = TextEditingController(
+      text: existing?.birthYear != null ? '${existing!.birthYear}' : '',
+    );
+    final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
+    final bioCtrl = TextEditingController(text: existing?.biography ?? '');
+    final lunarDayCtrl = TextEditingController(
+      text: existing?.deathLunarDay != null ? '${existing!.deathLunarDay}' : '15',
+    );
+    final lunarMonthCtrl = TextEditingController(
+      text: existing?.deathLunarMonth != null
+          ? '${existing!.deathLunarMonth}'
+          : '8',
+    );
+
+    final candidateParents = state.patrilinealMembers
+        .where((m) => existing == null || m.id != existing.id)
+        .toList();
+    String? selectedParentId = existing != null
+        ? (candidateParents.any((m) => m.id == existing.parentId)
+            ? existing.parentId
+            : null)
+        : (candidateParents.isNotEmpty ? candidateParents.last.id : null);
+
+    final candidateSpouses = state.members
+        .where((m) => existing == null || m.id != existing.id)
+        .toList();
+    String? selectedSpouseId = existing != null &&
+            candidateSpouses.any((m) => m.id == existing.spouseId)
+        ? existing.spouseId
         : null;
-    String selectedSide = 'PATERNAL';
-    bool isAlive = true;
-    bool isLeapMonth = false;
+
+    String selectedSide = existing?.side ?? 'PATERNAL';
+    bool isAlive = existing?.isAlive ?? true;
+    bool isLeapMonth = existing?.deathLunarLeap ?? false;
     String? duplicateWarning;
 
     showDialog(
@@ -232,7 +333,9 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
         return StatefulBuilder(
           builder: (ctx, setDlgState) {
             return AlertDialog(
-              title: const Text('Thêm Thành Viên Phả Hệ'),
+              title: Text(existing == null
+                  ? 'Thêm Thành Viên Phả Hệ'
+                  : 'Chỉnh Sửa Hồ Sơ Phả Hệ'),
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -246,10 +349,11 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                           name: nameCtrl.text,
                           branch: branchCtrl.text,
                           birthYear: yr,
+                          excludeId: existing?.id,
                         );
                         setDlgState(() {
                           duplicateWarning = dups.isNotEmpty
-                              ? 'Phát hiện hồ sơ có thể trùng: ${dups.first.name} (${dups.first.branch}). Đề xuất gửi Ban Trị Sự gộp (merge).'
+                              ? 'Phát hiện hồ sơ có thể trùng: ${dups.first.name} (${dups.first.branch}). Đề xuất kiểm tra trước khi tạo mới.'
                               : null;
                         });
                       },
@@ -286,6 +390,8 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                         DropdownMenuItem(
                             value: 'PATERNAL', child: Text('Bên Nội (Cây Phụ Hệ)')),
                         DropdownMenuItem(
+                            value: 'SELF', child: Text('Bản thân (Chủ hộ)')),
+                        DropdownMenuItem(
                             value: 'MATERNAL',
                             child: Text('Bên Ngoại (Mạng lưới 360°)')),
                         DropdownMenuItem(
@@ -296,19 +402,39 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                       },
                     ),
                     const SizedBox(height: 10),
-                    if (selectedSide == 'PATERNAL' &&
-                        state.patrilinealMembers.isNotEmpty)
-                      DropdownButtonFormField<String>(
+                    if ((selectedSide == 'PATERNAL' || selectedSide == 'SELF') &&
+                        candidateParents.isNotEmpty)
+                      DropdownButtonFormField<String?>(
                         initialValue: selectedParentId,
                         decoration: const InputDecoration(labelText: 'Con của'),
-                        items: state.patrilinealMembers
-                            .map((m) => DropdownMenuItem(
-                                  value: m.id,
-                                  child: Text('${m.name} (Đời ${m.generation})'),
-                                ))
-                            .toList(),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('(Không chọn / Đời Khởi Tổ)'),
+                          ),
+                          ...candidateParents.map((m) => DropdownMenuItem<String?>(
+                                value: m.id,
+                                child: Text('${m.name} (Đời ${m.generation})'),
+                              )),
+                        ],
                         onChanged: (v) => setDlgState(() => selectedParentId = v),
                       ),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String?>(
+                      initialValue: selectedSpouseId,
+                      decoration: const InputDecoration(labelText: 'Vợ / Chồng (tùy chọn)'),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('(Chưa liên kết)'),
+                        ),
+                        ...candidateSpouses.map((m) => DropdownMenuItem<String?>(
+                              value: m.id,
+                              child: Text(m.name),
+                            )),
+                      ],
+                      onChanged: (v) => setDlgState(() => selectedSpouseId = v),
+                    ),
                     const SizedBox(height: 10),
                     TextField(
                       controller: branchCtrl,
@@ -333,6 +459,12 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: bioCtrl,
+                      maxLines: 2,
+                      decoration: const InputDecoration(labelText: 'Tiểu sử / Ghi chú gia sử'),
                     ),
                     const SizedBox(height: 6),
                     SwitchListTile(
@@ -381,50 +513,87 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 FilledButton(
                   onPressed: () {
                     if (nameCtrl.text.trim().isEmpty) return;
-                    final parent =
-                        selectedSide == 'PATERNAL' && selectedParentId != null
-                            ? state.findMember(selectedParentId!)
-                            : null;
-                    final nextGen = parent != null ? parent.generation + 1 : 3;
+                    final parent = selectedParentId != null
+                        ? state.findMember(selectedParentId!)
+                        : null;
+                    final nextGen = parent != null
+                        ? parent.generation + 1
+                        : (existing?.generation ?? 1);
                     final dDay =
                         !isAlive ? int.tryParse(lunarDayCtrl.text.trim()) : null;
                     final dMonth =
                         !isAlive ? int.tryParse(lunarMonthCtrl.text.trim()) : null;
+                    final deathStr = (!isAlive && dDay != null && dMonth != null)
+                        ? '${dDay.toString().padLeft(2, '0')}/${dMonth.toString().padLeft(2, '0')}${isLeapMonth ? " nhuận" : ""} Âm'
+                        : null;
 
-                    final newMember = ClanMember(
-                      id: 'm_${DateTime.now().millisecondsSinceEpoch}',
-                      name: nameCtrl.text.trim(),
-                      relation: relationCtrl.text.trim().isNotEmpty
-                          ? relationCtrl.text.trim()
-                          : 'Thành viên',
-                      branch: branchCtrl.text.trim().isNotEmpty
-                          ? branchCtrl.text.trim()
-                          : 'Chi 2 (Thứ)',
-                      generation: nextGen,
-                      birthYear: int.tryParse(birthYearCtrl.text.trim()),
-                      isAlive: isAlive,
-                      deathLunarDay: dDay,
-                      deathLunarMonth: dMonth,
-                      deathLunarLeap: isLeapMonth,
-                      deathAnniversaryLunar: (dDay != null && dMonth != null)
-                          ? '${dDay.toString().padLeft(2, '0')}/${dMonth.toString().padLeft(2, '0')}${isLeapMonth ? " nhuận" : ""} Âm'
-                          : null,
-                      phone: phoneCtrl.text.trim(),
-                      parentId: selectedSide == 'PATERNAL' ? selectedParentId : null,
-                      side: selectedSide,
-                    );
+                    late final GraphValidationResult result;
+                    if (existing == null) {
+                      final newMember = ClanMember(
+                        id: 'm_${DateTime.now().millisecondsSinceEpoch}',
+                        name: nameCtrl.text.trim(),
+                        relation: relationCtrl.text.trim().isNotEmpty
+                            ? relationCtrl.text.trim()
+                            : 'Thành viên',
+                        branch: branchCtrl.text.trim().isNotEmpty
+                            ? branchCtrl.text.trim()
+                            : 'Chi 2 (Thứ)',
+                        generation: nextGen,
+                        birthYear: int.tryParse(birthYearCtrl.text.trim()),
+                        isAlive: isAlive,
+                        deathLunarDay: dDay,
+                        deathLunarMonth: dMonth,
+                        deathLunarLeap: isLeapMonth,
+                        deathAnniversaryLunar: deathStr,
+                        phone: phoneCtrl.text.trim(),
+                        biography: bioCtrl.text.trim(),
+                        parentId: (selectedSide == 'PATERNAL' || selectedSide == 'SELF')
+                            ? selectedParentId
+                            : null,
+                        spouseId: selectedSpouseId,
+                        side: selectedSide,
+                      );
+                      result = state.addMember(newMember);
+                    } else {
+                      final updated = existing.copyWith(
+                        name: nameCtrl.text.trim(),
+                        relation: relationCtrl.text.trim().isNotEmpty
+                            ? relationCtrl.text.trim()
+                            : existing.relation,
+                        branch: branchCtrl.text.trim().isNotEmpty
+                            ? branchCtrl.text.trim()
+                            : existing.branch,
+                        generation: nextGen,
+                        birthYear: int.tryParse(birthYearCtrl.text.trim()),
+                        clearBirthYear: birthYearCtrl.text.trim().isEmpty,
+                        isAlive: isAlive,
+                        deathLunarDay: dDay,
+                        deathLunarMonth: dMonth,
+                        deathLunarLeap: isLeapMonth,
+                        deathAnniversaryLunar: deathStr,
+                        clearDeathInfo: isAlive,
+                        phone: phoneCtrl.text.trim(),
+                        biography: bioCtrl.text.trim(),
+                        parentId: selectedParentId,
+                        clearParent: selectedParentId == null,
+                        spouseId: selectedSpouseId,
+                        clearSpouse: selectedSpouseId == null,
+                        side: selectedSide,
+                      );
+                      result = state.updateMember(updated);
+                    }
 
-                    final result = state.addMember(newMember);
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         behavior: SnackBarBehavior.floating,
-                        backgroundColor:
-                            result.valid ? AppTheme.primaryEmeraldDark : AppTheme.loveRose,
+                        backgroundColor: result.valid
+                            ? AppTheme.primaryEmeraldDark
+                            : AppTheme.loveRose,
                         content: Text(
                           result.valid
-                              ? 'Đã thêm ${newMember.name} vào phả hệ (Đời $nextGen)!'
-                              : 'Lỗi quan hệ: ${result.error}',
+                              ? 'Đã lưu hồ sơ ${nameCtrl.text.trim()}!'
+                              : 'Lỗi đồ thị quan hệ: ${result.error}',
                         ),
                       ),
                     );
@@ -446,11 +615,21 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
     return AnimatedBuilder(
       animation: state,
       builder: (context, _) {
+        final hasFilter =
+            _searchQuery.trim().isNotEmpty || _selectedBranch != 'Tất cả';
+        final matched = hasFilter
+            ? state.searchMembers(
+                query: _searchQuery,
+                branch: _selectedBranch,
+              )
+            : null;
+        final highlightIds = matched?.map((m) => m.id).toSet();
+
         return Column(
           children: [
-            // Sleek Pill Switcher + Add Member button
+            // Mode Switcher + Add Member
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: Row(
                 children: [
                   Expanded(
@@ -484,10 +663,10 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                   ),
                   const SizedBox(width: 10),
                   Material(
-                    color: AppTheme.primaryEmeraldDark,
+                    color: AppTheme.inkPrimary,
                     borderRadius: BorderRadius.circular(14),
                     child: InkWell(
-                      onTap: () => _showAddMemberDialog(state),
+                      onTap: () => _showMemberEditorDialog(state),
                       borderRadius: BorderRadius.circular(14),
                       child: const SizedBox(
                         width: 46,
@@ -497,6 +676,82 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                           color: Colors.white,
                           size: 20,
                         ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Search + Branch filter bar
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      height: 40,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFF0F172A).withValues(alpha: 0.08),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.search_rounded,
+                              size: 18, color: AppTheme.inkMuted),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              onChanged: (v) => setState(() => _searchQuery = v),
+                              decoration: const InputDecoration(
+                                filled: false,
+                                border: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                isDense: true,
+                                contentPadding: EdgeInsets.zero,
+                                hintText: 'Tìm tên, vai vế...',
+                                hintStyle: TextStyle(
+                                  fontSize: 13,
+                                  color: AppTheme.inkMuted,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    height: 40,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFF0F172A).withValues(alpha: 0.08),
+                      ),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: state.availableBranches.contains(_selectedBranch)
+                            ? _selectedBranch
+                            : 'Tất cả',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.inkPrimary,
+                        ),
+                        items: state.availableBranches
+                            .map((b) => DropdownMenuItem(value: b, child: Text(b)))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) setState(() => _selectedBranch = v);
+                        },
                       ),
                     ),
                   ),
@@ -523,12 +778,14 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                           child: _mode == GenealogyViewMode.patrilineal
                               ? PatrilinealTreeWidget(
                                   members: state.members,
+                                  highlightedIds: highlightIds,
                                   largeText: widget.largeText,
                                   onSelectMember: (m) =>
                                       _showMemberDetails(state, m),
                                 )
                               : EgoNetworkGraphWidget(
                                   members: state.members,
+                                  egoMemberId: state.egoMemberId,
                                   largeText: widget.largeText,
                                   onSelectMember: (m) =>
                                       _showMemberDetails(state, m),
@@ -555,7 +812,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                   size: 14, color: AppTheme.inkMuted),
                               SizedBox(width: 4),
                               Text(
-                                'Vuốt / Chụm phóng to',
+                                'Vuốt / Chụm • Chạm thẻ xem chi tiết',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
@@ -610,7 +867,7 @@ class _ModePill extends StatelessWidget {
               Icon(
                 icon,
                 size: 16,
-                color: active ? AppTheme.primaryEmeraldDark : AppTheme.inkMuted,
+                color: active ? AppTheme.inkPrimary : AppTheme.inkMuted,
               ),
               const SizedBox(width: 6),
               Flexible(

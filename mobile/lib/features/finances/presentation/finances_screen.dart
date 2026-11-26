@@ -66,6 +66,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
       category: parsed.isFamily ? 'Quỹ chung' : 'Cá nhân',
       isShared: parsed.isFamily,
       date: 'Vừa xong',
+      note: 'Ghi nhanh từ Quick-Log',
       familyId: parsed.isFamily ? 'fam-100' : null,
     ));
     _quickLogCtrl.clear();
@@ -79,52 +80,256 @@ class _FinancesScreenState extends State<FinancesScreen> {
     );
   }
 
-  void _showAddExpenseDialog(FamilyHubState state) {
-    final titleCtrl = TextEditingController();
-    final amountCtrl = TextEditingController();
-    String category = 'Sinh hoạt';
-    bool isShared = state.activeSpace != AppSpace.personal;
+  void _showExpenseDetailSheet(FamilyHubState state, ExpenseRecord item) {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(100),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  SoftIconBadge(
+                    icon: item.isIncome
+                        ? Icons.savings_rounded
+                        : (item.isShared
+                            ? Icons.groups_rounded
+                            : Icons.lock_person_rounded),
+                    color: item.isIncome
+                        ? AppTheme.primaryEmerald
+                        : (item.isShared
+                            ? AppTheme.accentSky
+                            : AppTheme.primaryAmber),
+                    size: 48,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.title,
+                          style: const TextStyle(
+                            fontSize: 17.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${item.category} • ${item.date}',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppTheme.inkMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      item.isIncome ? 'Khoản Thu / Ngân sách' : 'Khoản Chi',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.inkSecondary,
+                      ),
+                    ),
+                    Text(
+                      '${item.isIncome ? "+" : "-"}${_formatCurrency(item.amount)} đ',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: item.isIncome
+                            ? AppTheme.primaryEmeraldDark
+                            : AppTheme.inkPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Text(
+                    'Phạm vi hiển thị: ',
+                    style: TextStyle(fontSize: 13, color: AppTheme.inkMuted),
+                  ),
+                  StatusPill(
+                    label: item.isShared
+                        ? 'Quỹ chung Gia đình'
+                        : 'Chỉ riêng Sổ Cá nhân',
+                    backgroundColor: item.isShared
+                        ? const Color(0xFFE0F2FE)
+                        : const Color(0xFFFEF3C7),
+                    textColor: item.isShared
+                        ? const Color(0xFF0369A1)
+                        : AppTheme.primaryAmberDark,
+                  ),
+                ],
+              ),
+              if (item.note.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Ghi chú: ${item.note}',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: AppTheme.inkSecondary,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 18),
+              if (!item.isShared && !item.isIncome) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.tonalIcon(
+                    icon: const Icon(Icons.share_rounded, size: 18),
+                    label: const Text('Đưa vào Quỹ Chung Gia Đình'),
+                    onPressed: () {
+                      state.promoteExpenseToFamily(item.id);
+                      Navigator.pop(ctx);
+                    },
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: const Text('Chỉnh sửa'),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _showExpenseEditorDialog(state, existing: item);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.loveRose,
+                      ),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                      label: const Text('Xóa'),
+                      onPressed: () {
+                        state.removeExpense(item.id);
+                        Navigator.pop(ctx);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showExpenseEditorDialog(
+    FamilyHubState state, {
+    ExpenseRecord? existing,
+  }) {
+    final titleCtrl = TextEditingController(text: existing?.title ?? '');
+    final amountCtrl = TextEditingController(
+      text: existing != null ? '${existing.amount}' : '',
+    );
+    final noteCtrl = TextEditingController(text: existing?.note ?? '');
+    const categories = [
+      'Sinh hoạt',
+      'Hóa đơn',
+      'Y tế',
+      'Dòng họ',
+      'Cá nhân',
+      'Ngân sách',
+      'Quỹ chung',
+    ];
+    String category = existing != null && categories.contains(existing.category)
+        ? existing.category
+        : 'Sinh hoạt';
+    bool isIncome = existing?.isIncome ?? false;
+    bool isShared =
+        existing?.isShared ?? (state.activeSpace != AppSpace.personal);
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
-          title: const Text('Ghi Khoản Chi Mới'),
+          title: Text(existing == null ? 'Ghi Thu / Chi Mới' : 'Chỉnh Sửa Giao Dịch'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Khoản Chi')),
+                    ButtonSegment(value: true, label: Text('Khoản Thu')),
+                  ],
+                  selected: {isIncome},
+                  onSelectionChanged: (s) => setDlgState(() => isIncome = s.first),
+                ),
+                const SizedBox(height: 12),
                 TextField(
                   controller: titleCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Nội dung (vd: Mua thuốc, Tiền điện)',
+                    labelText: 'Nội dung *',
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 TextField(
                   controller: amountCtrl,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Số tiền (VNĐ)'),
+                  decoration: const InputDecoration(labelText: 'Số tiền (VNĐ) *'),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
                   initialValue: category,
                   decoration: const InputDecoration(labelText: 'Danh mục'),
-                  items: const [
-                    DropdownMenuItem(value: 'Sinh hoạt', child: Text('Sinh hoạt')),
-                    DropdownMenuItem(value: 'Hóa đơn', child: Text('Hóa đơn định kỳ')),
-                    DropdownMenuItem(value: 'Y tế', child: Text('Y tế & Thuốc')),
-                    DropdownMenuItem(value: 'Dòng họ', child: Text('Đóng góp Dòng họ')),
-                    DropdownMenuItem(value: 'Cá nhân', child: Text('Cá nhân')),
-                  ],
+                  items: categories
+                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                      .toList(),
                   onChanged: (v) {
                     if (v != null) setDlgState(() => category = v);
                   },
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: noteCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(labelText: 'Ghi chú'),
+                ),
+                const SizedBox(height: 6),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Đưa vào Quỹ Chung Gia Đình'),
+                  title: const Text('Quỹ Chung Gia Đình'),
                   subtitle: const Text('Tắt = chỉ giữ riêng ở Sổ Cá Nhân'),
                   value: isShared,
                   onChanged: (v) => setDlgState(() => isShared = v),
@@ -143,23 +348,93 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
                     ) ??
                     0;
-                if (titleCtrl.text.trim().isNotEmpty && amt > 0) {
+                if (titleCtrl.text.trim().isEmpty || amt <= 0) return;
+
+                if (existing == null) {
                   state.addExpense(ExpenseRecord(
                     id: 'exp_${DateTime.now().millisecondsSinceEpoch}',
                     title: titleCtrl.text.trim(),
                     amount: amt,
                     category: category,
                     isShared: isShared,
-                    date: 'Vừa xong',
+                    isIncome: isIncome,
+                    date: 'Hôm nay',
+                    note: noteCtrl.text.trim(),
                     familyId: isShared ? 'fam-100' : null,
                   ));
-                  Navigator.pop(ctx);
+                } else {
+                  state.updateExpense(existing.copyWith(
+                    title: titleCtrl.text.trim(),
+                    amount: amt,
+                    category: category,
+                    isShared: isShared,
+                    isIncome: isIncome,
+                    note: noteCtrl.text.trim(),
+                    familyId: isShared ? 'fam-100' : null,
+                  ));
                 }
+                Navigator.pop(ctx);
               },
               child: const Text('Lưu'),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showAddBillDialog(FamilyHubState state) {
+    final titleCtrl = TextEditingController();
+    final amtCtrl = TextEditingController();
+    final dayCtrl = TextEditingController(text: '15');
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Thêm Hóa Đơn Định Kỳ'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: titleCtrl,
+              decoration: const InputDecoration(labelText: 'Tên hóa đơn *'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: amtCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Ước tính (VNĐ) *'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: dayCtrl,
+              keyboardType: TextInputType.number,
+              decoration:
+                  const InputDecoration(labelText: 'Ngày đến hạn hàng tháng (1-31)'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          FilledButton(
+            onPressed: () {
+              final amt = int.tryParse(
+                    amtCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
+                  ) ??
+                  0;
+              final due = (int.tryParse(dayCtrl.text.trim()) ?? 15).clamp(1, 31);
+              if (titleCtrl.text.trim().isEmpty || amt <= 0) return;
+              state.addRecurringBill(RecurringBill(
+                id: 'bill_${DateTime.now().millisecondsSinceEpoch}',
+                title: titleCtrl.text.trim(),
+                estimatedAmount: amt,
+                dueDayOfMonth: due,
+              ));
+              Navigator.pop(ctx);
+            },
+            child: const Text('Lưu'),
+          ),
+        ],
       ),
     );
   }
@@ -182,18 +457,24 @@ class _FinancesScreenState extends State<FinancesScreen> {
         final spentRatio = budget <= 0 ? 0.0 : (spent / budget).clamp(0.0, 1.0);
         final spentPercent = (spentRatio * 100).round();
 
+        final categoryMap = state.expenseByCategory;
+        final totalAllSpent =
+            categoryMap.values.fold<int>(0, (sum, v) => sum + v);
+        final sortedCategories = categoryMap.entries.toList()
+          ..sort((a, b) => b.value.compareTo(a.value));
+
         return Scaffold(
           backgroundColor: Colors.transparent,
           floatingActionButton: FloatingActionButton.extended(
             elevation: 2,
             icon: const Icon(Icons.add_rounded),
             label: const Text(
-              'Ghi Chi Tiêu',
+              'Ghi Thu / Chi',
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
             backgroundColor: AppTheme.primaryEmeraldDark,
             foregroundColor: Colors.white,
-            onPressed: () => _showAddExpenseDialog(state),
+            onPressed: () => _showExpenseEditorDialog(state),
           ),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
@@ -204,14 +485,14 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   borderRadius: BorderRadius.circular(24),
                   gradient: const LinearGradient(
                     colors: [
-                      AppTheme.primaryDeepPine,
-                      AppTheme.primaryEmeraldDark,
-                      Color(0xFF0E7A5D),
+                      Color(0xFF0F172A),
+                      Color(0xFF0D4F4B),
+                      AppTheme.primaryEmerald,
                     ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  boxShadow: AppTheme.coloredShadow(AppTheme.primaryEmeraldDark),
+                  boxShadow: AppTheme.coloredShadow(const Color(0xFF0F172A)),
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(24),
@@ -282,7 +563,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                             children: [
                               Expanded(
                                 child: _BalanceStat(
-                                  label: 'Ngân sách',
+                                  label: 'Ngân sách / Thu',
                                   value: '+${_formatCurrency(budget)} đ',
                                   color: const Color(0xFFA7F3D0),
                                 ),
@@ -354,9 +635,152 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 ),
               ),
 
-              const SizedBox(height: 16),
+              // 3. CATEGORY SPENDING BREAKDOWN BAR
+              if (sortedCategories.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                SoftSurfaceCard(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Phân Bổ Chi Tiêu Theo Danh Mục',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                          color: AppTheme.inkPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ...sortedCategories.take(4).map((entry) {
+                        final pct = totalAllSpent == 0
+                            ? 0.0
+                            : entry.value / totalAllSpent;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Column(
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    entry.key,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${_formatCurrency(entry.value)} đ (${(pct * 100).round()}%)',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppTheme.inkSecondary,
+                                      fontFeatures: [FontFeature.tabularFigures()],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 5),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(100),
+                                child: LinearProgressIndicator(
+                                  value: pct,
+                                  minHeight: 6,
+                                  backgroundColor: AppTheme.surfaceSubtle,
+                                  valueColor: const AlwaysStoppedAnimation(
+                                    AppTheme.accentSky,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+              ],
 
-              // 3. CUSTOM PILL SEGMENT SWITCHER
+              // 4. RECURRING BILLS SECTION
+              const SizedBox(height: 18),
+              SectionHeader(
+                title: 'Hóa Đơn Định Kỳ Hàng Tháng',
+                actionLabel: '+ Hóa đơn',
+                onAction: () => _showAddBillDialog(state),
+              ),
+              const SizedBox(height: 10),
+              SoftSurfaceCard(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < state.recurringBills.length; i++) ...[
+                      if (i > 0)
+                        const Divider(
+                          height: 1,
+                          indent: 64,
+                          endIndent: 16,
+                          color: AppTheme.borderNeutral,
+                        ),
+                      Builder(builder: (_) {
+                        final bill = state.recurringBills[i];
+                        return ListTile(
+                          leading: SoftIconBadge(
+                            icon: bill.paidThisMonth
+                                ? Icons.check_circle_rounded
+                                : Icons.receipt_long_rounded,
+                            color: bill.paidThisMonth
+                                ? AppTheme.primaryEmerald
+                                : AppTheme.primaryAmber,
+                            size: 40,
+                          ),
+                          title: Text(
+                            bill.title,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
+                          ),
+                          subtitle: Text(
+                            'Hạn ngày ${bill.dueDayOfMonth} • ~${_formatCurrency(bill.estimatedAmount)} đ',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              GestureDetector(
+                                onTap: () => state.toggleRecurringBillPaid(bill.id),
+                                child: StatusPill(
+                                  label: bill.paidThisMonth ? 'Đã đóng ✓' : 'Đóng ngay',
+                                  backgroundColor: bill.paidThisMonth
+                                      ? const Color(0xFFD1FAE5)
+                                      : const Color(0xFFFEF3C7),
+                                  textColor: bill.paidThisMonth
+                                      ? AppTheme.primaryEmeraldDark
+                                      : AppTheme.primaryAmberDark,
+                                  fontSize: 11,
+                                ),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(Icons.close_rounded,
+                                    size: 16, color: AppTheme.inkMuted),
+                                onPressed: () => state.removeRecurringBill(bill.id),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
+              // 5. CUSTOM PILL SEGMENT SWITCHER + TRANSACTIONS
+              const SectionHeader(title: 'Lịch Sử Thu Chi (Chạm Xem Chi Tiết)'),
+              const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
@@ -384,9 +808,8 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 ),
               ),
 
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
 
-              // 4. GROUPED INSET TRANSACTIONS CARD
               SoftSurfaceCard(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Column(
@@ -402,13 +825,14 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       _TransactionRow(
                         item: filtered[i],
                         formattedAmount: _formatCurrency(filtered[i].amount),
+                        onTap: () => _showExpenseDetailSheet(state, filtered[i]),
                         onPromote: () {
                           state.promoteExpenseToFamily(filtered[i].id);
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               behavior: SnackBarBehavior.floating,
                               content: Text(
-                                'Đã chuyển "${filtered[i].title}" vào Quỹ Chung (các mục riêng tư khác vẫn giữ kín)!',
+                                'Đã chuyển "${filtered[i].title}" vào Quỹ Chung!',
                               ),
                             ),
                           );
@@ -515,11 +939,13 @@ class _FilterPill extends StatelessWidget {
 class _TransactionRow extends StatelessWidget {
   final ExpenseRecord item;
   final String formattedAmount;
+  final VoidCallback onTap;
   final VoidCallback onPromote;
 
   const _TransactionRow({
     required this.item,
     required this.formattedAmount,
+    required this.onTap,
     required this.onPromote,
   });
 
@@ -532,93 +958,96 @@ class _TransactionRow extends StatelessWidget {
         ? Icons.savings_rounded
         : (item.isShared ? Icons.groups_rounded : Icons.lock_person_rounded);
 
-    return Padding(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              SoftIconBadge(icon: iconData, color: iconColor),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                SoftIconBadge(icon: iconData, color: iconColor),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.title,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14.5,
+                          color: AppTheme.inkPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${item.category} • ${item.date} • ${item.isShared ? "Quỹ chung" : "Riêng tư"}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.inkMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${item.isIncome ? "+" : "-"}$formattedAmount đ',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14.5,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: item.isIncome
+                        ? AppTheme.primaryEmeraldDark
+                        : AppTheme.inkPrimary,
+                  ),
+                ),
+              ],
+            ),
+            if (!item.isShared && !item.isIncome) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFFBEB),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      item.title,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14.5,
-                        color: AppTheme.inkPrimary,
+                    const Text(
+                      'Khoản chi riêng tư',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: AppTheme.primaryAmberDark,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${item.category} • ${item.date} • ${item.isShared ? "Quỹ chung" : "Riêng tư"}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.inkMuted,
+                    GestureDetector(
+                      onTap: onPromote,
+                      child: const Row(
+                        children: [
+                          Icon(Icons.share_rounded,
+                              size: 14, color: AppTheme.primaryEmeraldDark),
+                          SizedBox(width: 4),
+                          Text(
+                            'Đưa vào Quỹ chung',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.primaryEmeraldDark,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Text(
-                '${item.isIncome ? "+" : "-"}$formattedAmount đ',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14.5,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  color: item.isIncome
-                      ? AppTheme.primaryEmeraldDark
-                      : AppTheme.inkPrimary,
-                ),
-              ),
             ],
-          ),
-          if (!item.isShared && !item.isIncome) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFFBEB),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Khoản chi riêng tư',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: AppTheme.primaryAmberDark,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: onPromote,
-                    child: const Row(
-                      children: [
-                        Icon(Icons.share_rounded,
-                            size: 14, color: AppTheme.primaryEmeraldDark),
-                        SizedBox(width: 4),
-                        Text(
-                          'Đưa vào Quỹ chung',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.primaryEmeraldDark,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ],
-        ],
+        ),
       ),
     );
   }

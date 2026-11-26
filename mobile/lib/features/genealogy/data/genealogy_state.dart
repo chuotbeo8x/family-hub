@@ -11,6 +11,14 @@ class RelationEdge {
     required this.to,
     required this.type,
   });
+
+  Map<String, dynamic> toJson() => {'from': from, 'to': to, 'type': type};
+
+  factory RelationEdge.fromJson(Map<String, dynamic> json) => RelationEdge(
+        from: json['from'] as String,
+        to: json['to'] as String,
+        type: json['type'] as String,
+      );
 }
 
 class GraphValidationResult {
@@ -34,6 +42,7 @@ class ClanMember {
   final String? deathAnniversaryLunar;
   final String? solarEquivalent;
   final String phone;
+  final String biography;
   final String? parentId;
   final String? spouseId;
   final String side; // 'PATERNAL' | 'MATERNAL' | 'SELF' | 'SPOUSE'
@@ -53,11 +62,57 @@ class ClanMember {
     this.deathAnniversaryLunar,
     this.solarEquivalent,
     this.phone = '',
+    this.biography = '',
     this.parentId,
     this.spouseId,
     this.side = 'PATERNAL',
     this.childrenIds = const [],
   });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'relation': relation,
+        'branch': branch,
+        'generation': generation,
+        'birthYear': birthYear,
+        'isAlive': isAlive,
+        'deathLunarDay': deathLunarDay,
+        'deathLunarMonth': deathLunarMonth,
+        'deathLunarLeap': deathLunarLeap,
+        'deathAnniversaryLunar': deathAnniversaryLunar,
+        'solarEquivalent': solarEquivalent,
+        'phone': phone,
+        'biography': biography,
+        'parentId': parentId,
+        'spouseId': spouseId,
+        'side': side,
+        'childrenIds': childrenIds,
+      };
+
+  factory ClanMember.fromJson(Map<String, dynamic> json) => ClanMember(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        relation: json['relation'] as String,
+        branch: json['branch'] as String,
+        generation: (json['generation'] as num).toInt(),
+        birthYear: (json['birthYear'] as num?)?.toInt(),
+        isAlive: json['isAlive'] as bool? ?? true,
+        deathLunarDay: (json['deathLunarDay'] as num?)?.toInt(),
+        deathLunarMonth: (json['deathLunarMonth'] as num?)?.toInt(),
+        deathLunarLeap: json['deathLunarLeap'] as bool? ?? false,
+        deathAnniversaryLunar: json['deathAnniversaryLunar'] as String?,
+        solarEquivalent: json['solarEquivalent'] as String?,
+        phone: json['phone'] as String? ?? '',
+        biography: json['biography'] as String? ?? '',
+        parentId: json['parentId'] as String?,
+        spouseId: json['spouseId'] as String?,
+        side: json['side'] as String? ?? 'PATERNAL',
+        childrenIds: (json['childrenIds'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
+      );
 
   ClanMember copyWith({
     String? name,
@@ -65,15 +120,20 @@ class ClanMember {
     String? branch,
     int? generation,
     int? birthYear,
+    bool clearBirthYear = false,
     bool? isAlive,
     int? deathLunarDay,
     int? deathLunarMonth,
     bool? deathLunarLeap,
     String? deathAnniversaryLunar,
+    bool clearDeathInfo = false,
     String? solarEquivalent,
     String? phone,
+    String? biography,
     String? parentId,
+    bool clearParent = false,
     String? spouseId,
+    bool clearSpouse = false,
     String? side,
     List<String>? childrenIds,
   }) {
@@ -83,16 +143,23 @@ class ClanMember {
       relation: relation ?? this.relation,
       branch: branch ?? this.branch,
       generation: generation ?? this.generation,
-      birthYear: birthYear ?? this.birthYear,
+      birthYear: clearBirthYear ? null : (birthYear ?? this.birthYear),
       isAlive: isAlive ?? this.isAlive,
-      deathLunarDay: deathLunarDay ?? this.deathLunarDay,
-      deathLunarMonth: deathLunarMonth ?? this.deathLunarMonth,
-      deathLunarLeap: deathLunarLeap ?? this.deathLunarLeap,
-      deathAnniversaryLunar: deathAnniversaryLunar ?? this.deathAnniversaryLunar,
-      solarEquivalent: solarEquivalent ?? this.solarEquivalent,
+      deathLunarDay:
+          clearDeathInfo ? null : (deathLunarDay ?? this.deathLunarDay),
+      deathLunarMonth:
+          clearDeathInfo ? null : (deathLunarMonth ?? this.deathLunarMonth),
+      deathLunarLeap:
+          clearDeathInfo ? false : (deathLunarLeap ?? this.deathLunarLeap),
+      deathAnniversaryLunar: clearDeathInfo
+          ? null
+          : (deathAnniversaryLunar ?? this.deathAnniversaryLunar),
+      solarEquivalent:
+          clearDeathInfo ? null : (solarEquivalent ?? this.solarEquivalent),
       phone: phone ?? this.phone,
-      parentId: parentId ?? this.parentId,
-      spouseId: spouseId ?? this.spouseId,
+      biography: biography ?? this.biography,
+      parentId: clearParent ? null : (parentId ?? this.parentId),
+      spouseId: clearSpouse ? null : (spouseId ?? this.spouseId),
       side: side ?? this.side,
       childrenIds: childrenIds ?? this.childrenIds,
     );
@@ -115,6 +182,8 @@ class ClanMember {
 }
 
 class GenealogyState extends ChangeNotifier {
+  String _egoMemberId = 'm5';
+
   final List<ClanMember> _members = [
     const ClanMember(
       id: 'm1',
@@ -128,6 +197,7 @@ class GenealogyState extends ChangeNotifier {
       deathLunarMonth: 3,
       deathAnniversaryLunar: '03/03 Âm',
       solarEquivalent: '19/04/2026',
+      biography: 'Người lập nghiệp và xây dựng Nhà thờ Đại Tôn tại quê Nam Sách.',
       childrenIds: ['m2', 'm3'],
     ),
     const ClanMember(
@@ -142,6 +212,7 @@ class GenealogyState extends ChangeNotifier {
       deathLunarMonth: 5,
       deathAnniversaryLunar: '15/05 Âm',
       solarEquivalent: '29/06/2026',
+      biography: 'Trưởng chi đời thứ II, từng tham gia công tác giáo dục địa phương.',
       parentId: 'm1',
       childrenIds: ['m4'],
     ),
@@ -157,6 +228,7 @@ class GenealogyState extends ChangeNotifier {
       deathLunarMonth: 10,
       deathAnniversaryLunar: '20/10 Âm',
       solarEquivalent: '28/11/2026',
+      biography: 'Thứ chi đời thứ II, có công khôi phục sổ gia phả năm 1998.',
       parentId: 'm1',
       childrenIds: ['m5'],
     ),
@@ -169,6 +241,7 @@ class GenealogyState extends ChangeNotifier {
       birthYear: 1962,
       isAlive: true,
       phone: '0912345678',
+      biography: 'Trưởng Ban Trị Sự Đại Tộc Nguyễn Văn, phụ trách tổ chức giỗ họ.',
       parentId: 'm2',
       childrenIds: [],
     ),
@@ -181,6 +254,7 @@ class GenealogyState extends ChangeNotifier {
       birthYear: 1988,
       isAlive: true,
       phone: '0987654321',
+      biography: 'Kỹ sư công nghệ, quản trị số hóa gia phả Chi 2.',
       parentId: 'm3',
       spouseId: 'm6',
       side: 'SELF',
@@ -195,6 +269,8 @@ class GenealogyState extends ChangeNotifier {
       birthYear: 1990,
       isAlive: true,
       phone: '0909112233',
+      biography: 'Quản trị quỹ sinh hoạt và chăm lo sức khỏe gia đình.',
+      parentId: 'm7',
       spouseId: 'm5',
       side: 'SPOUSE',
       childrenIds: ['m8'],
@@ -208,6 +284,7 @@ class GenealogyState extends ChangeNotifier {
       birthYear: 1963,
       isAlive: true,
       phone: '0918776655',
+      biography: 'Hiện sinh sống tại quê ngoại Hải Dương.',
       side: 'MATERNAL',
       childrenIds: ['m6'],
     ),
@@ -219,6 +296,7 @@ class GenealogyState extends ChangeNotifier {
       generation: 4,
       birthYear: 2013,
       isAlive: true,
+      biography: 'Học sinh giỏi môn Toán, nhận thưởng Quỹ Khuyến Học dòng họ.',
       parentId: 'm5',
       childrenIds: [],
     ),
@@ -236,9 +314,26 @@ class GenealogyState extends ChangeNotifier {
 
   List<ClanMember> get members => List.unmodifiable(_members);
   List<RelationEdge> get edges => List.unmodifiable(_edges);
+  String get egoMemberId => _egoMemberId;
+
+  ClanMember? get egoMember => findMember(_egoMemberId) ?? _members.firstOrNull;
 
   List<ClanMember> get patrilinealMembers =>
       _members.where((m) => m.side == 'PATERNAL' || m.side == 'SELF').toList();
+
+  List<String> get availableBranches {
+    final set = <String>{'Tất cả'};
+    for (final m in _members) {
+      if (m.branch.trim().isNotEmpty) set.add(m.branch.trim());
+    }
+    return set.toList();
+  }
+
+  void setEgoMember(String memberId) {
+    if (findMember(memberId) == null) return;
+    _egoMemberId = memberId;
+    notifyListeners();
+  }
 
   /// Validates that adding [newEdge] does not introduce a cycle in PARENT_CHILD graph.
   GraphValidationResult validateNoCycle(RelationEdge newEdge) {
@@ -252,7 +347,6 @@ class GenealogyState extends ChangeNotifier {
       return const GraphValidationResult(valid: true);
     }
 
-    // Build adjacency list of existing PARENT_CHILD edges + newEdge
     final adj = <String, List<String>>{};
     for (final e in [..._edges, newEdge]) {
       if (e.type == 'PARENT_CHILD') {
@@ -260,7 +354,6 @@ class GenealogyState extends ChangeNotifier {
       }
     }
 
-    // Check if newEdge.from is reachable from newEdge.to
     final visited = <String>{};
     final stack = <String>[newEdge.to];
     while (stack.isNotEmpty) {
@@ -281,16 +374,18 @@ class GenealogyState extends ChangeNotifier {
     return const GraphValidationResult(valid: true);
   }
 
-  /// Duplicate Shadow Profile Detection (Review Focus #4):
-  /// Finds existing profiles matching normalized name + branch (and optionally birthYear).
+  /// Duplicate Shadow Profile Detection (Review Focus #4).
   List<ClanMember> findPotentialDuplicates({
     required String name,
     required String branch,
     int? birthYear,
+    String? excludeId,
   }) {
     final normalized = name.trim().toLowerCase();
     final normBranch = branch.trim().toLowerCase();
+    if (normalized.isEmpty) return const [];
     return _members.where((m) {
+      if (excludeId != null && m.id == excludeId) return false;
       final sameName = m.name.trim().toLowerCase() == normalized;
       final sameBranch = m.branch.trim().toLowerCase() == normBranch;
       final sameYear =
@@ -299,7 +394,6 @@ class GenealogyState extends ChangeNotifier {
     }).toList();
   }
 
-  /// Adds a member and links to [member.parentId] if provided (with cycle validation).
   GraphValidationResult addMember(ClanMember member) {
     if (member.parentId != null && member.parentId!.isNotEmpty) {
       final edge = RelationEdge(
@@ -319,13 +413,103 @@ class GenealogyState extends ChangeNotifier {
         );
       }
     }
+    if (member.spouseId != null && member.spouseId!.isNotEmpty) {
+      _edges.add(RelationEdge(
+        from: member.spouseId!,
+        to: member.id,
+        type: 'SPOUSE',
+      ));
+      final sIdx = _members.indexWhere((m) => m.id == member.spouseId);
+      if (sIdx != -1) {
+        _members[sIdx] = _members[sIdx].copyWith(spouseId: member.id);
+      }
+    }
     _members.add(member);
     notifyListeners();
     return const GraphValidationResult(valid: true);
   }
 
+  GraphValidationResult updateMember(ClanMember updated) {
+    final idx = _members.indexWhere((m) => m.id == updated.id);
+    if (idx == -1) {
+      return const GraphValidationResult(valid: false, error: 'MEMBER_NOT_FOUND');
+    }
+    final old = _members[idx];
+
+    // If parent changed, validate cycle first
+    if (old.parentId != updated.parentId) {
+      if (updated.parentId != null && updated.parentId!.isNotEmpty) {
+        final check = validateNoCycle(RelationEdge(
+          from: updated.parentId!,
+          to: updated.id,
+          type: 'PARENT_CHILD',
+        ));
+        if (!check.valid) return check;
+      }
+      // Remove old parent edge
+      _edges.removeWhere(
+        (e) => e.type == 'PARENT_CHILD' && e.to == updated.id,
+      );
+      if (old.parentId != null) {
+        final oldPIdx = _members.indexWhere((m) => m.id == old.parentId);
+        if (oldPIdx != -1) {
+          _members[oldPIdx] = _members[oldPIdx].copyWith(
+            childrenIds: _members[oldPIdx]
+                .childrenIds
+                .where((c) => c != updated.id)
+                .toList(),
+          );
+        }
+      }
+      if (updated.parentId != null && updated.parentId!.isNotEmpty) {
+        _edges.add(RelationEdge(
+          from: updated.parentId!,
+          to: updated.id,
+          type: 'PARENT_CHILD',
+        ));
+        final newPIdx = _members.indexWhere((m) => m.id == updated.parentId);
+        if (newPIdx != -1 &&
+            !_members[newPIdx].childrenIds.contains(updated.id)) {
+          _members[newPIdx] = _members[newPIdx].copyWith(
+            childrenIds: [..._members[newPIdx].childrenIds, updated.id],
+          );
+        }
+      }
+    }
+
+    // Update spouse link if changed
+    if (old.spouseId != updated.spouseId) {
+      _edges.removeWhere(
+        (e) =>
+            e.type == 'SPOUSE' && (e.from == updated.id || e.to == updated.id),
+      );
+      if (old.spouseId != null) {
+        final oldS = _members.indexWhere((m) => m.id == old.spouseId);
+        if (oldS != -1) {
+          _members[oldS] = _members[oldS].copyWith(clearSpouse: true);
+        }
+      }
+      if (updated.spouseId != null && updated.spouseId!.isNotEmpty) {
+        _edges.add(RelationEdge(
+          from: updated.id,
+          to: updated.spouseId!,
+          type: 'SPOUSE',
+        ));
+        final newS = _members.indexWhere((m) => m.id == updated.spouseId);
+        if (newS != -1) {
+          _members[newS] = _members[newS].copyWith(spouseId: updated.id);
+        }
+      }
+    }
+
+    _members[idx] = updated;
+    notifyListeners();
+    return const GraphValidationResult(valid: true);
+  }
+
   GraphValidationResult linkParentChild(String parentId, String childId) {
-    final edge = RelationEdge(from: parentId, to: childId, type: 'PARENT_CHILD');
+    final edge =
+        RelationEdge(from: parentId, to: childId, type: 'PARENT_CHILD');
     final check = validateNoCycle(edge);
     if (!check.valid) return check;
     _edges.add(edge);
@@ -343,11 +527,22 @@ class GenealogyState extends ChangeNotifier {
     _members.removeWhere((m) => m.id == id);
     _edges.removeWhere((e) => e.from == id || e.to == id);
     for (var i = 0; i < _members.length; i++) {
-      if (_members[i].childrenIds.contains(id)) {
-        _members[i] = _members[i].copyWith(
-          childrenIds: _members[i].childrenIds.where((c) => c != id).toList(),
+      var m = _members[i];
+      if (m.childrenIds.contains(id)) {
+        m = m.copyWith(
+          childrenIds: m.childrenIds.where((c) => c != id).toList(),
         );
       }
+      if (m.parentId == id) {
+        m = m.copyWith(clearParent: true);
+      }
+      if (m.spouseId == id) {
+        m = m.copyWith(clearSpouse: true);
+      }
+      _members[i] = m;
+    }
+    if (_egoMemberId == id && _members.isNotEmpty) {
+      _egoMemberId = _members.first.id;
     }
     notifyListeners();
   }
@@ -361,5 +556,44 @@ class GenealogyState extends ChangeNotifier {
 
   List<ClanMember> childrenOf(String parentId) {
     return _members.where((m) => m.parentId == parentId).toList();
+  }
+
+  List<ClanMember> searchMembers({String query = '', String branch = 'Tất cả'}) {
+    final q = query.trim().toLowerCase();
+    return _members.where((m) {
+      final branchOk = branch == 'Tất cả' || m.branch == branch;
+      final queryOk = q.isEmpty ||
+          m.name.toLowerCase().contains(q) ||
+          m.relation.toLowerCase().contains(q) ||
+          m.branch.toLowerCase().contains(q);
+      return branchOk && queryOk;
+    }).toList();
+  }
+
+  Map<String, dynamic> toJson() => {
+        'egoMemberId': _egoMemberId,
+        'members': _members.map((m) => m.toJson()).toList(),
+        'edges': _edges.map((e) => e.toJson()).toList(),
+      };
+
+  void loadFromJson(Map<String, dynamic> json) {
+    final rawMembers = json['members'] as List<dynamic>?;
+    final rawEdges = json['edges'] as List<dynamic>?;
+    if (rawMembers != null && rawMembers.isNotEmpty) {
+      _members
+        ..clear()
+        ..addAll(rawMembers
+            .map((e) => ClanMember.fromJson(e as Map<String, dynamic>)));
+    }
+    if (rawEdges != null) {
+      _edges
+        ..clear()
+        ..addAll(rawEdges
+            .map((e) => RelationEdge.fromJson(e as Map<String, dynamic>)));
+    }
+    if (json['egoMemberId'] is String) {
+      _egoMemberId = json['egoMemberId'] as String;
+    }
+    notifyListeners();
   }
 }

@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../genealogy/presentation/genealogy_dual_view.dart';
 
-/// Chế Độ Người Cao Tuổi Chuẩn Mực & Nút Báo Động SOS — Serene, dignified, ultra-legible.
+/// Chế Độ Người Cao Tuổi — Real 115 & Speed-Dial calls, Emergency SMS, Love Inbox History, Contact CRUD.
 class SeniorDashboardScreen extends StatefulWidget {
   const SeniorDashboardScreen({super.key});
 
@@ -20,7 +21,25 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
     return FamilyHubScope.maybeOf(context) ?? _fallbackState;
   }
 
-  void _triggerSos() {
+  Future<void> _dial(String name, String phone) async {
+    final ok = await NativeActionsService.dialPhone(phone);
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            'Số điện thoại $name: $phone',
+            style: const TextStyle(fontSize: 16),
+          ),
+        ),
+      );
+    }
+  }
+
+  void _triggerSos(FamilyHubState state) {
+    final primaryContact =
+        state.seniorContacts.isNotEmpty ? state.seniorContacts.first : null;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -31,7 +50,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Xác Nhận Báo Động SOS?',
+                'Báo Động Khẩn Cấp (SOS)',
                 style: TextStyle(
                   color: Color(0xFF991B1B),
                   fontWeight: FontWeight.w800,
@@ -42,40 +61,169 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
           ],
         ),
         content: const Text(
-          'Hệ thống sẽ ngay lập tức:\n'
-          '1. Đổ chuông reo lớn trên máy Con Trai (Hùng) & Con Dâu (Mai).\n'
-          '2. Gửi tọa độ GPS hiện tại cho gia đình.\n'
-          '3. Sẵn sàng gọi xe cấp cứu 115.',
+          'Chọn hành động khẩn cấp ngay lập tức:\n'
+          '• Gọi Cấp Cứu 115 trực tiếp.\n'
+          '• Hoặc gửi SMS khẩn cấp & gọi điện cho con cháu.',
           style: TextStyle(fontSize: 17, color: Color(0xFF7F1D1D), height: 1.5),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Bấm Nhầm / Hủy', style: TextStyle(fontSize: 17)),
+            child: const Text('Bấm Nhầm / Hủy', style: TextStyle(fontSize: 16)),
           ),
+          if (primaryContact != null)
+            OutlinedButton.icon(
+              icon: const Icon(Icons.sms_rounded),
+              label: Text('SMS ${primaryContact.name}'),
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await NativeActionsService.sendSms(
+                  primaryContact.phone,
+                  'KHẨN CẤP (SOS) từ Family Hub: Bố/Mẹ đang cần giúp đỡ ngay lập tức! Hãy gọi lại hoặc về nhà ngay!',
+                );
+              },
+            ),
           FilledButton.icon(
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFFDC2626),
             ),
             icon: const Icon(Icons.phone_in_talk_rounded),
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  behavior: SnackBarBehavior.floating,
-                  content: Text(
-                    'ĐÃ PHÁT CHUÔNG BÁO ĐỘNG SOS TỚI CON CHÁU & SẴN SÀNG GỌI 115!',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                  backgroundColor: Color(0xFFDC2626),
-                  duration: Duration(seconds: 5),
-                ),
-              );
+              await _dial('Cấp cứu 115', '115');
             },
             label: const Text(
-              'PHÁT SOS & GỌI 115',
+              'GỌI 115 NGAY',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showLoveHistorySheet(BuildContext context, FamilyHubState state) {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Hộp Thư Yêu Thương Từ Con Cháu',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: state.loveMessages.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  itemBuilder: (_, idx) {
+                    final m = state.loveMessages[idx];
+                    return SoftSurfaceCard(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${m.sender} • ${m.timestampLabel}',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.loveRoseDark,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '"${m.message}"',
+                            style: const TextStyle(
+                              fontSize: 17.5,
+                              fontStyle: FontStyle.italic,
+                              height: 1.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showContactEditorDialog(
+    BuildContext context,
+    FamilyHubState state, {
+    SeniorContact? existing,
+  }) {
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final relCtrl = TextEditingController(text: existing?.relation ?? 'Con');
+    final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(existing == null ? 'Thêm Số Gọi Nhanh' : 'Sửa Số Gọi Nhanh'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Họ tên *'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: relCtrl,
+              decoration: const InputDecoration(labelText: 'Mối quan hệ (vd: Con Trai)'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'Số điện thoại *'),
+            ),
+          ],
+        ),
+        actions: [
+          if (existing != null)
+            TextButton(
+              onPressed: () {
+                state.removeSeniorContact(existing.id);
+                Navigator.pop(ctx);
+              },
+              child: const Text('Xóa', style: TextStyle(color: AppTheme.loveRose)),
+            ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          FilledButton(
+            onPressed: () {
+              if (nameCtrl.text.trim().isEmpty || phoneCtrl.text.trim().isEmpty) {
+                return;
+              }
+              if (existing == null) {
+                state.addSeniorContact(SeniorContact(
+                  id: 'sc_${DateTime.now().millisecondsSinceEpoch}',
+                  name: nameCtrl.text.trim(),
+                  relation: relCtrl.text.trim(),
+                  phone: phoneCtrl.text.trim(),
+                ));
+              } else {
+                state.updateSeniorContact(existing.copyWith(
+                  name: nameCtrl.text.trim(),
+                  relation: relCtrl.text.trim(),
+                  phone: phoneCtrl.text.trim(),
+                ));
+              }
+              Navigator.pop(ctx);
+            },
+            child: const Text('Lưu'),
           ),
         ],
       ),
@@ -166,8 +314,8 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                 color: Colors.transparent,
                 borderRadius: BorderRadius.circular(24),
                 child: InkWell(
-                  onTap: _triggerSos,
-                  onLongPress: _triggerSos,
+                  onTap: () => _triggerSos(state),
+                  onLongPress: () => _triggerSos(state),
                   borderRadius: BorderRadius.circular(24),
                   child: Padding(
                     padding: const EdgeInsets.all(20),
@@ -201,7 +349,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                               ),
                               SizedBox(height: 3),
                               Text(
-                                'Bấm khi cần giúp đỡ • Gọi con cháu & 115',
+                                'Bấm khi cần giúp đỡ • Gọi 115 & SMS con cháu',
                                 style: TextStyle(
                                   fontSize: 14.5,
                                   color: Color(0xFFFEE2E2),
@@ -321,11 +469,12 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
 
             const SizedBox(height: 18),
 
-            // 3. CRISP LOVE LETTER INBOX
+            // 3. CRISP LOVE LETTER INBOX (Tap to view full history)
             if (latestLove != null)
               SoftSurfaceCard(
                 padding: const EdgeInsets.all(20),
                 color: Colors.white,
+                onTap: () => _showLoveHistorySheet(context, state),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -351,7 +500,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                 ),
                               ),
                               Text(
-                                latestLove.timestampLabel,
+                                '${latestLove.timestampLabel} • Xem ${state.loveMessages.length} thư',
                                 style: const TextStyle(
                                   fontSize: 14,
                                   color: AppTheme.inkMuted,
@@ -468,16 +617,26 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
 
             const SizedBox(height: 6),
 
-            // 5. DÒNG HỌ & GỌI CON CHÁU NHANH 1-CHẠM
-            const Text(
-              'Dòng Họ & Gọi Con Cháu Nhanh',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.inkPrimary,
-              ),
+            // 5. DÒNG HỌ & GỌI CON CHÁU NHANH 1-CHẠM (Editable contacts!)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Dòng Họ & Gọi Nhanh',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.inkPrimary,
+                  ),
+                ),
+                TextButton.icon(
+                  icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                  label: const Text('Thêm số'),
+                  onPressed: () => _showContactEditorDialog(context, state),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
@@ -502,26 +661,26 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
               ],
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildContactCard(
-                    'Hùng (Con Trai)',
-                    '0987654321',
-                    AppTheme.primaryEmerald,
-                    AppTheme.primaryEmeraldDark,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildContactCard(
-                    'Mai (Con Dâu)',
-                    '0909112233',
-                    const Color(0xFFF43F5E),
-                    AppTheme.loveRoseDark,
-                  ),
-                ),
-              ],
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 0.92,
+              ),
+              itemCount: state.seniorContacts.length,
+              itemBuilder: (ctx, idx) {
+                final c = state.seniorContacts[idx];
+                return _buildContactCard(
+                  context,
+                  state,
+                  c,
+                  idx.isEven ? AppTheme.primaryEmerald : const Color(0xFFF43F5E),
+                  idx.isEven ? AppTheme.primaryEmeraldDark : AppTheme.loveRoseDark,
+                );
+              },
             ),
           ],
         );
@@ -559,45 +718,48 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
   }
 
   Widget _buildContactCard(
-    String name,
-    String phone,
+    BuildContext context,
+    FamilyHubState state,
+    SeniorContact contact,
     Color start,
     Color end,
   ) {
     return SoftSurfaceCard(
-      padding: const EdgeInsets.all(18),
-      onTap: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            content: Text(
-              'Đang quay số gọi $name ($phone)...',
-              style: const TextStyle(fontSize: 16),
+      padding: const EdgeInsets.all(14),
+      onTap: () => _dial(contact.name, contact.phone),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Align(
+            alignment: Alignment.topRight,
+            child: GestureDetector(
+              onTap: () =>
+                  _showContactEditorDialog(context, state, existing: contact),
+              child: const Icon(Icons.edit_outlined,
+                  size: 16, color: AppTheme.inkMuted),
             ),
           ),
-        );
-      },
-      child: Column(
-        children: [
           PersonMonogramAvatar(
-            name: name,
-            size: 56,
+            name: contact.name,
+            size: 52,
             startColor: start,
             endColor: end,
           ),
-          const SizedBox(height: 10),
-          Text(
-            name,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16.5),
-          ),
           const SizedBox(height: 8),
+          Text(
+            '${contact.name} (${contact.relation})',
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+          ),
+          const SizedBox(height: 6),
           const StatusPill(
             label: 'Bấm để gọi',
             icon: Icons.call_rounded,
             backgroundColor: Color(0xFFD1FAE5),
             textColor: AppTheme.primaryEmeraldDark,
-            fontSize: 14,
+            fontSize: 13.5,
           ),
         ],
       ),

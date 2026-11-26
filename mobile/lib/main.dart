@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'core/notifications/local_alarm_service.dart';
 import 'core/state/app_state.dart';
+import 'core/storage/local_database.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/hub_components.dart';
 import 'features/calendar/presentation/calendar_screen.dart';
@@ -9,7 +11,7 @@ import 'features/notebook/presentation/notebook_hub_screen.dart';
 import 'features/senior/presentation/senior_dashboard_screen.dart';
 import 'features/today/presentation/today_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
@@ -17,7 +19,12 @@ void main() {
       statusBarIconBrightness: Brightness.dark,
     ),
   );
-  runApp(const FamilyHubApp());
+  final state = FamilyHubState(
+    storage: SqliteKeyValueStore(),
+    alarmService: NativeLocalAlarmService(),
+  );
+  await state.loadFromStorage();
+  runApp(FamilyHubApp(initialState: state));
 }
 
 class FamilyHubApp extends StatefulWidget {

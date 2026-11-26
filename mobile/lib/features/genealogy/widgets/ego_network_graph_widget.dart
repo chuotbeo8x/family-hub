@@ -4,80 +4,103 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../data/genealogy_state.dart';
 
-/// 360-degree Ego-Centric Kinship Constellation with real orbital CustomPainter rings
-/// and curved spokes connecting Ego to Paternal, Maternal, Spouse, and Children.
+/// 360-degree Ego-Centric Kinship Constellation dynamically centered around ANY chosen [egoMemberId].
 class EgoNetworkGraphWidget extends StatelessWidget {
   final List<ClanMember> members;
+  final String? egoMemberId;
   final void Function(ClanMember member)? onSelectMember;
   final bool largeText;
 
   const EgoNetworkGraphWidget({
     super.key,
     this.members = const [],
+    this.egoMemberId,
     this.onSelectMember,
     this.largeText = false,
   });
 
+  ClanMember? _findById(String? id) {
+    if (id == null) return null;
+    for (final m in members) {
+      if (m.id == id) return m;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final ego = members.where((m) => m.side == 'SELF').firstOrNull;
-    final spouse = members.where((m) => m.side == 'SPOUSE').firstOrNull;
-    final paternal = members
-        .where((m) => m.side == 'PATERNAL' && m.generation <= 3)
-        .take(2)
-        .toList();
-    final maternal = members.where((m) => m.side == 'MATERNAL').take(2).toList();
+    final ego = _findById(egoMemberId) ??
+        members.where((m) => m.side == 'SELF').firstOrNull ??
+        members.firstOrNull;
+
+    final spouse = ego != null ? _findById(ego.spouseId) : null;
+    final directParent = ego != null ? _findById(ego.parentId) : null;
+    final inLawParent = spouse != null ? _findById(spouse.parentId) : null;
+
     final children = ego != null
-        ? members.where((m) => m.parentId == ego.id).take(2).toList()
+        ? members
+            .where((m) =>
+                m.parentId == ego.id ||
+                (spouse != null && m.parentId == spouse.id))
+            .toList()
         : <ClanMember>[];
 
-    // Assemble satellite nodes around the center Ego node
-    final satellites = <({ClanMember member, String badge, Color color, double angle})>[];
-    if (spouse != null) {
-      satellites.add((
-        member: spouse,
-        badge: 'Vợ / Chồng',
-        color: AppTheme.loveRose,
-        angle: 0, // right
-      ));
+    final siblings = (ego != null && ego.parentId != null)
+        ? members
+            .where((m) => m.parentId == ego.parentId && m.id != ego.id)
+            .toList()
+        : <ClanMember>[];
+
+    // Collect distinct satellite nodes dynamically around the chosen Ego
+    final seen = <String>{if (ego != null) ego.id};
+    final rawSatellites = <({ClanMember member, String badge, Color color})>[];
+
+    void addSat(ClanMember? m, String badge, Color color) {
+      if (m != null && seen.add(m.id)) {
+        rawSatellites.add((member: m, badge: badge, color: color));
+      }
     }
-    for (var i = 0; i < paternal.length; i++) {
-      satellites.add((
-        member: paternal[i],
-        badge: 'Bên Nội',
-        color: const Color(0xFF0284C7),
-        angle: -math.pi * 0.72 - i * 0.36, // top-left / left
-      ));
+
+    addSat(spouse, 'Vợ / Chồng', AppTheme.loveRose);
+    addSat(directParent, 'Cha / Mẹ', const Color(0xFF0284C7));
+    addSat(inLawParent, 'Bên Ngoại / Thông gia', const Color(0xFF9333EA));
+    for (final s in siblings) {
+      addSat(s, 'Anh / Chị / Em', AppTheme.primaryAmber);
     }
-    for (var i = 0; i < maternal.length; i++) {
-      satellites.add((
-        member: maternal[i],
-        badge: 'Bên Ngoại',
-        color: const Color(0xFF9333EA),
-        angle: -math.pi * 0.28 - i * 0.3, // top-right
-      ));
+    for (final c in children) {
+      addSat(c, 'Con cái', AppTheme.primaryEmerald);
     }
-    for (var i = 0; i < children.length; i++) {
+    // Include grandparent or maternal relatives if network is small
+    if (directParent != null) {
+      addSat(_findById(directParent.parentId), 'Ông / Cụ', AppTheme.royalIndigo);
+    }
+
+    final satellites =
+        <({ClanMember member, String badge, Color color, double angle})>[];
+    final count = rawSatellites.length;
+    for (var i = 0; i < count; i++) {
+      final angle = -math.pi / 2 + (2 * math.pi * i / count);
       satellites.add((
-        member: children[i],
-        badge: 'Con cái',
-        color: AppTheme.primaryEmerald,
-        angle: math.pi * 0.5 + (i - (children.length - 1) / 2) * 0.45, // bottom
+        member: rawSatellites[i].member,
+        badge: rawSatellites[i].badge,
+        color: rawSatellites[i].color,
+        angle: angle,
       ));
     }
 
     final canvasSize = largeText ? 540.0 : 480.0;
     final center = Offset(canvasSize / 2, canvasSize / 2);
-    final orbitRadius = largeText ? 176.0 : 156.0;
+    final orbitRadius = largeText ? 176.0 : 158.0;
 
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const StatusPill(
-            label: 'MẠNG LƯỚI THÂN TỘC 360° (NỘI & NGOẠI)',
-            backgroundColor: Color(0xFFFEF3C7),
+          StatusPill(
+            label:
+                'MẠNG LƯỚI 360° • TÂM: ${(ego?.name ?? "TÔI").toUpperCase()}',
+            backgroundColor: const Color(0xFFFEF3C7),
             textColor: AppTheme.primaryAmberDark,
             fontSize: 11,
           ),
@@ -88,7 +111,6 @@ class EgoNetworkGraphWidget extends StatelessWidget {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                // Concentric orbital rings & spokes
                 Positioned.fill(
                   child: CustomPaint(
                     painter: _ConstellationPainter(
@@ -100,7 +122,6 @@ class EgoNetworkGraphWidget extends StatelessWidget {
                   ),
                 ),
 
-                // Satellite nodes
                 for (final sat in satellites)
                   Positioned(
                     left: center.dx + math.cos(sat.angle) * orbitRadius - 58,
@@ -132,7 +153,7 @@ class EgoNetworkGraphWidget extends StatelessWidget {
                         gradient: const LinearGradient(
                           colors: [
                             AppTheme.primaryEmerald,
-                            AppTheme.primaryDeepPine,
+                            Color(0xFF0F172A),
                           ],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
@@ -141,14 +162,15 @@ class EgoNetworkGraphWidget extends StatelessWidget {
                           color: const Color(0xFFFDE68A),
                           width: 3,
                         ),
-                        boxShadow: AppTheme.coloredShadow(AppTheme.primaryEmeraldDark),
+                        boxShadow:
+                            AppTheme.coloredShadow(AppTheme.primaryEmeraldDark),
                       ),
                       padding: const EdgeInsets.all(10),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           const Text(
-                            'TÔI (EGO)',
+                            'TÂM (EGO)',
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
@@ -223,9 +245,9 @@ class _SatelliteChip extends StatelessWidget {
             Text(
               badge.toUpperCase(),
               style: TextStyle(
-                fontSize: 9,
+                fontSize: 8.5,
                 fontWeight: FontWeight.w800,
-                letterSpacing: 0.4,
+                letterSpacing: 0.3,
                 color: color,
               ),
               maxLines: 1,
@@ -279,7 +301,7 @@ class _ConstellationPainter extends CustomPainter {
         center.dy + math.sin(angles[i]) * orbitRadius,
       );
       final spokePaint = Paint()
-        ..color = colors[i].withValues(alpha: 0.35)
+        ..color = colors[i].withValues(alpha: 0.38)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.0
         ..strokeCap = StrokeCap.round;

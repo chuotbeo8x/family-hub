@@ -1,12 +1,26 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/widgets/hub_components.dart';
 
-/// Tab 1: Today (Hành Động Hôm Nay) — Editorial Warm Porcelain & Heritage Jade design.
+/// Tab 1: Today (Hành Động Hôm Nay) — Full CRUD + Item Detail Views + Native Calls.
 class TodayScreen extends StatelessWidget {
   const TodayScreen({super.key});
+
+  Future<void> _dial(BuildContext context, String name, String phone) async {
+    final launched = await NativeActionsService.dialPhone(phone);
+    if (!context.mounted) return;
+    if (!launched) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text('Số điện thoại $name: $phone'),
+        ),
+      );
+    }
+  }
 
   void _showSendLoveMessageDialog(
     BuildContext context,
@@ -30,10 +44,25 @@ class TodayScreen extends StatelessWidget {
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Hủy'),
           ),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.sms_outlined, size: 17),
+            label: const Text('Gửi SMS'),
+            onPressed: () async {
+              if (msgCtrl.text.trim().isEmpty) return;
+              state.sendLoveMessage(
+                sender: 'Con Trai (Nguyễn Hùng)',
+                recipient: suggestion.personName,
+                message: msgCtrl.text,
+                suggestionId: suggestion.id,
+              );
+              Navigator.pop(ctx);
+              await NativeActionsService.sendSms(suggestion.phone, msgCtrl.text);
+            },
+          ),
           FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: AppTheme.loveRose),
-            icon: const Icon(Icons.send_rounded, size: 18),
-            label: const Text('Gửi Ngay'),
+            icon: const Icon(Icons.send_rounded, size: 17),
+            label: const Text('Gửi Hộp Thư'),
             onPressed: () {
               if (msgCtrl.text.trim().isNotEmpty) {
                 state.sendLoveMessage(
@@ -46,11 +75,8 @@ class TodayScreen extends StatelessWidget {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
                     content: Text(
-                      'Đã gửi lời yêu thương tới ${suggestion.personName}!',
+                      'Đã gửi lời chúc vào Hộp thư của ${suggestion.personName}!',
                     ),
                   ),
                 );
@@ -58,6 +84,362 @@ class TodayScreen extends StatelessWidget {
             },
           ),
         ],
+      ),
+    );
+  }
+
+  void _showCareManagerSheet(BuildContext context, FamilyHubState state) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => AnimatedBuilder(
+        animation: state,
+        builder: (ctx, _) => DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.78,
+          maxChildSize: 0.92,
+          builder: (ctx, scrollCtrl) => ListView(
+            controller: scrollCtrl,
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(100),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Vòng Tròn Yêu Thương',
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                  ),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppTheme.loveRose,
+                      minimumSize: const Size(48, 40),
+                    ),
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('Thêm người'),
+                    onPressed: () => _showCareEditorDialog(ctx, state),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              ...state.careSuggestions.map((c) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: SoftSurfaceCard(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              PersonMonogramAvatar(
+                                name: c.personName,
+                                size: 42,
+                                startColor: const Color(0xFFF43F5E),
+                                endColor: AppTheme.loveRoseDark,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      c.personName,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${c.phone}${c.lastContactedAt != null ? " • Liên hệ: ${c.lastContactedAt}" : ""}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppTheme.inkMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.edit_outlined, size: 20),
+                                onPressed: () =>
+                                    _showCareEditorDialog(ctx, state, existing: c),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline_rounded,
+                                    size: 20, color: AppTheme.loveRose),
+                                onPressed: () => state.removeCareSuggestion(c.id),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            c.reason,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              color: AppTheme.inkSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  icon: const Icon(Icons.call_rounded, size: 16),
+                                  label: const Text('Gọi'),
+                                  onPressed: () {
+                                    state.markCareContacted(c.id);
+                                    _dial(context, c.personName, c.phone);
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: FilledButton.tonalIcon(
+                                  icon: const Icon(Icons.mail_outline_rounded,
+                                      size: 16),
+                                  label: const Text('Gửi lời chúc'),
+                                  onPressed: () =>
+                                      _showSendLoveMessageDialog(ctx, state, c),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  )),
+              const SizedBox(height: 16),
+              const Text(
+                'Lịch Sử Lời Chúc Đã Gửi',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              ...state.loveMessages.map((m) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: SoftSurfaceCard(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Tới ${m.recipient} • ${m.timestampLabel}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12.5,
+                                    color: AppTheme.loveRoseDark,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '"${m.message}"',
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontStyle: FontStyle.italic,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close_rounded,
+                                size: 18, color: AppTheme.inkMuted),
+                            onPressed: () => state.deleteLoveMessage(m.id),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showCareEditorDialog(
+    BuildContext context,
+    FamilyHubState state, {
+    CareSuggestion? existing,
+  }) {
+    final nameCtrl = TextEditingController(text: existing?.personName ?? '');
+    final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
+    final reasonCtrl = TextEditingController(
+      text: existing?.reason ?? 'Nhắc gọi điện hỏi thăm sức khỏe định kỳ mỗi tuần.',
+    );
+    final msgCtrl = TextEditingController(
+      text: existing?.suggestedMessage ??
+          'Con chào bố/mẹ ạ, hôm nay sức khỏe bố mẹ thế nào ạ?',
+    );
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(existing == null ? 'Thêm Người Cần Quan Tâm' : 'Sửa Gợi Ý Quan Tâm'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Tên người thân *'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Số điện thoại'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: reasonCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'Lý do / chu kỳ nhắc'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: msgCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'Mẫu lời chúc gợi ý'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          FilledButton(
+            onPressed: () {
+              if (nameCtrl.text.trim().isEmpty) return;
+              if (existing == null) {
+                state.addCareSuggestion(CareSuggestion(
+                  id: 'care_${DateTime.now().millisecondsSinceEpoch}',
+                  personName: nameCtrl.text.trim(),
+                  phone: phoneCtrl.text.trim(),
+                  reason: reasonCtrl.text.trim(),
+                  suggestedMessage: msgCtrl.text.trim(),
+                ));
+              } else {
+                state.updateCareSuggestion(existing.copyWith(
+                  personName: nameCtrl.text.trim(),
+                  phone: phoneCtrl.text.trim(),
+                  reason: reasonCtrl.text.trim(),
+                  suggestedMessage: msgCtrl.text.trim(),
+                ));
+              }
+              Navigator.pop(ctx);
+            },
+            child: const Text('Lưu'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showMedicineDetailSheet(
+    BuildContext context,
+    FamilyHubState state,
+    MedicineDose dose,
+  ) {
+    final titleCtrl = TextEditingController(text: dose.title);
+    final timeCtrl = TextEditingController(text: dose.timeLabel);
+    final dosageCtrl = TextEditingController(text: dose.dosage);
+    final memberCtrl = TextEditingController(text: dose.memberName);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          MediaQuery.of(ctx).viewInsets.bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Chi Tiết Lịch Uống Thuốc',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline_rounded,
+                        color: AppTheme.loveRose),
+                    tooltip: 'Xóa lịch thuốc',
+                    onPressed: () async {
+                      await state.removeMedicineDose(dose.alarmId);
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: titleCtrl,
+                decoration: const InputDecoration(labelText: 'Tên cữ thuốc'),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: timeCtrl,
+                      decoration:
+                          const InputDecoration(labelText: 'Giờ nhắc (HH:mm)'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: memberCtrl,
+                      decoration: const InputDecoration(labelText: 'Người uống'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: dosageCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'Liều lượng & Ghi chú'),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () async {
+                    await state.updateMedicineDose(dose.copyWith(
+                      title: titleCtrl.text.trim(),
+                      timeLabel: timeCtrl.text.trim(),
+                      dosage: dosageCtrl.text.trim(),
+                      memberName: memberCtrl.text.trim(),
+                    ));
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                  child: const Text('Lưu & Cập Nhật Chuông Báo'),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -135,12 +517,14 @@ class TodayScreen extends StatelessWidget {
     final pendingCount =
         (totalMeds - takenMeds) + pendingCare + (nextAnniversary != null ? 1 : 0);
 
-    final primaryCare = state.careSuggestions.first;
+    final primaryCare = state.careSuggestions.isNotEmpty
+        ? state.careSuggestions.first
+        : null;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: [
-        // 1. HERO BANNER (Deep Midnight Slate -> Royal Indigo for crisp contrast)
+        // 1. HERO BANNER (Deep Midnight Slate -> Royal Indigo)
         Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
@@ -256,17 +640,18 @@ class TodayScreen extends StatelessWidget {
 
         const SizedBox(height: 16),
 
-        // 2. CORE MODULE: NHỊP CẦU YÊU THƯƠNG (Pure White Card + Vivid Rose Accent)
+        // 2. CORE MODULE: NHỊP CẦU YÊU THƯƠNG (Tap to manage circle & view message history)
         SoftSurfaceCard(
           padding: const EdgeInsets.all(18),
           color: Colors.white,
+          onTap: () => _showCareManagerSheet(context, state),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
                   PersonMonogramAvatar(
-                    name: primaryCare.personName,
+                    name: primaryCare?.personName ?? 'Yêu Thương',
                     size: 46,
                     startColor: const Color(0xFFF43F5E),
                     endColor: AppTheme.loveRoseDark,
@@ -288,7 +673,7 @@ class TodayScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          primaryCare.personName,
+                          primaryCare?.personName ?? 'Chưa có gợi ý',
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
@@ -300,79 +685,76 @@ class TodayScreen extends StatelessWidget {
                     ),
                   ),
                   StatusPill(
-                    label: primaryCare.contacted ? 'Đã kết nối ✓' : 'Gợi ý',
-                    backgroundColor: primaryCare.contacted
+                    label: primaryCare == null
+                        ? 'Thêm'
+                        : (primaryCare.contacted ? 'Đã gọi ✓' : 'Chi tiết'),
+                    backgroundColor: (primaryCare?.contacted ?? false)
                         ? const Color(0xFFD1FAE5)
                         : const Color(0xFFFFE4E6),
-                    textColor: primaryCare.contacted
+                    textColor: (primaryCare?.contacted ?? false)
                         ? AppTheme.primaryEmeraldDark
                         : AppTheme.loveRoseDark,
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Text(
-                primaryCare.reason,
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  color: AppTheme.inkSecondary,
-                  height: 1.5,
+              if (primaryCare != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  primaryCare.reason,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    color: AppTheme.inkSecondary,
+                    height: 1.5,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.loveRose,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size(48, 46),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      icon: const Icon(Icons.call_rounded, size: 18),
-                      label: const Text('Gọi Ngay'),
-                      onPressed: () {
-                        state.markCareContacted(primaryCare.id);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            behavior: SnackBarBehavior.floating,
-                            content: Text(
-                              'Đang gọi ${primaryCare.personName} (${primaryCare.phone})...',
-                            ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppTheme.loveRose,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(48, 46),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
                           ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFF1F5F9),
-                        foregroundColor: AppTheme.inkPrimary,
-                        minimumSize: const Size(48, 46),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
                         ),
+                        icon: const Icon(Icons.call_rounded, size: 18),
+                        label: const Text('Gọi Ngay'),
+                        onPressed: () {
+                          state.markCareContacted(primaryCare.id);
+                          _dial(context, primaryCare.personName, primaryCare.phone);
+                        },
                       ),
-                      icon: const Icon(Icons.mail_outline_rounded, size: 18),
-                      label: const Text('Gửi Lời Chúc'),
-                      onPressed: () =>
-                          _showSendLoveMessageDialog(context, state, primaryCare),
                     ),
-                  ),
-                ],
-              ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFF1F5F9),
+                          foregroundColor: AppTheme.inkPrimary,
+                          minimumSize: const Size(48, 46),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        icon: const Icon(Icons.mail_outline_rounded, size: 18),
+                        label: const Text('Gửi Lời Chúc'),
+                        onPressed: () =>
+                            _showSendLoveMessageDialog(context, state, primaryCare),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
 
         const SizedBox(height: 16),
 
-        // 3. QUICK GLANCE 2-UP TILES (Pure Crisp White Cards with Distinct Accents)
+        // 3. QUICK GLANCE 2-UP TILES
         Row(
           children: [
             Expanded(
@@ -488,7 +870,7 @@ class TodayScreen extends StatelessWidget {
 
         const SizedBox(height: 22),
 
-        // 4. GROUPED INSET ACTION LIST (Medicines & Vehicle Reminder)
+        // 4. GROUPED INSET ACTION LIST (Tap medicine to edit/delete detail)
         const SectionHeader(title: 'Việc Cần Xử Lý Ngay'),
         const SizedBox(height: 10),
         SoftSurfaceCard(
@@ -505,6 +887,8 @@ class TodayScreen extends StatelessWidget {
                   ),
                 _MedicineRow(
                   dose: state.medicineDoses[i],
+                  onTapDetail: () =>
+                      _showMedicineDetailSheet(context, state, state.medicineDoses[i]),
                   onToggle: () =>
                       state.toggleMedicineTaken(state.medicineDoses[i].alarmId),
                 ),
@@ -564,7 +948,7 @@ class TodayScreen extends StatelessWidget {
           ),
         ),
 
-        // 5. TONIGHT'S DINNER & SHARED SHOPPING LIST
+        // 5. TONIGHT'S DINNER & SHARED SHOPPING LIST (with delete item)
         if (state.isModuleEnabled(OptionalModule.mealPlan)) ...[
           const SizedBox(height: 22),
           SectionHeader(
@@ -650,7 +1034,7 @@ class TodayScreen extends StatelessWidget {
                       onTap: () => state.toggleShoppingItem(item.id),
                       borderRadius: BorderRadius.circular(10),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Row(
                           children: [
                             AnimatedContainer(
@@ -697,6 +1081,12 @@ class TodayScreen extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.close_rounded,
+                                  size: 17, color: AppTheme.inkMuted),
+                              onPressed: () => state.removeShoppingItem(item.id),
+                            ),
                           ],
                         ),
                       ),
@@ -712,75 +1102,81 @@ class TodayScreen extends StatelessWidget {
 
 class _MedicineRow extends StatelessWidget {
   final MedicineDose dose;
+  final VoidCallback onTapDetail;
   final VoidCallback onToggle;
 
-  const _MedicineRow({required this.dose, required this.onToggle});
+  const _MedicineRow({
+    required this.dose,
+    required this.onTapDetail,
+    required this.onToggle,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        children: [
-          SoftIconBadge(
-            icon: dose.taken
-                ? Icons.check_circle_rounded
-                : Icons.medication_rounded,
-            color: dose.taken ? AppTheme.primaryEmerald : AppTheme.loveRose,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${dose.title} • ${dose.timeLabel}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14.5,
-                    color: AppTheme.inkPrimary,
+    return InkWell(
+      onTap: onTapDetail,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            SoftIconBadge(
+              icon: dose.taken
+                  ? Icons.check_circle_rounded
+                  : Icons.medication_rounded,
+              color: dose.taken ? AppTheme.primaryEmerald : AppTheme.loveRose,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${dose.title} • ${dose.timeLabel}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14.5,
+                      color: AppTheme.inkPrimary,
+                    ),
                   ),
+                  const SizedBox(height: 2),
+                  Text(
+                    dose.taken
+                        ? 'Đã uống lúc ${dose.takenAtLabel ?? ""} • Đã tắt chuông'
+                        : '${dose.memberName} • ${dose.dosage}',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: dose.taken
+                          ? AppTheme.primaryEmeraldDark
+                          : AppTheme.inkMuted,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            GestureDetector(
+              onTap: onToggle,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: dose.taken ? const Color(0xFFD1FAE5) : AppTheme.loveRose,
+                  borderRadius: BorderRadius.circular(100),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  dose.taken
-                      ? 'Đã uống lúc ${dose.takenAtLabel ?? ""} • Đã tắt chuông'
-                      : '${dose.memberName} • ${dose.dosage}',
+                child: Text(
+                  dose.taken ? '✓ Xong' : 'Đã uống',
                   style: TextStyle(
-                    fontSize: 12.5,
-                    color: dose.taken
-                        ? AppTheme.primaryEmeraldDark
-                        : AppTheme.inkMuted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: dose.taken ? AppTheme.primaryEmeraldDark : Colors.white,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          GestureDetector(
-            onTap: onToggle,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: dose.taken
-                    ? const Color(0xFFD1FAE5)
-                    : AppTheme.loveRose,
-                borderRadius: BorderRadius.circular(100),
-              ),
-              child: Text(
-                dose.taken ? '✓ Xong' : 'Đã uống',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: dose.taken ? AppTheme.primaryEmeraldDark : Colors.white,
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
