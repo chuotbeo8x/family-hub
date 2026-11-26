@@ -1,0 +1,19 @@
+{
+  "name": "Family Hub Codespace (Flutter & Node.js)",
+  "image": "ghcr.io/cirruslabs/flutter:latest",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "20"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "Dart-Code.flutter",
+        "Dart-Code.dart-code"
+      ]
+    }
+  },
+  "postCreateCommand": "cd backend && npm install && npm test && cd ../mobile && flutter pub get",
+  "forwardPorts": [3000, 8080]
+}
