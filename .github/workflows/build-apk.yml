@@ -1,0 +1,57 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch: # Cho phép bấm nút "Run workflow" thủ công trên GitHub để tiết kiệm phút
+  push:
+    tags:
+      - 'v*' # Tự động build khi gắn tag phiên bản (ví dụ v1.0.0)
+
+jobs:
+  build:
+    name: Build & Export APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true # Lưu cache để lần sau build siêu nhanh
+
+      - name: Check Flutter Version
+        run: flutter --version
+
+      - name: Get Dependencies
+        run: |
+          if [ -d "mobile" ]; then
+            cd mobile && flutter pub get
+          fi
+
+      - name: Run Unit Tests
+        run: |
+          if [ -d "mobile" ]; then
+            cd mobile && flutter test
+          fi
+
+      - name: Build APK (Release)
+        run: |
+          if [ -d "mobile" ]; then
+            cd mobile && flutter build apk --release
+          fi
+
+      - name: Upload APK Artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: family-hub-release-apk
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: ignore
