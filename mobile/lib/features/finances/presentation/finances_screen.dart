@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/hub_select.dart';
 
 /// Backwards-compatible Expense model used by unit tests.
 class Expense {
@@ -171,7 +172,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       ),
                     ),
                     Text(
-                      '${item.isIncome ? "+" : "-"}${_formatCurrency(item.amount)} đ',
+                      state.maskMoney(
+                        '${item.isIncome ? "+" : "-"}${_formatCurrency(item.amount)} đ',
+                      ),
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
@@ -281,16 +284,59 @@ class _FinancesScreenState extends State<FinancesScreen> {
       text: existing != null ? '${existing.amount}' : '',
     );
     final noteCtrl = TextEditingController(text: existing?.note ?? '');
-    const categories = [
-      'Sinh hoạt',
-      'Hóa đơn',
-      'Y tế',
-      'Dòng họ',
-      'Cá nhân',
-      'Ngân sách',
-      'Quỹ chung',
+    const categoryOptions = <HubSelectOption<String>>[
+      HubSelectOption(
+        value: 'Sinh hoạt',
+        label: 'Sinh hoạt',
+        subtitle: 'Chợ, ăn uống, mua sắm hằng ngày',
+        icon: Icons.shopping_basket_outlined,
+        color: AppTheme.primaryEmerald,
+      ),
+      HubSelectOption(
+        value: 'Hóa đơn',
+        label: 'Hóa đơn',
+        subtitle: 'Điện, nước, internet, phí dịch vụ',
+        icon: Icons.receipt_long_outlined,
+        color: AppTheme.primaryAmberDark,
+      ),
+      HubSelectOption(
+        value: 'Y tế',
+        label: 'Y tế',
+        subtitle: 'Thuốc men, khám bệnh, chăm sóc sức khỏe',
+        icon: Icons.medical_services_outlined,
+        color: AppTheme.loveRose,
+      ),
+      HubSelectOption(
+        value: 'Dòng họ',
+        label: 'Dòng họ',
+        subtitle: 'Giỗ chạp, quỹ họ, khuyến học',
+        icon: Icons.account_tree_outlined,
+        color: AppTheme.primaryAmber,
+      ),
+      HubSelectOption(
+        value: 'Cá nhân',
+        label: 'Cá nhân',
+        subtitle: 'Chi tiêu riêng tư, học tập, sở thích',
+        icon: Icons.person_outline_rounded,
+        color: AppTheme.accentIndigo,
+      ),
+      HubSelectOption(
+        value: 'Ngân sách',
+        label: 'Ngân sách',
+        subtitle: 'Lương, thưởng, nguồn thu nhập',
+        icon: Icons.savings_outlined,
+        color: AppTheme.primaryEmeraldDark,
+      ),
+      HubSelectOption(
+        value: 'Quỹ chung',
+        label: 'Quỹ chung',
+        subtitle: 'Đóng góp quỹ chung vợ chồng / gia đình',
+        icon: Icons.groups_outlined,
+        color: AppTheme.accentSky,
+      ),
     ];
-    String category = existing != null && categories.contains(existing.category)
+    String category = existing != null &&
+            categoryOptions.any((o) => o.value == existing.category)
         ? existing.category
         : 'Sinh hoạt';
     bool isIncome = existing?.isIncome ?? false;
@@ -381,12 +427,11 @@ class _FinancesScreenState extends State<FinancesScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            DropdownButtonFormField<String>(
-              initialValue: category,
-              decoration: const InputDecoration(labelText: 'Danh mục'),
-              items: categories
-                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                  .toList(),
+            HubSelectField<String>(
+              label: 'Danh mục',
+              sheetTitle: 'Chọn danh mục Thu / Chi',
+              value: category,
+              options: categoryOptions,
               onChanged: (v) {
                 if (v != null) setFormState(() => category = v);
               },
@@ -633,7 +678,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            '${_formatCurrency(incomeTotal > 0 ? balance : spent)} đ',
+                            state.maskMoney(
+                              '${_formatCurrency(incomeTotal > 0 ? balance : spent)} đ',
+                            ),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 30,
@@ -662,7 +709,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                   label: incomeTotal > 0
                                       ? 'Ngân sách / Thu'
                                       : 'Hạn mức tháng',
-                                  value: '+${_formatCurrency(budget)} đ',
+                                  value: state.maskMoney(
+                                    '+${_formatCurrency(budget)} đ',
+                                  ),
                                   color: const Color(0xFFA7F3D0),
                                 ),
                               ),
@@ -675,7 +724,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
                               Expanded(
                                 child: _BalanceStat(
                                   label: 'Đã chi tháng này',
-                                  value: '-${_formatCurrency(spent)} đ',
+                                  value: state.maskMoney(
+                                    '-${_formatCurrency(spent)} đ',
+                                  ),
                                   color: const Color(0xFFFDE68A),
                                 ),
                               ),
@@ -769,7 +820,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                     ),
                                   ),
                                   Text(
-                                    '${_formatCurrency(entry.value)} đ (${(pct * 100).round()}%)',
+                                    '${state.maskMoney('${_formatCurrency(entry.value)} đ')} (${(pct * 100).round()}%)',
                                     style: const TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w700,
@@ -864,7 +915,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                             children: [
                                               Expanded(
                                                 child: Text(
-                                                  'Hạn ngày ${bill.dueDayOfMonth} • ~${_formatCurrency(bill.estimatedAmount)} đ',
+                                                  'Hạn ngày ${bill.dueDayOfMonth} • ~${state.maskMoney('${_formatCurrency(bill.estimatedAmount)} đ')}',
                                                   style: TextStyle(
                                                     fontSize: 12.5,
                                                     color: AppTheme.muted(context),
@@ -974,7 +1025,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
                         ),
                       _TransactionRow(
                         item: filtered[i],
-                        formattedAmount: _formatCurrency(filtered[i].amount),
+                        displayAmount: state.maskMoney(
+                          '${filtered[i].isIncome ? "+" : "-"}${_formatCurrency(filtered[i].amount)} đ',
+                        ),
                         onTap: () => _showExpenseDetailSheet(state, filtered[i]),
                         onPromote: () {
                           state.promoteExpenseToFamily(filtered[i].id);
@@ -1088,13 +1141,13 @@ class _FilterPill extends StatelessWidget {
 
 class _TransactionRow extends StatelessWidget {
   final ExpenseRecord item;
-  final String formattedAmount;
+  final String displayAmount;
   final VoidCallback onTap;
   final VoidCallback onPromote;
 
   const _TransactionRow({
     required this.item,
-    required this.formattedAmount,
+    required this.displayAmount,
     required this.onTap,
     required this.onPromote,
   });
@@ -1146,7 +1199,7 @@ class _TransactionRow extends StatelessWidget {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            '${item.isIncome ? "+" : "-"}$formattedAmount đ',
+                            displayAmount,
                             style: TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 14.5,

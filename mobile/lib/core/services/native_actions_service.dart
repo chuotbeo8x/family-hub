@@ -40,6 +40,29 @@ class NativeActionsService {
     }
   }
 
+  static Future<bool> openGoogleMapsNavigation({
+    double? lat,
+    double? lng,
+    String? queryLabel,
+  }) async {
+    Uri? uri;
+    if (lat != null && lng != null) {
+      uri = Uri.parse(
+        'https://www.google.com/maps/dir/?api=1&destination=${lat.toStringAsFixed(6)},${lng.toStringAsFixed(6)}',
+      );
+    } else if (queryLabel != null && queryLabel.trim().isNotEmpty) {
+      uri = Uri.parse(
+        'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(queryLabel.trim())}',
+      );
+    }
+    if (uri == null) return false;
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<void> shareTextContent({
     required String subject,
     required String text,
@@ -173,7 +196,7 @@ class NativeActionsService {
           if (deceased.isNotEmpty) ...[
             pw.SizedBox(height: 22),
             pw.Text(
-              '2. BANG TONG HOP NGAY GIO NAM $currentYear',
+              '2. BANG TONG HOP NGAY GIO & MO PHAN NAM $currentYear',
               style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
             ),
             pw.SizedBox(height: 8),
@@ -181,22 +204,33 @@ class NativeActionsService {
               headerStyle: pw.TextStyle(
                 fontWeight: pw.FontWeight.bold,
                 color: PdfColors.white,
-                fontSize: 9.5,
+                fontSize: 9,
               ),
               headerDecoration: pw.BoxDecoration(
                 color: PdfColor.fromHex('#B45309'),
               ),
-              cellStyle: const pw.TextStyle(fontSize: 9.5),
+              cellStyle: const pw.TextStyle(fontSize: 9),
               cellPadding:
                   const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-              headers: ['Ho va Ten', 'Chi ho', 'Ngay Gio Am', 'Duong lich $currentYear'],
+              headers: [
+                'Ho va Ten',
+                'Ngay Gio Am',
+                'Duong lich $currentYear',
+                'Noi an nghi / Mo phan',
+              ],
               data: deceased
-                  .map((m) => [
-                        asciiSafe(m.name),
-                        asciiSafe(m.branch),
-                        asciiSafe(m.deathAnniversaryLunar ?? '-'),
-                        m.computeSolarAnniversaryForYear(currentYear) ?? '-',
-                      ])
+                  .map((m) {
+                    final burialText = [
+                      if (m.burialPlace.isNotEmpty) m.burialPlace,
+                      if (m.burialNote.isNotEmpty) m.burialNote,
+                    ].join(' - ');
+                    return [
+                      asciiSafe(m.name),
+                      asciiSafe(m.deathAnniversaryLunar ?? '-'),
+                      m.computeSolarAnniversaryForYear(currentYear) ?? '-',
+                      burialText.isEmpty ? '-' : asciiSafe(burialText),
+                    ];
+                  })
                   .toList(),
             ),
           ],

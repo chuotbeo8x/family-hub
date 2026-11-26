@@ -325,18 +325,32 @@ void main() {
       expect(find.text('Nếp Nhà & Ghi Chép'), findsOneWidget);
       expect(find.text('Tùy chỉnh'), findsNothing);
 
-      // Open 3-Tier Settings from AppBar
+      // AppBar eye icon toggles Privacy Mode (NOT Senior Mode!)
+      await tester.tap(find.byTooltip('Bật chế độ riêng tư (ẩn số tiền & SĐT)'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Chế độ Riêng tư đang bật — đang che số tiền & số điện thoại'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Hiện lại'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Chế độ Riêng tư đang bật — đang che số tiền & số điện thoại'),
+        findsNothing,
+      );
+
+      // Open 3-Tier Settings from AppBar & switch to Senior Mode from Settings -> Ứng dụng
       await tester.tap(find.byTooltip('Cài đặt'));
       await tester.pumpAndSettle();
       expect(find.text('Ứng dụng'), findsOneWidget);
       expect(find.text('Cá nhân'), findsOneWidget);
       expect(find.text('Không gian'), findsOneWidget);
 
-      // Return to shell & switch to Senior Mode
-      await tester.pageBack();
+      await tester.ensureVisible(find.text('Chế độ Người cao tuổi'));
+      await tester.tap(find.text('Chế độ Người cao tuổi'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Chế độ Người Cao Tuổi'));
-      await tester.pumpAndSettle();
+
+      // Settings auto-closes into Senior Mode
       expect(find.text('BÁO ĐỘNG KHẨN CẤP (SOS)'), findsOneWidget);
       expect(find.text('Về Chế Độ Thường'), findsOneWidget);
     });
@@ -541,9 +555,11 @@ void main() {
     });
 
     testWidgets(
-        'masks sensitive notes in list and requires PIN verification before revealing content',
+        'masks sensitive notes in list and requires Method A App PIN verification before revealing content',
         (WidgetTester tester) async {
-      await tester.pumpWidget(const FamilyHubApp());
+      final state = FamilyHubState();
+      state.updateAppPin('1234');
+      await tester.pumpWidget(FamilyHubApp(initialState: state));
       await tester.pumpAndSettle();
 
       // Go to Sổ Tay -> Nếp Nhà & Ghi Chép -> Ghi Chú Nhanh
@@ -562,17 +578,216 @@ void main() {
       expect(find.text('•••••••• • Chạm để xác thực xem nội dung'), findsOneWidget);
       expect(find.textContaining('HungMai2026@'), findsNothing);
 
-      // Tap sensitive note -> prompts PIN dialog (biometrics unsupported in test)
+      // Tap sensitive note -> prompts Method A App PIN dialog (biometrics unsupported in test)
       await tester.tap(find.text('Mật Khẩu Wifi & Khóa Cửa Thông Minh'));
       await tester.pumpAndSettle();
       expect(find.text('Mở ghi chú nhạy cảm'), findsOneWidget);
 
-      // Enter default PIN 1234 and confirm -> reveals actual note content
+      // Enter App PIN 1234 and confirm -> reveals actual note content & unlocks security session
       await tester.enterText(find.byType(TextField).last, '1234');
       await tester.tap(find.text('Xác nhận'));
       await tester.pumpAndSettle();
       expect(find.text('Đã mở khóa'), findsOneWidget);
       expect(find.textContaining('HungMai2026@'), findsOneWidget);
+      expect(state.isSecuritySessionUnlocked, isTrue);
+    });
+  });
+
+  group('v9 Upgrades: Vietnamese Utils, Solar Terms, Task Recurrence, Method A Security, CareEngine, Burial & Privacy', () {
+    test('normalizes Vietnamese accents, parses Google Maps coords, masks money/phone, and computes Haversine distance', () {
+      expect(normalizeVietnamese('Đặng Thị Hồng Ngọc'), 'dang thi hong ngoc');
+      expect(matchesVietnameseQuery('Nguyễn Bá Thứ', 'nguyen ba thu'), isTrue);
+      expect(matchesVietnameseQuery('Hải Dương', 'hai duong'), isTrue);
+      expect(matchesVietnameseQuery('Hà Nội', 'da nang'), isFalse);
+
+      expect(maskMoneyText('12,500,000 đ', true), '•••••••• đ');
+      expect(maskPhoneText('0987654321', true), '0987 ••• 21');
+
+      final c1 = parseGoogleMapsCoords(
+          'https://www.google.com/maps/@20.937312,106.314567,17z');
+      expect(c1, isNotNull);
+      expect(c1!.lat, closeTo(20.937312, 0.0001));
+      expect(c1.lng, closeTo(106.314567, 0.0001));
+
+      final c2 = parseGoogleMapsCoords('https://maps.google.com/?q=21.0285,105.8542');
+      expect(c2, isNotNull);
+      expect(c2!.lat, closeTo(21.0285, 0.0001));
+
+      final c3 = parseGoogleMapsCoords('10.7769, 106.7009');
+      expect(c3, isNotNull);
+      expect(c3!.lng, closeTo(106.7009, 0.0001));
+
+      final hn = VietnamLocationCatalog.findByText('Hà Nội')!;
+      final hd = VietnamLocationCatalog.findByText('Hải Dương')!;
+      final km = VietnamLocationCatalog.haversineKm(hn.lat, hn.lng, hd.lat, hd.lng);
+      expect(km, greaterThan(40));
+      expect(km, lessThan(80));
+    });
+
+    test('computes astronomical 24 Tiết Khí (Thanh Minh) and Vietnamese cultural holiday markers', () {
+      // Thanh Minh starts around April 4–5 every year
+      final aprilStarts = <String>[];
+      for (var d = 1; d <= 10; d++) {
+        final s = VietnameseLunarCalendar.getSolarTermStartOnDate(
+          SolarDate(day: d, month: 4, year: 2026),
+        );
+        if (s != null) aprilStarts.add(s);
+      }
+      expect(aprilStarts, contains('Thanh Minh'));
+
+      // Women's Day (8/3) & Vietnamese Women's Day (20/10)
+      final mar8 = VietnameseLunarCalendar.getCulturalMarkersForDate(DateTime(2026, 3, 8));
+      expect(mar8.any((m) => m.title.contains('8/3')), isTrue);
+      final oct20 = VietnameseLunarCalendar.getCulturalMarkersForDate(DateTime(2026, 10, 20));
+      expect(oct20.any((m) => m.title.contains('20/10')), isTrue);
+
+      // Mid-Autumn Festival 15/8/2026 Lunar -> 25/9/2026 Solar
+      final midAutumn = VietnameseLunarCalendar.getCulturalMarkersForDate(DateTime(2026, 9, 25));
+      expect(midAutumn.any((m) => m.title.contains('Trung Thu')), isTrue);
+
+      // Regular Full Moon (15/6/2026 Lunar) emits fullOrNewMoon marker
+      final regularFullMoonSolar =
+          VietnameseLunarCalendar.getDeathAnniversarySolar(15, 6, false, 2026);
+      final regularFullMoon = VietnameseLunarCalendar.getCulturalMarkersForDate(
+          regularFullMoonSolar.toDateTime());
+      expect(
+        regularFullMoon.any((m) => m.kind == CulturalMarkerKind.fullOrNewMoon),
+        isTrue,
+      );
+
+      // Vu Lan 15/7/2026 Lunar
+      final vuLanSolar = VietnameseLunarCalendar.getDeathAnniversarySolar(15, 7, false, 2026);
+      final vuLan = VietnameseLunarCalendar.getCulturalMarkersForDate(vuLanSolar.toDateTime());
+      expect(vuLan.any((m) => m.title.contains('Vu Lan')), isTrue);
+    });
+
+    test('supports Weekday (T2-CN) and Hourly task recurrence with automatic per-period reset', () {
+      final weekdayTask = HouseholdTask(
+        id: 'tw_1',
+        title: 'Đổ rác đầu ngõ',
+        assignee: 'Nguyễn Hùng',
+        dueDate: '23/11/2026',
+        dueTime: '19:30',
+        recurrence: 'Theo thứ',
+        repeatWeekdays: const [DateTime.monday, DateTime.wednesday, DateTime.friday],
+        completed: true,
+        lastCompletedAt: DateTime(2026, 11, 23, 19, 45).toIso8601String(),
+      );
+      expect(weekdayTask.scheduleSummary, 'T2, T4, T6 • 19:30');
+      expect(weekdayTask.occursOnDate(DateTime(2026, 11, 23), DateTime(2026, 11, 23)), isTrue); // Mon
+      expect(weekdayTask.occursOnDate(DateTime(2026, 11, 24), DateTime(2026, 11, 23)), isFalse); // Tue
+      expect(weekdayTask.occursOnDate(DateTime(2026, 11, 25), DateTime(2026, 11, 23)), isTrue); // Wed
+      expect(weekdayTask.isCompletedAt(DateTime(2026, 11, 23, 21, 0)), isTrue);
+      expect(weekdayTask.isCompletedAt(DateTime(2026, 11, 25, 8, 0)), isFalse);
+
+      final hourlyTask = HouseholdTask(
+        id: 'th_1',
+        title: 'Uống nước & đứng dậy vận động',
+        assignee: 'Nguyễn Hùng',
+        dueDate: '23/11/2026',
+        recurrence: 'Theo giờ',
+        repeatIntervalHours: 2,
+        activeStartHour: 8,
+        activeEndHour: 20,
+        completed: true,
+        lastCompletedAt: DateTime(2026, 11, 23, 10, 0).toIso8601String(),
+      );
+      expect(hourlyTask.scheduleSummary, 'Mỗi 2h (08h–20h)');
+      expect(hourlyTask.isCompletedAt(DateTime(2026, 11, 23, 11, 30)), isTrue);
+      expect(hourlyTask.isCompletedAt(DateTime(2026, 11, 23, 12, 10)), isFalse);
+    });
+
+    test('hashes App PIN with salted SHA-256 and enforces Method A session auto-lock', () {
+      final crypto = VaultCryptoService();
+      final hashed = crypto.hashPin('2468');
+      expect(hashed, startsWith('sha256:'));
+      expect(crypto.verifyPin('2468', hashed), isTrue);
+      expect(crypto.verifyPin('9999', hashed), isFalse);
+
+      final state = FamilyHubState();
+      expect(state.isSecuritySessionUnlocked, isFalse);
+      state.updateAppPin('2468');
+      expect(state.verifyAppPin('2468'), isTrue);
+      expect(state.verifyAppPin('1234'), isFalse);
+      expect(state.appSettings.vaultPinInitialized, isTrue);
+
+      state.markSecurityUnlocked();
+      expect(state.isSecuritySessionUnlocked, isTrue);
+      state.lockSecurityNow();
+      expect(state.isSecuritySessionUnlocked, isFalse);
+    });
+
+    test('CareEngine auto-ranks by weather, GPS distance, snooze, mute, and contact status', () {
+      final state = FamilyHubState();
+      // User is in Hà Nội, relatives in Hải Dương (~58km) get severe weather boost
+      state.setUserLocationForTest(21.0285, 105.8542);
+      state.setProvinceWeatherForTest(
+        'Hải Dương',
+        WeatherSnapshot(
+          tempC: 12.0,
+          weatherCode: 95,
+          fetchedAt: DateTime.now(),
+        ),
+      );
+
+      final suggestions = state.computeCareSuggestions();
+      expect(suggestions, isNotEmpty);
+      final top = suggestions.first;
+      expect(top.contextTag, 'Thời tiết');
+      expect(top.distanceKm, isNotNull);
+      expect(top.distanceKm!, greaterThan(30));
+      expect(
+        suggestions.any((c) =>
+            c.personName.contains('Hoa') &&
+            c.contextTag == 'Thời tiết' &&
+            (c.distanceKm ?? 0) > 30),
+        isTrue,
+      );
+
+      // Snooze hides person temporarily; unmuteAll restores them
+      state.snoozeCarePerson(top.personId, days: 3);
+      expect(
+        state.computeCareSuggestions().any((c) => c.personId == top.personId),
+        isFalse,
+      );
+      state.unmuteAllCarePeople();
+      expect(
+        state.computeCareSuggestions().any((c) => c.personId == top.personId),
+        isTrue,
+      );
+
+      // Mute hides person permanently until restored
+      state.muteCarePerson(top.personId);
+      expect(
+        state.computeCareSuggestions().any((c) => c.personId == top.personId),
+        isFalse,
+      );
+    });
+
+    test('persists ClanMember burial GPS/place and applies Privacy Mode masking', () async {
+      final store = MemoryKeyValueStore();
+      final s1 = FamilyHubState(storage: store);
+      final m1 = s1.genealogy.findMember('m1')!;
+      expect(m1.hasBurialCoords, isTrue);
+      expect(m1.burialMapsUrl, contains('google.com/maps'));
+
+      s1.genealogy.updateMember(m1.copyWith(
+        burialPlace: 'Nghĩa trang Đồi Thông, Hải Dương',
+        burialLat: 20.9501,
+        burialLng: 106.3202,
+      ));
+      s1.togglePrivacyMode(true);
+      expect(s1.maskMoney('5,000,000 đ'), '•••••••• đ');
+      expect(s1.maskPhone('0987654321'), '0987 ••• 21');
+      s1.togglePrivacyMode(false);
+      expect(s1.maskMoney('5,000,000 đ'), '5,000,000 đ');
+
+      await Future<void>.delayed(Duration.zero);
+      final s2 = FamilyHubState(storage: store);
+      await s2.loadFromStorage();
+      final restoredM1 = s2.genealogy.findMember('m1')!;
+      expect(restoredM1.burialPlace, 'Nghĩa trang Đồi Thông, Hải Dương');
+      expect(restoredM1.burialLat, closeTo(20.9501, 0.0001));
     });
   });
 }

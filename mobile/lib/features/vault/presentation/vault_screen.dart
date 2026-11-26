@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 
 class VaultScreen extends StatefulWidget {
@@ -14,7 +15,6 @@ class VaultScreen extends StatefulWidget {
 }
 
 class _VaultScreenState extends State<VaultScreen> {
-  bool _isUnlocked = false;
   late final FamilyHubState _fallbackState = FamilyHubState();
   final ImagePicker _picker = ImagePicker();
 
@@ -23,80 +23,17 @@ class _VaultScreenState extends State<VaultScreen> {
   }
 
   Future<void> _unlockVault(FamilyHubState state) async {
-    if (!state.appSettings.biometricVaultEnabled) {
-      _showFallbackPinDialog(state);
-      return;
-    }
-    final res = await state.cryptoService.authenticateBiometric();
-    if (!mounted) return;
-    if (res.authenticated) {
-      setState(() => _isUnlocked = true);
-      state.logVaultAudit('Mở khóa két bằng sinh trắc học thiết bị');
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text('Đã mở khóa Két Giấy Tờ!'),
-        ),
-      );
-      return;
-    }
-
-    if (!res.supported) {
-      _showFallbackPinDialog(state);
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text('Xác thực chưa khớp hoặc đã hủy.'),
-        ),
-      );
-    }
-  }
-
-  void _showFallbackPinDialog(FamilyHubState state) {
-    final pinCtrl = TextEditingController();
-    final expectedPin = state.appSettings.vaultPin;
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Mở Khóa Két Giấy Tờ'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Nhập mã PIN bảo mật để mở Két Giấy Tờ (có thể đổi PIN trong phần Cài đặt):',
-              style: TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: pinCtrl,
-              obscureText: true,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Mã PIN'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-          FilledButton(
-            onPressed: () {
-              if (pinCtrl.text.trim() == expectedPin) {
-                Navigator.pop(ctx);
-                setState(() => _isUnlocked = true);
-                state.logVaultAudit('Mở khóa két bằng mã PIN');
-              } else {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    behavior: SnackBarBehavior.floating,
-                    content: Text('Mã PIN chưa chính xác.'),
-                  ),
-                );
-              }
-            },
-            child: const Text('Mở Khóa'),
-          ),
-        ],
+    final ok = await verifySensitiveAccess(
+      context,
+      state,
+      title: 'Mở Khóa Két Giấy Tờ',
+    );
+    if (!mounted || !ok) return;
+    state.logVaultAudit('Mở khóa két giấy tờ');
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text('Đã mở khóa Két Giấy Tờ!'),
       ),
     );
   }
@@ -189,38 +126,83 @@ class _VaultScreenState extends State<VaultScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            DropdownButtonFormField<String>(
-              initialValue: docType,
-              decoration: const InputDecoration(labelText: 'Phân loại'),
-              items: const [
-                DropdownMenuItem(value: 'CCCD', child: Text('CCCD / Hộ chiếu')),
-                DropdownMenuItem(value: 'Sổ Đỏ', child: Text('Sổ Đỏ / Nhà đất')),
-                DropdownMenuItem(value: 'BHYT', child: Text('BHYT / Bệnh án')),
-                DropdownMenuItem(
-                    value: 'Giấy tờ xe', child: Text('Đăng ký / Bảo hiểm xe')),
-                DropdownMenuItem(
-                    value: 'Tư Liệu Họ', child: Text('Tư liệu Dòng họ')),
-                DropdownMenuItem(value: 'Khác', child: Text('Giấy tờ quan trọng')),
+            HubSelectField<String>(
+              label: 'Phân loại',
+              sheetTitle: 'Chọn phân loại giấy tờ',
+              value: docType,
+              options: const [
+                HubSelectOption(
+                  value: 'CCCD',
+                  label: 'CCCD / Hộ chiếu',
+                  subtitle: 'Giấy tờ tùy thân, định danh',
+                  icon: Icons.badge_outlined,
+                  color: Color(0xFF2563EB),
+                ),
+                HubSelectOption(
+                  value: 'Sổ Đỏ',
+                  label: 'Sổ Đỏ / Nhà đất',
+                  subtitle: 'Giấy chứng nhận quyền sử dụng đất, nhà ở',
+                  icon: Icons.home_work_outlined,
+                  color: AppTheme.loveRose,
+                ),
+                HubSelectOption(
+                  value: 'BHYT',
+                  label: 'BHYT / Bệnh án',
+                  subtitle: 'Thẻ bảo hiểm y tế, hồ sơ khám bệnh',
+                  icon: Icons.medical_information_outlined,
+                  color: AppTheme.primaryEmerald,
+                ),
+                HubSelectOption(
+                  value: 'Giấy tờ xe',
+                  label: 'Đăng ký / Bảo hiểm xe',
+                  subtitle: 'Cà vẹt, đăng kiểm, bảo hiểm phương tiện',
+                  icon: Icons.directions_car_outlined,
+                  color: AppTheme.primaryAmber,
+                ),
+                HubSelectOption(
+                  value: 'Tư Liệu Họ',
+                  label: 'Tư liệu Dòng họ',
+                  subtitle: 'Gia phả cổ, sắc phong, giấy tờ từ đường',
+                  icon: Icons.account_tree_outlined,
+                  color: AppTheme.accentIndigo,
+                ),
+                HubSelectOption(
+                  value: 'Khác',
+                  label: 'Giấy tờ quan trọng',
+                  subtitle: 'Hợp đồng, bằng cấp, sổ tiết kiệm...',
+                  icon: Icons.description_outlined,
+                  color: AppTheme.inkMuted,
+                ),
               ],
               onChanged: (v) {
                 if (v != null) setFormState(() => docType = v);
               },
             ),
             const SizedBox(height: 14),
-            DropdownButtonFormField<String>(
-              initialValue: spaceOwner,
-              decoration: const InputDecoration(labelText: 'Không gian lưu trữ'),
-              items: const [
-                DropdownMenuItem(
-                    value: 'PERSONAL', child: Text('Cá nhân (Riêng tư)')),
-                DropdownMenuItem(
-                    value: 'FAMILY', child: Text('Gia đình (Vợ & Chồng)')),
-                DropdownMenuItem(
-                    value: 'CLAN', child: Text('Dòng họ (Tư liệu chung)')),
+            HubChoiceChips<String>(
+              label: 'Không gian lưu trữ',
+              value: spaceOwner,
+              options: const [
+                HubSelectOption(
+                  value: 'PERSONAL',
+                  label: 'Cá nhân',
+                  icon: Icons.person_rounded,
+                  color: AppTheme.accentIndigo,
+                ),
+                HubSelectOption(
+                  value: 'FAMILY',
+                  label: 'Gia đình',
+                  icon: Icons.home_rounded,
+                  color: AppTheme.primaryEmerald,
+                ),
+                HubSelectOption(
+                  value: 'CLAN',
+                  label: 'Dòng họ',
+                  icon: Icons.account_tree_rounded,
+                  color: AppTheme.primaryAmber,
+                ),
               ],
-              onChanged: (v) {
-                if (v != null) setFormState(() => spaceOwner = v);
-              },
+              onChanged: (v) => setFormState(() => spaceOwner = v),
             ),
           ],
         ),
@@ -597,18 +579,15 @@ class _VaultScreenState extends State<VaultScreen> {
             ),
             if (active) ...[
               const SizedBox(height: 10),
-              DropdownButtonFormField<int>(
-                initialValue: selectedHours,
-                decoration:
-                    const InputDecoration(labelText: 'Thời hạn hiệu lực'),
-                items: const [
-                  DropdownMenuItem(value: 1, child: Text('1 giờ')),
-                  DropdownMenuItem(value: 24, child: Text('24 giờ')),
-                  DropdownMenuItem(value: 72, child: Text('72 giờ (3 ngày)')),
+              HubChoiceChips<int>(
+                label: 'Thời hạn hiệu lực',
+                value: selectedHours,
+                options: const [
+                  HubSelectOption(value: 1, label: '1 giờ'),
+                  HubSelectOption(value: 24, label: '24 giờ'),
+                  HubSelectOption(value: 72, label: '72 giờ (3 ngày)'),
                 ],
-                onChanged: (v) {
-                  if (v != null) setFormState(() => selectedHours = v);
-                },
+                onChanged: (v) => setFormState(() => selectedHours = v),
               ),
             ],
           ],
@@ -642,7 +621,7 @@ class _VaultScreenState extends State<VaultScreen> {
         final docs = state.visibleVaultDocs;
         final canAccessVault = state.canAccessSharedVault();
 
-        if (!_isUnlocked || !canAccessVault) {
+        if (!state.isSecuritySessionUnlocked || !canAccessVault) {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             children: [
@@ -848,7 +827,7 @@ class _VaultScreenState extends State<VaultScreen> {
                       label: const Text('Khóa'),
                       onPressed: () {
                         state.logVaultAudit('Khóa két giấy tờ');
-                        setState(() => _isUnlocked = false);
+                        state.lockSecurityNow();
                       },
                     ),
                   ],

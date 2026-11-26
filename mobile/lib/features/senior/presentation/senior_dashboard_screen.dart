@@ -38,7 +38,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
     }
   }
 
-  void _triggerSos(FamilyHubState state) {
+  Future<void> _triggerSos(FamilyHubState state) async {
     final sosName = state.userProfile.emergencyContactName.isNotEmpty
         ? state.userProfile.emergencyContactName
         : (state.seniorContacts.isNotEmpty
@@ -49,64 +49,141 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
         : (state.seniorContacts.isNotEmpty
             ? state.seniorContacts.first.phone
             : '');
+    DeviceLocationResult? resolvedLoc;
+    bool fetchingLoc = true;
+
+    if (!mounted) return;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFFFFF5F5),
-        title: const Row(
-          children: [
-            Icon(Icons.warning_amber_rounded, color: Color(0xFFDC2626), size: 34),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Báo Động Khẩn Cấp (SOS)',
-                style: TextStyle(
-                  color: Color(0xFF991B1B),
-                  fontWeight: FontWeight.w800,
-                  fontSize: 20,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          if (fetchingLoc) {
+            fetchingLoc = false;
+            LocationWeatherService.getCurrentPositionSafe(
+              requestPermissionIfNeeded: true,
+              timeout: const Duration(seconds: 3),
+            ).then((loc) {
+              if (ctx.mounted) {
+                setDialogState(() => resolvedLoc = loc);
+              }
+            });
+          }
+          final locText = resolvedLoc != null
+              ? 'Đã định vị GPS: ${resolvedLoc!.lat.toStringAsFixed(4)}, ${resolvedLoc!.lng.toStringAsFixed(4)} (sẽ đính kèm link bản đồ trong SMS)'
+              : 'Đang lấy tọa độ GPS để đính kèm vào tin nhắn khẩn cấp...';
+
+          return AlertDialog(
+            backgroundColor: const Color(0xFFFFF5F5),
+            title: const Row(
+              children: [
+                Icon(Icons.warning_amber_rounded,
+                    color: Color(0xFFDC2626), size: 34),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Báo Động Khẩn Cấp (SOS)',
+                    style: TextStyle(
+                      color: Color(0xFF991B1B),
+                      fontWeight: FontWeight.w800,
+                      fontSize: 20,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Chọn hành động khẩn cấp ngay lập tức:\n'
+                  '• Gọi Cấp Cứu 115 trực tiếp.\n'
+                  '• Hoặc gửi SMS kèm vị trí GPS cho con cháu.',
+                  style: TextStyle(
+                      fontSize: 17, color: Color(0xFF7F1D1D), height: 1.5),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: resolvedLoc != null
+                          ? AppTheme.primaryEmerald
+                          : const Color(0xFFFECACA),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        resolvedLoc != null
+                            ? Icons.my_location_rounded
+                            : Icons.location_searching_rounded,
+                        size: 20,
+                        color: resolvedLoc != null
+                            ? AppTheme.primaryEmeraldDark
+                            : const Color(0xFFDC2626),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          locText,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            color: AppTheme.inkPrimary,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child:
+                    const Text('Bấm Nhầm / Hủy', style: TextStyle(fontSize: 16)),
+              ),
+              if (sosPhone.isNotEmpty)
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.sms_rounded),
+                  label: Text('SMS $sosName'),
+                  onPressed: () async {
+                    Navigator.pop(ctx);
+                    final loc = resolvedLoc ??
+                        await LocationWeatherService.getCurrentPositionSafe(
+                          requestPermissionIfNeeded: true,
+                          timeout: const Duration(seconds: 3),
+                        );
+                    final locLine = loc != null
+                        ? '\nVị trí hiện tại (Google Maps): ${loc.googleMapsUrl}'
+                        : '';
+                    await NativeActionsService.sendSms(
+                      sosPhone,
+                      'KHẨN CẤP (SOS) từ Family Hub: Bố/Mẹ đang cần giúp đỡ ngay lập tức! Hãy gọi lại hoặc về nhà ngay!$locLine',
+                    );
+                  },
+                ),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFDC2626),
+                ),
+                icon: const Icon(Icons.phone_in_talk_rounded),
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  await _dial('Cấp cứu 115', '115');
+                },
+                label: const Text(
+                  'GỌI 115 NGAY',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
               ),
-            ),
-          ],
-        ),
-        content: const Text(
-          'Chọn hành động khẩn cấp ngay lập tức:\n'
-          '• Gọi Cấp Cứu 115 trực tiếp.\n'
-          '• Hoặc gửi SMS khẩn cấp & gọi điện cho con cháu.',
-          style: TextStyle(fontSize: 17, color: Color(0xFF7F1D1D), height: 1.5),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Bấm Nhầm / Hủy', style: TextStyle(fontSize: 16)),
-          ),
-          if (sosPhone.isNotEmpty)
-            OutlinedButton.icon(
-              icon: const Icon(Icons.sms_rounded),
-              label: Text('SMS $sosName'),
-              onPressed: () async {
-                Navigator.pop(ctx);
-                await NativeActionsService.sendSms(
-                  sosPhone,
-                  'KHẨN CẤP (SOS) từ Family Hub: Bố/Mẹ đang cần giúp đỡ ngay lập tức! Hãy gọi lại hoặc về nhà ngay!',
-                );
-              },
-            ),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
-            ),
-            icon: const Icon(Icons.phone_in_talk_rounded),
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await _dial('Cấp cứu 115', '115');
-            },
-            label: const Text(
-              'GỌI 115 NGAY',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -394,51 +471,52 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                 ),
                               ),
                               SizedBox(height: 3),
-                              Text(
-                                'Bấm khi cần giúp đỡ • Gọi 115 & SMS con cháu',
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  color: Color(0xFFFEE2E2),
+                                Text(
+                                  'Bấm khi cần giúp đỡ • Gọi 115 & gửi GPS cho con cháu',
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    color: Color(0xFFFEE2E2),
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
 
-            const SizedBox(height: 18),
+              const SizedBox(height: 18),
 
-            // 2. LARGE TRADITIONAL LUNAR-SOLAR CALENDAR CARD
-            SoftSurfaceCard(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'HÔM NAY',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.8,
-                          color: AppTheme.primaryEmeraldDark,
+              // 2. LARGE TRADITIONAL LUNAR-SOLAR CALENDAR CARD
+              SoftSurfaceCard(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'HÔM NAY',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                            color: AppTheme.primaryEmeraldDark,
+                          ),
                         ),
-                      ),
-                      StatusPill(
-                        label: 'Năm $canChi',
-                        backgroundColor: const Color(0xFFFEF3C7),
-                        textColor: AppTheme.primaryAmberDark,
-                        fontSize: 13,
-                      ),
-                    ],
-                  ),
+                        StatusPill(
+                          label:
+                              'Năm $canChi • Tiết ${VietnameseLunarCalendar.getSolarTerm(todaySolar)}',
+                          backgroundColor: const Color(0xFFFEF3C7),
+                          textColor: AppTheme.primaryAmberDark,
+                          fontSize: 12.5,
+                        ),
+                      ],
+                    ),
                   const SizedBox(height: 8),
                   Text(
                     '$weekday, ${todaySolar.formatted}',

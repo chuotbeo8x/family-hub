@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 
 String _fmtVnd(int amount) {
@@ -32,6 +33,16 @@ class _TasksModuleViewState extends State<TasksModuleView> {
   String _filter = 'pending'; // 'pending' | 'done' | 'all'
   bool _onlyMine = false;
 
+  static const _weekdayLabels = <(int, String)>[
+    (1, 'T2'),
+    (2, 'T3'),
+    (3, 'T4'),
+    (4, 'T5'),
+    (5, 'T6'),
+    (6, 'T7'),
+    (7, 'CN'),
+  ];
+
   void _openTaskForm(BuildContext context, {HouseholdTask? existing}) {
     final state = widget.state;
     final targetSpace = existing?.spaceOwner ?? state.activeSpace;
@@ -50,7 +61,16 @@ class _TasksModuleViewState extends State<TasksModuleView> {
             ? FamilyHubState.parseDdMmYyyy(existing.dueDate)
             : null) ??
         DateTime.now();
+    String? dueTime = existing?.dueTime;
     String recurrence = existing?.recurrence ?? 'Một lần';
+    if (recurrence == 'Hằng tuần') recurrence = 'Theo thứ';
+    List<int> repeatWeekdays = existing != null && existing.repeatWeekdays.isNotEmpty
+        ? List<int>.from(existing.repeatWeekdays)
+        : <int>[pickedDate.weekday];
+    int repeatIntervalHours = existing?.repeatIntervalHours ?? 2;
+    int activeStartHour = existing?.activeStartHour ?? 7;
+    int activeEndHour = existing?.activeEndHour ?? 21;
+
     String category = existing?.category ??
         (targetSpace == AppSpace.clan
             ? 'Việc họ'
@@ -75,6 +95,11 @@ class _TasksModuleViewState extends State<TasksModuleView> {
           );
           return false;
         }
+        final normalizedWeekdays = recurrence == 'Theo thứ'
+            ? (repeatWeekdays.isEmpty
+                ? <int>[pickedDate.weekday]
+                : (List<int>.from(repeatWeekdays)..sort()))
+            : const <int>[];
         final dueStr = _formatDdMmYyyy(pickedDate);
         final resolvedAssignee = selectedAssigneeIds.isNotEmpty
             ? state.resolveMemberNames(selectedAssigneeIds, assigneeText)
@@ -86,7 +111,13 @@ class _TasksModuleViewState extends State<TasksModuleView> {
             assignee: resolvedAssignee,
             assigneeIds: selectedAssigneeIds,
             dueDate: dueStr,
+            dueTime: dueTime,
             recurrence: recurrence,
+            repeatWeekdays: normalizedWeekdays,
+            repeatIntervalHours:
+                recurrence == 'Theo giờ' ? repeatIntervalHours : null,
+            activeStartHour: activeStartHour,
+            activeEndHour: activeEndHour,
             category: category,
             note: noteCtrl.text.trim(),
             spaceOwner: state.activeSpace,
@@ -97,7 +128,15 @@ class _TasksModuleViewState extends State<TasksModuleView> {
             assignee: resolvedAssignee,
             assigneeIds: selectedAssigneeIds,
             dueDate: dueStr,
+            dueTime: dueTime,
+            clearDueTime: dueTime == null,
             recurrence: recurrence,
+            repeatWeekdays: normalizedWeekdays,
+            repeatIntervalHours:
+                recurrence == 'Theo giờ' ? repeatIntervalHours : null,
+            clearRepeatInterval: recurrence != 'Theo giờ',
+            activeStartHour: activeStartHour,
+            activeEndHour: activeEndHour,
             category: category,
             note: noteCtrl.text.trim(),
           ));
@@ -115,7 +154,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
               decoration: const InputDecoration(
                 labelText: 'Tên việc cần làm *',
                 hintText:
-                    'VD: Thay lõi lọc nước, dọn phòng khách, chuẩn bị lễ giỗ...',
+                    'VD: Thay lõi lọc nước, dọn phòng khách, uống nước mỗi 2 giờ...',
                 alignLabelWithHint: true,
               ),
             ),
@@ -136,25 +175,22 @@ class _TasksModuleViewState extends State<TasksModuleView> {
               },
             ),
             const SizedBox(height: 14),
-            DropdownButtonFormField<String>(
-              initialValue: category,
-              decoration: const InputDecoration(labelText: 'Nhóm việc'),
-              items: const [
-                DropdownMenuItem(value: 'Việc nhà', child: Text('Việc nhà')),
-                DropdownMenuItem(value: 'Cá nhân', child: Text('Cá nhân')),
-                DropdownMenuItem(value: 'Việc họ', child: Text('Việc dòng họ')),
-                DropdownMenuItem(
-                    value: 'Sửa chữa', child: Text('Sửa chữa / Bảo trì')),
+            HubChoiceChips<String>(
+              label: 'Nhóm việc',
+              value: category,
+              options: const [
+                HubSelectOption(value: 'Việc nhà', label: 'Việc nhà'),
+                HubSelectOption(value: 'Cá nhân', label: 'Cá nhân'),
+                HubSelectOption(value: 'Việc họ', label: 'Việc dòng họ'),
+                HubSelectOption(value: 'Sửa chữa', label: 'Sửa chữa / Bảo trì'),
               ],
-              onChanged: (v) {
-                if (v != null) setFormState(() => category = v);
-              },
+              onChanged: (v) => setFormState(() => category = v),
             ),
           ],
         ),
         const SizedBox(height: 16),
         HubFormSection(
-          title: 'Hạn thực hiện & Lặp lại',
+          title: 'Thời gian & Lặp lại',
           children: [
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -163,7 +199,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                 color: AppTheme.accentTeal,
               ),
               title: const Text(
-                'Ngày thực hiện / Hạn chót',
+                'Ngày bắt đầu / Hạn thực hiện',
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
               ),
               subtitle: Text(
@@ -188,21 +224,228 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                 child: const Text('Chọn ngày'),
               ),
             ),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              initialValue: recurrence,
-              decoration: const InputDecoration(labelText: 'Chu kỳ lặp lại'),
-              items: const [
-                DropdownMenuItem(value: 'Một lần', child: Text('Một lần')),
-                DropdownMenuItem(value: 'Hằng ngày', child: Text('Hằng ngày')),
-                DropdownMenuItem(value: 'Hằng tuần', child: Text('Hằng tuần')),
-                DropdownMenuItem(
-                    value: 'Hằng tháng', child: Text('Hằng tháng')),
-              ],
-              onChanged: (v) {
-                if (v != null) setFormState(() => recurrence = v);
-              },
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const SoftIconBadge(
+                icon: Icons.schedule_rounded,
+                color: AppTheme.accentIndigo,
+              ),
+              title: const Text(
+                'Giờ thực hiện (tùy chọn)',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                dueTime ?? 'Chưa chọn giờ cụ thể',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight:
+                      dueTime != null ? FontWeight.w800 : FontWeight.w500,
+                  color: dueTime != null
+                      ? AppTheme.ink(pageCtx)
+                      : AppTheme.muted(pageCtx),
+                ),
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (dueTime != null)
+                    IconButton(
+                      tooltip: 'Xóa giờ',
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      onPressed: () => setFormState(() => dueTime = null),
+                    ),
+                  TextButton(
+                    onPressed: () async {
+                      TimeOfDay initial = const TimeOfDay(hour: 8, minute: 0);
+                      if (dueTime != null && dueTime!.contains(':')) {
+                        final parts = dueTime!.split(':');
+                        final h = int.tryParse(parts[0]);
+                        final m = int.tryParse(parts[1]);
+                        if (h != null && m != null) {
+                          initial = TimeOfDay(hour: h, minute: m);
+                        }
+                      }
+                      final picked = await showTimePicker(
+                        context: pageCtx,
+                        initialTime: initial,
+                      );
+                      if (picked != null) {
+                        setFormState(() {
+                          dueTime =
+                              '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+                        });
+                      }
+                    },
+                    child: const Text('Chọn giờ'),
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(height: 10),
+            HubChoiceChips<String>(
+              label: 'Chế độ lặp lại',
+              value: recurrence,
+              options: const [
+                HubSelectOption(value: 'Một lần', label: 'Một lần'),
+                HubSelectOption(value: 'Theo giờ', label: 'Theo giờ'),
+                HubSelectOption(value: 'Hằng ngày', label: 'Hằng ngày'),
+                HubSelectOption(value: 'Theo thứ', label: 'Theo thứ'),
+                HubSelectOption(value: 'Hằng tháng', label: 'Hằng tháng'),
+              ],
+              onChanged: (v) => setFormState(() => recurrence = v),
+            ),
+            if (recurrence == 'Theo thứ') ...[
+              const SizedBox(height: 14),
+              Text(
+                'Chọn các thứ lặp lại trong tuần',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.muted(pageCtx),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _weekdayLabels.map((entry) {
+                  final dayVal = entry.$1;
+                  final dayText = entry.$2;
+                  final selected = repeatWeekdays.contains(dayVal);
+                  return GestureDetector(
+                    onTap: () {
+                      setFormState(() {
+                        if (selected) {
+                          if (repeatWeekdays.length > 1) {
+                            repeatWeekdays.remove(dayVal);
+                          }
+                        } else {
+                          repeatWeekdays.add(dayVal);
+                        }
+                      });
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 140),
+                      width: 42,
+                      height: 42,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: selected
+                            ? AppTheme.accentTeal
+                            : AppTheme.subtleBg(pageCtx),
+                        border: Border.all(
+                          color: selected
+                              ? AppTheme.accentTeal
+                              : AppTheme.borderNeutral,
+                        ),
+                      ),
+                      child: Text(
+                        dayText,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: selected
+                              ? Colors.white
+                              : AppTheme.ink(pageCtx),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                children: [
+                  ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    label: const Text('T2–T6', style: TextStyle(fontSize: 12)),
+                    onPressed: () =>
+                        setFormState(() => repeatWeekdays = [1, 2, 3, 4, 5]),
+                  ),
+                  ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    label:
+                        const Text('Cuối tuần', style: TextStyle(fontSize: 12)),
+                    onPressed: () =>
+                        setFormState(() => repeatWeekdays = [6, 7]),
+                  ),
+                  ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    label:
+                        const Text('T2, T4, T6', style: TextStyle(fontSize: 12)),
+                    onPressed: () =>
+                        setFormState(() => repeatWeekdays = [1, 3, 5]),
+                  ),
+                ],
+              ),
+            ],
+            if (recurrence == 'Theo giờ') ...[
+              const SizedBox(height: 14),
+              HubChoiceChips<int>(
+                label: 'Khoảng cách lặp lại',
+                value: repeatIntervalHours,
+                options: const [
+                  HubSelectOption(value: 1, label: 'Mỗi 1 giờ'),
+                  HubSelectOption(value: 2, label: 'Mỗi 2 giờ'),
+                  HubSelectOption(value: 3, label: 'Mỗi 3 giờ'),
+                  HubSelectOption(value: 4, label: 'Mỗi 4 giờ'),
+                  HubSelectOption(value: 6, label: 'Mỗi 6 giờ'),
+                  HubSelectOption(value: 8, label: 'Mỗi 8 giờ'),
+                ],
+                onChanged: (v) => setFormState(() => repeatIntervalHours = v),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: HubSelectField<int>(
+                      label: 'Từ giờ',
+                      sheetTitle: 'Chọn giờ bắt đầu',
+                      value: activeStartHour,
+                      options: List.generate(
+                        24,
+                        (h) => HubSelectOption(
+                          value: h,
+                          label: '${h.toString().padLeft(2, '0')}:00',
+                        ),
+                      ),
+                      onChanged: (v) {
+                        if (v != null) {
+                          setFormState(() {
+                            activeStartHour = v;
+                            if (activeEndHour <= activeStartHour) {
+                              activeEndHour = (activeStartHour + 1).clamp(1, 23);
+                            }
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: HubSelectField<int>(
+                      label: 'Đến giờ',
+                      sheetTitle: 'Chọn giờ kết thúc',
+                      value: activeEndHour,
+                      options: List.generate(
+                        24,
+                        (h) => HubSelectOption(
+                          value: h,
+                          label: '${h.toString().padLeft(2, '0')}:00',
+                        ),
+                      ),
+                      onChanged: (v) {
+                        if (v != null) {
+                          setFormState(() => activeEndHour = v);
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 14),
             TextField(
               controller: noteCtrl,
@@ -222,15 +465,17 @@ class _TasksModuleViewState extends State<TasksModuleView> {
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
+    final now = DateTime.now();
     final all = state.tasksForSpace();
     final filtered = all.where((t) {
       if (_onlyMine && !state.isTaskAssignedToActingMember(t)) return false;
-      if (_filter == 'pending') return !t.completed;
-      if (_filter == 'done') return t.completed;
+      final doneNow = t.isCompletedAt(now);
+      if (_filter == 'pending') return !doneNow;
+      if (_filter == 'done') return doneNow;
       return true;
     }).toList();
 
-    final pendingCount = all.where((t) => !t.completed).length;
+    final pendingCount = all.where((t) => !t.isCompletedAt(now)).length;
     final myCount =
         all.where((t) => state.isTaskAssignedToActingMember(t)).length;
 
@@ -280,6 +525,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
             )
           else
             ...filtered.map((task) {
+              final doneNow = task.isCompletedAt(now);
               final assigneeLabel =
                   state.resolveMemberNames(task.assigneeIds, task.assignee);
               return Padding(
@@ -295,7 +541,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                         child: Checkbox(
                           visualDensity: VisualDensity.compact,
                           activeColor: AppTheme.accentTeal,
-                          value: task.completed,
+                          value: doneNow,
                           onChanged: (_) =>
                               state.toggleTaskCompleted(task.id),
                         ),
@@ -312,10 +558,10 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                                 fontWeight: FontWeight.w800,
                                 fontSize: 15.5,
                                 height: 1.35,
-                                decoration: task.completed
+                                decoration: doneNow
                                     ? TextDecoration.lineThrough
                                     : null,
-                                color: task.completed
+                                color: doneNow
                                     ? AppTheme.muted(context)
                                     : AppTheme.ink(context),
                               ),
@@ -333,9 +579,10 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                                   fontSize: 11,
                                 ),
                                 StatusPill(
-                                  label: task.recurrence,
+                                  label: task.scheduleSummary,
                                   backgroundColor: AppTheme.subtleBg(context),
                                   textColor: AppTheme.muted(context),
+                                  icon: Icons.repeat_rounded,
                                   fontSize: 11,
                                 ),
                                 StatusPill(
@@ -701,7 +948,7 @@ class PlansModuleView extends StatelessWidget {
                       if (plan.budgetVnd > 0) ...[
                         const SizedBox(height: 10),
                         Text(
-                          'Ngân sách: ${_fmtVnd(plan.spentVnd)} đ / ${_fmtVnd(plan.budgetVnd)} đ',
+                          'Ngân sách: ${state.maskMoney('${_fmtVnd(plan.spentVnd)} đ')} / ${state.maskMoney('${_fmtVnd(plan.budgetVnd)} đ')}',
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
@@ -936,11 +1183,11 @@ class _PlanDetailPage extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'Dự trù: ${_fmtVnd(plan.budgetVnd)} đ',
+                            'Dự trù: ${state.maskMoney('${_fmtVnd(plan.budgetVnd)} đ')}',
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           Text(
-                            'Đã chi: ${_fmtVnd(plan.spentVnd)} đ',
+                            'Đã chi: ${state.maskMoney('${_fmtVnd(plan.spentVnd)} đ')}',
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               color: AppTheme.primaryEmeraldDark,

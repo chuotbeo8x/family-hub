@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'core/notifications/local_alarm_service.dart';
@@ -40,6 +41,12 @@ class _FamilyHubAppState extends State<FamilyHubApp> {
   late final FamilyHubState _state = widget.initialState ?? FamilyHubState();
 
   @override
+  void initState() {
+    super.initState();
+    unawaited(_state.refreshLocationAndWeather());
+  }
+
+  @override
   void dispose() {
     if (widget.initialState == null) {
       _state.dispose();
@@ -58,6 +65,7 @@ class _FamilyHubAppState extends State<FamilyHubApp> {
           return MaterialApp(
             title: 'Family Hub',
             debugShowCheckedModeBanner: false,
+            themeAnimationDuration: Duration.zero,
             theme:
                 _state.isSeniorMode ? AppTheme.seniorTheme : AppTheme.lightTheme,
             darkTheme:
@@ -270,7 +278,36 @@ class _FamilyHubShell extends StatelessWidget {
                   color: AppTheme.inkPrimary,
                   borderRadius: BorderRadius.circular(100),
                   child: InkWell(
-                    onTap: () => state.toggleSeniorMode(false),
+                    onTap: () async {
+                      final confirm = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text(
+                            'Về Chế Độ Thường?',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          content: const Text(
+                            'Chuyển sang giao diện đầy đủ 4 tab cho con cháu quản lý sổ tay, lịch và tài chính.',
+                            style: TextStyle(fontSize: 16, height: 1.45),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              child: const Text('Ở lại',
+                                  style: TextStyle(fontSize: 16)),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: const Text('Về Chế Độ Thường',
+                                  style: TextStyle(fontSize: 16)),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirm == true) {
+                        state.toggleSeniorMode(false);
+                      }
+                    },
                     borderRadius: BorderRadius.circular(100),
                     child: const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -296,6 +333,8 @@ class _FamilyHubShell extends StatelessWidget {
     // Giao diện chuẩn 4 Tab với Top Space Pill & Bottom Dock thích ứng Sáng/Tối
     final accent = state.spaceSettings().accentColor;
     final dark = AppTheme.isDark(context);
+    final showPrivacyBtn = state.appSettings.showPrivacyButtonOnAppBar;
+    final privacyOn = state.isPrivacyMode;
 
     return Scaffold(
       appBar: AppBar(
@@ -351,28 +390,92 @@ class _FamilyHubShell extends StatelessWidget {
           ),
         ),
         actions: [
-          _HeaderIconPill(
-            tooltip: 'Cài đặt',
-            icon: Icons.settings_rounded,
-            color: AppTheme.ink(context),
-            bgColor: AppTheme.cardColor(context),
-            onTap: () => _openSettings(context, 0),
-          ),
-          const SizedBox(width: 8),
+          if (showPrivacyBtn) ...[
+            _HeaderIconPill(
+              tooltip: privacyOn
+                  ? 'Tắt chế độ riêng tư'
+                  : 'Bật chế độ riêng tư (ẩn số tiền & SĐT)',
+              icon: privacyOn
+                  ? Icons.visibility_off_rounded
+                  : Icons.visibility_outlined,
+              color: privacyOn
+                  ? (dark ? const Color(0xFFFBBF24) : AppTheme.primaryAmberDark)
+                  : AppTheme.muted(context),
+              bgColor: privacyOn
+                  ? AppTheme.primaryAmber
+                      .withValues(alpha: dark ? 0.22 : 0.15)
+                  : AppTheme.cardColor(context),
+              onTap: () {
+                final next = !privacyOn;
+                state.togglePrivacyMode(next);
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    SnackBar(
+                      behavior: SnackBarBehavior.floating,
+                      duration: const Duration(seconds: 2),
+                      content: Text(
+                        next
+                            ? 'Đã bật Chế độ Riêng tư — tạm ẩn số tiền & SĐT.'
+                            : 'Đã tắt Chế độ Riêng tư — hiển thị đầy đủ thông tin.',
+                      ),
+                    ),
+                  );
+              },
+            ),
+            const SizedBox(width: 8),
+          ],
           Padding(
             padding: const EdgeInsets.only(right: 16),
             child: _HeaderIconPill(
-              tooltip: 'Chế độ Người Cao Tuổi',
-              icon: Icons.visibility_rounded,
-              color: Colors.white,
-              bgColor: dark ? AppTheme.primaryEmerald : AppTheme.inkPrimary,
-              onTap: () => state.toggleSeniorMode(true),
+              tooltip: 'Cài đặt',
+              icon: Icons.settings_rounded,
+              color: AppTheme.ink(context),
+              bgColor: AppTheme.cardColor(context),
+              onTap: () => _openSettings(context, 0),
             ),
           ),
         ],
       ),
       body: Column(
         children: [
+          if (privacyOn)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              color: dark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.visibility_off_rounded,
+                    size: 15,
+                    color: dark
+                        ? const Color(0xFFFBBF24)
+                        : AppTheme.primaryAmberDark,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Chế độ Riêng tư đang bật — đang che số tiền & số điện thoại',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.ink(context),
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(0, 26),
+                    ),
+                    onPressed: () => state.togglePrivacyMode(false),
+                    child: const Text('Hiện lại'),
+                  ),
+                ],
+              ),
+            ),
           if (state.isPreviewingOtherMember)
             Container(
               width: double.infinity,

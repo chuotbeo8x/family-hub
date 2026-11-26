@@ -2,14 +2,18 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../notifications/local_alarm_service.dart';
 import '../security/vault_crypto_service.dart';
+import '../services/location_weather_service.dart';
 import '../storage/local_database.dart';
 import '../utils/lunar_calendar.dart';
+import '../utils/vietnamese_utils.dart';
 import '../../features/genealogy/data/genealogy_state.dart';
 import 'extra_module_models.dart';
 import 'settings_models.dart';
 
 export 'extra_module_models.dart';
 export 'settings_models.dart';
+export '../services/location_weather_service.dart';
+export '../utils/vietnamese_utils.dart';
 
 AppSpace _parseSpace(dynamic raw, AppSpace fallback) {
   if (raw is String) {
@@ -77,40 +81,64 @@ class LoveMessage {
 
 class CareSuggestion {
   final String id;
+  final String personId;
   final String personName;
+  final String relation;
   final String phone;
+  final String province;
   final String reason;
   final String suggestedMessage;
+  final String contextTag;
+  final int priorityScore;
+  final double? distanceKm;
   final bool contacted;
   final String? lastContactedAt;
   final AppSpace spaceOwner;
 
   const CareSuggestion({
     required this.id,
+    this.personId = '',
     required this.personName,
+    this.relation = '',
     required this.phone,
+    this.province = '',
     required this.reason,
     required this.suggestedMessage,
+    this.contextTag = 'Hỏi thăm',
+    this.priorityScore = 50,
+    this.distanceKm,
     this.contacted = false,
     this.lastContactedAt,
     this.spaceOwner = AppSpace.family,
   });
 
   CareSuggestion copyWith({
+    String? personId,
     String? personName,
+    String? relation,
     String? phone,
+    String? province,
     String? reason,
     String? suggestedMessage,
+    String? contextTag,
+    int? priorityScore,
+    double? distanceKm,
     bool? contacted,
     String? lastContactedAt,
     AppSpace? spaceOwner,
   }) =>
       CareSuggestion(
         id: id,
+        personId: personId ?? this.personId,
         personName: personName ?? this.personName,
+        relation: relation ?? this.relation,
         phone: phone ?? this.phone,
+        province: province ?? this.province,
         reason: reason ?? this.reason,
         suggestedMessage: suggestedMessage ?? this.suggestedMessage,
+        contextTag: contextTag ?? this.contextTag,
+        priorityScore: priorityScore ?? this.priorityScore,
+        distanceKm: distanceKm ?? this.distanceKm,
         contacted: contacted ?? this.contacted,
         lastContactedAt: lastContactedAt ?? this.lastContactedAt,
         spaceOwner: spaceOwner ?? this.spaceOwner,
@@ -118,10 +146,16 @@ class CareSuggestion {
 
   Map<String, dynamic> toJson() => {
         'id': id,
+        'personId': personId,
         'personName': personName,
+        'relation': relation,
         'phone': phone,
+        'province': province,
         'reason': reason,
         'suggestedMessage': suggestedMessage,
+        'contextTag': contextTag,
+        'priorityScore': priorityScore,
+        'distanceKm': distanceKm,
         'contacted': contacted,
         'lastContactedAt': lastContactedAt,
         'spaceOwner': spaceOwner.name,
@@ -129,10 +163,16 @@ class CareSuggestion {
 
   factory CareSuggestion.fromJson(Map<String, dynamic> j) => CareSuggestion(
         id: j['id'] as String,
+        personId: j['personId'] as String? ?? '',
         personName: j['personName'] as String,
-        phone: j['phone'] as String,
+        relation: j['relation'] as String? ?? '',
+        phone: j['phone'] as String? ?? '',
+        province: j['province'] as String? ?? '',
         reason: j['reason'] as String,
         suggestedMessage: j['suggestedMessage'] as String,
+        contextTag: j['contextTag'] as String? ?? 'Hỏi thăm',
+        priorityScore: (j['priorityScore'] as num?)?.toInt() ?? 50,
+        distanceKm: (j['distanceKm'] as num?)?.toDouble(),
         contacted: j['contacted'] as bool? ?? false,
         lastContactedAt: j['lastContactedAt'] as String?,
         spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
@@ -1458,6 +1498,58 @@ class FamilyHubState extends ChangeNotifier {
     _commit();
   }
 
+  // ==================== PRIVACY MODE (HIDE MONEY & PHONE) ====================
+  bool get isPrivacyMode => _appSettings.privacyModeEnabled;
+
+  void togglePrivacyMode([bool? value]) {
+    final next = value ?? !_appSettings.privacyModeEnabled;
+    _appSettings = _appSettings.copyWith(privacyModeEnabled: next);
+    _commit();
+  }
+
+  String maskMoney(String formatted) => maskMoneyText(formatted, isPrivacyMode);
+
+  String maskPhone(String phone) => maskPhoneText(phone, isPrivacyMode);
+
+  // ==================== METHOD A: APP PIN & AUTO-LOCK SESSION ====================
+  DateTime? _securityUnlockedUntil;
+
+  bool get isSecuritySessionUnlocked {
+    if (_appSettings.autoLockMinutes <= 0) return false;
+    final until = _securityUnlockedUntil;
+    if (until == null) return false;
+    return DateTime.now().isBefore(until);
+  }
+
+  void markSecurityUnlocked() {
+    if (_appSettings.autoLockMinutes > 0) {
+      _securityUnlockedUntil =
+          DateTime.now().add(Duration(minutes: _appSettings.autoLockMinutes));
+    } else {
+      _securityUnlockedUntil = null;
+    }
+    notifyListeners();
+  }
+
+  void lockSecurityNow() {
+    _securityUnlockedUntil = null;
+    notifyListeners();
+  }
+
+  bool get needsInitialPinSetup => !_appSettings.vaultPinInitialized;
+
+  bool verifyAppPin(String input) =>
+      cryptoService.verifyPin(input, _appSettings.vaultPin);
+
+  void updateAppPin(String newRawPin) {
+    final hashed = cryptoService.hashPin(newRawPin);
+    _appSettings = _appSettings.copyWith(
+      vaultPin: hashed,
+      vaultPinInitialized: true,
+    );
+    _commit();
+  }
+
   void setBackendUrl(String url) {
     _backendUrl = url.trim();
     _commit();
@@ -1620,12 +1712,7 @@ class FamilyHubState extends ChangeNotifier {
     final today = DateTime.now();
     return _tasks.where((t) {
       if (spaceFilter != null && t.spaceOwner != spaceFilter) return false;
-      if (t.recurrence == 'Hằng ngày') return true;
-      final dt = parseDdMmYyyy(t.dueDate);
-      if (dt == null) return false;
-      if (t.recurrence == 'Hằng tuần') return dt.weekday == today.weekday;
-      if (t.recurrence == 'Hằng tháng') return dt.day == today.day;
-      return dt.year == today.year && dt.month == today.month && dt.day == today.day;
+      return t.occursOnDate(today, parseDdMmYyyy(t.dueDate));
     }).toList();
   }
 
@@ -1645,7 +1732,13 @@ class FamilyHubState extends ChangeNotifier {
   void toggleTaskCompleted(String id) {
     final idx = _tasks.indexWhere((t) => t.id == id);
     if (idx != -1) {
-      _tasks[idx] = _tasks[idx].copyWith(completed: !_tasks[idx].completed);
+      final t = _tasks[idx];
+      final nowDone = !t.isCompletedAt();
+      _tasks[idx] = t.copyWith(
+        completed: nowDone,
+        lastCompletedAt: nowDone ? DateTime.now().toIso8601String() : null,
+        clearLastCompletedAt: !nowDone,
+      );
       _commit();
     }
   }
@@ -1935,6 +2028,22 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return list;
   }
 
+  /// Finds the best matching Nếp Nhà article (preferring Văn cúng) for a calendar keyword.
+  HeritageArticle? findHeritageArticleForKeyword(String keyword) {
+    final prayers = allPrayerArticles();
+    for (final a in prayers) {
+      if (matchesVietnameseQuery('${a.title} ${a.summary}', keyword)) {
+        return a;
+      }
+    }
+    for (final a in _heritageArticles) {
+      if (matchesVietnameseQuery('${a.title} ${a.summary}', keyword)) {
+        return a;
+      }
+    }
+    return prayers.isNotEmpty ? prayers.first : null;
+  }
+
   void addHeritageArticle(HeritageArticle article) {
     _heritageArticles.insert(0, article);
     _commit();
@@ -1951,8 +2060,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   void togglePinHeritageArticle(String id) {
     final idx = _heritageArticles.indexWhere((a) => a.id == id);
     if (idx != -1) {
-      _heritageArticles[idx] =
-          _heritageArticles[idx].copyWith(pinned: !_heritageArticles[idx].pinned);
+      _heritageArticles[idx] = _heritageArticles[idx]
+          .copyWith(pinned: !_heritageArticles[idx].pinned);
       _commit();
     }
   }
@@ -1962,80 +2071,481 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _commit();
   }
 
-  // ==================== NHỊP CẦU YÊU THƯƠNG ====================
-  final List<CareSuggestion> _careSuggestions = [
-    const CareSuggestion(
-      id: 'care_1',
-      personName: 'Mẹ Hoa (Quê Nam Sách)',
-      phone: '0913222444',
-      reason:
-          'Hôm nay ở quê trời rét đậm 13°C và đã 6 ngày bạn chưa gọi điện hỏi thăm Mẹ Hoa.',
-      suggestedMessage:
-          'Mẹ ơi quê rét đậm, mẹ nhớ giữ ấm cổ và bật bình nóng lạnh tắm sớm nhé ạ. Tối con xong việc con gọi mẹ nha!',
-      spaceOwner: AppSpace.family,
-    ),
-    const CareSuggestion(
-      id: 'care_2',
-      personName: 'Bác Cả Nguyễn Khắc Cường',
-      phone: '0912345678',
-      reason:
-          'Sắp tới có lễ Giỗ Cụ Thứ Chi 2. Hãy gọi hỏi thăm sức khỏe Bác và bàn chuyện mâm cỗ họ.',
-      suggestedMessage:
-          'Cháu chào Bác Cả ạ, cuối tuần giỗ Cụ cháu xin phép qua sớm phụ gia đình chuẩn bị ạ!',
-      spaceOwner: AppSpace.clan,
-    ),
-  ];
+  // ==================== NHỊP CẦU YÊU THƯƠNG (TỰ ĐỘNG TÍNH TOÁN - CARE ENGINE) ====================
+  final Map<String, String> _careLastContactedIso = {
+    'fm5': DateTime.now().subtract(const Duration(days: 6)).toIso8601String(),
+    'cm1': DateTime.now().subtract(const Duration(days: 15)).toIso8601String(),
+    'cm2': DateTime.now().subtract(const Duration(days: 7)).toIso8601String(),
+  };
+  final Map<String, String> _careSnoozedUntilIso = {};
+  final Set<String> _careMutedPersonIds = {};
+  final Map<String, WeatherSnapshot> _provinceWeather = {};
+  double? _lastUserLat;
+  double? _lastUserLng;
+
+  double? get lastUserLat =>
+      _lastUserLat ?? LocationWeatherService.lastKnownMemoryLocation?.lat;
+  double? get lastUserLng =>
+      _lastUserLng ?? LocationWeatherService.lastKnownMemoryLocation?.lng;
 
   final List<LoveMessage> _loveMessages = [
     const LoveMessage(
       id: 'lm_1',
       sender: 'Con Trai (Hùng)',
-      recipient: 'Mẹ Hoa',
+      recipient: 'Bà Nguyễn Thị Hoa',
       message:
-          'Mẹ ơi quê rét đậm, mẹ nhớ giữ ấm cổ và ăn cơm đúng giờ nhé ạ. Tối con xong việc con gọi mẹ nha!',
+          'Mẹ ơi mẹ nhớ giữ ấm và ăn cơm đúng giờ nhé ạ. Tối con xong việc con gọi mẹ nha!',
       timestampLabel: 'Hôm nay, 08:30',
     ),
   ];
 
-  List<CareSuggestion> get careSuggestions =>
-      List.unmodifiable(_careSuggestions);
+  /// Refreshes device GPS & Open-Meteo real weather for member provinces in the background.
+  Future<void> refreshLocationAndWeather({
+    bool requestPermissionIfNeeded = false,
+  }) async {
+    final loc = await LocationWeatherService.getCurrentPositionSafe(
+      requestPermissionIfNeeded: requestPermissionIfNeeded,
+    );
+    if (loc != null) {
+      _lastUserLat = loc.lat;
+      _lastUserLng = loc.lng;
+    }
+
+    final targetProvinces = <String>{};
+    for (final sp in [AppSpace.family, AppSpace.clan]) {
+      for (final m in spaceSettings(sp).members) {
+        if (m.province.trim().isNotEmpty) targetProvinces.add(m.province.trim());
+      }
+    }
+    for (final gm in genealogy.members) {
+      if (gm.isAlive && gm.province.trim().isNotEmpty) {
+        targetProvinces.add(gm.province.trim());
+      }
+    }
+
+    var changed = loc != null;
+    for (final provName in targetProvinces) {
+      final prov = VietnamLocationCatalog.findByText(provName);
+      if (prov == null) continue;
+      final snap =
+          await LocationWeatherService.fetchWeatherForCoords(prov.lat, prov.lng);
+      if (snap != null) {
+        _provinceWeather[prov.name] = snap;
+        changed = true;
+      }
+    }
+    if (changed) notifyListeners();
+  }
+
+  /// Injects a deterministic weather snapshot for a province (used in tests).
+  void setProvinceWeatherForTest(String provinceName, WeatherSnapshot snap) {
+    final prov = VietnamLocationCatalog.findByText(provinceName);
+    _provinceWeather[prov?.name ?? provinceName] = snap;
+    notifyListeners();
+  }
+
+  void setUserLocationForTest(double lat, double lng) {
+    _lastUserLat = lat;
+    _lastUserLng = lng;
+    notifyListeners();
+  }
+
+  static bool _isElderOrExtendedRelation(String relation) {
+    final r = normalizeVietnamese(relation);
+    return r.contains('bo') ||
+        r.contains('me') ||
+        r.contains('ong') ||
+        r.contains('ba') ||
+        r.contains('bac') ||
+        r.contains('chu') ||
+        r.contains('co') ||
+        r.contains('di') ||
+        r.contains('cau') ||
+        r.contains('truong ho');
+  }
+
+  static bool _isFemaleRelation(String relation) {
+    final r = normalizeVietnamese(relation);
+    return r == 'vo' ||
+        r == 'me' ||
+        r.contains('ba ') ||
+        r == 'ba' ||
+        r.contains('chi') ||
+        r.contains('co') ||
+        r.contains('di') ||
+        r.contains('em gai') ||
+        r.contains('con gai') ||
+        r.contains('con dau');
+  }
+
+  static bool _isChildRelation(String relation) {
+    final r = normalizeVietnamese(relation);
+    return r.contains('con trai') ||
+        r.contains('con gai') ||
+        r.contains('chau');
+  }
+
+  static ({String selfPronoun, String targetCall}) _kinshipPronouns(
+    String relation,
+    String name,
+  ) {
+    final r = normalizeVietnamese(relation);
+    final shortName = name.trim().split(' ').last;
+    if (r == 'me' || r.contains('me ')) {
+      return (selfPronoun: 'con', targetCall: 'Mẹ $shortName');
+    }
+    if (r == 'bo' || r.contains('bo ')) {
+      return (selfPronoun: 'con', targetCall: 'Bố $shortName');
+    }
+    if (r.contains('ong')) {
+      return (selfPronoun: 'cháu', targetCall: 'Ông $shortName');
+    }
+    if (r.contains('ba')) {
+      return (selfPronoun: 'cháu', targetCall: 'Bà $shortName');
+    }
+    if (r.contains('bac') || r.contains('truong ho')) {
+      return (selfPronoun: 'cháu', targetCall: 'Bác $shortName');
+    }
+    if (r.contains('chu')) {
+      return (selfPronoun: 'cháu', targetCall: 'Chú $shortName');
+    }
+    if (r.contains('co')) {
+      return (selfPronoun: 'cháu', targetCall: 'Cô $shortName');
+    }
+    if (r == 'vo') {
+      return (selfPronoun: 'anh', targetCall: 'em $shortName');
+    }
+    if (r == 'chong') {
+      return (selfPronoun: 'em', targetCall: 'anh $shortName');
+    }
+    if (r.contains('con')) {
+      return (selfPronoun: 'bố mẹ', targetCall: 'con $shortName');
+    }
+    return (selfPronoun: 'mình', targetCall: name);
+  }
+
+  int? _daysUntilBirthday(String? birthDate, DateTime now) {
+    if (birthDate == null || birthDate.trim().isEmpty) return null;
+    final parts = birthDate.trim().split('/');
+    if (parts.length < 2) return null;
+    final d = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (d == null || m == null || d < 1 || d > 31 || m < 1 || m > 12) {
+      return null;
+    }
+    final today = DateTime(now.year, now.month, now.day);
+    var next = DateTime(now.year, m, d);
+    if (next.isBefore(today)) {
+      next = DateTime(now.year + 1, m, d);
+    }
+    return next.difference(today).inDays;
+  }
+
+  /// Automatically computes prioritized Care Suggestions from members, cadence,
+  /// GPS distance, Open-Meteo weather, anniversaries, holidays, birthdays, exams & medicines.
+  List<CareSuggestion> computeCareSuggestions([DateTime? referenceNow]) {
+    final now = referenceNow ?? DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final markersToday = VietnameseLunarCalendar.getCulturalMarkersForDate(now);
+    final nextAnniv = getNextAnniversary(now);
+
+    // User reference coordinates (real GPS -> fallback home province Hà Nội)
+    final userLat = lastUserLat ?? 21.0285;
+    final userLng = lastUserLng ?? 105.8542;
+
+    // Gather deduplicated living people (excluding self & infants)
+    final people = <({
+      String id,
+      String name,
+      String relation,
+      String phone,
+      String province,
+      String? birthDate,
+      AppSpace space,
+      String note,
+    })>[];
+    final seen = <String>{normalizeVietnamese(_userProfile.fullName)};
+
+    for (final sp in [AppSpace.family, AppSpace.clan]) {
+      for (final m in spaceSettings(sp).members) {
+        final norm = normalizeVietnamese(m.name);
+        if (norm.isEmpty || !seen.add(norm)) continue;
+        if (m.note.toLowerCase().contains('tháng tuổi')) continue;
+        people.add((
+          id: m.id,
+          name: m.name,
+          relation: m.relation,
+          phone: m.phone,
+          province: m.province,
+          birthDate: m.birthDate,
+          space: sp,
+          note: m.note,
+        ));
+      }
+    }
+    for (final gm in genealogy.members) {
+      if (!gm.isAlive || gm.side == 'SELF') continue;
+      final norm = normalizeVietnamese(gm.name);
+      if (norm.isEmpty || !seen.add(norm)) continue;
+      people.add((
+        id: 'gen_${gm.id}',
+        name: gm.name,
+        relation: gm.relation,
+        phone: gm.phone,
+        province: gm.province,
+        birthDate: gm.birthDate,
+        space: AppSpace.clan,
+        note: gm.branch,
+      ));
+    }
+
+    final results = <CareSuggestion>[];
+    for (final p in people) {
+      if (_careMutedPersonIds.contains(p.id)) continue;
+
+      final snoozeIso = _careSnoozedUntilIso[p.id];
+      if (snoozeIso != null) {
+        final until = DateTime.tryParse(snoozeIso);
+        if (until != null && now.isBefore(until)) continue;
+      }
+
+      final lastIso = _careLastContactedIso[p.id];
+      final lastDt = lastIso != null ? DateTime.tryParse(lastIso) : null;
+      final contactedToday = lastDt != null &&
+          lastDt.year == today.year &&
+          lastDt.month == today.month &&
+          lastDt.day == today.day;
+      final daysSince = lastDt != null ? today.difference(DateTime(lastDt.year, lastDt.month, lastDt.day)).inDays : null;
+
+      // Resolve location & distance
+      final provObj = VietnamLocationCatalog.findByText(
+        p.province.isNotEmpty
+            ? p.province
+            : (p.space == AppSpace.clan
+                ? spaceSettings(AppSpace.clan).clanHometown
+                : ''),
+      );
+      double? distKm;
+      WeatherSnapshot? weather;
+      if (provObj != null) {
+        distKm = VietnamLocationCatalog.haversineKm(
+          userLat,
+          userLng,
+          provObj.lat,
+          provObj.lng,
+        );
+        weather = _provinceWeather[provObj.name];
+      }
+
+      final isElder = _isElderOrExtendedRelation(p.relation);
+      final isFar = distKm != null && distKm >= 30.0;
+      final isNearRemoteHome =
+          distKm != null && distKm < 12.0 && isElder && (daysSince ?? 0) >= 5;
+
+      // General rule: cadence applies to elders/relatives OR anyone > 30km away
+      final baseCycle = spaceSettings(p.space).careCycleDays;
+      final targetCycle = p.space == AppSpace.clan
+          ? baseCycle
+          : (isElder ? baseCycle : (baseCycle + 3));
+
+      final reasons = <String>[];
+      var score = 0;
+      var tag = 'Hỏi thăm';
+      final pron = _kinshipPronouns(p.relation, p.name);
+      String? customMsg;
+
+      // 1. Severe weather at person's province (real Open-Meteo data)
+      if (weather != null && weather.isSevere && (isElder || isFar)) {
+        score += 48;
+        tag = 'Thời tiết';
+        final place = provObj?.name ?? p.province;
+        if (weather.isExtremeCold) {
+          reasons.add(
+              'Ở $place hôm nay rét đậm ${weather.tempC.round()}°C');
+          customMsg =
+              '${pron.targetCall} ơi, ở $place đang rét đậm ${weather.tempC.round()}°C, ${pron.targetCall.toLowerCase()} nhớ giữ ấm và tắm sớm nhé ạ!';
+        } else if (weather.isExtremeHeat) {
+          reasons.add(
+              'Ở $place hôm nay nắng nóng ${weather.tempC.round()}°C');
+          customMsg =
+              '${pron.targetCall} ơi, ở $place đang nắng nóng ${weather.tempC.round()}°C, nhớ uống đủ nước và hạn chế ra ngoài trưa nay nhé ạ!';
+        } else {
+          reasons.add('Ở $place hôm nay đang có ${weather.conditionLabel}');
+          customMsg =
+              '${pron.targetCall} ơi, nghe tin ở $place đang ${weather.conditionLabel}, nhà mình có an toàn không ạ?';
+        }
+      }
+
+      // 2. Birthday within 0-2 days
+      final bdayIn = _daysUntilBirthday(p.birthDate, now);
+      if (bdayIn != null && bdayIn <= 2) {
+        score += 55;
+        tag = 'Sinh nhật';
+        reasons.add(bdayIn == 0
+            ? 'Hôm nay là sinh nhật ${p.name}'
+            : 'Còn $bdayIn ngày nữa là sinh nhật ${p.name}');
+        customMsg ??=
+            'Chúc mừng sinh nhật ${pron.targetCall}! Chúc ${pron.targetCall.toLowerCase()} luôn mạnh khỏe, bình an và nhiều niềm vui ạ!';
+      }
+
+      // 3. Upcoming Clan Anniversary within 0-5 days (for Clan head / elders)
+      if (nextAnniv != null &&
+          nextAnniv.daysUntil <= 5 &&
+          p.space == AppSpace.clan &&
+          isElder) {
+        score += 42;
+        if (tag == 'Hỏi thăm') tag = 'Giỗ chạp';
+        reasons.add(
+            'Còn ${nextAnniv.daysUntil} ngày tới Giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})');
+        customMsg ??=
+            '${pron.selfPronoun[0].toUpperCase()}${pron.selfPronoun.substring(1)} chào ${pron.targetCall} ạ, sắp tới lễ Giỗ ${nextAnniv.member.relation} (${nextAnniv.solarDate.formatted}), gia đình cần chuẩn bị gì để ${pron.selfPronoun} phụ giúp ạ!';
+      }
+
+      // 4. Vietnamese Cultural Holiday / Solar Term context
+      for (final mk in markersToday) {
+        final aud = mk.careAudience;
+        if (aud == null) continue;
+        final matchesAudience = aud == 'all_family' ||
+            (aud == 'parents_elders' && isElder) ||
+            (aud == 'women' && _isFemaleRelation(p.relation)) ||
+            (aud == 'children' && _isChildRelation(p.relation));
+        if (matchesAudience) {
+          score += 38;
+          if (tag == 'Hỏi thăm') tag = 'Ngày lễ';
+          reasons.add('Hôm nay là ${mk.title}');
+          customMsg ??=
+              'Nhân dịp ${mk.title}, ${pron.selfPronoun} chúc ${pron.targetCall} luôn mạnh khỏe, vui vẻ và bình an!';
+          break;
+        }
+      }
+
+      // 5. Upcoming Exam (0-3 days) for student member
+      for (final ex in _examSchedules) {
+        if (matchesVietnameseQuery(ex.studentName, p.name)) {
+          final exDt = parseDdMmYyyy(ex.examDate);
+          if (exDt != null) {
+            final diff = exDt.difference(today).inDays;
+            if (diff >= 0 && diff <= 3) {
+              score += 36;
+              if (tag == 'Hỏi thăm') tag = 'Học tập';
+              reasons.add(diff == 0
+                  ? 'Hôm nay ${p.name} có kỳ thi ${ex.title}'
+                  : 'Còn $diff ngày tới kỳ thi ${ex.title}');
+              customMsg ??=
+                  'Chúc ${pron.targetCall} bình tĩnh, tự tin làm bài thi ${ex.title} thật tốt nhé!';
+              break;
+            }
+          }
+        }
+      }
+
+      // 6. Pending Medicine Doses for this member
+      final pendingMedsForPerson = _medicineDoses
+          .where((d) => !d.taken && matchesVietnameseQuery(d.memberName, p.name))
+          .toList();
+      if (pendingMedsForPerson.isNotEmpty) {
+        score += 32;
+        if (tag == 'Hỏi thăm') tag = 'Sức khỏe';
+        reasons.add(
+            'Còn ${pendingMedsForPerson.length} cữ thuốc hôm nay chưa đánh dấu uống');
+        customMsg ??=
+            '${pron.targetCall} ơi nhớ uống ${pendingMedsForPerson.first.title} đúng giờ nhé ạ!';
+      }
+
+      // 7. Cadence Overdue + Distance awareness (General Rule!)
+      if ((isElder || isFar) &&
+          (daysSince == null || daysSince >= targetCycle)) {
+        final overdue = (daysSince ?? targetCycle) - targetCycle;
+        score += 24 + (overdue.clamp(0, 14) * 2) + (isFar ? 8 : 0);
+        if (tag == 'Hỏi thăm' && isFar) tag = 'Ở xa';
+        if (daysSince != null) {
+          reasons.add(
+              'Đã $daysSince ngày chưa hỏi thăm${isFar ? " (cách ~${distKm.round()} km)" : ""}');
+        } else {
+          reasons.add(
+              'Đến chu kỳ hỏi thăm định kỳ${isFar ? " (cách ~${distKm.round()} km)" : ""}');
+        }
+      } else if (isNearRemoteHome) {
+        score += 28;
+        if (tag == 'Hỏi thăm') tag = 'Gần quê';
+        reasons.add('Bạn đang ở gần khu vực của ${p.name}, ghé thăm nhé');
+      }
+
+      if (score == 0 && !contactedToday) continue;
+      if (contactedToday) {
+        // Still show briefly at the bottom if contacted today so user sees confirmation
+        score = 5;
+        if (reasons.isEmpty) reasons.add('Đã hỏi thăm hôm nay');
+      }
+
+      final tsLabel = lastDt != null
+          ? '${lastDt.hour.toString().padLeft(2, '0')}:${lastDt.minute.toString().padLeft(2, '0')} • ${lastDt.day}/${lastDt.month}'
+          : null;
+
+      results.add(CareSuggestion(
+        id: 'care_${p.id}',
+        personId: p.id,
+        personName: p.note.isNotEmpty ? '${p.name} (${p.note})' : p.name,
+        relation: p.relation,
+        phone: p.phone,
+        province: provObj?.name ?? p.province,
+        reason: '${reasons.join(' • ')}.',
+        suggestedMessage: customMsg ??
+            '${pron.targetCall} ơi dạo này sức khỏe thế nào ạ? Tối rảnh ${pron.selfPronoun} gọi điện hỏi thăm ${pron.targetCall.toLowerCase()} nhé!',
+        contextTag: contactedToday ? 'Đã hỏi thăm' : tag,
+        priorityScore: score,
+        distanceKm: distKm,
+        contacted: contactedToday,
+        lastContactedAt: tsLabel,
+        spaceOwner: p.space,
+      ));
+    }
+
+    results.sort((a, b) {
+      if (a.contacted != b.contacted) return a.contacted ? 1 : -1;
+      return b.priorityScore.compareTo(a.priorityScore);
+    });
+    return results;
+  }
+
+  List<CareSuggestion> get careSuggestions => computeCareSuggestions();
+
   List<CareSuggestion> careForSpace([AppSpace? space]) {
     final target = space ?? _activeSpace;
-    return _careSuggestions.where((c) => c.spaceOwner == target).toList();
+    return computeCareSuggestions()
+        .where((c) => c.spaceOwner == target)
+        .toList();
   }
 
   List<LoveMessage> get loveMessages => List.unmodifiable(_loveMessages);
 
-  void addCareSuggestion(CareSuggestion item) {
-    _careSuggestions.insert(0, item);
+  String _extractPersonId(String idOrPersonId) =>
+      idOrPersonId.startsWith('care_') ? idOrPersonId.substring(5) : idOrPersonId;
+
+  void markCareContacted(String idOrPersonId) {
+    final key = _extractPersonId(idOrPersonId);
+    _careLastContactedIso[key] = DateTime.now().toIso8601String();
+    _careSnoozedUntilIso.remove(key);
     _commit();
   }
 
-  void updateCareSuggestion(CareSuggestion updated) {
-    final idx = _careSuggestions.indexWhere((c) => c.id == updated.id);
-    if (idx != -1) {
-      _careSuggestions[idx] = updated;
-      _commit();
-    }
-  }
-
-  void removeCareSuggestion(String id) {
-    _careSuggestions.removeWhere((c) => c.id == id);
+  void snoozeCarePerson(String idOrPersonId, {int days = 3}) {
+    final key = _extractPersonId(idOrPersonId);
+    _careSnoozedUntilIso[key] =
+        DateTime.now().add(Duration(days: days)).toIso8601String();
     _commit();
   }
 
-  void markCareContacted(String id) {
-    final idx = _careSuggestions.indexWhere((c) => c.id == id);
-    if (idx != -1) {
-      final now = DateTime.now();
-      final ts =
-          '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} • ${now.day}/${now.month}';
-      _careSuggestions[idx] = _careSuggestions[idx].copyWith(
-        contacted: true,
-        lastContactedAt: ts,
-      );
-      _commit();
-    }
+  void muteCarePerson(String idOrPersonId) {
+    final key = _extractPersonId(idOrPersonId);
+    _careMutedPersonIds.add(key);
+    _commit();
+  }
+
+  void unmuteAllCarePeople() {
+    _careMutedPersonIds.clear();
+    _careSnoozedUntilIso.clear();
+    _commit();
   }
 
   void sendLoveMessage({
@@ -3214,27 +3724,41 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
                   : '${m.branch} • Lễ giỗ tại Nhà thờ Họ',
               lunarLabel:
                   '${m.deathLunarDay}/${m.deathLunarMonth}${m.deathLunarLeap ? " nhuận" : ""} Âm lịch',
+              heritageKeyword: 'Giỗ',
+              burialMemberId: m.id,
             ));
           }
         }
       }
     }
 
-    // 2. Full Moon & New Moon (Clan/Tradition)
-    if (VietnameseLunarCalendar.isFullOrNewMoon(lunar) &&
-        matches(AppSpace.clan, CalendarSourceType.anniversary)) {
-      items.add(UnifiedCalendarItem(
-        id: 'u_moon_${date.year}_${date.month}_${date.day}',
-        sourceId: 'moon',
-        sourceType: CalendarSourceType.anniversary,
-        space: AppSpace.clan,
-        date: date,
-        title: lunar.day == 15
-            ? 'Ngày Rằm Tháng ${lunar.month} Âm Lịch'
-            : 'Mùng 1 Tháng ${lunar.month} Âm Lịch',
-        subtitle: 'Ngày lễ truyền thống thắp hương gia tiên',
-        lunarLabel: lunar.fullLabel,
-      ));
+    // 2. Vietnamese Cultural Calendar: Rằm, Mùng 1, Exact 24 Tiết Khí & National/Traditional Holidays
+    final culturalMarkers =
+        VietnameseLunarCalendar.getCulturalMarkersForDate(date);
+    for (final mk in culturalMarkers) {
+      final mkSpace = mk.kind == CulturalMarkerKind.solarHoliday
+          ? AppSpace.family
+          : AppSpace.clan;
+      final allowSpace = spaceFilter == null ||
+          spaceFilter == mkSpace ||
+          (spaceFilter == AppSpace.family &&
+              mk.kind != CulturalMarkerKind.solarTerm);
+      final allowType =
+          typeFilter == null || typeFilter == CalendarSourceType.holiday;
+      if (allowSpace && allowType) {
+        items.add(UnifiedCalendarItem(
+          id: 'u_hol_${mk.id}_${date.year}_${date.month}_${date.day}',
+          sourceId: mk.id,
+          sourceType: CalendarSourceType.holiday,
+          space: mkSpace,
+          date: date,
+          title: mk.title,
+          subtitle: mk.subtitle,
+          lunarLabel: lunar.fullLabel,
+          heritageKeyword: mk.heritageKeyword,
+          isTombSweepingOccasion: mk.isTombSweepingOccasion,
+        ));
+      }
     }
 
     // 3. Standalone Custom Events
@@ -3372,14 +3896,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       }
     }
 
-    // 9. Household Tasks & To-dos (due date or recurring)
+    // 9. Household Tasks & To-dos (due date, weekday repeat, hourly repeat)
     for (final task in _tasks) {
       final dt = parseDdMmYyyy(task.dueDate);
-      final matchesRecurrence = task.recurrence == 'Hằng ngày' ||
-          (task.recurrence == 'Hằng tuần' && dt != null && dt.weekday == date.weekday) ||
-          (task.recurrence == 'Hằng tháng' && dt != null && dt.day == date.day) ||
-          (dt != null && _isSameDay(dt, date));
+      final matchesRecurrence = task.occursOnDate(date, dt);
       if (matchesRecurrence && matches(task.spaceOwner, CalendarSourceType.task)) {
+        final assigneeLabel = resolveMemberNames(task.assigneeIds, task.assignee);
         items.add(UnifiedCalendarItem(
           id: 'u_task_${task.id}_${date.year}_${date.month}_${date.day}',
           sourceId: task.id,
@@ -3387,8 +3909,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           space: task.spaceOwner,
           date: date,
           title: task.title,
-          subtitle: '${task.assignee} • ${task.recurrence}',
-          isCompleted: task.completed,
+          subtitle: '$assigneeLabel • ${task.scheduleSummary}',
+          isCompleted: task.isCompletedAt(),
         ));
       }
     }
@@ -3584,7 +4106,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           for (final entry in _spaceSettings.entries)
             entry.key.name: entry.value.toJson(),
         },
-        'careSuggestions': _careSuggestions.map((e) => e.toJson()).toList(),
+        'careLastContactedIso': _careLastContactedIso,
+        'careSnoozedUntilIso': _careSnoozedUntilIso,
+        'careMutedPersonIds': _careMutedPersonIds.toList(),
         'loveMessages': _loveMessages.map((e) => e.toJson()).toList(),
         'medicineDoses': _medicineDoses.map((e) => e.toJson()).toList(),
         'tonightDinner': _tonightDinner,
@@ -3668,7 +4192,24 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       }
     }
 
-    loadList('careSuggestions', _careSuggestions, CareSuggestion.fromJson);
+    if (j['careLastContactedIso'] is Map<String, dynamic>) {
+      _careLastContactedIso
+        ..clear()
+        ..addAll((j['careLastContactedIso'] as Map<String, dynamic>)
+            .map((k, v) => MapEntry(k, v.toString())));
+    }
+    if (j['careSnoozedUntilIso'] is Map<String, dynamic>) {
+      _careSnoozedUntilIso
+        ..clear()
+        ..addAll((j['careSnoozedUntilIso'] as Map<String, dynamic>)
+            .map((k, v) => MapEntry(k, v.toString())));
+    }
+    if (j['careMutedPersonIds'] is List<dynamic>) {
+      _careMutedPersonIds
+        ..clear()
+        ..addAll((j['careMutedPersonIds'] as List<dynamic>)
+            .map((e) => e.toString()));
+    }
     loadList('loveMessages', _loveMessages, LoveMessage.fromJson);
     loadList('medicineDoses', _medicineDoses, MedicineDose.fromJson);
     if (j['tonightDinner'] is String) {

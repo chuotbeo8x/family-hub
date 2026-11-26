@@ -6,6 +6,7 @@ import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 
 /// Module "Nếp Nhà" — Kho bài viết văn cúng, gia phong, kinh nghiệm & ký ức lưu truyền.
@@ -140,45 +141,42 @@ class HeritageModuleView extends StatefulWidget {
               ),
             ),
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    initialValue: category,
-                    decoration: const InputDecoration(labelText: 'Chuyên mục'),
-                    items: const [
-                      DropdownMenuItem(
-                          value: 'Văn cúng', child: Text('Văn cúng')),
-                      DropdownMenuItem(
-                          value: 'Gia phong', child: Text('Gia phong')),
-                      DropdownMenuItem(
-                          value: 'Kinh nghiệm', child: Text('Kinh nghiệm')),
-                      DropdownMenuItem(value: 'Ký ức', child: Text('Ký ức')),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setFormState(() => category = v);
-                    },
-                  ),
+            HubChoiceChips<String>(
+              label: 'Chuyên mục',
+              value: category,
+              options: const [
+                HubSelectOption(value: 'Văn cúng', label: 'Văn cúng'),
+                HubSelectOption(value: 'Gia phong', label: 'Gia phong'),
+                HubSelectOption(value: 'Kinh nghiệm', label: 'Kinh nghiệm'),
+                HubSelectOption(value: 'Ký ức', label: 'Ký ức'),
+              ],
+              onChanged: (v) => setFormState(() => category = v),
+            ),
+            const SizedBox(height: 14),
+            HubChoiceChips<AppSpace>(
+              label: 'Không gian lưu trữ',
+              value: spaceOwner,
+              options: const [
+                HubSelectOption(
+                  value: AppSpace.clan,
+                  label: 'Dòng họ',
+                  icon: Icons.account_tree_rounded,
+                  color: AppTheme.primaryAmber,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: DropdownButtonFormField<AppSpace>(
-                    initialValue: spaceOwner,
-                    decoration: const InputDecoration(labelText: 'Không gian'),
-                    items: const [
-                      DropdownMenuItem(
-                          value: AppSpace.clan, child: Text('Dòng họ')),
-                      DropdownMenuItem(
-                          value: AppSpace.family, child: Text('Gia đình')),
-                      DropdownMenuItem(
-                          value: AppSpace.personal, child: Text('Cá nhân')),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setFormState(() => spaceOwner = v);
-                    },
-                  ),
+                HubSelectOption(
+                  value: AppSpace.family,
+                  label: 'Gia đình',
+                  icon: Icons.home_rounded,
+                  color: AppTheme.primaryEmerald,
+                ),
+                HubSelectOption(
+                  value: AppSpace.personal,
+                  label: 'Cá nhân',
+                  icon: Icons.person_rounded,
+                  color: AppTheme.accentIndigo,
                 ),
               ],
+              onChanged: (v) => setFormState(() => spaceOwner = v),
             ),
             const SizedBox(height: 14),
             HubMemberPicker(
@@ -319,17 +317,17 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
     final raw = widget.showAllSpaces
         ? state.heritageArticles
         : state.heritageArticlesForSpace();
-    final q = _searchCtrl.text.trim().toLowerCase();
+    final q = _searchCtrl.text.trim();
 
     final articles = raw.where((a) {
       if (_categoryFilter != 'Tất cả' && a.category != _categoryFilter) {
         return false;
       }
       if (q.isNotEmpty) {
-        return a.title.toLowerCase().contains(q) ||
-            a.summary.toLowerCase().contains(q) ||
-            a.content.toLowerCase().contains(q) ||
-            a.author.toLowerCase().contains(q);
+        return matchesVietnameseQuery(a.title, q) ||
+            matchesVietnameseQuery(a.summary, q) ||
+            matchesVietnameseQuery(a.content, q) ||
+            matchesVietnameseQuery(a.author, q);
       }
       return true;
     }).toList();

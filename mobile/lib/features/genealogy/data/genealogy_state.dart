@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/utils/lunar_calendar.dart';
+import '../../../core/utils/vietnamese_utils.dart';
 
 class RelationEdge {
   final String from;
@@ -35,6 +36,7 @@ class ClanMember {
   final String branch;
   final int generation;
   final int? birthYear;
+  final String? birthDate; // optional dd/mm or dd/mm/yyyy
   final bool isAlive;
   final int? deathLunarDay;
   final int? deathLunarMonth;
@@ -42,7 +44,13 @@ class ClanMember {
   final String? deathAnniversaryLunar;
   final String? solarEquivalent;
   final String phone;
+  final String province; // Tỉnh/Thành sinh sống (cho CareEngine)
   final String biography;
+  final String burialPlace; // Nơi an nghỉ / Nghĩa trang (khi đã khuất)
+  final String burialNote; // Mốc nhận diện chi tiết: khu, hàng, gần cây...
+  final double? burialLat;
+  final double? burialLng;
+  final String? burialPhotoPath;
   final String? parentId;
   final String? spouseId;
   final String side; // 'PATERNAL' | 'MATERNAL' | 'SELF' | 'SPOUSE'
@@ -55,6 +63,7 @@ class ClanMember {
     required this.branch,
     required this.generation,
     this.birthYear,
+    this.birthDate,
     this.isAlive = true,
     this.deathLunarDay,
     this.deathLunarMonth,
@@ -62,12 +71,32 @@ class ClanMember {
     this.deathAnniversaryLunar,
     this.solarEquivalent,
     this.phone = '',
+    this.province = '',
     this.biography = '',
+    this.burialPlace = '',
+    this.burialNote = '',
+    this.burialLat,
+    this.burialLng,
+    this.burialPhotoPath,
     this.parentId,
     this.spouseId,
     this.side = 'PATERNAL',
     this.childrenIds = const [],
   });
+
+  bool get hasBurialCoords => burialLat != null && burialLng != null;
+
+  bool get hasBurialInfo =>
+      burialPlace.trim().isNotEmpty ||
+      burialNote.trim().isNotEmpty ||
+      hasBurialCoords ||
+      (burialPhotoPath != null && burialPhotoPath!.isNotEmpty);
+
+  String get burialMapsUrl => hasBurialCoords
+      ? 'https://www.google.com/maps/search/?api=1&query=${burialLat!.toStringAsFixed(6)},${burialLng!.toStringAsFixed(6)}'
+      : (burialPlace.trim().isNotEmpty
+          ? 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(burialPlace.trim())}'
+          : '');
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -76,6 +105,7 @@ class ClanMember {
         'branch': branch,
         'generation': generation,
         'birthYear': birthYear,
+        'birthDate': birthDate,
         'isAlive': isAlive,
         'deathLunarDay': deathLunarDay,
         'deathLunarMonth': deathLunarMonth,
@@ -83,7 +113,13 @@ class ClanMember {
         'deathAnniversaryLunar': deathAnniversaryLunar,
         'solarEquivalent': solarEquivalent,
         'phone': phone,
+        'province': province,
         'biography': biography,
+        'burialPlace': burialPlace,
+        'burialNote': burialNote,
+        'burialLat': burialLat,
+        'burialLng': burialLng,
+        'burialPhotoPath': burialPhotoPath,
         'parentId': parentId,
         'spouseId': spouseId,
         'side': side,
@@ -97,6 +133,7 @@ class ClanMember {
         branch: json['branch'] as String,
         generation: (json['generation'] as num).toInt(),
         birthYear: (json['birthYear'] as num?)?.toInt(),
+        birthDate: json['birthDate'] as String?,
         isAlive: json['isAlive'] as bool? ?? true,
         deathLunarDay: (json['deathLunarDay'] as num?)?.toInt(),
         deathLunarMonth: (json['deathLunarMonth'] as num?)?.toInt(),
@@ -104,7 +141,13 @@ class ClanMember {
         deathAnniversaryLunar: json['deathAnniversaryLunar'] as String?,
         solarEquivalent: json['solarEquivalent'] as String?,
         phone: json['phone'] as String? ?? '',
+        province: json['province'] as String? ?? '',
         biography: json['biography'] as String? ?? '',
+        burialPlace: json['burialPlace'] as String? ?? '',
+        burialNote: json['burialNote'] as String? ?? '',
+        burialLat: (json['burialLat'] as num?)?.toDouble(),
+        burialLng: (json['burialLng'] as num?)?.toDouble(),
+        burialPhotoPath: json['burialPhotoPath'] as String?,
         parentId: json['parentId'] as String?,
         spouseId: json['spouseId'] as String?,
         side: json['side'] as String? ?? 'PATERNAL',
@@ -121,6 +164,8 @@ class ClanMember {
     int? generation,
     int? birthYear,
     bool clearBirthYear = false,
+    String? birthDate,
+    bool clearBirthDate = false,
     bool? isAlive,
     int? deathLunarDay,
     int? deathLunarMonth,
@@ -129,7 +174,15 @@ class ClanMember {
     bool clearDeathInfo = false,
     String? solarEquivalent,
     String? phone,
+    String? province,
     String? biography,
+    String? burialPlace,
+    String? burialNote,
+    double? burialLat,
+    double? burialLng,
+    bool clearBurialCoords = false,
+    String? burialPhotoPath,
+    bool clearBurialPhoto = false,
     String? parentId,
     bool clearParent = false,
     String? spouseId,
@@ -144,6 +197,7 @@ class ClanMember {
       branch: branch ?? this.branch,
       generation: generation ?? this.generation,
       birthYear: clearBirthYear ? null : (birthYear ?? this.birthYear),
+      birthDate: clearBirthDate ? null : (birthDate ?? this.birthDate),
       isAlive: isAlive ?? this.isAlive,
       deathLunarDay:
           clearDeathInfo ? null : (deathLunarDay ?? this.deathLunarDay),
@@ -157,7 +211,19 @@ class ClanMember {
       solarEquivalent:
           clearDeathInfo ? null : (solarEquivalent ?? this.solarEquivalent),
       phone: phone ?? this.phone,
+      province: province ?? this.province,
       biography: biography ?? this.biography,
+      burialPlace: clearDeathInfo ? '' : (burialPlace ?? this.burialPlace),
+      burialNote: clearDeathInfo ? '' : (burialNote ?? this.burialNote),
+      burialLat: (clearDeathInfo || clearBurialCoords)
+          ? null
+          : (burialLat ?? this.burialLat),
+      burialLng: (clearDeathInfo || clearBurialCoords)
+          ? null
+          : (burialLng ?? this.burialLng),
+      burialPhotoPath: (clearDeathInfo || clearBurialPhoto)
+          ? null
+          : (burialPhotoPath ?? this.burialPhotoPath),
       parentId: clearParent ? null : (parentId ?? this.parentId),
       spouseId: clearSpouse ? null : (spouseId ?? this.spouseId),
       side: side ?? this.side,
@@ -197,7 +263,13 @@ class GenealogyState extends ChangeNotifier {
       deathLunarMonth: 3,
       deathAnniversaryLunar: '03/03 Âm',
       solarEquivalent: '19/04/2026',
-      biography: 'Người lập nghiệp và xây dựng Nhà thờ Đại Tôn tại quê Nam Sách.',
+      province: 'Hải Dương',
+      biography:
+          'Người lập nghiệp và xây dựng Nhà thờ Đại Tôn tại quê Nam Sách.',
+      burialPlace: 'Khu Lăng Mộ Đại Tộc Nguyễn, Xã Nam Sách, Hải Dương',
+      burialNote: 'Khu trung tâm Đồi Cọ, hàng đầu tiên đối diện cổng tam quan.',
+      burialLat: 20.992400,
+      burialLng: 106.338200,
       childrenIds: ['m2', 'm3'],
     ),
     const ClanMember(
@@ -212,7 +284,13 @@ class GenealogyState extends ChangeNotifier {
       deathLunarMonth: 5,
       deathAnniversaryLunar: '15/05 Âm',
       solarEquivalent: '29/06/2026',
-      biography: 'Trưởng chi đời thứ II, từng tham gia công tác giáo dục địa phương.',
+      province: 'Hải Dương',
+      biography:
+          'Trưởng chi đời thứ II, từng tham gia công tác giáo dục địa phương.',
+      burialPlace: 'Nghĩa trang Nhân dân Xã Đông Sơn, Hải Dương',
+      burialNote: 'Khu A, hàng 2 bên phải từ cổng chính vào khoảng 30m.',
+      burialLat: 20.988100,
+      burialLng: 106.341500,
       parentId: 'm1',
       childrenIds: ['m4'],
     ),
@@ -228,7 +306,12 @@ class GenealogyState extends ChangeNotifier {
       deathLunarMonth: 10,
       deathAnniversaryLunar: '20/10 Âm',
       solarEquivalent: '28/11/2026',
+      province: 'Hải Dương',
       biography: 'Thứ chi đời thứ II, có công khôi phục sổ gia phả năm 1998.',
+      burialPlace: 'Nghĩa trang Nhân dân Xã Đông Sơn, Hải Dương',
+      burialNote: 'Khu B, hàng 3 bên trái, ngay gần cây bàng lớn.',
+      burialLat: 20.987650,
+      burialLng: 106.340920,
       parentId: 'm1',
       childrenIds: ['m5'],
     ),
@@ -241,7 +324,9 @@ class GenealogyState extends ChangeNotifier {
       birthYear: 1962,
       isAlive: true,
       phone: '0912345678',
-      biography: 'Trưởng Ban Trị Sự Đại Tộc Nguyễn Văn, phụ trách tổ chức giỗ họ.',
+      province: 'Hải Dương',
+      biography:
+          'Trưởng Ban Trị Sự Đại Tộc Nguyễn Văn, phụ trách tổ chức giỗ họ.',
       parentId: 'm2',
       childrenIds: [],
     ),
@@ -252,8 +337,10 @@ class GenealogyState extends ChangeNotifier {
       branch: 'Chi 2 (Thứ)',
       generation: 3,
       birthYear: 1988,
+      birthDate: '15/08',
       isAlive: true,
       phone: '0987654321',
+      province: 'Hà Nội',
       biography: 'Kỹ sư công nghệ, quản trị số hóa gia phả Chi 2.',
       parentId: 'm3',
       spouseId: 'm6',
@@ -559,13 +646,13 @@ class GenealogyState extends ChangeNotifier {
   }
 
   List<ClanMember> searchMembers({String query = '', String branch = 'Tất cả'}) {
-    final q = query.trim().toLowerCase();
     return _members.where((m) {
       final branchOk = branch == 'Tất cả' || m.branch == branch;
-      final queryOk = q.isEmpty ||
-          m.name.toLowerCase().contains(q) ||
-          m.relation.toLowerCase().contains(q) ||
-          m.branch.toLowerCase().contains(q);
+      final queryOk = query.trim().isEmpty ||
+          matchesVietnameseQuery(
+            '${m.name} ${m.relation} ${m.branch} ${m.burialPlace}',
+            query,
+          );
       return branchOk && queryOk;
     }).toList();
   }

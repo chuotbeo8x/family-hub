@@ -92,7 +92,10 @@ class AppSettings {
   final String quietEnd;
   final bool biometricVaultEnabled;
   final String vaultPin;
+  final bool vaultPinInitialized;
   final int autoLockMinutes; // 0 = immediate, 1, 5
+  final bool privacyModeEnabled;
+  final bool showPrivacyButtonOnAppBar;
 
   const AppSettings({
     this.themePreference = AppThemePreference.light,
@@ -108,7 +111,10 @@ class AppSettings {
     this.quietEnd = '06:30',
     this.biometricVaultEnabled = true,
     this.vaultPin = '1234',
+    this.vaultPinInitialized = true,
     this.autoLockMinutes = 5,
+    this.privacyModeEnabled = false,
+    this.showPrivacyButtonOnAppBar = true,
   });
 
   ThemeMode get flutterThemeMode {
@@ -137,7 +143,10 @@ class AppSettings {
     String? quietEnd,
     bool? biometricVaultEnabled,
     String? vaultPin,
+    bool? vaultPinInitialized,
     int? autoLockMinutes,
+    bool? privacyModeEnabled,
+    bool? showPrivacyButtonOnAppBar,
   }) {
     return AppSettings(
       themePreference: themePreference ?? this.themePreference,
@@ -157,7 +166,11 @@ class AppSettings {
       biometricVaultEnabled:
           biometricVaultEnabled ?? this.biometricVaultEnabled,
       vaultPin: vaultPin ?? this.vaultPin,
+      vaultPinInitialized: vaultPinInitialized ?? this.vaultPinInitialized,
       autoLockMinutes: autoLockMinutes ?? this.autoLockMinutes,
+      privacyModeEnabled: privacyModeEnabled ?? this.privacyModeEnabled,
+      showPrivacyButtonOnAppBar:
+          showPrivacyButtonOnAppBar ?? this.showPrivacyButtonOnAppBar,
     );
   }
 
@@ -175,7 +188,10 @@ class AppSettings {
         'quietEnd': quietEnd,
         'biometricVaultEnabled': biometricVaultEnabled,
         'vaultPin': vaultPin,
+        'vaultPinInitialized': vaultPinInitialized,
         'autoLockMinutes': autoLockMinutes,
+        'privacyModeEnabled': privacyModeEnabled,
+        'showPrivacyButtonOnAppBar': showPrivacyButtonOnAppBar,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -200,7 +216,11 @@ class AppSettings {
         quietEnd: json['quietEnd'] as String? ?? '06:30',
         biometricVaultEnabled: json['biometricVaultEnabled'] as bool? ?? true,
         vaultPin: json['vaultPin'] as String? ?? '1234',
+        vaultPinInitialized: json['vaultPinInitialized'] as bool? ?? true,
         autoLockMinutes: (json['autoLockMinutes'] as num?)?.toInt() ?? 5,
+        privacyModeEnabled: json['privacyModeEnabled'] as bool? ?? false,
+        showPrivacyButtonOnAppBar:
+            json['showPrivacyButtonOnAppBar'] as bool? ?? true,
       );
 }
 
@@ -387,6 +407,25 @@ extension SpaceAccessLevelX on SpaceAccessLevel {
     }
   }
 
+  String descriptionFor(AppSpace space) {
+    switch (this) {
+      case SpaceAccessLevel.admin:
+        return space == AppSpace.clan
+            ? 'Toàn quyền quản trị Dòng họ, Gia phả, Quỹ họ & phân quyền'
+            : 'Toàn quyền cài đặt không gian, Thu/Chi, Két giấy tờ & thành viên';
+      case SpaceAccessLevel.manager:
+        return space == AppSpace.clan
+            ? 'Cập nhật Gia phả, Nếp nhà, Quỹ họ & quản lý thành viên'
+            : 'Quản lý Thu/Chi, Két giấy tờ & hồ sơ gia đình';
+      case SpaceAccessLevel.member:
+        return 'Xem lịch, nhận việc nhà, viết ghi chú & cập nhật kế hoạch';
+      case SpaceAccessLevel.viewer:
+        return space == AppSpace.clan
+            ? 'Chỉ xem Cây Gia Phả, Lịch giỗ & bài viết Nếp Nhà'
+            : 'Chế độ đơn giản / chỉ xem lịch & nhắc thuốc';
+    }
+  }
+
   static List<SpaceAccessLevel> optionsFor(AppSpace space) {
     if (space == AppSpace.clan) {
       return const [
@@ -457,6 +496,25 @@ class RelationPresets {
 
   static List<String> forSpace(AppSpace space) =>
       space == AppSpace.clan ? clan : family;
+
+  static String groupFor(String relation) {
+    final lower = relation.toLowerCase();
+    if (lower == 'khác') return 'Tùy chỉnh';
+    if (lower.contains('cụ') ||
+        lower.contains('ông') ||
+        lower.contains('bà') ||
+        lower == 'bố' ||
+        lower == 'mẹ') {
+      return 'Bố mẹ, Ông bà & Tiền nhân';
+    }
+    if (lower == 'chồng' ||
+        lower == 'vợ' ||
+        lower.contains('con') ||
+        lower.contains('cháu')) {
+      return 'Vợ chồng, Con & Cháu';
+    }
+    return 'Anh chị em & Họ hàng';
+  }
 }
 
 class SpaceMember {
@@ -467,6 +525,8 @@ class SpaceMember {
   final String role;
   final SpaceAccessLevel accessLevel;
   final String phone;
+  final String province;
+  final String? birthDate;
 
   const SpaceMember({
     required this.id,
@@ -476,6 +536,8 @@ class SpaceMember {
     required this.role,
     this.accessLevel = SpaceAccessLevel.member,
     this.phone = '',
+    this.province = '',
+    this.birthDate,
   });
 
   String get relationSummary =>
@@ -488,6 +550,9 @@ class SpaceMember {
     String? role,
     SpaceAccessLevel? accessLevel,
     String? phone,
+    String? province,
+    String? birthDate,
+    bool clearBirthDate = false,
   }) {
     return SpaceMember(
       id: id,
@@ -497,6 +562,8 @@ class SpaceMember {
       role: role ?? this.role,
       accessLevel: accessLevel ?? this.accessLevel,
       phone: phone ?? this.phone,
+      province: province ?? this.province,
+      birthDate: clearBirthDate ? null : (birthDate ?? this.birthDate),
     );
   }
 
@@ -508,6 +575,8 @@ class SpaceMember {
         'role': role,
         'accessLevel': accessLevel.name,
         'phone': phone,
+        'province': province,
+        'birthDate': birthDate,
       };
 
   static SpaceAccessLevel _inferLevel(String? rawLevel, String roleText) {
@@ -541,6 +610,8 @@ class SpaceMember {
       role: roleText,
       accessLevel: _inferLevel(json['accessLevel'] as String?, roleText),
       phone: json['phone'] as String? ?? '',
+      province: json['province'] as String? ?? '',
+      birthDate: json['birthDate'] as String?,
     );
   }
 }
@@ -744,6 +815,8 @@ class SpaceSettings {
               role: 'Quản trị',
               accessLevel: SpaceAccessLevel.admin,
               phone: '0987.654.321',
+              province: 'Hà Nội',
+              birthDate: '15/08',
             ),
             SpaceMember(
               id: 'fm2',
@@ -753,6 +826,8 @@ class SpaceSettings {
               role: 'Quản trị',
               accessLevel: SpaceAccessLevel.admin,
               phone: '0988.222.333',
+              province: 'Hà Nội',
+              birthDate: '20/05',
             ),
             SpaceMember(
               id: 'fm3',
@@ -762,6 +837,7 @@ class SpaceSettings {
               role: 'Thành viên',
               accessLevel: SpaceAccessLevel.member,
               phone: '',
+              province: 'Hà Nội',
             ),
             SpaceMember(
               id: 'fm4',
@@ -771,6 +847,18 @@ class SpaceSettings {
               role: 'Cần chăm sóc',
               accessLevel: SpaceAccessLevel.viewer,
               phone: '',
+              province: 'Hà Nội',
+            ),
+            SpaceMember(
+              id: 'fm5',
+              name: 'Bà Nguyễn Thị Hoa',
+              relation: 'Mẹ',
+              note: 'Quê Nam Sách',
+              role: 'Cần chăm sóc',
+              accessLevel: SpaceAccessLevel.viewer,
+              phone: '0913.222.444',
+              province: 'Hải Dương',
+              birthDate: '12/03',
             ),
           ],
         ),
@@ -811,6 +899,7 @@ class SpaceSettings {
               role: 'Trưởng họ',
               accessLevel: SpaceAccessLevel.admin,
               phone: '0912.345.678',
+              province: 'Hải Dương',
             ),
             SpaceMember(
               id: 'cm2',
@@ -820,6 +909,7 @@ class SpaceSettings {
               role: 'Thủ quỹ họ',
               accessLevel: SpaceAccessLevel.manager,
               phone: '0989.111.222',
+              province: 'Hải Dương',
             ),
             SpaceMember(
               id: 'cm3',
@@ -829,6 +919,7 @@ class SpaceSettings {
               role: 'Thư ký gia phả',
               accessLevel: SpaceAccessLevel.admin,
               phone: '0987.654.321',
+              province: 'Hà Nội',
             ),
           ],
         ),
@@ -858,6 +949,7 @@ class MemberCandidate {
 
 enum CalendarSourceType {
   anniversary,
+  holiday,
   event,
   task,
   plan,
@@ -872,6 +964,8 @@ extension CalendarSourceTypeX on CalendarSourceType {
     switch (this) {
       case CalendarSourceType.anniversary:
         return 'Giỗ chạp';
+      case CalendarSourceType.holiday:
+        return 'Lễ & Tiết khí';
       case CalendarSourceType.event:
         return 'Sự kiện';
       case CalendarSourceType.task:
@@ -893,6 +987,8 @@ extension CalendarSourceTypeX on CalendarSourceType {
     switch (this) {
       case CalendarSourceType.anniversary:
         return Icons.local_fire_department_rounded;
+      case CalendarSourceType.holiday:
+        return Icons.auto_awesome_rounded;
       case CalendarSourceType.event:
         return Icons.event_rounded;
       case CalendarSourceType.task:
@@ -914,6 +1010,8 @@ extension CalendarSourceTypeX on CalendarSourceType {
     switch (this) {
       case CalendarSourceType.anniversary:
         return const Color(0xFFD97706);
+      case CalendarSourceType.holiday:
+        return const Color(0xFFDC2626);
       case CalendarSourceType.event:
         return const Color(0xFF4F46E5);
       case CalendarSourceType.task:
@@ -944,6 +1042,9 @@ class UnifiedCalendarItem {
   final String? lunarLabel;
   final bool isCompleted;
   final double? amountVnd;
+  final String? heritageKeyword;
+  final bool isTombSweepingOccasion;
+  final String? burialMemberId;
 
   const UnifiedCalendarItem({
     required this.id,
@@ -956,5 +1057,8 @@ class UnifiedCalendarItem {
     this.lunarLabel,
     this.isCompleted = false,
     this.amountVnd,
+    this.heritageKeyword,
+    this.isTombSweepingOccasion = false,
+    this.burialMemberId,
   });
 }

@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/hub_select.dart';
 import '../../notebook/presentation/heritage_module_view.dart';
 
 /// Tab 2: Lịch Âm–Dương Hợp Nhất — Mặc định hiển thị theo Tuần (Week View)
 /// với tùy chọn mở rộng Tháng, bộ lọc theo Không gian & Chủ đề, tự động tổng hợp
-/// mọi ngày giỗ, hóa đơn, trả góp, tiêm chủng, lịch thi, đăng kiểm xe và sự kiện.
+/// mọi ngày giỗ, rằm/mùng 1, 24 tiết khí, lễ kỷ niệm, hóa đơn, trả góp, tiêm chủng, lịch thi, đăng kiểm xe và sự kiện.
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key});
 
@@ -83,6 +85,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       year: _selectedDate.year,
     );
     final selectedLunar = VietnameseLunarCalendar.solarToLunar(selectedSolar);
+    final selectedSolarTerm = VietnameseLunarCalendar.getSolarTerm(selectedSolar);
 
     final weekStart = _startOfWeek(_selectedDate);
     final weekEnd = weekStart.add(const Duration(days: 6));
@@ -168,12 +171,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Âm lịch: ${selectedLunar.fullLabel}',
+                            'Âm lịch: ${selectedLunar.fullLabel} • Tiết $selectedSolarTerm',
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.primaryAmberDark,
                             ),
+                            textAlign: TextAlign.center,
                           ),
                         ],
                       ),
@@ -809,7 +813,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   if (item.subtitle.isNotEmpty) ...[
                     const SizedBox(height: 3),
                     Text(
-                      item.subtitle,
+                      item.amountVnd != null
+                          ? state.maskMoney(item.subtitle)
+                          : item.subtitle,
                       style: TextStyle(
                         fontSize: 12.5,
                         height: 1.35,
@@ -823,7 +829,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       [
                         if (item.lunarLabel != null) item.lunarLabel!,
                         if (item.amountVnd != null)
-                          _formatMoney(item.amountVnd!),
+                          state.maskMoney(_formatMoney(item.amountVnd!)),
                       ].join(' • '),
                       style: TextStyle(
                         fontSize: 12,
@@ -856,6 +862,20 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final isTask = item.id.startsWith('u_task_');
     final isAnnivOrMoon = item.sourceType == CalendarSourceType.anniversary;
     final prayers = isAnnivOrMoon ? state.allPrayerArticles() : const <HeritageArticle>[];
+    final matchedHeritage = item.heritageKeyword != null
+        ? state.findHeritageArticleForKeyword(item.heritageKeyword!)
+        : (isAnnivOrMoon && prayers.isNotEmpty
+            ? (item.id.startsWith('u_moon_')
+                ? prayers.firstWhere(
+                    (p) => p.title.toLowerCase().contains('rằm'),
+                    orElse: () => prayers.first,
+                  )
+                : prayers.first)
+            : null);
+    final burialMember = item.burialMemberId != null
+        ? state.genealogy.findMember(item.burialMemberId!)
+        : null;
+    final hasBurialRoute = burialMember != null && burialMember.hasBurialInfo;
 
     showModalBottomSheet(
       context: context,
@@ -918,7 +938,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             if (item.amountVnd != null) ...[
               const SizedBox(height: 6),
               Text(
-                'Số tiền dự kiến: ${_formatMoney(item.amountVnd!)}',
+                'Số tiền dự kiến: ${state.maskMoney(_formatMoney(item.amountVnd!))}',
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
@@ -929,7 +949,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
             if (item.subtitle.isNotEmpty) ...[
               const SizedBox(height: 10),
               Text(
-                item.subtitle,
+                item.amountVnd != null
+                    ? state.maskMoney(item.subtitle)
+                    : item.subtitle,
                 style: TextStyle(
                   fontSize: 14,
                   color: AppTheme.muted(context),
@@ -937,152 +959,214 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
               ),
             ],
-            const SizedBox(height: 20),
-            Row(
+            if (hasBurialRoute) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.subtleBg(ctx),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.location_on_rounded,
+                        size: 20, color: AppTheme.primaryEmeraldDark),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            burialMember.burialPlace.isNotEmpty
+                                ? burialMember.burialPlace
+                                : 'Vị trí mộ phần đã lưu',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.ink(ctx),
+                            ),
+                          ),
+                          if (burialMember.burialNote.isNotEmpty)
+                            Text(
+                              burialMember.burialNote,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppTheme.muted(ctx),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (isTask)
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.accentTeal,
-                      ),
-                      icon: Icon(item.isCompleted
-                          ? Icons.undo_rounded
-                          : Icons.check_circle_rounded),
-                      label: Text(item.isCompleted
-                          ? 'Đánh dấu chưa xong'
-                          : 'Đánh dấu đã hoàn thành'),
-                      onPressed: () {
-                        state.toggleTaskCompleted(item.sourceId);
-                        Navigator.pop(ctx);
-                      },
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppTheme.accentTeal,
                     ),
+                    icon: Icon(item.isCompleted
+                        ? Icons.undo_rounded
+                        : Icons.check_circle_rounded),
+                    label: Text(item.isCompleted
+                        ? 'Đánh dấu chưa xong'
+                        : 'Đánh dấu đã hoàn thành'),
+                    onPressed: () {
+                      state.toggleTaskCompleted(item.sourceId);
+                      Navigator.pop(ctx);
+                    },
                   ),
                 if (isBill)
-                  Expanded(
-                    child: FilledButton.icon(
-                      icon: Icon(item.isCompleted
-                          ? Icons.undo_rounded
-                          : Icons.check_circle_rounded),
-                      label: Text(item.isCompleted
-                          ? 'Đánh dấu chưa trả'
-                          : 'Đánh dấu đã trả'),
-                      onPressed: () {
-                        state.toggleRecurringBillPaid(item.sourceId);
-                        Navigator.pop(ctx);
-                      },
-                    ),
+                  FilledButton.icon(
+                    icon: Icon(item.isCompleted
+                        ? Icons.undo_rounded
+                        : Icons.check_circle_rounded),
+                    label: Text(item.isCompleted
+                        ? 'Đánh dấu chưa trả'
+                        : 'Đánh dấu đã trả'),
+                    onPressed: () {
+                      state.toggleRecurringBillPaid(item.sourceId);
+                      Navigator.pop(ctx);
+                    },
                   ),
                 if (isLoan)
-                  Expanded(
-                    child: FilledButton.icon(
-                      icon: const Icon(Icons.check_circle_rounded),
-                      label: Text(item.isCompleted
-                          ? 'Hoàn tác kỳ này'
-                          : 'Xác nhận đã đóng kỳ này'),
-                      onPressed: () {
-                        state.toggleLoanPaid(item.sourceId);
-                        Navigator.pop(ctx);
-                      },
-                    ),
+                  FilledButton.icon(
+                    icon: const Icon(Icons.check_circle_rounded),
+                    label: Text(item.isCompleted
+                        ? 'Hoàn tác kỳ này'
+                        : 'Xác nhận đã đóng kỳ này'),
+                    onPressed: () {
+                      state.toggleLoanPaid(item.sourceId);
+                      Navigator.pop(ctx);
+                    },
                   ),
                 if (isVaccine)
-                  Expanded(
-                    child: FilledButton.icon(
-                      icon: const Icon(Icons.vaccines_rounded),
-                      label: Text(item.isCompleted
-                          ? 'Đánh dấu chưa tiêm'
-                          : 'Đánh dấu đã tiêm'),
-                      onPressed: () {
-                        state.toggleVaccine(item.sourceId);
-                        Navigator.pop(ctx);
-                      },
-                    ),
+                  FilledButton.icon(
+                    icon: const Icon(Icons.vaccines_rounded),
+                    label: Text(item.isCompleted
+                        ? 'Đánh dấu chưa tiêm'
+                        : 'Đánh dấu đã tiêm'),
+                    onPressed: () {
+                      state.toggleVaccine(item.sourceId);
+                      Navigator.pop(ctx);
+                    },
                   ),
                 if (isVehicleInsp)
-                  Expanded(
-                    child: FilledButton.icon(
-                      icon: const Icon(Icons.event_available_rounded),
-                      label: Text(item.isCompleted
-                          ? 'Hủy trạng thái đã đặt lịch'
-                          : 'Đánh dấu đã đặt lịch đăng kiểm'),
-                      onPressed: () {
-                        state.toggleInspectionBooked(item.sourceId);
-                        Navigator.pop(ctx);
-                      },
-                    ),
+                  FilledButton.icon(
+                    icon: const Icon(Icons.event_available_rounded),
+                    label: Text(item.isCompleted
+                        ? 'Hủy trạng thái đã đặt lịch'
+                        : 'Đánh dấu đã đặt lịch đăng kiểm'),
+                    onPressed: () {
+                      state.toggleInspectionBooked(item.sourceId);
+                      Navigator.pop(ctx);
+                    },
                   ),
-                if (isCustom) ...[
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.edit_rounded, size: 18),
-                      label: const Text('Sửa'),
-                      onPressed: () {
-                        final ev = state.customEvents
-                            .firstWhere((e) => e.id == item.sourceId);
-                        Navigator.pop(ctx);
-                        _showAddOrEditEventDialog(context, state, existing: ev);
-                      },
-                    ),
+                if (isCustom)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.edit_rounded, size: 18),
+                          label: const Text('Sửa'),
+                          onPressed: () {
+                            final ev = state.customEvents
+                                .firstWhere((e) => e.id == item.sourceId);
+                            Navigator.pop(ctx);
+                            _showAddOrEditEventDialog(context, state,
+                                existing: ev);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                              backgroundColor: AppTheme.loveRose),
+                          icon: const Icon(Icons.delete_rounded, size: 18),
+                          label: const Text('Xóa'),
+                          onPressed: () async {
+                            final ok = await confirmDeleteDialog(
+                              ctx,
+                              title: 'Xóa sự kiện này?',
+                              message:
+                                  'Bạn chắc chắn muốn xóa sự kiện "${item.title}" khỏi lịch?',
+                            );
+                            if (!ok) return;
+                            state.removeCustomEvent(item.sourceId);
+                            if (ctx.mounted) Navigator.pop(ctx);
+                          },
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                          backgroundColor: AppTheme.loveRose),
-                      icon: const Icon(Icons.delete_rounded, size: 18),
-                      label: const Text('Xóa'),
-                      onPressed: () async {
-                        final ok = await confirmDeleteDialog(
-                          ctx,
-                          title: 'Xóa sự kiện này?',
-                          message:
-                              'Bạn chắc chắn muốn xóa sự kiện "${item.title}" khỏi lịch?',
-                        );
-                        if (!ok) return;
-                        state.removeCustomEvent(item.sourceId);
-                        if (ctx.mounted) Navigator.pop(ctx);
-                      },
+                if (hasBurialRoute) ...[
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppTheme.primaryEmerald,
                     ),
+                    icon: const Icon(Icons.directions_rounded, size: 18),
+                    label: const Text('Chỉ đường ra mộ (Google Maps)'),
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      await NativeActionsService.openGoogleMapsNavigation(
+                        lat: burialMember.burialLat,
+                        lng: burialMember.burialLng,
+                        queryLabel: burialMember.burialPlace,
+                      );
+                    },
+                  ),
+                  if (matchedHeritage != null && !isCustom)
+                    const SizedBox(height: 8),
+                ],
+                if (matchedHeritage != null && !isCustom)
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFB45309),
+                    ),
+                    icon: const Icon(Icons.auto_stories_rounded, size: 18),
+                    label: Text('Đọc Văn khấn: ${matchedHeritage.title}',
+                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      HeritageModuleView.openArticleReader(
+                        context,
+                        state,
+                        matchedHeritage,
+                        initialFontSize: 18,
+                      );
+                    },
+                  ),
+                if (item.isTombSweepingOccasion && !hasBurialRoute) ...[
+                  if (matchedHeritage != null) const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.location_on_outlined, size: 18),
+                    label: const Text('Xem danh sách Mộ phần trên Gia phả'),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      state.setSpace(AppSpace.clan);
+                      state.setTabIndex(3);
+                    },
                   ),
                 ],
-                if (isAnnivOrMoon && prayers.isNotEmpty && !isCustom)
-                  Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFB45309),
-                      ),
-                      icon: const Icon(Icons.auto_stories_rounded, size: 18),
-                      label: const Text('Đọc Văn khấn (Nếp Nhà)'),
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        final targetArticle = item.id.startsWith('u_moon_')
-                            ? prayers.firstWhere(
-                                (p) => p.title.toLowerCase().contains('rằm'),
-                                orElse: () => prayers.first,
-                              )
-                            : prayers.first;
-                        HeritageModuleView.openArticleReader(
-                          context,
-                          state,
-                          targetArticle,
-                          initialFontSize: 18,
-                        );
-                      },
-                    ),
-                  ),
                 if (!isTask &&
                     !isBill &&
                     !isLoan &&
                     !isVaccine &&
                     !isVehicleInsp &&
                     !isCustom &&
-                    !(isAnnivOrMoon && prayers.isNotEmpty))
-                  Expanded(
-                    child: FilledButton.tonal(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Đóng'),
-                    ),
+                    !hasBurialRoute &&
+                    matchedHeritage == null &&
+                    !item.isTombSweepingOccasion)
+                  FilledButton.tonal(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Đóng'),
                   ),
               ],
             ),
@@ -1177,19 +1261,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              DropdownButtonFormField<AppSpace>(
-                initialValue: chosenSpace,
-                decoration:
-                    const InputDecoration(labelText: 'Thuộc không gian'),
-                items: AppSpace.values
-                    .map((sp) => DropdownMenuItem(
+              HubChoiceChips<AppSpace>(
+                label: 'Thuộc không gian',
+                value: chosenSpace,
+                options: AppSpace.values
+                    .map((sp) => HubSelectOption(
                           value: sp,
-                          child: Text(sp.shortLabel),
+                          label: sp.shortLabel,
+                          icon: sp.icon,
+                          color: state.spaceSettings(sp).accentColor,
                         ))
                     .toList(),
-                onChanged: (v) {
-                  if (v != null) setFormState(() => chosenSpace = v);
-                },
+                onChanged: (v) => setFormState(() => chosenSpace = v),
               ),
               const SizedBox(height: 10),
               ListTile(

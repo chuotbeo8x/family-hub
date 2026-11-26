@@ -71,7 +71,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                '${profile.email} • ${profile.phone}',
+                '${profile.email} • ${state.maskPhone(profile.phone)}',
                 style: TextStyle(fontSize: 13, color: AppTheme.muted(context)),
               ),
               const SizedBox(height: 10),
@@ -183,7 +183,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
               ),
               ListTile(
                 leading: const SoftIconBadge(
-                  icon: Icons.accessibility_new_rounded,
+                  icon: Icons.elderly_rounded,
                   color: AppTheme.primaryAmber,
                 ),
                 title: const Text(

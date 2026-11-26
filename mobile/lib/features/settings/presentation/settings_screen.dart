@@ -5,6 +5,7 @@ import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 
 /// Unified 3-Tier Settings Center:
@@ -223,7 +224,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 value: state.isSeniorMode,
                 activeTrackColor: AppTheme.primaryEmerald,
-                onChanged: (v) => state.toggleSeniorMode(v),
+                onChanged: (v) {
+                  state.toggleSeniorMode(v);
+                  if (v) Navigator.of(context).pop();
+                },
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
@@ -242,50 +246,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const Divider(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Không gian khi mở ứng dụng',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                          ),
-                        ),
-                        Text(
-                          'Chọn không gian mặc định cho Sổ Tay & Hồ Sơ',
-                          style:
-                              TextStyle(fontSize: 12, color: AppTheme.inkMuted),
-                        ),
-                      ],
-                    ),
+              HubSelectField<AppSpace>(
+                label: 'Không gian khi mở ứng dụng',
+                sheetTitle: 'Chọn không gian mặc định khi mở app',
+                placeholder: 'Nhớ lần cuối',
+                value: cfg.defaultStartupSpace,
+                allowClear: true,
+                clearLabel: 'Nhớ lần cuối',
+                options: const [
+                  HubSelectOption(
+                    value: AppSpace.personal,
+                    label: 'Cá nhân',
+                    subtitle: 'Mở thẳng không gian riêng tư của bạn',
+                    icon: Icons.person_rounded,
+                    color: AppTheme.accentIndigo,
                   ),
-                  DropdownButton<AppSpace?>(
-                    value: cfg.defaultStartupSpace,
-                    underline: const SizedBox.shrink(),
-                    items: const [
-                      DropdownMenuItem(value: null, child: Text('Nhớ lần cuối')),
-                      DropdownMenuItem(
-                          value: AppSpace.personal, child: Text('Cá nhân')),
-                      DropdownMenuItem(
-                          value: AppSpace.family, child: Text('Gia đình')),
-                      DropdownMenuItem(
-                          value: AppSpace.clan, child: Text('Dòng họ')),
-                    ],
-                    onChanged: (v) {
-                      state.updateAppSettings(
-                        v == null
-                            ? cfg.copyWith(clearStartupSpace: true)
-                            : cfg.copyWith(defaultStartupSpace: v),
-                      );
-                    },
+                  HubSelectOption(
+                    value: AppSpace.family,
+                    label: 'Gia đình',
+                    subtitle: 'Mở không gian sinh hoạt chung của gia đình',
+                    icon: Icons.home_rounded,
+                    color: AppTheme.primaryEmerald,
+                  ),
+                  HubSelectOption(
+                    value: AppSpace.clan,
+                    label: 'Dòng họ',
+                    subtitle: 'Mở Gia phả & việc họ',
+                    icon: Icons.account_tree_rounded,
+                    color: AppTheme.primaryAmber,
                   ),
                 ],
+                onChanged: (v) {
+                  state.updateAppSettings(
+                    v == null
+                        ? cfg.copyWith(clearStartupSpace: true)
+                        : cfg.copyWith(defaultStartupSpace: v),
+                  );
+                },
               ),
+              const SizedBox(height: 8),
             ],
           ),
         ),
@@ -374,18 +373,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 18),
-        const SectionHeader(title: 'Bảo mật & Két Giấy Tờ'),
+        const SectionHeader(title: 'Bảo mật, Riêng tư & Két Giấy Tờ'),
         const SizedBox(height: 10),
         SoftSurfaceCard(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Mở két bằng Vân tay / Khuôn mặt',
+                title: const Text('Hiện nút Chế độ riêng tư trên thanh trên cùng',
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                 subtitle: const Text(
-                  'Sử dụng khóa sinh trắc học có sẵn trên điện thoại',
+                  'Chạm biểu tượng con mắt để tạm che số tiền & SĐT khi ở nơi đông người',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+                value: cfg.showPrivacyButtonOnAppBar,
+                activeTrackColor: AppTheme.primaryEmerald,
+                onChanged: (v) => state.updateAppSettings(
+                    cfg.copyWith(showPrivacyButtonOnAppBar: v)),
+              ),
+              const Divider(height: 14),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Mở khóa nhanh bằng Vân tay / Khuôn mặt',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                subtitle: const Text(
+                  'Chỉ dùng sinh trắc học thật trên máy — không dùng mã PIN mở khóa màn hình',
                   style: TextStyle(fontSize: 12.5),
                 ),
                 value: cfg.biometricVaultEnabled,
@@ -400,39 +414,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color: AppTheme.accentIndigo,
                   size: 40,
                 ),
-                title: const Text('Đổi mã PIN Két Giấy Tờ',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                title: Text(
+                  cfg.vaultPinInitialized
+                      ? 'Đổi mã PIN riêng của Family Hub'
+                      : 'Thiết lập mã PIN riêng của Family Hub',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: 14),
+                ),
                 subtitle: Text(
-                  'Mã PIN dự phòng khi không dùng sinh trắc học (${cfg.vaultPin.length} chữ số)',
+                  cfg.vaultPinInitialized
+                      ? 'Dùng chung cho Két Giấy Tờ & Ghi chú nhạy cảm (độc lập với khóa máy)'
+                      : 'PIN mặc định đang là 1234 — chạm để đổi sang mã PIN riêng của bạn',
                   style: const TextStyle(fontSize: 12.5),
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => _showChangePinDialog(context, state),
               ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Tự động khóa két sau khi rời màn hình',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
-                  ),
-                  DropdownButton<int>(
-                    value: cfg.autoLockMinutes,
-                    underline: const SizedBox.shrink(),
-                    items: const [
-                      DropdownMenuItem(value: 0, child: Text('Ngay lập tức')),
-                      DropdownMenuItem(value: 1, child: Text('1 phút')),
-                      DropdownMenuItem(value: 5, child: Text('5 phút')),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) {
-                        state.updateAppSettings(
-                            cfg.copyWith(autoLockMinutes: v));
-                      }
-                    },
-                  ),
+              const SizedBox(height: 8),
+              HubChoiceChips<int>(
+                label: 'Tự động khóa lại phiên bảo mật sau',
+                value: cfg.autoLockMinutes,
+                options: const [
+                  HubSelectOption(value: 0, label: 'Ngay lập tức'),
+                  HubSelectOption(value: 1, label: '1 phút'),
+                  HubSelectOption(value: 5, label: '5 phút'),
                 ],
+                onChanged: (v) =>
+                    state.updateAppSettings(cfg.copyWith(autoLockMinutes: v)),
               ),
+              const SizedBox(height: 6),
             ],
           ),
         ),
@@ -690,20 +700,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: TextStyle(fontSize: 12.5, color: AppTheme.muted(context)),
               ),
               const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                initialValue: linkedExists
+              HubSelectField<String>(
+                label: 'Hồ sơ trên Cây Gia Phả',
+                sheetTitle: 'Chọn hồ sơ của bạn trên Gia Phả',
+                value: linkedExists
                     ? profile.linkedGenealogyMemberId
                     : (members.isNotEmpty ? members.first.id : null),
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.account_tree_rounded, size: 18),
-                ),
-                items: members
-                    .map((m) => DropdownMenuItem(
+                enableSearch: true,
+                searchHint: 'Tìm tên hoặc đời...',
+                options: members
+                    .map((m) => HubSelectOption<String>(
                           value: m.id,
-                          child: Text(
-                            '${m.name} (${m.relation} • Đời ${m.generation})',
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          label: m.name,
+                          subtitle: '${m.relation} • Đời ${m.generation} • ${m.branch}',
+                          group: 'Đời ${m.generation}',
+                          icon: Icons.account_tree_rounded,
                         ))
                     .toList(),
                 onChanged: (v) {
@@ -1250,7 +1261,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                         ),
                                         const SizedBox(height: 3),
                                         Text(
-                                          '${m.relationSummary}${m.phone.isNotEmpty ? " • ${m.phone}" : ""}',
+                                          '${m.relationSummary}${m.phone.isNotEmpty ? " • ${state.maskPhone(m.phone)}" : ""}${m.province.isNotEmpty ? " • ${m.province}" : ""}',
                                           style: TextStyle(
                                             fontSize: 12.5,
                                             color: AppTheme.muted(context),
@@ -1436,58 +1447,108 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final oldCtrl = TextEditingController();
     final newCtrl = TextEditingController();
     final confirmCtrl = TextEditingController();
+    bool bypassOldViaBio = false;
     String? err;
 
     openFullScreenForm(
       context: context,
-      title: 'Đổi mã PIN Két Giấy Tờ',
+      title: state.appSettings.vaultPinInitialized
+          ? 'Đổi mã PIN Family Hub'
+          : 'Thiết lập mã PIN Family Hub',
       saveLabel: 'Lưu PIN',
       accentColor: AppTheme.accentIndigo,
       onSave: (pageCtx, setFormState) {
-        if (oldCtrl.text.trim() != state.appSettings.vaultPin) {
+        if (!bypassOldViaBio && !state.verifyAppPin(oldCtrl.text.trim())) {
           setFormState(() => err = 'Mã PIN hiện tại không đúng.');
           return false;
         }
         final np = newCtrl.text.trim();
-        if (np.length < 4 || np.length > 6) {
-          setFormState(() => err = 'Mã PIN mới cần từ 4 đến 6 chữ số.');
+        if (np.length < 4 || np.length > 6 || !RegExp(r'^\d+$').hasMatch(np)) {
+          setFormState(() => err = 'Mã PIN mới cần gồm 4 đến 6 chữ số.');
           return false;
         }
         if (np != confirmCtrl.text.trim()) {
           setFormState(() => err = 'Nhập lại mã PIN mới chưa khớp.');
           return false;
         }
-        state.updateAppSettings(
-          state.appSettings.copyWith(vaultPin: np),
-        );
+        state.updateAppPin(np);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             behavior: SnackBarBehavior.floating,
-            content: Text('Đã cập nhật mã PIN Két Giấy Tờ.'),
+            content: Text('Đã lưu mã PIN bảo mật riêng của Family Hub.'),
           ),
         );
         return true;
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Xác thực & Thiết lập PIN mới',
+          title: 'Xác thực & Thiết lập PIN riêng',
           children: [
-            TextField(
-              controller: oldCtrl,
-              obscureText: true,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Mã PIN hiện tại',
-                prefixIcon: Icon(Icons.lock_outline_rounded),
+            Text(
+              'Mã PIN này hoàn toàn độc lập với mã mở khóa màn hình điện thoại và được mã hóa bảo vệ Két Giấy Tờ cùng Ghi chú nhạy cảm.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: AppTheme.muted(pageCtx),
+                height: 1.4,
               ),
             ),
             const SizedBox(height: 14),
+            if (!bypassOldViaBio) ...[
+              TextField(
+                controller: oldCtrl,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: state.appSettings.vaultPinInitialized
+                      ? 'Mã PIN hiện tại'
+                      : 'Mã PIN hiện tại (mặc định: 1234)',
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  icon: const Icon(Icons.fingerprint_rounded, size: 17),
+                  label: const Text('Quên PIN? Xác thực vân tay/khuôn mặt'),
+                  onPressed: () async {
+                    final hasBio =
+                        await state.cryptoService.hasEnrolledBiometrics();
+                    if (!hasBio) {
+                      setFormState(() => err =
+                          'Thiết bị chưa đăng ký vân tay/khuôn mặt để đặt lại PIN.');
+                      return;
+                    }
+                    final res =
+                        await state.cryptoService.authenticateBiometric();
+                    if (res.authenticated) {
+                      setFormState(() {
+                        bypassOldViaBio = true;
+                        err = null;
+                      });
+                    } else {
+                      setFormState(
+                          () => err = 'Xác thực sinh trắc học chưa khớp.');
+                    }
+                  },
+                ),
+              ),
+            ] else ...[
+              const StatusPill(
+                label: 'Đã xác thực sinh trắc học — nhập mã PIN mới bên dưới ✓',
+                backgroundColor: Color(0xFFD1FAE5),
+                textColor: AppTheme.primaryEmeraldDark,
+                fontSize: 12,
+              ),
+              const SizedBox(height: 12),
+            ],
+            const SizedBox(height: 8),
             TextField(
               controller: newCtrl,
               obscureText: true,
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(
-                labelText: 'Mã PIN mới (4–6 số)',
+                labelText: 'Mã PIN mới (4–6 chữ số)',
                 prefixIcon: Icon(Icons.pin_outlined),
               ),
             ),
@@ -1815,19 +1876,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
             ),
             const SizedBox(height: 14),
-            DropdownButtonFormField<int>(
-              initialValue: waitHours,
-              decoration: const InputDecoration(
-                labelText: 'Thời gian chờ xác nhận trước khi mở khóa',
-              ),
-              items: const [
-                DropdownMenuItem(value: 24, child: Text('24 giờ')),
-                DropdownMenuItem(value: 48, child: Text('48 giờ')),
-                DropdownMenuItem(value: 72, child: Text('72 giờ')),
+            HubChoiceChips<int>(
+              label: 'Thời gian chờ xác nhận trước khi mở khóa',
+              value: waitHours,
+              options: const [
+                HubSelectOption(value: 24, label: '24 giờ'),
+                HubSelectOption(value: 48, label: '48 giờ'),
+                HubSelectOption(value: 72, label: '72 giờ'),
               ],
-              onChanged: (v) {
-                if (v != null) setFormState(() => waitHours = v);
-              },
+              onChanged: (v) => setFormState(() => waitHours = v),
             ),
           ],
         ),
@@ -1918,18 +1975,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              DropdownButtonFormField<int>(
-                initialValue: remindDays,
-                decoration:
-                    const InputDecoration(labelText: 'Nhắc trước ngày giỗ'),
-                items: const [
-                  DropdownMenuItem(value: 1, child: Text('Trước 1 ngày')),
-                  DropdownMenuItem(value: 3, child: Text('Trước 3 ngày')),
-                  DropdownMenuItem(value: 7, child: Text('Trước 7 ngày')),
+              HubChoiceChips<int>(
+                label: 'Nhắc trước ngày giỗ',
+                value: remindDays,
+                options: const [
+                  HubSelectOption(value: 1, label: 'Trước 1 ngày'),
+                  HubSelectOption(value: 3, label: 'Trước 3 ngày'),
+                  HubSelectOption(value: 7, label: 'Trước 7 ngày'),
                 ],
-                onChanged: (v) {
-                  if (v != null) setFormState(() => remindDays = v);
-                },
+                onChanged: (v) => setFormState(() => remindDays = v),
               ),
             ],
           ),
@@ -1991,39 +2045,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            DropdownButtonFormField<int>(
-              initialValue: cutoff,
-              decoration:
-                  const InputDecoration(labelText: 'Ngày chốt sổ hàng tháng'),
-              items: const [
-                DropdownMenuItem(value: 1, child: Text('Ngày 01 hàng tháng')),
-                DropdownMenuItem(value: 15, child: Text('Ngày 15 hàng tháng')),
-                DropdownMenuItem(value: 25, child: Text('Ngày 25 hàng tháng')),
+            HubChoiceChips<int>(
+              label: 'Ngày chốt sổ hàng tháng',
+              value: cutoff,
+              options: const [
+                HubSelectOption(value: 1, label: 'Ngày 01'),
+                HubSelectOption(value: 15, label: 'Ngày 15'),
+                HubSelectOption(value: 25, label: 'Ngày 25'),
               ],
-              onChanged: (v) {
-                if (v != null) setFormState(() => cutoff = v);
-              },
+              onChanged: (v) => setFormState(() => cutoff = v),
             ),
           ],
         ),
         if (cfg.space == AppSpace.family) ...[
           const SizedBox(height: 16),
           HubFormSection(
-            title: 'Vòng tròn yêu thương',
+            title: 'Nhịp cầu yêu thương',
             children: [
-              DropdownButtonFormField<int>(
-                initialValue: careDays,
-                decoration: const InputDecoration(
-                  labelText: 'Nhắc gọi hỏi thăm người thân sau',
-                ),
-                items: const [
-                  DropdownMenuItem(value: 3, child: Text('3 ngày')),
-                  DropdownMenuItem(value: 5, child: Text('5 ngày')),
-                  DropdownMenuItem(value: 7, child: Text('7 ngày')),
+              HubChoiceChips<int>(
+                label: 'Chu kỳ nhắc gọi hỏi thăm người thân',
+                value: careDays,
+                options: const [
+                  HubSelectOption(value: 3, label: '3 ngày'),
+                  HubSelectOption(value: 5, label: '5 ngày'),
+                  HubSelectOption(value: 7, label: '7 ngày'),
                 ],
-                onChanged: (v) {
-                  if (v != null) setFormState(() => careDays = v);
-                },
+                onChanged: (v) => setFormState(() => careDays = v),
               ),
             ],
           ),
@@ -2042,6 +2089,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     String relation =
         existing?.relation ?? RelationPresets.forSpace(space).first;
     final noteCtrl = TextEditingController(text: existing?.note ?? '');
+    String province = existing?.province ?? '';
+    final birthDateCtrl = TextEditingController(text: existing?.birthDate ?? '');
     final options = SpaceAccessLevelX.optionsFor(space);
     SpaceAccessLevel accessLevel = existing != null &&
             options.contains(existing.accessLevel)
@@ -2091,6 +2140,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final resolvedRole = roleCtrl.text.trim().isEmpty
             ? accessLevel.shortLabelFor(space)
             : roleCtrl.text.trim();
+        final bDate = birthDateCtrl.text.trim().isEmpty
+            ? null
+            : birthDateCtrl.text.trim();
         if (existing == null) {
           state.addSpaceMember(
             space,
@@ -2102,6 +2154,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               role: resolvedRole,
               accessLevel: accessLevel,
               phone: phoneCtrl.text.trim(),
+              province: province,
+              birthDate: bDate,
             ),
           );
         } else {
@@ -2114,6 +2168,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               role: resolvedRole,
               accessLevel: accessLevel,
               phone: phoneCtrl.text.trim(),
+              province: province,
+              birthDate: bDate,
+              clearBirthDate: bDate == null,
             ),
           );
         }
@@ -2142,11 +2199,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            TextField(
-              controller: phoneCtrl,
-              keyboardType: TextInputType.phone,
-              decoration:
-                  const InputDecoration(labelText: 'Số điện thoại (tùy chọn)'),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                        labelText: 'Số điện thoại (tùy chọn)'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: birthDateCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Sinh nhật (dd/mm)',
+                      hintText: 'VD: 20/11',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            HubProvincePicker(
+              value: province,
+              label: 'Tỉnh / Thành phố đang sống',
+              onChanged: (v) => setFormState(() => province = v),
             ),
           ],
         ),
@@ -2154,22 +2233,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
         HubFormSection(
           title: 'Phân cấp quản trị & Vai trò',
           children: [
-            DropdownButtonFormField<SpaceAccessLevel>(
-              initialValue: accessLevel,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Cấp quyền trong không gian',
-              ),
-              items: options
-                  .map((lvl) => DropdownMenuItem(
+            HubSelectField<SpaceAccessLevel>(
+              label: 'Cấp quyền trong không gian',
+              sheetTitle: 'Chọn cấp quyền (${space.shortLabel})',
+              value: accessLevel,
+              options: options
+                  .map((lvl) => HubSelectOption<SpaceAccessLevel>(
                         value: lvl,
-                        child: Row(
-                          children: [
-                            Icon(lvl.icon, size: 18, color: lvl.color),
-                            const SizedBox(width: 8),
-                            Expanded(child: Text(lvl.labelFor(space))),
-                          ],
-                        ),
+                        label: lvl.labelFor(space),
+                        subtitle: lvl.descriptionFor(space),
+                        icon: lvl.icon,
+                        color: lvl.color,
                       ))
                   .toList(),
               onChanged: (v) {

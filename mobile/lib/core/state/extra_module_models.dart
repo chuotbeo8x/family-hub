@@ -10,17 +10,26 @@ AppSpace _parseSpaceSafe(dynamic raw, AppSpace fallback) {
   return fallback;
 }
 
-/// Việc nhà / Việc cần làm (hỗ trợ giao đúng nhiều thành viên theo ID, chu kỳ lặp & cô lập theo không gian).
+/// Việc nhà / Việc cần làm (hỗ trợ giao đúng nhiều thành viên theo ID, lặp theo thứ/theo giờ, tự reset chu kỳ & cô lập theo không gian).
 class HouseholdTask {
   final String id;
   final String title;
   final String assignee;
   final List<String> assigneeIds;
   final String dueDate; // dd/mm/yyyy
-  final String recurrence; // 'Một lần' | 'Hằng ngày' | 'Hằng tuần' | 'Hằng tháng'
+  final String? dueTime; // HH:mm (tùy chọn)
+  /// 'Một lần' | 'Theo giờ' | 'Hằng ngày' | 'Theo thứ' | 'Hằng tuần' | 'Hằng tháng'
+  final String recurrence;
+  /// Danh sách thứ trong tuần (1 = Thứ 2 ... 7 = Chủ nhật) khi recurrence == 'Theo thứ'.
+  final List<int> repeatWeekdays;
+  /// Khoảng lặp theo giờ (1, 2, 3, 4, 6, 8) khi recurrence == 'Theo giờ'.
+  final int? repeatIntervalHours;
+  final int activeStartHour; // Mặc định 07:00
+  final int activeEndHour; // Mặc định 21:00
   final String category; // 'Việc nhà' | 'Cá nhân' | 'Việc họ' | 'Sửa chữa'
   final String note;
   final bool completed;
+  final String? lastCompletedAt; // ISO-8601 timestamp để tự reset khi sang ngày/ca mới
   final AppSpace spaceOwner;
 
   const HouseholdTask({
@@ -29,22 +38,110 @@ class HouseholdTask {
     required this.assignee,
     this.assigneeIds = const [],
     required this.dueDate,
+    this.dueTime,
     this.recurrence = 'Một lần',
+    this.repeatWeekdays = const [],
+    this.repeatIntervalHours,
+    this.activeStartHour = 7,
+    this.activeEndHour = 21,
     this.category = 'Việc nhà',
     this.note = '',
     this.completed = false,
+    this.lastCompletedAt,
     this.spaceOwner = AppSpace.family,
   });
+
+  static String weekdayShortLabel(int weekday) {
+    switch (weekday) {
+      case DateTime.monday:
+        return 'T2';
+      case DateTime.tuesday:
+        return 'T3';
+      case DateTime.wednesday:
+        return 'T4';
+      case DateTime.thursday:
+        return 'T5';
+      case DateTime.friday:
+        return 'T6';
+      case DateTime.saturday:
+        return 'T7';
+      case DateTime.sunday:
+        return 'CN';
+      default:
+        return 'T$weekday';
+    }
+  }
+
+  /// Human-friendly recurrence & time badge (e.g. "T2, T4, T6 • 18:30", "Mỗi 2 giờ (07h–21h)").
+  String get scheduleSummary {
+    final timeSuffix =
+        (dueTime != null && dueTime!.trim().isNotEmpty) ? ' • $dueTime' : '';
+    if (recurrence == 'Theo giờ') {
+      final h = repeatIntervalHours ?? 2;
+      final start = activeStartHour.toString().padLeft(2, '0');
+      final end = activeEndHour.toString().padLeft(2, '0');
+      return 'Mỗi ${h}h (${start}h–${end}h)';
+    }
+    if (recurrence == 'Theo thứ' && repeatWeekdays.isNotEmpty) {
+      final sorted = List<int>.from(repeatWeekdays)..sort();
+      final daysLabel = sorted.map(weekdayShortLabel).join(', ');
+      return '$daysLabel$timeSuffix';
+    }
+    return '$recurrence$timeSuffix';
+  }
+
+  /// Checks whether this task occurs on [date] given its recurrence rule.
+  bool occursOnDate(DateTime date, DateTime? parsedDueDate) {
+    if (recurrence == 'Hằng ngày' || recurrence == 'Theo giờ') return true;
+    if (recurrence == 'Theo thứ') {
+      if (repeatWeekdays.isNotEmpty) {
+        return repeatWeekdays.contains(date.weekday);
+      }
+      return parsedDueDate != null && parsedDueDate.weekday == date.weekday;
+    }
+    if (parsedDueDate == null) return false;
+    if (recurrence == 'Hằng tuần') return parsedDueDate.weekday == date.weekday;
+    if (recurrence == 'Hằng tháng') return parsedDueDate.day == date.day;
+    return parsedDueDate.year == date.year &&
+        parsedDueDate.month == date.month &&
+        parsedDueDate.day == date.day;
+  }
+
+  /// Returns true if the task is completed for the CURRENT period (auto-resets on new day / next hourly slot).
+  bool isCompletedAt([DateTime? reference]) {
+    if (!completed) return false;
+    if (recurrence == 'Một lần') return true;
+    final last =
+        lastCompletedAt != null ? DateTime.tryParse(lastCompletedAt!) : null;
+    if (last == null) return completed;
+    final now = reference ?? DateTime.now();
+    if (recurrence == 'Theo giờ') {
+      final hrs = repeatIntervalHours ?? 2;
+      return now.difference(last).inMinutes < hrs * 60;
+    }
+    return last.year == now.year &&
+        last.month == now.month &&
+        last.day == now.day;
+  }
 
   HouseholdTask copyWith({
     String? title,
     String? assignee,
     List<String>? assigneeIds,
     String? dueDate,
+    String? dueTime,
+    bool clearDueTime = false,
     String? recurrence,
+    List<int>? repeatWeekdays,
+    int? repeatIntervalHours,
+    bool clearRepeatInterval = false,
+    int? activeStartHour,
+    int? activeEndHour,
     String? category,
     String? note,
     bool? completed,
+    String? lastCompletedAt,
+    bool clearLastCompletedAt = false,
     AppSpace? spaceOwner,
   }) =>
       HouseholdTask(
@@ -53,10 +150,21 @@ class HouseholdTask {
         assignee: assignee ?? this.assignee,
         assigneeIds: assigneeIds ?? List<String>.from(this.assigneeIds),
         dueDate: dueDate ?? this.dueDate,
+        dueTime: clearDueTime ? null : (dueTime ?? this.dueTime),
         recurrence: recurrence ?? this.recurrence,
+        repeatWeekdays:
+            repeatWeekdays ?? List<int>.from(this.repeatWeekdays),
+        repeatIntervalHours: clearRepeatInterval
+            ? null
+            : (repeatIntervalHours ?? this.repeatIntervalHours),
+        activeStartHour: activeStartHour ?? this.activeStartHour,
+        activeEndHour: activeEndHour ?? this.activeEndHour,
         category: category ?? this.category,
         note: note ?? this.note,
         completed: completed ?? this.completed,
+        lastCompletedAt: clearLastCompletedAt
+            ? null
+            : (lastCompletedAt ?? this.lastCompletedAt),
         spaceOwner: spaceOwner ?? this.spaceOwner,
       );
 
@@ -66,10 +174,16 @@ class HouseholdTask {
         'assignee': assignee,
         'assigneeIds': assigneeIds,
         'dueDate': dueDate,
+        'dueTime': dueTime,
         'recurrence': recurrence,
+        'repeatWeekdays': repeatWeekdays,
+        'repeatIntervalHours': repeatIntervalHours,
+        'activeStartHour': activeStartHour,
+        'activeEndHour': activeEndHour,
         'category': category,
         'note': note,
         'completed': completed,
+        'lastCompletedAt': lastCompletedAt,
         'spaceOwner': spaceOwner.name,
       };
 
@@ -81,10 +195,18 @@ class HouseholdTask {
             .map((e) => e.toString())
             .toList(),
         dueDate: j['dueDate'] as String? ?? '',
+        dueTime: j['dueTime'] as String?,
         recurrence: j['recurrence'] as String? ?? 'Một lần',
+        repeatWeekdays: (j['repeatWeekdays'] as List<dynamic>? ?? const [])
+            .map((e) => (e as num).toInt())
+            .toList(),
+        repeatIntervalHours: (j['repeatIntervalHours'] as num?)?.toInt(),
+        activeStartHour: (j['activeStartHour'] as num?)?.toInt() ?? 7,
+        activeEndHour: (j['activeEndHour'] as num?)?.toInt() ?? 21,
         category: j['category'] as String? ?? 'Việc nhà',
         note: j['note'] as String? ?? '',
         completed: j['completed'] as bool? ?? false,
+        lastCompletedAt: j['lastCompletedAt'] as String?,
         spaceOwner: _parseSpaceSafe(j['spaceOwner'], AppSpace.family),
       );
 }

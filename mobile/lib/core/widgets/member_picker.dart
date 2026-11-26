@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import 'hub_components.dart';
+import 'hub_select.dart';
 
-/// Standardized relation picker (Preset dropdown + automatic custom field for "Khác").
+/// Standardized relation picker (Grouped searchable HubSelectField + automatic custom field for "Khác").
 class HubRelationPicker extends StatefulWidget {
   final AppSpace space;
   final String initialValue;
@@ -67,22 +68,29 @@ class _HubRelationPickerState extends State<HubRelationPicker> {
 
   @override
   Widget build(BuildContext context) {
+    final options = _presets
+        .map((p) => HubSelectOption<String>(
+              value: p,
+              label: p,
+              group: RelationPresets.groupFor(p),
+              icon: p == 'Khác'
+                  ? Icons.edit_note_rounded
+                  : Icons.diversity_3_rounded,
+              color: p == 'Khác'
+                  ? AppTheme.accentViolet
+                  : AppTheme.primaryEmerald,
+            ))
+        .toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DropdownButtonFormField<String>(
-          initialValue: _selectedPreset,
-          isExpanded: true,
-          decoration: InputDecoration(
-            labelText: widget.labelText,
-            prefixIcon: const Icon(Icons.diversity_3_rounded, size: 20),
-          ),
-          items: _presets
-              .map((p) => DropdownMenuItem<String>(
-                    value: p,
-                    child: Text(p),
-                  ))
-              .toList(),
+        HubSelectField<String>(
+          label: widget.labelText,
+          value: _selectedPreset,
+          options: options,
+          leadingIcon: Icons.diversity_3_rounded,
+          searchable: true,
           onChanged: (val) {
             if (val == null) return;
             setState(() => _selectedPreset = val);
@@ -110,7 +118,8 @@ class _HubRelationPickerState extends State<HubRelationPicker> {
 }
 
 /// Standardized member selector replacing freehand name inputs across the app.
-/// Supports single-select & multi-select, grouped candidates, and inline "+ Thêm thành viên mới".
+/// Supports single-select & multi-select, grouped candidates, accent-insensitive Vietnamese search,
+/// and inline "+ Thêm thành viên mới".
 class HubMemberPicker extends StatelessWidget {
   final FamilyHubState state;
   final AppSpace space;
@@ -156,11 +165,11 @@ class HubMemberPicker extends StatelessWidget {
       includeClanRelatives: includeClanRelatives,
       includeDeceased: includeDeceased,
     );
-    final lowerRaw = raw.toLowerCase();
+    final normRaw = normalizeVietnamese(raw);
     final matched = <String>[];
     for (final c in candidates) {
-      final cname = c.name.toLowerCase();
-      if (lowerRaw == cname || lowerRaw.contains(cname)) {
+      final cname = normalizeVietnamese(c.name);
+      if (normRaw == cname || normRaw.contains(cname)) {
         matched.add(c.id);
       }
     }
@@ -236,8 +245,8 @@ class HubMemberPicker extends StatelessWidget {
                 color: hasSelection
                     ? AppTheme.primaryEmerald.withValues(alpha: 0.45)
                     : (AppTheme.isDark(context)
-                    ? const Color(0xFF334155)
-                    : AppTheme.borderNeutral),
+                        ? const Color(0xFF334155)
+                        : AppTheme.borderNeutral),
               ),
             ),
             child: Row(
@@ -304,7 +313,7 @@ class HubMemberPicker extends StatelessWidget {
                             ),
                 ),
                 const SizedBox(width: 8),
-                Icon(
+                const Icon(
                   Icons.people_alt_rounded,
                   size: 20,
                   color: AppTheme.primaryEmeraldDark,
@@ -373,6 +382,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
     final noteCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
     String relation = RelationPresets.forSpace(targetSpace).first;
+    String province = 'Hà Nội';
     SpaceAccessLevel accessLevel = SpaceAccessLevel.member;
     SpaceMember? created;
 
@@ -401,6 +411,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
           role: accessLevel.shortLabelFor(targetSpace),
           accessLevel: accessLevel,
           phone: phoneCtrl.text.trim(),
+          province: province,
         );
         widget.state.addSpaceMember(targetSpace, newMember);
         created = newMember;
@@ -429,18 +440,26 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
               ),
             ),
             const SizedBox(height: 14),
-            DropdownButtonFormField<SpaceAccessLevel>(
-              initialValue: accessLevel,
-              decoration: const InputDecoration(labelText: 'Cấp quyền'),
-              items: SpaceAccessLevelX.optionsFor(targetSpace)
-                  .map((lvl) => DropdownMenuItem(
+            HubSelectField<SpaceAccessLevel>(
+              label: 'Cấp quyền',
+              value: accessLevel,
+              options: SpaceAccessLevelX.optionsFor(targetSpace)
+                  .map((lvl) => HubSelectOption<SpaceAccessLevel>(
                         value: lvl,
-                        child: Text(lvl.labelFor(targetSpace)),
+                        label: lvl.labelFor(targetSpace),
+                        subtitle: lvl.descriptionFor(targetSpace),
+                        icon: lvl.icon,
+                        color: lvl.color,
                       ))
                   .toList(),
               onChanged: (v) {
                 if (v != null) setFormState(() => accessLevel = v);
               },
+            ),
+            const SizedBox(height: 14),
+            HubProvincePicker(
+              value: province,
+              onChanged: (v) => setFormState(() => province = v),
             ),
             const SizedBox(height: 14),
             TextField(
@@ -479,13 +498,11 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
     final all = _candidates();
     final filtered = _query.trim().isEmpty
         ? all
-        : all.where((c) {
-            final q = _query.trim().toLowerCase();
-            return c.name.toLowerCase().contains(q) ||
-                c.relation.toLowerCase().contains(q);
-          }).toList();
+        : all
+            .where((c) => matchesVietnameseQuery(
+                '${c.name} ${c.relation} ${c.phone}', _query))
+            .toList();
 
-    // Preserve group ordering
     final groups = <String, List<MemberCandidate>>{};
     for (final c in filtered) {
       groups.putIfAbsent(c.groupLabel, () => []).add(c);
@@ -522,7 +539,8 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
                 ),
                 if (widget.allowClear && _selectedIds.isNotEmpty)
                   TextButton(
-                    onPressed: () => Navigator.of(context).pop(<MemberCandidate>[]),
+                    onPressed: () =>
+                        Navigator.of(context).pop(<MemberCandidate>[]),
                     child: const Text('Bỏ chọn'),
                   ),
                 if (widget.multiSelect)
@@ -538,16 +556,16 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
               ],
             ),
           ),
-          if (all.length > 5)
+          if (all.length > 4)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
               child: TextField(
-                decoration: InputDecoration(
-                  hintText: 'Tìm theo tên hoặc mối quan hệ...',
-                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                decoration: const InputDecoration(
+                  hintText: 'Tìm theo tên hoặc mối quan hệ (hỗ trợ không dấu)...',
+                  prefixIcon: Icon(Icons.search_rounded, size: 20),
                   isDense: true,
                   contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 ),
                 onChanged: (v) => setState(() => _query = v),
               ),
@@ -606,6 +624,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
     final isSelected = _selectedIds.contains(c.id);
     final accent = c.accessLevel?.color ??
         (c.isDeceased ? AppTheme.primaryAmber : AppTheme.primaryEmerald);
+    final phoneShown = widget.state.maskPhone(c.phone);
 
     return SoftSurfaceCard(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -613,8 +632,8 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
         color: isSelected
             ? AppTheme.primaryEmerald
             : (AppTheme.isDark(context)
-                    ? const Color(0xFF334155)
-                    : AppTheme.borderNeutral),
+                ? const Color(0xFF334155)
+                : AppTheme.borderNeutral),
         width: isSelected ? 1.6 : 1,
       ),
       onTap: () {
@@ -655,8 +674,8 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  c.phone.isNotEmpty
-                      ? '${c.relation} • ${c.phone}'
+                  phoneShown.isNotEmpty
+                      ? '${c.relation} • $phoneShown'
                       : c.relation,
                   style: TextStyle(
                     fontSize: 12.5,
@@ -687,35 +706,49 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
   }
 }
 
-/// Verifies biometric or security PIN before opening sensitive notes or protected records.
-/// Reuses the exact same PIN & biometric toggle configured in Settings -> Bảo mật.
+/// Method A unified authentication for Vault & Sensitive Notes:
+/// - Reuses active session if within `autoLockMinutes` (unless [forcePrompt] is true).
+/// - Strict `biometricOnly: true` for enrolled Fingerprint/FaceID (NEVER calls Android screen-lock PIN!).
+/// - Falls back seamlessly to the Family Hub app-specific PIN (hashed via SHA-256),
+///   or guides first-time App PIN setup if not initialized yet.
 Future<bool> verifySensitiveAccess(
   BuildContext context,
   FamilyHubState state, {
-  String title = 'Xác thực nội dung nhạy cảm',
+  String title = 'Xác thực nội dung bảo mật',
   String subtitle =
-      'Nhập mã PIN bảo mật để xem nội dung này (cùng mã PIN với Két Giấy Tờ):',
+      'Nhập Mã PIN bảo mật riêng của ứng dụng (không phải PIN mở khóa màn hình):',
+  bool forcePrompt = false,
 }) async {
+  if (!forcePrompt && state.isSecuritySessionUnlocked) {
+    return true;
+  }
+
+  // First-time App PIN setup if user hasn't created one yet
+  if (state.needsInitialPinSetup) {
+    final created = await _showCreateAppPinDialog(context, state);
+    if (created) {
+      state.markSecurityUnlocked();
+    }
+    return created;
+  }
+
+  // Step 1: Try strict biometric-only (Fingerprint / FaceID) if enabled & enrolled
+  bool biometricAvailable = false;
   if (state.appSettings.biometricVaultEnabled) {
-    final res = await state.cryptoService.authenticateBiometric();
+    final res = await state.cryptoService.authenticateBiometric(
+      reason: 'Quét vân tay / khuôn mặt để $title',
+    );
     if (!context.mounted) return false;
     if (res.authenticated) {
+      state.markSecurityUnlocked();
       return true;
     }
-    if (res.supported) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text('Xác thực sinh trắc học chưa khớp hoặc đã hủy.'),
-        ),
-      );
-      return false;
-    }
+    biometricAvailable = res.supported;
   }
 
   if (!context.mounted) return false;
+  // Step 2: Show App-specific PIN dialog (always distinct from Android OS PIN!)
   final pinCtrl = TextEditingController();
-  final expectedPin = state.appSettings.vaultPin;
   String? errorText;
 
   final ok = await showDialog<bool>(
@@ -724,12 +757,14 @@ Future<bool> verifySensitiveAccess(
       builder: (dialogCtx, setDialogState) => AlertDialog(
         title: Row(
           children: [
-            const Icon(Icons.lock_rounded, color: AppTheme.accentIndigo, size: 22),
+            const Icon(Icons.lock_rounded,
+                color: AppTheme.accentIndigo, size: 22),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 title,
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                style:
+                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
               ),
             ),
           ],
@@ -745,17 +780,114 @@ Future<bool> verifySensitiveAccess(
               obscureText: true,
               autofocus: true,
               keyboardType: TextInputType.number,
+              maxLength: 6,
               decoration: InputDecoration(
-                labelText: 'Mã PIN bảo mật',
+                labelText: 'Mã PIN ứng dụng (4–6 số)',
+                counterText: '',
                 errorText: errorText,
               ),
               onSubmitted: (_) {
-                if (pinCtrl.text.trim() == expectedPin) {
+                if (state.verifyAppPin(pinCtrl.text)) {
                   Navigator.of(ctx).pop(true);
                 } else {
-                  setDialogState(() => errorText = 'Mã PIN chưa chính xác.');
+                  setDialogState(
+                      () => errorText = 'Mã PIN ứng dụng chưa chính xác.');
                 }
               },
+            ),
+            if (biometricAvailable) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  icon: const Icon(Icons.fingerprint_rounded, size: 18),
+                  label: const Text('Thử lại bằng Vân tay / Khuôn mặt'),
+                  onPressed: () async {
+                    final bio = await state.cryptoService.authenticateBiometric(
+                      reason: 'Quét vân tay / khuôn mặt để $title',
+                    );
+                    if (bio.authenticated && ctx.mounted) {
+                      Navigator.of(ctx).pop(true);
+                    }
+                  },
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (state.verifyAppPin(pinCtrl.text)) {
+                Navigator.of(ctx).pop(true);
+              } else {
+                setDialogState(
+                    () => errorText = 'Mã PIN ứng dụng chưa chính xác.');
+              }
+            },
+            child: const Text('Xác nhận'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (ok == true) {
+    state.markSecurityUnlocked();
+    return true;
+  }
+  return false;
+}
+
+Future<bool> _showCreateAppPinDialog(
+  BuildContext context,
+  FamilyHubState state,
+) async {
+  final pinCtrl = TextEditingController();
+  final confirmCtrl = TextEditingController();
+  String? errorText;
+
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (dialogCtx, setDialogState) => AlertDialog(
+        title: const Text(
+          'Tạo Mã PIN Bảo Mật Ứng Dụng',
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Mã PIN riêng này chỉ dùng để mở Két Giấy Tờ và Ghi chú nhạy cảm trong Family Hub (tách biệt hoàn toàn với mật khẩu mở màn hình điện thoại).',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: pinCtrl,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              decoration: const InputDecoration(
+                labelText: 'Nhập mã PIN mới (4–6 số)',
+                counterText: '',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: confirmCtrl,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              decoration: InputDecoration(
+                labelText: 'Nhập lại mã PIN mới',
+                counterText: '',
+                errorText: errorText,
+              ),
             ),
           ],
         ),
@@ -766,13 +898,21 @@ Future<bool> verifySensitiveAccess(
           ),
           FilledButton(
             onPressed: () {
-              if (pinCtrl.text.trim() == expectedPin) {
-                Navigator.of(ctx).pop(true);
-              } else {
-                setDialogState(() => errorText = 'Mã PIN chưa chính xác.');
+              final p1 = pinCtrl.text.trim();
+              final p2 = confirmCtrl.text.trim();
+              if (p1.length < 4 || p1.length > 6) {
+                setDialogState(
+                    () => errorText = 'Mã PIN phải có từ 4 đến 6 chữ số.');
+                return;
               }
+              if (p1 != p2) {
+                setDialogState(() => errorText = 'Hai lần nhập mã PIN chưa khớp.');
+                return;
+              }
+              state.updateAppPin(p1);
+              Navigator.of(ctx).pop(true);
             },
-            child: const Text('Xác nhận'),
+            child: const Text('Lưu mã PIN'),
           ),
         ],
       ),
@@ -780,3 +920,4 @@ Future<bool> verifySensitiveAccess(
   );
   return ok == true;
 }
+

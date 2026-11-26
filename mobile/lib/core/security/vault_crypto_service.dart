@@ -84,21 +84,51 @@ class VaultCryptoService {
     }
   }
 
-  /// Triggers native Android BiometricPrompt / device credential unlock.
-  /// Returns `(authenticated, usedNativeBiometric)`.
-  Future<({bool authenticated, bool supported})> authenticateBiometric() async {
+  /// Hashes the app-specific PIN with a salt using SHA-256 so raw PINs are never persisted in plaintext.
+  String hashPin(String rawPin) {
+    final cleaned = rawPin.trim();
+    return 'sha256:${sha256.convert(utf8.encode('family-hub-app-pin-v9:$cleaned')).toString()}';
+  }
+
+  /// Verifies [inputPin] against either a hashed PIN (`sha256:...`) or legacy plaintext PIN.
+  bool verifyPin(String inputPin, String storedPinOrHash) {
+    final cleaned = inputPin.trim();
+    if (cleaned.isEmpty || storedPinOrHash.isEmpty) return false;
+    if (storedPinOrHash.startsWith('sha256:')) {
+      return hashPin(cleaned) == storedPinOrHash;
+    }
+    return cleaned == storedPinOrHash;
+  }
+
+  /// Returns true only if the device has real biometric hardware AND enrolled biometrics (fingerprint/FaceID).
+  Future<bool> hasEnrolledBiometrics() async {
+    if (!Platform.isAndroid && !Platform.isIOS) return false;
+    try {
+      final canCheck = await _localAuth.canCheckBiometrics;
+      if (!canCheck) return false;
+      final available = await _localAuth.getAvailableBiometrics();
+      return available.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Triggers STRICT biometric-only prompt (`biometricOnly: true`) so Android NEVER overlaps
+  /// device screen-lock PIN with the Family Hub app PIN (Method A).
+  Future<({bool authenticated, bool supported})> authenticateBiometric({
+    String reason = 'Quét vân tay / khuôn mặt để mở khóa nội dung bảo mật',
+  }) async {
     if (!Platform.isAndroid && !Platform.isIOS) {
       return (authenticated: false, supported: false);
     }
     try {
-      final isSupported = await _localAuth.isDeviceSupported();
-      final canCheck = await _localAuth.canCheckBiometrics;
-      if (!isSupported && !canCheck) {
+      final enrolled = await hasEnrolledBiometrics();
+      if (!enrolled) {
         return (authenticated: false, supported: false);
       }
       final didAuth = await _localAuth.authenticate(
-        localizedReason: 'Xác thực vân tay / mã PIN để mở nội dung bảo mật',
-        biometricOnly: false,
+        localizedReason: reason,
+        biometricOnly: true,
         persistAcrossBackgrounding: true,
       );
       return (authenticated: didAuth, supported: true);

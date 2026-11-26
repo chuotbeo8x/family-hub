@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../finances/presentation/finances_screen.dart';
 import '../../hub/presentation/clan_pdf_export_page.dart';
@@ -192,7 +193,8 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         spaceLoans.fold<int>(0, (sum, l) => sum + l.remainingAmount);
 
     final spaceTasks = state.tasksForSpace(space);
-    final pendingTasks = spaceTasks.where((t) => !t.completed).length;
+    final now = DateTime.now();
+    final pendingTasks = spaceTasks.where((t) => !t.isCompletedAt(now)).length;
     final spacePlans = state.plansForSpace(space);
 
     final spaceMeds = state.medicinesForSpace(space);
@@ -233,10 +235,10 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           ? (space == AppSpace.clan ? 'Quỹ Dòng Họ' : 'Thu & Chi')
           : 'Tài Chính',
       primaryMetric: space == AppSpace.personal
-          ? 'Chi ${_shortMoney(spaceExpenseTotal)}'
-          : 'Dư ${_shortMoney(spaceBalance)}',
+          ? 'Chi ${state.maskMoney(_shortMoney(spaceExpenseTotal))}'
+          : 'Dư ${state.maskMoney(_shortMoney(spaceBalance))}',
       secondaryMetric: financeChildren.length > 1 && spaceLoans.isNotEmpty
-          ? '${spaceExpenses.length} giao dịch • Dư nợ ${_shortMoney(totalDebt)}'
+          ? '${spaceExpenses.length} giao dịch • Dư nợ ${state.maskMoney(_shortMoney(totalDebt))}'
           : (unpaidBills > 0
               ? '$unpaidBills hóa đơn chưa thanh toán'
               : '${spaceExpenses.length} giao dịch đã ghi'),
@@ -691,7 +693,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                           style: TextStyle(fontSize: 12.5, color: AppTheme.inkMuted),
                         ),
                         Text(
-                          '${_fmt(total)} đ',
+                          state.maskMoney('${_fmt(total)} đ'),
                           style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
@@ -755,7 +757,8 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           StatusPill(
-                            label: 'Thưởng ${_fmt(award.rewardAmount)} đ',
+                            label:
+                                'Thưởng ${state.maskMoney('${_fmt(award.rewardAmount)} đ')}',
                             backgroundColor: const Color(0xFFD1FAE5),
                             textColor: AppTheme.primaryEmeraldDark,
                             fontSize: 12,
@@ -908,7 +911,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               ),
               const SizedBox(height: 14),
               Text(
-                'Dư nợ hiện tại: ${_fmt(loan.remainingAmount)} đ',
+                'Dư nợ hiện tại: ${state.maskMoney('${_fmt(loan.remainingAmount)} đ')}',
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w900,
@@ -928,7 +931,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Đã trả ${(paidPct * 100).round()}% • Gốc+Lãi/tháng: ${_fmt(loan.monthlyPayment)} đ • Ước tính còn ~$monthsLeft kỳ • Hạn: ${loan.dueDate}',
+                'Đã trả ${(paidPct * 100).round()}% • Gốc+Lãi/tháng: ${state.maskMoney('${_fmt(loan.monthlyPayment)} đ')} • Ước tính còn ~$monthsLeft kỳ • Hạn: ${loan.dueDate}',
                 style: const TextStyle(fontSize: 12.5, color: AppTheme.inkMuted),
               ),
               if (loan.note.isNotEmpty) ...[
@@ -1161,7 +1164,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'Dư nợ: ${_fmt(loan.remainingAmount)} đ',
+                      'Dư nợ: ${state.maskMoney('${_fmt(loan.remainingAmount)} đ')}',
                       style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w900,
@@ -1182,7 +1185,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Gốc + Lãi: ${_fmt(loan.monthlyPayment)} đ/tháng • Hạn ${loan.dueDate}',
+                      'Gốc + Lãi: ${state.maskMoney('${_fmt(loan.monthlyPayment)} đ')}/tháng • Hạn ${loan.dueDate}',
                       style: const TextStyle(
                         fontSize: 12.5,
                         color: AppTheme.inkMuted,
@@ -1906,7 +1909,8 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                           ),
                           const SizedBox(height: 4),
                           StatusPill(
-                            label: 'Thưởng Quỹ Họ: ${_fmt(award.rewardAmount)} đ',
+                            label:
+                                'Thưởng Quỹ Họ: ${state.maskMoney('${_fmt(award.rewardAmount)} đ')}',
                             backgroundColor: const Color(0xFFFEF3C7),
                             textColor: AppTheme.primaryAmberDark,
                             fontSize: 11,
@@ -2511,19 +2515,24 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               decoration: const InputDecoration(labelText: 'Tiêu đề *'),
             ),
             const SizedBox(height: 14),
-            DropdownButtonFormField<String>(
-              initialValue: spaceOwner,
-              decoration:
-                  const InputDecoration(labelText: 'Không gian lưu trữ'),
-              items: const [
-                DropdownMenuItem(
-                    value: 'FAMILY', child: Text('Dùng chung Gia đình')),
-                DropdownMenuItem(
-                    value: 'PERSONAL', child: Text('Riêng tư Cá nhân')),
+            HubChoiceChips<String>(
+              label: 'Không gian lưu trữ',
+              value: spaceOwner,
+              options: const [
+                HubSelectOption(
+                  value: 'FAMILY',
+                  label: 'Dùng chung Gia đình',
+                  icon: Icons.home_rounded,
+                  color: AppTheme.primaryEmerald,
+                ),
+                HubSelectOption(
+                  value: 'PERSONAL',
+                  label: 'Riêng tư Cá nhân',
+                  icon: Icons.person_rounded,
+                  color: AppTheme.accentIndigo,
+                ),
               ],
-              onChanged: (v) {
-                if (v != null) setFormState(() => spaceOwner = v);
-              },
+              onChanged: (v) => setFormState(() => spaceOwner = v),
             ),
             const SizedBox(height: 10),
             SwitchListTile.adaptive(
