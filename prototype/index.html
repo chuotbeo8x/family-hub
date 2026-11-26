@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Family Hub & Clan OS - The Soul of Family Care v7</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: #f1f5f9;
+      color: #1e293b;
+      margin: 0;
+      padding: 16px;
+    }
+    .phone-mockup {
+      width: 410px;
+      height: 830px;
+      background: #ffffff;
+      border: 12px solid #e2e8f0;
+      border-radius: 48px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15), 0 0 0 1px #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      margin: 0 auto;
+    }
+    .status-bar {
+      height: 44px;
+      padding: 0 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: #334155;
+      background: #faf8f5;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .island {
+      width: 105px;
+      height: 22px;
+      background: #0f172a;
+      border-radius: 12px;
+    }
+    .screen-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      padding-bottom: 86px;
+      background: #faf8f5;
+    }
+    .bottom-nav {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 72px;
+      background: rgba(255, 255, 255, 0.98);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      padding-bottom: 6px;
+      box-shadow: 0 -4px 12px rgba(0,0,0,0.04);
+      z-index: 30;
+    }
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-size: 11px;
+      color: #64748b;
+      cursor: pointer;
+      transition: all 0.2s;
+      flex: 1;
+    }
+    .nav-item.active {
+      color: #059669;
+      font-weight: 700;
+    }
+    .nav-item svg {
+      width: 22px;
+      height: 22px;
+      margin-bottom: 2px;
+    }
+    .module-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+      transition: all 0.2s;
+    }
+    .senior-container {
+      background: #fffdfa !important;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen">
+
+  <!-- Header Controls -->
+  <div class="mb-3 text-center">
+    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-100 border border-rose-300 text-rose-800 text-xs font-semibold">
+      <span>💝 BẢN MẪU v7: TÍCH HỢP "NHỊP CẦU YÊU THƯƠNG" - LINH HỒN CỦA GIA ĐÌNH</span>
+    </div>
+    <div class="flex items-center justify-center gap-3 mt-2">
+      <button onclick="toggleSeniorMode()" id="seniorToggleBtn" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-sm flex items-center gap-1.5 transition-all">
+        <span>👓 Trải Nghiệm Chế Độ Người Cao Tuổi</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile Frame -->
+  <div class="phone-mockup">
+    <!-- Status Bar -->
+    <div class="status-bar">
+      <span>09:41</span>
+      <div class="island"></div>
+      <div class="flex items-center gap-1.5 text-xs text-slate-600">
+        <span>5G</span>
+        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9 0 2.12.74 4.07 1.97 5.61L12 22l7.03-4.39C20.26 16.07 21 14.12 21 12c0-4.97-4.03-9-9-9z"/></svg>
+      </div>
+    </div>
+
+    <!-- Top Context Switcher -->
+    <div id="topBar" class="px-4 py-2.5 bg-white border-b border-slate-200 flex justify-between items-center shadow-sm">
+      <div class="relative">
+        <div class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Không gian đang xem</div>
+        <button onclick="toggleSpaceDropdown()" class="flex items-center gap-1.5 text-sm font-bold text-slate-800 hover:text-emerald-700 transition-colors">
+          <span id="currentSpaceBadge">🏡</span>
+          <span id="currentSpaceTitle">Tổ Ấm Nhỏ (Hùng & Mai)</span>
+          <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+        </button>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button onclick="openModuleConfigModal()" title="Cài đặt mô-đun không gian này" class="w-8 h-8 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-xs hover:bg-slate-200">
+          ⚙️
+        </button>
+        <button onclick="toggleSeniorMode()" title="Chế độ người lớn tuổi" class="w-8 h-8 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center font-bold text-xs border border-amber-300">
+          👓
+        </button>
+      </div>
+    </div>
+
+    <!-- Dropdown Modal chọn không gian -->
+    <div id="spaceDropdown" class="hidden absolute top-20 left-4 right-4 bg-white border border-slate-200 rounded-2xl p-2.5 shadow-2xl z-40 text-xs">
+      <div class="px-2 py-1 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Chuyển Đổi Không Gian</div>
+      <button onclick="setSpace('personal', '👤', 'Sổ Cá Nhân (Nguyễn Hùng)')" class="w-full text-left p-2.5 rounded-xl hover:bg-slate-50 flex items-center justify-between border border-transparent hover:border-slate-200">
+        <div>
+          <div class="font-bold text-slate-800 text-xs">👤 Sổ Cá Nhân (Nguyễn Hùng)</div>
+          <div class="text-[10px] text-slate-400">Core: Thu chi riêng, Sức khỏe riêng, Két giấy tờ</div>
+        </div>
+        <span class="text-[10px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-semibold">Cá nhân</span>
+      </button>
+      <button onclick="setSpace('family', '🏡', 'Tổ Ấm Nhỏ (Hùng & Mai)')" class="w-full text-left p-2.5 rounded-xl hover:bg-slate-50 flex items-center justify-between border border-transparent hover:border-slate-200 mt-1">
+        <div>
+          <div class="font-bold text-slate-800 text-xs">🏡 Tổ Ấm Nhỏ (Hùng & Mai)</div>
+          <div class="text-[10px] text-slate-400">Core: Gắn kết yêu thương, Quỹ chung, Giấy tờ nhà</div>
+        </div>
+        <span class="text-[10px] bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full font-semibold">Gia đình</span>
+      </button>
+      <button onclick="setSpace('clan', '🌳', 'Đại Tộc Nguyễn Văn (Chi 2)')" class="w-full text-left p-2.5 rounded-xl hover:bg-slate-50 flex items-center justify-between border border-transparent hover:border-slate-200 mt-1">
+        <div>
+          <div class="font-bold text-slate-800 text-xs">🌳 Đại Tộc Nguyễn Văn (Chi 2)</div>
+          <div class="text-[10px] text-slate-400">Core: Cây phả hệ, Giỗ tổ họ, Ban trị sự</div>
+        </div>
+        <span class="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-semibold">Dòng họ</span>
+      </button>
+    </div>
+
+    <!-- MODAL QUẢN LÝ MÔ-ĐUN -->
+    <div id="moduleConfigModal" class="hidden absolute inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex flex-col justify-end">
+      <div class="bg-white rounded-t-3xl p-4 max-h-[85%] overflow-y-auto shadow-2xl text-xs">
+        <div class="flex justify-between items-center pb-2 border-b border-slate-100 mb-2.5">
+          <h3 class="text-sm font-bold text-slate-800">Cấu Hình Mô-Đun Tổ Ấm</h3>
+          <button onclick="closeModuleConfigModal()" class="w-6 h-6 rounded-full bg-slate-100 text-slate-500 font-bold flex items-center justify-center">✕</button>
+        </div>
+        <div class="space-y-2">
+          <div class="p-2 bg-rose-50 rounded-xl flex justify-between items-center border border-rose-200">
+            <div>
+              <b class="text-rose-900">💝 Nhịp Cầu Yêu Thương (Core Hệ Thống)</b>
+              <div class="text-[10px] text-rose-700">Linh hồn app: Nhắc hỏi han bố mẹ, gửi tin yêu thương</div>
+            </div>
+            <span class="text-[10px] text-rose-600 font-bold">🔒 Khóa Bật</span>
+          </div>
+          <div class="p-2 bg-slate-50 rounded-xl flex justify-between items-center">
+            <div>
+              <b class="text-slate-800">🚗 Phương Tiện Xe Cộ</b>
+              <div class="text-[10px] text-slate-400">Hạn đăng kiểm, bảo hiểm, thay dầu</div>
+            </div>
+            <input type="checkbox" checked class="w-4 h-4 text-emerald-600 rounded">
+          </div>
+          <div class="p-2 bg-slate-50 rounded-xl flex justify-between items-center">
+            <div>
+              <b class="text-slate-800">🎓 Giáo Dục & Học Tập Trẻ</b>
+              <div class="text-[10px] text-slate-400">Thời khóa biểu, kết nối Quỹ Khuyến Học họ</div>
+            </div>
+            <input type="checkbox" checked class="w-4 h-4 text-emerald-600 rounded">
+          </div>
+          <div class="p-2 bg-slate-50 rounded-xl flex justify-between items-center">
+            <div>
+              <b class="text-slate-800">💳 Quản Lý Khoản Vay & Nợ</b>
+              <div class="text-[10px] text-slate-400">Theo dõi nợ mua nhà, trả góp ngân hàng</div>
+            </div>
+            <input type="checkbox" checked class="w-4 h-4 text-emerald-600 rounded">
+          </div>
+        </div>
+        <button onclick="closeModuleConfigModal()" class="w-full mt-3 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold">Đóng</button>
+      </div>
+    </div>
+
+    <!-- ==================== GIAO DIỆN CHUẨN ==================== -->
+    <div id="standardAppContainer" class="flex-1 flex flex-col overflow-hidden relative">
+      
+      <!-- TAB 1: TODAY (HÔM NAY) -->
+      <div id="tab-today" class="screen-content">
+        <!-- Banner Lịch Âm Dương -->
+        <div class="bg-gradient-to-r from-emerald-700 to-teal-800 p-4 rounded-2xl text-white shadow-md mb-3.5 relative overflow-hidden">
+          <div class="flex justify-between items-start">
+            <div>
+              <span class="text-[10px] font-semibold text-emerald-200 uppercase tracking-wider">Hôm Nay</span>
+              <h2 class="text-base font-bold">Thứ Năm, 26/11/2026</h2>
+              <div class="mt-1 flex items-center gap-1.5 text-xs text-emerald-100 bg-white/15 px-2.5 py-1 rounded-full w-fit">
+                <span>🗓️</span>
+                <span class="font-medium">17 Tháng 10 (Âm lịch Bính Ngọ)</span>
+              </div>
+            </div>
+            <div class="text-right">
+              <span class="text-[11px] bg-amber-400 text-amber-950 font-bold px-2 py-1 rounded-lg shadow-sm">
+                4 việc cần nhớ
+              </span>
+              <div class="text-[10px] text-emerald-200 mt-1">Hoàng đạo: Thìn, Tỵ, Thân</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LINH HỒN CỦA HỆ THỐNG: THẺ "NHỊP CẦU YÊU THƯƠNG" (CORE) -->
+        <div class="p-3.5 bg-gradient-to-r from-rose-50 to-pink-50 rounded-2xl border-2 border-rose-300/80 shadow-sm mb-3.5">
+          <div class="flex justify-between items-center mb-1.5">
+            <div class="flex items-center gap-1.5">
+              <span class="text-base">💝</span>
+              <span class="text-xs font-black text-rose-900 uppercase tracking-wider">NHỊP CẦU YÊU THƯƠNG</span>
+            </div>
+            <span class="text-[10px] bg-rose-200 text-rose-800 font-bold px-2 py-0.5 rounded-full">Gợi ý hôm nay</span>
+          </div>
+
+          <p class="text-xs text-rose-950 font-medium leading-relaxed">
+            Hôm nay ở quê Nam Sách <b>trời rét đậm 13°C</b> và đã <b>6 ngày</b> bạn chưa gọi điện cho Mẹ Hoa.
+          </p>
+
+          <div class="mt-2.5 pt-2 border-t border-rose-200/60 flex gap-2">
+            <!-- Nút gọi điện 1-chạm -->
+            <button onclick="alert('Đang kết nối cuộc gọi thoại/video Zalo cho Mẹ Hoa...')" class="flex-1 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center justify-center gap-1.5">
+              <span>📞</span>
+              <span>Gọi Mẹ Ngay</span>
+            </button>
+            <!-- Nút gửi tin nhắn yêu thương 1-chạm -->
+            <button onclick="alert('Đã gửi tin nhắn Zalo ấm áp cho Mẹ:\n\'Mẹ ơi quê rét đậm, mẹ nhớ giữ ấm cổ và bật bình nóng lạnh tắm sớm nhé ạ. Tối con xong việc con gọi mẹ nha!\'')" class="flex-1 py-1.5 bg-white border border-rose-300 text-rose-900 rounded-xl text-xs font-bold hover:bg-rose-50 flex items-center justify-center gap-1">
+              <span>💌</span>
+              <span>Gửi Lời Yêu Thương</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Nhắc việc hôm nay -->
+        <div class="space-y-2.5 mb-3.5">
+          <div class="text-xs font-bold text-slate-700">Việc Cần Xử Lý Ngay</div>
+          <!-- Uống thuốc -->
+          <div class="p-3 bg-white rounded-2xl border border-rose-200 shadow-sm flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-base font-bold flex-shrink-0">
+                💊
+              </div>
+              <div>
+                <div class="text-xs font-bold text-slate-800">Uống thuốc huyết áp (Bố Dũng)</div>
+                <div class="text-[10px] text-slate-500">08:00 Sáng • 1 viên Amlodipine 5mg</div>
+              </div>
+            </div>
+            <button onclick="this.innerText='✓ Xong'; this.className='px-2 py-1 bg-emerald-600 text-white text-[10px] font-bold rounded-lg';" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold rounded-lg shadow-sm">
+              Đã uống
+            </button>
+          </div>
+
+          <!-- Nhắc Giỗ Họ Sắp Tới -->
+          <div class="p-3 bg-white rounded-2xl border border-amber-200 shadow-sm flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center text-base font-bold flex-shrink-0">
+                🕯️
+              </div>
+              <div>
+                <div class="text-xs font-bold text-slate-800">Giỗ Cụ Bà Chi 2 (Còn 3 ngày nữa)</div>
+                <div class="text-[10px] text-amber-800 font-medium">Chủ nhật, 20/10 ÂL • Tại Nhà thờ Họ</div>
+              </div>
+            </div>
+            <span class="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold">20/10 ÂL</span>
+          </div>
+        </div>
+
+        <!-- Thực đơn & Đi chợ -->
+        <div class="module-card">
+          <div class="flex justify-between items-center mb-1.5">
+            <span class="text-xs font-bold text-slate-800">🍲 Bữa Tối Hôm Nay</span>
+            <span class="text-[10px] text-emerald-700 font-bold">Mẹ Mai lên thực đơn</span>
+          </div>
+          <div class="p-2 bg-emerald-50 rounded-xl text-xs text-emerald-950 mb-2">
+            Thịt bò xào ớt chuông + Canh cua mồng tơi
+          </div>
+          <div class="text-[11px] font-bold text-slate-700 mb-1">🛒 Đi chợ cùng nhau:</div>
+          <div class="space-y-1.5 text-xs">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked class="w-3.5 h-3.5 text-emerald-600 rounded">
+              <span class="line-through text-slate-400">1 vỉ trứng gà Ta (Bố Hùng đã mua)</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" class="w-3.5 h-3.5 text-emerald-600 rounded">
+              <span class="text-slate-700">Rau mồng tơi & cua đồng xay</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: LỊCH (CALENDAR) -->
+      <div id="tab-calendar" class="screen-content hidden">
+        <div class="flex justify-between items-center mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800">Lịch Gia Đình & Giỗ Chạp</h2>
+            <p class="text-[10px] text-slate-400">Âm - Dương lịch kết hợp</p>
+          </div>
+          <button class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-xs font-semibold">
+            + Sự kiện
+          </button>
+        </div>
+
+        <!-- Mini Calendar Grid -->
+        <div class="module-card mb-3">
+          <div class="flex justify-between items-center mb-2 text-xs font-bold text-slate-700">
+            <span>◀ Tháng 11/2026</span>
+            <span class="text-emerald-700">Tháng 10 Âm Lịch</span>
+            <span>Tháng 12/2026 ▶</span>
+          </div>
+          <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400 mb-1">
+            <span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span>
+          </div>
+          <div class="grid grid-cols-7 gap-1 text-center text-xs">
+            <span class="p-1 text-slate-400">23</span>
+            <span class="p-1 text-slate-400">24</span>
+            <span class="p-1 text-slate-700">25</span>
+            <span class="p-1 bg-emerald-600 text-white rounded-lg font-bold">26</span>
+            <span class="p-1 text-slate-700">27</span>
+            <span class="p-1 text-slate-700">28</span>
+            <span class="p-1 bg-amber-100 text-amber-900 border border-amber-300 rounded-lg font-bold">29*</span>
+          </div>
+          <div class="text-[10px] text-amber-800 font-medium text-center mt-2 pt-2 border-t border-slate-100">
+            * 29/11 Dương = 20/10 Âm: Ngày Giỗ Cụ Bà Chi 2
+          </div>
+        </div>
+
+        <!-- Mốc Nhắc Nhở Quan Tâm Định Kỳ -->
+        <div class="p-3 bg-rose-50 rounded-2xl border border-rose-200 mb-3 text-xs">
+          <div class="font-bold text-rose-900 mb-1">💝 Vòng Quay Quan Tâm Tuần Này</div>
+          <div class="text-[11px] text-slate-600 space-y-1">
+            <div>• Hôm nay (T5): Gọi điện hỏi thăm Mẹ Hoa ở quê (Trời rét đậm).</div>
+            <div>• Thứ Bảy (28/11): Gọi điện hỏi thăm Bác Cả về mâm cỗ giỗ họ Chủ nhật.</div>
+          </div>
+        </div>
+
+        <!-- Danh sách sự kiện sắp tới -->
+        <div class="space-y-2 text-xs">
+          <div class="p-3 bg-white rounded-xl border border-amber-200 flex justify-between items-center">
+            <div>
+              <div class="font-bold text-amber-950">🕯️ Giỗ Cụ Bà (Trần Thị Bình)</div>
+              <div class="text-[10px] text-amber-800">20/10 Âm lịch (29/11 Dương) • Nhà thờ Họ</div>
+            </div>
+            <span class="text-xs bg-amber-500 text-white font-bold px-2 py-0.5 rounded">Còn 3 ngày</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: SỔ TAY -->
+      <div id="tab-notebook" class="screen-content hidden">
+        <div class="flex justify-between items-center mb-2.5">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800">Sổ Tay Vận Hành Gia Đình</h2>
+            <p class="text-[10px] text-slate-400">Các mô-đun chức năng</p>
+          </div>
+          <button onclick="openModuleConfigModal()" class="text-[10px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-lg">
+            ⚙️ Quản lý mô-đun
+          </button>
+        </div>
+
+        <!-- Sub Tabs Ngang -->
+        <div class="flex gap-1 overflow-x-auto pb-1.5 mb-3 text-xs">
+          <button onclick="setNbModule('finance')" id="btnModFinance" class="px-3 py-1.5 rounded-lg font-bold bg-white text-emerald-800 border border-emerald-500/30 shadow-sm whitespace-nowrap">
+            💸 Thu Chi & Nợ
+          </button>
+          <button onclick="setNbModule('health')" id="btnModHealth" class="px-3 py-1.5 rounded-lg font-medium text-slate-600 bg-slate-100 whitespace-nowrap">
+            🏥 Y Tế
+          </button>
+          <button onclick="setNbModule('education')" id="btnModEdu" class="px-3 py-1.5 rounded-lg font-medium text-slate-600 bg-slate-100 whitespace-nowrap">
+            🎓 Học Tập (Mới)
+          </button>
+          <button onclick="setNbModule('vehicle')" id="btnModVehicle" class="px-3 py-1.5 rounded-lg font-medium text-slate-600 bg-slate-100 whitespace-nowrap">
+            🚗 Xe Cộ
+          </button>
+          <button onclick="setNbModule('notes')" id="btnModNotes" class="px-3 py-1.5 rounded-lg font-medium text-slate-600 bg-slate-100 whitespace-nowrap">
+            📝 Ghi Chú
+          </button>
+        </div>
+
+        <!-- 1. THU CHI & QUẢN LÝ KHOẢN VAY NỢ (BỔ SUNG CHO TRỤ CỘT) -->
+        <div id="modFinanceView" class="space-y-3">
+          <div class="module-card">
+            <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Số Dư Quỹ Sinh Hoạt</span>
+            <div class="text-2xl font-black text-emerald-700 mt-1">14.650.000 đ</div>
+            <div class="mt-2.5 pt-2 border-t border-slate-100 flex justify-between text-xs text-slate-600">
+              <span>Đã chi: <b>9.350.000 đ</b></span>
+              <span>Ngân sách: <b>24.000.000 đ</b></span>
+            </div>
+          </div>
+
+          <!-- Quản lý Khoản Vay & Nợ Định Kỳ (Mới bổ sung cho lứa 26-55T) -->
+          <div class="module-card border-indigo-200 bg-indigo-50/30">
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-xs font-bold text-indigo-950">💳 Quản Lý Khoản Vay & Trả Góp</span>
+              <span class="text-[10px] bg-indigo-100 text-indigo-800 font-bold px-2 py-0.5 rounded-full">Dư nợ giảm dần</span>
+            </div>
+            <div class="space-y-1.5 text-xs">
+              <div class="p-2 bg-white rounded-xl border border-indigo-100">
+                <div class="flex justify-between font-bold text-slate-800">
+                  <span>Khoản vay mua Căn hộ A12 (Vietcombank)</span>
+                  <span class="text-rose-600">Dư nợ: 640 tr</span>
+                </div>
+                <div class="text-[10px] text-slate-500 mt-0.5">Gốc + Lãi tháng này: 8.500.000 đ • Hạn nộp: 05/12</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. MÔ-ĐUN Y TẾ -->
+        <div id="modHealthView" class="hidden space-y-3">
+          <div class="module-card">
+            <div class="flex justify-between items-center mb-1">
+              <span class="text-xs font-bold text-slate-800">👶 Tiêm Chủng Bé Bắp (18T)</span>
+              <span class="text-xs font-bold text-emerald-700">8/10 Mũi</span>
+            </div>
+            <div class="text-[11px] text-slate-500 mb-2">Cân nặng: 11.8 kg • Chiều cao: 84 cm</div>
+            <div class="p-2 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-900">
+              <b>Mũi tiếp theo:</b> Sởi - Quai bị - Rubella (Dự kiến 10/12/2026)
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. MÔ-ĐUN HỌC TẬP & KHEN THƯỞNG (BỔ SUNG CHO LỨA 6-17T) -->
+        <div id="modEduView" class="hidden space-y-3">
+          <div class="module-card">
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-xs font-bold text-slate-800">🎓 Học Tập & Giáo Dục Con Cái</span>
+              <span class="text-[10px] text-emerald-700 font-bold">Nối Quỹ Khuyến Học Họ</span>
+            </div>
+            <div class="space-y-2 text-xs">
+              <div class="p-2 bg-slate-50 rounded-xl">
+                <div class="font-bold text-slate-800">Lịch thi học kỳ I (Cháu Minh - Lớp 7)</div>
+                <div class="text-[10px] text-slate-500">Bắt đầu từ: 18/12/2026 • Lịch ôn tập đã đồng bộ</div>
+              </div>
+              <div class="p-2.5 bg-amber-50 rounded-xl border border-amber-200">
+                <div class="font-bold text-amber-950 flex items-center justify-between">
+                  <span>🏆 Giấy Khen Học Sinh Giỏi Năm Học 2025-2026</span>
+                  <span class="text-[9px] bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded font-bold">Đã nhận thưởng</span>
+                </div>
+                <div class="text-[10px] text-amber-800 mt-1">Đã nhận phần thưởng 500.000 đ từ Quỹ Khuyến Học Đại Tộc Nguyễn Văn.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. MÔ-ĐUN XE CỘ -->
+        <div id="modVehicleView" class="hidden space-y-3">
+          <div class="module-card">
+            <div class="flex justify-between items-start mb-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xl">🚗</span>
+                <div>
+                  <h3 class="text-xs font-bold text-slate-800">Mazda 3 (Biển: 30G-882.91)</h3>
+                  <div class="text-[10px] text-slate-500">Người lái chính: Bố Hùng • ODO: 34.200 km</div>
+                </div>
+              </div>
+              <span class="text-[10px] bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full font-bold">Ô tô</span>
+            </div>
+            <div class="p-2 bg-rose-50 rounded-xl border border-rose-200 text-xs flex justify-between items-center">
+              <div>
+                <span class="font-bold text-rose-900 text-[11px]">Hạn Đăng Kiểm: 16/12/2026</span>
+                <div class="text-[10px] text-rose-700">Còn 20 ngày nữa phải đi đăng kiểm</div>
+              </div>
+              <button class="text-[10px] bg-rose-600 text-white px-2 py-1 rounded font-bold">Đặt lịch</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. MÔ-ĐUN GHI CHÚ CHUNG -->
+        <div id="modNotesView" class="hidden space-y-3">
+          <div class="p-3 bg-white rounded-2xl border border-slate-200 shadow-sm text-xs">
+            <span class="font-bold text-slate-800">🔑 Mật Khẩu Wifi & Khóa Cửa Thông Minh</span>
+            <div class="space-y-1 text-slate-600 text-[11px] mt-1.5 pt-1.5 border-t border-slate-100">
+              <div>• Wifi phòng khách: <b>ToAmHungMai_5G</b> / Pass: <b>HungMai2026@</b></div>
+              <div>• Mã cửa từ (Khách khẩn cấp): <b>*#889922#</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: CÁ NHÂN / GIA ĐÌNH / DÒNG HỌ -->
+      <div id="tab-profile-hub" class="screen-content hidden">
+        <div class="flex justify-between items-center mb-3">
+          <h2 id="hubTitle" class="text-sm font-bold text-slate-800">Tổ Ấm Hùng & Mai</h2>
+          <span id="hubTag" class="text-[10px] bg-sky-100 text-sky-800 font-bold px-2 py-0.5 rounded-full">Gia Đình</span>
+        </div>
+
+        <div id="hubFamilyContent" class="space-y-3">
+          <div class="module-card">
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-xs font-bold text-slate-800">Thành Viên Trong Tổ Ấm (4 Người)</span>
+            </div>
+            <div class="space-y-1.5 text-xs">
+              <div class="flex justify-between items-center p-2 rounded-xl bg-slate-50">
+                <span class="font-bold text-slate-800">👤 Nguyễn Hùng (Chồng) - Chủ hộ</span>
+                <span class="text-[10px] text-slate-400">Admin</span>
+              </div>
+              <div class="flex justify-between items-center p-2 rounded-xl bg-slate-50">
+                <span class="font-bold text-slate-800">👤 Trần Thị Mai (Vợ)</span>
+                <span class="text-[10px] text-slate-400">Quản trị Quỹ</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-4 bg-gradient-to-br from-amber-50 to-orange-50 rounded-2xl border border-amber-300 shadow-sm">
+            <span class="text-[10px] font-bold text-amber-800 uppercase tracking-wider">CÂY PHẢ HỆ DÒNG HỌ</span>
+            <h3 class="text-xs font-bold text-amber-950 mt-0.5">Thuộc Đại Tộc Nguyễn Văn (Chi 2)</h3>
+            <p class="text-[11px] text-slate-600 mt-1">Gia đình bạn thuộc <b>Đời thứ III</b> trong đại tộc.</p>
+            <button onclick="setSpace('clan', '🌳', 'Đại Tộc Nguyễn Văn (Chi 2)')" class="mt-3 w-full py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl shadow-sm">
+              Xem Cây Phả Hệ Đại Tộc Phóng To
+            </button>
+          </div>
+        </div>
+
+        <div id="hubClanContent" class="hidden space-y-3">
+          <div class="module-card border-amber-300 bg-amber-50/50">
+            <span class="text-[10px] bg-amber-200 text-amber-900 font-bold px-2 py-0.5 rounded-full">Ban Trị Sự Đại Tộc</span>
+            <h3 class="text-sm font-black text-slate-900 mt-1">Đại Tộc Nguyễn Văn - Chi 2</h3>
+            <p class="text-xs text-slate-600 mt-0.5">Trưởng họ: Bác Cả Nguyễn Văn Cường • 86 nhân khẩu</p>
+          </div>
+        </div>
+
+        <div id="hubPersonalContent" class="hidden space-y-3">
+          <div class="module-card text-center">
+            <div class="w-16 h-16 rounded-full bg-emerald-600 text-white text-2xl font-black flex items-center justify-center mx-auto mb-2">
+              H
+            </div>
+            <h3 class="text-sm font-bold text-slate-800">Nguyễn Hùng</h3>
+            <div class="text-xs text-slate-500">hung.nguyen@email.com • 0912.345.***</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM NAVIGATION -->
+      <div class="bottom-nav">
+        <div id="nav-today" class="nav-item active" onclick="switchMainTab('tab-today')">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span>Today</span>
+        </div>
+        <div id="nav-calendar" class="nav-item" onclick="switchMainTab('tab-calendar')">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+          <span>Lịch</span>
+        </div>
+        <div id="nav-notebook" class="nav-item" onclick="switchMainTab('tab-notebook')">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          <span>Sổ Tay</span>
+        </div>
+        <div id="nav-profile-hub" class="nav-item" onclick="switchMainTab('tab-profile-hub')">
+          <svg id="hubNavIcon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+          <span id="hubNavText">Gia Đình</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== GIAO DIỆN CHẾ ĐỘ NGƯỜI CAO TUỔI (TÍCH HỢP NÚT SOS KHẨN CẤP) ==================== -->
+    <div id="seniorAppContainer" class="hidden flex-1 flex flex-col senior-container p-4 overflow-y-auto">
+      <div class="flex justify-between items-center pb-2.5 border-b border-amber-300 mb-3">
+        <div>
+          <span class="text-[11px] font-bold text-amber-800 uppercase tracking-wider">CHẾ ĐỘ DỄ NHÌN</span>
+          <h2 class="text-base font-bold text-slate-800">Sổ Tay Gia Đình & Dòng Họ</h2>
+        </div>
+        <button onclick="toggleSeniorMode()" class="px-2.5 py-1 bg-slate-800 text-white font-semibold text-xs rounded-lg">
+          ✕ Về Chế Độ Thường
+        </button>
+      </div>
+
+      <!-- NÚT BÁO ĐỘNG KHẨN CẤP SOS (MỚI BỔ SUNG CHO NGƯỜI GIÀ 70+T) -->
+      <div class="p-3 bg-red-600 rounded-2xl text-white shadow-lg mb-3 flex items-center justify-between">
+        <div>
+          <div class="font-black text-sm flex items-center gap-1.5">
+            <span>🚨</span>
+            <span>BÁO ĐỘNG KHẨN CẤP (SOS)</span>
+          </div>
+          <div class="text-[10px] text-red-100 mt-0.5">Bấm giữ để gửi chuông báo động cho con cháu</div>
+        </div>
+        <button onclick="alert('🚨 ĐÃ GỬI BÁO ĐỘNG SOS!\n• Chuông điện thoại Con Trai (Hùng) đang đổ chuông reo lớn!\n• Chuông điện thoại Con Dâu (Mai) đang đổ chuông reo lớn!\n• Sẵn sàng gọi xe cấp cứu 115.')" class="px-3.5 py-2 bg-white text-red-700 font-black text-xs rounded-xl shadow active:scale-95 transition-all">
+          BẤM SOS
+        </button>
+      </div>
+
+      <!-- Lịch Âm & Giỗ Họ -->
+      <div class="p-3.5 bg-white rounded-2xl border border-amber-300 shadow-sm mb-3">
+        <div class="flex justify-between items-start">
+          <div>
+            <div class="text-xs font-semibold text-slate-500">Hôm nay, Thứ Năm 26/11/2026</div>
+            <div class="text-lg font-black text-amber-950 mt-0.5">Ngày 17 Tháng 10 (Âm Lịch)</div>
+            <div class="text-xs text-emerald-800 font-medium mt-0.5">Ngày Hoàng đạo • Giờ tốt: Thìn, Tỵ, Thân</div>
+          </div>
+          <span class="text-xs bg-amber-100 text-amber-900 font-bold px-2 py-1 rounded-md">Bính Ngọ</span>
+        </div>
+        <div class="mt-3 p-2.5 bg-rose-50 rounded-xl border border-rose-200">
+          <div class="text-xs font-bold text-rose-900">🔔 VIỆC DÒNG HỌ SẮP TỚI:</div>
+          <div class="text-sm font-bold text-rose-950 mt-0.5">Còn 3 ngày: Giỗ Cụ Bà Chi 2 (Ngày 20/10 Âm)</div>
+          <div class="text-xs text-slate-600 mt-0.5">Lễ làm tại Nhà thờ Họ lúc 10:00 Sáng • Con cháu tề tựu</div>
+        </div>
+      </div>
+
+      <!-- HỘP THƯ YÊU THƯƠNG NHẬN TỪ CON CHÁU -->
+      <div class="p-3 bg-pink-50 rounded-2xl border border-pink-200 mb-3 text-xs">
+        <div class="flex items-center gap-1.5 font-bold text-pink-900 mb-1">
+          <span>💌</span>
+          <span>Lời Chúc Yêu Thương Nhận Từ Con Trai (Hùng):</span>
+        </div>
+        <p class="text-slate-700 italic">"Mẹ ơi quê rét đậm, mẹ nhớ giữ ấm cổ và ăn cơm đúng giờ nhé ạ. Tối con xong việc con gọi mẹ nha!"</p>
+      </div>
+
+      <!-- Sức Khỏe & Uống Thuốc -->
+      <div class="p-3.5 bg-white rounded-2xl border border-emerald-300 shadow-sm mb-3">
+        <div class="flex justify-between items-center mb-1">
+          <span class="text-xs font-bold text-emerald-900 uppercase">SỨC KHỎE HÔM NAY</span>
+          <span class="text-[11px] text-slate-400">Con Hùng đã lên lịch</span>
+        </div>
+        <div class="text-sm font-bold text-slate-800 mt-1">Thuốc huyết áp buổi sáng:</div>
+        <div class="text-xs text-slate-600 mt-0.5">1 viên Amlodipine 5mg sau bữa ăn sáng</div>
+        <button onclick="this.innerText='✓ ĐÃ BÁO CHO CON: BỐ/MẸ ĐÃ UỐNG THUỐC'; this.className='w-full mt-2.5 py-2.5 bg-emerald-700 text-white rounded-xl text-xs font-bold shadow';" class="w-full mt-2.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow transition-all">
+          ✓ BẤM VÀO ĐÂY: XÁC NHẬN ĐÃ UỐNG THUỐC
+        </button>
+      </div>
+
+      <!-- Dòng Họ & Gọi Con Cháu -->
+      <div class="p-3.5 bg-white rounded-2xl border border-slate-200 shadow-sm">
+        <span class="text-xs font-bold text-slate-800 uppercase block mb-2">DÒNG HỌ & CON CHÁU</span>
+        <div class="grid grid-cols-2 gap-2 mb-2">
+          <button onclick="alert('Mở Cây Gia Phả Họ với cỡ chữ rõ ràng, dễ đọc')" class="p-2.5 bg-amber-50 rounded-xl border border-amber-200 text-left">
+            <span class="text-base">🌳</span>
+            <div class="text-xs font-bold text-amber-950 mt-1">Xem Cây Gia Phả</div>
+            <div class="text-[10px] text-slate-500">86 người trong dòng tộc</div>
+          </button>
+          <button onclick="alert('Xem Quỹ Khuyến Học dòng họ khen thưởng các cháu')" class="p-2.5 bg-emerald-50 rounded-xl border border-emerald-200 text-left">
+            <span class="text-base">🏆</span>
+            <div class="text-xs font-bold text-emerald-950 mt-1">Quỹ Khuyến Học</div>
+            <div class="text-[10px] text-slate-500">Khen thưởng con cháu</div>
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="alert('Đang kết nối gọi điện cho Con Trai (Hùng)...')" class="p-2 bg-sky-50 rounded-xl border border-sky-200 flex items-center gap-2">
+            <span class="text-lg">📞</span>
+            <div class="text-left">
+              <div class="text-xs font-bold text-sky-950">Con Trai (Hùng)</div>
+              <div class="text-[9px] text-slate-500">Bấm để gọi</div>
+            </div>
+          </button>
+          <button onclick="alert('Đang kết nối gọi điện cho Con Dâu (Mai)...')" class="p-2 bg-rose-50 rounded-xl border border-rose-200 flex items-center gap-2">
+            <span class="text-lg">📞</span>
+            <div class="text-left">
+              <div class="text-xs font-bold text-rose-950">Con Dâu (Mai)</div>
+              <div class="text-[9px] text-slate-500">Bấm để gọi</div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    let isSenior = false;
+    let currentSpace = 'family';
+
+    function toggleSeniorMode() {
+      isSenior = !isSenior;
+      const stdContainer = document.getElementById('standardAppContainer');
+      const seniorContainer = document.getElementById('seniorAppContainer');
+      const btn = document.getElementById('seniorToggleBtn');
+
+      if (isSenior) {
+        stdContainer.classList.add('hidden');
+        seniorContainer.classList.remove('hidden');
+        btn.innerHTML = '<span>📱 Về Giao Diện Chuẩn</span>';
+        btn.className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white shadow-sm flex items-center gap-1.5 transition-all';
+      } else {
+        stdContainer.classList.remove('hidden');
+        seniorContainer.classList.add('hidden');
+        btn.innerHTML = '<span>👓 Chế Độ Người Cao Tuổi</span>';
+        btn.className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-sm flex items-center gap-1.5 transition-all';
+      }
+    }
+
+    function openModuleConfigModal() {
+      document.getElementById('moduleConfigModal').classList.remove('hidden');
+    }
+
+    function closeModuleConfigModal() {
+      document.getElementById('moduleConfigModal').classList.add('hidden');
+    }
+
+    function switchMainTab(tabId) {
+      const tabs = ['tab-today', 'tab-calendar', 'tab-notebook', 'tab-profile-hub'];
+      tabs.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+      const activeEl = document.getElementById(tabId);
+      if (activeEl) activeEl.classList.remove('hidden');
+
+      const navMap = {
+        'tab-today': 'nav-today',
+        'tab-calendar': 'nav-calendar',
+        'tab-notebook': 'nav-notebook',
+        'tab-profile-hub': 'nav-profile-hub'
+      };
+      document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+      const activeNav = document.getElementById(navMap[tabId]);
+      if (activeNav) activeNav.classList.add('active');
+    }
+
+    function setNbModule(modId) {
+      const views = ['modFinanceView', 'modHealthView', 'modEduView', 'modVehicleView', 'modNotesView'];
+      views.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+
+      const btnMap = {
+        'finance': 'btnModFinance',
+        'health': 'btnModHealth',
+        'education': 'btnModEdu',
+        'vehicle': 'btnModVehicle',
+        'notes': 'btnModNotes'
+      };
+      const viewMap = {
+        'finance': 'modFinanceView',
+        'health': 'modHealthView',
+        'education': 'modEduView',
+        'vehicle': 'modVehicleView',
+        'notes': 'modNotesView'
+      };
+
+      document.getElementById(viewMap[modId]).classList.remove('hidden');
+
+      ['btnModFinance', 'btnModHealth', 'btnModEdu', 'btnModVehicle', 'btnModNotes'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) btn.className = 'px-3 py-1.5 rounded-lg font-medium text-slate-600 bg-slate-100 whitespace-nowrap';
+      });
+      const activeBtn = document.getElementById(btnMap[modId]);
+      if (activeBtn) activeBtn.className = 'px-3 py-1.5 rounded-lg font-bold bg-white text-emerald-800 border border-emerald-500/30 shadow-sm whitespace-nowrap';
+    }
+
+    function toggleSpaceDropdown() {
+      const modal = document.getElementById('spaceDropdown');
+      modal.classList.toggle('hidden');
+    }
+
+    function setSpace(type, icon, title) {
+      currentSpace = type;
+      document.getElementById('currentSpaceBadge').innerText = icon;
+      document.getElementById('currentSpaceTitle').innerText = title;
+      toggleSpaceDropdown();
+
+      const hubNavText = document.getElementById('hubNavText');
+      const hubTitle = document.getElementById('hubTitle');
+      const hubTag = document.getElementById('hubTag');
+
+      const famContent = document.getElementById('hubFamilyContent');
+      const perContent = document.getElementById('hubPersonalContent');
+      const clnContent = document.getElementById('hubClanContent');
+
+      famContent.classList.add('hidden');
+      perContent.classList.add('hidden');
+      clnContent.classList.add('hidden');
+
+      if (type === 'personal') {
+        hubNavText.innerText = 'Cá Nhân';
+        hubTitle.innerText = 'Hồ Sơ Cá Nhân';
+        hubTag.innerText = 'Cá Nhân';
+        hubTag.className = 'text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full';
+        perContent.classList.remove('hidden');
+      } else if (type === 'family') {
+        hubNavText.innerText = 'Gia Đình';
+        hubTitle.innerText = 'Tổ Ấm Hùng & Mai';
+        hubTag.innerText = 'Gia Đình';
+        hubTag.className = 'text-[10px] bg-sky-100 text-sky-800 font-bold px-2 py-0.5 rounded-full';
+        famContent.classList.remove('hidden');
+      } else if (type === 'clan') {
+        hubNavText.innerText = 'Dòng Họ';
+        hubTitle.innerText = 'Đại Tộc Nguyễn Văn (Chi 2)';
+        hubTag.innerText = 'Dòng Họ';
+        hubTag.className = 'text-[10px] bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full';
+        clnContent.classList.remove('hidden');
+      }
+    }
+  </script>
+</body>
+</html>
