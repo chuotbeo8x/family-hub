@@ -1,0 +1,32 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:family_hub/features/genealogy/data/genealogy_state.dart';
+
+void main() {
+  group('Genealogy State Tests', () {
+    test('initializes with seed clan members across 3 generations', () {
+      final state = GenealogyState();
+      expect(state.members.length, greaterThanOrEqualTo(5));
+      expect(state.members.first.name, 'Nguyễn Khắc Khởi');
+      expect(state.members.first.generation, 1);
+    });
+
+    test('adds new clan member dynamically and updates hierarchy', () {
+      final state = GenealogyState();
+      final initialCount = state.members.length;
+
+      state.addMember(const ClanMember(
+        id: 'new_m',
+        name: 'Nguyễn Bá An',
+        relation: 'Cháu đích tôn',
+        branch: 'Chi 2 (Thứ)',
+        generation: 4,
+        isAlive: true,
+      ));
+
+      expect(state.members.length, initialCount + 1);
+      final added = state.findMember('new_m');
+      expect(added?.name, 'Nguyễn Bá An');
+      expect(added?.generation, 4);
+    });
+  });
+}
