@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
@@ -315,6 +316,216 @@ class SoftIconBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(13),
       ),
       child: Icon(icon, color: color, size: size * 0.52),
+    );
+  }
+}
+
+/// Groups related form inputs inside a spacious full-screen form page.
+class HubFormSection extends StatelessWidget {
+  final String? title;
+  final List<Widget> children;
+
+  const HubFormSection({
+    super.key,
+    this.title,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (title != null) ...[
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Text(
+              title!,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.muted(context),
+              ),
+            ),
+          ),
+        ],
+        SoftSurfaceCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Opens a full-screen, keyboard-friendly Material 3 form page instead of a cramped AlertDialog.
+/// [onSave] returns true to close the form page, or false to keep it open on validation error.
+Future<void> openFullScreenForm({
+  required BuildContext context,
+  required String title,
+  String saveLabel = 'Lưu',
+  Color? accentColor,
+  String? deleteLabel,
+  FutureOr<void> Function()? onDelete,
+  List<Widget> Function(BuildContext pageContext, StateSetter setFormState)?
+      extraBottomActions,
+  required FutureOr<bool> Function(
+          BuildContext pageContext, StateSetter setFormState)
+      onSave,
+  required List<Widget> Function(
+          BuildContext pageContext, StateSetter setFormState)
+      builder,
+}) {
+  return Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (routeCtx) => _FullScreenFormScaffold(
+        title: title,
+        saveLabel: saveLabel,
+        accentColor: accentColor,
+        deleteLabel: deleteLabel,
+        onDelete: onDelete,
+        extraBottomActions: extraBottomActions,
+        onSave: onSave,
+        builder: builder,
+      ),
+    ),
+  );
+}
+
+class _FullScreenFormScaffold extends StatefulWidget {
+  final String title;
+  final String saveLabel;
+  final Color? accentColor;
+  final String? deleteLabel;
+  final FutureOr<void> Function()? onDelete;
+  final List<Widget> Function(BuildContext pageContext, StateSetter setFormState)?
+      extraBottomActions;
+  final FutureOr<bool> Function(
+          BuildContext pageContext, StateSetter setFormState)
+      onSave;
+  final List<Widget> Function(
+          BuildContext pageContext, StateSetter setFormState)
+      builder;
+
+  const _FullScreenFormScaffold({
+    required this.title,
+    required this.saveLabel,
+    this.accentColor,
+    this.deleteLabel,
+    this.onDelete,
+    this.extraBottomActions,
+    required this.onSave,
+    required this.builder,
+  });
+
+  @override
+  State<_FullScreenFormScaffold> createState() =>
+      _FullScreenFormScaffoldState();
+}
+
+class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
+  bool _saving = false;
+
+  Future<void> _handleSave() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final shouldClose = await widget.onSave(context, setState);
+      if (shouldClose && mounted) {
+        Navigator.of(context).pop();
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = widget.accentColor ?? AppTheme.primaryEmerald;
+    final extras = widget.extraBottomActions?.call(context, setState) ?? const [];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.title,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: color,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(76, 38),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(100),
+                ),
+              ),
+              onPressed: _saving ? null : _handleSave,
+              child: _saving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Text(widget.saveLabel),
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ...widget.builder(context, setState),
+              const SizedBox(height: 22),
+              if (extras.isNotEmpty) ...[
+                ...extras,
+                const SizedBox(height: 10),
+              ],
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: color,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(double.infinity, 52),
+                ),
+                onPressed: _saving ? null : _handleSave,
+                child: Text(widget.saveLabel),
+              ),
+              if (widget.onDelete != null) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.loveRoseDark,
+                    side: BorderSide(
+                      color: AppTheme.loveRose.withValues(alpha: 0.45),
+                    ),
+                    minimumSize: const Size(double.infinity, 48),
+                  ),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 19),
+                  label: Text(widget.deleteLabel ?? 'Xóa mục này'),
+                  onPressed: () async {
+                    await widget.onDelete!();
+                    if (context.mounted) Navigator.of(context).pop();
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

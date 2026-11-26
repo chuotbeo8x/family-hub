@@ -35,63 +35,113 @@ class _TodayScreenState extends State<TodayScreen> {
     CareSuggestion suggestion,
   ) {
     final msgCtrl = TextEditingController(text: suggestion.suggestedMessage);
-    showDialog(
+    openFullScreenForm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Gửi Lời Yêu Thương\ntới ${suggestion.personName}'),
-        content: TextField(
-          controller: msgCtrl,
-          maxLines: 4,
-          decoration: const InputDecoration(
-            hintText: 'Nhập lời hỏi thăm ân cần...',
+      title: 'Gửi lời yêu thương',
+      saveLabel: 'Gửi Hộp Thư',
+      accentColor: AppTheme.loveRose,
+      extraBottomActions: (pageCtx, setFormState) => [
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(double.infinity, 48),
           ),
+          icon: const Icon(Icons.sms_outlined, size: 18),
+          label: Text('Gửi tin nhắn SMS tới ${suggestion.phone}'),
+          onPressed: () async {
+            if (msgCtrl.text.trim().isEmpty) return;
+            state.sendLoveMessage(
+              sender: state.userProfile.fullName,
+              recipient: suggestion.personName,
+              message: msgCtrl.text,
+              suggestionId: suggestion.id,
+            );
+            Navigator.of(pageCtx).pop();
+            await NativeActionsService.sendSms(suggestion.phone, msgCtrl.text);
+          },
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy'),
+      ],
+      onSave: (pageCtx, setFormState) {
+        if (msgCtrl.text.trim().isEmpty) {
+          ScaffoldMessenger.of(pageCtx).showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text('Vui lòng nhập lời hỏi thăm.'),
+            ),
+          );
+          return false;
+        }
+        state.sendLoveMessage(
+          sender: state.userProfile.fullName,
+          recipient: suggestion.personName,
+          message: msgCtrl.text,
+          suggestionId: suggestion.id,
+        );
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(
+              'Đã gửi lời chúc vào Hộp thư của ${suggestion.personName}!',
+            ),
           ),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.sms_outlined, size: 17),
-            label: const Text('Gửi SMS'),
-            onPressed: () async {
-              if (msgCtrl.text.trim().isEmpty) return;
-              state.sendLoveMessage(
-                sender: state.userProfile.fullName,
-                recipient: suggestion.personName,
-                message: msgCtrl.text,
-                suggestionId: suggestion.id,
-              );
-              Navigator.pop(ctx);
-              await NativeActionsService.sendSms(suggestion.phone, msgCtrl.text);
-            },
-          ),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: AppTheme.loveRose),
-            icon: const Icon(Icons.send_rounded, size: 17),
-            label: const Text('Gửi Hộp Thư'),
-            onPressed: () {
-              if (msgCtrl.text.trim().isNotEmpty) {
-                state.sendLoveMessage(
-                  sender: state.userProfile.fullName,
-                  recipient: suggestion.personName,
-                  message: msgCtrl.text,
-                  suggestionId: suggestion.id,
-                );
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    behavior: SnackBarBehavior.floating,
-                    content: Text(
-                      'Đã gửi lời chúc vào Hộp thư của ${suggestion.personName}!',
-                    ),
+        );
+        return true;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Người nhận',
+          children: [
+            Row(
+              children: [
+                PersonMonogramAvatar(
+                  name: suggestion.personName,
+                  size: 44,
+                  startColor: const Color(0xFFF43F5E),
+                  endColor: AppTheme.loveRoseDark,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        suggestion.personName,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        suggestion.phone,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppTheme.muted(pageCtx),
+                        ),
+                      ),
+                    ],
                   ),
-                );
-              }
-            },
-          ),
-        ],
-      ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        HubFormSection(
+          title: 'Nội dung lời hỏi thăm',
+          children: [
+            TextField(
+              controller: msgCtrl,
+              minLines: 6,
+              maxLines: 12,
+              autofocus: true,
+              decoration: const InputDecoration(
+                hintText: 'Nhập lời hỏi thăm ân cần...',
+                alignLabelWithHint: true,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -292,66 +342,85 @@ class _TodayScreenState extends State<TodayScreen> {
           'Con chào bố/mẹ ạ, hôm nay sức khỏe bố mẹ thế nào ạ?',
     );
 
-    showDialog(
+    openFullScreenForm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(existing == null ? 'Thêm Người Cần Quan Tâm' : 'Sửa Gợi Ý Quan Tâm'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Tên người thân *'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: phoneCtrl,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Số điện thoại'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: reasonCtrl,
-                maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Lý do / chu kỳ nhắc'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: msgCtrl,
-                maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Mẫu lời chúc gợi ý'),
-              ),
-            ],
-          ),
+      title: existing == null ? 'Thêm người cần quan tâm' : 'Sửa gợi ý quan tâm',
+      saveLabel: 'Lưu',
+      accentColor: AppTheme.loveRose,
+      deleteLabel: 'Xóa người này',
+      onDelete: existing == null
+          ? null
+          : () => state.removeCareSuggestion(existing.id),
+      onSave: (pageCtx, setFormState) {
+        if (nameCtrl.text.trim().isEmpty) {
+          ScaffoldMessenger.of(pageCtx).showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text('Vui lòng nhập tên người thân.'),
+            ),
+          );
+          return false;
+        }
+        if (existing == null) {
+          state.addCareSuggestion(CareSuggestion(
+            id: 'care_${DateTime.now().millisecondsSinceEpoch}',
+            personName: nameCtrl.text.trim(),
+            phone: phoneCtrl.text.trim(),
+            reason: reasonCtrl.text.trim(),
+            suggestedMessage: msgCtrl.text.trim(),
+          ));
+        } else {
+          state.updateCareSuggestion(existing.copyWith(
+            personName: nameCtrl.text.trim(),
+            phone: phoneCtrl.text.trim(),
+            reason: reasonCtrl.text.trim(),
+            suggestedMessage: msgCtrl.text.trim(),
+          ));
+        }
+        return true;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Thông tin người thân',
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Tên người thân *'),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'Số điện thoại'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-          FilledButton(
-            onPressed: () {
-              if (nameCtrl.text.trim().isEmpty) return;
-              if (existing == null) {
-                state.addCareSuggestion(CareSuggestion(
-                  id: 'care_${DateTime.now().millisecondsSinceEpoch}',
-                  personName: nameCtrl.text.trim(),
-                  phone: phoneCtrl.text.trim(),
-                  reason: reasonCtrl.text.trim(),
-                  suggestedMessage: msgCtrl.text.trim(),
-                ));
-              } else {
-                state.updateCareSuggestion(existing.copyWith(
-                  personName: nameCtrl.text.trim(),
-                  phone: phoneCtrl.text.trim(),
-                  reason: reasonCtrl.text.trim(),
-                  suggestedMessage: msgCtrl.text.trim(),
-                ));
-              }
-              Navigator.pop(ctx);
-            },
-            child: const Text('Lưu'),
-          ),
-        ],
-      ),
+        const SizedBox(height: 16),
+        HubFormSection(
+          title: 'Gợi ý nhắc & Lời chúc mẫu',
+          children: [
+            TextField(
+              controller: reasonCtrl,
+              minLines: 2,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                labelText: 'Lý do / chu kỳ nhắc',
+                alignLabelWithHint: true,
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: msgCtrl,
+              minLines: 4,
+              maxLines: 8,
+              decoration: const InputDecoration(
+                labelText: 'Mẫu lời chúc gợi ý',
+                alignLabelWithHint: true,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -365,145 +434,150 @@ class _TodayScreenState extends State<TodayScreen> {
     final dosageCtrl = TextEditingController(text: dose.dosage);
     final memberCtrl = TextEditingController(text: dose.memberName);
 
-    showModalBottomSheet(
+    openFullScreenForm(
       context: context,
-      isScrollControlled: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          16,
-          20,
-          MediaQuery.of(ctx).viewInsets.bottom + 24,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Chi Tiết Lịch Uống Thuốc',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+      title: 'Chi tiết lịch uống thuốc',
+      saveLabel: 'Cập nhật',
+      accentColor: AppTheme.primaryEmerald,
+      deleteLabel: 'Xóa lịch thuốc này',
+      onDelete: () => state.removeMedicineDose(dose.alarmId),
+      onSave: (pageCtx, setFormState) async {
+        if (titleCtrl.text.trim().isEmpty) {
+          ScaffoldMessenger.of(pageCtx).showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text('Vui lòng nhập tên cữ thuốc.'),
+            ),
+          );
+          return false;
+        }
+        await state.updateMedicineDose(dose.copyWith(
+          title: titleCtrl.text.trim(),
+          timeLabel: timeCtrl.text.trim(),
+          dosage: dosageCtrl.text.trim(),
+          memberName: memberCtrl.text.trim(),
+        ));
+        return true;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Thông tin cữ thuốc & Chuông báo',
+          children: [
+            TextField(
+              controller: titleCtrl,
+              decoration: const InputDecoration(labelText: 'Tên cữ thuốc *'),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: timeCtrl,
+                    decoration:
+                        const InputDecoration(labelText: 'Giờ nhắc (HH:mm)'),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline_rounded,
-                        color: AppTheme.loveRose),
-                    tooltip: 'Xóa lịch thuốc',
-                    onPressed: () async {
-                      await state.removeMedicineDose(dose.alarmId);
-                      if (ctx.mounted) Navigator.pop(ctx);
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: titleCtrl,
-                decoration: const InputDecoration(labelText: 'Tên cữ thuốc'),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: timeCtrl,
-                      decoration:
-                          const InputDecoration(labelText: 'Giờ nhắc (HH:mm)'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: memberCtrl,
-                      decoration: const InputDecoration(labelText: 'Người uống'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: dosageCtrl,
-                maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Liều lượng & Ghi chú'),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () async {
-                    await state.updateMedicineDose(dose.copyWith(
-                      title: titleCtrl.text.trim(),
-                      timeLabel: timeCtrl.text.trim(),
-                      dosage: dosageCtrl.text.trim(),
-                      memberName: memberCtrl.text.trim(),
-                    ));
-                    if (ctx.mounted) Navigator.pop(ctx);
-                  },
-                  child: const Text('Lưu & Cập Nhật Chuông Báo'),
                 ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: memberCtrl,
+                    decoration: const InputDecoration(labelText: 'Người uống'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: dosageCtrl,
+              minLines: 3,
+              maxLines: 6,
+              decoration: const InputDecoration(
+                labelText: 'Liều lượng & Ghi chú cách uống',
+                alignLabelWithHint: true,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-      ),
+      ],
     );
   }
 
   void _showAddShoppingDialog(BuildContext context, FamilyHubState state) {
     final ctrl = TextEditingController();
-    showDialog(
+    openFullScreenForm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Thêm Món Cần Mua'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'Ví dụ: 500g sườn non, 1 bó hành lá',
-          ),
+      title: 'Thêm món cần mua',
+      saveLabel: 'Thêm',
+      accentColor: AppTheme.primaryEmerald,
+      onSave: (pageCtx, setFormState) {
+        if (ctrl.text.trim().isEmpty) {
+          ScaffoldMessenger.of(pageCtx).showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text('Vui lòng nhập tên món cần mua.'),
+            ),
+          );
+          return false;
+        }
+        state.addShoppingItem(ctrl.text);
+        return true;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Món đồ cần mua',
+          children: [
+            TextField(
+              controller: ctrl,
+              autofocus: true,
+              minLines: 2,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                hintText: 'Ví dụ: 500g sườn non, 1 bó hành lá, sữa tươi...',
+              ),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-          FilledButton(
-            onPressed: () {
-              if (ctrl.text.trim().isNotEmpty) {
-                state.addShoppingItem(ctrl.text);
-                Navigator.pop(ctx);
-              }
-            },
-            child: const Text('Thêm'),
-          ),
-        ],
-      ),
+      ],
     );
   }
 
   void _showEditDinnerDialog(BuildContext context, FamilyHubState state) {
     final ctrl = TextEditingController(text: state.tonightDinner);
-    showDialog(
+    openFullScreenForm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Bữa Tối Hôm Nay'),
-        content: TextField(
-          controller: ctrl,
-          maxLines: 2,
-          decoration: const InputDecoration(hintText: 'Nhập thực đơn tối nay...'),
+      title: 'Thực đơn bữa tối nay',
+      saveLabel: 'Lưu',
+      accentColor: AppTheme.primaryAmber,
+      onSave: (pageCtx, setFormState) {
+        if (ctrl.text.trim().isEmpty) {
+          ScaffoldMessenger.of(pageCtx).showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text('Vui lòng nhập món ăn tối nay.'),
+            ),
+          );
+          return false;
+        }
+        state.updateTonightDinner(ctrl.text, planner: 'Vừa cập nhật');
+        return true;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Các món ăn dự kiến',
+          children: [
+            TextField(
+              controller: ctrl,
+              autofocus: true,
+              minLines: 4,
+              maxLines: 8,
+              decoration: const InputDecoration(
+                hintText: 'Nhập thực đơn tối nay (VD: Canh chua cá, thịt kho tàu, rau luộc)...',
+                alignLabelWithHint: true,
+              ),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-          FilledButton(
-            onPressed: () {
-              if (ctrl.text.trim().isNotEmpty) {
-                state.updateTonightDinner(ctrl.text, planner: 'Vừa cập nhật');
-                Navigator.pop(ctx);
-              }
-            },
-            child: const Text('Lưu'),
-          ),
-        ],
-      ),
+      ],
     );
   }
 

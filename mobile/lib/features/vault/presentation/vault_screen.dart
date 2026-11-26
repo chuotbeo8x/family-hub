@@ -111,173 +111,194 @@ class _VaultScreenState extends State<VaultScreen> {
         existing?.spaceOwner ?? spaceToOwnerCode(state.activeSpace);
     String? pickedImagePath;
 
-    await showDialog(
+    await openFullScreenForm(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) => AlertDialog(
-          title: Text(existing == null ? 'Thêm Giấy Tờ Mới' : 'Chỉnh Sửa Giấy Tờ'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: titleCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Tên giấy tờ *',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: docType,
-                  decoration: const InputDecoration(labelText: 'Phân loại'),
-                  items: const [
-                    DropdownMenuItem(value: 'CCCD', child: Text('CCCD / Hộ chiếu')),
-                    DropdownMenuItem(value: 'Sổ Đỏ', child: Text('Sổ Đỏ / Nhà đất')),
-                    DropdownMenuItem(value: 'BHYT', child: Text('BHYT / Bệnh án')),
-                    DropdownMenuItem(
-                        value: 'Giấy tờ xe', child: Text('Đăng ký / Bảo hiểm xe')),
-                    DropdownMenuItem(
-                        value: 'Tư Liệu Họ', child: Text('Tư liệu Dòng họ')),
-                    DropdownMenuItem(value: 'Khác', child: Text('Giấy tờ quan trọng')),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) setDlgState(() => docType = v);
-                  },
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: spaceOwner,
-                  decoration: const InputDecoration(labelText: 'Không gian lưu trữ'),
-                  items: const [
-                    DropdownMenuItem(
-                        value: 'PERSONAL', child: Text('Cá nhân (Riêng tư)')),
-                    DropdownMenuItem(
-                        value: 'FAMILY', child: Text('Gia đình (Vợ & Chồng)')),
-                    DropdownMenuItem(
-                        value: 'CLAN', child: Text('Dòng họ (Tư liệu chung)')),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) setDlgState(() => spaceOwner = v);
-                  },
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: noteCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Ghi chú / Số giấy tờ / Nơi cất bản gốc',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.photo_library_outlined, size: 17),
-                        label: const Text('Chọn Ảnh'),
-                        onPressed: () async {
-                          try {
-                            final xfile = await _picker.pickImage(
-                              source: ImageSource.gallery,
-                              imageQuality: 85,
-                            );
-                            if (xfile != null) {
-                              setDlgState(() => pickedImagePath = xfile.path);
-                            }
-                          } catch (_) {}
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.camera_alt_outlined, size: 17),
-                        label: const Text('Chụp Scan'),
-                        onPressed: () async {
-                          try {
-                            final xfile = await _picker.pickImage(
-                              source: ImageSource.camera,
-                              imageQuality: 85,
-                            );
-                            if (xfile != null) {
-                              setDlgState(() => pickedImagePath = xfile.path);
-                            }
-                          } catch (_) {}
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                if (pickedImagePath != null) ...[
-                  const SizedBox(height: 8),
-                  const StatusPill(
-                    label: 'Đã chọn ảnh đính kèm — sẽ bảo mật khi lưu ✓',
-                    backgroundColor: Color(0xFFD1FAE5),
-                    textColor: AppTheme.primaryEmeraldDark,
-                    fontSize: 11,
-                  ),
-                ],
-              ],
+      title: existing == null ? 'Thêm giấy tờ mới' : 'Chỉnh sửa giấy tờ',
+      saveLabel: 'Lưu bảo mật',
+      accentColor: AppTheme.accentIndigo,
+      deleteLabel: 'Xóa vĩnh viễn giấy tờ này',
+      onDelete: existing == null
+          ? null
+          : () => state.removeVaultDocument(existing.id),
+      onSave: (pageCtx, setFormState) async {
+        if (titleCtrl.text.trim().isEmpty) {
+          ScaffoldMessenger.of(pageCtx).showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text('Vui lòng nhập tên giấy tờ.'),
             ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-            FilledButton(
-              onPressed: () async {
-                if (titleCtrl.text.trim().isEmpty) return;
-                final now = DateTime.now();
-                final d =
-                    '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
-                final docId = existing?.id ?? 'v_${now.millisecondsSinceEpoch}';
+          );
+          return false;
+        }
+        final now = DateTime.now();
+        final d =
+            '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
+        final docId = existing?.id ?? 'v_${now.millisecondsSinceEpoch}';
 
-                String? encPath = existing?.encryptedFilePath;
-                String? ivBase64 = existing?.ivBase64;
-                String sizeLabel =
-                    existing?.encryptedSize ?? 'Ghi chú • Đã khóa bảo mật';
+        String? encPath = existing?.encryptedFilePath;
+        String? ivBase64 = existing?.ivBase64;
+        String sizeLabel =
+            existing?.encryptedSize ?? 'Ghi chú • Đã khóa bảo mật';
 
-                if (pickedImagePath != null) {
-                  final encRes = await state.cryptoService
-                      .encryptAndStoreFile(pickedImagePath!, docId);
-                  encPath = encRes.encryptedFilePath;
-                  ivBase64 = encRes.ivBase64;
-                  final kb = (encRes.plainSizeBytes / 1024).round();
-                  sizeLabel = kb >= 1024
-                      ? '${(kb / 1024).toStringAsFixed(1)} MB • Đã khóa bảo mật'
-                      : '$kb KB • Đã khóa bảo mật';
-                }
+        if (pickedImagePath != null) {
+          final encRes = await state.cryptoService
+              .encryptAndStoreFile(pickedImagePath!, docId);
+          encPath = encRes.encryptedFilePath;
+          ivBase64 = encRes.ivBase64;
+          final kb = (encRes.plainSizeBytes / 1024).round();
+          sizeLabel = kb >= 1024
+              ? '${(kb / 1024).toStringAsFixed(1)} MB • Đã khóa bảo mật'
+              : '$kb KB • Đã khóa bảo mật';
+        }
 
-                if (existing == null) {
-                  state.addVaultDocument(VaultDocument(
-                    id: docId,
-                    title: titleCtrl.text.trim(),
-                    type: docType,
-                    encryptedSize: sizeLabel,
-                    updatedAt: d,
-                    spaceOwner: spaceOwner,
-                    note: noteCtrl.text.trim(),
-                    encryptedFilePath: encPath,
-                    ivBase64: ivBase64,
-                  ));
-                } else {
-                  state.updateVaultDocument(existing.copyWith(
-                    title: titleCtrl.text.trim(),
-                    type: docType,
-                    encryptedSize: sizeLabel,
-                    updatedAt: d,
-                    spaceOwner: spaceOwner,
-                    note: noteCtrl.text.trim(),
-                    encryptedFilePath: encPath,
-                    ivBase64: ivBase64,
-                  ));
-                }
-
-                if (ctx.mounted) Navigator.pop(ctx);
+        if (existing == null) {
+          state.addVaultDocument(VaultDocument(
+            id: docId,
+            title: titleCtrl.text.trim(),
+            type: docType,
+            encryptedSize: sizeLabel,
+            updatedAt: d,
+            spaceOwner: spaceOwner,
+            note: noteCtrl.text.trim(),
+            encryptedFilePath: encPath,
+            ivBase64: ivBase64,
+          ));
+        } else {
+          state.updateVaultDocument(existing.copyWith(
+            title: titleCtrl.text.trim(),
+            type: docType,
+            encryptedSize: sizeLabel,
+            updatedAt: d,
+            spaceOwner: spaceOwner,
+            note: noteCtrl.text.trim(),
+            encryptedFilePath: encPath,
+            ivBase64: ivBase64,
+          ));
+        }
+        return true;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Thông tin giấy tờ',
+          children: [
+            TextField(
+              controller: titleCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Tên giấy tờ *',
+              ),
+            ),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<String>(
+              initialValue: docType,
+              decoration: const InputDecoration(labelText: 'Phân loại'),
+              items: const [
+                DropdownMenuItem(value: 'CCCD', child: Text('CCCD / Hộ chiếu')),
+                DropdownMenuItem(value: 'Sổ Đỏ', child: Text('Sổ Đỏ / Nhà đất')),
+                DropdownMenuItem(value: 'BHYT', child: Text('BHYT / Bệnh án')),
+                DropdownMenuItem(
+                    value: 'Giấy tờ xe', child: Text('Đăng ký / Bảo hiểm xe')),
+                DropdownMenuItem(
+                    value: 'Tư Liệu Họ', child: Text('Tư liệu Dòng họ')),
+                DropdownMenuItem(value: 'Khác', child: Text('Giấy tờ quan trọng')),
+              ],
+              onChanged: (v) {
+                if (v != null) setFormState(() => docType = v);
               },
-              child: const Text('Mã hóa & Lưu'),
+            ),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<String>(
+              initialValue: spaceOwner,
+              decoration: const InputDecoration(labelText: 'Không gian lưu trữ'),
+              items: const [
+                DropdownMenuItem(
+                    value: 'PERSONAL', child: Text('Cá nhân (Riêng tư)')),
+                DropdownMenuItem(
+                    value: 'FAMILY', child: Text('Gia đình (Vợ & Chồng)')),
+                DropdownMenuItem(
+                    value: 'CLAN', child: Text('Dòng họ (Tư liệu chung)')),
+              ],
+              onChanged: (v) {
+                if (v != null) setFormState(() => spaceOwner = v);
+              },
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 16),
+        HubFormSection(
+          title: 'Ghi chú & Vị trí lưu bản gốc',
+          children: [
+            TextField(
+              controller: noteCtrl,
+              minLines: 4,
+              maxLines: 8,
+              decoration: const InputDecoration(
+                labelText: 'Số giấy tờ, ngày cấp, nơi cất bản gốc...',
+                alignLabelWithHint: true,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        HubFormSection(
+          title: 'Bản chụp / Ảnh giấy tờ đính kèm',
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                    ),
+                    icon: const Icon(Icons.photo_library_outlined, size: 18),
+                    label: const Text('Chọn từ máy'),
+                    onPressed: () async {
+                      try {
+                        final xfile = await _picker.pickImage(
+                          source: ImageSource.gallery,
+                          imageQuality: 85,
+                        );
+                        if (xfile != null) {
+                          setFormState(() => pickedImagePath = xfile.path);
+                        }
+                      } catch (_) {}
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                    ),
+                    icon: const Icon(Icons.camera_alt_outlined, size: 18),
+                    label: const Text('Chụp ảnh'),
+                    onPressed: () async {
+                      try {
+                        final xfile = await _picker.pickImage(
+                          source: ImageSource.camera,
+                          imageQuality: 85,
+                        );
+                        if (xfile != null) {
+                          setFormState(() => pickedImagePath = xfile.path);
+                        }
+                      } catch (_) {}
+                    },
+                  ),
+                ),
+              ],
+            ),
+            if (pickedImagePath != null) ...[
+              const SizedBox(height: 12),
+              const StatusPill(
+                label: 'Đã chọn ảnh đính kèm — sẽ khóa bảo mật khi lưu ✓',
+                backgroundColor: Color(0xFFD1FAE5),
+                textColor: AppTheme.primaryEmeraldDark,
+                fontSize: 12,
+              ),
+            ],
+          ],
+        ),
+      ],
     );
   }
 
@@ -441,7 +462,7 @@ class _VaultScreenState extends State<VaultScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Nhật Ký Truy Cập Két (Audit Log)',
+                'Nhật Ký Truy Cập Két',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 12),
@@ -488,74 +509,81 @@ class _VaultScreenState extends State<VaultScreen> {
     int selectedHours = 24;
     bool active = current.active;
 
-    showDialog(
+    openFullScreenForm(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) => AlertDialog(
-          title: const Text('Ủy Quyền Khẩn Cấp Cho Người Thân'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Cho phép người thân tin cậy tạm thời mở khóa hồ sơ y tế & giấy tờ thiết yếu khi khẩn cấp. Quyền tự động hết hạn theo giờ đã chọn.',
-                  style: TextStyle(fontSize: 13.5, height: 1.45),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Người được ủy quyền'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: relCtrl,
-                  decoration: const InputDecoration(labelText: 'Mối quan hệ'),
-                ),
-                const SizedBox(height: 6),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Kích hoạt truy cập khẩn cấp'),
-                  value: active,
-                  onChanged: (v) => setDlgState(() => active = v),
-                ),
-                if (active)
-                  DropdownButtonFormField<int>(
-                    initialValue: selectedHours,
-                    decoration: const InputDecoration(labelText: 'Thời hạn hiệu lực'),
-                    items: const [
-                      DropdownMenuItem(value: 1, child: Text('1 giờ')),
-                      DropdownMenuItem(value: 24, child: Text('24 giờ')),
-                      DropdownMenuItem(value: 72, child: Text('72 giờ (3 ngày)')),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setDlgState(() => selectedHours = v);
-                    },
-                  ),
-              ],
+      title: 'Ủy quyền khẩn cấp',
+      saveLabel: 'Cập nhật',
+      accentColor: AppTheme.loveRose,
+      onSave: (pageCtx, setFormState) {
+        state.configureEmergencyBreakGlass(
+          grantedToName: nameCtrl.text.trim().isNotEmpty
+              ? nameCtrl.text.trim()
+              : current.grantedToName,
+          grantedToRelation: relCtrl.text.trim().isNotEmpty
+              ? relCtrl.text.trim()
+              : current.grantedToRelation,
+          active: active,
+          duration: Duration(hours: selectedHours),
+        );
+        return true;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Người thân được tin cậy',
+          children: [
+            Text(
+              'Cho phép người thân tin cậy tạm thời mở khóa hồ sơ y tế & giấy tờ thiết yếu khi khẩn cấp. Quyền tự động hết hạn theo thời gian bạn chọn.',
+              style: TextStyle(
+                fontSize: 13.5,
+                height: 1.45,
+                color: AppTheme.muted(pageCtx),
+              ),
             ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Đóng')),
-            FilledButton(
-              onPressed: () {
-                state.configureEmergencyBreakGlass(
-                  grantedToName: nameCtrl.text.trim().isNotEmpty
-                      ? nameCtrl.text.trim()
-                      : current.grantedToName,
-                  grantedToRelation: relCtrl.text.trim().isNotEmpty
-                      ? relCtrl.text.trim()
-                      : current.grantedToRelation,
-                  active: active,
-                  duration: Duration(hours: selectedHours),
-                );
-                Navigator.pop(ctx);
-              },
-              child: const Text('Cập nhật'),
+            const SizedBox(height: 14),
+            TextField(
+              controller: nameCtrl,
+              decoration:
+                  const InputDecoration(labelText: 'Họ tên người được ủy quyền'),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: relCtrl,
+              decoration: const InputDecoration(labelText: 'Mối quan hệ'),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 16),
+        HubFormSection(
+          title: 'Trạng thái & Thời hạn hiệu lực',
+          children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Kích hoạt truy cập khẩn cấp',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              value: active,
+              onChanged: (v) => setFormState(() => active = v),
+            ),
+            if (active) ...[
+              const SizedBox(height: 10),
+              DropdownButtonFormField<int>(
+                initialValue: selectedHours,
+                decoration:
+                    const InputDecoration(labelText: 'Thời hạn hiệu lực'),
+                items: const [
+                  DropdownMenuItem(value: 1, child: Text('1 giờ')),
+                  DropdownMenuItem(value: 24, child: Text('24 giờ')),
+                  DropdownMenuItem(value: 72, child: Text('72 giờ (3 ngày)')),
+                ],
+                onChanged: (v) {
+                  if (v != null) setFormState(() => selectedHours = v);
+                },
+              ),
+            ],
+          ],
+        ),
+      ],
     );
   }
 

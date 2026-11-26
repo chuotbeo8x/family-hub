@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:family_hub/core/notifications/local_alarm_service.dart';
 import 'package:family_hub/core/security/vault_crypto_service.dart';
@@ -336,6 +337,40 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('BÁO ĐỘNG KHẨN CẤP (SOS)'), findsOneWidget);
       expect(find.text('Về Chế Độ Thường'), findsOneWidget);
+    });
+
+    testWidgets(
+        'opens spacious full-screen form page instead of AlertDialog when adding a calendar event',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(const FamilyHubApp());
+      await tester.pumpAndSettle();
+
+      // Go to Tab 2 (Lịch)
+      await tester.tap(find.text('Lịch'));
+      await tester.pumpAndSettle();
+
+      // Tap "Thêm lịch" FAB
+      await tester.tap(find.text('Thêm lịch'));
+      await tester.pumpAndSettle();
+
+      // Must NOT open a cramped AlertDialog — must open a full-screen Scaffold form
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Thêm Sự Kiện Mới'), findsOneWidget);
+      expect(find.text('Lưu'), findsWidgets);
+
+      // Enter an event title and save
+      await tester.enterText(find.byType(TextField).first, 'Họp mặt cuối tuần');
+      await tester.tap(find.text('Lưu').first);
+      await tester.pumpAndSettle();
+
+      // Returned to CalendarScreen and event is visible after scrolling down
+      expect(find.text('Thêm Sự Kiện Mới'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.text('Họp mặt cuối tuần'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Họp mặt cuối tuần'), findsOneWidget);
     });
   });
 }

@@ -1035,127 +1035,153 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }) {
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final noteCtrl = TextEditingController(text: existing?.note ?? '');
-    DateTime pickedDate = existing != null
-        ? existing.solarDate.toDateTime()
-        : _selectedDate;
-    AppSpace chosenSpace = existing?.spaceOwner ??
-        _spaceFilter ??
-        state.activeSpace;
+    DateTime pickedDate =
+        existing != null ? existing.solarDate.toDateTime() : _selectedDate;
+    AppSpace chosenSpace =
+        existing?.spaceOwner ?? _spaceFilter ?? state.activeSpace;
     bool isAnniv = existing?.isClanAnniversary ?? false;
 
-    showDialog(
+    openFullScreenForm(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: Text(existing == null ? 'Thêm sự kiện mới' : 'Sửa sự kiện'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: titleCtrl,
-                  decoration: const InputDecoration(labelText: 'Tên sự kiện'),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<AppSpace>(
-                  initialValue: chosenSpace,
-                  decoration:
-                      const InputDecoration(labelText: 'Thuộc không gian'),
-                  items: AppSpace.values
-                      .map((sp) => DropdownMenuItem(
-                            value: sp,
-                            child: Text(sp.shortLabel),
-                          ))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setDlg(() => chosenSpace = v);
-                  },
-                ),
-                const SizedBox(height: 10),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.calendar_today_rounded, size: 20),
-                  title: Text(
-                    'Ngày: ${pickedDate.day}/${pickedDate.month}/${pickedDate.year}',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  trailing: const Text('Đổi ngày',
-                      style: TextStyle(color: AppTheme.primaryEmeraldDark)),
-                  onTap: () async {
-                    final d = await showDatePicker(
-                      context: ctx,
-                      initialDate: pickedDate,
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime(2035),
-                    );
-                    if (d != null) setDlg(() => pickedDate = d);
-                  },
-                ),
-                if (chosenSpace == AppSpace.clan)
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Đánh dấu là ngày Giỗ chạp',
-                        style: TextStyle(fontSize: 13.5)),
-                    value: isAnniv,
-                    onChanged: (v) => setDlg(() => isAnniv = v),
-                  ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: noteCtrl,
-                  maxLines: 2,
-                  decoration:
-                      const InputDecoration(labelText: 'Ghi chú / Địa điểm'),
-                ),
-              ],
+      title: existing == null ? 'Thêm Sự Kiện Mới' : 'Chỉnh Sửa Sự Kiện',
+      deleteLabel: existing != null ? 'Xóa sự kiện này' : null,
+      onDelete: existing != null
+          ? () => state.removeCustomEvent(existing.id)
+          : null,
+      onSave: (pageCtx, _) {
+        if (titleCtrl.text.trim().isEmpty) {
+          ScaffoldMessenger.of(pageCtx).showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text('Vui lòng nhập tên sự kiện.'),
             ),
+          );
+          return false;
+        }
+        final solar = SolarDate(
+          day: pickedDate.day,
+          month: pickedDate.month,
+          year: pickedDate.year,
+        );
+        final lunar = VietnameseLunarCalendar.solarToLunar(solar);
+        if (existing == null) {
+          state.addCustomEvent(CustomCalendarEvent(
+            id: 'ev_${DateTime.now().millisecondsSinceEpoch}',
+            title: titleCtrl.text.trim(),
+            solarDate: solar,
+            lunarLabel: lunar.shortLabel,
+            isClanAnniversary: chosenSpace == AppSpace.clan && isAnniv,
+            branch: chosenSpace.shortLabel,
+            note: noteCtrl.text.trim(),
+            spaceOwner: chosenSpace,
+          ));
+        } else {
+          state.updateCustomEvent(existing.copyWith(
+            title: titleCtrl.text.trim(),
+            solarDate: solar,
+            lunarLabel: lunar.shortLabel,
+            isClanAnniversary: chosenSpace == AppSpace.clan && isAnniv,
+            branch: chosenSpace.shortLabel,
+            note: noteCtrl.text.trim(),
+            spaceOwner: chosenSpace,
+          ));
+        }
+        setState(() {
+          _selectedDate = pickedDate;
+          _focusedMonth = DateTime(pickedDate.year, pickedDate.month, 1);
+        });
+        return true;
+      },
+      builder: (pageCtx, setFormState) {
+        final previewLunar = VietnameseLunarCalendar.solarToLunar(
+          SolarDate(
+            day: pickedDate.day,
+            month: pickedDate.month,
+            year: pickedDate.year,
           ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-            FilledButton(
-              onPressed: () {
-                if (titleCtrl.text.trim().isEmpty) return;
-                final solar = SolarDate(
-                  day: pickedDate.day,
-                  month: pickedDate.month,
-                  year: pickedDate.year,
-                );
-                final lunar = VietnameseLunarCalendar.solarToLunar(solar);
-                if (existing == null) {
-                  state.addCustomEvent(CustomCalendarEvent(
-                    id: 'ev_${DateTime.now().millisecondsSinceEpoch}',
-                    title: titleCtrl.text.trim(),
-                    solarDate: solar,
-                    lunarLabel: lunar.shortLabel,
-                    isClanAnniversary:
-                        chosenSpace == AppSpace.clan && isAnniv,
-                    branch: chosenSpace.shortLabel,
-                    note: noteCtrl.text.trim(),
-                    spaceOwner: chosenSpace,
-                  ));
-                } else {
-                  state.updateCustomEvent(existing.copyWith(
-                    title: titleCtrl.text.trim(),
-                    solarDate: solar,
-                    lunarLabel: lunar.shortLabel,
-                    isClanAnniversary:
-                        chosenSpace == AppSpace.clan && isAnniv,
-                    branch: chosenSpace.shortLabel,
-                    note: noteCtrl.text.trim(),
-                    spaceOwner: chosenSpace,
-                  ));
-                }
-                setState(() {
-                  _selectedDate = pickedDate;
-                  _focusedMonth = DateTime(pickedDate.year, pickedDate.month, 1);
-                });
-                Navigator.pop(ctx);
-              },
-              child: const Text('Lưu'),
-            ),
-          ],
-        ),
-      ),
+        );
+        return [
+          HubFormSection(
+            title: 'Thông tin sự kiện',
+            children: [
+              TextField(
+                controller: titleCtrl,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Tên sự kiện *',
+                  hintText: 'VD: Sinh nhật bố, Họp họ đầu năm...',
+                ),
+              ),
+              const SizedBox(height: 14),
+              DropdownButtonFormField<AppSpace>(
+                initialValue: chosenSpace,
+                decoration:
+                    const InputDecoration(labelText: 'Thuộc không gian'),
+                items: AppSpace.values
+                    .map((sp) => DropdownMenuItem(
+                          value: sp,
+                          child: Text(sp.shortLabel),
+                        ))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setFormState(() => chosenSpace = v);
+                },
+              ),
+              const SizedBox(height: 10),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const SoftIconBadge(
+                  icon: Icons.calendar_today_rounded,
+                  color: AppTheme.primaryEmerald,
+                  size: 40,
+                ),
+                title: Text(
+                  '${pickedDate.day}/${pickedDate.month}/${pickedDate.year}',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                subtitle: Text('Âm lịch: ${previewLunar.fullLabel}'),
+                trailing: const StatusPill(
+                  label: 'Đổi ngày',
+                  backgroundColor: Color(0xFFD1FAE5),
+                  textColor: AppTheme.primaryEmeraldDark,
+                ),
+                onTap: () async {
+                  final d = await showDatePicker(
+                    context: pageCtx,
+                    initialDate: pickedDate,
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(2035),
+                  );
+                  if (d != null) setFormState(() => pickedDate = d);
+                },
+              ),
+              if (chosenSpace == AppSpace.clan)
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Đánh dấu là ngày Giỗ chạp'),
+                  value: isAnniv,
+                  onChanged: (v) => setFormState(() => isAnniv = v),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          HubFormSection(
+            title: 'Chi tiết & Địa điểm',
+            children: [
+              TextField(
+                controller: noteCtrl,
+                maxLines: 5,
+                minLines: 3,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Ghi chú / Địa điểm / Giờ tổ chức',
+                  alignLabelWithHint: true,
+                ),
+              ),
+            ],
+          ),
+        ];
+      },
     );
   }
 }

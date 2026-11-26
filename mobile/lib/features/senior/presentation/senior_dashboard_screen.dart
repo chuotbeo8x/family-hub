@@ -176,65 +176,68 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
     final relCtrl = TextEditingController(text: existing?.relation ?? 'Con');
     final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
 
-    showDialog(
+    openFullScreenForm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(existing == null ? 'Thêm Số Gọi Nhanh' : 'Sửa Số Gọi Nhanh'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
+      title: existing == null ? 'Thêm số gọi nhanh' : 'Sửa số gọi nhanh',
+      saveLabel: 'Lưu',
+      accentColor: AppTheme.primaryEmerald,
+      deleteLabel: 'Xóa số liên hệ này',
+      onDelete: existing == null
+          ? null
+          : () => state.removeSeniorContact(existing.id),
+      onSave: (pageCtx, setFormState) {
+        if (nameCtrl.text.trim().isEmpty || phoneCtrl.text.trim().isEmpty) {
+          ScaffoldMessenger.of(pageCtx).showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text('Vui lòng nhập đầy đủ họ tên và số điện thoại.'),
+            ),
+          );
+          return false;
+        }
+        if (existing == null) {
+          state.addSeniorContact(SeniorContact(
+            id: 'sc_${DateTime.now().millisecondsSinceEpoch}',
+            name: nameCtrl.text.trim(),
+            relation: relCtrl.text.trim(),
+            phone: phoneCtrl.text.trim(),
+          ));
+        } else {
+          state.updateSeniorContact(existing.copyWith(
+            name: nameCtrl.text.trim(),
+            relation: relCtrl.text.trim(),
+            phone: phoneCtrl.text.trim(),
+          ));
+        }
+        return true;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Thông tin người thân (Chữ lớn dễ đọc)',
           children: [
             TextField(
               controller: nameCtrl,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
               decoration: const InputDecoration(labelText: 'Họ tên *'),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 16),
             TextField(
               controller: relCtrl,
-              decoration: const InputDecoration(labelText: 'Mối quan hệ (vd: Con Trai)'),
+              style: const TextStyle(fontSize: 18),
+              decoration: const InputDecoration(
+                labelText: 'Mối quan hệ (vd: Con trai, Con gái)',
+              ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 16),
             TextField(
               controller: phoneCtrl,
               keyboardType: TextInputType.phone,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
               decoration: const InputDecoration(labelText: 'Số điện thoại *'),
             ),
           ],
         ),
-        actions: [
-          if (existing != null)
-            TextButton(
-              onPressed: () {
-                state.removeSeniorContact(existing.id);
-                Navigator.pop(ctx);
-              },
-              child: const Text('Xóa', style: TextStyle(color: AppTheme.loveRose)),
-            ),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-          FilledButton(
-            onPressed: () {
-              if (nameCtrl.text.trim().isEmpty || phoneCtrl.text.trim().isEmpty) {
-                return;
-              }
-              if (existing == null) {
-                state.addSeniorContact(SeniorContact(
-                  id: 'sc_${DateTime.now().millisecondsSinceEpoch}',
-                  name: nameCtrl.text.trim(),
-                  relation: relCtrl.text.trim(),
-                  phone: phoneCtrl.text.trim(),
-                ));
-              } else {
-                state.updateSeniorContact(existing.copyWith(
-                  name: nameCtrl.text.trim(),
-                  relation: relCtrl.text.trim(),
-                  phone: phoneCtrl.text.trim(),
-                ));
-              }
-              Navigator.pop(ctx);
-            },
-            child: const Text('Lưu'),
-          ),
-        ],
-      ),
+      ],
     );
   }
 

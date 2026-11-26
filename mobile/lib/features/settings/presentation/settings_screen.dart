@@ -1212,7 +1212,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   // =========================================================================
-  // DIALOGS & ACTIONS
+  // FULL-SCREEN FORMS & ACTIONS
   // =========================================================================
   void _showChangePinDialog(BuildContext context, FamilyHubState state) {
     final oldCtrl = TextEditingController();
@@ -1220,77 +1220,83 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final confirmCtrl = TextEditingController();
     String? err;
 
-    showDialog(
+    openFullScreenForm(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Đổi mã PIN Két Giấy Tờ'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: oldCtrl,
-                obscureText: true,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Mã PIN hiện tại'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: newCtrl,
-                obscureText: true,
-                keyboardType: TextInputType.number,
-                decoration:
-                    const InputDecoration(labelText: 'Mã PIN mới (4–6 số)'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: confirmCtrl,
-                obscureText: true,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Nhập lại PIN mới'),
-              ),
-              if (err != null) ...[
-                const SizedBox(height: 8),
-                Text(err!,
-                    style: const TextStyle(
-                        color: AppTheme.loveRoseDark, fontSize: 12.5)),
-              ],
-            ],
+      title: 'Đổi mã PIN Két Giấy Tờ',
+      saveLabel: 'Lưu PIN',
+      accentColor: AppTheme.accentIndigo,
+      onSave: (pageCtx, setFormState) {
+        if (oldCtrl.text.trim() != state.appSettings.vaultPin) {
+          setFormState(() => err = 'Mã PIN hiện tại không đúng.');
+          return false;
+        }
+        final np = newCtrl.text.trim();
+        if (np.length < 4 || np.length > 6) {
+          setFormState(() => err = 'Mã PIN mới cần từ 4 đến 6 chữ số.');
+          return false;
+        }
+        if (np != confirmCtrl.text.trim()) {
+          setFormState(() => err = 'Nhập lại mã PIN mới chưa khớp.');
+          return false;
+        }
+        state.updateAppSettings(
+          state.appSettings.copyWith(vaultPin: np),
+        );
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text('Đã cập nhật mã PIN Két Giấy Tờ.'),
           ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-            FilledButton(
-              onPressed: () {
-                if (oldCtrl.text.trim() != state.appSettings.vaultPin) {
-                  setDlg(() => err = 'Mã PIN hiện tại không đúng.');
-                  return;
-                }
-                final np = newCtrl.text.trim();
-                if (np.length < 4 || np.length > 6) {
-                  setDlg(() => err = 'Mã PIN mới cần từ 4 đến 6 chữ số.');
-                  return;
-                }
-                if (np != confirmCtrl.text.trim()) {
-                  setDlg(() => err = 'Nhập lại mã PIN mới chưa khớp.');
-                  return;
-                }
-                state.updateAppSettings(
-                  state.appSettings.copyWith(vaultPin: np),
-                );
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    behavior: SnackBarBehavior.floating,
-                    content: Text('Đã cập nhật mã PIN Két Giấy Tờ.'),
-                  ),
-                );
-              },
-              child: const Text('Lưu PIN mới'),
+        );
+        return true;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Xác thực & Thiết lập PIN mới',
+          children: [
+            TextField(
+              controller: oldCtrl,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Mã PIN hiện tại',
+                prefixIcon: Icon(Icons.lock_outline_rounded),
+              ),
             ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: newCtrl,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Mã PIN mới (4–6 số)',
+                prefixIcon: Icon(Icons.pin_outlined),
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: confirmCtrl,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Nhập lại PIN mới',
+                prefixIcon: Icon(Icons.verified_user_outlined),
+              ),
+            ),
+            if (err != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                err!,
+                style: const TextStyle(
+                  color: AppTheme.loveRoseDark,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ],
         ),
-      ),
+      ],
     );
   }
 
@@ -1313,48 +1319,61 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _showImportBackupDialog(BuildContext context, FamilyHubState state) {
     final ctrl = TextEditingController();
-    showDialog(
+    openFullScreenForm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Khôi phục dữ liệu'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Dán nội dung bản sao lưu JSON đã xuất trước đó để khôi phục toàn bộ dữ liệu.',
-              style: TextStyle(fontSize: 13),
+      title: 'Khôi phục dữ liệu',
+      saveLabel: 'Khôi phục',
+      accentColor: AppTheme.primaryEmerald,
+      extraBottomActions: (pageCtx, setFormState) => [
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(double.infinity, 48),
+          ),
+          icon: const Icon(Icons.content_paste_rounded, size: 18),
+          label: const Text('Dán từ bộ nhớ tạm'),
+          onPressed: () async {
+            final data = await Clipboard.getData(Clipboard.kTextPlain);
+            if (data?.text != null && data!.text!.isNotEmpty) {
+              ctrl.text = data.text!;
+            }
+          },
+        ),
+      ],
+      onSave: (pageCtx, setFormState) {
+        final ok = state.importBackupJson(ctrl.text);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(
+              ok
+                  ? 'Khôi phục dữ liệu thành công!'
+                  : 'Nội dung bản sao lưu không hợp lệ.',
             ),
-            const SizedBox(height: 10),
+          ),
+        );
+        return ok;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Nội dung bản sao lưu',
+          children: [
+            Text(
+              'Dán toàn bộ nội dung bản sao lưu đã xuất trước đó để khôi phục dữ liệu của bạn.',
+              style: TextStyle(fontSize: 13.5, color: AppTheme.muted(pageCtx)),
+            ),
+            const SizedBox(height: 12),
             TextField(
               controller: ctrl,
-              maxLines: 6,
+              minLines: 10,
+              maxLines: 18,
               decoration: const InputDecoration(
-                hintText: '{ "activeSpace": ... }',
+                hintText: 'Dán nội dung bản sao lưu tại đây...',
+                alignLabelWithHint: true,
               ),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-          FilledButton(
-            onPressed: () {
-              final ok = state.importBackupJson(ctrl.text);
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  behavior: SnackBarBehavior.floating,
-                  content: Text(ok
-                      ? 'Khôi phục dữ liệu thành công!'
-                      : 'Nội dung bản sao lưu không hợp lệ.'),
-                ),
-              );
-            },
-            child: const Text('Khôi phục ngay'),
-          ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -1400,72 +1419,92 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final bloodCtrl = TextEditingController(text: p.bloodType);
     final medCtrl = TextEditingController(text: p.medicalNotes);
 
-    showDialog(
+    openFullScreenForm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Chỉnh sửa Hồ sơ cá nhân'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Họ và tên')),
-              const SizedBox(height: 10),
-              TextField(
-                  controller: nickCtrl,
-                  decoration:
-                      const InputDecoration(labelText: 'Tên gọi trong nhà')),
-              const SizedBox(height: 10),
-              TextField(
-                  controller: phoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration:
-                      const InputDecoration(labelText: 'Số điện thoại')),
-              const SizedBox(height: 10),
-              TextField(
-                  controller: emailCtrl,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'Email')),
-              const SizedBox(height: 10),
-              TextField(
-                  controller: birthCtrl,
-                  decoration: const InputDecoration(
-                      labelText: 'Ngày sinh (dd/mm/yyyy)')),
-              const SizedBox(height: 10),
-              TextField(
-                  controller: bloodCtrl,
-                  decoration: const InputDecoration(labelText: 'Nhóm máu')),
-              const SizedBox(height: 10),
-              TextField(
-                  controller: medCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                      labelText: 'Lưu ý y tế / dị ứng')),
-            ],
-          ),
+      title: 'Hồ sơ cá nhân',
+      saveLabel: 'Lưu hồ sơ',
+      accentColor: AppTheme.primaryEmerald,
+      onSave: (pageCtx, setFormState) {
+        if (nameCtrl.text.trim().isEmpty) {
+          ScaffoldMessenger.of(pageCtx).showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text('Vui lòng nhập họ và tên.'),
+            ),
+          );
+          return false;
+        }
+        state.updateUserProfile(p.copyWith(
+          fullName: nameCtrl.text.trim(),
+          nickname: nickCtrl.text.trim(),
+          phone: phoneCtrl.text.trim(),
+          email: emailCtrl.text.trim(),
+          birthDate: birthCtrl.text.trim(),
+          bloodType: bloodCtrl.text.trim(),
+          medicalNotes: medCtrl.text.trim(),
+        ));
+        return true;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Thông tin cơ bản',
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Họ và tên *'),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: nickCtrl,
+              decoration: const InputDecoration(labelText: 'Tên gọi trong nhà'),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: birthCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Ngày sinh (dd/mm/yyyy)',
+              ),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-          FilledButton(
-            onPressed: () {
-              if (nameCtrl.text.trim().isEmpty) return;
-              state.updateUserProfile(p.copyWith(
-                fullName: nameCtrl.text.trim(),
-                nickname: nickCtrl.text.trim(),
-                phone: phoneCtrl.text.trim(),
-                email: emailCtrl.text.trim(),
-                birthDate: birthCtrl.text.trim(),
-                bloodType: bloodCtrl.text.trim(),
-                medicalNotes: medCtrl.text.trim(),
-              ));
-              Navigator.pop(ctx);
-            },
-            child: const Text('Lưu thay đổi'),
-          ),
-        ],
-      ),
+        const SizedBox(height: 16),
+        HubFormSection(
+          title: 'Liên hệ',
+          children: [
+            TextField(
+              controller: phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'Số điện thoại'),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'Email'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        HubFormSection(
+          title: 'Thông tin y tế cá nhân',
+          children: [
+            TextField(
+              controller: bloodCtrl,
+              decoration: const InputDecoration(labelText: 'Nhóm máu'),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: medCtrl,
+              minLines: 3,
+              maxLines: 6,
+              decoration: const InputDecoration(
+                labelText: 'Lưu ý y tế / tiền sử dị ứng',
+                alignLabelWithHint: true,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -1476,67 +1515,64 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final delegateCtrl = TextEditingController(text: p.breakGlassDelegateName);
     int waitHours = p.breakGlassWaitHours;
 
-    showDialog(
+    openFullScreenForm(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Khẩn cấp & Ủy quyền Két'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: sosNameCtrl,
-                  decoration:
-                      const InputDecoration(labelText: 'Người nhận tin SOS'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: sosPhoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'SĐT khẩn cấp'),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: delegateCtrl,
-                  decoration: const InputDecoration(
-                      labelText: 'Người được ủy quyền mở Két giấy tờ'),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<int>(
-                  initialValue: waitHours,
-                  decoration:
-                      const InputDecoration(labelText: 'Thời gian chờ xác nhận'),
-                  items: const [
-                    DropdownMenuItem(value: 24, child: Text('24 giờ')),
-                    DropdownMenuItem(value: 48, child: Text('48 giờ')),
-                    DropdownMenuItem(value: 72, child: Text('72 giờ')),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) setDlg(() => waitHours = v);
-                  },
-                ),
-              ],
+      title: 'Khẩn cấp & Ủy quyền Két',
+      saveLabel: 'Lưu',
+      accentColor: AppTheme.loveRose,
+      onSave: (pageCtx, setFormState) {
+        state.updateUserProfile(p.copyWith(
+          emergencyContactName: sosNameCtrl.text.trim(),
+          emergencyContactPhone: sosPhoneCtrl.text.trim(),
+          breakGlassDelegateName: delegateCtrl.text.trim(),
+          breakGlassWaitHours: waitHours,
+        ));
+        return true;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Liên hệ khẩn cấp (SOS)',
+          children: [
+            TextField(
+              controller: sosNameCtrl,
+              decoration: const InputDecoration(labelText: 'Người nhận tin SOS'),
             ),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-            FilledButton(
-              onPressed: () {
-                state.updateUserProfile(p.copyWith(
-                  emergencyContactName: sosNameCtrl.text.trim(),
-                  emergencyContactPhone: sosPhoneCtrl.text.trim(),
-                  breakGlassDelegateName: delegateCtrl.text.trim(),
-                  breakGlassWaitHours: waitHours,
-                ));
-                Navigator.pop(ctx);
-              },
-              child: const Text('Lưu'),
+            const SizedBox(height: 14),
+            TextField(
+              controller: sosPhoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'SĐT khẩn cấp'),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 16),
+        HubFormSection(
+          title: 'Ủy quyền mở Két Giấy Tờ khi khẩn cấp',
+          children: [
+            TextField(
+              controller: delegateCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Người thân được ủy quyền',
+              ),
+            ),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<int>(
+              initialValue: waitHours,
+              decoration: const InputDecoration(
+                labelText: 'Thời gian chờ xác nhận trước khi mở khóa',
+              ),
+              items: const [
+                DropdownMenuItem(value: 24, child: Text('24 giờ')),
+                DropdownMenuItem(value: 48, child: Text('48 giờ')),
+                DropdownMenuItem(value: 72, child: Text('72 giờ')),
+              ],
+              onChanged: (v) {
+                if (v != null) setFormState(() => waitHours = v);
+              },
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -1553,88 +1589,108 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final prefaceCtrl = TextEditingController(text: cfg.genealogyBookPreface);
     int remindDays = cfg.anniversaryRemindDaysBefore;
 
-    showDialog(
+    openFullScreenForm(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: Text('Thông tin ${cfg.space.shortLabel}'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Tên không gian'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: subCtrl,
-                  decoration: const InputDecoration(labelText: 'Mô tả ngắn'),
-                ),
-                if (cfg.space == AppSpace.clan) ...[
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: branchCtrl,
-                    decoration: const InputDecoration(labelText: 'Chi / Cành'),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: headCtrl,
-                    decoration: const InputDecoration(labelText: 'Trưởng họ'),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: homeCtrl,
-                    decoration: const InputDecoration(
-                        labelText: 'Quê quán / Địa chỉ Nhà thờ tổ'),
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<int>(
-                    initialValue: remindDays,
-                    decoration: const InputDecoration(
-                        labelText: 'Nhắc trước ngày giỗ'),
-                    items: const [
-                      DropdownMenuItem(value: 1, child: Text('Trước 1 ngày')),
-                      DropdownMenuItem(value: 3, child: Text('Trước 3 ngày')),
-                      DropdownMenuItem(value: 7, child: Text('Trước 7 ngày')),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setDlg(() => remindDays = v);
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: prefaceCtrl,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                        labelText: 'Lời tựa Sách Gia Phả in PDF'),
-                  ),
-                ],
-              ],
+      title: 'Thông tin ${cfg.space.shortLabel}',
+      saveLabel: 'Lưu',
+      accentColor: cfg.accentColor,
+      onSave: (pageCtx, setFormState) {
+        if (nameCtrl.text.trim().isEmpty) {
+          ScaffoldMessenger.of(pageCtx).showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text('Vui lòng nhập tên không gian.'),
             ),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-            FilledButton(
-              onPressed: () {
-                if (nameCtrl.text.trim().isEmpty) return;
-                state.updateSpaceSettings(cfg.copyWith(
-                  name: nameCtrl.text.trim(),
-                  subtitle: subCtrl.text.trim(),
-                  clanBranch: branchCtrl.text.trim(),
-                  clanHeadName: headCtrl.text.trim(),
-                  clanHometown: homeCtrl.text.trim(),
-                  genealogyBookPreface: prefaceCtrl.text.trim(),
-                  anniversaryRemindDaysBefore: remindDays,
-                ));
-                Navigator.pop(ctx);
-              },
-              child: const Text('Lưu'),
+          );
+          return false;
+        }
+        state.updateSpaceSettings(cfg.copyWith(
+          name: nameCtrl.text.trim(),
+          subtitle: subCtrl.text.trim(),
+          clanBranch: branchCtrl.text.trim(),
+          clanHeadName: headCtrl.text.trim(),
+          clanHometown: homeCtrl.text.trim(),
+          genealogyBookPreface: prefaceCtrl.text.trim(),
+          anniversaryRemindDaysBefore: remindDays,
+        ));
+        return true;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Tên & Giới thiệu không gian',
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Tên không gian *'),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: subCtrl,
+              minLines: 2,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                labelText: 'Mô tả ngắn',
+                alignLabelWithHint: true,
+              ),
             ),
           ],
         ),
-      ),
+        if (cfg.space == AppSpace.clan) ...[
+          const SizedBox(height: 16),
+          HubFormSection(
+            title: 'Thông tin Dòng họ & Nhà thờ tổ',
+            children: [
+              TextField(
+                controller: branchCtrl,
+                decoration: const InputDecoration(labelText: 'Chi / Cành'),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: headCtrl,
+                decoration: const InputDecoration(labelText: 'Trưởng họ'),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: homeCtrl,
+                minLines: 2,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Quê quán / Địa chỉ Nhà thờ tổ',
+                ),
+              ),
+              const SizedBox(height: 14),
+              DropdownButtonFormField<int>(
+                initialValue: remindDays,
+                decoration:
+                    const InputDecoration(labelText: 'Nhắc trước ngày giỗ'),
+                items: const [
+                  DropdownMenuItem(value: 1, child: Text('Trước 1 ngày')),
+                  DropdownMenuItem(value: 3, child: Text('Trước 3 ngày')),
+                  DropdownMenuItem(value: 7, child: Text('Trước 7 ngày')),
+                ],
+                onChanged: (v) {
+                  if (v != null) setFormState(() => remindDays = v);
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          HubFormSection(
+            title: 'Lời tựa Sách Gia Phả',
+            children: [
+              TextField(
+                controller: prefaceCtrl,
+                minLines: 5,
+                maxLines: 10,
+                decoration: const InputDecoration(
+                  hintText: 'Nhập lời tựa in trên trang đầu Sách Gia Phả...',
+                  alignLabelWithHint: true,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 
@@ -1648,72 +1704,72 @@ class _SettingsScreenState extends State<SettingsScreen> {
     int cutoff = cfg.billingCutoffDay;
     int careDays = cfg.careCycleDays;
 
-    showDialog(
+    openFullScreenForm(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Ngân sách & Chu kỳ nhắc'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: budgetCtrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(
-                    labelText: 'Hạn mức chi tiêu tháng (triệu đ)'),
+      title: 'Ngân sách & Chu kỳ nhắc',
+      saveLabel: 'Lưu',
+      accentColor: cfg.accentColor,
+      onSave: (pageCtx, setFormState) {
+        final millions =
+            double.tryParse(budgetCtrl.text.replaceAll(',', '.')) ?? 15;
+        state.updateSpaceSettings(cfg.copyWith(
+          monthlyBudget: (millions * 1000000).clamp(500000, 999000000),
+          billingCutoffDay: cutoff,
+          careCycleDays: careDays,
+        ));
+        return true;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Hạn mức & Chốt sổ chi tiêu',
+          children: [
+            TextField(
+              controller: budgetCtrl,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Hạn mức chi tiêu tháng (triệu đ)',
               ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<int>(
-                initialValue: cutoff,
-                decoration:
-                    const InputDecoration(labelText: 'Ngày chốt sổ hàng tháng'),
-                items: const [
-                  DropdownMenuItem(value: 1, child: Text('Ngày 01 hàng tháng')),
-                  DropdownMenuItem(value: 15, child: Text('Ngày 15 hàng tháng')),
-                  DropdownMenuItem(value: 25, child: Text('Ngày 25 hàng tháng')),
-                ],
-                onChanged: (v) {
-                  if (v != null) setDlg(() => cutoff = v);
-                },
-              ),
-              if (cfg.space == AppSpace.family) ...[
-                const SizedBox(height: 12),
-                DropdownButtonFormField<int>(
-                  initialValue: careDays,
-                  decoration: const InputDecoration(
-                      labelText: 'Nhắc gọi hỏi thăm người thân sau'),
-                  items: const [
-                    DropdownMenuItem(value: 3, child: Text('3 ngày')),
-                    DropdownMenuItem(value: 5, child: Text('5 ngày')),
-                    DropdownMenuItem(value: 7, child: Text('7 ngày')),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) setDlg(() => careDays = v);
-                  },
-                ),
+            ),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<int>(
+              initialValue: cutoff,
+              decoration:
+                  const InputDecoration(labelText: 'Ngày chốt sổ hàng tháng'),
+              items: const [
+                DropdownMenuItem(value: 1, child: Text('Ngày 01 hàng tháng')),
+                DropdownMenuItem(value: 15, child: Text('Ngày 15 hàng tháng')),
+                DropdownMenuItem(value: 25, child: Text('Ngày 25 hàng tháng')),
               ],
-            ],
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-            FilledButton(
-              onPressed: () {
-                final millions =
-                    double.tryParse(budgetCtrl.text.replaceAll(',', '.')) ?? 15;
-                state.updateSpaceSettings(cfg.copyWith(
-                  monthlyBudget: (millions * 1000000).clamp(500000, 999000000),
-                  billingCutoffDay: cutoff,
-                  careCycleDays: careDays,
-                ));
-                Navigator.pop(ctx);
+              onChanged: (v) {
+                if (v != null) setFormState(() => cutoff = v);
               },
-              child: const Text('Lưu'),
             ),
           ],
         ),
-      ),
+        if (cfg.space == AppSpace.family) ...[
+          const SizedBox(height: 16),
+          HubFormSection(
+            title: 'Vòng tròn yêu thương',
+            children: [
+              DropdownButtonFormField<int>(
+                initialValue: careDays,
+                decoration: const InputDecoration(
+                  labelText: 'Nhắc gọi hỏi thăm người thân sau',
+                ),
+                items: const [
+                  DropdownMenuItem(value: 3, child: Text('3 ngày')),
+                  DropdownMenuItem(value: 5, child: Text('5 ngày')),
+                  DropdownMenuItem(value: 7, child: Text('7 ngày')),
+                ],
+                onChanged: (v) {
+                  if (v != null) setFormState(() => careDays = v);
+                },
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 
@@ -1729,85 +1785,83 @@ class _SettingsScreenState extends State<SettingsScreen> {
         TextEditingController(text: existing?.role ?? 'Thành viên');
     final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
 
-    showDialog(
+    openFullScreenForm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(existing == null ? 'Thêm thành viên' : 'Sửa thành viên'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Họ và tên'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: relCtrl,
-                decoration: const InputDecoration(
-                    labelText: 'Quan hệ / Mô tả (VD: Vợ, Con trai...)'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: roleCtrl,
-                decoration: const InputDecoration(
-                    labelText: 'Vai trò (VD: Quản trị, Quỹ chung...)'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: phoneCtrl,
-                keyboardType: TextInputType.phone,
-                decoration:
-                    const InputDecoration(labelText: 'Số điện thoại (tùy chọn)'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          if (existing != null)
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: AppTheme.loveRose),
-              onPressed: () {
-                state.removeSpaceMember(space, existing.id);
-                Navigator.pop(ctx);
-              },
-              child: const Text('Xóa'),
+      title: existing == null ? 'Thêm thành viên' : 'Sửa thành viên',
+      saveLabel: 'Lưu',
+      accentColor: state.spaceSettings(space).accentColor,
+      deleteLabel: 'Xóa thành viên này',
+      onDelete: existing == null
+          ? null
+          : () => state.removeSpaceMember(space, existing.id),
+      onSave: (pageCtx, setFormState) {
+        if (nameCtrl.text.trim().isEmpty) {
+          ScaffoldMessenger.of(pageCtx).showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text('Vui lòng nhập họ và tên thành viên.'),
             ),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-          FilledButton(
-            onPressed: () {
-              if (nameCtrl.text.trim().isEmpty) return;
-              if (existing == null) {
-                state.addSpaceMember(
-                  space,
-                  SpaceMember(
-                    id: 'mem_${DateTime.now().millisecondsSinceEpoch}',
-                    name: nameCtrl.text.trim(),
-                    relation: relCtrl.text.trim(),
-                    role: roleCtrl.text.trim().isEmpty
-                        ? 'Thành viên'
-                        : roleCtrl.text.trim(),
-                    phone: phoneCtrl.text.trim(),
-                  ),
-                );
-              } else {
-                state.updateSpaceMember(
-                  space,
-                  existing.copyWith(
-                    name: nameCtrl.text.trim(),
-                    relation: relCtrl.text.trim(),
-                    role: roleCtrl.text.trim(),
-                    phone: phoneCtrl.text.trim(),
-                  ),
-                );
-              }
-              Navigator.pop(ctx);
-            },
-            child: const Text('Lưu'),
-          ),
-        ],
-      ),
+          );
+          return false;
+        }
+        if (existing == null) {
+          state.addSpaceMember(
+            space,
+            SpaceMember(
+              id: 'mem_${DateTime.now().millisecondsSinceEpoch}',
+              name: nameCtrl.text.trim(),
+              relation: relCtrl.text.trim(),
+              role: roleCtrl.text.trim().isEmpty
+                  ? 'Thành viên'
+                  : roleCtrl.text.trim(),
+              phone: phoneCtrl.text.trim(),
+            ),
+          );
+        } else {
+          state.updateSpaceMember(
+            space,
+            existing.copyWith(
+              name: nameCtrl.text.trim(),
+              relation: relCtrl.text.trim(),
+              role: roleCtrl.text.trim(),
+              phone: phoneCtrl.text.trim(),
+            ),
+          );
+        }
+        return true;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Thông tin thành viên (${space.shortLabel})',
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Họ và tên *'),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: relCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Quan hệ / Mô tả (VD: Vợ, Con trai...)',
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: roleCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Vai trò (VD: Quản trị, Quỹ chung...)',
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration:
+                  const InputDecoration(labelText: 'Số điện thoại (tùy chọn)'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

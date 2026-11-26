@@ -290,111 +290,129 @@ class _FinancesScreenState extends State<FinancesScreen> {
     bool isShared =
         existing?.isShared ?? (state.activeSpace != AppSpace.personal);
 
-    showDialog(
+    openFullScreenForm(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) => AlertDialog(
-          title: Text(existing == null ? 'Ghi Thu / Chi Mới' : 'Chỉnh Sửa Giao Dịch'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('Khoản Chi')),
-                    ButtonSegment(value: true, label: Text('Khoản Thu')),
-                  ],
-                  selected: {isIncome},
-                  onSelectionChanged: (s) => setDlgState(() => isIncome = s.first),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: titleCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Nội dung *',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: amountCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Số tiền (VNĐ) *'),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: category,
-                  decoration: const InputDecoration(labelText: 'Danh mục'),
-                  items: categories
-                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setDlgState(() => category = v);
-                  },
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: noteCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Ghi chú'),
-                ),
-                const SizedBox(height: 6),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Quỹ Chung Gia Đình'),
-                  subtitle: const Text('Tắt = chỉ giữ riêng ở Sổ Cá Nhân'),
-                  value: isShared,
-                  onChanged: (v) => setDlgState(() => isShared = v),
-                ),
-              ],
+      title: existing == null ? 'Ghi Thu / Chi Mới' : 'Chỉnh Sửa Giao Dịch',
+      accentColor: AppTheme.primaryEmeraldDark,
+      deleteLabel: existing != null ? 'Xóa giao dịch này' : null,
+      onDelete:
+          existing != null ? () => state.removeExpense(existing.id) : null,
+      onSave: (pageCtx, _) {
+        final amt = int.tryParse(
+              amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
+            ) ??
+            0;
+        if (titleCtrl.text.trim().isEmpty || amt <= 0) {
+          ScaffoldMessenger.of(pageCtx).showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text('Vui lòng nhập nội dung và số tiền hợp lệ.'),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Hủy'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final amt = int.tryParse(
-                      amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
-                    ) ??
-                    0;
-                if (titleCtrl.text.trim().isEmpty || amt <= 0) return;
+          );
+          return false;
+        }
 
-                if (existing == null) {
-                  final targetSpace = state.activeSpace == AppSpace.clan
-                      ? AppSpace.clan
-                      : (isShared ? AppSpace.family : AppSpace.personal);
-                  state.addExpense(ExpenseRecord(
-                    id: 'exp_${DateTime.now().millisecondsSinceEpoch}',
-                    title: titleCtrl.text.trim(),
-                    amount: amt,
-                    category: category,
-                    isShared: targetSpace == AppSpace.family,
-                    isIncome: isIncome,
-                    date: 'Hôm nay',
-                    note: noteCtrl.text.trim(),
-                    familyId: targetSpace == AppSpace.family ? 'fam-100' : null,
-                    spaceOwner: targetSpace,
-                  ));
-                } else {
-                  state.updateExpense(existing.copyWith(
-                    title: titleCtrl.text.trim(),
-                    amount: amt,
-                    category: category,
-                    isShared: isShared,
-                    isIncome: isIncome,
-                    note: noteCtrl.text.trim(),
-                    familyId: isShared ? 'fam-100' : null,
-                  ));
-                }
-                Navigator.pop(ctx);
+        if (existing == null) {
+          final targetSpace = state.activeSpace == AppSpace.clan
+              ? AppSpace.clan
+              : (isShared ? AppSpace.family : AppSpace.personal);
+          state.addExpense(ExpenseRecord(
+            id: 'exp_${DateTime.now().millisecondsSinceEpoch}',
+            title: titleCtrl.text.trim(),
+            amount: amt,
+            category: category,
+            isShared: targetSpace == AppSpace.family,
+            isIncome: isIncome,
+            date: 'Hôm nay',
+            note: noteCtrl.text.trim(),
+            familyId: targetSpace == AppSpace.family ? 'fam-100' : null,
+            spaceOwner: targetSpace,
+          ));
+        } else {
+          state.updateExpense(existing.copyWith(
+            title: titleCtrl.text.trim(),
+            amount: amt,
+            category: category,
+            isShared: isShared,
+            isIncome: isIncome,
+            note: noteCtrl.text.trim(),
+            familyId: isShared ? 'fam-100' : null,
+          ));
+        }
+        return true;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Loại & Số tiền',
+          children: [
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: false, label: Text('Khoản Chi')),
+                ButtonSegment(value: true, label: Text('Khoản Thu')),
+              ],
+              selected: {isIncome},
+              onSelectionChanged: (s) =>
+                  setFormState(() => isIncome = s.first),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: amountCtrl,
+              keyboardType: TextInputType.number,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+              decoration: const InputDecoration(
+                labelText: 'Số tiền (VNĐ) *',
+                hintText: 'VD: 250000',
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: titleCtrl,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Nội dung *',
+                hintText: 'VD: Đi chợ tuần, Đóng tiền điện...',
+              ),
+            ),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<String>(
+              initialValue: category,
+              decoration: const InputDecoration(labelText: 'Danh mục'),
+              items: categories
+                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) setFormState(() => category = v);
               },
-              child: const Text('Lưu'),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 14),
+        HubFormSection(
+          title: 'Ghi chú & Quyền chia sẻ',
+          children: [
+            TextField(
+              controller: noteCtrl,
+              maxLines: 4,
+              minLines: 3,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Ghi chú chi tiết',
+                alignLabelWithHint: true,
+              ),
+            ),
+            if (state.activeSpace != AppSpace.clan) ...[
+              const SizedBox(height: 8),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Lưu vào Quỹ Chung Gia Đình'),
+                subtitle: const Text('Tắt = chỉ giữ riêng trong Sổ Cá Nhân'),
+                value: isShared,
+                onChanged: (v) => setFormState(() => isShared = v),
+              ),
+            ],
+          ],
+        ),
+      ],
     );
   }
 
@@ -403,55 +421,65 @@ class _FinancesScreenState extends State<FinancesScreen> {
     final amtCtrl = TextEditingController();
     final dayCtrl = TextEditingController(text: '15');
 
-    showDialog(
+    openFullScreenForm(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Thêm Hóa Đơn Định Kỳ'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
+      title: 'Thêm Hóa Đơn Định Kỳ',
+      accentColor: AppTheme.primaryAmberDark,
+      onSave: (pageCtx, _) {
+        final amt = int.tryParse(
+              amtCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
+            ) ??
+            0;
+        final due = (int.tryParse(dayCtrl.text.trim()) ?? 15).clamp(1, 31);
+        if (titleCtrl.text.trim().isEmpty || amt <= 0) {
+          ScaffoldMessenger.of(pageCtx).showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text('Vui lòng nhập tên hóa đơn và số tiền ước tính.'),
+            ),
+          );
+          return false;
+        }
+        state.addRecurringBill(RecurringBill(
+          id: 'bill_${DateTime.now().millisecondsSinceEpoch}',
+          title: titleCtrl.text.trim(),
+          estimatedAmount: amt,
+          dueDayOfMonth: due,
+          spaceOwner: state.activeSpace,
+        ));
+        return true;
+      },
+      builder: (_, __) => [
+        HubFormSection(
+          title: 'Thông tin hóa đơn hàng tháng',
           children: [
             TextField(
               controller: titleCtrl,
-              decoration: const InputDecoration(labelText: 'Tên hóa đơn *'),
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Tên hóa đơn *',
+                hintText: 'VD: Tiền điện EVN, Internet, Phí chung cư...',
+              ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             TextField(
               controller: amtCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Ước tính (VNĐ) *'),
+              decoration:
+                  const InputDecoration(labelText: 'Số tiền ước tính (VNĐ) *'),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             TextField(
               controller: dayCtrl,
               keyboardType: TextInputType.number,
-              decoration:
-                  const InputDecoration(labelText: 'Ngày đến hạn hàng tháng (1-31)'),
+              decoration: const InputDecoration(
+                labelText: 'Ngày đến hạn hàng tháng (1–31)',
+                helperText: 'Sẽ tự động hiển thị nhắc hạn trên Tab Lịch',
+              ),
             ),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-          FilledButton(
-            onPressed: () {
-              final amt = int.tryParse(
-                    amtCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
-                  ) ??
-                  0;
-              final due = (int.tryParse(dayCtrl.text.trim()) ?? 15).clamp(1, 31);
-              if (titleCtrl.text.trim().isEmpty || amt <= 0) return;
-              state.addRecurringBill(RecurringBill(
-                id: 'bill_${DateTime.now().millisecondsSinceEpoch}',
-                title: titleCtrl.text.trim(),
-                estimatedAmount: amt,
-                dueDayOfMonth: due,
-                spaceOwner: state.activeSpace,
-              ));
-              Navigator.pop(ctx);
-            },
-            child: const Text('Lưu'),
-          ),
-        ],
-      ),
+      ],
     );
   }
 

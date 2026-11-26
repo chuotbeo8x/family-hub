@@ -327,284 +327,297 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
     bool isLeapMonth = existing?.deathLunarLeap ?? false;
     String? duplicateWarning;
 
-    showDialog(
+    openFullScreenForm(
       context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setDlgState) {
-            return AlertDialog(
-              title: Text(existing == null
-                  ? 'Thêm Thành Viên Phả Hệ'
-                  : 'Chỉnh Sửa Hồ Sơ Phả Hệ'),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: nameCtrl,
-                      decoration: const InputDecoration(labelText: 'Họ và tên *'),
-                      onChanged: (_) {
-                        final yr = int.tryParse(birthYearCtrl.text.trim());
-                        final dups = state.findPotentialDuplicates(
-                          name: nameCtrl.text,
-                          branch: branchCtrl.text,
-                          birthYear: yr,
-                          excludeId: existing?.id,
-                        );
-                        setDlgState(() {
-                          duplicateWarning = dups.isNotEmpty
-                              ? 'Phát hiện hồ sơ có thể trùng: ${dups.first.name} (${dups.first.branch}). Đề xuất kiểm tra trước khi tạo mới.'
-                              : null;
-                        });
-                      },
-                    ),
-                    if (duplicateWarning != null) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFEF3C7),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          duplicateWarning!,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppTheme.primaryAmberDark,
-                          ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: relationCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Vai vế (vd: Con trai, Cháu gái)',
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    DropdownButtonFormField<String>(
-                      initialValue: selectedSide,
-                      decoration: const InputDecoration(labelText: 'Nhánh họ hàng'),
-                      items: const [
-                        DropdownMenuItem(
-                            value: 'PATERNAL', child: Text('Bên Nội (Cây Phụ Hệ)')),
-                        DropdownMenuItem(
-                            value: 'SELF', child: Text('Bản thân (Chủ hộ)')),
-                        DropdownMenuItem(
-                            value: 'MATERNAL',
-                            child: Text('Bên Ngoại (Mạng lưới 360°)')),
-                        DropdownMenuItem(
-                            value: 'SPOUSE', child: Text('Dâu / Rể (Vợ / Chồng)')),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) setDlgState(() => selectedSide = v);
-                      },
-                    ),
-                    const SizedBox(height: 10),
-                    if ((selectedSide == 'PATERNAL' || selectedSide == 'SELF') &&
-                        candidateParents.isNotEmpty)
-                      DropdownButtonFormField<String?>(
-                        initialValue: selectedParentId,
-                        decoration: const InputDecoration(labelText: 'Con của'),
-                        items: [
-                          const DropdownMenuItem<String?>(
-                            value: null,
-                            child: Text('(Không chọn / Đời Khởi Tổ)'),
-                          ),
-                          ...candidateParents.map((m) => DropdownMenuItem<String?>(
-                                value: m.id,
-                                child: Text('${m.name} (Đời ${m.generation})'),
-                              )),
-                        ],
-                        onChanged: (v) => setDlgState(() => selectedParentId = v),
-                      ),
-                    const SizedBox(height: 10),
-                    DropdownButtonFormField<String?>(
-                      initialValue: selectedSpouseId,
-                      decoration: const InputDecoration(labelText: 'Vợ / Chồng (tùy chọn)'),
-                      items: [
-                        const DropdownMenuItem<String?>(
-                          value: null,
-                          child: Text('(Chưa liên kết)'),
-                        ),
-                        ...candidateSpouses.map((m) => DropdownMenuItem<String?>(
-                              value: m.id,
-                              child: Text(m.name),
-                            )),
-                      ],
-                      onChanged: (v) => setDlgState(() => selectedSpouseId = v),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: branchCtrl,
-                      decoration: const InputDecoration(labelText: 'Chi họ'),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: birthYearCtrl,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(labelText: 'Năm sinh'),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: TextField(
-                            controller: phoneCtrl,
-                            keyboardType: TextInputType.phone,
-                            decoration: const InputDecoration(labelText: 'Số ĐT'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: bioCtrl,
-                      maxLines: 2,
-                      decoration: const InputDecoration(labelText: 'Tiểu sử / Ghi chú gia sử'),
-                    ),
-                    const SizedBox(height: 6),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Còn sống'),
-                      value: isAlive,
-                      onChanged: (val) => setDlgState(() => isAlive = val),
-                    ),
-                    if (!isAlive) ...[
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: lunarDayCtrl,
-                              keyboardType: TextInputType.number,
-                              decoration:
-                                  const InputDecoration(labelText: 'Ngày giỗ Âm'),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextField(
-                              controller: lunarMonthCtrl,
-                              keyboardType: TextInputType.number,
-                              decoration:
-                                  const InputDecoration(labelText: 'Tháng giỗ Âm'),
-                            ),
-                          ),
-                        ],
-                      ),
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Tháng nhuận Âm lịch'),
-                        value: isLeapMonth,
-                        onChanged: (v) => setDlgState(() => isLeapMonth = v ?? false),
-                      ),
-                    ],
-                  ],
+      title: existing == null
+          ? 'Thêm thành viên gia phả'
+          : 'Chỉnh sửa hồ sơ phả hệ',
+      saveLabel: 'Lưu hồ sơ',
+      accentColor: AppTheme.primaryAmber,
+      onSave: (pageCtx, setFormState) {
+        if (nameCtrl.text.trim().isEmpty) {
+          ScaffoldMessenger.of(pageCtx).showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text('Vui lòng nhập họ và tên thành viên.'),
+            ),
+          );
+          return false;
+        }
+        final parent = selectedParentId != null
+            ? state.findMember(selectedParentId!)
+            : null;
+        final nextGen = parent != null
+            ? parent.generation + 1
+            : (existing?.generation ?? 1);
+        final dDay = !isAlive ? int.tryParse(lunarDayCtrl.text.trim()) : null;
+        final dMonth =
+            !isAlive ? int.tryParse(lunarMonthCtrl.text.trim()) : null;
+        final deathStr = (!isAlive && dDay != null && dMonth != null)
+            ? '${dDay.toString().padLeft(2, '0')}/${dMonth.toString().padLeft(2, '0')}${isLeapMonth ? " nhuận" : ""} Âm'
+            : null;
+
+        late final GraphValidationResult result;
+        if (existing == null) {
+          final newMember = ClanMember(
+            id: 'm_${DateTime.now().millisecondsSinceEpoch}',
+            name: nameCtrl.text.trim(),
+            relation: relationCtrl.text.trim().isNotEmpty
+                ? relationCtrl.text.trim()
+                : 'Thành viên',
+            branch: branchCtrl.text.trim().isNotEmpty
+                ? branchCtrl.text.trim()
+                : 'Chi 2 (Thứ)',
+            generation: nextGen,
+            birthYear: int.tryParse(birthYearCtrl.text.trim()),
+            isAlive: isAlive,
+            deathLunarDay: dDay,
+            deathLunarMonth: dMonth,
+            deathLunarLeap: isLeapMonth,
+            deathAnniversaryLunar: deathStr,
+            phone: phoneCtrl.text.trim(),
+            biography: bioCtrl.text.trim(),
+            parentId: (selectedSide == 'PATERNAL' || selectedSide == 'SELF')
+                ? selectedParentId
+                : null,
+            spouseId: selectedSpouseId,
+            side: selectedSide,
+          );
+          result = state.addMember(newMember);
+        } else {
+          final updated = existing.copyWith(
+            name: nameCtrl.text.trim(),
+            relation: relationCtrl.text.trim().isNotEmpty
+                ? relationCtrl.text.trim()
+                : existing.relation,
+            branch: branchCtrl.text.trim().isNotEmpty
+                ? branchCtrl.text.trim()
+                : existing.branch,
+            generation: nextGen,
+            birthYear: int.tryParse(birthYearCtrl.text.trim()),
+            clearBirthYear: birthYearCtrl.text.trim().isEmpty,
+            isAlive: isAlive,
+            deathLunarDay: dDay,
+            deathLunarMonth: dMonth,
+            deathLunarLeap: isLeapMonth,
+            deathAnniversaryLunar: deathStr,
+            clearDeathInfo: isAlive,
+            phone: phoneCtrl.text.trim(),
+            biography: bioCtrl.text.trim(),
+            parentId: selectedParentId,
+            clearParent: selectedParentId == null,
+            spouseId: selectedSpouseId,
+            clearSpouse: selectedSpouseId == null,
+            side: selectedSide,
+          );
+          result = state.updateMember(updated);
+        }
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: result.valid
+                ? AppTheme.primaryEmeraldDark
+                : AppTheme.loveRose,
+            content: Text(
+              result.valid
+                  ? 'Đã lưu hồ sơ ${nameCtrl.text.trim()}!'
+                  : 'Lỗi quan hệ phả hệ: ${result.error}',
+            ),
+          ),
+        );
+        return result.valid;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Thông tin cá nhân',
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Họ và tên *'),
+              onChanged: (_) {
+                final yr = int.tryParse(birthYearCtrl.text.trim());
+                final dups = state.findPotentialDuplicates(
+                  name: nameCtrl.text,
+                  branch: branchCtrl.text,
+                  birthYear: yr,
+                  excludeId: existing?.id,
+                );
+                setFormState(() {
+                  duplicateWarning = dups.isNotEmpty
+                      ? 'Phát hiện hồ sơ có thể trùng: ${dups.first.name} (${dups.first.branch}). Đề xuất kiểm tra trước khi tạo mới.'
+                      : null;
+                });
+              },
+            ),
+            if (duplicateWarning != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  duplicateWarning!,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppTheme.primaryAmberDark,
+                  ),
                 ),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Hủy'),
+            ],
+            const SizedBox(height: 14),
+            TextField(
+              controller: relationCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Vai vế (vd: Con trai, Cháu gái)',
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: birthYearCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Năm sinh'),
+                  ),
                 ),
-                FilledButton(
-                  onPressed: () {
-                    if (nameCtrl.text.trim().isEmpty) return;
-                    final parent = selectedParentId != null
-                        ? state.findMember(selectedParentId!)
-                        : null;
-                    final nextGen = parent != null
-                        ? parent.generation + 1
-                        : (existing?.generation ?? 1);
-                    final dDay =
-                        !isAlive ? int.tryParse(lunarDayCtrl.text.trim()) : null;
-                    final dMonth =
-                        !isAlive ? int.tryParse(lunarMonthCtrl.text.trim()) : null;
-                    final deathStr = (!isAlive && dDay != null && dMonth != null)
-                        ? '${dDay.toString().padLeft(2, '0')}/${dMonth.toString().padLeft(2, '0')}${isLeapMonth ? " nhuận" : ""} Âm'
-                        : null;
-
-                    late final GraphValidationResult result;
-                    if (existing == null) {
-                      final newMember = ClanMember(
-                        id: 'm_${DateTime.now().millisecondsSinceEpoch}',
-                        name: nameCtrl.text.trim(),
-                        relation: relationCtrl.text.trim().isNotEmpty
-                            ? relationCtrl.text.trim()
-                            : 'Thành viên',
-                        branch: branchCtrl.text.trim().isNotEmpty
-                            ? branchCtrl.text.trim()
-                            : 'Chi 2 (Thứ)',
-                        generation: nextGen,
-                        birthYear: int.tryParse(birthYearCtrl.text.trim()),
-                        isAlive: isAlive,
-                        deathLunarDay: dDay,
-                        deathLunarMonth: dMonth,
-                        deathLunarLeap: isLeapMonth,
-                        deathAnniversaryLunar: deathStr,
-                        phone: phoneCtrl.text.trim(),
-                        biography: bioCtrl.text.trim(),
-                        parentId: (selectedSide == 'PATERNAL' || selectedSide == 'SELF')
-                            ? selectedParentId
-                            : null,
-                        spouseId: selectedSpouseId,
-                        side: selectedSide,
-                      );
-                      result = state.addMember(newMember);
-                    } else {
-                      final updated = existing.copyWith(
-                        name: nameCtrl.text.trim(),
-                        relation: relationCtrl.text.trim().isNotEmpty
-                            ? relationCtrl.text.trim()
-                            : existing.relation,
-                        branch: branchCtrl.text.trim().isNotEmpty
-                            ? branchCtrl.text.trim()
-                            : existing.branch,
-                        generation: nextGen,
-                        birthYear: int.tryParse(birthYearCtrl.text.trim()),
-                        clearBirthYear: birthYearCtrl.text.trim().isEmpty,
-                        isAlive: isAlive,
-                        deathLunarDay: dDay,
-                        deathLunarMonth: dMonth,
-                        deathLunarLeap: isLeapMonth,
-                        deathAnniversaryLunar: deathStr,
-                        clearDeathInfo: isAlive,
-                        phone: phoneCtrl.text.trim(),
-                        biography: bioCtrl.text.trim(),
-                        parentId: selectedParentId,
-                        clearParent: selectedParentId == null,
-                        spouseId: selectedSpouseId,
-                        clearSpouse: selectedSpouseId == null,
-                        side: selectedSide,
-                      );
-                      result = state.updateMember(updated);
-                    }
-
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        behavior: SnackBarBehavior.floating,
-                        backgroundColor: result.valid
-                            ? AppTheme.primaryEmeraldDark
-                            : AppTheme.loveRose,
-                        content: Text(
-                          result.valid
-                              ? 'Đã lưu hồ sơ ${nameCtrl.text.trim()}!'
-                              : 'Lỗi đồ thị quan hệ: ${result.error}',
-                        ),
-                      ),
-                    );
-                  },
-                  child: const Text('Lưu'),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(labelText: 'Số điện thoại'),
+                  ),
                 ),
               ],
-            );
-          },
-        );
-      },
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        HubFormSection(
+          title: 'Quan hệ gia phả',
+          children: [
+            DropdownButtonFormField<String>(
+              initialValue: selectedSide,
+              decoration: const InputDecoration(labelText: 'Nhánh họ hàng'),
+              items: const [
+                DropdownMenuItem(
+                    value: 'PATERNAL', child: Text('Bên Nội (Cây Phụ Hệ)')),
+                DropdownMenuItem(
+                    value: 'SELF', child: Text('Bản thân (Chủ hộ)')),
+                DropdownMenuItem(
+                    value: 'MATERNAL',
+                    child: Text('Bên Ngoại (Họ hàng mở rộng)')),
+                DropdownMenuItem(
+                    value: 'SPOUSE', child: Text('Dâu / Rể (Vợ / Chồng)')),
+              ],
+              onChanged: (v) {
+                if (v != null) setFormState(() => selectedSide = v);
+              },
+            ),
+            if ((selectedSide == 'PATERNAL' || selectedSide == 'SELF') &&
+                candidateParents.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              DropdownButtonFormField<String?>(
+                initialValue: selectedParentId,
+                decoration: const InputDecoration(labelText: 'Con của'),
+                items: [
+                  const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text('(Không chọn / Đời Khởi Tổ)'),
+                  ),
+                  ...candidateParents.map((m) => DropdownMenuItem<String?>(
+                        value: m.id,
+                        child: Text('${m.name} (Đời ${m.generation})'),
+                      )),
+                ],
+                onChanged: (v) => setFormState(() => selectedParentId = v),
+              ),
+            ],
+            const SizedBox(height: 14),
+            DropdownButtonFormField<String?>(
+              initialValue: selectedSpouseId,
+              decoration: const InputDecoration(labelText: 'Vợ / Chồng (tùy chọn)'),
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('(Chưa liên kết)'),
+                ),
+                ...candidateSpouses.map((m) => DropdownMenuItem<String?>(
+                      value: m.id,
+                      child: Text(m.name),
+                    )),
+              ],
+              onChanged: (v) => setFormState(() => selectedSpouseId = v),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: branchCtrl,
+              decoration: const InputDecoration(labelText: 'Chi / Cành họ'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        HubFormSection(
+          title: 'Tiểu sử & Ngày giỗ (nếu đã mất)',
+          children: [
+            TextField(
+              controller: bioCtrl,
+              minLines: 4,
+              maxLines: 8,
+              decoration: const InputDecoration(
+                labelText: 'Tiểu sử / Công đức / Ghi chú gia sử',
+                alignLabelWithHint: true,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Còn sống',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              value: isAlive,
+              onChanged: (val) => setFormState(() => isAlive = val),
+            ),
+            if (!isAlive) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: lunarDayCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration:
+                          const InputDecoration(labelText: 'Ngày giỗ Âm'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: lunarMonthCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration:
+                          const InputDecoration(labelText: 'Tháng giỗ Âm'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Tháng nhuận Âm lịch'),
+                value: isLeapMonth,
+                onChanged: (v) =>
+                    setFormState(() => isLeapMonth = v ?? false),
+              ),
+            ],
+          ],
+        ),
+      ],
     );
   }
 
