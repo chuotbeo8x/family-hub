@@ -43,11 +43,14 @@ class NativeActionsService {
   static Future<String> generateAndShareGenealogyPdf({
     required String clanName,
     required List<ClanMember> members,
+    String? preface,
+    String? clanHeadName,
+    String? hometown,
     bool shareImmediately = true,
   }) async {
     final pdf = pw.Document(
       title: 'Gia Pha $clanName',
-      author: 'Family Hub & Clan OS',
+      author: 'Family Hub',
     );
 
     final currentYear = DateTime.now().year;
@@ -55,11 +58,8 @@ class NativeActionsService {
       ..sort((a, b) => a.generation.compareTo(b.generation));
     final deceased = sorted.where((m) => !m.isAlive).toList();
 
-    // ASCII-safe transliteration helper because standard PDF built-in Helvetica
-    // does not include Vietnamese diacritics glyphs without bundled TTF fonts.
     String asciiSafe(String input) => _stripVietnameseDiacritics(input);
 
-    // Cover + Summary + Roster Page
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
@@ -91,9 +91,20 @@ class NativeActionsService {
                     fontWeight: pw.FontWeight.bold,
                   ),
                 ),
-                pw.SizedBox(height: 8),
+                if (hometown != null && hometown.trim().isNotEmpty) ...[
+                  pw.SizedBox(height: 4),
+                  pw.Text(
+                    'Que quan: ${asciiSafe(hometown)}',
+                    style: const pw.TextStyle(
+                      color: PdfColors.grey300,
+                      fontSize: 10,
+                    ),
+                  ),
+                ],
+                pw.SizedBox(height: 6),
                 pw.Text(
-                  'Xuat ban tu Family Hub & Clan OS • Nam $currentYear • Tong ${sorted.length} thanh vien',
+                  'Nam $currentYear • Tong ${sorted.length} thanh vien'
+                  '${clanHeadName != null && clanHeadName.isNotEmpty ? " • Truong ho: ${asciiSafe(clanHeadName)}" : ""}',
                   style: const pw.TextStyle(
                     color: PdfColors.grey300,
                     fontSize: 10,
@@ -102,6 +113,23 @@ class NativeActionsService {
               ],
             ),
           ),
+          if (preface != null && preface.trim().isNotEmpty) ...[
+            pw.SizedBox(height: 14),
+            pw.Container(
+              padding: const pw.EdgeInsets.all(12),
+              decoration: pw.BoxDecoration(
+                color: PdfColor.fromHex('#F8FAFC'),
+                borderRadius: pw.BorderRadius.circular(8),
+              ),
+              child: pw.Text(
+                asciiSafe(preface),
+                style: pw.TextStyle(
+                  fontSize: 10,
+                  fontStyle: pw.FontStyle.italic,
+                ),
+              ),
+            ),
+          ],
           pw.SizedBox(height: 20),
           pw.Text(
             '1. DANH SACH THANH VIEN THEO DOI',
@@ -133,7 +161,7 @@ class NativeActionsService {
           if (deceased.isNotEmpty) ...[
             pw.SizedBox(height: 22),
             pw.Text(
-              '2. LICH GIO CHAP NAM $currentYear (THUAT TOAN HO NGOC DUC)',
+              '2. LICH GIO CHAP NAM $currentYear',
               style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
             ),
             pw.SizedBox(height: 8),
@@ -174,11 +202,29 @@ class NativeActionsService {
         ShareParams(
           files: [XFile(filePath)],
           subject: 'Gia phả $clanName ($currentYear)',
-          text: 'Sách Gia Phả & Lịch Giỗ Chạp xuất từ Family Hub & Clan OS',
+          text: 'Sách Gia Phả & Lịch Giỗ Chạp xuất từ Family Hub',
         ),
       );
     }
 
+    return filePath;
+  }
+
+  /// Writes the JSON backup to local storage and opens the native share sheet.
+  static Future<String> shareBackupJsonFile(String jsonContent) async {
+    final now = DateTime.now();
+    final stamp =
+        '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}';
+    final dir = await getApplicationDocumentsDirectory();
+    final filePath = p.join(dir.path, 'family_hub_backup_$stamp.json');
+    await File(filePath).writeAsString(jsonContent, flush: true);
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(filePath)],
+        subject: 'Bản sao lưu dữ liệu Family Hub ($stamp)',
+        text: 'File sao lưu toàn bộ dữ liệu gia đình và cài đặt Family Hub.',
+      ),
+    );
     return filePath;
   }
 

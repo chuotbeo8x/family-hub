@@ -255,4 +255,153 @@ class AppTheme {
       ),
     );
   }
+
+  static bool isDark(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark;
+
+  static Color cardColor(BuildContext context) =>
+      isDark(context) ? const Color(0xFF1E293B) : surfaceCard;
+
+  static Color subtleBg(BuildContext context) =>
+      isDark(context) ? const Color(0xFF0F172A) : warmIvoryBg;
+
+  static Color ink(BuildContext context) =>
+      isDark(context) ? const Color(0xFFF8FAFC) : inkPrimary;
+
+  static Color muted(BuildContext context) =>
+      isDark(context) ? const Color(0xFF94A3B8) : inkMuted;
+
+  /// High-Contrast Midnight Slate Dark Theme matching lightTheme typography structure.
+  static ThemeData get darkTheme {
+    const darkBg = Color(0xFF0F172A);
+    const darkCard = Color(0xFF1E293B);
+    const darkBorder = Color(0xFF334155);
+    const darkInk = Color(0xFFF8FAFC);
+    const darkSecondary = Color(0xFFCBD5E1);
+
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: primaryEmerald,
+      primary: const Color(0xFF10B981),
+      secondary: const Color(0xFF818CF8),
+      tertiary: const Color(0xFFFB7185),
+      surface: darkCard,
+      brightness: Brightness.dark,
+    );
+
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: colorScheme,
+      scaffoldBackgroundColor: darkBg,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      dividerColor: darkBorder,
+      textTheme: const TextTheme(
+        headlineMedium: TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.5,
+          color: darkInk,
+        ),
+        titleLarge: TextStyle(
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+          color: darkInk,
+        ),
+        titleMedium: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.2,
+          color: darkInk,
+        ),
+        bodyLarge: TextStyle(
+          fontSize: 15.5,
+          color: darkInk,
+          height: 1.45,
+        ),
+        bodyMedium: TextStyle(
+          fontSize: 14,
+          color: darkSecondary,
+          height: 1.45,
+        ),
+        labelLarge: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: darkBg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleTextStyle: TextStyle(
+          color: darkInk,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: darkCard,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.1,
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          side: const BorderSide(color: darkBorder, width: 1.2),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFF0F172A),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: darkBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFF10B981), width: 1.5),
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: darkCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: darkCard,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+      ),
+    );
+  }
 }

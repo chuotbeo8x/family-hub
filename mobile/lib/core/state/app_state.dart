@@ -1,39 +1,44 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../notifications/local_alarm_service.dart';
 import '../security/vault_crypto_service.dart';
 import '../storage/local_database.dart';
 import '../utils/lunar_calendar.dart';
 import '../../features/genealogy/data/genealogy_state.dart';
+import 'settings_models.dart';
 
-enum AppSpace {
-  personal,
-  family,
-  clan,
+export 'settings_models.dart';
+
+AppSpace _parseSpace(dynamic raw, AppSpace fallback) {
+  if (raw is String) {
+    final lower = raw.toLowerCase();
+    for (final s in AppSpace.values) {
+      if (s.name == lower) return s;
+    }
+  }
+  return fallback;
 }
 
-enum OptionalModule {
-  vehicles,
-  education,
-  loans,
-  health,
-  notes,
-  mealPlan,
-  scholarship,
-  genealogyBook,
+String spaceToOwnerCode(AppSpace space) {
+  switch (space) {
+    case AppSpace.personal:
+      return 'PERSONAL';
+    case AppSpace.family:
+      return 'FAMILY';
+    case AppSpace.clan:
+      return 'CLAN';
+  }
 }
 
-class ModuleMeta {
-  final OptionalModule id;
-  final String title;
-  final String subtitle;
-  final IconData icon;
-
-  const ModuleMeta({
-    required this.id,
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-  });
+AppSpace ownerCodeToSpace(String code) {
+  switch (code.toUpperCase()) {
+    case 'PERSONAL':
+      return AppSpace.personal;
+    case 'CLAN':
+      return AppSpace.clan;
+    default:
+      return AppSpace.family;
+  }
 }
 
 class LoveMessage {
@@ -76,6 +81,7 @@ class CareSuggestion {
   final String suggestedMessage;
   final bool contacted;
   final String? lastContactedAt;
+  final AppSpace spaceOwner;
 
   const CareSuggestion({
     required this.id,
@@ -85,6 +91,7 @@ class CareSuggestion {
     required this.suggestedMessage,
     this.contacted = false,
     this.lastContactedAt,
+    this.spaceOwner = AppSpace.family,
   });
 
   CareSuggestion copyWith({
@@ -94,6 +101,7 @@ class CareSuggestion {
     String? suggestedMessage,
     bool? contacted,
     String? lastContactedAt,
+    AppSpace? spaceOwner,
   }) =>
       CareSuggestion(
         id: id,
@@ -103,6 +111,7 @@ class CareSuggestion {
         suggestedMessage: suggestedMessage ?? this.suggestedMessage,
         contacted: contacted ?? this.contacted,
         lastContactedAt: lastContactedAt ?? this.lastContactedAt,
+        spaceOwner: spaceOwner ?? this.spaceOwner,
       );
 
   Map<String, dynamic> toJson() => {
@@ -113,6 +122,7 @@ class CareSuggestion {
         'suggestedMessage': suggestedMessage,
         'contacted': contacted,
         'lastContactedAt': lastContactedAt,
+        'spaceOwner': spaceOwner.name,
       };
 
   factory CareSuggestion.fromJson(Map<String, dynamic> j) => CareSuggestion(
@@ -123,6 +133,7 @@ class CareSuggestion {
         suggestedMessage: j['suggestedMessage'] as String,
         contacted: j['contacted'] as bool? ?? false,
         lastContactedAt: j['lastContactedAt'] as String?,
+        spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
       );
 }
 
@@ -134,6 +145,7 @@ class MedicineDose {
   final String memberName;
   final bool taken;
   final String? takenAtLabel;
+  final AppSpace spaceOwner;
 
   const MedicineDose({
     required this.alarmId,
@@ -143,6 +155,7 @@ class MedicineDose {
     required this.memberName,
     this.taken = false,
     this.takenAtLabel,
+    this.spaceOwner = AppSpace.family,
   });
 
   MedicineDose copyWith({
@@ -153,6 +166,7 @@ class MedicineDose {
     bool? taken,
     String? takenAtLabel,
     bool clearTakenAt = false,
+    AppSpace? spaceOwner,
   }) =>
       MedicineDose(
         alarmId: alarmId,
@@ -162,6 +176,7 @@ class MedicineDose {
         memberName: memberName ?? this.memberName,
         taken: taken ?? this.taken,
         takenAtLabel: clearTakenAt ? null : (takenAtLabel ?? this.takenAtLabel),
+        spaceOwner: spaceOwner ?? this.spaceOwner,
       );
 
   Map<String, dynamic> toJson() => {
@@ -172,6 +187,7 @@ class MedicineDose {
         'memberName': memberName,
         'taken': taken,
         'takenAtLabel': takenAtLabel,
+        'spaceOwner': spaceOwner.name,
       };
 
   factory MedicineDose.fromJson(Map<String, dynamic> j) => MedicineDose(
@@ -182,6 +198,7 @@ class MedicineDose {
         memberName: j['memberName'] as String,
         taken: j['taken'] as bool? ?? false,
         takenAtLabel: j['takenAtLabel'] as String?,
+        spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
       );
 }
 
@@ -190,19 +207,27 @@ class ShoppingItem {
   final String name;
   final String? boughtBy;
   final bool bought;
+  final AppSpace spaceOwner;
 
   const ShoppingItem({
     required this.id,
     required this.name,
     this.boughtBy,
     this.bought = false,
+    this.spaceOwner = AppSpace.family,
   });
 
-  ShoppingItem copyWith({bool? bought, String? boughtBy}) => ShoppingItem(
+  ShoppingItem copyWith({
+    bool? bought,
+    String? boughtBy,
+    AppSpace? spaceOwner,
+  }) =>
+      ShoppingItem(
         id: id,
         name: name,
         boughtBy: boughtBy ?? this.boughtBy,
         bought: bought ?? this.bought,
+        spaceOwner: spaceOwner ?? this.spaceOwner,
       );
 
   Map<String, dynamic> toJson() => {
@@ -210,6 +235,7 @@ class ShoppingItem {
         'name': name,
         'boughtBy': boughtBy,
         'bought': bought,
+        'spaceOwner': spaceOwner.name,
       };
 
   factory ShoppingItem.fromJson(Map<String, dynamic> j) => ShoppingItem(
@@ -217,6 +243,7 @@ class ShoppingItem {
         name: j['name'] as String,
         boughtBy: j['boughtBy'] as String?,
         bought: j['bought'] as bool? ?? false,
+        spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
       );
 }
 
@@ -230,6 +257,7 @@ class ExpenseRecord {
   final String date;
   final String note;
   final String? familyId;
+  final AppSpace spaceOwner;
 
   const ExpenseRecord({
     required this.id,
@@ -241,7 +269,9 @@ class ExpenseRecord {
     required this.date,
     this.note = '',
     this.familyId,
-  });
+    AppSpace? spaceOwner,
+  }) : spaceOwner =
+            spaceOwner ?? (isShared ? AppSpace.family : AppSpace.personal);
 
   ExpenseRecord copyWith({
     String? title,
@@ -252,18 +282,26 @@ class ExpenseRecord {
     String? date,
     String? note,
     String? familyId,
-  }) =>
-      ExpenseRecord(
-        id: id,
-        title: title ?? this.title,
-        amount: amount ?? this.amount,
-        category: category ?? this.category,
-        isShared: isShared ?? this.isShared,
-        isIncome: isIncome ?? this.isIncome,
-        date: date ?? this.date,
-        note: note ?? this.note,
-        familyId: familyId ?? this.familyId,
-      );
+    AppSpace? spaceOwner,
+  }) {
+    final nextShared = isShared ?? this.isShared;
+    final nextSpace = spaceOwner ??
+        (isShared != null
+            ? (nextShared ? AppSpace.family : AppSpace.personal)
+            : this.spaceOwner);
+    return ExpenseRecord(
+      id: id,
+      title: title ?? this.title,
+      amount: amount ?? this.amount,
+      category: category ?? this.category,
+      isShared: nextShared,
+      isIncome: isIncome ?? this.isIncome,
+      date: date ?? this.date,
+      note: note ?? this.note,
+      familyId: familyId ?? this.familyId,
+      spaceOwner: nextSpace,
+    );
+  }
 
   ExpenseRecord promoteToFamily(String targetFamilyId) => ExpenseRecord(
         id: id,
@@ -275,6 +313,7 @@ class ExpenseRecord {
         date: date,
         note: note,
         familyId: targetFamilyId,
+        spaceOwner: AppSpace.family,
       );
 
   Map<String, dynamic> toJson() => {
@@ -287,19 +326,27 @@ class ExpenseRecord {
         'date': date,
         'note': note,
         'familyId': familyId,
+        'spaceOwner': spaceOwner.name,
       };
 
-  factory ExpenseRecord.fromJson(Map<String, dynamic> j) => ExpenseRecord(
-        id: j['id'] as String,
-        title: j['title'] as String,
-        amount: (j['amount'] as num).toInt(),
-        category: j['category'] as String,
-        isShared: j['isShared'] as bool? ?? false,
-        isIncome: j['isIncome'] as bool? ?? false,
-        date: j['date'] as String,
-        note: j['note'] as String? ?? '',
-        familyId: j['familyId'] as String?,
-      );
+  factory ExpenseRecord.fromJson(Map<String, dynamic> j) {
+    final shared = j['isShared'] as bool? ?? false;
+    return ExpenseRecord(
+      id: j['id'] as String,
+      title: j['title'] as String,
+      amount: (j['amount'] as num).toInt(),
+      category: j['category'] as String,
+      isShared: shared,
+      isIncome: j['isIncome'] as bool? ?? false,
+      date: j['date'] as String,
+      note: j['note'] as String? ?? '',
+      familyId: j['familyId'] as String?,
+      spaceOwner: _parseSpace(
+        j['spaceOwner'],
+        shared ? AppSpace.family : AppSpace.personal,
+      ),
+    );
+  }
 }
 
 class RecurringBill {
@@ -308,6 +355,7 @@ class RecurringBill {
   final int estimatedAmount;
   final int dueDayOfMonth;
   final bool paidThisMonth;
+  final AppSpace spaceOwner;
 
   const RecurringBill({
     required this.id,
@@ -315,6 +363,7 @@ class RecurringBill {
     required this.estimatedAmount,
     required this.dueDayOfMonth,
     this.paidThisMonth = false,
+    this.spaceOwner = AppSpace.family,
   });
 
   RecurringBill copyWith({
@@ -322,6 +371,7 @@ class RecurringBill {
     int? estimatedAmount,
     int? dueDayOfMonth,
     bool? paidThisMonth,
+    AppSpace? spaceOwner,
   }) =>
       RecurringBill(
         id: id,
@@ -329,6 +379,7 @@ class RecurringBill {
         estimatedAmount: estimatedAmount ?? this.estimatedAmount,
         dueDayOfMonth: dueDayOfMonth ?? this.dueDayOfMonth,
         paidThisMonth: paidThisMonth ?? this.paidThisMonth,
+        spaceOwner: spaceOwner ?? this.spaceOwner,
       );
 
   Map<String, dynamic> toJson() => {
@@ -337,6 +388,7 @@ class RecurringBill {
         'estimatedAmount': estimatedAmount,
         'dueDayOfMonth': dueDayOfMonth,
         'paidThisMonth': paidThisMonth,
+        'spaceOwner': spaceOwner.name,
       };
 
   factory RecurringBill.fromJson(Map<String, dynamic> j) => RecurringBill(
@@ -345,6 +397,7 @@ class RecurringBill {
         estimatedAmount: (j['estimatedAmount'] as num).toInt(),
         dueDayOfMonth: (j['dueDayOfMonth'] as num).toInt(),
         paidThisMonth: j['paidThisMonth'] as bool? ?? false,
+        spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
       );
 }
 
@@ -370,6 +423,7 @@ class LoanRecord {
   final String dueDate;
   final String note;
   final bool paidThisMonth;
+  final AppSpace spaceOwner;
 
   const LoanRecord({
     required this.id,
@@ -381,6 +435,7 @@ class LoanRecord {
     required this.dueDate,
     this.note = '',
     this.paidThisMonth = false,
+    this.spaceOwner = AppSpace.family,
   });
 
   LoanRecord copyWith({
@@ -392,6 +447,7 @@ class LoanRecord {
     String? dueDate,
     String? note,
     bool? paidThisMonth,
+    AppSpace? spaceOwner,
   }) =>
       LoanRecord(
         id: id,
@@ -403,6 +459,7 @@ class LoanRecord {
         dueDate: dueDate ?? this.dueDate,
         note: note ?? this.note,
         paidThisMonth: paidThisMonth ?? this.paidThisMonth,
+        spaceOwner: spaceOwner ?? this.spaceOwner,
       );
 
   Map<String, dynamic> toJson() => {
@@ -415,6 +472,7 @@ class LoanRecord {
         'dueDate': dueDate,
         'note': note,
         'paidThisMonth': paidThisMonth,
+        'spaceOwner': spaceOwner.name,
       };
 
   factory LoanRecord.fromJson(Map<String, dynamic> j) => LoanRecord(
@@ -427,6 +485,7 @@ class LoanRecord {
         dueDate: j['dueDate'] as String,
         note: j['note'] as String? ?? '',
         paidThisMonth: j['paidThisMonth'] as bool? ?? false,
+        spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
       );
 }
 
@@ -562,6 +621,7 @@ class VehicleRecord {
   final String insuranceDue;
   final String maintenanceNote;
   final bool inspectionBooked;
+  final AppSpace spaceOwner;
 
   const VehicleRecord({
     required this.id,
@@ -573,6 +633,7 @@ class VehicleRecord {
     required this.insuranceDue,
     this.maintenanceNote = '',
     this.inspectionBooked = false,
+    this.spaceOwner = AppSpace.family,
   });
 
   VehicleRecord copyWith({
@@ -584,6 +645,7 @@ class VehicleRecord {
     String? insuranceDue,
     String? maintenanceNote,
     bool? inspectionBooked,
+    AppSpace? spaceOwner,
   }) =>
       VehicleRecord(
         id: id,
@@ -595,6 +657,7 @@ class VehicleRecord {
         insuranceDue: insuranceDue ?? this.insuranceDue,
         maintenanceNote: maintenanceNote ?? this.maintenanceNote,
         inspectionBooked: inspectionBooked ?? this.inspectionBooked,
+        spaceOwner: spaceOwner ?? this.spaceOwner,
       );
 
   Map<String, dynamic> toJson() => {
@@ -607,6 +670,7 @@ class VehicleRecord {
         'insuranceDue': insuranceDue,
         'maintenanceNote': maintenanceNote,
         'inspectionBooked': inspectionBooked,
+        'spaceOwner': spaceOwner.name,
       };
 
   factory VehicleRecord.fromJson(Map<String, dynamic> j) => VehicleRecord(
@@ -619,6 +683,7 @@ class VehicleRecord {
         insuranceDue: j['insuranceDue'] as String,
         maintenanceNote: j['maintenanceNote'] as String? ?? '',
         inspectionBooked: j['inspectionBooked'] as bool? ?? false,
+        spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
       );
 }
 
@@ -629,6 +694,7 @@ class VaccineShot {
   final String scheduledDate;
   final String clinicNote;
   final bool completed;
+  final AppSpace spaceOwner;
 
   const VaccineShot({
     required this.id,
@@ -637,6 +703,7 @@ class VaccineShot {
     required this.scheduledDate,
     this.clinicNote = '',
     this.completed = false,
+    this.spaceOwner = AppSpace.family,
   });
 
   VaccineShot copyWith({
@@ -645,6 +712,7 @@ class VaccineShot {
     String? scheduledDate,
     String? clinicNote,
     bool? completed,
+    AppSpace? spaceOwner,
   }) =>
       VaccineShot(
         id: id,
@@ -653,6 +721,7 @@ class VaccineShot {
         scheduledDate: scheduledDate ?? this.scheduledDate,
         clinicNote: clinicNote ?? this.clinicNote,
         completed: completed ?? this.completed,
+        spaceOwner: spaceOwner ?? this.spaceOwner,
       );
 
   Map<String, dynamic> toJson() => {
@@ -662,6 +731,7 @@ class VaccineShot {
         'scheduledDate': scheduledDate,
         'clinicNote': clinicNote,
         'completed': completed,
+        'spaceOwner': spaceOwner.name,
       };
 
   factory VaccineShot.fromJson(Map<String, dynamic> j) => VaccineShot(
@@ -671,6 +741,7 @@ class VaccineShot {
         scheduledDate: j['scheduledDate'] as String,
         clinicNote: j['clinicNote'] as String? ?? '',
         completed: j['completed'] as bool? ?? false,
+        spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
       );
 }
 
@@ -680,6 +751,7 @@ class ExamSchedule {
   final String title;
   final String examDate;
   final String notes;
+  final AppSpace spaceOwner;
 
   const ExamSchedule({
     required this.id,
@@ -687,6 +759,7 @@ class ExamSchedule {
     required this.title,
     required this.examDate,
     this.notes = '',
+    this.spaceOwner = AppSpace.family,
   });
 
   ExamSchedule copyWith({
@@ -694,6 +767,7 @@ class ExamSchedule {
     String? title,
     String? examDate,
     String? notes,
+    AppSpace? spaceOwner,
   }) =>
       ExamSchedule(
         id: id,
@@ -701,6 +775,7 @@ class ExamSchedule {
         title: title ?? this.title,
         examDate: examDate ?? this.examDate,
         notes: notes ?? this.notes,
+        spaceOwner: spaceOwner ?? this.spaceOwner,
       );
 
   Map<String, dynamic> toJson() => {
@@ -709,6 +784,7 @@ class ExamSchedule {
         'title': title,
         'examDate': examDate,
         'notes': notes,
+        'spaceOwner': spaceOwner.name,
       };
 
   factory ExamSchedule.fromJson(Map<String, dynamic> j) => ExamSchedule(
@@ -717,6 +793,7 @@ class ExamSchedule {
         title: j['title'] as String,
         examDate: j['examDate'] as String,
         notes: j['notes'] as String? ?? '',
+        spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
       );
 }
 
@@ -725,7 +802,7 @@ class SharedNote {
   final String title;
   final String content;
   final String updatedBy;
-  final String spaceOwner; // 'FAMILY' | 'PERSONAL'
+  final String spaceOwner; // 'FAMILY' | 'PERSONAL' | 'CLAN'
   final bool pinned;
 
   const SharedNote({
@@ -781,6 +858,7 @@ class CustomCalendarEvent {
   final String branch;
   final String note;
   final bool isEditable;
+  final AppSpace spaceOwner;
 
   const CustomCalendarEvent({
     required this.id,
@@ -791,7 +869,9 @@ class CustomCalendarEvent {
     this.branch = 'Gia Đình',
     this.note = '',
     this.isEditable = true,
-  });
+    AppSpace? spaceOwner,
+  }) : spaceOwner =
+            spaceOwner ?? (isClanAnniversary ? AppSpace.clan : AppSpace.family);
 
   CustomCalendarEvent copyWith({
     String? title,
@@ -800,6 +880,7 @@ class CustomCalendarEvent {
     bool? isClanAnniversary,
     String? branch,
     String? note,
+    AppSpace? spaceOwner,
   }) =>
       CustomCalendarEvent(
         id: id,
@@ -810,6 +891,7 @@ class CustomCalendarEvent {
         branch: branch ?? this.branch,
         note: note ?? this.note,
         isEditable: isEditable,
+        spaceOwner: spaceOwner ?? this.spaceOwner,
       );
 
   Map<String, dynamic> toJson() => {
@@ -822,22 +904,29 @@ class CustomCalendarEvent {
         'isClanAnniversary': isClanAnniversary,
         'branch': branch,
         'note': note,
+        'spaceOwner': spaceOwner.name,
       };
 
-  factory CustomCalendarEvent.fromJson(Map<String, dynamic> j) =>
-      CustomCalendarEvent(
-        id: j['id'] as String,
-        title: j['title'] as String,
-        solarDate: SolarDate(
-          day: (j['day'] as num).toInt(),
-          month: (j['month'] as num).toInt(),
-          year: (j['year'] as num).toInt(),
-        ),
-        lunarLabel: j['lunarLabel'] as String,
-        isClanAnniversary: j['isClanAnniversary'] as bool? ?? false,
-        branch: j['branch'] as String? ?? 'Gia Đình',
-        note: j['note'] as String? ?? '',
-      );
+  factory CustomCalendarEvent.fromJson(Map<String, dynamic> j) {
+    final isClan = j['isClanAnniversary'] as bool? ?? false;
+    return CustomCalendarEvent(
+      id: j['id'] as String,
+      title: j['title'] as String,
+      solarDate: SolarDate(
+        day: (j['day'] as num).toInt(),
+        month: (j['month'] as num).toInt(),
+        year: (j['year'] as num).toInt(),
+      ),
+      lunarLabel: j['lunarLabel'] as String,
+      isClanAnniversary: isClan,
+      branch: j['branch'] as String? ?? 'Gia Đình',
+      note: j['note'] as String? ?? '',
+      spaceOwner: _parseSpace(
+        j['spaceOwner'],
+        isClan ? AppSpace.clan : AppSpace.family,
+      ),
+    );
+  }
 }
 
 class ScholarshipAward {
@@ -847,6 +936,7 @@ class ScholarshipAward {
   final String schoolYear;
   final int rewardAmount;
   final bool claimed;
+  final AppSpace spaceOwner;
 
   const ScholarshipAward({
     required this.id,
@@ -855,6 +945,7 @@ class ScholarshipAward {
     required this.schoolYear,
     required this.rewardAmount,
     this.claimed = true,
+    this.spaceOwner = AppSpace.clan,
   });
 
   Map<String, dynamic> toJson() => {
@@ -864,6 +955,7 @@ class ScholarshipAward {
         'schoolYear': schoolYear,
         'rewardAmount': rewardAmount,
         'claimed': claimed,
+        'spaceOwner': spaceOwner.name,
       };
 
   factory ScholarshipAward.fromJson(Map<String, dynamic> j) => ScholarshipAward(
@@ -873,6 +965,7 @@ class ScholarshipAward {
         schoolYear: j['schoolYear'] as String,
         rewardAmount: (j['rewardAmount'] as num).toInt(),
         claimed: j['claimed'] as bool? ?? true,
+        spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.clan),
       );
 }
 
@@ -948,13 +1041,23 @@ class FamilyHubState extends ChangeNotifier {
     super.dispose();
   }
 
-  /// Hydrates all state from SQLite on app startup.
+  /// Hydrates all state from local storage on app startup.
   Future<void> loadFromStorage() async {
     try {
       await alarmService.initialize();
       final saved = await storage.readJson(_storageKey);
       if (saved != null) {
         _applyJson(saved);
+      }
+      if (_appSettings.launchInSeniorMode) {
+        _isSeniorMode = true;
+      }
+      if (_appSettings.defaultStartupSpace != null) {
+        _activeSpace = _appSettings.defaultStartupSpace!;
+      }
+      if (genealogy.members
+          .any((m) => m.id == _userProfile.linkedGenealogyMemberId)) {
+        genealogy.setEgoMember(_userProfile.linkedGenealogyMemberId);
       }
     } catch (_) {
       // Keep default seed data if storage is unavailable
@@ -976,6 +1079,68 @@ class FamilyHubState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ==================== 3-TIER SETTINGS ====================
+  AppSettings _appSettings = const AppSettings();
+  UserProfileSettings _userProfile = const UserProfileSettings();
+  final Map<AppSpace, SpaceSettings> _spaceSettings =
+      SpaceSettings.createDefaults();
+
+  AppSettings get appSettings => _appSettings;
+  UserProfileSettings get userProfile => _userProfile;
+
+  SpaceSettings spaceSettings([AppSpace? space]) =>
+      _spaceSettings[space ?? _activeSpace]!;
+
+  void updateAppSettings(AppSettings updated) {
+    _appSettings = updated;
+    if (updated.launchInSeniorMode && !_isSeniorMode) {
+      _isSeniorMode = true;
+    }
+    _commit();
+  }
+
+  void updateUserProfile(UserProfileSettings updated) {
+    _userProfile = updated;
+    if (genealogy.members.any((m) => m.id == updated.linkedGenealogyMemberId)) {
+      genealogy.setEgoMember(updated.linkedGenealogyMemberId);
+    }
+    _emergencyGrant = EmergencyBreakGlassGrant(
+      grantedToName: updated.breakGlassDelegateName,
+      grantedToRelation: 'Người thân được ủy quyền',
+      active: _emergencyGrant.active,
+      expiresAt: _emergencyGrant.expiresAt,
+    );
+    _commit();
+  }
+
+  void updateSpaceSettings(SpaceSettings updated) {
+    _spaceSettings[updated.space] = updated;
+    _commit();
+  }
+
+  void addSpaceMember(AppSpace space, SpaceMember member) {
+    final current = spaceSettings(space);
+    final next = List<SpaceMember>.from(current.members)..add(member);
+    _spaceSettings[space] = current.copyWith(members: next);
+    _commit();
+  }
+
+  void updateSpaceMember(AppSpace space, SpaceMember updated) {
+    final current = spaceSettings(space);
+    final next = current.members
+        .map((m) => m.id == updated.id ? updated : m)
+        .toList();
+    _spaceSettings[space] = current.copyWith(members: next);
+    _commit();
+  }
+
+  void removeSpaceMember(AppSpace space, String memberId) {
+    final current = spaceSettings(space);
+    final next = current.members.where((m) => m.id != memberId).toList();
+    _spaceSettings[space] = current.copyWith(members: next);
+    _commit();
+  }
+
   // ==================== SPACE & NAVIGATION ====================
   AppSpace _activeSpace = AppSpace.family;
   bool _isSeniorMode = false;
@@ -987,16 +1152,18 @@ class FamilyHubState extends ChangeNotifier {
   int get currentTabIndex => _currentTabIndex;
   String get backendUrl => _backendUrl;
 
-  String get spaceTitle {
-    switch (_activeSpace) {
-      case AppSpace.personal:
-        return 'Sổ Cá Nhân (Nguyễn Hùng)';
-      case AppSpace.family:
-        return 'Tổ Ấm Nhỏ (Hùng & Mai)';
-      case AppSpace.clan:
-        return 'Đại Tộc Nguyễn Văn (Chi 2)';
+  String spaceTitleFor(AppSpace space) {
+    final cfg = spaceSettings(space);
+    if (space == AppSpace.personal && cfg.name == 'Sổ Cá Nhân') {
+      return 'Sổ Cá Nhân (${_userProfile.fullName})';
     }
+    if (space == AppSpace.clan && cfg.clanBranch.isNotEmpty) {
+      return '${cfg.name} (${cfg.clanBranch})';
+    }
+    return cfg.name;
   }
+
+  String get spaceTitle => spaceTitleFor(_activeSpace);
 
   String get spaceHubNavLabel {
     switch (_activeSpace) {
@@ -1029,78 +1196,71 @@ class FamilyHubState extends ChangeNotifier {
     _commit();
   }
 
-  // ==================== OPTIONAL MODULES ====================
+  // ==================== PER-SPACE MODULES ====================
   static const List<ModuleMeta> optionalModulesMeta = [
     ModuleMeta(
       id: OptionalModule.vehicles,
-      title: 'Phương Tiện Xe Cộ',
-      subtitle: 'Hạn đăng kiểm, bảo hiểm, thay dầu',
+      title: 'Xe Cộ',
+      subtitle: 'Hạn đăng kiểm, bảo hiểm và bảo dưỡng',
       icon: Icons.directions_car_rounded,
     ),
     ModuleMeta(
       id: OptionalModule.education,
-      title: 'Học Tập & Giáo Dục',
-      subtitle: 'Lịch thi, kết nối Quỹ Khuyến Học dòng họ',
+      title: 'Học Tập',
+      subtitle: 'Theo dõi lịch thi và tiến độ học tập',
       icon: Icons.school_rounded,
     ),
     ModuleMeta(
       id: OptionalModule.loans,
-      title: 'Quản Lý Khoản Vay & Nợ',
-      subtitle: 'Theo dõi dư nợ giảm dần, hạn trả góp',
+      title: 'Vay & Nợ',
+      subtitle: 'Theo dõi dư nợ và kỳ trả góp hàng tháng',
       icon: Icons.credit_card_rounded,
     ),
     ModuleMeta(
       id: OptionalModule.health,
-      title: 'Sổ Tiêm Chủng & Tủ Thuốc',
-      subtitle: 'Theo dõi tiêm chủng bé & tủ thuốc gia đình',
+      title: 'Sức Khỏe',
+      subtitle: 'Tủ thuốc, lịch uống thuốc và sổ tiêm chủng',
       icon: Icons.medical_services_rounded,
     ),
     ModuleMeta(
       id: OptionalModule.notes,
-      title: 'Ghi Chú Dùng Chung',
-      subtitle: 'Mật khẩu Wifi, mã khóa cửa, dặn dò chung',
+      title: 'Ghi Chú',
+      subtitle: 'Lưu mật khẩu Wifi, mã khóa cửa, dặn dò',
       icon: Icons.sticky_note_2_rounded,
     ),
     ModuleMeta(
       id: OptionalModule.mealPlan,
-      title: 'Kế Hoạch Thực Đơn Tuần',
-      subtitle: 'Bữa tối hôm nay & danh sách đi chợ đồng bộ',
+      title: 'Thực Đơn',
+      subtitle: 'Kế hoạch bữa ăn trong tuần và đi chợ',
       icon: Icons.restaurant_menu_rounded,
     ),
     ModuleMeta(
       id: OptionalModule.scholarship,
-      title: 'Quỹ Khuyến Học & Sổ Vàng',
-      subtitle: 'Khen thưởng học sinh giỏi trong dòng họ',
+      title: 'Quỹ Khuyến Học',
+      subtitle: 'Sổ vàng khen thưởng học tập trong dòng họ',
       icon: Icons.emoji_events_rounded,
     ),
     ModuleMeta(
       id: OptionalModule.genealogyBook,
-      title: 'Xuất Bản Sách Gia Phả PDF',
-      subtitle: 'Tổng hợp phả đồ & gia sử ra file PDF in ấn',
+      title: 'Sách Gia Phả',
+      subtitle: 'Tổng hợp phả đồ và xuất bản file PDF in ấn',
       icon: Icons.menu_book_rounded,
     ),
   ];
 
-  final Map<OptionalModule, bool> _enabledModules = {
-    OptionalModule.vehicles: true,
-    OptionalModule.education: true,
-    OptionalModule.loans: true,
-    OptionalModule.health: true,
-    OptionalModule.notes: true,
-    OptionalModule.mealPlan: true,
-    OptionalModule.scholarship: true,
-    OptionalModule.genealogyBook: true,
-  };
+  bool isModuleEnabled(OptionalModule module, [AppSpace? space]) =>
+      spaceSettings(space ?? _activeSpace).isModuleEnabled(module);
 
-  bool isModuleEnabled(OptionalModule module) =>
-      _enabledModules[module] ?? false;
-
-  void toggleModule(OptionalModule module, bool enabled) {
-    _enabledModules[module] = enabled;
+  void toggleModule(OptionalModule module, bool enabled, [AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    final current = spaceSettings(target);
+    final nextMap = Map<OptionalModule, bool>.from(current.enabledModules)
+      ..[module] = enabled;
+    _spaceSettings[target] = current.copyWith(enabledModules: nextMap);
     _commit();
   }
 
-  // ==================== NHỊP CẦU YÊU THƯƠNG (CORE) ====================
+  // ==================== NHỊP CẦU YÊU THƯƠNG ====================
   final List<CareSuggestion> _careSuggestions = [
     const CareSuggestion(
       id: 'care_1',
@@ -1110,6 +1270,7 @@ class FamilyHubState extends ChangeNotifier {
           'Hôm nay ở quê trời rét đậm 13°C và đã 6 ngày bạn chưa gọi điện hỏi thăm Mẹ Hoa.',
       suggestedMessage:
           'Mẹ ơi quê rét đậm, mẹ nhớ giữ ấm cổ và bật bình nóng lạnh tắm sớm nhé ạ. Tối con xong việc con gọi mẹ nha!',
+      spaceOwner: AppSpace.family,
     ),
     const CareSuggestion(
       id: 'care_2',
@@ -1119,6 +1280,7 @@ class FamilyHubState extends ChangeNotifier {
           'Sắp tới có lễ Giỗ Cụ Thứ Chi 2. Hãy gọi hỏi thăm sức khỏe Bác và bàn chuyện mâm cỗ họ.',
       suggestedMessage:
           'Cháu chào Bác Cả ạ, cuối tuần giỗ Cụ cháu xin phép qua sớm phụ gia đình chuẩn bị ạ!',
+      spaceOwner: AppSpace.clan,
     ),
   ];
 
@@ -1135,6 +1297,11 @@ class FamilyHubState extends ChangeNotifier {
 
   List<CareSuggestion> get careSuggestions =>
       List.unmodifiable(_careSuggestions);
+  List<CareSuggestion> careForSpace([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    return _careSuggestions.where((c) => c.spaceOwner == target).toList();
+  }
+
   List<LoveMessage> get loveMessages => List.unmodifiable(_loveMessages);
 
   void addCareSuggestion(CareSuggestion item) {
@@ -1208,6 +1375,7 @@ class FamilyHubState extends ChangeNotifier {
       timeLabel: '08:00',
       dosage: '1 viên Amlodipine 5mg (Huyết áp) - Sau ăn sáng',
       memberName: 'Bố Dũng / Ông Nội',
+      spaceOwner: AppSpace.family,
     ),
     const MedicineDose(
       alarmId: 102,
@@ -1215,10 +1383,23 @@ class FamilyHubState extends ChangeNotifier {
       timeLabel: '20:00',
       dosage: '1 viên Canxi & Vitamin D3 - Sau ăn tối',
       memberName: 'Mẹ Hoa / Bà Nội',
+      spaceOwner: AppSpace.family,
+    ),
+    const MedicineDose(
+      alarmId: 103,
+      title: 'Vitamin Tổng Hợp & Omega 3',
+      timeLabel: '07:30',
+      dosage: '1 viên sau bữa sáng',
+      memberName: 'Nguyễn Hùng',
+      spaceOwner: AppSpace.personal,
     ),
   ];
 
   List<MedicineDose> get medicineDoses => List.unmodifiable(_medicineDoses);
+  List<MedicineDose> medicinesForSpace([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    return _medicineDoses.where((d) => d.spaceOwner == target).toList();
+  }
 
   DateTime _timeFromLabel(String label) {
     final now = DateTime.now();
@@ -1229,6 +1410,7 @@ class FamilyHubState extends ChangeNotifier {
   }
 
   Future<void> _scheduleInitialAlarms() async {
+    if (!_appSettings.notifyMedicine) return;
     for (final dose in List<MedicineDose>.from(_medicineDoses)) {
       if (!dose.taken) {
         await alarmService.scheduleMedicineReminder(
@@ -1246,6 +1428,7 @@ class FamilyHubState extends ChangeNotifier {
     required String timeLabel,
     required String dosage,
     required String memberName,
+    AppSpace? spaceOwner,
   }) async {
     final newId = DateTime.now().millisecondsSinceEpoch % 100000 + 200;
     final dose = MedicineDose(
@@ -1254,14 +1437,17 @@ class FamilyHubState extends ChangeNotifier {
       timeLabel: timeLabel.trim(),
       dosage: dosage.trim(),
       memberName: memberName.trim(),
+      spaceOwner: spaceOwner ?? _activeSpace,
     );
     _medicineDoses.add(dose);
-    await alarmService.scheduleMedicineReminder(
-      id: dose.alarmId,
-      title: '${dose.title} (${dose.memberName})',
-      body: dose.dosage,
-      time: _timeFromLabel(dose.timeLabel),
-    );
+    if (_appSettings.notifyMedicine) {
+      await alarmService.scheduleMedicineReminder(
+        id: dose.alarmId,
+        title: '${dose.title} (${dose.memberName})',
+        body: dose.dosage,
+        time: _timeFromLabel(dose.timeLabel),
+      );
+    }
     _commit();
   }
 
@@ -1404,6 +1590,7 @@ class FamilyHubState extends ChangeNotifier {
       date: '01/11',
       note: 'Quỹ cố định đầu tháng của 2 vợ chồng',
       familyId: 'fam-100',
+      spaceOwner: AppSpace.family,
     ),
     const ExpenseRecord(
       id: 'exp_1',
@@ -1414,6 +1601,7 @@ class FamilyHubState extends ChangeNotifier {
       date: 'Hôm nay',
       note: 'Siêu thị WinMart gần nhà',
       familyId: 'fam-100',
+      spaceOwner: AppSpace.family,
     ),
     const ExpenseRecord(
       id: 'exp_2',
@@ -1424,6 +1612,7 @@ class FamilyHubState extends ChangeNotifier {
       date: 'Hôm qua',
       note: 'Thanh toán qua App ngân hàng',
       familyId: 'fam-100',
+      spaceOwner: AppSpace.family,
     ),
     const ExpenseRecord(
       id: 'exp_3',
@@ -1433,6 +1622,7 @@ class FamilyHubState extends ChangeNotifier {
       isShared: false,
       date: '24/11',
       note: 'Chi tiêu cá nhân riêng tư',
+      spaceOwner: AppSpace.personal,
     ),
     const ExpenseRecord(
       id: 'exp_4',
@@ -1443,6 +1633,28 @@ class FamilyHubState extends ChangeNotifier {
       date: '20/11',
       note: 'Chuyển khoản Bác Cả Trưởng Họ',
       familyId: 'fam-100',
+      spaceOwner: AppSpace.family,
+    ),
+    const ExpenseRecord(
+      id: 'clan_inc_1',
+      title: 'Thu đóng góp Quỹ Họ & Khuyến Học năm 2026',
+      amount: 32000000,
+      category: 'Quỹ họ',
+      isShared: false,
+      isIncome: true,
+      date: '10/11',
+      note: 'Tổng hợp đóng góp của 16 hộ gia đình Chi 1 & Chi 2',
+      spaceOwner: AppSpace.clan,
+    ),
+    const ExpenseRecord(
+      id: 'clan_exp_1',
+      title: 'Sắm lễ & tu sửa đèn điện Nhà thờ Họ',
+      amount: 3500000,
+      category: 'Nhà thờ tổ',
+      isShared: false,
+      date: '18/11',
+      note: 'Bác Cả và chú Tuấn nghiệm thu',
+      spaceOwner: AppSpace.clan,
     ),
   ];
 
@@ -1453,6 +1665,7 @@ class FamilyHubState extends ChangeNotifier {
       estimatedAmount: 1200000,
       dueDayOfMonth: 15,
       paidThisMonth: true,
+      spaceOwner: AppSpace.family,
     ),
     const RecurringBill(
       id: 'bill_2',
@@ -1460,6 +1673,7 @@ class FamilyHubState extends ChangeNotifier {
       estimatedAmount: 265000,
       dueDayOfMonth: 28,
       paidThisMonth: false,
+      spaceOwner: AppSpace.family,
     ),
     const RecurringBill(
       id: 'bill_3',
@@ -1467,11 +1681,41 @@ class FamilyHubState extends ChangeNotifier {
       estimatedAmount: 1650000,
       dueDayOfMonth: 5,
       paidThisMonth: false,
+      spaceOwner: AppSpace.family,
+    ),
+    const RecurringBill(
+      id: 'bill_4',
+      title: 'Gói cước Di động & Lưu trữ cá nhân',
+      estimatedAmount: 199000,
+      dueDayOfMonth: 26,
+      paidThisMonth: false,
+      spaceOwner: AppSpace.personal,
     ),
   ];
 
   List<ExpenseRecord> get expenses => List.unmodifiable(_expenses);
   List<RecurringBill> get recurringBills => List.unmodifiable(_recurringBills);
+
+  List<ExpenseRecord> expensesForSpace([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    return _expenses.where((e) => e.spaceOwner == target).toList();
+  }
+
+  List<RecurringBill> billsForSpace([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    return _recurringBills.where((b) => b.spaceOwner == target).toList();
+  }
+
+  int incomeTotalForSpace([AppSpace? space]) => expensesForSpace(space)
+      .where((e) => e.isIncome)
+      .fold(0, (sum, e) => sum + e.amount);
+
+  int expenseTotalForSpace([AppSpace? space]) => expensesForSpace(space)
+      .where((e) => !e.isIncome)
+      .fold(0, (sum, e) => sum + e.amount);
+
+  int balanceForSpace([AppSpace? space]) =>
+      incomeTotalForSpace(space) - expenseTotalForSpace(space);
 
   int get sharedIncomeTotal => _expenses
       .where((e) => e.isShared && e.isIncome)
@@ -1482,6 +1726,14 @@ class FamilyHubState extends ChangeNotifier {
       .fold(0, (sum, e) => sum + e.amount);
 
   int get sharedBalance => sharedIncomeTotal - sharedExpenseTotal;
+
+  Map<String, int> expenseByCategoryForSpace([AppSpace? space]) {
+    final map = <String, int>{};
+    for (final e in expensesForSpace(space).where((e) => !e.isIncome)) {
+      map[e.category] = (map[e.category] ?? 0) + e.amount;
+    }
+    return map;
+  }
 
   Map<String, int> get expenseByCategory {
     final map = <String, int>{};
@@ -1537,10 +1789,11 @@ class FamilyHubState extends ChangeNotifier {
           title: bill.title,
           amount: bill.estimatedAmount,
           category: 'Hóa đơn',
-          isShared: true,
+          isShared: bill.spaceOwner == AppSpace.family,
           date: 'Hôm nay',
           note: 'Thanh toán hóa đơn định kỳ ngày ${bill.dueDayOfMonth} hàng tháng',
-          familyId: 'fam-100',
+          familyId: bill.spaceOwner == AppSpace.family ? 'fam-100' : null,
+          spaceOwner: bill.spaceOwner,
         ),
       );
     }
@@ -1598,7 +1851,7 @@ class FamilyHubState extends ChangeNotifier {
     );
   }
 
-  // ==================== LOANS (OPTIONAL) ====================
+  // ==================== LOANS ====================
   final List<LoanRecord> _loans = [
     const LoanRecord(
       id: 'loan_1',
@@ -1609,6 +1862,7 @@ class FamilyHubState extends ChangeNotifier {
       monthlyPayment: 8500000,
       dueDate: '05/12/2026',
       note: 'Lãi suất ưu đãi 7.8%/năm, tự động trích nợ ngày 05 hàng tháng.',
+      spaceOwner: AppSpace.family,
     ),
     const LoanRecord(
       id: 'loan_2',
@@ -1619,10 +1873,26 @@ class FamilyHubState extends ChangeNotifier {
       monthlyPayment: 1600000,
       dueDate: '15/12/2026',
       note: 'Kỳ hạn 12 tháng, còn 6 kỳ cuối.',
+      spaceOwner: AppSpace.family,
+    ),
+    const LoanRecord(
+      id: 'loan_3',
+      title: 'Trả góp Đồng hồ thể thao cá nhân',
+      lender: 'Thẻ tín dụng cá nhân',
+      originalAmount: 9000000,
+      remainingAmount: 3000000,
+      monthlyPayment: 1500000,
+      dueDate: '27/11/2026',
+      note: 'Còn 2 kỳ thanh toán nữa là tất toán.',
+      spaceOwner: AppSpace.personal,
     ),
   ];
 
   List<LoanRecord> get loans => List.unmodifiable(_loans);
+  List<LoanRecord> loansForSpace([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    return _loans.where((l) => l.spaceOwner == target).toList();
+  }
 
   void addLoan(LoanRecord loan) {
     _loans.insert(0, loan);
@@ -1658,13 +1928,13 @@ class FamilyHubState extends ChangeNotifier {
     }
   }
 
-  // ==================== VAULT AES-256 & BREAK-GLASS (CORE) ====================
+  // ==================== VAULT & EMERGENCY ACCESS ====================
   final List<VaultDocument> _vaultDocs = [
     const VaultDocument(
       id: 'v1',
-      title: 'Căn Cước Công Dân (Chủ hộ - Nguyễn Hùng)',
+      title: 'Căn Cước Công Dân (Nguyễn Hùng)',
       type: 'CCCD',
-      encryptedSize: '1.2 MB • AES-256',
+      encryptedSize: '1.2 MB • Đã khóa bảo mật',
       updatedAt: '12/10/2026',
       spaceOwner: 'PERSONAL',
       note: 'Số CCCD: 03008800**** • Cấp tại Cục CSQLHC về TTXH',
@@ -1673,16 +1943,16 @@ class FamilyHubState extends ChangeNotifier {
       id: 'v2',
       title: 'Căn Cước Công Dân (Trần Thị Mai)',
       type: 'CCCD',
-      encryptedSize: '1.1 MB • AES-256',
+      encryptedSize: '1.1 MB • Đã khóa bảo mật',
       updatedAt: '12/10/2026',
       spaceOwner: 'FAMILY',
-      note: 'Lưu bản scan 2 mặt mã hóa AES-256',
+      note: 'Lưu bản chụp 2 mặt trong két giấy tờ gia đình',
     ),
     const VaultDocument(
       id: 'v3',
       title: 'Sổ Đỏ Nhà Đất Thổ Cư Căn hộ A12',
       type: 'Sổ Đỏ',
-      encryptedSize: '4.8 MB • AES-256',
+      encryptedSize: '4.8 MB • Đã khóa bảo mật',
       updatedAt: '05/08/2026',
       spaceOwner: 'FAMILY',
       note: 'Bản gốc cất trong két sắt tại phòng ngủ chính',
@@ -1691,17 +1961,26 @@ class FamilyHubState extends ChangeNotifier {
       id: 'v4',
       title: 'Thẻ BHYT & Sổ Bệnh Án Ông Nội',
       type: 'BHYT',
-      encryptedSize: '850 KB • AES-256',
+      encryptedSize: '850 KB • Đã khóa bảo mật',
       updatedAt: '19/11/2026',
       spaceOwner: 'FAMILY',
-      note: 'Hồ sơ khám tim mạch BV Bạch Mai • Có quyền Break-Glass khi cấp cứu',
+      note: 'Hồ sơ khám tim mạch BV Bạch Mai • Có ủy quyền khẩn cấp cho người thân',
+    ),
+    const VaultDocument(
+      id: 'v5',
+      title: 'Giấy tờ đất & Bản sao Sắc phong Nhà thờ Họ',
+      type: 'Tư Liệu Họ',
+      encryptedSize: '3.4 MB • Đã khóa bảo mật',
+      updatedAt: '01/11/2026',
+      spaceOwner: 'CLAN',
+      note: 'Bản lưu trữ điện tử do Ban quản trị dòng họ bảo quản',
     ),
   ];
 
   final List<VaultAuditEntry> _vaultAuditLogs = [
     const VaultAuditEntry(
       timestamp: 'Hôm nay 08:00',
-      action: 'Khởi tạo kho mã hóa AES-256 trên thiết bị',
+      action: 'Khởi tạo két giấy tờ bảo mật trên thiết bị',
     ),
   ];
 
@@ -1713,12 +1992,13 @@ class FamilyHubState extends ChangeNotifier {
   );
 
   List<VaultDocument> get vaultDocs => List.unmodifiable(_vaultDocs);
-  List<VaultDocument> get visibleVaultDocs {
-    if (_activeSpace == AppSpace.personal) {
-      return _vaultDocs.where((d) => d.spaceOwner == 'PERSONAL').toList();
-    }
-    return List.unmodifiable(_vaultDocs);
+
+  List<VaultDocument> vaultDocsForSpace([AppSpace? space]) {
+    final code = spaceToOwnerCode(space ?? _activeSpace);
+    return _vaultDocs.where((d) => d.spaceOwner == code).toList();
   }
+
+  List<VaultDocument> get visibleVaultDocs => vaultDocsForSpace(_activeSpace);
 
   List<VaultAuditEntry> get vaultAuditLogs => List.unmodifiable(_vaultAuditLogs);
   EmergencyBreakGlassGrant get emergencyGrant => _emergencyGrant;
@@ -1736,7 +2016,7 @@ class FamilyHubState extends ChangeNotifier {
 
   void addVaultDocument(VaultDocument doc) {
     _vaultDocs.insert(0, doc);
-    logVaultAudit('Thêm & mã hóa AES-256: ${doc.title}');
+    logVaultAudit('Thêm giấy tờ bảo mật: ${doc.title}');
   }
 
   void updateVaultDocument(VaultDocument updated) {
@@ -1768,11 +2048,11 @@ class FamilyHubState extends ChangeNotifier {
       expiresAt: DateTime.now().add(duration),
     );
     logVaultAudit(active
-        ? 'Bật Break-Glass cho $grantedToName (${duration.inHours}h)'
-        : 'Thu hồi quyền Break-Glass');
+        ? 'Bật ủy quyền khẩn cấp cho $grantedToName (${duration.inHours}h)'
+        : 'Thu hồi quyền ủy quyền khẩn cấp');
   }
 
-  // ==================== HEALTH / VACCINATION (OPTIONAL) ====================
+  // ==================== HEALTH / VACCINATION ====================
   final List<VaccineShot> _vaccines = [
     const VaccineShot(
       id: 'vac_1',
@@ -1781,6 +2061,7 @@ class FamilyHubState extends ChangeNotifier {
       scheduledDate: '12/09/2026',
       clinicNote: 'VNVC Trường Chinh • Không sốt sau tiêm',
       completed: true,
+      spaceOwner: AppSpace.family,
     ),
     const VaccineShot(
       id: 'vac_2',
@@ -1789,6 +2070,7 @@ class FamilyHubState extends ChangeNotifier {
       scheduledDate: '20/10/2026',
       clinicNote: 'VNVC Trường Chinh',
       completed: true,
+      spaceOwner: AppSpace.family,
     ),
     const VaccineShot(
       id: 'vac_3',
@@ -1797,10 +2079,24 @@ class FamilyHubState extends ChangeNotifier {
       scheduledDate: '10/12/2026',
       clinicNote: 'Dự kiến đặt lịch sáng Thứ 5',
       completed: false,
+      spaceOwner: AppSpace.family,
+    ),
+    const VaccineShot(
+      id: 'vac_4',
+      memberName: 'Nguyễn Hùng',
+      name: 'Tiêm phòng Cúm mùa hàng năm',
+      scheduledDate: '28/11/2026',
+      clinicNote: 'Phòng tiêm chủng gần cơ quan',
+      completed: false,
+      spaceOwner: AppSpace.personal,
     ),
   ];
 
   List<VaccineShot> get vaccines => List.unmodifiable(_vaccines);
+  List<VaccineShot> vaccinesForSpace([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    return _vaccines.where((v) => v.spaceOwner == target).toList();
+  }
 
   void addVaccine(VaccineShot shot) {
     _vaccines.insert(0, shot);
@@ -1829,7 +2125,7 @@ class FamilyHubState extends ChangeNotifier {
     }
   }
 
-  // ==================== VEHICLES (OPTIONAL) ====================
+  // ==================== VEHICLES ====================
   final List<VehicleRecord> _vehicles = [
     const VehicleRecord(
       id: 'veh_1',
@@ -1840,6 +2136,7 @@ class FamilyHubState extends ChangeNotifier {
       inspectionDue: '16/12/2026',
       insuranceDue: '01/03/2027',
       maintenanceNote: 'Thay dầu định kỳ mốc 35,000 km tại Mazda Giải Phóng.',
+      spaceOwner: AppSpace.family,
     ),
     const VehicleRecord(
       id: 'veh_2',
@@ -1850,10 +2147,26 @@ class FamilyHubState extends ChangeNotifier {
       inspectionDue: 'Không bắt buộc',
       insuranceDue: '15/05/2027',
       maintenanceNote: 'Vừa thay dầu máy & dầu láp ở mốc 18,500 km.',
+      spaceOwner: AppSpace.family,
+    ),
+    const VehicleRecord(
+      id: 'veh_3',
+      name: 'Honda SH 150i (Đi làm)',
+      plate: '29E1-776.12',
+      driver: 'Nguyễn Hùng',
+      odometerKm: 14500,
+      inspectionDue: 'Không bắt buộc',
+      insuranceDue: '30/11/2026',
+      maintenanceNote: 'Bảo dưỡng định kỳ 15,000 km.',
+      spaceOwner: AppSpace.personal,
     ),
   ];
 
   List<VehicleRecord> get vehicles => List.unmodifiable(_vehicles);
+  List<VehicleRecord> vehiclesForSpace([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    return _vehicles.where((v) => v.spaceOwner == target).toList();
+  }
 
   void addVehicle(VehicleRecord v) {
     _vehicles.insert(0, v);
@@ -1883,7 +2196,7 @@ class FamilyHubState extends ChangeNotifier {
     }
   }
 
-  // ==================== SHARED NOTES (OPTIONAL) ====================
+  // ==================== SHARED NOTES ====================
   final List<SharedNote> _sharedNotes = [
     const SharedNote(
       id: 'note_1',
@@ -1908,18 +2221,29 @@ class FamilyHubState extends ChangeNotifier {
       content: 'Chuẩn bị tài liệu kiểm tra sức khỏe định kỳ tháng 12.',
       updatedBy: 'Nguyễn Hùng',
       spaceOwner: 'PERSONAL',
+      pinned: true,
+    ),
+    const SharedNote(
+      id: 'note_4',
+      title: 'Quy ước cúng giỗ & họp mặt cuối năm Đại Tộc',
+      content:
+          '• Giỗ tổ hàng năm tổ chức tập trung tại Nhà thờ Họ.\n• Mức đóng góp Quỹ Khuyến Học tùy tâm từ 500k/hộ.',
+      updatedBy: 'Bác Cả Nguyễn Khắc Cường',
+      spaceOwner: 'CLAN',
+      pinned: true,
     ),
   ];
 
   List<SharedNote> get sharedNotes => List.unmodifiable(_sharedNotes);
 
-  List<SharedNote> get visibleNotes {
-    final filtered = _activeSpace == AppSpace.personal
-        ? _sharedNotes.where((n) => n.spaceOwner == 'PERSONAL').toList()
-        : _sharedNotes.where((n) => n.spaceOwner == 'FAMILY').toList();
+  List<SharedNote> notesForSpace([AppSpace? space]) {
+    final code = spaceToOwnerCode(space ?? _activeSpace);
+    final filtered = _sharedNotes.where((n) => n.spaceOwner == code).toList();
     filtered.sort((a, b) => (b.pinned ? 1 : 0).compareTo(a.pinned ? 1 : 0));
     return filtered;
   }
+
+  List<SharedNote> get visibleNotes => notesForSpace(_activeSpace);
 
   void addSharedNote(String title, String content, {String? spaceOwner}) {
     if (title.trim().isEmpty || content.trim().isEmpty) return;
@@ -1929,9 +2253,8 @@ class FamilyHubState extends ChangeNotifier {
         id: 'note_${DateTime.now().millisecondsSinceEpoch}',
         title: title.trim(),
         content: content.trim(),
-        updatedBy: 'Nguyễn Hùng',
-        spaceOwner: spaceOwner ??
-            (_activeSpace == AppSpace.personal ? 'PERSONAL' : 'FAMILY'),
+        updatedBy: _userProfile.fullName,
+        spaceOwner: spaceOwner ?? spaceToOwnerCode(_activeSpace),
       ),
     );
     _commit();
@@ -1959,7 +2282,7 @@ class FamilyHubState extends ChangeNotifier {
     _commit();
   }
 
-  // ==================== EDUCATION & SCHOLARSHIP FUND (OPTIONAL) ====================
+  // ==================== EDUCATION & SCHOLARSHIP FUND ====================
   final List<ExamSchedule> _examSchedules = [
     const ExamSchedule(
       id: 'ex_1',
@@ -1967,6 +2290,7 @@ class FamilyHubState extends ChangeNotifier {
       title: 'Kỳ thi Học kỳ I - Toán & Tiếng Anh',
       examDate: '18/12/2026',
       notes: 'Ôn tập chương Hình học tam giác & Unit 4-6',
+      spaceOwner: AppSpace.family,
     ),
   ];
 
@@ -1978,6 +2302,7 @@ class FamilyHubState extends ChangeNotifier {
       schoolYear: '2025 - 2026',
       rewardAmount: 500000,
       claimed: true,
+      spaceOwner: AppSpace.clan,
     ),
     const ScholarshipAward(
       id: 'sch_2',
@@ -1986,12 +2311,22 @@ class FamilyHubState extends ChangeNotifier {
       schoolYear: '2025 - 2026',
       rewardAmount: 2000000,
       claimed: true,
+      spaceOwner: AppSpace.clan,
     ),
   ];
 
   List<ExamSchedule> get examSchedules => List.unmodifiable(_examSchedules);
+  List<ExamSchedule> examsForSpace([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    return _examSchedules.where((e) => e.spaceOwner == target).toList();
+  }
+
   List<ScholarshipAward> get scholarshipAwards =>
       List.unmodifiable(_scholarshipAwards);
+  List<ScholarshipAward> scholarshipsForSpace([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    return _scholarshipAwards.where((a) => a.spaceOwner == target).toList();
+  }
 
   void addExamSchedule(ExamSchedule exam) {
     _examSchedules.insert(0, exam);
@@ -2057,7 +2392,9 @@ class FamilyHubState extends ChangeNotifier {
     _commit();
   }
 
-  // ==================== CALENDAR EVENTS (DYNAMIC + CUSTOM) ====================
+  // ==================== UNIFIED CALENDAR AGGREGATOR ====================
+  // Only true standalone events are stored here; module deadlines (Vaccines,
+  // Vehicles, Exams, Bills, Loans, Genealogy Anniversaries) aggregate live.
   final List<CustomCalendarEvent> _customEvents = [
     const CustomCalendarEvent(
       id: 'ev_1',
@@ -2067,26 +2404,32 @@ class FamilyHubState extends ChangeNotifier {
       isClanAnniversary: false,
       branch: 'Đại Tôn',
       note: 'Thống nhất lịch tu bổ Nhà thờ Họ & Quỹ Khuyến Học 2027',
+      spaceOwner: AppSpace.clan,
     ),
     const CustomCalendarEvent(
       id: 'ev_2',
-      title: 'Tiêm Sởi - Quai bị - Rubella (Bé Bắp)',
-      solarDate: SolarDate(day: 10, month: 12, year: 2026),
-      lunarLabel: '02/11 Âm lịch • 09:00',
+      title: 'Bữa cơm cuối tuần mời Ông Bà sang chơi',
+      solarDate: SolarDate(day: 29, month: 11, year: 2026),
+      lunarLabel: '20/10 Âm lịch • 11:30',
       isClanAnniversary: false,
-      branch: 'Y Tế',
-      note: 'VNVC Trường Chinh — nhớ mang sổ tiêm chủng',
+      branch: 'Gia Đình',
+      note: 'Chuẩn bị lẩu gà lá é và đón Ông Bà lúc 10h sáng',
+      spaceOwner: AppSpace.family,
     ),
     const CustomCalendarEvent(
       id: 'ev_3',
-      title: 'Hạn Đăng Kiểm Mazda 3 (30G-882.91)',
-      solarDate: SolarDate(day: 16, month: 12, year: 2026),
-      lunarLabel: '08/11 Âm lịch',
+      title: 'Khám sức khỏe tổng quát định kỳ',
+      solarDate: SolarDate(day: 27, month: 11, year: 2026),
+      lunarLabel: '18/10 Âm lịch • 08:00',
       isClanAnniversary: false,
-      branch: 'Xe Cộ',
-      note: 'Đem theo đăng ký xe, bảo hiểm TNDS còn hạn',
+      branch: 'Cá Nhân',
+      note: 'Nhịn ăn sáng trước khi xét nghiệm máu',
+      spaceOwner: AppSpace.personal,
     ),
   ];
+
+  List<CustomCalendarEvent> get customEvents =>
+      List.unmodifiable(_customEvents);
 
   void addCustomEvent(CustomCalendarEvent event) {
     _customEvents.add(event);
@@ -2106,6 +2449,261 @@ class FamilyHubState extends ChangeNotifier {
     _commit();
   }
 
+  static DateTime? parseDdMmYyyy(String raw) {
+    final match = RegExp(r'(\d{1,2})/(\d{1,2})/(\d{4})').firstMatch(raw);
+    if (match == null) return null;
+    final d = int.tryParse(match.group(1)!);
+    final m = int.tryParse(match.group(2)!);
+    final y = int.tryParse(match.group(3)!);
+    if (d == null || m == null || y == null) return null;
+    if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+    return DateTime(y, m, d);
+  }
+
+  static bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  /// Aggregates all scheduled items across every space and module for a date.
+  List<UnifiedCalendarItem> unifiedEventsForDate(
+    DateTime rawDate, {
+    AppSpace? spaceFilter,
+    CalendarSourceType? typeFilter,
+  }) {
+    final date = DateTime(rawDate.year, rawDate.month, rawDate.day);
+    final solar = SolarDate(day: date.day, month: date.month, year: date.year);
+    final lunar = VietnameseLunarCalendar.solarToLunar(solar);
+    final items = <UnifiedCalendarItem>[];
+
+    bool matches(AppSpace space, CalendarSourceType type) {
+      if (spaceFilter != null && space != spaceFilter) return false;
+      if (typeFilter != null && type != typeFilter) return false;
+      return true;
+    }
+
+    // 1. Genealogy Death Anniversaries (Clan)
+    if (matches(AppSpace.clan, CalendarSourceType.anniversary)) {
+      for (final m in genealogy.members) {
+        if (!m.isAlive &&
+            m.deathLunarDay != null &&
+            m.deathLunarMonth != null) {
+          final annivSolar = VietnameseLunarCalendar.getDeathAnniversarySolar(
+            m.deathLunarDay!,
+            m.deathLunarMonth!,
+            m.deathLunarLeap,
+            lunar.year,
+          );
+          if (annivSolar == solar) {
+            items.add(UnifiedCalendarItem(
+              id: 'u_anniv_${m.id}_${date.year}',
+              sourceId: m.id,
+              sourceType: CalendarSourceType.anniversary,
+              space: AppSpace.clan,
+              date: date,
+              title: 'Giỗ ${m.relation} (${m.name})',
+              subtitle: m.biography.isNotEmpty
+                  ? m.biography
+                  : '${m.branch} • Lễ giỗ tại Nhà thờ Họ',
+              lunarLabel:
+                  '${m.deathLunarDay}/${m.deathLunarMonth}${m.deathLunarLeap ? " nhuận" : ""} Âm lịch',
+            ));
+          }
+        }
+      }
+    }
+
+    // 2. Full Moon & New Moon (Clan/Tradition)
+    if (VietnameseLunarCalendar.isFullOrNewMoon(lunar) &&
+        matches(AppSpace.clan, CalendarSourceType.anniversary)) {
+      items.add(UnifiedCalendarItem(
+        id: 'u_moon_${date.year}_${date.month}_${date.day}',
+        sourceId: 'moon',
+        sourceType: CalendarSourceType.anniversary,
+        space: AppSpace.clan,
+        date: date,
+        title: lunar.day == 15
+            ? 'Ngày Rằm Tháng ${lunar.month} Âm Lịch'
+            : 'Mùng 1 Tháng ${lunar.month} Âm Lịch',
+        subtitle: 'Ngày lễ truyền thống thắp hương gia tiên',
+        lunarLabel: lunar.fullLabel,
+      ));
+    }
+
+    // 3. Standalone Custom Events
+    for (final ev in _customEvents) {
+      if (ev.solarDate == solar) {
+        final type = ev.isClanAnniversary
+            ? CalendarSourceType.anniversary
+            : CalendarSourceType.event;
+        if (matches(ev.spaceOwner, type)) {
+          items.add(UnifiedCalendarItem(
+            id: 'u_ev_${ev.id}',
+            sourceId: ev.id,
+            sourceType: type,
+            space: ev.spaceOwner,
+            date: date,
+            title: ev.title,
+            subtitle: ev.note.isNotEmpty ? ev.note : ev.branch,
+            lunarLabel: ev.lunarLabel,
+          ));
+        }
+      }
+    }
+
+    // 4. Recurring Bills (monthly due day)
+    final lastDayOfMonth = DateTime(date.year, date.month + 1, 0).day;
+    for (final bill in _recurringBills) {
+      final effectiveDay = bill.dueDayOfMonth.clamp(1, lastDayOfMonth);
+      if (date.day == effectiveDay &&
+          matches(bill.spaceOwner, CalendarSourceType.finance)) {
+        items.add(UnifiedCalendarItem(
+          id: 'u_bill_${bill.id}_${date.year}_${date.month}',
+          sourceId: bill.id,
+          sourceType: CalendarSourceType.finance,
+          space: bill.spaceOwner,
+          date: date,
+          title: 'Hạn thanh toán: ${bill.title}',
+          subtitle: bill.paidThisMonth
+              ? 'Đã thanh toán trong tháng này'
+              : 'Định kỳ ngày ${bill.dueDayOfMonth} hàng tháng',
+          isCompleted: bill.paidThisMonth,
+          amountVnd: bill.estimatedAmount.toDouble(),
+        ));
+      }
+    }
+
+    // 5. Loan Payment Deadlines
+    for (final loan in _loans) {
+      final due = parseDdMmYyyy(loan.dueDate);
+      if (due != null &&
+          _isSameDay(due, date) &&
+          matches(loan.spaceOwner, CalendarSourceType.finance)) {
+        items.add(UnifiedCalendarItem(
+          id: 'u_loan_${loan.id}',
+          sourceId: loan.id,
+          sourceType: CalendarSourceType.finance,
+          space: loan.spaceOwner,
+          date: date,
+          title: 'Kỳ trả góp: ${loan.title}',
+          subtitle: loan.lender,
+          isCompleted: loan.paidThisMonth,
+          amountVnd: loan.monthlyPayment.toDouble(),
+        ));
+      }
+    }
+
+    // 6. Vaccine Shots (Health)
+    for (final shot in _vaccines) {
+      final dt = parseDdMmYyyy(shot.scheduledDate);
+      if (dt != null &&
+          _isSameDay(dt, date) &&
+          matches(shot.spaceOwner, CalendarSourceType.health)) {
+        items.add(UnifiedCalendarItem(
+          id: 'u_vac_${shot.id}',
+          sourceId: shot.id,
+          sourceType: CalendarSourceType.health,
+          space: shot.spaceOwner,
+          date: date,
+          title: 'Tiêm chủng: ${shot.name}',
+          subtitle: '${shot.memberName} • ${shot.clinicNote}',
+          isCompleted: shot.completed,
+        ));
+      }
+    }
+
+    // 7. Exam Schedules (Education)
+    for (final exam in _examSchedules) {
+      final dt = parseDdMmYyyy(exam.examDate);
+      if (dt != null &&
+          _isSameDay(dt, date) &&
+          matches(exam.spaceOwner, CalendarSourceType.education)) {
+        items.add(UnifiedCalendarItem(
+          id: 'u_exam_${exam.id}',
+          sourceId: exam.id,
+          sourceType: CalendarSourceType.education,
+          space: exam.spaceOwner,
+          date: date,
+          title: exam.title,
+          subtitle: '${exam.studentName} • ${exam.notes}',
+        ));
+      }
+    }
+
+    // 8. Vehicle Inspection & Insurance Deadlines
+    for (final v in _vehicles) {
+      final insp = parseDdMmYyyy(v.inspectionDue);
+      if (insp != null &&
+          _isSameDay(insp, date) &&
+          matches(v.spaceOwner, CalendarSourceType.vehicle)) {
+        items.add(UnifiedCalendarItem(
+          id: 'u_veh_insp_${v.id}',
+          sourceId: v.id,
+          sourceType: CalendarSourceType.vehicle,
+          space: v.spaceOwner,
+          date: date,
+          title: 'Hạn đăng kiểm: ${v.name} (${v.plate})',
+          subtitle: v.inspectionBooked
+              ? 'Đã đặt lịch đăng kiểm'
+              : 'Nhớ mang đăng ký xe & bảo hiểm TNDS',
+          isCompleted: v.inspectionBooked,
+        ));
+      }
+      final ins = parseDdMmYyyy(v.insuranceDue);
+      if (ins != null &&
+          _isSameDay(ins, date) &&
+          matches(v.spaceOwner, CalendarSourceType.vehicle)) {
+        items.add(UnifiedCalendarItem(
+          id: 'u_veh_ins_${v.id}',
+          sourceId: v.id,
+          sourceType: CalendarSourceType.vehicle,
+          space: v.spaceOwner,
+          date: date,
+          title: 'Hạn bảo hiểm xe: ${v.name} (${v.plate})',
+          subtitle: 'Gia hạn bảo hiểm bắt buộc / thân vỏ',
+        ));
+      }
+    }
+
+    return items;
+  }
+
+  List<UnifiedCalendarItem> unifiedEventsInRange(
+    DateTime start,
+    DateTime end, {
+    AppSpace? spaceFilter,
+    CalendarSourceType? typeFilter,
+  }) {
+    final result = <UnifiedCalendarItem>[];
+    var cursor = DateTime(start.year, start.month, start.day);
+    final endDay = DateTime(end.year, end.month, end.day);
+    while (!cursor.isAfter(endDay)) {
+      result.addAll(unifiedEventsForDate(
+        cursor,
+        spaceFilter: spaceFilter,
+        typeFilter: typeFilter,
+      ));
+      cursor = cursor.add(const Duration(days: 1));
+    }
+    return result;
+  }
+
+  List<UnifiedCalendarItem> todayUnifiedItems({AppSpace? spaceFilter}) =>
+      unifiedEventsForDate(DateTime.now(), spaceFilter: spaceFilter);
+
+  List<UnifiedCalendarItem> upcomingUnifiedItems({
+    int days = 7,
+    AppSpace? spaceFilter,
+  }) {
+    final now = DateTime.now();
+    final tomorrow = DateTime(now.year, now.month, now.day)
+        .add(const Duration(days: 1));
+    return unifiedEventsInRange(
+      tomorrow,
+      tomorrow.add(Duration(days: days - 1)),
+      spaceFilter: spaceFilter,
+    );
+  }
+
+  /// Backwards-compatible per-date custom/anniversary event query.
   List<CustomCalendarEvent> eventsForDate(SolarDate date) {
     final results = <CustomCalendarEvent>[];
     for (final ev in _customEvents) {
@@ -2133,8 +2731,9 @@ class FamilyHubState extends ChangeNotifier {
             branch: m.branch,
             note: m.biography.isNotEmpty
                 ? m.biography
-                : 'Tự động tính từ Cây Phả Hệ theo thuật toán Hồ Ngọc Đức.',
+                : 'Tự động tính từ hồ sơ Gia phả.',
             isEditable: false,
+            spaceOwner: AppSpace.clan,
           ));
         }
       }
@@ -2152,6 +2751,7 @@ class FamilyHubState extends ChangeNotifier {
         branch: 'Âm Lịch',
         note: 'Ngày lễ truyền thống thắp hương gia tiên.',
         isEditable: false,
+        spaceOwner: AppSpace.clan,
       ));
     }
 
@@ -2182,12 +2782,45 @@ class FamilyHubState extends ChangeNotifier {
     return best;
   }
 
-  // ==================== FULL JSON SERIALIZATION (SQLite) ====================
+  // ==================== BACKUP, RESTORE & RESET ====================
+  String exportBackupJson() =>
+      const JsonEncoder.withIndent('  ').convert(toJson());
+
+  bool importBackupJson(String rawJson) {
+    try {
+      final decoded = jsonDecode(rawJson);
+      if (decoded is! Map<String, dynamic>) return false;
+      _applyJson(decoded);
+      _commit();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> resetToDefaultData() async {
+    final fresh = FamilyHubState(
+      alarmService: alarmService,
+      storage: MemoryKeyValueStore(),
+      cryptoService: cryptoService,
+    );
+    _applyJson(fresh.toJson());
+    fresh.dispose();
+    await _persist();
+    notifyListeners();
+  }
+
+  // ==================== FULL JSON SERIALIZATION ====================
   Map<String, dynamic> toJson() => {
         'activeSpace': _activeSpace.name,
         'isSeniorMode': _isSeniorMode,
         'backendUrl': _backendUrl,
-        'enabledModules': _enabledModules.map((k, v) => MapEntry(k.name, v)),
+        'appSettings': _appSettings.toJson(),
+        'userProfile': _userProfile.toJson(),
+        'spaceSettings': {
+          for (final entry in _spaceSettings.entries)
+            entry.key.name: entry.value.toJson(),
+        },
         'careSuggestions': _careSuggestions.map((e) => e.toJson()).toList(),
         'loveMessages': _loveMessages.map((e) => e.toJson()).toList(),
         'medicineDoses': _medicineDoses.map((e) => e.toJson()).toList(),
@@ -2221,11 +2854,35 @@ class FamilyHubState extends ChangeNotifier {
     if (j['isSeniorMode'] is bool) _isSeniorMode = j['isSeniorMode'] as bool;
     if (j['backendUrl'] is String) _backendUrl = j['backendUrl'] as String;
 
-    if (j['enabledModules'] is Map<String, dynamic>) {
-      final mods = j['enabledModules'] as Map<String, dynamic>;
-      for (final m in OptionalModule.values) {
-        if (mods[m.name] is bool) _enabledModules[m] = mods[m.name] as bool;
+    if (j['appSettings'] is Map<String, dynamic>) {
+      _appSettings =
+          AppSettings.fromJson(j['appSettings'] as Map<String, dynamic>);
+    }
+    if (j['userProfile'] is Map<String, dynamic>) {
+      _userProfile = UserProfileSettings.fromJson(
+          j['userProfile'] as Map<String, dynamic>);
+    }
+
+    final defaults = SpaceSettings.createDefaults();
+    if (j['spaceSettings'] is Map<String, dynamic>) {
+      final rawSpaces = j['spaceSettings'] as Map<String, dynamic>;
+      for (final space in AppSpace.values) {
+        final rawSpace = rawSpaces[space.name];
+        if (rawSpace is Map<String, dynamic>) {
+          _spaceSettings[space] =
+              SpaceSettings.fromJson(rawSpace, defaults[space]!);
+        }
       }
+    } else if (j['enabledModules'] is Map<String, dynamic>) {
+      // Legacy fallback migration from v1-v4 single enabledModules map
+      final mods = j['enabledModules'] as Map<String, dynamic>;
+      final currentFam = _spaceSettings[AppSpace.family]!;
+      final nextMap = Map<OptionalModule, bool>.from(currentFam.enabledModules);
+      for (final m in OptionalModule.values) {
+        if (mods[m.name] is bool) nextMap[m] = mods[m.name] as bool;
+      }
+      _spaceSettings[AppSpace.family] =
+          currentFam.copyWith(enabledModules: nextMap);
     }
 
     void loadList<T>(

@@ -22,28 +22,31 @@ class _VaultScreenState extends State<VaultScreen> {
   }
 
   Future<void> _unlockVault(FamilyHubState state) async {
+    if (!state.appSettings.biometricVaultEnabled) {
+      _showFallbackPinDialog(state);
+      return;
+    }
     final res = await state.cryptoService.authenticateBiometric();
     if (!mounted) return;
     if (res.authenticated) {
       setState(() => _isUnlocked = true);
-      state.logVaultAudit('Mở khóa két bằng Sinh trắc học thiết bị');
+      state.logVaultAudit('Mở khóa két bằng sinh trắc học thiết bị');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           behavior: SnackBarBehavior.floating,
-          content: Text('Đã mở khóa Két AES-256 bằng Sinh trắc học!'),
+          content: Text('Đã mở khóa Két Giấy Tờ!'),
         ),
       );
       return;
     }
 
     if (!res.supported) {
-      // Fallback PIN verification when device has no enrolled fingerprint/PIN
       _showFallbackPinDialog(state);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           behavior: SnackBarBehavior.floating,
-          content: Text('Xác thực sinh trắc học bị hủy hoặc chưa khớp.'),
+          content: Text('Xác thực chưa khớp hoặc đã hủy.'),
         ),
       );
     }
@@ -51,16 +54,17 @@ class _VaultScreenState extends State<VaultScreen> {
 
   void _showFallbackPinDialog(FamilyHubState state) {
     final pinCtrl = TextEditingController();
+    final expectedPin = state.appSettings.vaultPin;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Mở Khóa Két Bằng Mã PIN'),
+        title: const Text('Mở Khóa Két Giấy Tờ'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Thiết bị chưa bật Vân tay/Face ID. Nhập mã PIN (mặc định: 1234) để mở Két AES-256:',
+              'Nhập mã PIN bảo mật để mở Két Giấy Tờ (có thể đổi PIN trong phần Cài đặt):',
               style: TextStyle(fontSize: 13),
             ),
             const SizedBox(height: 12),
@@ -68,7 +72,7 @@ class _VaultScreenState extends State<VaultScreen> {
               controller: pinCtrl,
               obscureText: true,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Mã PIN (1234)'),
+              decoration: const InputDecoration(labelText: 'Mã PIN'),
             ),
           ],
         ),
@@ -76,13 +80,16 @@ class _VaultScreenState extends State<VaultScreen> {
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
           FilledButton(
             onPressed: () {
-              if (pinCtrl.text.trim() == '1234' || pinCtrl.text.trim().isEmpty) {
+              if (pinCtrl.text.trim() == expectedPin) {
                 Navigator.pop(ctx);
                 setState(() => _isUnlocked = true);
-                state.logVaultAudit('Mở khóa két bằng mã PIN dự phòng');
+                state.logVaultAudit('Mở khóa két bằng mã PIN');
               } else {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Sai mã PIN (mặc định: 1234).')),
+                  const SnackBar(
+                    behavior: SnackBarBehavior.floating,
+                    content: Text('Mã PIN chưa chính xác.'),
+                  ),
                 );
               }
             },
@@ -100,17 +107,15 @@ class _VaultScreenState extends State<VaultScreen> {
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final noteCtrl = TextEditingController(text: existing?.note ?? '');
     String docType = existing?.type ?? 'CCCD';
-    String spaceOwner = existing?.spaceOwner ??
-        (state.activeSpace == AppSpace.personal ? 'PERSONAL' : 'FAMILY');
+    String spaceOwner =
+        existing?.spaceOwner ?? spaceToOwnerCode(state.activeSpace);
     String? pickedImagePath;
 
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
-          title: Text(existing == null
-              ? 'Thêm Giấy Tờ Mã Hóa AES-256'
-              : 'Chỉnh Sửa Giấy Tờ'),
+          title: Text(existing == null ? 'Thêm Giấy Tờ Mới' : 'Chỉnh Sửa Giấy Tờ'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -131,6 +136,8 @@ class _VaultScreenState extends State<VaultScreen> {
                     DropdownMenuItem(value: 'BHYT', child: Text('BHYT / Bệnh án')),
                     DropdownMenuItem(
                         value: 'Giấy tờ xe', child: Text('Đăng ký / Bảo hiểm xe')),
+                    DropdownMenuItem(
+                        value: 'Tư Liệu Họ', child: Text('Tư liệu Dòng họ')),
                     DropdownMenuItem(value: 'Khác', child: Text('Giấy tờ quan trọng')),
                   ],
                   onChanged: (v) {
@@ -143,9 +150,11 @@ class _VaultScreenState extends State<VaultScreen> {
                   decoration: const InputDecoration(labelText: 'Không gian lưu trữ'),
                   items: const [
                     DropdownMenuItem(
-                        value: 'FAMILY', child: Text('Két Gia Đình (Vợ & Chồng)')),
+                        value: 'PERSONAL', child: Text('Cá nhân (Riêng tư)')),
                     DropdownMenuItem(
-                        value: 'PERSONAL', child: Text('Két Cá Nhân (Chỉ mình tôi)')),
+                        value: 'FAMILY', child: Text('Gia đình (Vợ & Chồng)')),
+                    DropdownMenuItem(
+                        value: 'CLAN', child: Text('Dòng họ (Tư liệu chung)')),
                   ],
                   onChanged: (v) {
                     if (v != null) setDlgState(() => spaceOwner = v);
@@ -202,7 +211,7 @@ class _VaultScreenState extends State<VaultScreen> {
                 if (pickedImagePath != null) ...[
                   const SizedBox(height: 8),
                   const StatusPill(
-                    label: 'Đã chọn ảnh scan — sẽ mã hóa AES-256 khi lưu ✓',
+                    label: 'Đã chọn ảnh đính kèm — sẽ bảo mật khi lưu ✓',
                     backgroundColor: Color(0xFFD1FAE5),
                     textColor: AppTheme.primaryEmeraldDark,
                     fontSize: 11,
@@ -223,7 +232,8 @@ class _VaultScreenState extends State<VaultScreen> {
 
                 String? encPath = existing?.encryptedFilePath;
                 String? ivBase64 = existing?.ivBase64;
-                String sizeLabel = existing?.encryptedSize ?? 'Ghi chú • AES-256';
+                String sizeLabel =
+                    existing?.encryptedSize ?? 'Ghi chú • Đã khóa bảo mật';
 
                 if (pickedImagePath != null) {
                   final encRes = await state.cryptoService
@@ -232,8 +242,8 @@ class _VaultScreenState extends State<VaultScreen> {
                   ivBase64 = encRes.ivBase64;
                   final kb = (encRes.plainSizeBytes / 1024).round();
                   sizeLabel = kb >= 1024
-                      ? '${(kb / 1024).toStringAsFixed(1)} MB • AES-256'
-                      : '$kb KB • AES-256';
+                      ? '${(kb / 1024).toStringAsFixed(1)} MB • Đã khóa bảo mật'
+                      : '$kb KB • Đã khóa bảo mật';
                 }
 
                 if (existing == null) {
@@ -342,7 +352,9 @@ class _VaultScreenState extends State<VaultScreen> {
               StatusPill(
                 label: item.spaceOwner == 'PERSONAL'
                     ? 'Két Cá Nhân Riêng Tư'
-                    : 'Két Chung Gia Đình (RLS Isolated)',
+                    : (item.spaceOwner == 'CLAN'
+                        ? 'Tư Liệu Dòng Họ'
+                        : 'Két Chung Gia Đình'),
                 backgroundColor: const Color(0xFFD1FAE5),
                 textColor: AppTheme.primaryEmeraldDark,
               ),
@@ -352,7 +364,7 @@ class _VaultScreenState extends State<VaultScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
+                    color: AppTheme.subtleBg(context),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Text(
@@ -364,7 +376,7 @@ class _VaultScreenState extends State<VaultScreen> {
               if (decryptedBytes != null) ...[
                 const SizedBox(height: 14),
                 const Text(
-                  'Bản Scan Đã Giải Mã AES-256 (Trong RAM):',
+                  'Bản chụp giấy tờ đính kèm:',
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -480,7 +492,7 @@ class _VaultScreenState extends State<VaultScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
-          title: const Text('Ủy Quyền Khẩn Cấp (Break-Glass)'),
+          title: const Text('Ủy Quyền Khẩn Cấp Cho Người Thân'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -618,16 +630,20 @@ class _VaultScreenState extends State<VaultScreen> {
                           ),
                           const SizedBox(height: 18),
                           const StatusPill(
-                            label: 'MÃ HÓA AES-256 THẬT • BIOMETRIC LOCK',
+                            label: 'KHÓA BẢO MẬT RIÊNG TƯ',
                             backgroundColor: Color(0x2210B981),
                             textColor: Color(0xFF6EE7B7),
                             fontSize: 10.5,
                           ),
                           const SizedBox(height: 12),
-                          const Text(
-                            'Két Giấy Tờ Gia Đình',
+                          Text(
+                            state.activeSpace == AppSpace.clan
+                                ? 'Tư Liệu Dòng Họ'
+                                : (state.activeSpace == AppSpace.personal
+                                    ? 'Két Giấy Tờ Cá Nhân'
+                                    : 'Két Giấy Tờ Gia Đình'),
                             textAlign: TextAlign.center,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
@@ -636,7 +652,7 @@ class _VaultScreenState extends State<VaultScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            '${docs.length} giấy tờ quan trọng đang được niêm phong AES-256 trong không gian ${state.spaceHubNavLabel}.',
+                            '${docs.length} giấy tờ quan trọng được bảo vệ an toàn trong không gian ${state.spaceHubNavLabel}.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 13.5,
@@ -657,7 +673,7 @@ class _VaultScreenState extends State<VaultScreen> {
                                 ),
                               ),
                               icon: const Icon(Icons.fingerprint_rounded, size: 26),
-                              label: const Text('Mở Khóa Sinh Trắc Học / PIN'),
+                              label: const Text('Mở Khóa Két Giấy Tờ'),
                               onPressed: () => _unlockVault(state),
                             ),
                           ),
@@ -672,7 +688,6 @@ class _VaultScreenState extends State<VaultScreen> {
 
               SoftSurfaceCard(
                 padding: const EdgeInsets.all(14),
-                color: Colors.white,
                 onTap: () => _showBreakGlassDialog(state),
                 child: Row(
                   children: [
@@ -685,22 +700,22 @@ class _VaultScreenState extends State<VaultScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Ủy quyền khẩn cấp Break-Glass',
+                          Text(
+                            'Ủy quyền khẩn cấp cho người thân',
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 14.5,
-                              color: AppTheme.inkPrimary,
+                              color: AppTheme.ink(context),
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             grantValid
                                 ? 'Đang bật cho ${grant.grantedToName}'
-                                : 'Đang tắt • Chỉ chủ hộ mở được két',
-                            style: const TextStyle(
+                                : 'Đang tắt • Chỉ mình bạn mở được két',
+                            style: TextStyle(
                               fontSize: 12.5,
-                              color: AppTheme.inkMuted,
+                              color: AppTheme.muted(context),
                             ),
                           ),
                         ],
@@ -725,7 +740,7 @@ class _VaultScreenState extends State<VaultScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Tài Liệu (${docs.length})',
+                  'Giấy Tờ (${docs.length})',
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 17,
@@ -736,13 +751,13 @@ class _VaultScreenState extends State<VaultScreen> {
                   children: [
                     IconButton.filledTonal(
                       icon: const Icon(Icons.history_rounded, size: 20),
-                      tooltip: 'Nhật ký truy cập (Audit Log)',
+                      tooltip: 'Lịch sử mở két',
                       onPressed: () => _showAuditLogSheet(state),
                     ),
                     const SizedBox(width: 4),
                     IconButton.filledTonal(
                       icon: const Icon(Icons.add_rounded),
-                      tooltip: 'Thêm giấy tờ & chụp scan',
+                      tooltip: 'Thêm giấy tờ & chụp ảnh',
                       onPressed: () => _showDocumentEditorDialog(state),
                     ),
                     const SizedBox(width: 4),
@@ -765,7 +780,6 @@ class _VaultScreenState extends State<VaultScreen> {
             const SizedBox(height: 12),
             SoftSurfaceCard(
               padding: const EdgeInsets.all(14),
-              color: Colors.white,
               onTap: () => _showBreakGlassDialog(state),
               child: Row(
                 children: [
@@ -779,7 +793,7 @@ class _VaultScreenState extends State<VaultScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'Giao thức Break-Glass Khẩn Cấp',
+                          'Ủy quyền khẩn cấp cho người thân',
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
@@ -788,7 +802,7 @@ class _VaultScreenState extends State<VaultScreen> {
                         Text(
                           grantValid
                               ? 'Đang cấp tạm cho ${grant.grantedToName}'
-                              : 'Tắt • Nhấn để cấu hình quyền có thời hạn',
+                              : 'Tắt • Nhấn để thiết lập quyền mở khẩn cấp',
                           style: const TextStyle(
                             fontSize: 12,
                             color: AppTheme.inkMuted,
@@ -807,7 +821,7 @@ class _VaultScreenState extends State<VaultScreen> {
                 padding: EdgeInsets.all(20),
                 child: Center(
                   child: Text(
-                    'Chưa có giấy tờ nào trong không gian này. Bấm + để thêm & mã hóa AES-256.',
+                    'Chưa có giấy tờ nào trong không gian này. Bấm + để thêm mới.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: AppTheme.inkMuted),
                   ),

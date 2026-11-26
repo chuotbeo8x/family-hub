@@ -1,0 +1,1813 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../../../core/api/api_client.dart';
+import '../../../core/services/native_actions_service.dart';
+import '../../../core/state/app_state.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/hub_components.dart';
+
+/// Unified 3-Tier Settings Center:
+/// Tab 0: Cài đặt Ứng dụng (Device / App)
+/// Tab 1: Cài đặt Cá nhân (Profile / Privacy / Emergency)
+/// Tab 2: Cài đặt Không gian (Per-Space: Personal / Family / Clan)
+class SettingsScreen extends StatefulWidget {
+  final int initialTab;
+  final AppSpace? initialSpace;
+
+  const SettingsScreen({
+    super.key,
+    this.initialTab = 0,
+    this.initialSpace,
+  });
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  late int _selectedTab;
+  late AppSpace _editingSpace;
+  bool _checkingServer = false;
+  String? _serverStatus;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedTab = widget.initialTab.clamp(0, 2);
+    _editingSpace = widget.initialSpace ?? AppSpace.family;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.initialSpace == null) {
+      _editingSpace = FamilyHubScope.of(context).activeSpace;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = FamilyHubScope.of(context);
+    final dark = AppTheme.isDark(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Cài Đặt'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(54),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: dark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  _tierTab(0, 'Ứng dụng', Icons.tune_rounded),
+                  _tierTab(1, 'Cá nhân', Icons.person_outline_rounded),
+                  _tierTab(2, 'Không gian', Icons.workspaces_rounded),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      body: IndexedStack(
+        index: _selectedTab,
+        children: [
+          _buildAppSettingsTab(context, state),
+          _buildPersonalSettingsTab(context, state),
+          _buildSpaceSettingsTab(context, state),
+        ],
+      ),
+    );
+  }
+
+  Widget _tierTab(int index, String label, IconData icon) {
+    final selected = _selectedTab == index;
+    final dark = AppTheme.isDark(context);
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _selectedTab = index),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            color: selected
+                ? (dark ? const Color(0xFF334155) : Colors.white)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: selected && !dark
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.06),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : const [],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: selected
+                    ? AppTheme.primaryEmerald
+                    : AppTheme.muted(context),
+              ),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  color: selected
+                      ? AppTheme.ink(context)
+                      : AppTheme.muted(context),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // =========================================================================
+  // TAB 0: APP / DEVICE SETTINGS
+  // =========================================================================
+  Widget _buildAppSettingsTab(BuildContext context, FamilyHubState state) {
+    final cfg = state.appSettings;
+    final urlCtrl = TextEditingController(text: state.backendUrl);
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      children: [
+        const SectionHeader(title: 'Hiển thị & Trợ năng'),
+        const SizedBox(height: 10),
+        SoftSurfaceCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Giao diện màn hình',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                  color: AppTheme.ink(context),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SegmentedButton<AppThemePreference>(
+                segments: const [
+                  ButtonSegment(
+                    value: AppThemePreference.light,
+                    label: Text('Sáng'),
+                    icon: Icon(Icons.light_mode_rounded, size: 16),
+                  ),
+                  ButtonSegment(
+                    value: AppThemePreference.dark,
+                    label: Text('Tối'),
+                    icon: Icon(Icons.dark_mode_rounded, size: 16),
+                  ),
+                  ButtonSegment(
+                    value: AppThemePreference.system,
+                    label: Text('Theo máy'),
+                    icon: Icon(Icons.brightness_auto_rounded, size: 16),
+                  ),
+                ],
+                selected: {cfg.themePreference},
+                onSelectionChanged: (s) {
+                  state.updateAppSettings(
+                    cfg.copyWith(themePreference: s.first),
+                  );
+                },
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Cỡ chữ hiển thị',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                  color: AppTheme.ink(context),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SegmentedButton<double>(
+                segments: const [
+                  ButtonSegment(value: 0.92, label: Text('Gọn')),
+                  ButtonSegment(value: 1.0, label: Text('Tiêu chuẩn')),
+                  ButtonSegment(value: 1.12, label: Text('Lớn')),
+                ],
+                selected: {cfg.textScale},
+                onSelectionChanged: (s) {
+                  state.updateAppSettings(cfg.copyWith(textScale: s.first));
+                },
+              ),
+              const Divider(height: 24),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Chế độ Người cao tuổi',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                ),
+                subtitle: const Text(
+                  'Chữ lớn, tương phản cao, nút gọi nhanh & SOS 115',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+                value: state.isSeniorMode,
+                activeTrackColor: AppTheme.primaryEmerald,
+                onChanged: (v) => state.toggleSeniorMode(v),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Mở chế độ Người cao tuổi khi khởi động',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                subtitle: const Text(
+                  'Phù hợp khi cài ứng dụng trên điện thoại của ông bà',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+                value: cfg.launchInSeniorMode,
+                activeTrackColor: AppTheme.primaryEmerald,
+                onChanged: (v) => state.updateAppSettings(
+                  cfg.copyWith(launchInSeniorMode: v),
+                ),
+              ),
+              const Divider(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Không gian khi mở ứng dụng',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
+                        Text(
+                          'Chọn không gian mặc định cho Sổ Tay & Hồ Sơ',
+                          style:
+                              TextStyle(fontSize: 12, color: AppTheme.inkMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  DropdownButton<AppSpace?>(
+                    value: cfg.defaultStartupSpace,
+                    underline: const SizedBox.shrink(),
+                    items: const [
+                      DropdownMenuItem(value: null, child: Text('Nhớ lần cuối')),
+                      DropdownMenuItem(
+                          value: AppSpace.personal, child: Text('Cá nhân')),
+                      DropdownMenuItem(
+                          value: AppSpace.family, child: Text('Gia đình')),
+                      DropdownMenuItem(
+                          value: AppSpace.clan, child: Text('Dòng họ')),
+                    ],
+                    onChanged: (v) {
+                      state.updateAppSettings(
+                        v == null
+                            ? cfg.copyWith(clearStartupSpace: true)
+                            : cfg.copyWith(defaultStartupSpace: v),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        const SectionHeader(title: 'Thông báo & Nhắc nhở'),
+        const SizedBox(height: 10),
+        SoftSurfaceCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Column(
+            children: [
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Nhắc uống thuốc đúng giờ',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                value: cfg.notifyMedicine,
+                activeTrackColor: AppTheme.primaryEmerald,
+                onChanged: (v) =>
+                    state.updateAppSettings(cfg.copyWith(notifyMedicine: v)),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Nhắc ngày giỗ & ngày lễ Âm lịch',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                value: cfg.notifyAnniversary,
+                activeTrackColor: AppTheme.primaryEmerald,
+                onChanged: (v) =>
+                    state.updateAppSettings(cfg.copyWith(notifyAnniversary: v)),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Nhắc hạn hóa đơn, trả góp & đăng kiểm xe',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                value: cfg.notifyBillsAndVehicles,
+                activeTrackColor: AppTheme.primaryEmerald,
+                onChanged: (v) => state.updateAppSettings(
+                    cfg.copyWith(notifyBillsAndVehicles: v)),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Nhắc hỏi thăm người thân (Nhịp Cầu Yêu Thương)',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                value: cfg.notifyCareCircle,
+                activeTrackColor: AppTheme.primaryEmerald,
+                onChanged: (v) =>
+                    state.updateAppSettings(cfg.copyWith(notifyCareCircle: v)),
+              ),
+              const Divider(height: 12),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Giờ yên lặng ban đêm',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                subtitle: Text(
+                  '${cfg.quietStart} – ${cfg.quietEnd} (luôn ưu tiên nhắc thuốc & SOS)',
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+                value: cfg.quietHoursEnabled,
+                activeTrackColor: AppTheme.primaryEmerald,
+                onChanged: (v) =>
+                    state.updateAppSettings(cfg.copyWith(quietHoursEnabled: v)),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.notifications_active_rounded, size: 18),
+                  label: const Text('Gửi thông báo kiểm tra sau 5 giây'),
+                  onPressed: () async {
+                    await state.alarmService.scheduleMedicineReminder(
+                      id: 99901,
+                      title: 'Kiểm tra thông báo Family Hub',
+                      body: 'Thông báo nhắc việc trên điện thoại đang hoạt động ổn định.',
+                      time: DateTime.now().add(const Duration(seconds: 5)),
+                    );
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        behavior: SnackBarBehavior.floating,
+                        content: Text('Đã đặt lịch thông báo thử sau 5 giây.'),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        const SectionHeader(title: 'Bảo mật & Két Giấy Tờ'),
+        const SizedBox(height: 10),
+        SoftSurfaceCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Column(
+            children: [
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Mở két bằng Vân tay / Khuôn mặt',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                subtitle: const Text(
+                  'Sử dụng khóa sinh trắc học có sẵn trên điện thoại',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+                value: cfg.biometricVaultEnabled,
+                activeTrackColor: AppTheme.primaryEmerald,
+                onChanged: (v) => state.updateAppSettings(
+                    cfg.copyWith(biometricVaultEnabled: v)),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const SoftIconBadge(
+                  icon: Icons.pin_rounded,
+                  color: AppTheme.accentIndigo,
+                  size: 40,
+                ),
+                title: const Text('Đổi mã PIN Két Giấy Tờ',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                subtitle: Text(
+                  'Mã PIN dự phòng khi không dùng sinh trắc học (${cfg.vaultPin.length} chữ số)',
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => _showChangePinDialog(context, state),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Tự động khóa két sau khi rời màn hình',
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                  ),
+                  DropdownButton<int>(
+                    value: cfg.autoLockMinutes,
+                    underline: const SizedBox.shrink(),
+                    items: const [
+                      DropdownMenuItem(value: 0, child: Text('Ngay lập tức')),
+                      DropdownMenuItem(value: 1, child: Text('1 phút')),
+                      DropdownMenuItem(value: 5, child: Text('5 phút')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) {
+                        state.updateAppSettings(
+                            cfg.copyWith(autoLockMinutes: v));
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        const SectionHeader(title: 'Dữ liệu & Sao lưu'),
+        const SizedBox(height: 10),
+        SoftSurfaceCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const SoftIconBadge(
+                    icon: Icons.save_rounded,
+                    color: AppTheme.primaryEmerald,
+                    size: 42,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Dữ liệu đang lưu an toàn trên thiết bị',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 14),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${state.expenses.length} giao dịch • ${state.vaultDocs.length} giấy tờ • ${state.genealogy.members.length} hồ sơ gia phả • ${state.sharedNotes.length} ghi chú',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.muted(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      icon: const Icon(Icons.upload_file_rounded, size: 18),
+                      label: const Text('Xuất sao lưu'),
+                      onPressed: () => _exportBackup(context, state),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.restore_rounded, size: 18),
+                      label: const Text('Khôi phục'),
+                      onPressed: () => _showImportBackupDialog(context, state),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppTheme.loveRoseDark,
+                  ),
+                  icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                  label: const Text('Đặt lại dữ liệu mặc định ban đầu'),
+                  onPressed: () => _confirmResetData(context, state),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        SoftSurfaceCard(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: ExpansionTile(
+            tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+            shape: const Border(),
+            title: const Text(
+              'Nâng cao & Giới thiệu',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+            ),
+            subtitle: const Text(
+              'Kết nối máy chủ gia đình & thông tin ứng dụng',
+              style: TextStyle(fontSize: 12),
+            ),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 4, 4, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      controller: urlCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Địa chỉ máy chủ đồng bộ (tùy chọn)',
+                      ),
+                      onSubmitted: (v) => state.setBackendUrl(v),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        icon: _checkingServer
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.cloud_sync_rounded, size: 18),
+                        label: const Text('Kiểm tra kết nối máy chủ'),
+                        onPressed: _checkingServer
+                            ? null
+                            : () async {
+                                state.setBackendUrl(urlCtrl.text);
+                                setState(() {
+                                  _checkingServer = true;
+                                  _serverStatus = null;
+                                });
+                                try {
+                                  final client =
+                                      ApiClient(baseUrl: state.backendUrl);
+                                  final res = await client.checkHealth();
+                                  if (!mounted) return;
+                                  setState(() {
+                                    _serverStatus =
+                                        'Đã kết nối máy chủ thành công (${res['status'] ?? 'OK'})';
+                                  });
+                                } catch (_) {
+                                  if (!mounted) return;
+                                  setState(() {
+                                    _serverStatus =
+                                        'Chưa có kết nối máy chủ. Ứng dụng đang lưu đầy đủ trên thiết bị.';
+                                  });
+                                } finally {
+                                  if (mounted) {
+                                    setState(() => _checkingServer = false);
+                                  }
+                                }
+                              },
+                      ),
+                    ),
+                    if (_serverStatus != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        _serverStatus!,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppTheme.primaryEmeraldDark,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                    const Divider(height: 22),
+                    Text(
+                      'Family Hub v1.0 • Lịch Âm–Dương tính theo lịch thiên văn Hồ Ngọc Đức (múi giờ Việt Nam GMT+7).',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.muted(context),
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // =========================================================================
+  // TAB 1: PERSONAL SETTINGS
+  // =========================================================================
+  Widget _buildPersonalSettingsTab(BuildContext context, FamilyHubState state) {
+    final profile = state.userProfile;
+    final members = state.genealogy.members;
+    final linkedExists =
+        members.any((m) => m.id == profile.linkedGenealogyMemberId);
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      children: [
+        SoftSurfaceCard(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            children: [
+              PersonMonogramAvatar(
+                name: profile.fullName,
+                size: 58,
+                startColor: AppTheme.accentIndigo,
+                endColor: AppTheme.royalIndigo,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      profile.fullName,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.ink(context),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${profile.nickname} • ${profile.phone}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppTheme.muted(context),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Sinh: ${profile.birthDate} • Nhóm máu: ${profile.bloodType}',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppTheme.muted(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton.filledTonal(
+                icon: const Icon(Icons.edit_rounded, size: 18),
+                tooltip: 'Sửa hồ sơ',
+                onPressed: () => _showEditProfileDialog(context, state),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        const SectionHeader(title: 'Liên kết trên Gia Phả'),
+        const SizedBox(height: 10),
+        SoftSurfaceCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Hồ sơ của tôi trên Cây Gia Phả',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Chọn vị trí của bạn để Sơ đồ Họ hàng luôn lấy bạn làm trung tâm xưng hô.',
+                style: TextStyle(fontSize: 12.5, color: AppTheme.muted(context)),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: linkedExists
+                    ? profile.linkedGenealogyMemberId
+                    : (members.isNotEmpty ? members.first.id : null),
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.account_tree_rounded, size: 18),
+                ),
+                items: members
+                    .map((m) => DropdownMenuItem(
+                          value: m.id,
+                          child: Text(
+                            '${m.name} (${m.relation} • Đời ${m.generation})',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) {
+                    state.updateUserProfile(
+                      profile.copyWith(linkedGenealogyMemberId: v),
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        const SectionHeader(title: 'Quyền riêng tư mặc định'),
+        const SizedBox(height: 10),
+        SoftSurfaceCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Column(
+            children: [
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Ghi nhanh chi tiêu vào Quỹ Gia Đình',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                subtitle: const Text(
+                  'Nếu tắt, khoản ghi nhanh luôn lưu riêng trong Sổ Cá Nhân',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+                value: profile.defaultExpenseShared,
+                activeTrackColor: AppTheme.primaryEmerald,
+                onChanged: (v) => state.updateUserProfile(
+                  profile.copyWith(defaultExpenseShared: v),
+                ),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Cho phép thành viên Dòng họ xem SĐT',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                value: profile.sharePhoneWithClan,
+                activeTrackColor: AppTheme.primaryEmerald,
+                onChanged: (v) => state.updateUserProfile(
+                  profile.copyWith(sharePhoneWithClan: v),
+                ),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Hiển thị năm sinh trong Sách Gia Phả',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                value: profile.shareBirthYearWithClan,
+                activeTrackColor: AppTheme.primaryEmerald,
+                onChanged: (v) => state.updateUserProfile(
+                  profile.copyWith(shareBirthYearWithClan: v),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        const SectionHeader(title: 'Liên hệ khẩn cấp & Ủy quyền'),
+        const SizedBox(height: 10),
+        SoftSurfaceCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const SoftIconBadge(
+                  icon: Icons.sos_rounded,
+                  color: AppTheme.loveRose,
+                  size: 42,
+                ),
+                title: const Text(
+                  'Người nhận tin SOS khẩn cấp',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                subtitle: Text(
+                  '${profile.emergencyContactName} • ${profile.emergencyContactPhone}',
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+                trailing: const Icon(Icons.edit_rounded, size: 18),
+                onTap: () => _showEditEmergencyDialog(context, state),
+              ),
+              const Divider(height: 16),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const SoftIconBadge(
+                  icon: Icons.verified_user_rounded,
+                  color: AppTheme.accentSky,
+                  size: 42,
+                ),
+                title: const Text(
+                  'Người thân được ủy quyền mở Két giấy tờ',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                subtitle: Text(
+                  '${profile.breakGlassDelegateName} • Thời hạn xác nhận ${profile.breakGlassWaitHours} giờ',
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+                trailing: const Icon(Icons.edit_rounded, size: 18),
+                onTap: () => _showEditEmergencyDialog(context, state),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // =========================================================================
+  // TAB 2: PER-SPACE SETTINGS (Personal / Family / Clan)
+  // =========================================================================
+  Widget _buildSpaceSettingsTab(BuildContext context, FamilyHubState state) {
+    final cfg = state.spaceSettings(_editingSpace);
+    const palette = [
+      0xFF059669, // Emerald
+      0xFF0284C7, // Sky
+      0xFFD97706, // Amber
+      0xFF4F46E5, // Indigo
+      0xFF7C3AED, // Violet
+      0xFFE11D48, // Rose
+    ];
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      children: [
+        // Space selector pills
+        Row(
+          children: AppSpace.values.map((sp) {
+            final selected = _editingSpace == sp;
+            final spCfg = state.spaceSettings(sp);
+            return Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  right: sp != AppSpace.clan ? 8 : 0,
+                ),
+                child: GestureDetector(
+                  onTap: () => setState(() => _editingSpace = sp),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? spCfg.accentColor
+                          : AppTheme.cardColor(context),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: selected
+                            ? spCfg.accentColor
+                            : AppTheme.borderNeutral.withValues(alpha: 0.6),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(
+                          sp.icon,
+                          size: 18,
+                          color: selected ? Colors.white : spCfg.accentColor,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          sp.shortLabel,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: selected
+                                ? Colors.white
+                                : AppTheme.ink(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 16),
+
+        // 1. Space identity card
+        const SectionHeader(title: 'Thông tin không gian'),
+        const SizedBox(height: 10),
+        SoftSurfaceCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  SoftIconBadge(
+                    icon: _editingSpace.icon,
+                    color: cfg.accentColor,
+                    size: 46,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          state.spaceTitleFor(_editingSpace),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                            color: AppTheme.ink(context),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          cfg.subtitle,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: AppTheme.muted(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton.filledTonal(
+                    icon: const Icon(Icons.edit_rounded, size: 18),
+                    onPressed: () => _showEditSpaceInfoDialog(context, state, cfg),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Màu nhận diện không gian',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.muted(context),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: palette.map((hex) {
+                  final active = cfg.accentColorValue == hex;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: GestureDetector(
+                      onTap: () => state.updateSpaceSettings(
+                        cfg.copyWith(accentColorValue: hex),
+                      ),
+                      child: Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: Color(hex),
+                          shape: BoxShape.circle,
+                          border: active
+                              ? Border.all(
+                                  color: AppTheme.ink(context), width: 2.5)
+                              : null,
+                        ),
+                        child: active
+                            ? const Icon(Icons.check_rounded,
+                                size: 16, color: Colors.white)
+                            : null,
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+
+        // 2. Per-Space Module toggles (no technical CORE/OPTIONAL tags!)
+        SectionHeader(
+          title: 'Tính năng trên Sổ Tay (${_editingSpace.shortLabel})',
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Bật hoặc tắt các mục hiển thị riêng cho không gian này. Thu & Chi và Két Giấy Tờ luôn sẵn sàng khi bạn cần.',
+          style: TextStyle(fontSize: 12.5, color: AppTheme.muted(context)),
+        ),
+        const SizedBox(height: 10),
+        SoftSurfaceCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          child: Column(
+            children: [
+              for (var i = 0; i < FamilyHubState.optionalModulesMeta.length; i++) ...[
+                if (i > 0) const Divider(height: 1),
+                Builder(builder: (_) {
+                  final meta = FamilyHubState.optionalModulesMeta[i];
+                  final enabled = cfg.isModuleEnabled(meta.id);
+                  return SwitchListTile.adaptive(
+                    contentPadding: const EdgeInsets.symmetric(vertical: 2),
+                    secondary: SoftIconBadge(
+                      icon: meta.icon,
+                      color: enabled ? cfg.accentColor : AppTheme.inkMuted,
+                      size: 38,
+                    ),
+                    title: Text(
+                      meta.title,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
+                    subtitle: Text(
+                      meta.subtitle,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    value: enabled,
+                    activeTrackColor: cfg.accentColor,
+                    onChanged: (v) =>
+                        state.toggleModule(meta.id, v, _editingSpace),
+                  );
+                }),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+
+        // 3. Space Members (for Family & Clan)
+        if (_editingSpace != AppSpace.personal) ...[
+          SectionHeader(
+            title: _editingSpace == AppSpace.family
+                ? 'Thành viên trong Gia đình (${cfg.members.length})'
+                : 'Ban quản trị Dòng họ (${cfg.members.length})',
+            actionLabel: '+ Thêm',
+            onAction: () => _showSpaceMemberDialog(context, state, _editingSpace),
+          ),
+          const SizedBox(height: 10),
+          SoftSurfaceCard(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: cfg.members.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(
+                      'Chưa có thành viên nào. Nhấn "+ Thêm" để mời người thân.',
+                      style: TextStyle(color: AppTheme.muted(context)),
+                    ),
+                  )
+                : Column(
+                    children: [
+                      for (var i = 0; i < cfg.members.length; i++) ...[
+                        if (i > 0) const Divider(height: 1, indent: 64),
+                        ListTile(
+                          leading: PersonMonogramAvatar(
+                            name: cfg.members[i].name,
+                            size: 40,
+                            startColor: cfg.accentColor,
+                            endColor: AppTheme.royalIndigo,
+                          ),
+                          title: Text(
+                            cfg.members[i].name,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '${cfg.members[i].relation}${cfg.members[i].phone.isNotEmpty ? " • ${cfg.members[i].phone}" : ""}',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          trailing: StatusPill(
+                            label: cfg.members[i].role,
+                            backgroundColor:
+                                cfg.accentColor.withValues(alpha: 0.12),
+                            textColor: cfg.accentColor,
+                            fontSize: 11,
+                          ),
+                          onTap: () => _showSpaceMemberDialog(
+                            context,
+                            state,
+                            _editingSpace,
+                            existing: cfg.members[i],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+          ),
+          const SizedBox(height: 18),
+        ],
+
+        // 4. Space-specific operational preferences
+        SectionHeader(
+          title: _editingSpace == AppSpace.clan
+              ? 'Thiết lập Dòng họ & Sách Gia Phả'
+              : 'Thiết lập Tài chính & Nhắc nhở',
+        ),
+        const SizedBox(height: 10),
+        SoftSurfaceCard(
+          padding: const EdgeInsets.all(16),
+          child: _editingSpace == AppSpace.clan
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _kvRow('Chi / Cành', cfg.clanBranch),
+                    _kvRow('Trưởng họ', cfg.clanHeadName),
+                    _kvRow('Quê quán / Nhà thờ', cfg.clanHometown),
+                    _kvRow('Nhắc trước ngày giỗ',
+                        '${cfg.anniversaryRemindDaysBefore} ngày'),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Lời tựa Sách Gia Phả PDF:',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.muted(context),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      cfg.genealogyBookPreface,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontStyle: FontStyle.italic,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'Yêu cầu Trưởng họ duyệt khi thêm thành viên',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 13.5),
+                      ),
+                      value: cfg.requireApprovalForGenealogy,
+                      activeTrackColor: cfg.accentColor,
+                      onChanged: (v) => state.updateSpaceSettings(
+                        cfg.copyWith(requireApprovalForGenealogy: v),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.edit_note_rounded, size: 18),
+                        label: const Text('Chỉnh sửa thông tin Đại tộc & Lời tựa'),
+                        onPressed: () =>
+                            _showEditSpaceInfoDialog(context, state, cfg),
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
+                  children: [
+                    _kvRow(
+                      'Hạn mức ngân sách tháng',
+                      '${(cfg.monthlyBudget / 1000000).toStringAsFixed(1)} triệu đ',
+                    ),
+                    _kvRow('Ngày chốt sổ hàng tháng',
+                        'Ngày ${cfg.billingCutoffDay}'),
+                    if (_editingSpace == AppSpace.family)
+                      _kvRow('Chu kỳ nhắc hỏi thăm người thân',
+                          'Mỗi ${cfg.careCycleDays} ngày'),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.tune_rounded, size: 18),
+                        label: const Text('Chỉnh sửa ngân sách & chu kỳ nhắc'),
+                        onPressed: () =>
+                            _showEditSpaceFinanceDialog(context, state, cfg),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _kvRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 140,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                color: AppTheme.muted(context),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.ink(context),
+              ),
+              textAlign: TextAlign.right,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // =========================================================================
+  // DIALOGS & ACTIONS
+  // =========================================================================
+  void _showChangePinDialog(BuildContext context, FamilyHubState state) {
+    final oldCtrl = TextEditingController();
+    final newCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    String? err;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Đổi mã PIN Két Giấy Tờ'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: oldCtrl,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Mã PIN hiện tại'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: newCtrl,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                decoration:
+                    const InputDecoration(labelText: 'Mã PIN mới (4–6 số)'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: confirmCtrl,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Nhập lại PIN mới'),
+              ),
+              if (err != null) ...[
+                const SizedBox(height: 8),
+                Text(err!,
+                    style: const TextStyle(
+                        color: AppTheme.loveRoseDark, fontSize: 12.5)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+            FilledButton(
+              onPressed: () {
+                if (oldCtrl.text.trim() != state.appSettings.vaultPin) {
+                  setDlg(() => err = 'Mã PIN hiện tại không đúng.');
+                  return;
+                }
+                final np = newCtrl.text.trim();
+                if (np.length < 4 || np.length > 6) {
+                  setDlg(() => err = 'Mã PIN mới cần từ 4 đến 6 chữ số.');
+                  return;
+                }
+                if (np != confirmCtrl.text.trim()) {
+                  setDlg(() => err = 'Nhập lại mã PIN mới chưa khớp.');
+                  return;
+                }
+                state.updateAppSettings(
+                  state.appSettings.copyWith(vaultPin: np),
+                );
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    behavior: SnackBarBehavior.floating,
+                    content: Text('Đã cập nhật mã PIN Két Giấy Tờ.'),
+                  ),
+                );
+              },
+              child: const Text('Lưu PIN mới'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _exportBackup(BuildContext context, FamilyHubState state) async {
+    final jsonStr = state.exportBackupJson();
+    await Clipboard.setData(ClipboardData(text: jsonStr));
+    try {
+      await NativeActionsService.shareBackupJsonFile(jsonStr);
+    } catch (_) {
+      // Fallback already copied to clipboard
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text('Đã xuất file sao lưu và sao chép vào bộ nhớ tạm.'),
+      ),
+    );
+  }
+
+  void _showImportBackupDialog(BuildContext context, FamilyHubState state) {
+    final ctrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Khôi phục dữ liệu'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Dán nội dung bản sao lưu JSON đã xuất trước đó để khôi phục toàn bộ dữ liệu.',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: ctrl,
+              maxLines: 6,
+              decoration: const InputDecoration(
+                hintText: '{ "activeSpace": ... }',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          FilledButton(
+            onPressed: () {
+              final ok = state.importBackupJson(ctrl.text);
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  behavior: SnackBarBehavior.floating,
+                  content: Text(ok
+                      ? 'Khôi phục dữ liệu thành công!'
+                      : 'Nội dung bản sao lưu không hợp lệ.'),
+                ),
+              );
+            },
+            child: const Text('Khôi phục ngay'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmResetData(BuildContext context, FamilyHubState state) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Đặt lại dữ liệu mặc định?'),
+        content: const Text(
+          'Toàn bộ thay đổi hiện tại sẽ được đưa về dữ liệu mẫu ban đầu. Hãy xuất sao lưu trước nếu cần giữ lại.',
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppTheme.loveRose),
+            onPressed: () async {
+              await state.resetToDefaultData();
+              if (!ctx.mounted) return;
+              Navigator.pop(ctx);
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  behavior: SnackBarBehavior.floating,
+                  content: Text('Đã đặt lại dữ liệu ban đầu.'),
+                ),
+              );
+            },
+            child: const Text('Đặt lại'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showEditProfileDialog(BuildContext context, FamilyHubState state) {
+    final p = state.userProfile;
+    final nameCtrl = TextEditingController(text: p.fullName);
+    final nickCtrl = TextEditingController(text: p.nickname);
+    final phoneCtrl = TextEditingController(text: p.phone);
+    final emailCtrl = TextEditingController(text: p.email);
+    final birthCtrl = TextEditingController(text: p.birthDate);
+    final bloodCtrl = TextEditingController(text: p.bloodType);
+    final medCtrl = TextEditingController(text: p.medicalNotes);
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Chỉnh sửa Hồ sơ cá nhân'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Họ và tên')),
+              const SizedBox(height: 10),
+              TextField(
+                  controller: nickCtrl,
+                  decoration:
+                      const InputDecoration(labelText: 'Tên gọi trong nhà')),
+              const SizedBox(height: 10),
+              TextField(
+                  controller: phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration:
+                      const InputDecoration(labelText: 'Số điện thoại')),
+              const SizedBox(height: 10),
+              TextField(
+                  controller: emailCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(labelText: 'Email')),
+              const SizedBox(height: 10),
+              TextField(
+                  controller: birthCtrl,
+                  decoration: const InputDecoration(
+                      labelText: 'Ngày sinh (dd/mm/yyyy)')),
+              const SizedBox(height: 10),
+              TextField(
+                  controller: bloodCtrl,
+                  decoration: const InputDecoration(labelText: 'Nhóm máu')),
+              const SizedBox(height: 10),
+              TextField(
+                  controller: medCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                      labelText: 'Lưu ý y tế / dị ứng')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          FilledButton(
+            onPressed: () {
+              if (nameCtrl.text.trim().isEmpty) return;
+              state.updateUserProfile(p.copyWith(
+                fullName: nameCtrl.text.trim(),
+                nickname: nickCtrl.text.trim(),
+                phone: phoneCtrl.text.trim(),
+                email: emailCtrl.text.trim(),
+                birthDate: birthCtrl.text.trim(),
+                bloodType: bloodCtrl.text.trim(),
+                medicalNotes: medCtrl.text.trim(),
+              ));
+              Navigator.pop(ctx);
+            },
+            child: const Text('Lưu thay đổi'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showEditEmergencyDialog(BuildContext context, FamilyHubState state) {
+    final p = state.userProfile;
+    final sosNameCtrl = TextEditingController(text: p.emergencyContactName);
+    final sosPhoneCtrl = TextEditingController(text: p.emergencyContactPhone);
+    final delegateCtrl = TextEditingController(text: p.breakGlassDelegateName);
+    int waitHours = p.breakGlassWaitHours;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Khẩn cấp & Ủy quyền Két'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: sosNameCtrl,
+                  decoration:
+                      const InputDecoration(labelText: 'Người nhận tin SOS'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: sosPhoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'SĐT khẩn cấp'),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: delegateCtrl,
+                  decoration: const InputDecoration(
+                      labelText: 'Người được ủy quyền mở Két giấy tờ'),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<int>(
+                  initialValue: waitHours,
+                  decoration:
+                      const InputDecoration(labelText: 'Thời gian chờ xác nhận'),
+                  items: const [
+                    DropdownMenuItem(value: 24, child: Text('24 giờ')),
+                    DropdownMenuItem(value: 48, child: Text('48 giờ')),
+                    DropdownMenuItem(value: 72, child: Text('72 giờ')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setDlg(() => waitHours = v);
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+            FilledButton(
+              onPressed: () {
+                state.updateUserProfile(p.copyWith(
+                  emergencyContactName: sosNameCtrl.text.trim(),
+                  emergencyContactPhone: sosPhoneCtrl.text.trim(),
+                  breakGlassDelegateName: delegateCtrl.text.trim(),
+                  breakGlassWaitHours: waitHours,
+                ));
+                Navigator.pop(ctx);
+              },
+              child: const Text('Lưu'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showEditSpaceInfoDialog(
+    BuildContext context,
+    FamilyHubState state,
+    SpaceSettings cfg,
+  ) {
+    final nameCtrl = TextEditingController(text: cfg.name);
+    final subCtrl = TextEditingController(text: cfg.subtitle);
+    final branchCtrl = TextEditingController(text: cfg.clanBranch);
+    final headCtrl = TextEditingController(text: cfg.clanHeadName);
+    final homeCtrl = TextEditingController(text: cfg.clanHometown);
+    final prefaceCtrl = TextEditingController(text: cfg.genealogyBookPreface);
+    int remindDays = cfg.anniversaryRemindDaysBefore;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: Text('Thông tin ${cfg.space.shortLabel}'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Tên không gian'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: subCtrl,
+                  decoration: const InputDecoration(labelText: 'Mô tả ngắn'),
+                ),
+                if (cfg.space == AppSpace.clan) ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: branchCtrl,
+                    decoration: const InputDecoration(labelText: 'Chi / Cành'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: headCtrl,
+                    decoration: const InputDecoration(labelText: 'Trưởng họ'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: homeCtrl,
+                    decoration: const InputDecoration(
+                        labelText: 'Quê quán / Địa chỉ Nhà thờ tổ'),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<int>(
+                    initialValue: remindDays,
+                    decoration: const InputDecoration(
+                        labelText: 'Nhắc trước ngày giỗ'),
+                    items: const [
+                      DropdownMenuItem(value: 1, child: Text('Trước 1 ngày')),
+                      DropdownMenuItem(value: 3, child: Text('Trước 3 ngày')),
+                      DropdownMenuItem(value: 7, child: Text('Trước 7 ngày')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setDlg(() => remindDays = v);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: prefaceCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                        labelText: 'Lời tựa Sách Gia Phả in PDF'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+            FilledButton(
+              onPressed: () {
+                if (nameCtrl.text.trim().isEmpty) return;
+                state.updateSpaceSettings(cfg.copyWith(
+                  name: nameCtrl.text.trim(),
+                  subtitle: subCtrl.text.trim(),
+                  clanBranch: branchCtrl.text.trim(),
+                  clanHeadName: headCtrl.text.trim(),
+                  clanHometown: homeCtrl.text.trim(),
+                  genealogyBookPreface: prefaceCtrl.text.trim(),
+                  anniversaryRemindDaysBefore: remindDays,
+                ));
+                Navigator.pop(ctx);
+              },
+              child: const Text('Lưu'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showEditSpaceFinanceDialog(
+    BuildContext context,
+    FamilyHubState state,
+    SpaceSettings cfg,
+  ) {
+    final budgetCtrl = TextEditingController(
+        text: (cfg.monthlyBudget / 1000000).toStringAsFixed(1));
+    int cutoff = cfg.billingCutoffDay;
+    int careDays = cfg.careCycleDays;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Ngân sách & Chu kỳ nhắc'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: budgetCtrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                    labelText: 'Hạn mức chi tiêu tháng (triệu đ)'),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<int>(
+                initialValue: cutoff,
+                decoration:
+                    const InputDecoration(labelText: 'Ngày chốt sổ hàng tháng'),
+                items: const [
+                  DropdownMenuItem(value: 1, child: Text('Ngày 01 hàng tháng')),
+                  DropdownMenuItem(value: 15, child: Text('Ngày 15 hàng tháng')),
+                  DropdownMenuItem(value: 25, child: Text('Ngày 25 hàng tháng')),
+                ],
+                onChanged: (v) {
+                  if (v != null) setDlg(() => cutoff = v);
+                },
+              ),
+              if (cfg.space == AppSpace.family) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<int>(
+                  initialValue: careDays,
+                  decoration: const InputDecoration(
+                      labelText: 'Nhắc gọi hỏi thăm người thân sau'),
+                  items: const [
+                    DropdownMenuItem(value: 3, child: Text('3 ngày')),
+                    DropdownMenuItem(value: 5, child: Text('5 ngày')),
+                    DropdownMenuItem(value: 7, child: Text('7 ngày')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setDlg(() => careDays = v);
+                  },
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+            FilledButton(
+              onPressed: () {
+                final millions =
+                    double.tryParse(budgetCtrl.text.replaceAll(',', '.')) ?? 15;
+                state.updateSpaceSettings(cfg.copyWith(
+                  monthlyBudget: (millions * 1000000).clamp(500000, 999000000),
+                  billingCutoffDay: cutoff,
+                  careCycleDays: careDays,
+                ));
+                Navigator.pop(ctx);
+              },
+              child: const Text('Lưu'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showSpaceMemberDialog(
+    BuildContext context,
+    FamilyHubState state,
+    AppSpace space, {
+    SpaceMember? existing,
+  }) {
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final relCtrl = TextEditingController(text: existing?.relation ?? '');
+    final roleCtrl =
+        TextEditingController(text: existing?.role ?? 'Thành viên');
+    final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(existing == null ? 'Thêm thành viên' : 'Sửa thành viên'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Họ và tên'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: relCtrl,
+                decoration: const InputDecoration(
+                    labelText: 'Quan hệ / Mô tả (VD: Vợ, Con trai...)'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: roleCtrl,
+                decoration: const InputDecoration(
+                    labelText: 'Vai trò (VD: Quản trị, Quỹ chung...)'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration:
+                    const InputDecoration(labelText: 'Số điện thoại (tùy chọn)'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          if (existing != null)
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: AppTheme.loveRose),
+              onPressed: () {
+                state.removeSpaceMember(space, existing.id);
+                Navigator.pop(ctx);
+              },
+              child: const Text('Xóa'),
+            ),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          FilledButton(
+            onPressed: () {
+              if (nameCtrl.text.trim().isEmpty) return;
+              if (existing == null) {
+                state.addSpaceMember(
+                  space,
+                  SpaceMember(
+                    id: 'mem_${DateTime.now().millisecondsSinceEpoch}',
+                    name: nameCtrl.text.trim(),
+                    relation: relCtrl.text.trim(),
+                    role: roleCtrl.text.trim().isEmpty
+                        ? 'Thành viên'
+                        : roleCtrl.text.trim(),
+                    phone: phoneCtrl.text.trim(),
+                  ),
+                );
+              } else {
+                state.updateSpaceMember(
+                  space,
+                  existing.copyWith(
+                    name: nameCtrl.text.trim(),
+                    relation: relCtrl.text.trim(),
+                    role: roleCtrl.text.trim(),
+                    phone: phoneCtrl.text.trim(),
+                  ),
+                );
+              }
+              Navigator.pop(ctx);
+            },
+            child: const Text('Lưu'),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -9,6 +9,7 @@ import 'features/calendar/presentation/calendar_screen.dart';
 import 'features/hub/presentation/space_hub_screen.dart';
 import 'features/notebook/presentation/notebook_hub_screen.dart';
 import 'features/senior/presentation/senior_dashboard_screen.dart';
+import 'features/settings/presentation/settings_screen.dart';
 import 'features/today/presentation/today_screen.dart';
 
 Future<void> main() async {
@@ -53,10 +54,26 @@ class _FamilyHubAppState extends State<FamilyHubApp> {
       child: AnimatedBuilder(
         animation: _state,
         builder: (context, _) {
+          final textScale = _state.appSettings.textScale;
           return MaterialApp(
-            title: 'Family Hub & Clan OS',
+            title: 'Family Hub',
             debugShowCheckedModeBanner: false,
-            theme: _state.isSeniorMode ? AppTheme.seniorTheme : AppTheme.lightTheme,
+            theme:
+                _state.isSeniorMode ? AppTheme.seniorTheme : AppTheme.lightTheme,
+            darkTheme:
+                _state.isSeniorMode ? AppTheme.seniorTheme : AppTheme.darkTheme,
+            themeMode: _state.isSeniorMode
+                ? ThemeMode.light
+                : _state.appSettings.flutterThemeMode,
+            builder: (context, child) {
+              final mq = MediaQuery.of(context);
+              return MediaQuery(
+                data: mq.copyWith(
+                  textScaler: TextScaler.linear(textScale),
+                ),
+                child: child ?? const SizedBox.shrink(),
+              );
+            },
             home: const _FamilyHubShell(),
           );
         },
@@ -67,6 +84,17 @@ class _FamilyHubAppState extends State<FamilyHubApp> {
 
 class _FamilyHubShell extends StatelessWidget {
   const _FamilyHubShell();
+
+  void _openSettings(BuildContext context, int initialTab, {AppSpace? space}) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SettingsScreen(
+          initialTab: initialTab,
+          initialSpace: space,
+        ),
+      ),
+    );
+  }
 
   void _showSpacePicker(BuildContext context, FamilyHubState state) {
     showModalBottomSheet(
@@ -83,7 +111,7 @@ class _FamilyHubShell extends StatelessWidget {
                   width: 38,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFD6D3CD),
+                    color: const Color(0xFFCBD5E1),
                     borderRadius: BorderRadius.circular(100),
                   ),
                 ),
@@ -98,43 +126,20 @@ class _FamilyHubShell extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
-                'Dữ liệu Cá nhân & Gia đình luôn được cách ly bảo mật khỏi Dòng họ',
-                style: TextStyle(fontSize: 13, color: AppTheme.inkMuted),
+              Text(
+                'Sổ Tay & Hồ Sơ hiển thị tách biệt theo từng không gian. Hôm Nay và Lịch hỗ trợ xem tổng hợp.',
+                style: TextStyle(fontSize: 13, color: AppTheme.muted(context)),
               ),
               const SizedBox(height: 16),
-              _spaceOption(
-                ctx,
-                state: state,
-                space: AppSpace.personal,
-                icon: Icons.person_rounded,
-                color: AppTheme.primaryEmerald,
-                title: 'Sổ Cá Nhân (Nguyễn Hùng)',
-                subtitle: 'Thu chi riêng, sức khỏe cá nhân, két riêng tư',
-                tag: 'Riêng tư',
-              ),
-              const SizedBox(height: 10),
-              _spaceOption(
-                ctx,
-                state: state,
-                space: AppSpace.family,
-                icon: Icons.home_rounded,
-                color: const Color(0xFF0284C7),
-                title: 'Tổ Ấm Nhỏ (Hùng & Mai)',
-                subtitle: 'Nhịp Cầu Yêu Thương, quỹ chung, giấy tờ nhà',
-                tag: 'Gia đình',
-              ),
-              const SizedBox(height: 10),
-              _spaceOption(
-                ctx,
-                state: state,
-                space: AppSpace.clan,
-                icon: Icons.account_tree_rounded,
-                color: AppTheme.primaryAmber,
-                title: 'Đại Tộc Nguyễn Văn (Chi 2)',
-                subtitle: 'Cây phả hệ Dual-View, lịch giỗ họ, Quỹ Khuyến Học',
-                tag: 'Dòng họ',
-              ),
+              for (final sp in AppSpace.values) ...[
+                _spaceOption(
+                  ctx,
+                  parentContext: context,
+                  state: state,
+                  space: sp,
+                ),
+                if (sp != AppSpace.clan) const SizedBox(height: 10),
+              ],
             ],
           ),
         ),
@@ -144,61 +149,68 @@ class _FamilyHubShell extends StatelessWidget {
 
   Widget _spaceOption(
     BuildContext ctx, {
+    required BuildContext parentContext,
     required FamilyHubState state,
     required AppSpace space,
-    required IconData icon,
-    required Color color,
-    required String title,
-    required String subtitle,
-    required String tag,
   }) {
     final selected = state.activeSpace == space;
+    final cfg = state.spaceSettings(space);
+    final color = cfg.accentColor;
+
     return SoftSurfaceCard(
-      padding: const EdgeInsets.all(14),
-      color: selected ? const Color(0xFFF0FDF8) : Colors.white,
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      color: selected
+          ? color.withValues(alpha: AppTheme.isDark(ctx) ? 0.18 : 0.08)
+          : AppTheme.cardColor(ctx),
       border: Border.all(
-        color: selected ? AppTheme.primaryEmerald : AppTheme.borderNeutral,
+        color: selected ? color : AppTheme.borderNeutral.withValues(alpha: 0.7),
         width: selected ? 1.8 : 1,
       ),
-      boxShadow: selected ? AppTheme.softShadow : const [],
+      boxShadow: selected && !AppTheme.isDark(ctx) ? AppTheme.softShadow : const [],
       onTap: () {
         state.setSpace(space);
         Navigator.pop(ctx);
       },
       child: Row(
         children: [
-          SoftIconBadge(icon: icon, color: color, size: 46),
-          const SizedBox(width: 14),
+          SoftIconBadge(icon: space.icon, color: color, size: 44),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  title,
-                  style: const TextStyle(
+                  state.spaceTitleFor(space),
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 15,
-                    color: AppTheme.inkPrimary,
+                    color: AppTheme.ink(ctx),
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  subtitle,
-                  style: const TextStyle(fontSize: 12.5, color: AppTheme.inkMuted),
+                  cfg.subtitle,
+                  style: TextStyle(fontSize: 12.5, color: AppTheme.muted(ctx)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          selected
-              ? const Icon(Icons.check_circle_rounded,
-                  color: AppTheme.primaryEmerald, size: 24)
-              : StatusPill(
-                  label: tag,
-                  backgroundColor: color.withValues(alpha: 0.1),
-                  textColor: color,
-                  fontSize: 11,
-                ),
+          if (selected)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Icon(Icons.check_circle_rounded, color: color, size: 22),
+            ),
+          IconButton(
+            tooltip: 'Cài đặt ${space.shortLabel}',
+            icon: Icon(Icons.settings_outlined,
+                size: 20, color: AppTheme.muted(ctx)),
+            onPressed: () {
+              Navigator.pop(ctx);
+              _openSettings(parentContext, 2, space: space);
+            },
+          ),
         ],
       ),
     );
@@ -212,17 +224,6 @@ class _FamilyHubShell extends StatelessWidget {
         return Icons.home_rounded;
       case AppSpace.clan:
         return Icons.account_tree_rounded;
-    }
-  }
-
-  Color _spaceAccent(AppSpace space) {
-    switch (space) {
-      case AppSpace.personal:
-        return AppTheme.accentIndigo;
-      case AppSpace.family:
-        return AppTheme.accentSky;
-      case AppSpace.clan:
-        return AppTheme.primaryAmber;
     }
   }
 
@@ -292,8 +293,9 @@ class _FamilyHubShell extends StatelessWidget {
       );
     }
 
-    // Giao diện chuẩn 4 Tab với Top Space Pill & Custom Elevated Bottom Dock
-    final accent = _spaceAccent(state.activeSpace);
+    // Giao diện chuẩn 4 Tab với Top Space Pill & Bottom Dock thích ứng Sáng/Tối
+    final accent = state.spaceSettings().accentColor;
+    final dark = AppTheme.isDark(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -304,12 +306,14 @@ class _FamilyHubShell extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppTheme.cardColor(context),
               borderRadius: BorderRadius.circular(100),
               border: Border.all(
-                color: const Color(0xFF0F172A).withValues(alpha: 0.06),
+                color: dark
+                    ? const Color(0xFF334155)
+                    : const Color(0xFF0F172A).withValues(alpha: 0.06),
               ),
-              boxShadow: AppTheme.softShadow,
+              boxShadow: dark ? const [] : AppTheme.softShadow,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -327,20 +331,20 @@ class _FamilyHubShell extends StatelessWidget {
                 Flexible(
                   child: Text(
                     state.spaceTitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: AppTheme.inkPrimary,
+                      color: AppTheme.ink(context),
                       letterSpacing: -0.2,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 const SizedBox(width: 4),
-                const Icon(
+                Icon(
                   Icons.keyboard_arrow_down_rounded,
                   size: 18,
-                  color: AppTheme.inkMuted,
+                  color: AppTheme.muted(context),
                 ),
               ],
             ),
@@ -348,11 +352,11 @@ class _FamilyHubShell extends StatelessWidget {
         ),
         actions: [
           _HeaderIconPill(
-            tooltip: 'Quản lý mô-đun',
-            icon: Icons.tune_rounded,
-            color: AppTheme.inkPrimary,
-            bgColor: Colors.white,
-            onTap: () => showModuleConfigSheet(context, state),
+            tooltip: 'Cài đặt',
+            icon: Icons.settings_rounded,
+            color: AppTheme.ink(context),
+            bgColor: AppTheme.cardColor(context),
+            onTap: () => _openSettings(context, 0),
           ),
           const SizedBox(width: 8),
           Padding(
@@ -361,7 +365,7 @@ class _FamilyHubShell extends StatelessWidget {
               tooltip: 'Chế độ Người Cao Tuổi',
               icon: Icons.visibility_rounded,
               color: Colors.white,
-              bgColor: AppTheme.inkPrimary,
+              bgColor: dark ? AppTheme.primaryEmerald : AppTheme.inkPrimary,
               onTap: () => state.toggleSeniorMode(true),
             ),
           ),
@@ -371,7 +375,7 @@ class _FamilyHubShell extends StatelessWidget {
         index: state.currentTabIndex,
         children: const [
           TodayScreen(),
-          CalendarScreen(isSeniorMode: false),
+          CalendarScreen(),
           NotebookHubScreen(),
           SpaceHubScreen(),
         ],
@@ -403,6 +407,7 @@ class _HeaderIconPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = AppTheme.isDark(context);
     return Tooltip(
       message: tooltip,
       child: Material(
@@ -417,7 +422,12 @@ class _HeaderIconPill extends StatelessWidget {
             height: 42,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              boxShadow: AppTheme.softShadow,
+              border: Border.all(
+                color: dark
+                    ? const Color(0xFF334155)
+                    : const Color(0xFF0F172A).withValues(alpha: 0.06),
+              ),
+              boxShadow: dark ? const [] : AppTheme.softShadow,
             ),
             child: Icon(icon, color: color, size: 20),
           ),
@@ -442,8 +452,9 @@ class _RefinedBottomDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = AppTheme.isDark(context);
     final items = [
-      (icon: Icons.wb_sunny_rounded, outline: Icons.wb_sunny_outlined, label: 'Today'),
+      (icon: Icons.wb_sunny_rounded, outline: Icons.wb_sunny_outlined, label: 'Hôm Nay'),
       (icon: Icons.calendar_month_rounded, outline: Icons.calendar_month_outlined, label: 'Lịch'),
       (icon: Icons.auto_stories_rounded, outline: Icons.auto_stories_outlined, label: 'Sổ Tay'),
       (icon: spaceIcon, outline: spaceIcon, label: spaceLabel),
@@ -451,17 +462,22 @@ class _RefinedBottomDock extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(
-          top: BorderSide(color: AppTheme.borderNeutral, width: 0.8),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.05),
-            blurRadius: 20,
-            offset: const Offset(0, -4),
+        color: AppTheme.cardColor(context),
+        border: Border(
+          top: BorderSide(
+            color: dark ? const Color(0xFF334155) : AppTheme.borderNeutral,
+            width: 0.8,
           ),
-        ],
+        ),
+        boxShadow: dark
+            ? const []
+            : [
+                BoxShadow(
+                  color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+                  blurRadius: 20,
+                  offset: const Offset(0, -4),
+                ),
+              ],
       ),
       child: SafeArea(
         top: false,
@@ -471,6 +487,8 @@ class _RefinedBottomDock extends StatelessWidget {
             children: List.generate(items.length, (idx) {
               final item = items[idx];
               final active = idx == currentIndex;
+              final activeColor =
+                  dark ? const Color(0xFF34D399) : AppTheme.primaryEmeraldDark;
               return Expanded(
                 child: InkWell(
                   onTap: () => onSelected(idx),
@@ -481,7 +499,7 @@ class _RefinedBottomDock extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     decoration: BoxDecoration(
                       color: active
-                          ? AppTheme.primaryEmerald.withValues(alpha: 0.11)
+                          ? AppTheme.primaryEmerald.withValues(alpha: 0.13)
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -491,9 +509,7 @@ class _RefinedBottomDock extends StatelessWidget {
                         Icon(
                           active ? item.icon : item.outline,
                           size: 22,
-                          color: active
-                              ? AppTheme.primaryEmeraldDark
-                              : AppTheme.inkMuted,
+                          color: active ? activeColor : AppTheme.muted(context),
                         ),
                         const SizedBox(height: 3),
                         Text(
@@ -501,9 +517,7 @@ class _RefinedBottomDock extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: active ? FontWeight.w800 : FontWeight.w500,
-                            color: active
-                                ? AppTheme.primaryEmeraldDark
-                                : AppTheme.inkMuted,
+                            color: active ? activeColor : AppTheme.muted(context),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

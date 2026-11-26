@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import '../../../core/api/api_client.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../genealogy/presentation/genealogy_dual_view.dart';
+import '../../settings/presentation/settings_screen.dart';
 
-/// Tab 4: Cá Nhân / Gia Đình / Dòng Họ — Real PDF Genealogy Book export + SQLite status.
+/// Tab 4: Cá Nhân / Gia Đình / Dòng Họ — Dữ liệu động từ Settings 3 tầng + Gia Phả.
 class SpaceHubScreen extends StatefulWidget {
   const SpaceHubScreen({super.key});
 
@@ -15,42 +15,29 @@ class SpaceHubScreen extends StatefulWidget {
 }
 
 class _SpaceHubScreenState extends State<SpaceHubScreen> {
-  String? _serverHealthStatus;
-  bool _checkingServer = false;
   bool _exportingPdf = false;
 
-  Future<void> _testBackendHealth(FamilyHubState state) async {
-    setState(() {
-      _checkingServer = true;
-      _serverHealthStatus = null;
-    });
-    try {
-      final client = ApiClient(baseUrl: state.backendUrl);
-      final res = await client.checkHealth();
-      if (!mounted) return;
-      setState(() {
-        _serverHealthStatus =
-            'Đã kết nối: ${res['service'] ?? 'family-hub-backend'} (${res['status']})';
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _serverHealthStatus =
-            'Chế độ Offline-First SQLite (Chưa nối server ${state.backendUrl})';
-      });
-    } finally {
-      if (mounted) {
-        setState(() => _checkingServer = false);
-      }
-    }
+  void _openSettings(BuildContext context, int initialTab, {AppSpace? space}) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SettingsScreen(
+          initialTab: initialTab,
+          initialSpace: space,
+        ),
+      ),
+    );
   }
 
   Future<void> _exportRealPdf(BuildContext context, FamilyHubState state) async {
+    final clanCfg = state.spaceSettings(AppSpace.clan);
     setState(() => _exportingPdf = true);
     try {
       final filePath = await NativeActionsService.generateAndShareGenealogyPdf(
-        clanName: 'Đại Tộc Nguyễn Văn - Chi 2',
+        clanName: state.spaceTitleFor(AppSpace.clan),
         members: state.genealogy.members,
+        preface: clanCfg.genealogyBookPreface,
+        clanHeadName: clanCfg.clanHeadName,
+        hometown: clanCfg.clanHometown,
         shareImmediately: true,
       );
       if (!context.mounted) return;
@@ -74,6 +61,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
   }
 
   void _showGenealogyBookSummary(BuildContext context, FamilyHubState state) {
+    final clanCfg = state.spaceSettings(AppSpace.clan);
     final members = state.genealogy.members;
     final deceased = members.where((m) => !m.isAlive).toList();
     showDialog(
@@ -85,13 +73,24 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'ĐẠI TỘC NGUYỄN VĂN — CHI 2',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+              Text(
+                state.spaceTitleFor(AppSpace.clan).toUpperCase(),
+                style:
+                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
               ),
               const SizedBox(height: 6),
               Text('Tổng số hồ sơ phả đồ: ${members.length} thành viên'),
-              Text('Số ngày giỗ đã số hóa: ${deceased.length} ngày giỗ Âm lịch'),
+              Text('Số ngày giỗ đã lưu: ${deceased.length} ngày giỗ Âm lịch'),
+              if (clanCfg.genealogyBookPreface.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  '"${clanCfg.genealogyBookPreface}"',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ],
               const Divider(height: 20),
               ...members.map((m) => Padding(
                     padding: const EdgeInsets.only(bottom: 6),
@@ -105,7 +104,8 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Đóng')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Đóng')),
           FilledButton.icon(
             icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
             label: const Text('Xuất & Chia Sẻ File PDF'),
@@ -136,8 +136,9 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
   }
 
   Widget _buildPersonalHub(BuildContext context, FamilyHubState state) {
-    final urlCtrl = TextEditingController(text: state.backendUrl);
-    final personalCount = state.expenses.where((e) => !e.isShared).length;
+    final profile = state.userProfile;
+    final personalExpenseCount = state.expensesForSpace(AppSpace.personal).length;
+    final personalVaultCount = state.vaultDocsForSpace(AppSpace.personal).length;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -145,33 +146,56 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
         SoftSurfaceCard(
           padding: const EdgeInsets.all(22),
           child: Column(
-            children: const [
+            children: [
               PersonMonogramAvatar(
-                name: 'Nguyễn Hùng',
+                name: profile.fullName,
                 size: 68,
-                startColor: AppTheme.accentIndigo,
+                startColor: state.spaceSettings(AppSpace.personal).accentColor,
                 endColor: AppTheme.royalIndigo,
               ),
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               Text(
-                'Nguyễn Hùng',
+                profile.fullName,
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.3,
+                  color: AppTheme.ink(context),
                 ),
               ),
-              SizedBox(height: 4),
+              const SizedBox(height: 4),
               Text(
-                'hung.nguyen@familyhub.vn • 0987.654.321',
-                style: TextStyle(fontSize: 13, color: AppTheme.inkMuted),
+                '${profile.email} • ${profile.phone}',
+                style: TextStyle(fontSize: 13, color: AppTheme.muted(context)),
               ),
-              SizedBox(height: 12),
-              StatusPill(
-                label: 'Lưu trữ SQLite Offline-First Đang Bật',
-                icon: Icons.storage_rounded,
-                backgroundColor: Color(0xFFD1FAE5),
-                textColor: AppTheme.primaryEmeraldDark,
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                alignment: WrapAlignment.center,
+                children: [
+                  StatusPill(
+                    label: 'Sinh ${profile.birthDate}',
+                    backgroundColor: const Color(0xFFE0F2FE),
+                    textColor: const Color(0xFF0369A1),
+                    fontSize: 11.5,
+                  ),
+                  StatusPill(
+                    label: 'Nhóm máu ${profile.bloodType}',
+                    backgroundColor: const Color(0xFFFFE4E6),
+                    textColor: AppTheme.loveRoseDark,
+                    fontSize: 11.5,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.edit_rounded, size: 17),
+                  label: const Text('Chỉnh sửa Hồ sơ & Riêng tư'),
+                  onPressed: () => _openSettings(context, 1),
+                ),
               ),
             ],
           ),
@@ -187,16 +211,63 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                   color: AppTheme.primaryEmerald,
                 ),
                 title: const Text(
-                  'Khoản chi riêng tư chưa chia sẻ',
+                  'Sổ tay cá nhân riêng tư',
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
                 ),
                 subtitle: Text(
-                  '$personalCount mục chỉ hiển thị trong Sổ Cá Nhân',
+                  '$personalExpenseCount giao dịch riêng • $personalVaultCount giấy tờ cá nhân',
                   style: const TextStyle(fontSize: 12.5),
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded,
                     color: AppTheme.inkMuted),
                 onTap: () => state.setTabIndex(2),
+              ),
+              const Divider(
+                height: 1,
+                indent: 68,
+                endIndent: 16,
+                color: AppTheme.borderNeutral,
+              ),
+              ListTile(
+                leading: const SoftIconBadge(
+                  icon: Icons.workspaces_rounded,
+                  color: AppTheme.accentSky,
+                ),
+                title: const Text(
+                  'Cài đặt không gian Cá nhân',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                ),
+                subtitle: const Text(
+                  'Đổi tên, chọn màu & bật tắt tính năng riêng',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded,
+                    color: AppTheme.inkMuted),
+                onTap: () =>
+                    _openSettings(context, 2, space: AppSpace.personal),
+              ),
+              const Divider(
+                height: 1,
+                indent: 68,
+                endIndent: 16,
+                color: AppTheme.borderNeutral,
+              ),
+              ListTile(
+                leading: const SoftIconBadge(
+                  icon: Icons.tune_rounded,
+                  color: AppTheme.accentIndigo,
+                ),
+                title: const Text(
+                  'Cài đặt Ứng dụng & Sao lưu',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                ),
+                subtitle: const Text(
+                  'Sáng/Tối, cỡ chữ, đổi PIN két sắt & sao lưu dữ liệu',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded,
+                    color: AppTheme.inkMuted),
+                onTap: () => _openSettings(context, 0),
               ),
               const Divider(
                 height: 1,
@@ -226,79 +297,26 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        SoftSurfaceCard(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Đồng Bộ Máy Chủ (Giai đoạn 2 — Google Cloud)',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: urlCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Backend Base URL',
-                ),
-                onSubmitted: (v) => state.setBackendUrl(v),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.tonalIcon(
-                  icon: _checkingServer
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.cloud_sync_rounded),
-                  label: const Text('Kiểm Tra Kết Nối /health'),
-                  onPressed: _checkingServer
-                      ? null
-                      : () {
-                          state.setBackendUrl(urlCtrl.text);
-                          _testBackendHealth(state);
-                        },
-                ),
-              ),
-              if (_serverHealthStatus != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  _serverHealthStatus!,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppTheme.primaryEmeraldDark,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
       ],
     );
   }
 
   Widget _buildFamilyHub(BuildContext context, FamilyHubState state) {
-    final familyRoster = [
-      (name: 'Nguyễn Hùng', detail: 'Chồng • Chủ hộ', role: 'Quản trị'),
-      (name: 'Trần Thị Mai', detail: 'Vợ • Quản trị Quỹ', role: 'Quỹ chung'),
-      (name: 'Nguyễn Minh An', detail: 'Con trai • Lớp 7', role: 'Học tập'),
-      (name: 'Bé Bắp', detail: '18 tháng tuổi', role: 'Tiêm chủng'),
-    ];
+    final famCfg = state.spaceSettings(AppSpace.family);
+    final clanCfg = state.spaceSettings(AppSpace.clan);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: [
-        const SectionHeader(
-          title: 'Tổ Ấm Nhỏ (Hùng & Mai)',
-          trailing: StatusPill(
-            label: '4 Thành viên',
-            backgroundColor: Color(0xFFE0F2FE),
-            textColor: Color(0xFF0369A1),
+        SectionHeader(
+          title: state.spaceTitleFor(AppSpace.family),
+          trailing: GestureDetector(
+            onTap: () => _openSettings(context, 2, space: AppSpace.family),
+            child: StatusPill(
+              label: '${famCfg.members.length} Thành viên • Cài đặt',
+              backgroundColor: famCfg.accentColor.withValues(alpha: 0.14),
+              textColor: famCfg.accentColor,
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -306,7 +324,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Column(
             children: [
-              for (var i = 0; i < familyRoster.length; i++) ...[
+              for (var i = 0; i < famCfg.members.length; i++) ...[
                 if (i > 0)
                   const Divider(
                     height: 1,
@@ -314,66 +332,89 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                     endIndent: 16,
                     color: AppTheme.borderNeutral,
                   ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  child: Row(
-                    children: [
-                      PersonMonogramAvatar(
-                        name: familyRoster[i].name,
-                        size: 42,
-                        startColor: i.isEven
-                            ? AppTheme.primaryEmerald
-                            : AppTheme.accentSky,
-                        endColor: i.isEven
-                            ? AppTheme.primaryEmeraldDark
-                            : AppTheme.royalIndigo,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              familyRoster[i].name,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14.5,
-                              ),
-                            ),
-                            Text(
-                              familyRoster[i].detail,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                color: AppTheme.inkMuted,
-                              ),
-                            ),
-                          ],
+                InkWell(
+                  onTap: () =>
+                      _openSettings(context, 2, space: AppSpace.family),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    child: Row(
+                      children: [
+                        PersonMonogramAvatar(
+                          name: famCfg.members[i].name,
+                          size: 42,
+                          startColor: i.isEven
+                              ? AppTheme.primaryEmerald
+                              : famCfg.accentColor,
+                          endColor: i.isEven
+                              ? AppTheme.primaryEmeraldDark
+                              : AppTheme.royalIndigo,
                         ),
-                      ),
-                      StatusPill(
-                        label: familyRoster[i].role,
-                        backgroundColor: AppTheme.surfaceSubtle,
-                        textColor: AppTheme.inkSecondary,
-                        fontSize: 11,
-                      ),
-                    ],
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                famCfg.members[i].name,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14.5,
+                                  color: AppTheme.ink(context),
+                                ),
+                              ),
+                              Text(
+                                famCfg.members[i].relation,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: AppTheme.muted(context),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (famCfg.members[i].phone.isNotEmpty)
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.call_rounded,
+                                size: 18, color: AppTheme.primaryEmerald),
+                            onPressed: () => NativeActionsService.dialPhone(
+                                famCfg.members[i].phone),
+                          ),
+                        StatusPill(
+                          label: famCfg.members[i].role,
+                          backgroundColor: AppTheme.surfaceSubtle,
+                          textColor: AppTheme.inkSecondary,
+                          fontSize: 11,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
+              const Divider(height: 1),
+              TextButton.icon(
+                icon: const Icon(Icons.settings_rounded, size: 17),
+                label: const Text('Quản lý thành viên & cài đặt Gia đình'),
+                onPressed: () =>
+                    _openSettings(context, 2, space: AppSpace.family),
+              ),
             ],
           ),
         ),
         const SizedBox(height: 18),
-
         Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            gradient: const LinearGradient(
-              colors: [Color(0xFF92400E), Color(0xFFD97706)],
+            gradient: LinearGradient(
+              colors: [
+                Color.lerp(clanCfg.accentColor, const Color(0xFF451A03), 0.45)!,
+                clanCfg.accentColor,
+              ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
-            boxShadow: AppTheme.coloredShadow(AppTheme.primaryAmber),
+            boxShadow: AppTheme.coloredShadow(clanCfg.accentColor),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(24),
@@ -385,15 +426,15 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const StatusPill(
-                      label: 'CÂY PHẢ HỆ DÒNG HỌ • DUAL-VIEW',
+                      label: 'GIA PHẢ DÒNG HỌ',
                       backgroundColor: Color(0x33FFFFFF),
                       textColor: Colors.white,
                       fontSize: 10.5,
                     ),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Đại Tộc Nguyễn Văn (Chi 2)',
-                      style: TextStyle(
+                    Text(
+                      state.spaceTitleFor(AppSpace.clan),
+                      style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
                         color: Colors.white,
@@ -402,7 +443,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      '${state.genealogy.members.length} hồ sơ số hóa xuyên thế hệ. Dữ liệu tài chính & bệnh án Tổ Ấm được tách biệt hoàn toàn khỏi cấp Dòng họ.',
+                      '${state.genealogy.members.length} thành viên nhiều thế hệ. Mọi thông tin tài chính & riêng tư gia đình luôn được tách biệt khỏi cấp Dòng họ.',
                       style: TextStyle(
                         fontSize: 13,
                         color: Colors.white.withValues(alpha: 0.88),
@@ -418,7 +459,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                           foregroundColor: AppTheme.primaryAmberDark,
                         ),
                         icon: const Icon(Icons.account_tree_rounded),
-                        label: const Text('Mở Cây Phả Hệ & Mạng Lưới 360°'),
+                        label: const Text('Mở Cây Phả Hệ & Sơ Đồ Họ Hàng'),
                         onPressed: () => state.setSpace(AppSpace.clan),
                       ),
                     ),
@@ -433,18 +474,19 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
   }
 
   Widget _buildClanHub(BuildContext context, FamilyHubState state) {
+    final clanCfg = state.spaceSettings(AppSpace.clan);
+
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
           child: SoftSurfaceCard(
             padding: const EdgeInsets.all(14),
-            color: Colors.white,
             child: Row(
               children: [
-                const SoftIconBadge(
+                SoftIconBadge(
                   icon: Icons.account_balance_rounded,
-                  color: AppTheme.primaryAmberDark,
+                  color: clanCfg.accentColor,
                   size: 44,
                 ),
                 const SizedBox(width: 12),
@@ -452,24 +494,35 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Đại Tộc Nguyễn Văn — Chi 2',
+                      Text(
+                        state.spaceTitleFor(AppSpace.clan),
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 15.5,
+                          color: AppTheme.ink(context),
                         ),
                       ),
                       Text(
-                        'Trưởng họ: Bác Cả Nguyễn Khắc Cường • ${state.genealogy.members.length} hồ sơ',
+                        'Trưởng họ: ${clanCfg.clanHeadName} • ${state.genealogy.members.length} hồ sơ',
                         style: const TextStyle(
                           fontSize: 12,
                           color: AppTheme.primaryAmberDark,
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
                 ),
-                if (state.isModuleEnabled(OptionalModule.genealogyBook))
+                IconButton.filledTonal(
+                  icon: const Icon(Icons.settings_rounded, size: 19),
+                  tooltip: 'Cài đặt Dòng họ',
+                  onPressed: () =>
+                      _openSettings(context, 2, space: AppSpace.clan),
+                ),
+                if (state.isModuleEnabled(
+                    OptionalModule.genealogyBook, AppSpace.clan)) ...[
+                  const SizedBox(width: 4),
                   IconButton.filledTonal(
                     icon: _exportingPdf
                         ? const SizedBox(
@@ -483,6 +536,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                         ? null
                         : () => _showGenealogyBookSummary(context, state),
                   ),
+                ],
               ],
             ),
           ),

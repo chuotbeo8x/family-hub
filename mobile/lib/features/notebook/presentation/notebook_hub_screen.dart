@@ -1,218 +1,46 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../finances/presentation/finances_screen.dart';
+import '../../settings/presentation/settings_screen.dart';
 import '../../vault/presentation/vault_screen.dart';
 
-/// Shows the Module Configuration BottomSheet (Core locked ON, Optional toggled instantaneously).
+/// Opens Space Settings (Tab 2) for configuring the active space's features.
 void showModuleConfigSheet(BuildContext context, FamilyHubState state) {
-  showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    builder: (ctx) {
-      return AnimatedBuilder(
-        animation: state,
-        builder: (ctx, _) {
-          return DraggableScrollableSheet(
-            expand: false,
-            initialChildSize: 0.8,
-            maxChildSize: 0.94,
-            minChildSize: 0.5,
-            builder: (ctx, scrollCtrl) {
-              return ListView(
-                controller: scrollCtrl,
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-                children: [
-                  Center(
-                    child: Container(
-                      width: 38,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFCBD5E1),
-                        borderRadius: BorderRadius.circular(100),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Quản Lý Mô-Đun',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () => Navigator.pop(ctx),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'MÔ-ĐUN CỐT LÕI (LUÔN BẬT)',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.7,
-                      color: AppTheme.loveRoseDark,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  _coreLockedTile(
-                    icon: Icons.favorite_rounded,
-                    color: AppTheme.loveRose,
-                    title: 'Nhịp Cầu Yêu Thương',
-                    subtitle: 'Linh hồn hệ thống: Nhắc hỏi thăm & gửi tin yêu thương',
-                  ),
-                  _coreLockedTile(
-                    icon: Icons.account_balance_wallet_rounded,
-                    color: AppTheme.primaryEmerald,
-                    title: 'Thu Chi & Hóa Đơn Định Kỳ',
-                    subtitle: 'Tách biệt Sổ Cá Nhân & Quỹ Chung Gia Đình',
-                  ),
-                  _coreLockedTile(
-                    icon: Icons.shield_rounded,
-                    color: const Color(0xFF2563EB),
-                    title: 'Két Giấy Tờ AES-256 & Break-Glass',
-                    subtitle: 'Mã hóa giấy tờ quan trọng và ủy quyền khẩn cấp',
-                  ),
-                  _coreLockedTile(
-                    icon: Icons.account_tree_rounded,
-                    color: AppTheme.primaryAmber,
-                    title: 'Cây Phả Hệ Dual-View & Lịch Giỗ',
-                    subtitle: 'Thuật toán thiên văn Hồ Ngọc Đức (GMT+7)',
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'MÔ-ĐUN MỞ RỘNG (BẬT / TẮT LINH HOẠT)',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.7,
-                      color: AppTheme.primaryEmeraldDark,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  ...FamilyHubState.optionalModulesMeta.map((meta) {
-                    final enabled = state.isModuleEnabled(meta.id);
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: SoftSurfaceCard(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        boxShadow: const [],
-                        color: AppTheme.warmIvoryBg,
-                        child: Row(
-                          children: [
-                            SoftIconBadge(
-                              icon: meta.icon,
-                              color: AppTheme.primaryEmerald,
-                              backgroundColor: Colors.white,
-                              size: 40,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    meta.title,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                  Text(
-                                    meta.subtitle,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppTheme.inkMuted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Switch(
-                              value: enabled,
-                              activeThumbColor: AppTheme.primaryEmerald,
-                              onChanged: (val) => state.toggleModule(meta.id, val),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Hoàn Tất'),
-                  ),
-                ],
-              );
-            },
-          );
-        },
-      );
-    },
-  );
-}
-
-Widget _coreLockedTile({
-  required IconData icon,
-  required Color color,
-  required String title,
-  required String subtitle,
-}) {
-  return Container(
-    margin: const EdgeInsets.only(bottom: 8),
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: const Color(0xFFF1F5F9),
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: Row(
-      children: [
-        SoftIconBadge(
-          icon: icon,
-          color: color,
-          backgroundColor: Colors.white,
-          size: 38,
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
-              ),
-              Text(
-                subtitle,
-                style: const TextStyle(fontSize: 11.5, color: AppTheme.inkMuted),
-              ),
-            ],
-          ),
-        ),
-        const StatusPill(
-          label: 'Core',
-          backgroundColor: Color(0xFFFFE4E6),
-          textColor: AppTheme.loveRoseDark,
-          fontSize: 10.5,
-        ),
-      ],
+  Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => SettingsScreen(
+        initialTab: 2,
+        initialSpace: state.activeSpace,
+      ),
     ),
   );
 }
 
-/// Tab 3: Sổ Tay (Vận Hành Toàn Diện) — Full CRUD + Detail Views for all 8 Modules.
+class _GridModuleCardData {
+  final String id;
+  final String title;
+  final String primaryMetric;
+  final String secondaryMetric;
+  final IconData icon;
+  final Color color;
+  final bool hasAlert;
+
+  const _GridModuleCardData({
+    required this.id,
+    required this.title,
+    required this.primaryMetric,
+    required this.secondaryMetric,
+    required this.icon,
+    required this.color,
+    this.hasAlert = false,
+  });
+}
+
+/// Tab 3: Sổ Tay — Grid chức năng + thông tin tổng hợp sống theo từng Không gian.
+/// Chạm vào từng ô sẽ dẫn vào màn hình quản lý danh sách & chi tiết item của module đó.
 class NotebookHubScreen extends StatefulWidget {
   const NotebookHubScreen({super.key});
 
@@ -221,178 +49,446 @@ class NotebookHubScreen extends StatefulWidget {
 }
 
 class _NotebookHubScreenState extends State<NotebookHubScreen> {
-  String _selectedSubTab = 'finance';
-
-  @override
-  Widget build(BuildContext context) {
-    final state = FamilyHubScope.of(context);
-
-    final tabs = <({String id, String label, IconData icon, Color color})>[
-      (
-        id: 'finance',
-        label: 'Thu Chi',
-        icon: Icons.account_balance_wallet_rounded,
-        color: AppTheme.primaryEmeraldDark,
-      ),
-      (
-        id: 'vault',
-        label: 'Két AES-256',
-        icon: Icons.shield_rounded,
-        color: AppTheme.inkPrimary,
-      ),
-      if (state.isModuleEnabled(OptionalModule.loans))
-        (
-          id: 'loans',
-          label: 'Vay & Nợ',
-          icon: Icons.credit_card_rounded,
-          color: AppTheme.accentIndigo,
-        ),
-      if (state.isModuleEnabled(OptionalModule.health))
-        (
-          id: 'health',
-          label: 'Y Tế',
-          icon: Icons.medical_services_rounded,
-          color: AppTheme.loveRose,
-        ),
-      if (state.isModuleEnabled(OptionalModule.education))
-        (
-          id: 'education',
-          label: 'Học Tập',
-          icon: Icons.school_rounded,
-          color: AppTheme.primaryAmberDark,
-        ),
-      if (state.isModuleEnabled(OptionalModule.vehicles))
-        (
-          id: 'vehicles',
-          label: 'Xe Cộ',
-          icon: Icons.directions_car_rounded,
-          color: AppTheme.accentSky,
-        ),
-      if (state.isModuleEnabled(OptionalModule.notes))
-        (
-          id: 'notes',
-          label: 'Ghi Chú',
-          icon: Icons.sticky_note_2_rounded,
-          color: AppTheme.accentViolet,
-        ),
-      if (state.isModuleEnabled(OptionalModule.mealPlan))
-        (
-          id: 'meals',
-          label: 'Thực Đơn',
-          icon: Icons.restaurant_menu_rounded,
-          color: AppTheme.accentTeal,
-        ),
-    ];
-
-    if (!tabs.any((t) => t.id == _selectedSubTab)) {
-      _selectedSubTab = 'finance';
+  String _shortMoney(int amount) {
+    final abs = amount.abs();
+    final sign = amount < 0 ? '-' : '';
+    if (abs >= 1000000) {
+      return '$sign${(abs / 1000000).toStringAsFixed(1)}tr';
     }
+    if (abs >= 1000) {
+      return '$sign${(abs / 1000).round()}k';
+    }
+    return '$sign${abs}đ';
+  }
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Sổ Tay Gia Đình',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.4,
-                  color: AppTheme.inkPrimary,
-                ),
-              ),
-              GestureDetector(
-                onTap: () => showModuleConfigSheet(context, state),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(100),
-                    boxShadow: AppTheme.softShadow,
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.tune_rounded, size: 15, color: AppTheme.inkPrimary),
-                      SizedBox(width: 6),
-                      Text(
-                        'Quản lý mô-đun',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.inkPrimary,
-                        ),
-                      ),
-                    ],
+  String _notebookTitle(AppSpace space) {
+    switch (space) {
+      case AppSpace.personal:
+        return 'Sổ Tay Cá Nhân';
+      case AppSpace.family:
+        return 'Sổ Tay Gia Đình';
+      case AppSpace.clan:
+        return 'Sổ Tay Dòng Họ';
+    }
+  }
+
+  void _openModulePage(
+    BuildContext context,
+    FamilyHubState state,
+    _GridModuleCardData card,
+  ) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(
+            title: Text(card.title),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Center(
+                  child: StatusPill(
+                    label: state.activeSpace.shortLabel,
+                    backgroundColor: state
+                        .spaceSettings()
+                        .accentColor
+                        .withValues(alpha: 0.14),
+                    textColor: state.spaceSettings().accentColor,
+                    fontSize: 11,
                   ),
                 ),
               ),
             ],
           ),
-        ),
-
-        // Horizontal per-module pill switcher
-        SizedBox(
-          height: 44,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: tabs.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (ctx, idx) {
-              final tab = tabs[idx];
-              final selected = tab.id == _selectedSubTab;
-              return GestureDetector(
-                onTap: () => setState(() => _selectedSubTab = tab.id),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: selected ? tab.color : Colors.white,
-                    borderRadius: BorderRadius.circular(100),
-                    boxShadow: selected
-                        ? AppTheme.coloredShadow(tab.color)
-                        : AppTheme.softShadow,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        tab.icon,
-                        size: 16,
-                        color: selected ? Colors.white : tab.color,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        tab.label,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: selected ? Colors.white : AppTheme.inkPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
+          body: AnimatedBuilder(
+            animation: state,
+            builder: (ctx, _) => _buildSelectedModuleBody(ctx, state, card.id),
           ),
         ),
+      ),
+    );
+  }
 
-        const SizedBox(height: 8),
+  @override
+  Widget build(BuildContext context) {
+    final state = FamilyHubScope.of(context);
+    final space = state.activeSpace;
+    final spaceCfg = state.spaceSettings(space);
 
-        Expanded(
-          child: _buildSelectedModuleBody(context, state),
+    final spaceExpenses = state.expensesForSpace(space);
+    final spaceBills = state.billsForSpace(space);
+    final unpaidBills = spaceBills.where((b) => !b.paidThisMonth).length;
+    final spaceBalance = state.balanceForSpace(space);
+    final spaceExpenseTotal = state.expenseTotalForSpace(space);
+
+    final spaceVaultDocs = state.vaultDocsForSpace(space);
+    final spaceLoans = state.loansForSpace(space);
+    final totalDebt =
+        spaceLoans.fold<int>(0, (sum, l) => sum + l.remainingAmount);
+
+    final spaceMeds = state.medicinesForSpace(space);
+    final takenMeds = spaceMeds.where((m) => m.taken).length;
+    final spaceVaccines = state.vaccinesForSpace(space);
+    final pendingVaccines = spaceVaccines.where((v) => !v.completed).length;
+
+    final spaceExams = state.examsForSpace(space);
+    final spaceVehicles = state.vehiclesForSpace(space);
+    final spaceNotes = state.notesForSpace(space);
+    final pinnedNotes = spaceNotes.where((n) => n.pinned).length;
+    final spaceAwards = state.scholarshipsForSpace(space);
+    final totalAwardsVnd =
+        spaceAwards.fold<int>(0, (sum, a) => sum + a.rewardAmount);
+
+    final cards = <_GridModuleCardData>[
+      _GridModuleCardData(
+        id: 'finance',
+        title: space == AppSpace.clan ? 'Quỹ Dòng Họ' : 'Thu & Chi',
+        primaryMetric: space == AppSpace.personal
+            ? 'Chi ${_shortMoney(spaceExpenseTotal)}'
+            : 'Số dư ${_shortMoney(spaceBalance)}',
+        secondaryMetric: unpaidBills > 0
+            ? '${spaceExpenses.length} mục • $unpaidBills hóa đơn chưa trả'
+            : '${spaceExpenses.length} giao dịch đã ghi',
+        icon: Icons.account_balance_wallet_rounded,
+        color: AppTheme.primaryEmeraldDark,
+        hasAlert: unpaidBills > 0,
+      ),
+      _GridModuleCardData(
+        id: 'vault',
+        title: space == AppSpace.clan ? 'Tư Liệu Họ' : 'Két Giấy Tờ',
+        primaryMetric: '${spaceVaultDocs.length} giấy tờ',
+        secondaryMetric: 'Khóa bảo mật riêng tư',
+        icon: Icons.shield_rounded,
+        color: AppTheme.royalIndigo,
+      ),
+      if (state.isModuleEnabled(OptionalModule.loans, space))
+        _GridModuleCardData(
+          id: 'loans',
+          title: 'Vay & Nợ',
+          primaryMetric:
+              spaceLoans.isEmpty ? 'Không có nợ' : 'Dư ${_shortMoney(totalDebt)}',
+          secondaryMetric: '${spaceLoans.length} khoản đang theo dõi',
+          icon: Icons.credit_card_rounded,
+          color: AppTheme.accentIndigo,
+          hasAlert: spaceLoans.any((l) => !l.paidThisMonth),
+        ),
+      if (state.isModuleEnabled(OptionalModule.health, space))
+        _GridModuleCardData(
+          id: 'health',
+          title: 'Sức Khỏe',
+          primaryMetric: '${spaceMeds.length} cữ thuốc',
+          secondaryMetric:
+              'Đã uống $takenMeds/${spaceMeds.length} • ${spaceVaccines.length} mũi tiêm',
+          icon: Icons.medical_services_rounded,
+          color: AppTheme.loveRose,
+          hasAlert: pendingVaccines > 0 || takenMeds < spaceMeds.length,
+        ),
+      if (state.isModuleEnabled(OptionalModule.education, space))
+        _GridModuleCardData(
+          id: 'education',
+          title: 'Học Tập',
+          primaryMetric: '${spaceExams.length} kỳ thi',
+          secondaryMetric: spaceExams.isEmpty
+              ? 'Chưa có lịch thi mới'
+              : spaceExams.first.studentName,
+          icon: Icons.school_rounded,
+          color: AppTheme.primaryAmberDark,
+        ),
+      if (state.isModuleEnabled(OptionalModule.vehicles, space))
+        _GridModuleCardData(
+          id: 'vehicles',
+          title: 'Xe Cộ',
+          primaryMetric: '${spaceVehicles.length} phương tiện',
+          secondaryMetric: spaceVehicles.isEmpty
+              ? 'Chưa thêm xe nào'
+              : spaceVehicles.first.name,
+          icon: Icons.directions_car_rounded,
+          color: AppTheme.accentSky,
+        ),
+      if (state.isModuleEnabled(OptionalModule.notes, space))
+        _GridModuleCardData(
+          id: 'notes',
+          title: 'Ghi Chú',
+          primaryMetric: '${spaceNotes.length} ghi chú',
+          secondaryMetric:
+              pinnedNotes > 0 ? '$pinnedNotes ghi chú đang ghim' : 'Lưu ý nhanh',
+          icon: Icons.sticky_note_2_rounded,
+          color: AppTheme.accentViolet,
+        ),
+      if (state.isModuleEnabled(OptionalModule.mealPlan, space))
+        _GridModuleCardData(
+          id: 'meals',
+          title: 'Thực Đơn',
+          primaryMetric: '${state.weeklyMeals.length} ngày tuần',
+          secondaryMetric: state.tonightDinner,
+          icon: Icons.restaurant_menu_rounded,
+          color: AppTheme.accentTeal,
+        ),
+      if (state.isModuleEnabled(OptionalModule.scholarship, space))
+        _GridModuleCardData(
+          id: 'scholarship',
+          title: 'Quỹ Khuyến Học',
+          primaryMetric: _shortMoney(totalAwardsVnd),
+          secondaryMetric: '${spaceAwards.length} suất khen thưởng',
+          icon: Icons.emoji_events_rounded,
+          color: AppTheme.primaryAmber,
+        ),
+      if (state.isModuleEnabled(OptionalModule.genealogyBook, space))
+        _GridModuleCardData(
+          id: 'genealogy_book',
+          title: 'Sách Gia Phả',
+          primaryMetric: '${state.genealogy.members.length} hồ sơ',
+          secondaryMetric: 'Tổng hợp & xuất bản PDF',
+          icon: Icons.menu_book_rounded,
+          color: const Color(0xFF92400E),
+        ),
+    ];
+
+    final totalManagedItems = spaceExpenses.length +
+        spaceVaultDocs.length +
+        spaceLoans.length +
+        spaceMeds.length +
+        spaceVaccines.length +
+        spaceExams.length +
+        spaceVehicles.length +
+        spaceNotes.length +
+        spaceAwards.length;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      children: [
+        // 1. Dynamic Space Notebook Header
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _notebookTitle(space),
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                      color: AppTheme.ink(context),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${state.spaceTitleFor(space)} • ${cards.length} chức năng đang bật',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: AppTheme.muted(context),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: () => showModuleConfigSheet(context, state),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppTheme.cardColor(context),
+                  borderRadius: BorderRadius.circular(100),
+                  border: Border.all(
+                    color: AppTheme.borderNeutral.withValues(alpha: 0.7),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.tune_rounded,
+                        size: 15, color: spaceCfg.accentColor),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Tùy chỉnh',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.ink(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+
+        // 2. Space Summary Card (KPI strip)
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: LinearGradient(
+              colors: [
+                spaceCfg.accentColor,
+                Color.lerp(spaceCfg.accentColor, const Color(0xFF0F172A), 0.35)!,
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            boxShadow: AppTheme.coloredShadow(spaceCfg.accentColor),
+          ),
+          child: Row(
+            children: [
+              _summaryKpi(
+                label: space == AppSpace.personal ? 'Chi tháng này' : 'Số dư quỹ',
+                value: space == AppSpace.personal
+                    ? _shortMoney(spaceExpenseTotal)
+                    : _shortMoney(spaceBalance),
+              ),
+              _summaryDivider(),
+              _summaryKpi(
+                label: 'Giấy tờ két',
+                value: '${spaceVaultDocs.length} mục',
+              ),
+              _summaryDivider(),
+              _summaryKpi(
+                label: 'Tổng quản lý',
+                value: '$totalManagedItems mục',
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // 3. 2-Column Functional Module Grid
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: cards.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            childAspectRatio: 1.06,
+          ),
+          itemBuilder: (ctx, idx) {
+            final card = cards[idx];
+            return SoftSurfaceCard(
+              padding: const EdgeInsets.all(15),
+              onTap: () => _openModulePage(context, state, card),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      SoftIconBadge(
+                        icon: card.icon,
+                        color: card.color,
+                        size: 42,
+                      ),
+                      if (card.hasAlert)
+                        Container(
+                          width: 9,
+                          height: 9,
+                          decoration: const BoxDecoration(
+                            color: AppTheme.loveRose,
+                            shape: BoxShape.circle,
+                          ),
+                        )
+                      else
+                        const Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: 13,
+                          color: AppTheme.inkMuted,
+                        ),
+                    ],
+                  ),
+                  const Spacer(),
+                  Text(
+                    card.title,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.ink(context),
+                      letterSpacing: -0.2,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    card.primaryMetric,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: card.color,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    card.secondaryMetric,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: AppTheme.muted(context),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            );
+          },
         ),
       ],
     );
   }
 
-  Widget _buildSelectedModuleBody(BuildContext context, FamilyHubState state) {
-    switch (_selectedSubTab) {
+  Widget _summaryKpi({required String label, required String value}) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              color: Colors.white.withValues(alpha: 0.8),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _summaryDivider() {
+    return Container(
+      width: 1,
+      height: 32,
+      margin: const EdgeInsets.symmetric(horizontal: 10),
+      color: Colors.white.withValues(alpha: 0.25),
+    );
+  }
+
+  Widget _buildSelectedModuleBody(
+    BuildContext context,
+    FamilyHubState state,
+    String moduleId,
+  ) {
+    switch (moduleId) {
       case 'finance':
         return const FinancesScreen(isSeniorMode: false);
       case 'vault':
@@ -409,9 +505,245 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         return _buildNotesView(context, state);
       case 'meals':
         return _buildMealsView(context, state);
+      case 'scholarship':
+        return _buildScholarshipOnlyView(context, state);
+      case 'genealogy_book':
+        return _buildGenealogyBookView(context, state);
       default:
         return const FinancesScreen(isSeniorMode: false);
     }
+  }
+
+  Widget _buildScholarshipOnlyView(BuildContext context, FamilyHubState state) {
+    final awards = state.scholarshipsForSpace();
+    final total = awards.fold<int>(0, (s, a) => s + a.rewardAmount);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      children: [
+        SoftSurfaceCard(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            children: [
+              const SoftIconBadge(
+                icon: Icons.emoji_events_rounded,
+                color: AppTheme.primaryAmber,
+                size: 48,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Tổng thưởng khuyến học đã trao',
+                      style: TextStyle(fontSize: 12.5, color: AppTheme.inkMuted),
+                    ),
+                    Text(
+                      '${_fmt(total)} đ',
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                        color: AppTheme.primaryAmberDark,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              FilledButton.icon(
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Thêm'),
+                onPressed: () => _showAddScholarshipDialog(context, state),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        if (awards.isEmpty)
+          SoftSurfaceCard(
+            padding: const EdgeInsets.all(18),
+            child: Text(
+              'Chưa có bản ghi khen thưởng nào trong không gian này.',
+              style: TextStyle(color: AppTheme.muted(context)),
+            ),
+          )
+        else
+          ...awards.map((award) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: SoftSurfaceCard(
+                  padding: const EdgeInsets.all(15),
+                  child: Row(
+                    children: [
+                      const SoftIconBadge(
+                        icon: Icons.workspace_premium_rounded,
+                        color: AppTheme.primaryAmberDark,
+                        size: 42,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              award.studentName,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14.5,
+                                color: AppTheme.ink(context),
+                              ),
+                            ),
+                            Text(
+                              '${award.achievement} (${award.schoolYear})',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: AppTheme.muted(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            '${_fmt(award.rewardAmount)}đ',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.primaryEmeraldDark,
+                            ),
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.delete_outline_rounded,
+                                size: 18, color: AppTheme.inkMuted),
+                            onPressed: () =>
+                                state.removeScholarshipAward(award.id),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              )),
+      ],
+    );
+  }
+
+  Widget _buildGenealogyBookView(BuildContext context, FamilyHubState state) {
+    final clanCfg = state.spaceSettings(AppSpace.clan);
+    final members = state.genealogy.members;
+    final deceased = members.where((m) => !m.isAlive).toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      children: [
+        SoftSurfaceCard(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                state.spaceTitleFor(AppSpace.clan),
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.ink(context),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Trưởng họ: ${clanCfg.clanHeadName}\nQuê quán: ${clanCfg.clanHometown}',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: AppTheme.muted(context),
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                '"${clanCfg.genealogyBookPreface}"',
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontStyle: FontStyle.italic,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: StatusPill(
+                      label: '${members.length} thành viên phả đồ',
+                      backgroundColor: const Color(0xFFD1FAE5),
+                      textColor: AppTheme.primaryEmeraldDark,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: StatusPill(
+                      label: '${deceased.length} ngày giỗ Âm lịch',
+                      backgroundColor: const Color(0xFFFEF3C7),
+                      textColor: AppTheme.primaryAmberDark,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.picture_as_pdf_rounded),
+                  label: const Text('Xuất & Chia Sẻ Sách Gia Phả PDF'),
+                  onPressed: () async {
+                    try {
+                      await NativeActionsService.generateAndShareGenealogyPdf(
+                        clanName: state.spaceTitleFor(AppSpace.clan),
+                        members: members,
+                        preface: clanCfg.genealogyBookPreface,
+                        clanHeadName: clanCfg.clanHeadName,
+                        hometown: clanCfg.clanHometown,
+                        shareImmediately: true,
+                      );
+                    } catch (e) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          behavior: SnackBarBehavior.floating,
+                          content: Text('Không thể xuất PDF: $e'),
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        const SectionHeader(title: 'Danh sách thành viên trong sách'),
+        const SizedBox(height: 8),
+        SoftSurfaceCard(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            children: [
+              for (var i = 0; i < members.length; i++) ...[
+                if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+                ListTile(
+                  dense: true,
+                  title: Text(
+                    'Đời ${members[i].generation} • ${members[i].name}',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(
+                    '${members[i].relation} (${members[i].branch})'
+                    '${!members[i].isAlive && members[i].deathAnniversaryLunar != null ? " — Giỗ ${members[i].deathAnniversaryLunar}" : ""}',
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   // ==================== 1. LOANS (FULL CRUD + DETAIL) ====================
@@ -600,6 +932,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   monthlyPayment: pay,
                   dueDate: dueCtrl.text.trim(),
                   note: noteCtrl.text.trim(),
+                  spaceOwner: state.activeSpace,
                 ));
               } else {
                 state.updateLoan(existing.copyWith(
@@ -621,6 +954,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
   }
 
   Widget _buildLoansView(BuildContext context, FamilyHubState state) {
+    final loans = state.loansForSpace();
     return Scaffold(
       backgroundColor: Colors.transparent,
       floatingActionButton: FloatingActionButton.extended(
@@ -633,9 +967,17 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 84),
         children: [
-          const SectionHeader(title: 'Khoản Vay & Trả Góp (Chạm Xem Chi Tiết)'),
+          const SectionHeader(title: 'Khoản Vay & Trả Góp'),
           const SizedBox(height: 12),
-          ...state.loans.map((loan) {
+          if (loans.isEmpty)
+            SoftSurfaceCard(
+              padding: const EdgeInsets.all(18),
+              child: Text(
+                'Chưa có khoản vay hay trả góp nào trong không gian này.',
+                style: TextStyle(color: AppTheme.muted(context)),
+              ),
+            ),
+          ...loans.map((loan) {
             final orig = loan.originalAmount > 0
                 ? loan.originalAmount
                 : loan.remainingAmount;
@@ -795,6 +1137,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   name: nameCtrl.text.trim(),
                   scheduledDate: dateCtrl.text.trim(),
                   clinicNote: noteCtrl.text.trim(),
+                  spaceOwner: state.activeSpace,
                 ));
               } else {
                 state.updateVaccine(existing.copyWith(
@@ -893,9 +1236,11 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
   }
 
   Widget _buildHealthView(BuildContext context, FamilyHubState state) {
-    final completedShots = state.vaccines.where((v) => v.completed).length;
+    final spaceVaccines = state.vaccinesForSpace();
+    final spaceMeds = state.medicinesForSpace();
+    final completedShots = spaceVaccines.where((v) => v.completed).length;
     final ratio =
-        state.vaccines.isEmpty ? 0.0 : completedShots / state.vaccines.length;
+        spaceVaccines.isEmpty ? 0.0 : completedShots / spaceVaccines.length;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -908,26 +1253,26 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Sổ Tiêm Chủng Gia Đình',
-                          style: TextStyle(
+                          'Sổ Tiêm Chủng (${state.activeSpace.shortLabel})',
+                          style: const TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 16,
                           ),
                         ),
-                        Text(
-                          'Bé Bắp • 11.8 kg • 84 cm (Chạm mũi tiêm để sửa)',
+                        const Text(
+                          'Ngày hẹn tiêm tự động hiện trên Tab Lịch',
                           style: TextStyle(fontSize: 12, color: AppTheme.inkMuted),
                         ),
                       ],
                     ),
                   ),
                   StatusPill(
-                    label: '$completedShots/${state.vaccines.length} mũi',
+                    label: '$completedShots/${spaceVaccines.length} mũi',
                     backgroundColor: const Color(0xFFD1FAE5),
                     textColor: AppTheme.primaryEmeraldDark,
                   ),
@@ -945,7 +1290,15 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              ...state.vaccines.map((shot) => ListTile(
+              if (spaceVaccines.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Text(
+                    'Chưa có mũi tiêm nào trong không gian này.',
+                    style: TextStyle(color: AppTheme.muted(context)),
+                  ),
+                ),
+              ...spaceVaccines.map((shot) => ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: Checkbox(
                       activeColor: AppTheme.primaryEmerald,
@@ -991,51 +1344,59 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         const SizedBox(height: 10),
         SoftSurfaceCard(
           padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            children: [
-              for (var i = 0; i < state.medicineDoses.length; i++) ...[
-                if (i > 0)
-                  const Divider(
-                    height: 1,
-                    indent: 68,
-                    endIndent: 16,
-                    color: AppTheme.borderNeutral,
+          child: spaceMeds.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    'Chưa có cữ thuốc nào trong không gian này.',
+                    style: TextStyle(color: AppTheme.muted(context)),
                   ),
-                ListTile(
-                  onTap: () => _showMedicineEditorDialog(
-                    context,
-                    state,
-                    existing: state.medicineDoses[i],
-                  ),
-                  leading: SoftIconBadge(
-                    icon: state.medicineDoses[i].taken
-                        ? Icons.check_circle_rounded
-                        : Icons.medication_rounded,
-                    color: state.medicineDoses[i].taken
-                        ? AppTheme.primaryEmerald
-                        : AppTheme.loveRose,
-                  ),
-                  title: Text(
-                    '${state.medicineDoses[i].title} (${state.medicineDoses[i].timeLabel})',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14.5,
-                    ),
-                  ),
-                  subtitle: Text(
-                    '${state.medicineDoses[i].memberName} • ${state.medicineDoses[i].dosage}',
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  trailing: Switch(
-                    value: state.medicineDoses[i].taken,
-                    activeThumbColor: AppTheme.primaryEmerald,
-                    onChanged: (_) =>
-                        state.toggleMedicineTaken(state.medicineDoses[i].alarmId),
-                  ),
+                )
+              : Column(
+                  children: [
+                    for (var i = 0; i < spaceMeds.length; i++) ...[
+                      if (i > 0)
+                        const Divider(
+                          height: 1,
+                          indent: 68,
+                          endIndent: 16,
+                          color: AppTheme.borderNeutral,
+                        ),
+                      ListTile(
+                        onTap: () => _showMedicineEditorDialog(
+                          context,
+                          state,
+                          existing: spaceMeds[i],
+                        ),
+                        leading: SoftIconBadge(
+                          icon: spaceMeds[i].taken
+                              ? Icons.check_circle_rounded
+                              : Icons.medication_rounded,
+                          color: spaceMeds[i].taken
+                              ? AppTheme.primaryEmerald
+                              : AppTheme.loveRose,
+                        ),
+                        title: Text(
+                          '${spaceMeds[i].title} (${spaceMeds[i].timeLabel})',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14.5,
+                          ),
+                        ),
+                        subtitle: Text(
+                          '${spaceMeds[i].memberName} • ${spaceMeds[i].dosage}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        trailing: Switch(
+                          value: spaceMeds[i].taken,
+                          activeThumbColor: AppTheme.primaryEmerald,
+                          onChanged: (_) =>
+                              state.toggleMedicineTaken(spaceMeds[i].alarmId),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-              ],
-            ],
-          ),
         ),
       ],
     );
@@ -1106,6 +1467,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   title: titleCtrl.text.trim(),
                   examDate: dateCtrl.text.trim(),
                   notes: notesCtrl.text.trim(),
+                  spaceOwner: state.activeSpace,
                 ));
               } else {
                 state.updateExamSchedule(existing.copyWith(
@@ -1178,6 +1540,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 achievement: achCtrl.text.trim(),
                 schoolYear: yearCtrl.text.trim(),
                 rewardAmount: amt,
+                spaceOwner: state.activeSpace,
               ));
               Navigator.pop(ctx);
             },
@@ -1189,16 +1552,31 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
   }
 
   Widget _buildEducationView(BuildContext context, FamilyHubState state) {
+    final spaceExams = state.examsForSpace();
+    final spaceAwards = state.scholarshipsForSpace();
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: [
         SectionHeader(
-          title: 'Lịch Thi & Học Tập Con Cái',
-          actionLabel: '+ Lịch thi',
+          title: 'Hồ Sơ Học Tập & Kỳ Thi',
+          actionLabel: '+ Kỳ thi',
           onAction: () => _showExamEditorDialog(context, state),
         ),
+        const SizedBox(height: 4),
+        Text(
+          'Ngày thi đã nhập sẽ tự động xuất hiện trên Tab Lịch.',
+          style: TextStyle(fontSize: 12, color: AppTheme.muted(context)),
+        ),
         const SizedBox(height: 10),
-        ...state.examSchedules.map((ex) => Padding(
+        if (spaceExams.isEmpty)
+          SoftSurfaceCard(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              'Chưa có lịch thi nào trong không gian này.',
+              style: TextStyle(color: AppTheme.muted(context)),
+            ),
+          ),
+        ...spaceExams.map((ex) => Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: SoftSurfaceCard(
                 padding: const EdgeInsets.all(16),
@@ -1246,14 +1624,15 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 ),
               ),
             )),
-        const SizedBox(height: 14),
-        SectionHeader(
-          title: 'Quỹ Khuyến Học & Sổ Vàng Dòng Họ',
-          actionLabel: '+ Khen thưởng',
-          onAction: () => _showAddScholarshipDialog(context, state),
-        ),
-        const SizedBox(height: 10),
-        ...state.scholarshipAwards.map((award) => Padding(
+        if (spaceAwards.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          SectionHeader(
+            title: 'Khen Thưởng Học Tập',
+            actionLabel: '+ Khen thưởng',
+            onAction: () => _showAddScholarshipDialog(context, state),
+          ),
+          const SizedBox(height: 10),
+          ...spaceAwards.map((award) => Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: SoftSurfaceCard(
                 padding: const EdgeInsets.all(16),
@@ -1304,6 +1683,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 ),
               ),
             )),
+        ],
       ],
     );
   }
@@ -1483,6 +1863,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   inspectionDue: inspCtrl.text.trim(),
                   insuranceDue: insCtrl.text.trim(),
                   maintenanceNote: maintCtrl.text.trim(),
+                  spaceOwner: state.activeSpace,
                 ));
               } else {
                 state.updateVehicle(existing.copyWith(
@@ -1505,6 +1886,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
   }
 
   Widget _buildVehiclesView(BuildContext context, FamilyHubState state) {
+    final spaceVehicles = state.vehiclesForSpace();
     return Scaffold(
       backgroundColor: Colors.transparent,
       floatingActionButton: FloatingActionButton.extended(
@@ -1517,9 +1899,22 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 84),
         children: [
-          const SectionHeader(title: 'Phương Tiện & Đăng Kiểm (Chạm Xem Chi Tiết)'),
+          const SectionHeader(title: 'Phương Tiện & Bảo Dưỡng'),
+          const SizedBox(height: 4),
+          Text(
+            'Hạn đăng kiểm & bảo hiểm tự động đồng bộ sang Tab Lịch.',
+            style: TextStyle(fontSize: 12, color: AppTheme.muted(context)),
+          ),
           const SizedBox(height: 12),
-          ...state.vehicles.map((v) => Padding(
+          if (spaceVehicles.isEmpty)
+            SoftSurfaceCard(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                'Chưa có phương tiện nào trong không gian này.',
+                style: TextStyle(color: AppTheme.muted(context)),
+              ),
+            ),
+          ...spaceVehicles.map((v) => Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: SoftSurfaceCard(
                   padding: const EdgeInsets.all(16),

@@ -27,34 +27,44 @@ class SoftSurfaceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = AppTheme.isDark(context);
     final radius = borderRadius ?? BorderRadius.circular(20);
+    final resolvedColor = color == null
+        ? AppTheme.cardColor(context)
+        : (dark && (color == Colors.white || color == AppTheme.surfaceCard)
+            ? const Color(0xFF1E293B)
+            : (dark && color == AppTheme.warmIvoryBg
+                ? const Color(0xFF0F172A)
+                : color));
     final content = Container(
-      padding: padding,
       decoration: BoxDecoration(
-        color: gradient == null ? (color ?? AppTheme.surfaceCard) : null,
+        color: gradient == null ? resolvedColor : null,
         gradient: gradient,
         borderRadius: radius,
         border: border ??
             Border.all(
-              color: const Color(0xFF0F172A).withValues(alpha: 0.06),
+              color: dark
+                  ? const Color(0xFF334155)
+                  : const Color(0xFF0F172A).withValues(alpha: 0.06),
               width: 1,
             ),
-        boxShadow: boxShadow ?? AppTheme.softShadow,
+        boxShadow: boxShadow ?? (dark ? const [] : AppTheme.softShadow),
       ),
-      child: child,
-    );
-
-    if (onTap == null) return content;
-
-    return Material(
-      color: Colors.transparent,
-      borderRadius: radius,
-      child: InkWell(
-        onTap: onTap,
+      child: Material(
+        type: MaterialType.transparency,
         borderRadius: radius,
-        child: content,
+        clipBehavior: Clip.antiAlias,
+        child: onTap != null
+            ? InkWell(
+                onTap: onTap,
+                borderRadius: radius,
+                child: Padding(padding: padding, child: child),
+              )
+            : Padding(padding: padding, child: child),
       ),
     );
+
+    return content;
   }
 }
 
@@ -78,13 +88,15 @@ class SectionHeader extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 16.5,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
-            color: AppTheme.inkPrimary,
+        Expanded(
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 16.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.3,
+              color: AppTheme.ink(context),
+            ),
           ),
         ),
         if (trailing != null)

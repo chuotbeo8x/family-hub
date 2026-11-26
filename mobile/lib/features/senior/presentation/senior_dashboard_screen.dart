@@ -38,8 +38,16 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
   }
 
   void _triggerSos(FamilyHubState state) {
-    final primaryContact =
-        state.seniorContacts.isNotEmpty ? state.seniorContacts.first : null;
+    final sosName = state.userProfile.emergencyContactName.isNotEmpty
+        ? state.userProfile.emergencyContactName
+        : (state.seniorContacts.isNotEmpty
+            ? state.seniorContacts.first.name
+            : '');
+    final sosPhone = state.userProfile.emergencyContactPhone.isNotEmpty
+        ? state.userProfile.emergencyContactPhone
+        : (state.seniorContacts.isNotEmpty
+            ? state.seniorContacts.first.phone
+            : '');
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -71,14 +79,14 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Bấm Nhầm / Hủy', style: TextStyle(fontSize: 16)),
           ),
-          if (primaryContact != null)
+          if (sosPhone.isNotEmpty)
             OutlinedButton.icon(
               icon: const Icon(Icons.sms_rounded),
-              label: Text('SMS ${primaryContact.name}'),
+              label: Text('SMS $sosName'),
               onPressed: () async {
                 Navigator.pop(ctx);
                 await NativeActionsService.sendSms(
-                  primaryContact.phone,
+                  sosPhone,
                   'KHẨN CẤP (SOS) từ Family Hub: Bố/Mẹ đang cần giúp đỡ ngay lập tức! Hãy gọi lại hoặc về nhà ngay!',
                 );
               },

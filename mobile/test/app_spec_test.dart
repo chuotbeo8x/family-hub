@@ -193,23 +193,145 @@ void main() {
     });
   });
 
+  group('3-Tier Settings, Per-Space Modules, Unified Calendar & Backup', () {
+    test('persists AppSettings, UserProfileSettings, and SpaceSettings across restarts', () async {
+      final store = MemoryKeyValueStore();
+      final s1 = FamilyHubState(storage: store);
+
+      s1.updateAppSettings(s1.appSettings.copyWith(
+        themePreference: AppThemePreference.dark,
+        textScale: 1.12,
+        vaultPin: '5678',
+      ));
+      s1.updateUserProfile(s1.userProfile.copyWith(
+        fullName: 'Nguyễn Minh Quân',
+        emergencyContactPhone: '0999888777',
+      ));
+      s1.updateSpaceSettings(s1.spaceSettings(AppSpace.family).copyWith(
+        name: 'Nhà Quân & Lan',
+        monthlyBudget: 35000000,
+      ));
+      s1.addSpaceMember(
+        AppSpace.family,
+        const SpaceMember(
+          id: 'mem_new',
+          name: 'Bé Bơ',
+          relation: 'Con gái',
+          role: 'Thành viên',
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      final s2 = FamilyHubState(storage: store);
+      await s2.loadFromStorage();
+
+      expect(s2.appSettings.themePreference, AppThemePreference.dark);
+      expect(s2.appSettings.textScale, 1.12);
+      expect(s2.appSettings.vaultPin, '5678');
+      expect(s2.userProfile.fullName, 'Nguyễn Minh Quân');
+      expect(s2.userProfile.emergencyContactPhone, '0999888777');
+      expect(s2.spaceSettings(AppSpace.family).name, 'Nhà Quân & Lan');
+      expect(
+        s2.spaceSettings(AppSpace.family).members.any((m) => m.id == 'mem_new'),
+        isTrue,
+      );
+    });
+
+    test('toggles optional modules independently per space', () {
+      final state = FamilyHubState();
+      // Default: mealPlan is ON in family, OFF in personal & clan
+      expect(state.isModuleEnabled(OptionalModule.mealPlan, AppSpace.family), isTrue);
+      expect(state.isModuleEnabled(OptionalModule.mealPlan, AppSpace.personal), isFalse);
+      expect(state.isModuleEnabled(OptionalModule.scholarship, AppSpace.clan), isTrue);
+
+      // Turn OFF vehicles only in personal; family stays ON
+      state.toggleModule(OptionalModule.vehicles, false, AppSpace.personal);
+      expect(state.isModuleEnabled(OptionalModule.vehicles, AppSpace.personal), isFalse);
+      expect(state.isModuleEnabled(OptionalModule.vehicles, AppSpace.family), isTrue);
+    });
+
+    test('aggregates module deadlines into UnifiedCalendarItem and filters by space', () {
+      final state = FamilyHubState();
+      // Seed vaccine vac_3 is on 10/12/2026 (family)
+      final dec10All = state.unifiedEventsForDate(DateTime(2026, 12, 10));
+      expect(
+        dec10All.any((e) =>
+            e.sourceType == CalendarSourceType.health &&
+            e.space == AppSpace.family),
+        isTrue,
+      );
+
+      // Filtering by Clan must exclude Family vaccine
+      final dec10Clan = state.unifiedEventsForDate(
+        DateTime(2026, 12, 10),
+        spaceFilter: AppSpace.clan,
+      );
+      expect(
+        dec10Clan.any((e) => e.sourceType == CalendarSourceType.health),
+        isFalse,
+      );
+
+      // Seed vehicle inspection on 16/12/2026 (family)
+      final dec16Veh = state.unifiedEventsForDate(
+        DateTime(2026, 12, 16),
+        typeFilter: CalendarSourceType.vehicle,
+      );
+      expect(dec16Veh.length, 1);
+      expect(dec16Veh.first.title, contains('Mazda 3'));
+    });
+
+    test('exports and imports JSON backup cleanly', () {
+      final s1 = FamilyHubState();
+      s1.updateUserProfile(s1.userProfile.copyWith(fullName: 'Trần Văn Nam'));
+      final backup = s1.exportBackupJson();
+
+      final s2 = FamilyHubState();
+      expect(s2.importBackupJson(backup), isTrue);
+      expect(s2.userProfile.fullName, 'Trần Văn Nam');
+      expect(s2.importBackupJson('not-valid-json'), isFalse);
+    });
+  });
+
   group('FamilyHubApp Widget & Spec Integration Tests', () {
     testWidgets(
-        'renders 4-tab navigation, switches to Senior Mode, and shows SOS & Love Inbox',
+        'renders 4-tab navigation, Week Calendar, Feature Grid Notebook, 3-Tier Settings, and Senior Mode',
         (WidgetTester tester) async {
       await tester.pumpWidget(const FamilyHubApp());
       await tester.pumpAndSettle();
 
+      // Tab 1: Hôm Nay shows all-spaces filter & Nhịp cầu yêu thương
+      expect(find.text('Tất cả hôm nay'), findsOneWidget);
       expect(find.text('NHỊP CẦU YÊU THƯƠNG'), findsOneWidget);
-      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('Hôm Nay'), findsOneWidget);
       expect(find.text('Lịch'), findsOneWidget);
       expect(find.text('Sổ Tay'), findsOneWidget);
       expect(find.text('Gia Đình'), findsOneWidget);
 
+      // Tab 2: Lịch defaults to Week View with Space filters
+      await tester.tap(find.text('Lịch'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tuần'), findsOneWidget);
+      expect(find.text('Tháng'), findsOneWidget);
+      expect(find.text('Tất cả'), findsOneWidget);
+
+      // Tab 3: Sổ Tay opens as Feature Grid + Tùy chỉnh button
       await tester.tap(find.text('Sổ Tay'));
       await tester.pumpAndSettle();
-      expect(find.text('Quản lý mô-đun'), findsOneWidget);
+      expect(find.text('Sổ Tay Gia Đình'), findsOneWidget);
+      expect(find.text('Thu & Chi'), findsOneWidget);
+      expect(find.text('Két Giấy Tờ'), findsOneWidget);
+      expect(find.text('Tùy chỉnh'), findsOneWidget);
 
+      // Open 3-Tier Settings from AppBar
+      await tester.tap(find.byTooltip('Cài đặt'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ứng dụng'), findsOneWidget);
+      expect(find.text('Cá nhân'), findsOneWidget);
+      expect(find.text('Không gian'), findsOneWidget);
+
+      // Return to shell & switch to Senior Mode
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Chế độ Người Cao Tuổi'));
       await tester.pumpAndSettle();
       expect(find.text('BÁO ĐỘNG KHẨN CẤP (SOS)'), findsOneWidget);
