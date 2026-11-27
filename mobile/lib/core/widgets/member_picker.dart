@@ -423,7 +423,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
           children: [
             TextField(
               controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'Họ và tên *'),
+              decoration: const InputDecoration(labelText: 'Họ và tên'),
             ),
             const SizedBox(height: 14),
             HubRelationPicker(

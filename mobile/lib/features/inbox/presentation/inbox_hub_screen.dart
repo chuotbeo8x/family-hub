@@ -663,12 +663,12 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                           '[Family Hub • ${msg.channel.shortLabel}]\n${msg.senderName}: ${msg.content}',
                     );
                   } else if (act == 'delete') {
-                    final ok = await confirmDeleteDialog(
+                    deleteWithUndo(
                       context,
-                      title: 'Xóa tin nhắn này?',
-                      message: 'Tin nhắn sẽ bị xóa khỏi kênh ${_activeChannel.shortLabel}.',
+                      state: state,
+                      message: 'Đã xoá tin nhắn.',
+                      delete: () => state.deleteFamilyMessage(msg.id),
                     );
-                    if (ok) state.deleteFamilyMessage(msg.id);
                   }
                 },
                 itemBuilder: (_) => [

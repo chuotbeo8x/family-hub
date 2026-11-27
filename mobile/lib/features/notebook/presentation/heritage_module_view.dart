@@ -135,7 +135,7 @@ class HeritageModuleView extends StatefulWidget {
               minLines: 2,
               maxLines: 3,
               decoration: const InputDecoration(
-                labelText: 'Tiêu đề bài viết *',
+                labelText: 'Tiêu đề bài viết',
                 hintText:
                     'VD: Văn khấn ngày Giỗ, Kinh nghiệm làm cỗ, Gia huấn...',
                 alignLabelWithHint: true,
@@ -341,8 +341,6 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
           ? FloatingActionButton.extended(
               icon: const Icon(Icons.edit_note_rounded),
               label: const Text('Viết bài mới'),
-              backgroundColor: const Color(0xFFB45309),
-              foregroundColor: Colors.white,
               onPressed: () =>
                   HeritageModuleView.openArticleEditor(context, state),
             )
@@ -679,14 +677,12 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                     icon: const Icon(Icons.delete_outline_rounded, size: 18),
                     label: const Text('Xóa bài viết này'),
                     onPressed: () async {
-                      final ok = await confirmDeleteDialog(
+                      deleteWithUndo(
                         context,
-                        title: 'Xóa bài viết Nếp Nhà?',
-                        message:
-                            'Bài viết "${article.title}" sẽ bị xóa vĩnh viễn. Bạn chắc chắn muốn xóa?',
+                        state: widget.state,
+                        message: 'Đã xoá bài viết.',
+                        delete: () => widget.state.removeHeritageArticle(article.id),
                       );
-                      if (!ok) return;
-                      widget.state.removeHeritageArticle(article.id);
                       if (context.mounted) Navigator.of(context).pop();
                     },
                   ),

@@ -628,7 +628,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
           children: [
             TextField(
               controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'Họ và tên *'),
+              decoration: const InputDecoration(labelText: 'Họ và tên'),
               onChanged: (_) {
                 final yr = int.tryParse(birthYearCtrl.text.trim());
                 final dups = state.findPotentialDuplicates(
@@ -665,7 +665,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             HubRelationPicker(
               space: AppSpace.clan,
               initialValue: relation,
-              labelText: 'Vai vế trong họ *',
+              labelText: 'Vai vế trong họ',
               onChanged: (v) => relation = v,
             ),
             const SizedBox(height: 14),

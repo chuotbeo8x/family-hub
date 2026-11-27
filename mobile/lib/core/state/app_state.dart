@@ -6326,6 +6326,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // ==================== BACKUP, RESTORE & RESET ====================
+  /// Snapshot of all data, taken just before a delete so the "Hoàn tác"
+  /// SnackBar can put everything back exactly as it was.
+  String takeUndoSnapshot() => jsonEncode(toJson());
+
+  /// Restores a snapshot from [takeUndoSnapshot].
+  void restoreUndoSnapshot(String snapshot) => importBackupJson(snapshot);
+
   String exportBackupJson() =>
       const JsonEncoder.withIndent('  ').convert(toJson());
 

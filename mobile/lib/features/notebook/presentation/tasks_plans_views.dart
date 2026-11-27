@@ -144,7 +144,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
               minLines: 2,
               maxLines: 4,
               decoration: const InputDecoration(
-                labelText: 'Tên việc cần làm *',
+                labelText: 'Tên việc cần làm',
                 hintText:
                     'VD: Thay lõi lọc nước, dọn phòng khách, uống nước mỗi 2 giờ...',
                 alignLabelWithHint: true,
@@ -476,8 +476,6 @@ class _TasksModuleViewState extends State<TasksModuleView> {
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.add_task_rounded),
         label: const Text('Thêm việc'),
-        backgroundColor: AppTheme.accentTeal,
-        foregroundColor: Colors.white,
         onPressed: () => _openTaskForm(context),
       ),
       body: ListView(
@@ -732,7 +730,7 @@ class PlansModuleView extends StatelessWidget {
               minLines: 2,
               maxLines: 3,
               decoration: const InputDecoration(
-                labelText: 'Tên kế hoạch *',
+                labelText: 'Tên kế hoạch',
                 hintText: 'VD: Du lịch hè, Sửa bếp, Tổ chức Giỗ Tổ...',
                 alignLabelWithHint: true,
               ),
@@ -847,8 +845,6 @@ class PlansModuleView extends StatelessWidget {
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.add_rounded),
         label: const Text('Tạo kế hoạch'),
-        backgroundColor: AppTheme.accentViolet,
-        foregroundColor: Colors.white,
         onPressed: () => openPlanEditor(context, state),
       ),
       body: ListView(
@@ -1017,7 +1013,7 @@ class _PlanDetailPage extends StatelessWidget {
               minLines: 2,
               maxLines: 4,
               decoration: const InputDecoration(
-                labelText: 'Việc cần chuẩn bị *',
+                labelText: 'Việc cần chuẩn bị',
                 alignLabelWithHint: true,
               ),
             ),
@@ -1076,14 +1072,12 @@ class _PlanDetailPage extends StatelessWidget {
                   icon: const Icon(Icons.delete_outline_rounded,
                       color: AppTheme.loveRose),
                   onPressed: () async {
-                    final ok = await confirmDeleteDialog(
+                    deleteWithUndo(
                       context,
-                      title: 'Xóa kế hoạch này?',
-                      message:
-                          'Toàn bộ checklist trong "${plan.title}" sẽ bị xóa. Bạn có chắc chắn không?',
+                      state: state,
+                      message: 'Đã xoá kế hoạch.',
+                      delete: () => state.removePlan(plan.id),
                     );
-                    if (!ok) return;
-                    state.removePlan(plan.id);
                     if (context.mounted) Navigator.of(context).pop();
                   },
                 ),
@@ -1092,8 +1086,6 @@ class _PlanDetailPage extends StatelessWidget {
           floatingActionButton: FloatingActionButton.extended(
             icon: const Icon(Icons.add_rounded),
             label: const Text('Thêm đầu việc'),
-            backgroundColor: AppTheme.accentViolet,
-            foregroundColor: Colors.white,
             onPressed: () => _openAddStepForm(context, plan),
           ),
           body: ListView(
@@ -1259,13 +1251,12 @@ class _PlanDetailPage extends StatelessWidget {
                               icon: const Icon(Icons.delete_outline_rounded,
                                   size: 20, color: AppTheme.loveRose),
                               onPressed: () async {
-                                final ok = await confirmDeleteDialog(
+                                deleteWithUndo(
                                   context,
-                                  title: 'Xóa đầu việc này?',
-                                  message:
-                                      'Bạn chắc chắn muốn xóa "${step.title}" khỏi kế hoạch?',
+                                  state: state,
+                                  message: 'Đã xoá đầu việc.',
+                                  delete: () => state.removePlanStep(plan.id, step.id),
                                 );
-                                if (ok) state.removePlanStep(plan.id, step.id);
                               },
                             ),
                         ],

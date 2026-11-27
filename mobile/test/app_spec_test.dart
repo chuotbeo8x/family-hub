@@ -512,9 +512,10 @@ void main() {
     });
 
     testWidgets(
-        'opens Nếp Nhà reader from 2-tier Sổ Tay and requires confirmation dialog before deleting',
+        'opens Nếp Nhà reader from 2-tier Sổ Tay; delete offers Hoàn tác',
         (WidgetTester tester) async {
-      await tester.pumpWidget(const FamilyHubApp());
+      final state = FamilyHubState();
+      await tester.pumpWidget(FamilyHubApp(initialState: state));
       await tester.pumpAndSettle();
 
       // Switch to Sổ Tay tab
@@ -537,22 +538,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('A+'), findsOneWidget);
 
-      // Scroll to delete button and tap -> MUST show confirmation AlertDialog first
+      // Delete removes the article at once and offers "Hoàn tác"
+      // (no "are you sure?" dialog); Hoàn tác brings it back.
+      final before = state.heritageArticles.length;
       await tester.drag(find.byType(ListView).first, const Offset(0, -1000));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Xóa bài viết này'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Xóa bài viết này'));
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
-      expect(find.text('Xóa bài viết Nếp Nhà?'), findsOneWidget);
-
-      // Tap "Giữ lại" -> reader stays open and article was NOT deleted
-      await tester.tap(find.text('Giữ lại'));
-      await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
-      expect(find.text('A+'), findsOneWidget);
-      expect(find.text('Xóa bài viết này'), findsOneWidget);
+      expect(state.heritageArticles.length, before - 1);
+      expect(find.text('Đã xoá bài viết.'), findsOneWidget);
+
+      await tester.tap(find.text('Hoàn tác'));
+      await tester.pumpAndSettle();
+      expect(state.heritageArticles.length, before);
     });
 
     testWidgets(
@@ -1451,7 +1452,8 @@ void main() {
       await tester.tap(find.text('Tài Chính'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Ghi nhanh cho khoản chi thường ngày'), findsOneWidget);
+      expect(find.text('Ghi nhanh khoản chi'), findsOneWidget);
+      expect(find.textContaining('Thu / Chi chi tiết"'), findsOneWidget);
       expect(find.text('Thu / Chi chi tiết'), findsOneWidget);
 
       // Scroll to Load More button for windowed 20-item history

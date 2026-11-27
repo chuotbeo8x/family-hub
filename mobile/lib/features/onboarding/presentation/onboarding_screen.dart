@@ -276,7 +276,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       controller: _nameCtrl,
                       textCapitalization: TextCapitalization.words,
                       decoration: const InputDecoration(
-                        labelText: 'Họ và tên *',
+                        labelText: 'Họ và tên',
                         hintText: 'VD: Nguyễn Văn Minh',
                         prefixIcon: Icon(Icons.person_rounded),
                       ),
@@ -285,7 +285,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     TextField(
                       controller: _nickCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'Tên gọi ở nhà (tuỳ chọn)',
+                        labelText: 'Tên gọi ở nhà (tùy chọn)',
                         hintText: 'VD: Bố Bắp, Anh Minh...',
                         prefixIcon: Icon(Icons.tag_faces_rounded),
                       ),
@@ -312,7 +312,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
                 const SizedBox(height: 14),
                 HubFormSection(
-                  title: 'Liên hệ & Quê quán (tuỳ chọn)',
+                  title: 'Liên hệ & Quê quán (tùy chọn)',
                   children: [
                     HubDatePickerField(
                       label: 'Ngày sinh',
@@ -405,7 +405,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     TextField(
                       controller: _familyNameCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'Tên Gia Đình / Tổ Ấm *',
+                        labelText: 'Tên Gia Đình / Tổ Ấm',
                         hintText: 'VD: Tổ ấm Minh – Lan',
                         prefixIcon: Icon(Icons.home_rounded),
                       ),
@@ -414,7 +414,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     TextField(
                       controller: _clanNameCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'Tên Dòng Họ (tuỳ chọn)',
+                        labelText: 'Tên Dòng Họ (tùy chọn)',
                         hintText: 'VD: Dòng họ Nguyễn Văn',
                         prefixIcon: Icon(Icons.account_tree_rounded),
                       ),
@@ -556,7 +556,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             controller: draft.phoneCtrl,
             keyboardType: TextInputType.phone,
             decoration: const InputDecoration(
-              labelText: 'Số điện thoại (tuỳ chọn)',
+              labelText: 'Số điện thoại (tùy chọn)',
               isDense: true,
             ),
           ),

@@ -152,8 +152,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
       backgroundColor: Colors.transparent,
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'calendar_add_event',
-        backgroundColor: AppTheme.primaryEmerald,
-        foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
         label: const Text('Thêm lịch'),
         onPressed: () {
@@ -207,7 +205,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Âm lịch: ${selectedLunar.fullLabel} • Tiết $selectedSolarTerm',
+                            '${selectedLunar.fullLabel} · tiết $selectedSolarTerm',
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
@@ -995,7 +993,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 controller: titleCtrl,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(
-                  labelText: 'Tên sự kiện *',
+                  labelText: 'Tên sự kiện',
                   hintText: 'VD: Sinh nhật bố, Họp họ đầu năm...',
                 ),
               ),
@@ -1025,7 +1023,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   '${pickedDate.day}/${pickedDate.month}/${pickedDate.year}',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-                subtitle: Text('Âm lịch: ${previewLunar.fullLabel}'),
+                subtitle: Text(previewLunar.fullLabel),
                 trailing: const StatusPill(
                   label: 'Đổi ngày',
                   backgroundColor: Color(0xFFD1FAE5),

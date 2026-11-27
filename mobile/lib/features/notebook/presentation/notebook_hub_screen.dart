@@ -522,16 +522,20 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: groups.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: 0.98,
+          // Card height follows the text size (no clipping with large text);
+          // width is capped so tablets show 3 columns instead of 2 giant
+          // cards with the content pushed to the bottom.
+          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 280,
+            crossAxisSpacing: HubSpacing.sm,
+            mainAxisSpacing: HubSpacing.sm,
+            mainAxisExtent:
+                100 + 108 * MediaQuery.textScalerOf(context).scale(16) / 16,
           ),
           itemBuilder: (ctx, idx) {
             final group = groups[idx];
             return SoftSurfaceCard(
-              padding: const EdgeInsets.all(15),
+              padding: const EdgeInsets.all(HubSpacing.md),
               onTap: () => _openGroupPage(context, state, group),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -777,13 +781,12 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                             icon: const Icon(Icons.delete_outline_rounded,
                                 size: 20, color: AppTheme.loveRose),
                             onPressed: () async {
-                              final ok = await confirmDeleteDialog(
+                              deleteWithUndo(
                                 context,
-                                title: 'Xóa bản ghi khen thưởng?',
-                                message:
-                                    'Bạn chắc chắn muốn xóa khen thưởng của "${award.studentName}"?',
+                                state: state,
+                                message: 'Đã xoá khen thưởng.',
+                                delete: () => state.removeScholarshipAward(award.id),
                               );
-                              if (ok) state.removeScholarshipAward(award.id);
                             },
                           ),
                         ],
@@ -972,14 +975,12 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       icon: const Icon(Icons.delete_outline_rounded, size: 18),
                       label: const Text('Xóa'),
                       onPressed: () async {
-                        final ok = await confirmDeleteDialog(
+                        deleteWithUndo(
                           ctx,
-                          title: 'Xóa khoản vay này?',
-                          message:
-                              'Bạn chắc chắn muốn xóa khoản vay "${loan.title}"?',
+                          state: state,
+                          message: 'Đã xoá khoản vay.',
+                          delete: () => state.removeLoan(loan.id),
                         );
-                        if (!ok) return;
-                        state.removeLoan(loan.id);
                         if (ctx.mounted) Navigator.pop(ctx);
                       },
                     ),
@@ -1066,7 +1067,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           children: [
             TextField(
               controller: titleCtrl,
-              decoration: const InputDecoration(labelText: 'Tên khoản vay *'),
+              decoration: const InputDecoration(labelText: 'Tên khoản vay'),
             ),
             const SizedBox(height: 14),
             TextField(
@@ -1084,14 +1085,14 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               controller: remCtrl,
               keyboardType: TextInputType.number,
               decoration:
-                  const InputDecoration(labelText: 'Dư nợ còn lại (VNĐ) *'),
+                  const InputDecoration(labelText: 'Dư nợ còn lại (VNĐ)'),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: payCtrl,
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(
-                labelText: 'Gốc + Lãi hàng tháng (VNĐ) *',
+                labelText: 'Gốc + Lãi hàng tháng (VNĐ)',
               ),
             ),
             const SizedBox(height: 14),
@@ -1124,8 +1125,6 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.add_rounded),
         label: const Text('Thêm Khoản Vay'),
-        backgroundColor: AppTheme.accentIndigo,
-        foregroundColor: Colors.white,
         onPressed: () => _showLoanEditorDialog(context, state),
       ),
       body: ListView(
@@ -1312,7 +1311,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             const SizedBox(height: 14),
             TextField(
               controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'Tên vắc-xin *'),
+              decoration: const InputDecoration(labelText: 'Tên vắc-xin'),
             ),
             const SizedBox(height: 14),
             HubDatePickerField(
@@ -1423,13 +1422,13 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             TextField(
               controller: titleCtrl,
               decoration: const InputDecoration(
-                labelText: 'Tên cữ thuốc *',
+                labelText: 'Tên cữ thuốc',
                 hintText: 'VD: Thuốc huyết áp sáng, Vitamin D3...',
               ),
             ),
             const SizedBox(height: 14),
             HubTimePickerField(
-              label: 'Giờ nhắc uống thuốc *',
+              label: 'Giờ nhắc uống thuốc',
               value: timeLabel,
               presets: const [
                 (label: 'Sáng 07:00', time: '07:00'),
@@ -1851,7 +1850,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             TextField(
               controller: titleCtrl,
               decoration:
-                  const InputDecoration(labelText: 'Kỳ thi / Môn học *'),
+                  const InputDecoration(labelText: 'Kỳ thi / Môn học'),
             ),
             const SizedBox(height: 14),
             HubDatePickerField(
@@ -1922,7 +1921,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             HubMemberPicker(
               state: state,
               space: state.activeSpace,
-              label: 'Cháu / Thành viên được vinh danh *',
+              label: 'Cháu / Thành viên được vinh danh',
               selectedIds: studentIds,
               fallbackSelectedText: studentName,
               onSelected: (picked) {
@@ -1938,7 +1937,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               minLines: 2,
               maxLines: 4,
               decoration: const InputDecoration(
-                labelText: 'Thành tích đạt được *',
+                labelText: 'Thành tích đạt được',
                 alignLabelWithHint: true,
               ),
             ),
@@ -2096,13 +2095,12 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       icon: Icon(Icons.delete_outline_rounded,
                           size: 18, color: AppTheme.muted(context)),
                       onPressed: () async {
-                        final ok = await confirmDeleteDialog(
+                        deleteWithUndo(
                           context,
-                          title: 'Xóa bản ghi khen thưởng?',
-                          message:
-                              'Bạn chắc chắn muốn xóa khen thưởng của "${award.studentName}"?',
+                          state: state,
+                          message: 'Đã xoá khen thưởng.',
+                          delete: () => state.removeScholarshipAward(award.id),
                         );
-                        if (ok) state.removeScholarshipAward(award.id);
                       },
                     ),
                   ],
@@ -2190,14 +2188,12 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       icon: const Icon(Icons.delete_outline_rounded, size: 18),
                       label: const Text('Xóa xe'),
                       onPressed: () async {
-                        final ok = await confirmDeleteDialog(
+                        deleteWithUndo(
                           ctx,
-                          title: 'Xóa phương tiện này?',
-                          message:
-                              'Bạn chắc chắn muốn xóa xe "${v.name} (${v.plate})"?',
+                          state: state,
+                          message: 'Đã xoá phương tiện.',
+                          delete: () => state.removeVehicle(v.id),
                         );
-                        if (!ok) return;
-                        state.removeVehicle(v.id);
                         if (ctx.mounted) Navigator.pop(ctx);
                       },
                     ),
@@ -2292,12 +2288,12 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           children: [
             TextField(
               controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'Tên xe *'),
+              decoration: const InputDecoration(labelText: 'Tên xe'),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: plateCtrl,
-              decoration: const InputDecoration(labelText: 'Biển số *'),
+              decoration: const InputDecoration(labelText: 'Biển số'),
             ),
             const SizedBox(height: 14),
             HubMemberPicker(
@@ -2359,8 +2355,6 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.add_rounded),
         label: const Text('Thêm Xe'),
-        backgroundColor: AppTheme.accentSky,
-        foregroundColor: Colors.white,
         onPressed: () => _showVehicleEditorDialog(context, state),
       ),
       body: ListView(
@@ -2613,14 +2607,12 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       icon: const Icon(Icons.delete_outline_rounded, size: 18),
                       label: const Text('Xóa'),
                       onPressed: () async {
-                        final ok = await confirmDeleteDialog(
+                        deleteWithUndo(
                           ctx,
-                          title: 'Xóa ghi chú này?',
-                          message:
-                              'Ghi chú "${note.title}" sẽ bị xóa vĩnh viễn.',
+                          state: state,
+                          message: 'Đã xoá ghi chú.',
+                          delete: () => state.removeSharedNote(note.id),
                         );
-                        if (!ok) return;
-                        state.removeSharedNote(note.id);
                         if (ctx.mounted) Navigator.pop(ctx);
                       },
                     ),
@@ -2687,7 +2679,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           children: [
             TextField(
               controller: titleCtrl,
-              decoration: const InputDecoration(labelText: 'Tiêu đề *'),
+              decoration: const InputDecoration(labelText: 'Tiêu đề'),
             ),
             const SizedBox(height: 14),
             HubChoiceChips<String>(
@@ -2762,8 +2754,6 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.note_add_rounded),
         label: const Text('Thêm Ghi Chú'),
-        backgroundColor: AppTheme.accentViolet,
-        foregroundColor: Colors.white,
         onPressed: () => _showNoteEditorDialog(context, state),
       ),
       body: ListView(

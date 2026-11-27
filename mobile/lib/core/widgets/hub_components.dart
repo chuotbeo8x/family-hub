@@ -1019,15 +1019,15 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
                         ),
                         icon: const Icon(Icons.delete_outline_rounded, size: 20),
                         label: Text(widget.deleteLabel ?? 'Xoá mục này'),
-                        onPressed: () async {
-                          final confirmed = await confirmDeleteDialog(
+                        onPressed: () {
+                          final navigator = Navigator.of(context);
+                          deleteWithUndo(
                             context,
-                            title: widget.deleteLabel ?? 'Xoá mục này?',
-                            message: 'Mục này sẽ bị xoá và không lấy lại được.',
+                            state: FamilyHubScope.of(context),
+                            message: 'Đã xoá.',
+                            delete: () => widget.onDelete!(),
                           );
-                          if (!confirmed) return;
-                          await widget.onDelete!();
-                          if (context.mounted) Navigator.of(context).pop();
+                          navigator.pop();
                         },
                       ),
                     ],
@@ -1074,6 +1074,29 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
       ),
     );
   }
+}
+
+/// Deletes at once and shows "Đã xoá · Hoàn tác" instead of asking "Bạn có
+/// chắc không?" first. [delete] runs immediately; tapping Hoàn tác restores a
+/// snapshot taken just before it. Use [confirmDeleteDialog] only for deletes
+/// that cannot be restored.
+void deleteWithUndo(
+  BuildContext context, {
+  required FamilyHubState state,
+  required String message,
+  required VoidCallback delete,
+}) {
+  final snapshot = state.takeUndoSnapshot();
+  HubHaptics.light();
+  delete();
+  showHubSnackBar(
+    context,
+    message,
+    icon: Icons.delete_outline_rounded,
+    accentColor: const Color(0xFFFDA4AF),
+    duration: const Duration(seconds: 5),
+    onUndo: () => state.restoreUndoSnapshot(snapshot),
+  );
 }
 
 /// Asks before a delete that cannot be undone. Say what will be lost in

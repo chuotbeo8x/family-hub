@@ -315,14 +315,12 @@ void showUnifiedCalendarItemDetailSheet(
                           icon: const Icon(Icons.delete_rounded, size: 18),
                           label: const Text('Xóa'),
                           onPressed: () async {
-                            final ok = await confirmDeleteDialog(
+                            deleteWithUndo(
                               ctx,
-                              title: 'Xóa lịch này?',
-                              message:
-                                  'Xóa "${item.title}" khỏi Lịch gia đình?',
+                              state: state,
+                              message: 'Đã xoá lịch.',
+                              delete: () => state.removeCustomEvent(item.sourceId),
                             );
-                            if (!ok) return;
-                            state.removeCustomEvent(item.sourceId);
                             if (ctx.mounted) Navigator.pop(ctx);
                           },
                         ),

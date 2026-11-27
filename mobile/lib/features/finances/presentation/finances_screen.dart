@@ -247,14 +247,12 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       icon: const Icon(Icons.delete_outline_rounded, size: 18),
                       label: const Text('Xóa'),
                       onPressed: () async {
-                        final ok = await confirmDeleteDialog(
+                        deleteWithUndo(
                           ctx,
-                          title: 'Xóa giao dịch này?',
-                          message:
-                              'Bạn chắc chắn muốn xóa giao dịch "${item.title}"?',
+                          state: state,
+                          message: 'Đã xoá giao dịch.',
+                          delete: () => state.removeExpense(item.id),
                         );
-                        if (!ok) return;
-                        state.removeExpense(item.id);
                         if (ctx.mounted) Navigator.pop(ctx);
                       },
                     ),
@@ -406,7 +404,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
               keyboardType: TextInputType.number,
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
               decoration: const InputDecoration(
-                labelText: 'Số tiền (VNĐ) *',
+                labelText: 'Số tiền (VNĐ)',
                 hintText: 'VD: 250000',
               ),
             ),
@@ -415,7 +413,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
               controller: titleCtrl,
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
-                labelText: 'Nội dung *',
+                labelText: 'Nội dung',
                 hintText: 'VD: Đi chợ tuần, Đóng tiền điện...',
               ),
             ),
@@ -501,7 +499,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
               controller: titleCtrl,
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
-                labelText: 'Tên hóa đơn *',
+                labelText: 'Tên hóa đơn',
                 hintText: 'VD: Tiền điện EVN, Internet, Phí chung cư...',
               ),
             ),
@@ -510,7 +508,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
               controller: amtCtrl,
               keyboardType: TextInputType.number,
               decoration:
-                  const InputDecoration(labelText: 'Số tiền ước tính (VNĐ) *'),
+                  const InputDecoration(labelText: 'Số tiền ước tính (VNĐ)'),
             ),
             const SizedBox(height: 14),
             HubSelectField<int>(
@@ -584,8 +582,6 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     'Thu / Chi chi tiết',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  backgroundColor: AppTheme.primaryEmeraldDark,
-                  foregroundColor: Colors.white,
                   onPressed: () => _showExpenseEditorDialog(state),
                 )
               : null,
@@ -760,10 +756,11 @@ class _FinancesScreenState extends State<FinancesScreen> {
                           border: InputBorder.none,
                           focusedBorder: InputBorder.none,
                           isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                          hintText: 'Ghi chi nhanh 1 dòng: "mua sữa 250k"',
+                          contentPadding: const EdgeInsets.symmetric(vertical: HubSpacing.xs),
+                          labelText: 'Ghi nhanh khoản chi',
+                          hintText: 'Ví dụ: mua sữa 250k',
                           hintStyle: TextStyle(
-                            fontSize: 13,
+                            fontSize: 14,
                             color: AppTheme.muted(context),
                           ),
                         ),
@@ -798,14 +795,14 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     FilledButton(
                       style: FilledButton.styleFrom(
                         backgroundColor: AppTheme.primaryEmeraldDark,
-                        minimumSize: const Size(48, 38),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        minimumSize: const Size(56, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: HubSpacing.md),
                         shape: RoundedRectangleBorder(
                           borderRadius: HubRadius.pillAll,
                         ),
                       ),
                       onPressed: () => _handleQuickLog(state),
-                      child: const Text('Ghi', style: TextStyle(fontSize: 13)),
+                      child: const Text('Ghi', style: TextStyle(fontSize: 14)),
                     ),
                   ],
                 ),
@@ -817,9 +814,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Ghi nhanh cho khoản chi thường ngày • Cần ghi Khoản Thu hoặc chọn danh mục hãy bấm nút "+ Thu / Chi chi tiết".',
+                        'Ghi khoản thu hoặc chọn danh mục: bấm "Thu / Chi chi tiết".',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12,
                           color: AppTheme.muted(context),
                         ),
                       ),
@@ -993,17 +990,12 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                                     size: 18,
                                                     color: AppTheme.loveRose),
                                                 onPressed: () async {
-                                                  final ok =
-                                                      await confirmDeleteDialog(
+                                                  deleteWithUndo(
                                                     context,
-                                                    title: 'Xóa hóa đơn định kỳ?',
-                                                    message:
-                                                        'Bạn chắc chắn muốn xóa hóa đơn "${bill.title}"?',
+                                                    state: state,
+                                                    message: 'Đã xoá hoá đơn.',
+                                                    delete: () => state.removeRecurringBill( bill.id),
                                                   );
-                                                  if (ok) {
-                                                    state.removeRecurringBill(
-                                                        bill.id);
-                                                  }
                                                 },
                                               ),
                                             ],

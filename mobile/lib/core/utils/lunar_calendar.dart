@@ -17,9 +17,11 @@ class LunarDate {
 
   String get shortLabel => leap ? '$day/$month nhuận' : '$day/$month';
 
+  /// "19/10 âm lịch, năm Bính Ngọ" — short enough for one line; callers
+  /// must not add another "Âm lịch:" prefix.
   String get fullLabel {
-    final leapText = leap ? ' (Nhuận)' : '';
-    return 'Ngày $day Tháng $month$leapText Âm Lịch (Năm ${VietnameseLunarCalendar.getCanChiYear(year)})';
+    final leapText = leap ? ' nhuận' : '';
+    return '$day/$month$leapText âm lịch, năm ${VietnameseLunarCalendar.getCanChiYear(year)}';
   }
 
   @override

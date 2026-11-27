@@ -1960,7 +1960,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             TextField(
               controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'Họ và tên *'),
+              decoration: const InputDecoration(labelText: 'Họ và tên'),
             ),
             const SizedBox(height: 14),
             TextField(
@@ -2170,7 +2170,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             TextField(
               controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'Tên không gian *'),
+              decoration: const InputDecoration(labelText: 'Tên không gian'),
             ),
             const SizedBox(height: 14),
             TextField(
@@ -2474,7 +2474,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               TextField(
                 controller: nameCtrl,
                 onChanged: (_) => setFormState(() {}),
-                decoration: const InputDecoration(labelText: 'Họ và tên *'),
+                decoration: const InputDecoration(labelText: 'Họ và tên'),
               ),
               if (possibleDups.isNotEmpty) ...[
                 const SizedBox(height: 10),

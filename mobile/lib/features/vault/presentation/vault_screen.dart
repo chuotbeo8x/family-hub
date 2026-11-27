@@ -122,7 +122,7 @@ class _VaultScreenState extends State<VaultScreen> {
             TextField(
               controller: titleCtrl,
               decoration: const InputDecoration(
-                labelText: 'Tên giấy tờ *',
+                labelText: 'Tên giấy tờ',
               ),
             ),
             const SizedBox(height: 14),

@@ -513,13 +513,12 @@ class _TodayScreenState extends State<TodayScreen> {
                               icon: const Icon(Icons.close_rounded,
                                   size: 18, color: AppTheme.inkMuted),
                               onPressed: () async {
-                                final ok = await confirmDeleteDialog(
+                                deleteWithUndo(
                                   ctx,
-                                  title: 'Xóa lời chúc này?',
-                                  message:
-                                      'Xóa lời chúc đã gửi tới "${m.recipient}" khỏi lịch sử?',
+                                  state: state,
+                                  message: 'Đã xoá lời chúc.',
+                                  delete: () => state.deleteLoveMessage(m.id),
                                 );
-                                if (ok) state.deleteLoveMessage(m.id);
                               },
                             ),
                           ],
@@ -587,11 +586,11 @@ class _TodayScreenState extends State<TodayScreen> {
           children: [
             TextField(
               controller: titleCtrl,
-              decoration: const InputDecoration(labelText: 'Tên cữ thuốc *'),
+              decoration: const InputDecoration(labelText: 'Tên cữ thuốc'),
             ),
             const SizedBox(height: 14),
             HubTimePickerField(
-              label: 'Giờ nhắc uống thuốc *',
+              label: 'Giờ nhắc uống thuốc',
               value: timeLabel,
               onChanged: (v) => setFormState(() => timeLabel = v),
             ),
@@ -2384,13 +2383,12 @@ class _TodayScreenState extends State<TodayScreen> {
                               icon: Icon(Icons.close_rounded,
                                   size: 17, color: AppTheme.muted(context)),
                               onPressed: () async {
-                                final ok = await confirmDeleteDialog(
+                                deleteWithUndo(
                                   context,
-                                  title: 'Xóa món cần mua?',
-                                  message:
-                                      'Xóa "${item.name}" khỏi danh sách đi chợ?',
+                                  state: state,
+                                  message: 'Đã xoá món cần mua.',
+                                  delete: () => state.removeShoppingItem(item.id),
                                 );
-                                if (ok) state.removeShoppingItem(item.id);
                               },
                             ),
                           ],

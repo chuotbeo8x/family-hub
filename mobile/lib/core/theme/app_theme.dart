@@ -372,6 +372,16 @@ class AppTheme {
           borderRadius: BorderRadius.circular(HubRadius.md),
         ),
       ),
+      // One colour for every floating "add" button (it is the screen's main
+      // action); module colours stay on icons and accents only.
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: colorScheme.primary,
+        foregroundColor: colorScheme.onPrimary,
+        extendedTextStyle: const TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(48, 48),
@@ -399,6 +409,9 @@ class AppTheme {
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
+        // Label always sits at the top edge of the field, so it is never
+        // replaced by the hint text and stays visible while typing.
+        floatingLabelBehavior: FloatingLabelBehavior.always,
         filled: true,
         fillColor: warmIvoryBg,
         border: OutlineInputBorder(
@@ -656,6 +669,16 @@ class AppTheme {
           borderRadius: BorderRadius.circular(HubRadius.md),
         ),
       ),
+      // One colour for every floating "add" button (it is the screen's main
+      // action); module colours stay on icons and accents only.
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: colorScheme.primary,
+        foregroundColor: colorScheme.onPrimary,
+        extendedTextStyle: const TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(48, 48),
@@ -683,6 +706,9 @@ class AppTheme {
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
+        // Label always sits at the top edge of the field, so it is never
+        // replaced by the hint text and stays visible while typing.
+        floatingLabelBehavior: FloatingLabelBehavior.always,
         filled: true,
         fillColor: darkSubtle,
         border: OutlineInputBorder(

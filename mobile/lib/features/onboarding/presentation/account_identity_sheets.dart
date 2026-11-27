@@ -610,7 +610,7 @@ Future<void> showCreateInviteSheet(
                   HubSelectField<String>(
                     label: isSenior
                         ? 'Chọn hồ sơ của Ông/Bà'
-                        : 'Gắn sẵn hồ sơ (tuỳ chọn)',
+                        : 'Gắn sẵn hồ sơ (tùy chọn)',
                     placeholder: isSenior
                         ? 'Chọn Ông/Bà cần ghép máy'
                         : 'Không gắn sẵn (Mã mời nhóm)',
@@ -1485,7 +1485,7 @@ Future<void> showCreateSpaceSheet(
           TextField(
             controller: subtitleCtrl,
             decoration: InputDecoration(
-              labelText: 'Mô tả ngắn (tuỳ chọn)',
+              labelText: 'Mô tả ngắn (tùy chọn)',
               hintText: selectedType == AppSpace.clan
                   ? 'Quê quán, nhà thờ họ, giỗ chạp...'
                   : 'Chăm sóc bố mẹ, lịch họp mặt cuối tuần...',
