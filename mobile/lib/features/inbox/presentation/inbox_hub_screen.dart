@@ -258,31 +258,16 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
       ),
       if (!collapsed) ...[
         HubGap.xs,
-        SoftSurfaceCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < entries.length; i++) ...[
-                if (i > 0)
-                  Divider(
-                    height: 1,
-                    indent: 64,
-                    color: AppTheme.divider(context),
-                  ),
-                switch (entries[i]) {
-                  SingleNotification(:final item) =>
-                    _buildNotificationRow(context, state, item),
-                  NotificationGroup() => _buildNotificationGroupRow(
-                      context,
-                      state,
-                      section,
-                      entries[i] as NotificationGroup,
-                    ),
-                },
-              ],
-            ],
-          ),
+        HubListGroup(
+          children: [
+            for (final entry in entries)
+              switch (entry) {
+                SingleNotification(:final item) =>
+                  _buildNotificationRow(context, state, item),
+                NotificationGroup() =>
+                  _buildNotificationGroupRow(context, state, section, entry),
+              },
+          ],
         ),
         if (isRead && list.length > _visibleNotifLimit) ...[
           HubGap.xs,
@@ -304,143 +289,63 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     bool nested = false,
   }) {
     final (icon, color) = notificationVisual(item.category);
+    // Only emergencies get a coloured background; urgency of everything
+    // else is shown by its section.
     final emergency =
         item.priority == NotificationPriority.p0Emergency && !item.isRead;
     final action = item.actionType.shortLabel;
-    final muted = AppTheme.muted(context);
+    final role = HubColors.accent(context, color);
 
-    return Material(
-      // Only emergencies get a coloured background; urgency of everything
-      // else is shown by its section.
-      color: emergency
-          ? AppTheme.tintSurface(context, AppTheme.loveRose)
-          : Colors.transparent,
-      child: InkWell(
-        onTap: () => _openNotification(context, state, item),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            nested ? 64 : HubSpacing.md,
-            HubSpacing.sm,
-            HubSpacing.xxs,
-            HubSpacing.sm,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (!nested) ...[
-                SoftIconBadge(icon: icon, color: color, size: 36),
-                HubGap.sm,
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (!item.isRead) ...[
-                          Padding(
-                            padding: const EdgeInsets.only(top: 7),
-                            child: Container(
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                color: AppTheme.loveRose,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ),
-                          HubGap.xs,
-                        ],
-                        Expanded(
-                          child: Text(
-                            shortNotificationTitle(item),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: item.isRead
-                                  ? FontWeight.w500
-                                  : FontWeight.w700,
-                              color: emergency
-                                  ? AppTheme.onTintRose(context)
-                                  : AppTheme.ink(context),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (item.body.isNotEmpty) ...[
-                      HubGap.xxs,
-                      Text(
-                        item.body,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.4,
-                          color: AppTheme.inkSecondaryOf(context),
-                        ),
-                      ),
-                    ],
-                    HubGap.xxs,
-                    Text(
-                      notificationMetaLine(item),
-                      style: TextStyle(fontSize: 12, color: muted),
-                    ),
-                  ],
-                ),
+    return HubListRow(
+      icon: icon,
+      iconColor: color,
+      nested: nested,
+      title: shortNotificationTitle(item),
+      subtitle: item.body,
+      meta: notificationMetaLine(item),
+      unread: !item.isRead,
+      highlight: emergency ? HubColors.danger(context) : null,
+      onTap: () => _openNotification(context, state, item),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (action != null)
+            FilledButton.tonal(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 44),
+                padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
+                backgroundColor: role.tint,
+                foregroundColor: role.onTint,
               ),
-              if (action != null) ...[
-                HubGap.xs,
-                FilledButton.tonal(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 44),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
-                    backgroundColor: color.withValues(alpha: 0.14),
-                    foregroundColor: AppTheme.onAccentTint(context, color),
-                  ),
-                  onPressed: () =>
-                      _executeNotificationAction(context, state, item),
-                  child: Text(action),
-                ),
-              ],
-              PopupMenuButton<String>(
-                tooltip: 'Thêm lựa chọn',
-                icon: Icon(Icons.more_vert_rounded, color: muted),
-                onSelected: (choice) {
-                  if (choice == 'snooze') {
-                    state.snoozeNotification(
-                        item.id, const Duration(minutes: 30));
-                    showHubSnackBar(
-                      context,
-                      'Sẽ nhắc lại sau 30 phút.',
-                      icon: Icons.snooze_rounded,
-                    );
-                    return;
-                  }
-                  deleteWithUndo(
-                    context,
-                    state: state,
-                    message: 'Đã ẩn thông báo.',
-                    delete: () => state.archiveNotification(item.id),
-                  );
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(
-                    value: 'snooze',
-                    child: Text('Nhắc lại sau 30 phút'),
-                  ),
-                  PopupMenuItem(
-                    value: 'hide',
-                    child: Text('Ẩn thông báo'),
-                  ),
-                ],
-              ),
+              onPressed: () => _executeNotificationAction(context, state, item),
+              child: Text(action),
+            ),
+          PopupMenuButton<String>(
+            tooltip: 'Thêm lựa chọn',
+            icon: Icon(Icons.more_vert_rounded, color: AppTheme.muted(context)),
+            onSelected: (choice) {
+              if (choice == 'snooze') {
+                state.snoozeNotification(item.id, const Duration(minutes: 30));
+                showHubSnackBar(
+                  context,
+                  'Sẽ nhắc lại sau 30 phút.',
+                  icon: Icons.snooze_rounded,
+                );
+                return;
+              }
+              deleteWithUndo(
+                context,
+                state: state,
+                message: 'Đã ẩn thông báo.',
+                delete: () => state.archiveNotification(item.id),
+              );
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'snooze', child: Text('Nhắc lại sau 30 phút')),
+              PopupMenuItem(value: 'hide', child: Text('Ẩn thông báo')),
             ],
           ),
-        ),
+        ],
       ),
     );
   }

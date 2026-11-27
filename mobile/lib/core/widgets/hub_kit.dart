@@ -1,0 +1,649 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../theme/app_theme.dart';
+import 'hub_components.dart';
+
+// ===========================================================================
+// BUTTON
+// ===========================================================================
+
+enum HubButtonKind {
+  /// The one main action of a screen or card (filled, white text).
+  primary,
+
+  /// A supporting action (outlined).
+  secondary,
+
+  /// A light action next to others ("Để sau", "Xem tất cả").
+  text,
+
+  /// Deletes or cannot be undone (red, white text).
+  danger,
+}
+
+enum HubButtonSize { sm, md, lg }
+
+/// The app's button. One [HubButtonKind.primary] per screen at most.
+/// If [onPressed] returns a Future, the button shows a spinner and ignores
+/// taps until it finishes, so nothing is sent twice.
+class HubButton extends StatefulWidget {
+  final String label;
+  final FutureOr<void> Function()? onPressed;
+  final HubButtonKind kind;
+  final HubButtonSize size;
+  final IconData? icon;
+
+  /// Stretch to the full width (bottom of forms and sheets).
+  final bool expand;
+
+  /// Show the spinner from outside (e.g. while a parent is saving).
+  final bool loading;
+
+  const HubButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.kind = HubButtonKind.primary,
+    this.size = HubButtonSize.md,
+    this.icon,
+    this.expand = false,
+    this.loading = false,
+  });
+
+  @override
+  State<HubButton> createState() => _HubButtonState();
+}
+
+class _HubButtonState extends State<HubButton> {
+  bool _busy = false;
+
+  bool get _loading => widget.loading || _busy;
+
+  Future<void> _handle() async {
+    if (_loading || widget.onPressed == null) return;
+    final result = widget.onPressed!();
+    if (result is! Future) return;
+    setState(() => _busy = true);
+    try {
+      await result;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final height = switch (widget.size) {
+      HubButtonSize.sm => 44.0,
+      HubButtonSize.md => 48.0,
+      HubButtonSize.lg => 56.0,
+    };
+    final textSize = widget.size == HubButtonSize.lg
+        ? HubFontSize.body
+        : HubFontSize.small;
+    final minSize = Size(widget.expand ? double.infinity : 64, height);
+    final padding = EdgeInsets.symmetric(
+      horizontal: widget.size == HubButtonSize.sm ? HubSpacing.sm : HubSpacing.md,
+    );
+    final textStyle = TextStyle(fontSize: textSize, fontWeight: FontWeight.w700);
+    final primary = Theme.of(context).colorScheme.primary;
+    final enabled = widget.onPressed != null && !_loading;
+
+    final spinnerColor = switch (widget.kind) {
+      HubButtonKind.primary || HubButtonKind.danger => Colors.white,
+      _ => AppTheme.accentText(context, primary),
+    };
+    final Widget labelWidget = _loading
+        ? SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2, color: spinnerColor),
+          )
+        : Text(widget.label);
+    final Widget? iconWidget =
+        widget.icon == null || _loading ? null : Icon(widget.icon, size: 20);
+    final onPressed = enabled ? _handle : null;
+
+    Widget withIcon(
+      Widget Function({Widget? icon, required Widget child}) build,
+    ) =>
+        build(icon: iconWidget, child: labelWidget);
+
+    switch (widget.kind) {
+      case HubButtonKind.primary:
+      case HubButtonKind.danger:
+        final bg = widget.kind == HubButtonKind.danger
+            ? AppTheme.loveRoseDark
+            : AppTheme.readableOnWhiteText(primary);
+        final style = FilledButton.styleFrom(
+          backgroundColor: bg,
+          foregroundColor: Colors.white,
+          minimumSize: minSize,
+          padding: padding,
+          textStyle: textStyle,
+        );
+        return withIcon(({icon, required child}) => icon == null
+            ? FilledButton(style: style, onPressed: onPressed, child: child)
+            : FilledButton.icon(
+                style: style, onPressed: onPressed, icon: icon, label: child));
+      case HubButtonKind.secondary:
+        final style = OutlinedButton.styleFrom(
+          foregroundColor: AppTheme.accentText(context, primary),
+          minimumSize: minSize,
+          padding: padding,
+          textStyle: textStyle,
+        );
+        return withIcon(({icon, required child}) => icon == null
+            ? OutlinedButton(style: style, onPressed: onPressed, child: child)
+            : OutlinedButton.icon(
+                style: style, onPressed: onPressed, icon: icon, label: child));
+      case HubButtonKind.text:
+        final style = TextButton.styleFrom(
+          foregroundColor: AppTheme.accentText(context, primary),
+          minimumSize: Size(widget.expand ? double.infinity : 44, height),
+          padding: padding,
+          textStyle: textStyle,
+        );
+        return withIcon(({icon, required child}) => icon == null
+            ? TextButton(style: style, onPressed: onPressed, child: child)
+            : TextButton.icon(
+                style: style, onPressed: onPressed, icon: icon, label: child));
+    }
+  }
+}
+
+// ===========================================================================
+// LIST
+// ===========================================================================
+
+/// One card holding a list of [HubListRow]s separated by thin lines — the
+/// pattern used by "Lịch hôm nay" and the notification sections.
+class HubListGroup extends StatelessWidget {
+  final List<Widget> children;
+
+  /// Left indent of the separators (aligns with text after a 36px icon).
+  final double dividerIndent;
+
+  const HubListGroup({
+    super.key,
+    required this.children,
+    this.dividerIndent = 64,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SoftSurfaceCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                indent: dividerIndent,
+                color: AppTheme.divider(context),
+              ),
+            children[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A compact list line: icon · title (bold + dot when [unread]) · one
+/// subtitle line · meta line · trailing widget (one button and/or ⋮).
+class HubListRow extends StatelessWidget {
+  final IconData? icon;
+  final Color? iconColor;
+
+  /// Custom leading widget (avatar…) instead of [icon].
+  final Widget? leading;
+  final String title;
+  final String? subtitle;
+  final String? meta;
+  final bool unread;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  /// Child line inside an opened group: no icon, text aligned with parent.
+  final bool nested;
+
+  /// Background for rows that must stand out (emergencies only).
+  final HubColorRole? highlight;
+  final int titleMaxLines;
+
+  const HubListRow({
+    super.key,
+    required this.title,
+    this.icon,
+    this.iconColor,
+    this.leading,
+    this.subtitle,
+    this.meta,
+    this.unread = false,
+    this.trailing,
+    this.onTap,
+    this.nested = false,
+    this.highlight,
+    this.titleMaxLines = 2,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final lead = leading ??
+        (icon == null
+            ? null
+            : SoftIconBadge(
+                icon: icon!,
+                color: iconColor ?? Theme.of(context).colorScheme.primary,
+                size: 36,
+              ));
+    return Material(
+      color: highlight?.tint ?? Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            nested ? 64 : HubSpacing.md,
+            HubSpacing.sm,
+            HubSpacing.xxs,
+            HubSpacing.sm,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!nested && lead != null) ...[lead, HubGap.sm],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (unread) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(top: 7),
+                            child: Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: AppTheme.loveRose,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                          HubGap.xs,
+                        ],
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: titleMaxLines,
+                            overflow: TextOverflow.ellipsis,
+                            style: HubText.title(context).copyWith(
+                              fontWeight:
+                                  unread ? FontWeight.w700 : FontWeight.w500,
+                              color: highlight?.onTint ?? AppTheme.ink(context),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (subtitle != null && subtitle!.isNotEmpty) ...[
+                      HubGap.xxs,
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: HubText.bodySmall(context).copyWith(
+                          color: AppTheme.inkSecondaryOf(context),
+                        ),
+                      ),
+                    ],
+                    if (meta != null && meta!.isNotEmpty) ...[
+                      HubGap.xxs,
+                      Text(meta!, style: HubText.caption(context)),
+                    ],
+                  ],
+                ),
+              ),
+              if (trailing != null) ...[HubGap.xs, trailing!],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ===========================================================================
+// SHEET & DIALOG
+// ===========================================================================
+
+/// Bottom sheet with handle, title and scrollable body; an optional main
+/// button stays pinned at the bottom (above the keyboard).
+Future<T?> showHubSheet<T>({
+  required BuildContext context,
+  required String title,
+  required WidgetBuilder builder,
+  String? primaryLabel,
+  FutureOr<void> Function(BuildContext sheetContext)? onPrimary,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (sheetCtx) => Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewInsetsOf(sheetCtx).bottom,
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.9,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            HubGap.sm,
+            const HubSheetHandle(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                HubSpacing.md,
+                HubSpacing.md,
+                HubSpacing.md,
+                HubSpacing.xs,
+              ),
+              child: Text(title, style: HubText.heading(sheetCtx)),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  HubSpacing.md,
+                  0,
+                  HubSpacing.md,
+                  HubSpacing.md,
+                ),
+                child: builder(sheetCtx),
+              ),
+            ),
+            if (primaryLabel != null && onPrimary != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  HubSpacing.md,
+                  0,
+                  HubSpacing.md,
+                  HubSpacing.md,
+                ),
+                child: HubButton(
+                  label: primaryLabel,
+                  expand: true,
+                  size: HubButtonSize.lg,
+                  onPressed: () => onPrimary(sheetCtx),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Simple question dialog. Returns true when [confirmLabel] is tapped.
+/// [danger] colours the confirm button red; name it after what it does.
+Future<bool> showHubDialog({
+  required BuildContext context,
+  required String title,
+  String? message,
+  required String confirmLabel,
+  String cancelLabel = 'Huỷ',
+  bool danger = false,
+}) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: message == null ? null : Text(message),
+      actions: [
+        HubButton(
+          label: cancelLabel,
+          kind: HubButtonKind.text,
+          onPressed: () => Navigator.of(ctx).pop(false),
+        ),
+        HubButton(
+          label: confirmLabel,
+          kind: danger ? HubButtonKind.danger : HubButtonKind.primary,
+          onPressed: () => Navigator.of(ctx).pop(true),
+        ),
+      ],
+    ),
+  );
+  return result == true;
+}
+
+/// "You reached a limit" sheet for the plans (gói Gia đình / Dòng họ):
+/// says what is full, what the plan gives, one main button and "Để sau".
+/// Nobody loses access; this only invites.
+Future<void> showHubUpgradeSheet({
+  required BuildContext context,
+  required String title,
+  required String message,
+  required String actionLabel,
+  required VoidCallback onAction,
+  List<String> benefits = const [],
+}) {
+  return showHubSheet<void>(
+    context: context,
+    title: title,
+    builder: (ctx) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(message, style: HubText.body(ctx)),
+        for (final b in benefits) ...[
+          HubGap.xs,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.check_rounded,
+                  size: 20, color: HubColors.success(ctx).fg),
+              HubGap.xs,
+              Expanded(child: Text(b, style: HubText.bodySmall(ctx))),
+            ],
+          ),
+        ],
+        HubGap.md,
+        HubButton(
+          label: actionLabel,
+          expand: true,
+          size: HubButtonSize.lg,
+          onPressed: () {
+            Navigator.of(ctx).pop();
+            onAction();
+          },
+        ),
+        HubGap.xs,
+        HubButton(
+          label: 'Để sau',
+          kind: HubButtonKind.text,
+          expand: true,
+          onPressed: () => Navigator.of(ctx).pop(),
+        ),
+      ],
+    ),
+  );
+}
+
+// ===========================================================================
+// INPUT
+// ===========================================================================
+
+/// Text field with the label always shown at the top edge, "(tùy chọn)" for
+/// optional fields, the right keyboard, and the error under the field —
+/// checked when the person leaves the field.
+class HubTextField extends StatelessWidget {
+  final TextEditingController? controller;
+  final String label;
+  final String? hint;
+  final bool optional;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final String? Function(String? value)? validator;
+  final ValueChanged<String>? onChanged;
+  final int maxLines;
+  final IconData? icon;
+
+  const HubTextField({
+    super.key,
+    required this.label,
+    this.controller,
+    this.hint,
+    this.optional = false,
+    this.keyboardType,
+    this.textInputAction,
+    this.validator,
+    this.onChanged,
+    this.maxLines = 1,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      maxLines: maxLines,
+      onChanged: onChanged,
+      validator: validator,
+      autovalidateMode: AutovalidateMode.onUnfocus,
+      style: HubText.body(context),
+      decoration: InputDecoration(
+        labelText: optional ? '$label (tùy chọn)' : label,
+        hintText: hint,
+        prefixIcon: icon == null ? null : Icon(icon, size: 20),
+        errorMaxLines: 2,
+      ),
+    );
+  }
+}
+
+// ===========================================================================
+// LOADING & CONNECTION
+// ===========================================================================
+
+/// Grey placeholder shaped like the content that is loading. No spinner
+/// over the whole screen.
+class HubSkeleton extends StatelessWidget {
+  final double width;
+  final double height;
+  final BorderRadius? radius;
+
+  const HubSkeleton({
+    super.key,
+    this.width = double.infinity,
+    this.height = 16,
+    this.radius,
+  });
+
+  /// A list of [count] row-shaped placeholders inside a [HubListGroup].
+  static Widget list({int count = 3}) => _HubSkeletonList(count: count);
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Đang tải',
+      child: Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          color: AppTheme.surfaceSecondary(context),
+          borderRadius: radius ?? HubRadius.xsAll,
+        ),
+      ),
+    );
+  }
+}
+
+class _HubSkeletonList extends StatelessWidget {
+  final int count;
+  const _HubSkeletonList({required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    return HubListGroup(
+      children: [
+        for (var i = 0; i < count; i++)
+          Padding(
+            padding: const EdgeInsets.all(HubSpacing.md),
+            child: Row(
+              children: [
+                HubSkeleton(
+                    width: 36, height: 36, radius: HubRadius.smAll),
+                HubGap.sm,
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      HubSkeleton(width: 180),
+                      SizedBox(height: HubSpacing.xs),
+                      HubSkeleton(width: 120, height: 12),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Slim bar shown while offline (and data stays usable). [pendingCount]
+/// adds how many changes are waiting to be sent; [onRetry] shows "Gửi lại".
+class HubOfflineBar extends StatelessWidget {
+  final int pendingCount;
+  final VoidCallback? onRetry;
+
+  const HubOfflineBar({super.key, this.pendingCount = 0, this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    final role = HubColors.neutral(context);
+    final text = pendingCount > 0
+        ? 'Đang ngoại tuyến · còn $pendingCount thay đổi chưa gửi'
+        : 'Đang ngoại tuyến · sẽ cập nhật khi có mạng';
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        width: double.infinity,
+        color: role.tint,
+        padding: const EdgeInsets.symmetric(
+          horizontal: HubSpacing.md,
+          vertical: HubSpacing.xs,
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.cloud_off_rounded, size: 20, color: role.onTint),
+            HubGap.xs,
+            Expanded(
+              child: Text(
+                text,
+                style: HubText.bodySmall(context).copyWith(color: role.onTint),
+              ),
+            ),
+            if (onRetry != null)
+              HubButton(
+                label: 'Gửi lại',
+                kind: HubButtonKind.text,
+                size: HubButtonSize.sm,
+                onPressed: onRetry,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

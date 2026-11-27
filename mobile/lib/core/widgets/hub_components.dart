@@ -5,6 +5,12 @@ import 'package:flutter/services.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 
+import 'hub_kit.dart';
+
+// Newer shared pieces (HubButton, HubListRow, showHubSheet…) live in
+// hub_kit.dart; screens keep importing only hub_components.dart.
+export 'hub_kit.dart';
+
 /// Restrained, tactile haptic cues for key interactions.
 class HubHaptics {
   HubHaptics._();
@@ -476,23 +482,34 @@ class SoftSurfaceCard extends StatelessWidget {
   final List<BoxShadow>? boxShadow;
   final VoidCallback? onTap;
 
+  /// Tinted variant: pale [HubColorRole.tint] background with a matching
+  /// border, e.g. `HubColors.danger(context)` for an emergency card.
+  final HubColorRole? role;
+
+  /// What a screen reader says for a tappable card ("Thu chi, dư 21 triệu").
+  final String? semanticLabel;
+
   const SoftSurfaceCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
+    this.padding = const EdgeInsets.all(HubSpacing.md),
     this.color,
     this.gradient,
     this.borderRadius,
     this.border,
     this.boxShadow,
     this.onTap,
+    this.role,
+    this.semanticLabel,
   });
 
   @override
   Widget build(BuildContext context) {
     final dark = AppTheme.isDark(context);
     final radius = borderRadius ?? HubRadius.mdAll;
-    final resolvedColor = color == null
+    final resolvedColor = role != null && color == null
+        ? role!.tint
+        : color == null
         ? AppTheme.cardColor(context)
         : (dark && (color == Colors.white || color == AppTheme.surfaceCard)
             ? AppTheme.darkCard
@@ -508,10 +525,12 @@ class SoftSurfaceCard extends StatelessWidget {
         borderRadius: radius,
         border: border ??
             Border.all(
-              color: AppTheme.border(context),
+              color: role != null
+                  ? role!.fg.withValues(alpha: 0.35)
+                  : AppTheme.border(context),
               width: 1,
             ),
-        boxShadow: boxShadow ?? (dark ? const [] : AppTheme.softShadow),
+        boxShadow: boxShadow ?? HubElevation.cardOf(context),
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -527,7 +546,16 @@ class SoftSurfaceCard extends StatelessWidget {
       ),
     );
 
-    return onTap != null ? _PressableScale(child: content) : content;
+    if (onTap == null) return content;
+    final pressable = _PressableScale(child: content);
+    return semanticLabel == null
+        ? pressable
+        : Semantics(
+            button: true,
+            label: semanticLabel,
+            excludeSemantics: true,
+            child: pressable,
+          );
   }
 }
 
@@ -703,8 +731,25 @@ class StatusPill extends StatelessWidget {
     required this.backgroundColor,
     required this.textColor,
     this.icon,
-    this.fontSize = 11.5,
+    this.fontSize = HubFontSize.caption,
   });
+
+  /// Pill coloured by meaning: `StatusPill.role(label: 'Đã trả',
+  /// role: HubColors.success(context))`.
+  StatusPill.role({
+    Key? key,
+    required String label,
+    required HubColorRole role,
+    IconData? icon,
+    double fontSize = HubFontSize.caption,
+  }) : this(
+          key: key,
+          label: label,
+          backgroundColor: role.tint,
+          textColor: role.onTint,
+          icon: icon,
+          fontSize: fontSize,
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -1159,27 +1204,12 @@ Future<bool> confirmDeleteDialog(
   required String title,
   String? message,
   String confirmLabel = 'Xoá vĩnh viễn',
-}) async {
-  final result = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: Text(message ?? 'Mục này sẽ bị xoá và không lấy lại được.'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Giữ lại'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: AppTheme.loveRoseDark,
-            foregroundColor: Colors.white,
-          ),
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(confirmLabel),
-        ),
-      ],
-    ),
-  );
-  return result == true;
-}
+}) =>
+    showHubDialog(
+      context: context,
+      title: title,
+      message: message ?? 'Mục này sẽ bị xoá và không lấy lại được.',
+      confirmLabel: confirmLabel,
+      cancelLabel: 'Giữ lại',
+      danger: true,
+    );
