@@ -3,6 +3,11 @@ import { solarToLunar, lunarToSolar, getNextDeathAnniversarySolar } from './util
 import { validateNoCycle, buildEgoCentricNetwork, buildPatrilinealTree, Edge } from './services/graph-engine';
 import { promoteExpenseToFamily } from './services/sharing-bridge';
 import { parseTelegramQuickLog } from './adapters/telegram-bot-adapter';
+import {
+  findShadowDuplicates,
+  mergePersonRecords,
+  redeemInvite,
+} from './services/identity-service';
 
 function sendJson(res: ServerResponse, status: number, data: any) {
   res.writeHead(status, { 'Content-Type': 'application/json' });
@@ -76,6 +81,51 @@ export async function appHandler(req: IncomingMessage, res: ServerResponse) {
       const { expense, targetFamilyId } = body;
       const promoted = promoteExpenseToFamily(expense, targetFamilyId);
       return sendJson(res, 200, promoted);
+    } catch (e: any) {
+      return sendJson(res, 400, { error: e.message });
+    }
+  }
+
+  // POST /api/identity/duplicates
+  if (method === 'POST' && url === '/api/identity/duplicates') {
+    try {
+      const body = await parseBody(req);
+      const matches = findShadowDuplicates(body.persons || [], body.candidate || {});
+      return sendJson(res, 200, { matches });
+    } catch (e: any) {
+      return sendJson(res, 400, { error: e.message });
+    }
+  }
+
+  // POST /api/identity/invites/redeem
+  if (method === 'POST' && url === '/api/identity/invites/redeem') {
+    try {
+      const body = await parseBody(req);
+      const result = redeemInvite({
+        invite: body.invite,
+        persons: body.persons || [],
+        requesterAccountId: body.requesterAccountId,
+        requesterName: body.requesterName,
+        requesterPhone: body.requesterPhone,
+        requesterPhoneVerified: Boolean(body.requesterPhoneVerified),
+        selectedTargetPersonId: body.selectedTargetPersonId,
+      });
+      return sendJson(res, result.success ? 200 : 400, result);
+    } catch (e: any) {
+      return sendJson(res, 400, { error: e.message });
+    }
+  }
+
+  // POST /api/identity/persons/merge
+  if (method === 'POST' && url === '/api/identity/persons/merge') {
+    try {
+      const body = await parseBody(req);
+      const result = mergePersonRecords({
+        primary: body.primary,
+        duplicate: body.duplicate,
+        edges: body.edges || [],
+      });
+      return sendJson(res, 200, result);
     } catch (e: any) {
       return sendJson(res, 400, { error: e.message });
     }

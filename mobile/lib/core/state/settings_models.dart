@@ -250,7 +250,7 @@ class UserProfileSettings {
     this.birthDate = '15/08/1988',
     this.bloodType = 'O+',
     this.medicalNotes = 'Không có tiền sử dị ứng thuốc',
-    this.linkedGenealogyMemberId = '3',
+    this.linkedGenealogyMemberId = 'm5',
     this.defaultExpenseShared = false,
     this.sharePhoneWithClan = true,
     this.shareBirthYearWithClan = true,
@@ -329,7 +329,7 @@ class UserProfileSettings {
         medicalNotes:
             json['medicalNotes'] as String? ?? 'Không có tiền sử dị ứng thuốc',
         linkedGenealogyMemberId:
-            json['linkedGenealogyMemberId'] as String? ?? '3',
+            json['linkedGenealogyMemberId'] as String? ?? 'm5',
         defaultExpenseShared: json['defaultExpenseShared'] as bool? ?? false,
         sharePhoneWithClan: json['sharePhoneWithClan'] as bool? ?? true,
         shareBirthYearWithClan: json['shareBirthYearWithClan'] as bool? ?? true,
@@ -519,6 +519,7 @@ class RelationPresets {
 
 class SpaceMember {
   final String id;
+  final String? personId; // Links to unified PersonRecord & ClanMember ID
   final String name;
   final String relation;
   final String note;
@@ -530,6 +531,7 @@ class SpaceMember {
 
   const SpaceMember({
     required this.id,
+    this.personId,
     required this.name,
     required this.relation,
     this.note = '',
@@ -540,10 +542,14 @@ class SpaceMember {
     this.birthDate,
   });
 
+  String get effectivePersonId =>
+      (personId != null && personId!.isNotEmpty) ? personId! : id;
+
   String get relationSummary =>
       note.trim().isEmpty ? relation : '$relation • $note';
 
   SpaceMember copyWith({
+    String? personId,
     String? name,
     String? relation,
     String? note,
@@ -556,6 +562,7 @@ class SpaceMember {
   }) {
     return SpaceMember(
       id: id,
+      personId: personId ?? this.personId,
       name: name ?? this.name,
       relation: relation ?? this.relation,
       note: note ?? this.note,
@@ -569,6 +576,7 @@ class SpaceMember {
 
   Map<String, dynamic> toJson() => {
         'id': id,
+        'personId': personId,
         'name': name,
         'relation': relation,
         'note': note,
@@ -604,6 +612,7 @@ class SpaceMember {
     final roleText = json['role'] as String? ?? 'Thành viên';
     return SpaceMember(
       id: json['id'] as String,
+      personId: json['personId'] as String?,
       name: json['name'] as String,
       relation: json['relation'] as String? ?? '',
       note: json['note'] as String? ?? '',
@@ -809,6 +818,7 @@ class SpaceSettings {
           members: [
             SpaceMember(
               id: 'fm1',
+              personId: 'm5',
               name: 'Nguyễn Hùng',
               relation: 'Chồng',
               note: 'Chủ hộ',
@@ -820,6 +830,7 @@ class SpaceSettings {
             ),
             SpaceMember(
               id: 'fm2',
+              personId: 'm6',
               name: 'Trần Thị Mai',
               relation: 'Vợ',
               note: 'Quản trị Quỹ chung',
@@ -831,6 +842,7 @@ class SpaceSettings {
             ),
             SpaceMember(
               id: 'fm3',
+              personId: 'm8',
               name: 'Nguyễn Minh An',
               relation: 'Con trai',
               note: 'Lớp 7',
@@ -841,6 +853,7 @@ class SpaceSettings {
             ),
             SpaceMember(
               id: 'fm4',
+              personId: 'p_bap',
               name: 'Bé Bắp',
               relation: 'Con trai',
               note: '18 tháng tuổi',
@@ -851,6 +864,7 @@ class SpaceSettings {
             ),
             SpaceMember(
               id: 'fm5',
+              personId: 'p_hoa',
               name: 'Bà Nguyễn Thị Hoa',
               relation: 'Mẹ',
               note: 'Quê Nam Sách',
@@ -893,6 +907,7 @@ class SpaceSettings {
           members: [
             SpaceMember(
               id: 'cm1',
+              personId: 'm4',
               name: 'Nguyễn Khắc Cường',
               relation: 'Bác Cả',
               note: 'Chi 1',
@@ -903,6 +918,7 @@ class SpaceSettings {
             ),
             SpaceMember(
               id: 'cm2',
+              personId: 'p_tuan',
               name: 'Nguyễn Minh Tuấn',
               relation: 'Bố',
               note: 'Chi 2',
@@ -913,6 +929,7 @@ class SpaceSettings {
             ),
             SpaceMember(
               id: 'cm3',
+              personId: 'm5',
               name: 'Nguyễn Hùng',
               relation: 'Con trưởng',
               note: 'Chi 2',

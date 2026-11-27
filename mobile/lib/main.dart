@@ -9,6 +9,8 @@ import 'core/widgets/hub_components.dart';
 import 'features/calendar/presentation/calendar_screen.dart';
 import 'features/hub/presentation/space_hub_screen.dart';
 import 'features/notebook/presentation/notebook_hub_screen.dart';
+import 'features/onboarding/presentation/account_identity_sheets.dart';
+import 'features/onboarding/presentation/onboarding_screen.dart';
 import 'features/senior/presentation/senior_dashboard_screen.dart';
 import 'features/settings/presentation/settings_screen.dart';
 import 'features/today/presentation/today_screen.dart';
@@ -25,7 +27,7 @@ Future<void> main() async {
     storage: SqliteKeyValueStore(),
     alarmService: NativeLocalAlarmService(),
   );
-  await state.loadFromStorage();
+  await state.loadFromStorage(enableFirstRunOnboarding: true);
   runApp(FamilyHubApp(initialState: state));
 }
 
@@ -172,8 +174,10 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
     HubHaptics.selection();
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -191,19 +195,47 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Sổ Tay & Hồ Sơ hiển thị tách biệt theo từng không gian. Hôm Nay và Lịch hỗ trợ xem tổng hợp.',
+                'Hỗ trợ nhiều Tổ ấm (nhà riêng, nhà nội, nhà ngoại) và nhiều Dòng họ. Dữ liệu từng không gian được tách biệt rõ ràng.',
                 style: TextStyle(fontSize: 13, color: AppTheme.muted(context)),
               ),
               const SizedBox(height: 16),
               for (final sp in AppSpace.values) ...[
-                _spaceOption(
-                  ctx,
-                  parentContext: context,
-                  state: state,
-                  space: sp,
-                ),
-                if (sp != AppSpace.clan) const SizedBox(height: 10),
+                for (final inst in state.spacesOfType(sp)) ...[
+                  _spaceInstanceOption(
+                    ctx,
+                    parentContext: context,
+                    state: state,
+                    instance: inst,
+                  ),
+                  const SizedBox(height: 10),
+                ],
               ],
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.add_home_work_rounded, size: 18),
+                      label: const Text('Tạo thêm không gian'),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        showCreateSpaceSheet(context, state);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+                      label: const Text('Nhập mã mời'),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        showRedeemInviteSheet(context, state);
+                      },
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
@@ -211,15 +243,22 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
     );
   }
 
-  Widget _spaceOption(
+  Widget _spaceInstanceOption(
     BuildContext ctx, {
     required BuildContext parentContext,
     required FamilyHubState state,
-    required AppSpace space,
+    required SpaceInstance instance,
   }) {
-    final selected = state.activeSpace == space;
-    final cfg = state.spaceSettings(space);
+    final space = instance.type;
+    final selected = state.activeSpace == space &&
+        state.activeSpaceInstanceId(space) == instance.id;
+    final cfg = instance.settings;
     final color = cfg.accentColor;
+    final displayTitle = (space == AppSpace.personal && cfg.name == 'Sổ Cá Nhân')
+        ? 'Sổ Cá Nhân (${state.userProfile.fullName})'
+        : (space == AppSpace.clan && cfg.clanBranch.isNotEmpty)
+            ? '${cfg.name} (${cfg.clanBranch})'
+            : cfg.name;
 
     return SoftSurfaceCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
@@ -233,7 +272,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
       boxShadow: selected && !AppTheme.isDark(ctx) ? AppTheme.softShadow : const [],
       onTap: () {
         HubHaptics.selection();
-        state.setSpace(space);
+        state.selectSpaceInstance(instance.id);
         Navigator.pop(ctx);
       },
       child: Row(
@@ -245,7 +284,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  state.spaceTitleFor(space),
+                  displayTitle,
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 15,
@@ -254,7 +293,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  cfg.subtitle,
+                  '${space.shortLabel} • ${cfg.subtitle}',
                   style: TextStyle(fontSize: 12.5, color: AppTheme.muted(ctx)),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -272,6 +311,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
             icon: Icon(Icons.settings_outlined,
                 size: 20, color: AppTheme.muted(ctx)),
             onPressed: () {
+              state.selectSpaceInstance(instance.id);
               Navigator.pop(ctx);
               _openSettings(parentContext, 2, space: space);
             },
@@ -295,6 +335,10 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
+
+    if (state.needsOnboarding) {
+      return const OnboardingScreen();
+    }
 
     // Chế Độ Người Cao Tuổi (Spec Section 6)
     if (state.isSeniorMode) {
@@ -491,6 +535,48 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
       ),
       body: Column(
         children: [
+          if (state.isExploreMode)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              color: AppTheme.tintEmerald(context),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.explore_rounded,
+                    size: 15,
+                    color: AppTheme.onTintEmerald(context),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Bạn đang xem thử dữ liệu mẫu',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.onTintEmerald(context),
+                      ),
+                    ),
+                  ),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppTheme.primaryEmerald,
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: const Size(0, 28),
+                    ),
+                    onPressed: () {
+                      HubHaptics.selection();
+                      state.restartOnboarding();
+                    },
+                    child: const Text(
+                      'Tạo gia đình thật',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           if (privacyOn)
             Container(
               width: double.infinity,

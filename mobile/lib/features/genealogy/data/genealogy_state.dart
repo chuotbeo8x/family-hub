@@ -355,7 +355,7 @@ class GenealogyState extends ChangeNotifier {
       generation: 3,
       birthYear: 1990,
       isAlive: true,
-      phone: '0909112233',
+      phone: '0988222333',
       biography: 'Quản trị quỹ sinh hoạt và chăm lo sức khỏe gia đình.',
       parentId: 'm7',
       spouseId: 'm5',

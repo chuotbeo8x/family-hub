@@ -879,4 +879,266 @@ void main() {
       expect(find.text('Mạng Lưới 360°'), findsOneWidget);
     });
   });
+
+  group('v11 Member Lifecycle, Identity, Onboarding, Invites, Merge & Multi-Space', () {
+    test('RelativeKinshipResolver computes perspective-aware Vietnamese relations', () {
+      final state = FamilyHubState();
+      // From Nguyễn Hùng (m5)
+      expect(state.relativeRelationFor('m5'), 'Bản thân');
+      expect(state.relativeRelationFor('m6'), 'Vợ');
+      expect(state.relativeRelationFor('m8'), contains('Con'));
+      expect(state.relativeRelationFor('m3'), 'Bố');
+
+      // Switch acting member to Trần Thị Mai (fm2 -> m6)
+      state.setActingMember('fm2');
+      expect(state.relativeRelationFor('m6'), 'Bản thân');
+      expect(state.relativeRelationFor('m5'), 'Chồng');
+      expect(state.relativeRelationFor('m3'), 'Bố chồng');
+
+      // Switch acting member to Nguyễn Minh An (fm3 -> m8)
+      state.setActingMember('fm3');
+      expect(state.relativeRelationFor('m8'), 'Bản thân');
+      expect(state.relativeRelationFor('m5'), 'Bố');
+      expect(state.relativeRelationFor('m6'), 'Mẹ');
+    });
+
+    test('Unified PersonRegistry syncs edits across Family, Clan, Genealogy and respects sharePhoneWithClan', () {
+      final state = FamilyHubState();
+      // Verify seed bug fix: linkedGenealogyMemberId points to m5 and Mai phone matches
+      expect(state.userProfile.linkedGenealogyMemberId, 'm5');
+      expect(state.genealogy.findMember('m6')?.phone, '0988222333');
+
+      // Disable sharing phone with Clan, then update Hùng's profile
+      state.updateUserProfile(
+        state.userProfile.copyWith(
+          fullName: 'Nguyễn Khắc Hùng',
+          phone: '0911222333',
+          sharePhoneWithClan: false,
+        ),
+      );
+      expect(
+        state.spaceSettings(AppSpace.family).members.firstWhere((m) => m.id == 'fm1').name,
+        'Nguyễn Khắc Hùng',
+      );
+      expect(
+        state.spaceSettings(AppSpace.family).members.firstWhere((m) => m.id == 'fm1').phone,
+        '0911222333',
+      );
+      // Clan & Genealogy name syncs, but phone stays private when sharePhoneWithClan == false
+      expect(state.genealogy.findMember('m5')?.name, 'Nguyễn Khắc Hùng');
+      expect(state.genealogy.findMember('m5')?.phone, isNot('0911222333'));
+    });
+
+    test('First-run onboarding, real workspace creation, and progressive Phone OTP auto-claim', () async {
+      final storage = MemoryKeyValueStore();
+      final state = FamilyHubState(storage: storage);
+      await state.loadFromStorage(enableFirstRunOnboarding: true);
+      expect(state.needsOnboarding, isTrue);
+
+      state.completeOnboardingCreateNew(
+        fullName: 'Lê Minh Quân',
+        nickname: 'Quân',
+        gender: PersonGender.male,
+        birthDate: '12/05/1991',
+        phone: '0912000111',
+        province: 'Đà Nẵng',
+        familyName: 'Tổ ấm Quân – Linh',
+        clanName: 'Dòng họ Lê',
+        quickRelatives: const [
+          (
+            name: 'Phạm Thùy Linh',
+            relation: 'Vợ',
+            gender: PersonGender.female,
+            phone: '0912000222',
+          ),
+          (
+            name: 'Lê Gia Huy',
+            relation: 'Con trai',
+            gender: PersonGender.male,
+            phone: '',
+          ),
+        ],
+      );
+
+      expect(state.needsOnboarding, isFalse);
+      expect(state.isExploreMode, isFalse);
+      expect(state.expenses, isEmpty);
+      expect(state.tasks, isEmpty);
+      expect(state.spaceSettings(AppSpace.family).name, 'Tổ ấm Quân – Linh');
+      expect(state.spaceSettings(AppSpace.family).members.length, 3);
+      expect(state.genealogy.members.length, 3);
+
+      // Sign in with wife's phone -> auto-claims her shadow profile!
+      final matched = state.signInWithPhoneOtp(
+        phone: '+84 912 000 222',
+        displayName: 'Phạm Thùy Linh',
+      );
+      expect(matched, isNotNull);
+      expect(state.authAccount.provider, AuthProviderType.phoneOtp);
+      expect(state.authAccount.isVerified, isTrue);
+      expect(
+        state.personForId(matched)?.lifecycleStatus,
+        PersonLifecycleStatus.claimed,
+      );
+
+      // Sign out returns to local offline safely without data loss
+      state.signOutAccount();
+      expect(state.authAccount.provider, AuthProviderType.localGuest);
+      expect(state.spaceSettings(AppSpace.family).members.length, 3);
+    });
+
+    test('Direct 1-1 invite, Senior Companion QR pairing, Group verified-phone auto-claim & Admin claim approval', () {
+      final state = FamilyHubState();
+
+      // 1. Direct 1-1 Invite for Trần Thị Mai (m6)
+      final directInv = state.createSpaceInvite(
+        space: AppSpace.family,
+        targetPersonId: 'm6',
+        targetPersonName: 'Trần Thị Mai',
+      );
+      expect(directInv.code.startsWith('FH-'), isTrue);
+      expect(state.personForId('m6')?.lifecycleStatus, PersonLifecycleStatus.invited);
+
+      final directRes = state.redeemInviteCode(
+        code: directInv.code,
+        requesterName: 'Trần Thị Mai',
+        requesterPhone: '0988222333',
+      );
+      expect(directRes.success, isTrue);
+      expect(directRes.linkedPersonId, 'm6');
+      expect(state.personForId('m6')?.lifecycleStatus, PersonLifecycleStatus.claimed);
+
+      // 2. Senior Companion QR Pairing for Bà Hoa (p_hoa)
+      final seniorInv = state.createSpaceInvite(
+        space: AppSpace.family,
+        targetPersonId: 'p_hoa',
+        targetPersonName: 'Bà Nguyễn Thị Hoa',
+        isSeniorPairing: true,
+      );
+      expect(seniorInv.code.startsWith('SR-'), isTrue);
+      final seniorRes = state.redeemInviteCode(
+        code: seniorInv.code,
+        requesterName: 'Bà Hoa',
+      );
+      expect(seniorRes.success, isTrue);
+      expect(seniorRes.enteredSeniorMode, isTrue);
+      expect(state.isSeniorMode, isTrue);
+      expect(state.authAccount.provider, AuthProviderType.seniorQr);
+
+      // 3. Group Invite: name-only shadow match creates pending ProfileClaimRequest -> Admin approves
+      state.toggleSeniorMode(false);
+      final groupInv = state.createSpaceInvite(space: AppSpace.clan);
+      expect(groupInv.code.startsWith('CL-'), isTrue);
+
+      final pendingRes = state.redeemInviteCode(
+        code: groupInv.code,
+        requesterName: 'Nguyễn Minh Tuấn',
+        requesterPhone: '0905777888',
+        requesterPhoneVerified: false,
+      );
+      expect(pendingRes.success, isTrue);
+      expect(pendingRes.pendingApproval, isTrue);
+      expect(pendingRes.claimRequestId, isNotNull);
+      expect(state.pendingClaimRequests.length, 1);
+
+      state.approveClaimRequest(pendingRes.claimRequestId!);
+      expect(state.pendingClaimRequests, isEmpty);
+      expect(
+        state.personForId(pendingRes.linkedPersonId)?.lifecycleStatus,
+        PersonLifecycleStatus.claimed,
+      );
+    });
+
+    test('Duplicate merge preserves edges without self-loops, admin transfer is safe, and Multi-Space 1-N persists', () async {
+      final storage = MemoryKeyValueStore();
+      final state = FamilyHubState(storage: storage);
+
+      // Add a duplicate shadow person for Nguyễn Minh An
+      state.addSpaceMember(
+        AppSpace.clan,
+        const SpaceMember(
+          id: 'cm_dup_an',
+          personId: 'p_dup_an',
+          name: 'Nguyễn Minh An',
+          relation: 'Cháu',
+          role: 'Thành viên',
+          phone: '0977888999',
+        ),
+      );
+      expect(state.personForId('p_dup_an'), isNotNull);
+
+      final merged = state.mergeDuplicatePersons(
+        primaryPersonId: 'm8',
+        duplicatePersonId: 'p_dup_an',
+      );
+      expect(merged, isTrue);
+      expect(state.personForId('p_dup_an'), isNull);
+      expect(state.personForId('m8')?.phone, '0977888999');
+      expect(
+        state.genealogy.edges.any((e) => e.from == e.to),
+        isFalse,
+      );
+
+      // Safe 2-step Admin transfer in Clan
+      final transferred = state.transferSpaceAdmin(
+        space: AppSpace.clan,
+        fromMemberId: 'cm1',
+        toMemberId: 'cm2',
+      );
+      expect(transferred, isTrue);
+      expect(state.spaceSettings(AppSpace.clan).clanHeadName, 'Nguyễn Minh Tuấn');
+
+      // 1-N Multi-Family & Multi-Clan Spaces + JSON round-trip persistence
+      final secondFam = state.createAdditionalSpace(
+        type: AppSpace.family,
+        name: 'Nhà Ông Bà Ngoại',
+        subtitle: 'Chăm sóc Ông Bà Ngoại',
+      );
+      final secondClan = state.createAdditionalSpace(
+        type: AppSpace.clan,
+        name: 'Họ Trần Bên Ngoại',
+        clanBranch: 'Chi 1 Nam Định',
+      );
+      expect(state.spacesOfType(AppSpace.family).length, 2);
+      expect(state.spacesOfType(AppSpace.clan).length, 2);
+      expect(state.activeSpaceInstanceId(AppSpace.clan), secondClan.id);
+
+      // Wait for persistence & reload in fresh instance
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final reloaded = FamilyHubState(storage: storage);
+      await reloaded.loadFromStorage();
+      expect(reloaded.spacesOfType(AppSpace.family).length, 2);
+      expect(reloaded.spacesOfType(AppSpace.clan).length, 2);
+      expect(
+        reloaded.spacesOfType(AppSpace.family).any((s) => s.id == secondFam.id),
+        isTrue,
+      );
+      reloaded.selectSpaceInstance(secondFam.id);
+      expect(reloaded.spaceTitle, 'Nhà Ông Bà Ngoại');
+    });
+
+    testWidgets('OnboardingScreen renders 4 paths and creates a clean Family workspace', (tester) async {
+      final state = FamilyHubState();
+      state.restartOnboarding();
+
+      await tester.pumpWidget(FamilyHubApp(initialState: state));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tạo mới Gia đình của tôi'), findsOneWidget);
+      expect(find.text('Tôi có Mã mời / Quét QR'), findsOneWidget);
+      expect(find.text('Thiết lập máy cho Ông/Bà'), findsOneWidget);
+      expect(find.text('Xem thử trước với dữ liệu mẫu'), findsOneWidget);
+
+      // Tap Explore mode -> enters main shell with Explore Mode banner
+      final exploreBtn = find.text('Xem thử trước với dữ liệu mẫu');
+      await tester.ensureVisible(exploreBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(exploreBtn);
+      await tester.pumpAndSettle();
+
+      expect(state.needsOnboarding, isFalse);
+      expect(state.isExploreMode, isTrue);
+      expect(find.text('Tạo gia đình thật'), findsOneWidget);
+    });
+  });
 }

@@ -4,15 +4,19 @@ import '../notifications/local_alarm_service.dart';
 import '../security/vault_crypto_service.dart';
 import '../services/location_weather_service.dart';
 import '../storage/local_database.dart';
+import '../utils/kinship_resolver.dart';
 import '../utils/lunar_calendar.dart';
 import '../utils/vietnamese_utils.dart';
 import '../../features/genealogy/data/genealogy_state.dart';
 import 'extra_module_models.dart';
+import 'identity_models.dart';
 import 'settings_models.dart';
 
 export 'extra_module_models.dart';
+export 'identity_models.dart';
 export 'settings_models.dart';
 export '../services/location_weather_service.dart';
+export '../utils/kinship_resolver.dart';
 export '../utils/vietnamese_utils.dart';
 
 AppSpace _parseSpace(dynamic raw, AppSpace fallback) {
@@ -1094,10 +1098,16 @@ class FamilyHubState extends ChangeNotifier {
         cryptoService = cryptoService ?? VaultCryptoService(),
         genealogy = genealogy ?? GenealogyState() {
     this.genealogy.addListener(_onGenealogyChanged);
+    _initDefaultSpaceInstances();
+    _rebuildPersonRegistry();
     _scheduleInitialAlarms();
   }
 
+  bool _suppressGenealogyListener = false;
+
   void _onGenealogyChanged() {
+    if (_suppressGenealogyListener) return;
+    _rebuildPersonRegistry();
     _invalidateComputedCaches();
     _persist();
     notifyListeners();
@@ -1110,12 +1120,16 @@ class FamilyHubState extends ChangeNotifier {
   }
 
   /// Hydrates all state from local storage on app startup.
-  Future<void> loadFromStorage() async {
+  /// When [enableFirstRunOnboarding] is true and no saved DB exists yet,
+  /// enters the Onboarding Wizard so real users can create their own family or redeem an invite.
+  Future<void> loadFromStorage({bool enableFirstRunOnboarding = false}) async {
     try {
       await alarmService.initialize();
       final saved = await storage.readJson(_storageKey);
       if (saved != null) {
         _applyJson(saved);
+      } else if (enableFirstRunOnboarding) {
+        _authAccount = _authAccount.copyWith(onboardingCompleted: false);
       }
       if (_appSettings.launchInSeniorMode) {
         _isSeniorMode = true;
@@ -1123,10 +1137,14 @@ class FamilyHubState extends ChangeNotifier {
       if (_appSettings.defaultStartupSpace != null) {
         _activeSpace = _appSettings.defaultStartupSpace!;
       }
-      if (genealogy.members
-          .any((m) => m.id == _userProfile.linkedGenealogyMemberId)) {
-        genealogy.setEgoMember(_userProfile.linkedGenealogyMemberId);
+      final egoTarget = _authAccount.claimedPersonId ??
+          _userProfile.linkedGenealogyMemberId;
+      if (genealogy.members.any((m) => m.id == egoTarget)) {
+        _suppressGenealogyListener = true;
+        genealogy.setEgoMember(egoTarget);
+        _suppressGenealogyListener = false;
       }
+      _rebuildPersonRegistry();
     } catch (_) {
       // Keep default seed data if storage is unavailable
     } finally {
@@ -1144,9 +1162,1249 @@ class FamilyHubState extends ChangeNotifier {
   }
 
   void _commit() {
+    _syncActiveSpaceInstance();
     _invalidateComputedCaches();
     _persist();
     notifyListeners();
+  }
+
+  // ==================== UNIFIED IDENTITY, PERSON REGISTRY & MULTI-SPACE (1-N) ====================
+  AuthAccount _authAccount = const AuthAccount();
+  final Map<String, PersonRecord> _persons = {};
+  final List<SpaceInstance> _spaceInstances = [];
+  final Map<AppSpace, String> _activeSpaceInstanceIds = {
+    AppSpace.personal: 'personal_default',
+    AppSpace.family: 'family_default',
+    AppSpace.clan: 'clan_default',
+  };
+  final List<SpaceInvite> _spaceInvites = [];
+  final List<ProfileClaimRequest> _claimRequests = [];
+
+  AuthAccount get authAccount => _authAccount;
+  bool get needsOnboarding => !_authAccount.onboardingCompleted;
+  bool get isExploreMode => _authAccount.isExploreMode;
+  List<PersonRecord> get allPersons => List.unmodifiable(_persons.values);
+  List<SpaceInvite> get spaceInvites => List.unmodifiable(_spaceInvites);
+  List<ProfileClaimRequest> get claimRequests =>
+      List.unmodifiable(_claimRequests);
+  List<ProfileClaimRequest> get pendingClaimRequests => _claimRequests
+      .where((c) => c.status == ClaimRequestStatus.pending)
+      .toList();
+
+  PersonRecord? personForId(String? id) =>
+      (id == null || id.isEmpty) ? null : _persons[id];
+
+  void _initDefaultSpaceInstances() {
+    if (_spaceInstances.isNotEmpty) return;
+    _spaceInstances.addAll([
+      SpaceInstance(
+        id: 'personal_default',
+        type: AppSpace.personal,
+        settings: _spaceSettings[AppSpace.personal]!,
+      ),
+      SpaceInstance(
+        id: 'family_default',
+        type: AppSpace.family,
+        settings: _spaceSettings[AppSpace.family]!,
+      ),
+      SpaceInstance(
+        id: 'clan_default',
+        type: AppSpace.clan,
+        settings: _spaceSettings[AppSpace.clan]!,
+      ),
+    ]);
+  }
+
+  void _syncActiveSpaceInstance() {
+    _initDefaultSpaceInstances();
+    for (final sp in AppSpace.values) {
+      final activeId = _activeSpaceInstanceIds[sp];
+      final idx = _spaceInstances.indexWhere((s) => s.id == activeId);
+      if (idx != -1) {
+        _spaceInstances[idx] =
+            _spaceInstances[idx].copyWith(settings: _spaceSettings[sp]!);
+      }
+    }
+  }
+
+  List<SpaceInstance> spacesOfType(AppSpace type) {
+    _initDefaultSpaceInstances();
+    return _spaceInstances.where((s) => s.type == type).toList();
+  }
+
+  String activeSpaceInstanceId([AppSpace? space]) =>
+      _activeSpaceInstanceIds[space ?? _activeSpace] ??
+      '${(space ?? _activeSpace).name}_default';
+
+  SpaceInstance createAdditionalSpace({
+    required AppSpace type,
+    required String name,
+    String subtitle = '',
+    int? accentColorValue,
+    String clanBranch = '',
+  }) {
+    _initDefaultSpaceInstances();
+    final defaults = SpaceSettings.createDefaults()[type]!;
+    final selfPersonId =
+        _authAccount.claimedPersonId ?? _userProfile.linkedGenealogyMemberId;
+    final selfMember = SpaceMember(
+      id: 'mem_self_${DateTime.now().millisecondsSinceEpoch}',
+      personId: selfPersonId,
+      name: _userProfile.fullName,
+      relation: 'Bản thân',
+      note: type == AppSpace.clan ? clanBranch : 'Quản trị',
+      role: type == AppSpace.clan ? 'Trưởng họ' : 'Quản trị',
+      accessLevel: SpaceAccessLevel.admin,
+      phone: _userProfile.phone,
+      birthDate: _userProfile.birthDate,
+    );
+    final newSettings = defaults.copyWith(
+      name: name.trim(),
+      subtitle: subtitle.trim().isNotEmpty ? subtitle.trim() : defaults.subtitle,
+      accentColorValue: accentColorValue ?? type.defaultColor.toARGB32(),
+      clanBranch: clanBranch.trim(),
+      clanHeadName: type == AppSpace.clan ? _userProfile.fullName : defaults.clanHeadName,
+      members: type == AppSpace.personal ? const [] : [selfMember],
+    );
+    final instance = SpaceInstance(
+      id: '${type.name}_${DateTime.now().millisecondsSinceEpoch}',
+      type: type,
+      settings: newSettings,
+    );
+    _spaceInstances.add(instance);
+    _activeSpaceInstanceIds[type] = instance.id;
+    _spaceSettings[type] = instance.settings;
+    _activeSpace = type;
+    _rebuildPersonRegistry();
+    _commit();
+    return instance;
+  }
+
+  void selectSpaceInstance(String instanceId) {
+    _initDefaultSpaceInstances();
+    final found = _spaceInstances.where((s) => s.id == instanceId).toList();
+    if (found.isEmpty) return;
+    final target = found.first;
+    _syncActiveSpaceInstance();
+    _activeSpaceInstanceIds[target.type] = target.id;
+    _spaceSettings[target.type] = target.settings;
+    _activeSpace = target.type;
+    _commit();
+  }
+
+  PersonGender _inferGender(String name, String relation) {
+    final text = '$name $relation'.toLowerCase();
+    if (text.contains('thị ') ||
+        text.contains('bà ') ||
+        text.contains('vợ') ||
+        text.contains('mẹ') ||
+        text.contains('con gái') ||
+        text.contains('chị') ||
+        text.contains('cô ') ||
+        text.contains('dì')) {
+      return PersonGender.female;
+    }
+    if (text.contains('ông ') ||
+        text.contains('chồng') ||
+        text.contains('bố') ||
+        text.contains('con trai') ||
+        text.contains('chủ hộ') ||
+        text.contains('trưởng họ') ||
+        text.contains('bác cả') ||
+        text.contains('chú') ||
+        text.contains('văn ') ||
+        text.contains('khắc ') ||
+        text.contains('bá ') ||
+        text.contains('hùng') ||
+        text.contains('tuấn') ||
+        text.contains('cường') ||
+        text.contains('tùng')) {
+      return PersonGender.male;
+    }
+    return PersonGender.other;
+  }
+
+  void _rebuildPersonRegistry() {
+    final selfId =
+        _authAccount.claimedPersonId ?? _userProfile.linkedGenealogyMemberId;
+
+    // 1. Seed from Genealogy members
+    for (final gm in genealogy.members) {
+      final existing = _persons[gm.id];
+      final isSelf = gm.id == selfId;
+      final status = !gm.isAlive
+          ? PersonLifecycleStatus.deceased
+          : (isSelf
+              ? PersonLifecycleStatus.claimed
+              : (existing?.lifecycleStatus ?? PersonLifecycleStatus.managed));
+      _persons[gm.id] = PersonRecord(
+        id: gm.id,
+        fullName: gm.name,
+        nickname: isSelf ? _userProfile.nickname : (existing?.nickname ?? ''),
+        gender: existing?.gender ?? _inferGender(gm.name, gm.relation),
+        birthDate: gm.birthDate ?? existing?.birthDate,
+        birthYear: gm.birthYear ?? existing?.birthYear,
+        phone: gm.phone.isNotEmpty ? gm.phone : (existing?.phone ?? ''),
+        province:
+            gm.province.isNotEmpty ? gm.province : (existing?.province ?? ''),
+        bloodType: isSelf ? _userProfile.bloodType : (existing?.bloodType ?? ''),
+        isAlive: gm.isAlive,
+        lifecycleStatus: status,
+        claimedByAccountId: isSelf
+            ? _authAccount.id
+            : (gm.isAlive ? existing?.claimedByAccountId : null),
+      );
+    }
+
+    // 2. Seed / merge from all SpaceInstance members
+    _initDefaultSpaceInstances();
+    for (final inst in _spaceInstances) {
+      for (final m in inst.settings.members) {
+        final pid = m.effectivePersonId;
+        final existing = _persons[pid];
+        final isSelf = pid == selfId;
+        _persons[pid] = PersonRecord(
+          id: pid,
+          fullName: existing?.fullName.isNotEmpty == true ? existing!.fullName : m.name,
+          nickname: isSelf ? _userProfile.nickname : (existing?.nickname ?? ''),
+          gender: existing?.gender ?? _inferGender(m.name, m.relation),
+          birthDate: existing?.birthDate ?? m.birthDate,
+          birthYear: existing?.birthYear,
+          phone: existing?.phone.isNotEmpty == true ? existing!.phone : m.phone,
+          province: existing?.province.isNotEmpty == true
+              ? existing!.province
+              : m.province,
+          bloodType:
+              isSelf ? _userProfile.bloodType : (existing?.bloodType ?? ''),
+          isAlive: existing?.isAlive ?? true,
+          lifecycleStatus: isSelf
+              ? PersonLifecycleStatus.claimed
+              : (existing?.lifecycleStatus ?? PersonLifecycleStatus.managed),
+          claimedByAccountId:
+              isSelf ? _authAccount.id : existing?.claimedByAccountId,
+        );
+      }
+    }
+
+    // 3. Ensure self profile always exists in registry
+    final existingSelf = _persons[selfId];
+    _persons[selfId] = PersonRecord(
+      id: selfId,
+      fullName: _userProfile.fullName,
+      nickname: _userProfile.nickname,
+      gender: existingSelf?.gender ?? _inferGender(_userProfile.fullName, ''),
+      birthDate: _userProfile.birthDate,
+      birthYear: existingSelf?.birthYear ??
+          int.tryParse(_userProfile.birthDate.split('/').last),
+      phone: _userProfile.phone,
+      province: existingSelf?.province ?? 'Hà Nội',
+      bloodType: _userProfile.bloodType,
+      isAlive: true,
+      lifecycleStatus: PersonLifecycleStatus.claimed,
+      claimedByAccountId: _authAccount.id,
+    );
+  }
+
+  /// Synchronizes core identity fields of a Person across ALL spaces and Genealogy.
+  void syncPersonFields({
+    required String personId,
+    String? fullName,
+    String? phone,
+    String? province,
+    String? birthDate,
+    PersonGender? gender,
+    PersonLifecycleStatus? lifecycleStatus,
+    String? claimedByAccountId,
+  }) {
+    _syncActiveSpaceInstance();
+    final prev = _persons[personId];
+    final next = (prev ?? PersonRecord(id: personId, fullName: fullName ?? ''))
+        .copyWith(
+      fullName: fullName,
+      phone: phone,
+      province: province,
+      birthDate: birthDate,
+      gender: gender,
+      lifecycleStatus: lifecycleStatus,
+      claimedByAccountId: claimedByAccountId,
+    );
+    _persons[personId] = next;
+
+    // Reflect across all SpaceInstances
+    for (var i = 0; i < _spaceInstances.length; i++) {
+      final inst = _spaceInstances[i];
+      var changed = false;
+      final updatedMembers = inst.settings.members.map((m) {
+        if (m.effectivePersonId != personId) return m;
+        changed = true;
+        final allowPhone = inst.type != AppSpace.clan ||
+            personId != _authAccount.claimedPersonId ||
+            _userProfile.sharePhoneWithClan;
+        return m.copyWith(
+          personId: personId,
+          name: next.fullName,
+          phone: allowPhone ? next.phone : m.phone,
+          province: next.province.isNotEmpty ? next.province : m.province,
+          birthDate: next.birthDate ?? m.birthDate,
+        );
+      }).toList();
+      if (changed) {
+        final nextSettings = inst.settings.copyWith(members: updatedMembers);
+        _spaceInstances[i] = inst.copyWith(settings: nextSettings);
+        if (_activeSpaceInstanceIds[inst.type] == inst.id) {
+          _spaceSettings[inst.type] = nextSettings;
+        }
+      }
+    }
+
+    // Reflect into Genealogy node if present
+    final gm = genealogy.findMember(personId);
+    if (gm != null) {
+      final allowPhone = personId != _authAccount.claimedPersonId ||
+          _userProfile.sharePhoneWithClan;
+      _suppressGenealogyListener = true;
+      genealogy.updateMember(gm.copyWith(
+        name: next.fullName,
+        phone: allowPhone ? next.phone : gm.phone,
+        province: next.province.isNotEmpty ? next.province : gm.province,
+        birthDate: next.birthDate ?? gm.birthDate,
+      ));
+      _suppressGenealogyListener = false;
+    }
+  }
+
+  /// Finds potential duplicate PersonRecords by normalized phone OR accent-insensitive name + birthYear.
+  List<PersonRecord> findPotentialDuplicatePersons({
+    required String name,
+    String phone = '',
+    int? birthYear,
+    String? excludePersonId,
+  }) {
+    final normPhone = normalizePhoneNumber(phone);
+    final normName = normalizeVietnamese(name);
+    if (normPhone.isEmpty && normName.isEmpty) return const [];
+    return _persons.values.where((p) {
+      if (excludePersonId != null && p.id == excludePersonId) return false;
+      if (normPhone.isNotEmpty &&
+          p.normalizedPhone.isNotEmpty &&
+          normPhone == p.normalizedPhone) {
+        return true;
+      }
+      if (normName.isEmpty) return false;
+      final sameName = normalizeVietnamese(p.fullName) == normName;
+      if (!sameName) return false;
+      return birthYear == null ||
+          p.birthYear == null ||
+          p.birthYear == birthYear;
+    }).toList();
+  }
+
+  /// Computes relative Vietnamese kinship from current user/acting member to [targetPersonId].
+  String relativeRelationFor(
+    String? targetPersonId, {
+    String fallback = 'Thành viên',
+  }) {
+    final actingMem = actingMemberForSpace();
+    final egoId = actingMem?.effectivePersonId ??
+        _authAccount.claimedPersonId ??
+        _userProfile.linkedGenealogyMemberId;
+    return RelativeKinshipResolver.resolve(
+      egoId: egoId,
+      targetId: targetPersonId,
+      members: genealogy.members,
+      edges: genealogy.edges,
+      persons: _persons,
+      fallbackRelation: fallback,
+    );
+  }
+
+  // ==================== ONBOARDING & PROGRESSIVE AUTH ====================
+  void restartOnboarding() {
+    _authAccount = _authAccount.copyWith(onboardingCompleted: false);
+    _commit();
+  }
+
+  void completeOnboardingExploreMode() {
+    _authAccount = _authAccount.copyWith(
+      onboardingCompleted: true,
+      isExploreMode: true,
+    );
+    _commit();
+  }
+
+  /// Creates a clean, real-user Family Hub workspace with zero sample data.
+  void completeOnboardingCreateNew({
+    required String fullName,
+    String nickname = '',
+    PersonGender gender = PersonGender.male,
+    String birthDate = '',
+    String phone = '',
+    String province = 'Hà Nội',
+    required String familyName,
+    String clanName = '',
+    List<({String name, String relation, PersonGender gender, String phone})>
+        quickRelatives = const [],
+  }) {
+    final cleanName = fullName.trim();
+    final cleanNick = nickname.trim().isNotEmpty
+        ? nickname.trim()
+        : cleanName.split(' ').last;
+    final cleanFam = familyName.trim().isNotEmpty
+        ? familyName.trim()
+        : 'Gia đình $cleanNick';
+    final selfPersonId = 'p_self_${DateTime.now().millisecondsSinceEpoch}';
+    final parsedBirthYear = int.tryParse(birthDate.split('/').last);
+
+    // Clear all sample domain records so real user starts clean
+    _careLastContactedIso.clear();
+    _careSnoozedUntilIso.clear();
+    _careMutedPersonIds.clear();
+    _loveMessages.clear();
+    _medicineDoses.clear();
+    _shoppingList.clear();
+    _expenses.clear();
+    _recurringBills.clear();
+    _loans.clear();
+    _vaultDocs.clear();
+    _vaultAuditLogs
+      ..clear()
+      ..add(const VaultAuditEntry(
+        timestamp: 'Vừa xong',
+        action: 'Khởi tạo không gian gia đình mới',
+      ));
+    _vaccines.clear();
+    _vehicles.clear();
+    _sharedNotes.clear();
+    _examSchedules.clear();
+    _scholarshipAwards.clear();
+    _seniorContacts.clear();
+    _customEvents.clear();
+    _tasks.clear();
+    _plans.clear();
+    _spaceInvites.clear();
+    _claimRequests.clear();
+    _actingMemberId = null;
+    _isSeniorMode = false;
+    _tonightDinner = 'Chưa lên thực đơn hôm nay';
+    _dinnerPlanner = 'Bữa tối gia đình';
+
+    // Create fresh Person + Genealogy + SpaceMembers
+    _persons.clear();
+    final familyMembers = <SpaceMember>[
+      SpaceMember(
+        id: 'fm_self',
+        personId: selfPersonId,
+        name: cleanName,
+        relation: 'Bản thân',
+        note: 'Chủ hộ',
+        role: 'Quản trị',
+        accessLevel: SpaceAccessLevel.admin,
+        phone: phone.trim(),
+        province: province.trim(),
+        birthDate: birthDate.trim().isEmpty ? null : birthDate.trim(),
+      ),
+    ];
+    final genMembers = <ClanMember>[
+      ClanMember(
+        id: selfPersonId,
+        name: cleanName,
+        relation: 'Tôi (Chủ hộ)',
+        branch: 'Chi chính',
+        generation: 2,
+        birthYear: parsedBirthYear,
+        birthDate: birthDate.trim().isEmpty ? null : birthDate.trim(),
+        isAlive: true,
+        phone: phone.trim(),
+        province: province.trim(),
+        side: 'SELF',
+      ),
+    ];
+    final genEdges = <RelationEdge>[];
+    final selfChildren = <String>[];
+    String? selfSpouseId;
+    String? selfParentId;
+
+    var seq = 1;
+    for (final rel in quickRelatives) {
+      if (rel.name.trim().isEmpty) continue;
+      final pid = 'p_rel_${DateTime.now().millisecondsSinceEpoch}_$seq';
+      seq++;
+      final relLower = rel.relation.toLowerCase();
+      final isSpouse = relLower.contains('vợ') || relLower.contains('chồng');
+      final isParent = relLower == 'bố' || relLower == 'mẹ';
+      final isChild = relLower.contains('con');
+
+      familyMembers.add(SpaceMember(
+        id: 'fm_$seq',
+        personId: pid,
+        name: rel.name.trim(),
+        relation: rel.relation,
+        role: isSpouse ? 'Quản trị' : (isParent ? 'Cần chăm sóc' : 'Thành viên'),
+        accessLevel: isSpouse
+            ? SpaceAccessLevel.admin
+            : (isParent ? SpaceAccessLevel.viewer : SpaceAccessLevel.member),
+        phone: rel.phone.trim(),
+        province: province.trim(),
+      ));
+
+      if (isSpouse) {
+        selfSpouseId = pid;
+        genEdges.add(RelationEdge(from: selfPersonId, to: pid, type: 'SPOUSE'));
+      } else if (isParent) {
+        selfParentId ??= pid;
+        genEdges.add(
+            RelationEdge(from: pid, to: selfPersonId, type: 'PARENT_CHILD'));
+      } else if (isChild) {
+        selfChildren.add(pid);
+        genEdges.add(
+            RelationEdge(from: selfPersonId, to: pid, type: 'PARENT_CHILD'));
+      }
+
+      genMembers.add(ClanMember(
+        id: pid,
+        name: rel.name.trim(),
+        relation: rel.relation,
+        branch: isSpouse ? 'Bên Ngoại' : 'Chi chính',
+        generation: isParent ? 1 : (isChild ? 3 : 2),
+        isAlive: true,
+        phone: rel.phone.trim(),
+        province: province.trim(),
+        parentId: isChild ? selfPersonId : null,
+        spouseId: isSpouse ? selfPersonId : null,
+        side: isSpouse ? 'SPOUSE' : 'PATERNAL',
+        childrenIds: isParent ? [selfPersonId] : const [],
+      ));
+
+      _persons[pid] = PersonRecord(
+        id: pid,
+        fullName: rel.name.trim(),
+        gender: rel.gender,
+        phone: rel.phone.trim(),
+        province: province.trim(),
+        isAlive: true,
+        lifecycleStatus: PersonLifecycleStatus.managed,
+      );
+    }
+
+    genMembers[0] = genMembers[0].copyWith(
+      parentId: selfParentId,
+      spouseId: selfSpouseId,
+      childrenIds: selfChildren,
+    );
+
+    _suppressGenealogyListener = true;
+    genealogy.loadFromJson({
+      'egoMemberId': selfPersonId,
+      'members': genMembers.map((e) => e.toJson()).toList(),
+      'edges': genEdges.map((e) => e.toJson()).toList(),
+    });
+    _suppressGenealogyListener = false;
+
+    _userProfile = _userProfile.copyWith(
+      fullName: cleanName,
+      nickname: cleanNick,
+      phone: phone.trim(),
+      birthDate: birthDate.trim().isEmpty ? '01/01/1990' : birthDate.trim(),
+      linkedGenealogyMemberId: selfPersonId,
+      emergencyContactName: quickRelatives.isNotEmpty
+          ? '${quickRelatives.first.name} (${quickRelatives.first.relation})'
+          : '',
+      emergencyContactPhone:
+          quickRelatives.isNotEmpty ? quickRelatives.first.phone : '',
+    );
+
+    _authAccount = _authAccount.copyWith(
+      displayName: cleanName,
+      phone: phone.trim(),
+      claimedPersonId: selfPersonId,
+      onboardingCompleted: true,
+      isExploreMode: false,
+      lastLoginAtIso: DateTime.now().toIso8601String(),
+    );
+
+    final defaults = SpaceSettings.createDefaults();
+    final personalSettings = defaults[AppSpace.personal]!;
+    final familySettings = defaults[AppSpace.family]!.copyWith(
+      name: cleanFam,
+      members: familyMembers,
+    );
+    final clanSettings = defaults[AppSpace.clan]!.copyWith(
+      name: clanName.trim().isNotEmpty
+          ? clanName.trim()
+          : 'Dòng họ ${cleanName.split(' ').first}',
+      clanHeadName: cleanName,
+      clanBranch: 'Chi chính',
+      members: [
+        SpaceMember(
+          id: 'cm_self',
+          personId: selfPersonId,
+          name: cleanName,
+          relation: 'Bản thân',
+          note: 'Chi chính',
+          role: 'Trưởng họ',
+          accessLevel: SpaceAccessLevel.admin,
+          phone: phone.trim(),
+          province: province.trim(),
+        ),
+      ],
+    );
+
+    _spaceSettings[AppSpace.personal] = personalSettings;
+    _spaceSettings[AppSpace.family] = familySettings;
+    _spaceSettings[AppSpace.clan] = clanSettings;
+    _spaceInstances
+      ..clear()
+      ..addAll([
+        SpaceInstance(
+            id: 'personal_default',
+            type: AppSpace.personal,
+            settings: personalSettings),
+        SpaceInstance(
+            id: 'family_default',
+            type: AppSpace.family,
+            settings: familySettings),
+        SpaceInstance(
+            id: 'clan_default', type: AppSpace.clan, settings: clanSettings),
+      ]);
+    _activeSpaceInstanceIds[AppSpace.personal] = 'personal_default';
+    _activeSpaceInstanceIds[AppSpace.family] = 'family_default';
+    _activeSpaceInstanceIds[AppSpace.clan] = 'clan_default';
+    _activeSpace = AppSpace.family;
+
+    _persons[selfPersonId] = PersonRecord(
+      id: selfPersonId,
+      fullName: cleanName,
+      nickname: cleanNick,
+      gender: gender,
+      birthDate: birthDate.trim().isEmpty ? null : birthDate.trim(),
+      birthYear: parsedBirthYear,
+      phone: phone.trim(),
+      province: province.trim(),
+      isAlive: true,
+      lifecycleStatus: PersonLifecycleStatus.claimed,
+      claimedByAccountId: _authAccount.id,
+    );
+
+    _rebuildPersonRegistry();
+    _commit();
+  }
+
+  /// Signs in (or upgrades local offline workspace) via verified Vietnamese Phone OTP.
+  String? signInWithPhoneOtp({
+    required String phone,
+    String? displayName,
+  }) {
+    final normPhone = normalizePhoneNumber(phone);
+    final name = (displayName?.trim().isNotEmpty ?? false)
+        ? displayName!.trim()
+        : _userProfile.fullName;
+
+    // Auto-match an unclaimed shadow person with the same verified phone
+    String? matchedPersonId;
+    if (normPhone.isNotEmpty) {
+      for (final p in _persons.values) {
+        if (p.isAlive &&
+            p.lifecycleStatus != PersonLifecycleStatus.claimed &&
+            p.normalizedPhone == normPhone) {
+          matchedPersonId = p.id;
+          break;
+        }
+      }
+    }
+
+    final targetPersonId = matchedPersonId ??
+        _authAccount.claimedPersonId ??
+        _userProfile.linkedGenealogyMemberId;
+
+    _authAccount = _authAccount.copyWith(
+      id: 'acc_phone_${normPhone.isEmpty ? DateTime.now().millisecondsSinceEpoch : normPhone}',
+      provider: AuthProviderType.phoneOtp,
+      phone: phone.trim(),
+      displayName: name,
+      isVerified: true,
+      claimedPersonId: targetPersonId,
+      onboardingCompleted: true,
+      lastLoginAtIso: DateTime.now().toIso8601String(),
+    );
+    _userProfile = _userProfile.copyWith(
+      fullName: name,
+      phone: phone.trim(),
+      linkedGenealogyMemberId: targetPersonId,
+    );
+    syncPersonFields(
+      personId: targetPersonId,
+      fullName: name,
+      phone: phone.trim(),
+      lifecycleStatus: PersonLifecycleStatus.claimed,
+      claimedByAccountId: _authAccount.id,
+    );
+    _commit();
+    return matchedPersonId;
+  }
+
+  /// Signs in (or upgrades local workspace) via Google account.
+  void signInWithGoogle({
+    required String email,
+    String? displayName,
+  }) {
+    final name = (displayName?.trim().isNotEmpty ?? false)
+        ? displayName!.trim()
+        : _userProfile.fullName;
+    final targetPersonId =
+        _authAccount.claimedPersonId ?? _userProfile.linkedGenealogyMemberId;
+    _authAccount = _authAccount.copyWith(
+      id: 'acc_google_${email.trim().toLowerCase().hashCode}',
+      provider: AuthProviderType.google,
+      email: email.trim(),
+      displayName: name,
+      isVerified: true,
+      claimedPersonId: targetPersonId,
+      onboardingCompleted: true,
+      lastLoginAtIso: DateTime.now().toIso8601String(),
+    );
+    _userProfile = _userProfile.copyWith(
+      fullName: name,
+      email: email.trim(),
+    );
+    syncPersonFields(
+      personId: targetPersonId,
+      fullName: name,
+      lifecycleStatus: PersonLifecycleStatus.claimed,
+      claimedByAccountId: _authAccount.id,
+    );
+    _commit();
+  }
+
+  /// Downgrades cloud session back to local offline mode without losing local data.
+  void signOutAccount() {
+    _authAccount = _authAccount.copyWith(
+      provider: AuthProviderType.localGuest,
+      isVerified: false,
+    );
+    _commit();
+  }
+
+  // ==================== INVITES, SENIOR QR PAIRING, CLAIM & MERGE ====================
+  String _generateInviteCode(String prefix) {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    var seed = DateTime.now().microsecondsSinceEpoch ^ (_spaceInvites.length * 7919);
+    final buf = StringBuffer('$prefix-');
+    for (var i = 0; i < 4; i++) {
+      buf.write(chars[seed.abs() % chars.length]);
+      seed = (seed ~/ 31) ^ (seed * 17 + i * 131);
+    }
+    return buf.toString();
+  }
+
+  SpaceInvite createSpaceInvite({
+    required AppSpace space,
+    String? targetPersonId,
+    String? targetPersonName,
+    SpaceAccessLevel presetAccessLevel = SpaceAccessLevel.member,
+    bool isSeniorPairing = false,
+    int validDays = 7,
+    int? maxUses,
+  }) {
+    final now = DateTime.now();
+    final prefix = isSeniorPairing
+        ? 'SR'
+        : (space == AppSpace.clan ? 'CL' : 'FH');
+    final code = _generateInviteCode(prefix);
+    final invite = SpaceInvite(
+      id: 'inv_${now.microsecondsSinceEpoch}',
+      spaceInstanceId: activeSpaceInstanceId(space),
+      spaceType: space,
+      spaceName: spaceTitleFor(space),
+      code: code,
+      targetPersonId: targetPersonId,
+      targetPersonName: targetPersonName,
+      presetAccessLevel:
+          isSeniorPairing ? SpaceAccessLevel.viewer : presetAccessLevel,
+      isSeniorPairing: isSeniorPairing,
+      createdByName: actingDisplayName,
+      createdAtIso: now.toIso8601String(),
+      expiresAtIso: (isSeniorPairing
+              ? now.add(const Duration(minutes: 30))
+              : now.add(Duration(days: validDays)))
+          .toIso8601String(),
+      maxUses: maxUses ?? (targetPersonId != null || isSeniorPairing ? 1 : 25),
+    );
+    _spaceInvites.insert(0, invite);
+
+    if (targetPersonId != null && targetPersonId.isNotEmpty) {
+      final p = _persons[targetPersonId];
+      if (p != null && p.lifecycleStatus == PersonLifecycleStatus.managed) {
+        _persons[targetPersonId] =
+            p.copyWith(lifecycleStatus: PersonLifecycleStatus.invited);
+      }
+    }
+    _commit();
+    return invite;
+  }
+
+  void revokeSpaceInvite(String inviteId) {
+    final idx = _spaceInvites.indexWhere((i) => i.id == inviteId);
+    if (idx == -1) return;
+    _spaceInvites[idx] = _spaceInvites[idx].copyWith(revoked: true);
+    _commit();
+  }
+
+  SpaceInvite? findInviteByCode(String rawCode) {
+    final normalized = rawCode.trim().toUpperCase().replaceAll(' ', '');
+    if (normalized.isEmpty) return null;
+    for (final inv in _spaceInvites) {
+      if (inv.code.toUpperCase() == normalized) return inv;
+    }
+    return null;
+  }
+
+  InviteRedemptionResult redeemInviteCode({
+    required String code,
+    required String requesterName,
+    String requesterPhone = '',
+    bool requesterPhoneVerified = false,
+    String? selectedTargetPersonId,
+  }) {
+    final invite = findInviteByCode(code);
+    if (invite == null) {
+      return const InviteRedemptionResult(
+        success: false,
+        message: 'Không tìm thấy mã mời này. Vui lòng kiểm tra lại 6 ký tự mã.',
+      );
+    }
+    if (!invite.isValidAt(DateTime.now())) {
+      return const InviteRedemptionResult(
+        success: false,
+        message: 'Mã mời đã hết hạn, đã dùng hết lượt hoặc đã bị thu hồi.',
+      );
+    }
+
+    final idx = _spaceInvites.indexWhere((i) => i.id == invite.id);
+    void consumeInvite() {
+      if (idx != -1) {
+        _spaceInvites[idx] =
+            _spaceInvites[idx].copyWith(usedCount: invite.usedCount + 1);
+      }
+    }
+
+    // 1. Senior Companion QR Pairing (passwordless elderly setup!)
+    if (invite.isSeniorPairing) {
+      final pid = invite.targetPersonId;
+      if (pid == null || !_persons.containsKey(pid)) {
+        return const InviteRedemptionResult(
+          success: false,
+          message: 'Mã ghép nối Ông/Bà không gắn hồ sơ hợp lệ.',
+        );
+      }
+      final target = _persons[pid]!;
+      consumeInvite();
+      _authAccount = AuthAccount(
+        id: 'acc_senior_$pid',
+        provider: AuthProviderType.seniorQr,
+        phone: target.phone,
+        displayName: target.fullName,
+        isVerified: true,
+        claimedPersonId: pid,
+        onboardingCompleted: true,
+        isExploreMode: false,
+        lastLoginAtIso: DateTime.now().toIso8601String(),
+      );
+      _userProfile = _userProfile.copyWith(
+        fullName: target.fullName,
+        nickname: target.nickname.isNotEmpty ? target.nickname : target.fullName,
+        phone: target.phone,
+        linkedGenealogyMemberId: pid,
+      );
+      syncPersonFields(
+        personId: pid,
+        lifecycleStatus: PersonLifecycleStatus.claimed,
+        claimedByAccountId: _authAccount.id,
+      );
+      _isSeniorMode = true;
+      _appSettings = _appSettings.copyWith(launchInSeniorMode: true);
+      _commit();
+      return InviteRedemptionResult(
+        success: true,
+        enteredSeniorMode: true,
+        linkedPersonId: pid,
+        message:
+            'Đã ghép nối thành công máy cho ${target.fullName} và bật Chế Độ Người Cao Tuổi!',
+      );
+    }
+
+    // 2. Direct 1-1 Invite bound to a specific PersonRecord
+    if (invite.isDirectInvite) {
+      final pid = invite.targetPersonId!;
+      final target = _persons[pid];
+      if (target == null || !target.isAlive) {
+        return const InviteRedemptionResult(
+          success: false,
+          message: 'Hồ sơ đích không tồn tại hoặc không thể nhận.',
+        );
+      }
+      consumeInvite();
+      _authAccount = _authAccount.copyWith(
+        displayName: target.fullName,
+        phone: requesterPhone.trim().isNotEmpty
+            ? requesterPhone.trim()
+            : target.phone,
+        claimedPersonId: pid,
+        onboardingCompleted: true,
+        isExploreMode: false,
+        lastLoginAtIso: DateTime.now().toIso8601String(),
+      );
+      _userProfile = _userProfile.copyWith(
+        fullName: target.fullName,
+        phone: requesterPhone.trim().isNotEmpty
+            ? requesterPhone.trim()
+            : target.phone,
+        linkedGenealogyMemberId: pid,
+      );
+      if (genealogy.findMember(pid) != null) {
+        _suppressGenealogyListener = true;
+        genealogy.setEgoMember(pid);
+        _suppressGenealogyListener = false;
+      }
+      syncPersonFields(
+        personId: pid,
+        phone: requesterPhone.trim().isNotEmpty ? requesterPhone.trim() : null,
+        lifecycleStatus: PersonLifecycleStatus.claimed,
+        claimedByAccountId: _authAccount.id,
+      );
+      selectSpaceInstance(invite.spaceInstanceId);
+      return InviteRedemptionResult(
+        success: true,
+        linkedPersonId: pid,
+        message:
+            'Đã liên kết thành công hồ sơ "${target.fullName}" trong ${invite.spaceName}!',
+      );
+    }
+
+    // 3. Group Invite: auto-match by verified phone first
+    final normPhone = normalizePhoneNumber(requesterPhone);
+    if (requesterPhoneVerified && normPhone.isNotEmpty) {
+      final phoneMatch = _persons.values.where((p) =>
+          p.isAlive &&
+          p.lifecycleStatus != PersonLifecycleStatus.claimed &&
+          p.normalizedPhone == normPhone);
+      if (phoneMatch.isNotEmpty) {
+        final target = phoneMatch.first;
+        consumeInvite();
+        _authAccount = _authAccount.copyWith(
+          displayName: target.fullName,
+          phone: requesterPhone.trim(),
+          isVerified: true,
+          claimedPersonId: target.id,
+          onboardingCompleted: true,
+          isExploreMode: false,
+        );
+        _userProfile = _userProfile.copyWith(
+          fullName: target.fullName,
+          phone: requesterPhone.trim(),
+          linkedGenealogyMemberId: target.id,
+        );
+        syncPersonFields(
+          personId: target.id,
+          lifecycleStatus: PersonLifecycleStatus.claimed,
+          claimedByAccountId: _authAccount.id,
+        );
+        selectSpaceInstance(invite.spaceInstanceId);
+        return InviteRedemptionResult(
+          success: true,
+          linkedPersonId: target.id,
+          message:
+              'Khớp SĐT xác thực! Đã tự động nhận hồ sơ "${target.fullName}".',
+        );
+      }
+    }
+
+    // 4. Group Invite: name/selected shadow profile -> requires Admin / Clan Head approval
+    PersonRecord? shadowCandidate;
+    if (selectedTargetPersonId != null && selectedTargetPersonId.isNotEmpty) {
+      final picked = _persons[selectedTargetPersonId];
+      if (picked != null &&
+          picked.isAlive &&
+          picked.lifecycleStatus != PersonLifecycleStatus.claimed) {
+        shadowCandidate = picked;
+      }
+    } else {
+      final dups = findPotentialDuplicatePersons(
+        name: requesterName,
+        phone: requesterPhone,
+      ).where((p) =>
+          p.isAlive && p.lifecycleStatus != PersonLifecycleStatus.claimed);
+      if (dups.isNotEmpty) shadowCandidate = dups.first;
+    }
+
+    if (shadowCandidate != null) {
+      consumeInvite();
+      final req = ProfileClaimRequest(
+        id: 'claim_${DateTime.now().microsecondsSinceEpoch}',
+        spaceInstanceId: invite.spaceInstanceId,
+        spaceType: invite.spaceType,
+        targetPersonId: shadowCandidate.id,
+        targetPersonName: shadowCandidate.fullName,
+        requesterName: requesterName.trim(),
+        requesterPhone: requesterPhone.trim(),
+        requesterAccountId: _authAccount.id,
+        matchReason:
+            'Khớp hồ sơ "${shadowCandidate.fullName}" trên ${invite.spaceName} — chờ Quản trị duyệt',
+        status: ClaimRequestStatus.pending,
+        createdAtIso: DateTime.now().toIso8601String(),
+      );
+      _claimRequests.insert(0, req);
+      _authAccount = _authAccount.copyWith(onboardingCompleted: true);
+      _commit();
+      return InviteRedemptionResult(
+        success: true,
+        pendingApproval: true,
+        linkedPersonId: shadowCandidate.id,
+        claimRequestId: req.id,
+        message:
+            'Đã gửi yêu cầu nhận hồ sơ "${shadowCandidate.fullName}". Quản trị / Trưởng họ sẽ xác nhận để liên kết.',
+      );
+    }
+
+    // 5. No shadow match -> create brand new claimed person & join space
+    consumeInvite();
+    final newPid = 'p_join_${DateTime.now().millisecondsSinceEpoch}';
+    final cleanName = requesterName.trim().isNotEmpty
+        ? requesterName.trim()
+        : _userProfile.fullName;
+    _persons[newPid] = PersonRecord(
+      id: newPid,
+      fullName: cleanName,
+      phone: requesterPhone.trim(),
+      isAlive: true,
+      lifecycleStatus: PersonLifecycleStatus.claimed,
+      claimedByAccountId: _authAccount.id,
+    );
+    addSpaceMember(
+      invite.spaceType,
+      SpaceMember(
+        id: 'mem_join_${DateTime.now().millisecondsSinceEpoch}',
+        personId: newPid,
+        name: cleanName,
+        relation: 'Thành viên',
+        role: invite.presetAccessLevel.shortLabelFor(invite.spaceType),
+        accessLevel: invite.presetAccessLevel,
+        phone: requesterPhone.trim(),
+      ),
+    );
+    _authAccount = _authAccount.copyWith(
+      displayName: cleanName,
+      phone: requesterPhone.trim(),
+      claimedPersonId: newPid,
+      onboardingCompleted: true,
+      isExploreMode: false,
+    );
+    _commit();
+    return InviteRedemptionResult(
+      success: true,
+      linkedPersonId: newPid,
+      message: 'Đã gia nhập ${invite.spaceName} với hồ sơ mới "$cleanName"!',
+    );
+  }
+
+  void approveClaimRequest(String requestId) {
+    final idx = _claimRequests.indexWhere((c) => c.id == requestId);
+    if (idx == -1) return;
+    final req = _claimRequests[idx];
+    _claimRequests[idx] = req.copyWith(status: ClaimRequestStatus.approved);
+    syncPersonFields(
+      personId: req.targetPersonId,
+      phone: req.requesterPhone.isNotEmpty ? req.requesterPhone : null,
+      lifecycleStatus: PersonLifecycleStatus.claimed,
+      claimedByAccountId: req.requesterAccountId,
+    );
+    logVaultAudit(
+      'Duyệt liên kết hồ sơ "${req.targetPersonName}" cho ${req.requesterName}',
+    );
+    _commit();
+  }
+
+  void rejectClaimRequest(String requestId) {
+    final idx = _claimRequests.indexWhere((c) => c.id == requestId);
+    if (idx == -1) return;
+    _claimRequests[idx] =
+        _claimRequests[idx].copyWith(status: ClaimRequestStatus.rejected);
+    _commit();
+  }
+
+  /// Merges [duplicatePersonId] into [primaryPersonId], preserving graph edges,
+  /// richer contact/biographical info, and task/member references with zero data loss.
+  bool mergeDuplicatePersons({
+    required String primaryPersonId,
+    required String duplicatePersonId,
+  }) {
+    if (primaryPersonId == duplicatePersonId) return false;
+    final primary = _persons[primaryPersonId];
+    final dup = _persons[duplicatePersonId];
+    if (primary == null || dup == null) return false;
+
+    final merged = primary.copyWith(
+      phone: primary.phone.isNotEmpty ? primary.phone : dup.phone,
+      province: primary.province.isNotEmpty ? primary.province : dup.province,
+      birthDate: primary.birthDate ?? dup.birthDate,
+      birthYear: primary.birthYear ?? dup.birthYear,
+      gender: primary.gender != PersonGender.other ? primary.gender : dup.gender,
+      lifecycleStatus: primary.lifecycleStatus == PersonLifecycleStatus.claimed ||
+              dup.lifecycleStatus == PersonLifecycleStatus.claimed
+          ? PersonLifecycleStatus.claimed
+          : primary.lifecycleStatus,
+      claimedByAccountId: primary.claimedByAccountId ?? dup.claimedByAccountId,
+    );
+    _persons[primaryPersonId] = merged;
+    _persons.remove(duplicatePersonId);
+
+    // 1. Rewrite SpaceMember personIds & deduplicate within each SpaceInstance
+    for (var i = 0; i < _spaceInstances.length; i++) {
+      final inst = _spaceInstances[i];
+      final seenPids = <String>{};
+      final nextMembers = <SpaceMember>[];
+      for (final m in inst.settings.members) {
+        final mappedPid = m.effectivePersonId == duplicatePersonId
+            ? primaryPersonId
+            : m.effectivePersonId;
+        if (!seenPids.add(mappedPid)) continue;
+        nextMembers.add(mappedPid == primaryPersonId
+            ? m.copyWith(
+                personId: primaryPersonId,
+                name: merged.fullName,
+                phone: merged.phone,
+                province: merged.province,
+              )
+            : m);
+      }
+      final nextSettings = inst.settings.copyWith(members: nextMembers);
+      _spaceInstances[i] = inst.copyWith(settings: nextSettings);
+      if (_activeSpaceInstanceIds[inst.type] == inst.id) {
+        _spaceSettings[inst.type] = nextSettings;
+      }
+    }
+
+    // 2. Rewrite Genealogy nodes & edges cleanly without self-loops
+    final gmPrimary = genealogy.findMember(primaryPersonId);
+    final gmDup = genealogy.findMember(duplicatePersonId);
+    if (gmPrimary != null && gmDup != null) {
+      final combinedChildren = <String>{
+        ...gmPrimary.childrenIds,
+        ...gmDup.childrenIds,
+      }..remove(primaryPersonId)
+        ..remove(duplicatePersonId);
+      final rewrittenMembers = genealogy.members
+          .where((m) => m.id != duplicatePersonId)
+          .map((m) {
+        if (m.id == primaryPersonId) {
+          return m.copyWith(
+            phone: m.phone.isNotEmpty ? m.phone : gmDup.phone,
+            province: m.province.isNotEmpty ? m.province : gmDup.province,
+            biography: m.biography.isNotEmpty ? m.biography : gmDup.biography,
+            burialPlace:
+                m.burialPlace.isNotEmpty ? m.burialPlace : gmDup.burialPlace,
+            parentId: m.parentId ??
+                (gmDup.parentId == primaryPersonId ? null : gmDup.parentId),
+            spouseId: m.spouseId ??
+                (gmDup.spouseId == primaryPersonId ? null : gmDup.spouseId),
+            childrenIds: combinedChildren.toList(),
+          );
+        }
+        return m.copyWith(
+          parentId: m.parentId == duplicatePersonId
+              ? primaryPersonId
+              : m.parentId,
+          spouseId: m.spouseId == duplicatePersonId
+              ? primaryPersonId
+              : m.spouseId,
+          childrenIds: m.childrenIds
+              .map((c) => c == duplicatePersonId ? primaryPersonId : c)
+              .toSet()
+              .toList(),
+        );
+      }).toList();
+
+      final seenEdgeKeys = <String>{};
+      final rewrittenEdges = <RelationEdge>[];
+      for (final e in genealogy.edges) {
+        final from =
+            e.from == duplicatePersonId ? primaryPersonId : e.from;
+        final to = e.to == duplicatePersonId ? primaryPersonId : e.to;
+        if (from == to) continue;
+        final key = '$from|$to|${e.type}';
+        if (seenEdgeKeys.add(key)) {
+          rewrittenEdges.add(RelationEdge(from: from, to: to, type: e.type));
+        }
+      }
+      _suppressGenealogyListener = true;
+      genealogy.loadFromJson({
+        'egoMemberId': genealogy.egoMemberId == duplicatePersonId
+            ? primaryPersonId
+            : genealogy.egoMemberId,
+        'members': rewrittenMembers.map((e) => e.toJson()).toList(),
+        'edges': rewrittenEdges.map((e) => e.toJson()).toList(),
+      });
+      _suppressGenealogyListener = false;
+    }
+
+    if (_userProfile.linkedGenealogyMemberId == duplicatePersonId) {
+      _userProfile =
+          _userProfile.copyWith(linkedGenealogyMemberId: primaryPersonId);
+    }
+    if (_authAccount.claimedPersonId == duplicatePersonId) {
+      _authAccount = _authAccount.copyWith(claimedPersonId: primaryPersonId);
+    }
+
+    logVaultAudit(
+      'Gộp hồ sơ trùng "${dup.fullName}" ($duplicatePersonId) vào "${merged.fullName}" ($primaryPersonId)',
+    );
+    _commit();
+    return true;
+  }
+
+  /// Safe 2-step Admin / Clan Head transfer guaranteeing at least 1 admin remains.
+  bool transferSpaceAdmin({
+    required AppSpace space,
+    required String fromMemberId,
+    required String toMemberId,
+  }) {
+    if (fromMemberId == toMemberId) return false;
+    final current = spaceSettings(space);
+    final hasTo = current.members.any((m) => m.id == toMemberId);
+    final hasFrom = current.members.any((m) => m.id == fromMemberId);
+    if (!hasTo || !hasFrom) return false;
+
+    String? newHeadName;
+    final nextMembers = current.members.map((m) {
+      if (m.id == toMemberId) {
+        newHeadName = m.name;
+        return m.copyWith(
+          accessLevel: SpaceAccessLevel.admin,
+          role: space == AppSpace.clan ? 'Trưởng họ' : 'Quản trị',
+        );
+      }
+      if (m.id == fromMemberId) {
+        return m.copyWith(
+          accessLevel: space == AppSpace.clan
+              ? SpaceAccessLevel.manager
+              : SpaceAccessLevel.member,
+          role: space == AppSpace.clan ? 'Ban quản trị' : 'Thành viên',
+        );
+      }
+      return m;
+    }).toList();
+
+    _spaceSettings[space] = current.copyWith(
+      members: nextMembers,
+      clanHeadName: space == AppSpace.clan && newHeadName != null
+          ? newHeadName
+          : current.clanHeadName,
+    );
+    _syncActiveSpaceInstance();
+    logVaultAudit(
+      'Chuyển quyền ${space == AppSpace.clan ? "Trưởng họ" : "Quản trị"} cho ${newHeadName ?? toMemberId}',
+    );
+    _commit();
+    return true;
   }
 
   // ==================== 3-TIER SETTINGS ====================
@@ -1172,8 +2430,24 @@ class FamilyHubState extends ChangeNotifier {
   void updateUserProfile(UserProfileSettings updated) {
     _userProfile = updated;
     if (genealogy.members.any((m) => m.id == updated.linkedGenealogyMemberId)) {
+      _suppressGenealogyListener = true;
       genealogy.setEgoMember(updated.linkedGenealogyMemberId);
+      _suppressGenealogyListener = false;
     }
+    _authAccount = _authAccount.copyWith(
+      displayName: updated.fullName,
+      phone: updated.phone,
+      email: updated.email,
+      claimedPersonId: updated.linkedGenealogyMemberId,
+    );
+    syncPersonFields(
+      personId: updated.linkedGenealogyMemberId,
+      fullName: updated.fullName,
+      phone: updated.phone,
+      birthDate: updated.birthDate,
+      lifecycleStatus: PersonLifecycleStatus.claimed,
+      claimedByAccountId: _authAccount.id,
+    );
     _emergencyGrant = EmergencyBreakGlassGrant(
       grantedToName: updated.breakGlassDelegateName,
       grantedToRelation: 'Người thân được ủy quyền',
@@ -1185,13 +2459,30 @@ class FamilyHubState extends ChangeNotifier {
 
   void updateSpaceSettings(SpaceSettings updated) {
     _spaceSettings[updated.space] = updated;
+    _syncActiveSpaceInstance();
     _commit();
   }
 
   void addSpaceMember(AppSpace space, SpaceMember member) {
+    final pid = member.effectivePersonId;
+    final linkedMember =
+        member.personId == null ? member.copyWith(personId: pid) : member;
     final current = spaceSettings(space);
-    final next = List<SpaceMember>.from(current.members)..add(member);
+    final next = List<SpaceMember>.from(current.members)..add(linkedMember);
     _spaceSettings[space] = current.copyWith(members: next);
+    _syncActiveSpaceInstance();
+    if (!_persons.containsKey(pid)) {
+      _persons[pid] = PersonRecord(
+        id: pid,
+        fullName: linkedMember.name,
+        gender: _inferGender(linkedMember.name, linkedMember.relation),
+        birthDate: linkedMember.birthDate,
+        phone: linkedMember.phone,
+        province: linkedMember.province,
+        isAlive: true,
+        lifecycleStatus: PersonLifecycleStatus.managed,
+      );
+    }
     _commit();
   }
 
@@ -1224,6 +2515,13 @@ class FamilyHubState extends ChangeNotifier {
         .map((m) => m.id == updated.id ? updated : m)
         .toList();
     _spaceSettings[space] = current.copyWith(members: next);
+    syncPersonFields(
+      personId: updated.effectivePersonId,
+      fullName: updated.name,
+      phone: updated.phone,
+      province: updated.province,
+      birthDate: updated.birthDate,
+    );
     _commit();
     return true;
   }
@@ -1233,6 +2531,7 @@ class FamilyHubState extends ChangeNotifier {
     final current = spaceSettings(space);
     final next = current.members.where((m) => m.id != memberId).toList();
     _spaceSettings[space] = current.copyWith(members: next);
+    _syncActiveSpaceInstance();
     if (_actingMemberId == memberId) _actingMemberId = null;
     _commit();
     return true;
@@ -4162,44 +5461,56 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // ==================== FULL JSON SERIALIZATION ====================
-  Map<String, dynamic> toJson() => {
-        'activeSpace': _activeSpace.name,
-        'isSeniorMode': _isSeniorMode,
-        'backendUrl': _backendUrl,
-        'appSettings': _appSettings.toJson(),
-        'userProfile': _userProfile.toJson(),
-        'spaceSettings': {
-          for (final entry in _spaceSettings.entries)
-            entry.key.name: entry.value.toJson(),
-        },
-        'careLastContactedIso': _careLastContactedIso,
-        'careSnoozedUntilIso': _careSnoozedUntilIso,
-        'careMutedPersonIds': _careMutedPersonIds.toList(),
-        'loveMessages': _loveMessages.map((e) => e.toJson()).toList(),
-        'medicineDoses': _medicineDoses.map((e) => e.toJson()).toList(),
-        'tonightDinner': _tonightDinner,
-        'dinnerPlanner': _dinnerPlanner,
-        'weeklyMeals': _weeklyMeals,
-        'shoppingList': _shoppingList.map((e) => e.toJson()).toList(),
-        'expenses': _expenses.map((e) => e.toJson()).toList(),
-        'recurringBills': _recurringBills.map((e) => e.toJson()).toList(),
-        'loans': _loans.map((e) => e.toJson()).toList(),
-        'vaultDocs': _vaultDocs.map((e) => e.toJson()).toList(),
-        'vaultAuditLogs': _vaultAuditLogs.map((e) => e.toJson()).toList(),
-        'emergencyGrant': _emergencyGrant.toJson(),
-        'vaccines': _vaccines.map((e) => e.toJson()).toList(),
-        'vehicles': _vehicles.map((e) => e.toJson()).toList(),
-        'sharedNotes': _sharedNotes.map((e) => e.toJson()).toList(),
-        'examSchedules': _examSchedules.map((e) => e.toJson()).toList(),
-        'scholarshipAwards': _scholarshipAwards.map((e) => e.toJson()).toList(),
-        'seniorContacts': _seniorContacts.map((e) => e.toJson()).toList(),
-        'customEvents': _customEvents.map((e) => e.toJson()).toList(),
-        'tasks': _tasks.map((e) => e.toJson()).toList(),
-        'plans': _plans.map((e) => e.toJson()).toList(),
-        'heritageArticles': _heritageArticles.map((e) => e.toJson()).toList(),
-        'actingMemberId': _actingMemberId,
-        'genealogy': genealogy.toJson(),
-      };
+  Map<String, dynamic> toJson() {
+    _syncActiveSpaceInstance();
+    return {
+      'activeSpace': _activeSpace.name,
+      'isSeniorMode': _isSeniorMode,
+      'backendUrl': _backendUrl,
+      'authAccount': _authAccount.toJson(),
+      'persons': _persons.values.map((e) => e.toJson()).toList(),
+      'spaceInstances': _spaceInstances.map((e) => e.toJson()).toList(),
+      'activeSpaceInstanceIds': {
+        for (final entry in _activeSpaceInstanceIds.entries)
+          entry.key.name: entry.value,
+      },
+      'spaceInvites': _spaceInvites.map((e) => e.toJson()).toList(),
+      'claimRequests': _claimRequests.map((e) => e.toJson()).toList(),
+      'appSettings': _appSettings.toJson(),
+      'userProfile': _userProfile.toJson(),
+      'spaceSettings': {
+        for (final entry in _spaceSettings.entries)
+          entry.key.name: entry.value.toJson(),
+      },
+      'careLastContactedIso': _careLastContactedIso,
+      'careSnoozedUntilIso': _careSnoozedUntilIso,
+      'careMutedPersonIds': _careMutedPersonIds.toList(),
+      'loveMessages': _loveMessages.map((e) => e.toJson()).toList(),
+      'medicineDoses': _medicineDoses.map((e) => e.toJson()).toList(),
+      'tonightDinner': _tonightDinner,
+      'dinnerPlanner': _dinnerPlanner,
+      'weeklyMeals': _weeklyMeals,
+      'shoppingList': _shoppingList.map((e) => e.toJson()).toList(),
+      'expenses': _expenses.map((e) => e.toJson()).toList(),
+      'recurringBills': _recurringBills.map((e) => e.toJson()).toList(),
+      'loans': _loans.map((e) => e.toJson()).toList(),
+      'vaultDocs': _vaultDocs.map((e) => e.toJson()).toList(),
+      'vaultAuditLogs': _vaultAuditLogs.map((e) => e.toJson()).toList(),
+      'emergencyGrant': _emergencyGrant.toJson(),
+      'vaccines': _vaccines.map((e) => e.toJson()).toList(),
+      'vehicles': _vehicles.map((e) => e.toJson()).toList(),
+      'sharedNotes': _sharedNotes.map((e) => e.toJson()).toList(),
+      'examSchedules': _examSchedules.map((e) => e.toJson()).toList(),
+      'scholarshipAwards': _scholarshipAwards.map((e) => e.toJson()).toList(),
+      'seniorContacts': _seniorContacts.map((e) => e.toJson()).toList(),
+      'customEvents': _customEvents.map((e) => e.toJson()).toList(),
+      'tasks': _tasks.map((e) => e.toJson()).toList(),
+      'plans': _plans.map((e) => e.toJson()).toList(),
+      'heritageArticles': _heritageArticles.map((e) => e.toJson()).toList(),
+      'actingMemberId': _actingMemberId,
+      'genealogy': genealogy.toJson(),
+    };
+  }
 
   void _applyJson(Map<String, dynamic> j) {
     if (j['activeSpace'] is String) {
@@ -4212,6 +5523,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (j['backendUrl'] is String) _backendUrl = j['backendUrl'] as String;
     if (j.containsKey('actingMemberId')) {
       _actingMemberId = j['actingMemberId'] as String?;
+    }
+    if (j['authAccount'] is Map<String, dynamic>) {
+      _authAccount =
+          AuthAccount.fromJson(j['authAccount'] as Map<String, dynamic>);
     }
 
     if (j['appSettings'] is Map<String, dynamic>) {
@@ -4245,6 +5560,35 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           currentFam.copyWith(enabledModules: nextMap);
     }
 
+    if (j['spaceInstances'] is List<dynamic>) {
+      final rawInstances = j['spaceInstances'] as List<dynamic>;
+      if (rawInstances.isNotEmpty) {
+        _spaceInstances
+          ..clear()
+          ..addAll(rawInstances.map((e) {
+            final map = e as Map<String, dynamic>;
+            return SpaceInstance.fromJson(map, defaults);
+          }));
+      }
+    } else {
+      _spaceInstances.clear();
+      _initDefaultSpaceInstances();
+    }
+
+    if (j['activeSpaceInstanceIds'] is Map<String, dynamic>) {
+      final rawActive = j['activeSpaceInstanceIds'] as Map<String, dynamic>;
+      for (final sp in AppSpace.values) {
+        final id = rawActive[sp.name] as String?;
+        if (id != null && id.isNotEmpty) {
+          _activeSpaceInstanceIds[sp] = id;
+          final found = _spaceInstances.where((s) => s.id == id).toList();
+          if (found.isNotEmpty) {
+            _spaceSettings[sp] = found.first.settings;
+          }
+        }
+      }
+    }
+
     void loadList<T>(
       String key,
       List<T> target,
@@ -4257,6 +5601,16 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           ..addAll(raw.map((e) => parser(e as Map<String, dynamic>)));
       }
     }
+
+    if (j['persons'] is List<dynamic>) {
+      _persons.clear();
+      for (final item in j['persons'] as List<dynamic>) {
+        final p = PersonRecord.fromJson(item as Map<String, dynamic>);
+        _persons[p.id] = p;
+      }
+    }
+    loadList('spaceInvites', _spaceInvites, SpaceInvite.fromJson);
+    loadList('claimRequests', _claimRequests, ProfileClaimRequest.fromJson);
 
     if (j['careLastContactedIso'] is Map<String, dynamic>) {
       _careLastContactedIso
@@ -4311,8 +5665,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     loadList('plans', _plans, FamilyPlan.fromJson);
     loadList('heritageArticles', _heritageArticles, HeritageArticle.fromJson);
     if (j['genealogy'] is Map<String, dynamic>) {
+      _suppressGenealogyListener = true;
       genealogy.loadFromJson(j['genealogy'] as Map<String, dynamic>);
+      _suppressGenealogyListener = false;
     }
+    _rebuildPersonRegistry();
   }
 }
 

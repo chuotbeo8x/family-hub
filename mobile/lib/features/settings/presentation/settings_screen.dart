@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
+import '../../onboarding/presentation/account_identity_sheets.dart';
 
 /// Unified 3-Tier Settings Center:
 /// Tab 0: Cài đặt Ứng dụng (Device / App)
@@ -682,6 +683,91 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 16),
+        SoftSurfaceCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  SoftIconBadge(
+                    icon: state.authAccount.isCloudSignedIn
+                        ? Icons.verified_user_rounded
+                        : Icons.cloud_off_rounded,
+                    color: state.authAccount.isCloudSignedIn
+                        ? AppTheme.primaryEmerald
+                        : AppTheme.accentIndigo,
+                    size: 42,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Tài khoản & Đồng bộ',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.ink(context),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          state.authAccount.provider.label,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: AppTheme.muted(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PersonLifecycleBadge(
+                    status: state.authAccount.isCloudSignedIn
+                        ? PersonLifecycleStatus.claimed
+                        : PersonLifecycleStatus.managed,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      icon: const Icon(Icons.manage_accounts_rounded, size: 18),
+                      label: Text(
+                        state.authAccount.isCloudSignedIn
+                            ? 'Quản lý tài khoản'
+                            : 'Đăng nhập SĐT / Google',
+                      ),
+                      onPressed: () => showAccountAuthSheet(context, state),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.explore_outlined, size: 17),
+                    label: const Text('Khởi tạo'),
+                    onPressed: () async {
+                      final ok = await confirmDeleteDialog(
+                        context,
+                        title: 'Mở lại màn hình Khởi tạo?',
+                        message:
+                            'Bạn có thể tạo mới Gia đình thật, nhập mã mời hoặc ghép máy cho Ông/Bà.',
+                        confirmLabel: 'Mở Khởi tạo',
+                      );
+                      if (ok && context.mounted) {
+                        Navigator.of(context).pop();
+                        state.restartOnboarding();
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: 18),
         const SectionHeader(title: 'Liên kết trên Gia Phả'),
         const SizedBox(height: 10),
@@ -1204,6 +1290,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ? () => _showSpaceMemberDialog(context, state, _editingSpace)
                 : null,
           ),
+          if (canManageMembers) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  icon: const Icon(Icons.qr_code_2_rounded, size: 17),
+                  label: const Text('Mời / QR'),
+                  onPressed: () => showCreateInviteSheet(
+                    context,
+                    state,
+                    space: _editingSpace,
+                  ),
+                ),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.elderly_rounded, size: 17),
+                  label: const Text('Ghép máy Ông/Bà'),
+                  onPressed: () => showCreateInviteSheet(
+                    context,
+                    state,
+                    space: _editingSpace,
+                    seniorPairing: true,
+                  ),
+                ),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.how_to_reg_rounded, size: 17),
+                  label: Text(
+                    state.pendingClaimRequests.isEmpty
+                        ? 'Duyệt & Gộp hồ sơ'
+                        : 'Duyệt & Gộp (${state.pendingClaimRequests.length})',
+                  ),
+                  onPressed: () => showClaimAndMergeSheet(
+                    context,
+                    state,
+                    _editingSpace,
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 10),
           SoftSurfaceCard(
             padding: const EdgeInsets.symmetric(vertical: 6),
@@ -1222,6 +1349,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Builder(builder: (_) {
                           final m = cfg.members[i];
                           final lvl = m.accessLevel;
+                          final person = state.personForId(m.effectivePersonId);
+                          final relLabel = state.relativeRelationFor(
+                            m.effectivePersonId,
+                            fallback: m.relation,
+                          );
+                          final status = person?.lifecycleStatus ??
+                              PersonLifecycleStatus.managed;
                           return InkWell(
                             onTap: canManageMembers
                                 ? () => _showSpaceMemberDialog(
@@ -1261,7 +1395,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                         ),
                                         const SizedBox(height: 3),
                                         Text(
-                                          '${m.relationSummary}${m.phone.isNotEmpty ? " • ${state.maskPhone(m.phone)}" : ""}${m.province.isNotEmpty ? " • ${m.province}" : ""}',
+                                          '$relLabel${m.note.isNotEmpty ? " (${m.note})" : ""}${m.phone.isNotEmpty ? " • ${state.maskPhone(m.phone)}" : ""}${m.province.isNotEmpty ? " • ${m.province}" : ""}',
                                           style: TextStyle(
                                             fontSize: 12.5,
                                             color: AppTheme.muted(context),
@@ -1281,6 +1415,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                               textColor: lvl.color,
                                               fontSize: 11,
                                             ),
+                                            PersonLifecycleBadge(status: status),
                                             if (m.role.isNotEmpty &&
                                                 m.role.toLowerCase() !=
                                                     lvl
@@ -1300,6 +1435,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       ],
                                     ),
                                   ),
+                                  if (canManageMembers &&
+                                      (person?.canBeInvited ?? true))
+                                    IconButton(
+                                      tooltip: 'Mời ${m.name} nhận hồ sơ',
+                                      visualDensity: VisualDensity.compact,
+                                      icon: const Icon(
+                                        Icons.send_rounded,
+                                        size: 18,
+                                        color: AppTheme.primaryEmerald,
+                                      ),
+                                      onPressed: () => showCreateInviteSheet(
+                                        context,
+                                        state,
+                                        space: _editingSpace,
+                                        directMember: m,
+                                      ),
+                                    ),
                                   if (canManageMembers)
                                     const Padding(
                                       padding: EdgeInsets.only(top: 10),
@@ -2085,6 +2237,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     AppSpace space, {
     SpaceMember? existing,
   }) {
+    String? linkedPersonId = existing?.personId;
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     String relation =
         existing?.relation ?? RelationPresets.forSpace(space).first;
@@ -2102,6 +2255,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
     final canRemove = existing != null &&
         state.canRemoveSpaceMember(space, existing.id);
+    final existingSpacePids = state
+        .spaceSettings(space)
+        .members
+        .map((m) => m.effectivePersonId)
+        .toSet();
+    final linkablePersons = state.allPersons
+        .where((p) => p.isAlive && !existingSpacePids.contains(p.id))
+        .toList();
 
     openFullScreenForm(
       context: context,
@@ -2148,6 +2309,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             space,
             SpaceMember(
               id: 'mem_${DateTime.now().millisecondsSinceEpoch}',
+              personId: linkedPersonId,
               name: nameCtrl.text.trim(),
               relation: resolvedRelation,
               note: noteCtrl.text.trim(),
@@ -2162,6 +2324,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           state.updateSpaceMember(
             space,
             existing.copyWith(
+              personId: linkedPersonId ?? existing.personId,
               name: nameCtrl.text.trim(),
               relation: resolvedRelation,
               note: noteCtrl.text.trim(),
@@ -2176,109 +2339,203 @@ class _SettingsScreenState extends State<SettingsScreen> {
         }
         return true;
       },
-      builder: (pageCtx, setFormState) => [
-        HubFormSection(
-          title: 'Thông tin thành viên (${space.shortLabel})',
-          children: [
-            TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'Họ và tên *'),
-            ),
-            const SizedBox(height: 14),
-            HubRelationPicker(
-              space: space,
-              initialValue: relation,
-              onChanged: (v) => relation = v,
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: noteCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Tên thân mật / Ghi chú ngắn (tùy chọn)',
-                hintText: 'VD: Bé Bắp (18 tháng), Chi 2...',
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
+      builder: (pageCtx, setFormState) {
+        final possibleDups = linkedPersonId != null
+            ? const <PersonRecord>[]
+            : state.findPotentialDuplicatePersons(
+                name: nameCtrl.text.trim(),
+                phone: phoneCtrl.text.trim(),
+                excludePersonId: existing?.effectivePersonId,
+              );
+        return [
+          if (existing == null && linkablePersons.isNotEmpty) ...[
+            HubFormSection(
+              title: 'Liên kết hồ sơ đã có (tránh tạo trùng)',
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                        labelText: 'Số điện thoại (tùy chọn)'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: birthDateCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Sinh nhật (dd/mm)',
-                      hintText: 'VD: 20/11',
-                    ),
-                  ),
+                HubSelectField<String>(
+                  label: 'Chọn người thân từ Gia phả / Không gian khác',
+                  placeholder: 'Tạo hồ sơ hoàn toàn mới',
+                  value: linkedPersonId,
+                  allowClear: true,
+                  clearLabel: 'Không liên kết (tạo hồ sơ mới)',
+                  leadingIcon: Icons.link_rounded,
+                  options: linkablePersons
+                      .map((p) => HubSelectOption<String>(
+                            value: p.id,
+                            label: p.fullName,
+                            subtitle: [
+                              state.relativeRelationFor(p.id, fallback: 'Người thân'),
+                              if (p.phone.isNotEmpty) p.phone,
+                              p.lifecycleStatus.label,
+                            ].join(' • '),
+                          ))
+                      .toList(),
+                  onChanged: (v) => setFormState(() {
+                    linkedPersonId = v;
+                    final picked = state.personForId(v);
+                    if (picked != null) {
+                      nameCtrl.text = picked.fullName;
+                      if (picked.phone.isNotEmpty) phoneCtrl.text = picked.phone;
+                      if (picked.province.isNotEmpty) province = picked.province;
+                      if (picked.birthDate != null) {
+                        birthDateCtrl.text = picked.birthDate!;
+                      }
+                    }
+                  }),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            HubProvincePicker(
-              value: province,
-              label: 'Tỉnh / Thành phố đang sống',
-              onChanged: (v) => setFormState(() => province = v),
-            ),
+            const SizedBox(height: 16),
           ],
-        ),
-        const SizedBox(height: 16),
-        HubFormSection(
-          title: 'Phân cấp quản trị & Vai trò',
-          children: [
-            HubSelectField<SpaceAccessLevel>(
-              label: 'Cấp quyền trong không gian',
-              sheetTitle: 'Chọn cấp quyền (${space.shortLabel})',
-              value: accessLevel,
-              options: options
-                  .map((lvl) => HubSelectOption<SpaceAccessLevel>(
-                        value: lvl,
-                        label: lvl.labelFor(space),
-                        subtitle: lvl.descriptionFor(space),
-                        icon: lvl.icon,
-                        color: lvl.color,
-                      ))
-                  .toList(),
-              onChanged: (v) {
-                if (v == null) return;
-                setFormState(() {
-                  final prevShort = accessLevel.shortLabelFor(space);
-                  accessLevel = v;
-                  if (roleCtrl.text.trim().isEmpty ||
-                      roleCtrl.text.trim() == prevShort) {
-                    roleCtrl.text = v.shortLabelFor(space);
-                  }
-                });
-              },
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: roleCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Chức danh hiển thị (VD: Thủ quỹ họ, Thư ký...)',
+          HubFormSection(
+            title: 'Thông tin thành viên (${space.shortLabel})',
+            children: [
+              TextField(
+                controller: nameCtrl,
+                onChanged: (_) => setFormState(() {}),
+                decoration: const InputDecoration(labelText: 'Họ và tên *'),
               ),
-            ),
-            if (existing != null && !canRemove) ...[
-              const SizedBox(height: 12),
-              Text(
-                'Đây là Quản trị viên duy nhất của không gian ${space.shortLabel}, nên không thể xóa hoặc hạ quyền trước khi chỉ định Quản trị viên khác.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppTheme.primaryAmberDark,
-                  fontWeight: FontWeight.w600,
+              if (possibleDups.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppTheme.tintAmber(pageCtx),
+                    borderRadius: HubRadius.smAll,
+                    border: Border.all(
+                      color: AppTheme.primaryAmber.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        size: 18,
+                        color: AppTheme.onTintAmber(pageCtx),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Phát hiện hồ sơ tương tự: "${possibleDups.first.fullName}". Bạn có thể chọn liên kết để tránh trùng lặp!',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.onTintAmber(pageCtx),
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          final dup = possibleDups.first;
+                          setFormState(() {
+                            linkedPersonId = dup.id;
+                            nameCtrl.text = dup.fullName;
+                            if (dup.phone.isNotEmpty) phoneCtrl.text = dup.phone;
+                          });
+                        },
+                        child: const Text('Liên kết'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 14),
+              HubRelationPicker(
+                space: space,
+                initialValue: relation,
+                onChanged: (v) => relation = v,
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: noteCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Tên thân mật / Ghi chú ngắn (tùy chọn)',
+                  hintText: 'VD: Bé Bắp (18 tháng), Chi 2...',
                 ),
               ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: phoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      onChanged: (_) => setFormState(() {}),
+                      decoration: const InputDecoration(
+                          labelText: 'Số điện thoại (tùy chọn)'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextField(
+                      controller: birthDateCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Sinh nhật (dd/mm)',
+                        hintText: 'VD: 20/11',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              HubProvincePicker(
+                value: province,
+                label: 'Tỉnh / Thành phố đang sống',
+                onChanged: (v) => setFormState(() => province = v),
+              ),
             ],
-          ],
-        ),
-      ],
+          ),
+          const SizedBox(height: 16),
+          HubFormSection(
+            title: 'Phân cấp quản trị & Vai trò',
+            children: [
+              HubSelectField<SpaceAccessLevel>(
+                label: 'Cấp quyền trong không gian',
+                sheetTitle: 'Chọn cấp quyền (${space.shortLabel})',
+                value: accessLevel,
+                options: options
+                    .map((lvl) => HubSelectOption<SpaceAccessLevel>(
+                          value: lvl,
+                          label: lvl.labelFor(space),
+                          subtitle: lvl.descriptionFor(space),
+                          icon: lvl.icon,
+                          color: lvl.color,
+                        ))
+                    .toList(),
+                onChanged: (v) {
+                  if (v == null) return;
+                  setFormState(() {
+                    final prevShort = accessLevel.shortLabelFor(space);
+                    accessLevel = v;
+                    if (roleCtrl.text.trim().isEmpty ||
+                        roleCtrl.text.trim() == prevShort) {
+                      roleCtrl.text = v.shortLabelFor(space);
+                    }
+                  });
+                },
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: roleCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Chức danh hiển thị (VD: Thủ quỹ họ, Thư ký...)',
+                ),
+              ),
+              if (existing != null && !canRemove) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Đây là Quản trị viên duy nhất của không gian ${space.shortLabel}, nên không thể xóa hoặc hạ quyền trước khi chỉ định Quản trị viên khác.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.primaryAmberDark,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ];
+      },
     );
   }
 }

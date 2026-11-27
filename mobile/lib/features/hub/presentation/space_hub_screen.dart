@@ -4,6 +4,7 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../genealogy/presentation/genealogy_dual_view.dart';
+import '../../onboarding/presentation/account_identity_sheets.dart';
 import '../../settings/presentation/settings_screen.dart';
 import 'clan_pdf_export_page.dart';
 
@@ -84,6 +85,11 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                 runSpacing: 6,
                 alignment: WrapAlignment.center,
                 children: [
+                  PersonLifecycleBadge(
+                    status: state.authAccount.isCloudSignedIn
+                        ? PersonLifecycleStatus.claimed
+                        : PersonLifecycleStatus.managed,
+                  ),
                   StatusPill(
                     label: 'Sinh ${profile.birthDate}',
                     backgroundColor: AppTheme.tintSky(context),
@@ -99,13 +105,33 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                 ],
               ),
               const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.edit_rounded, size: 17),
-                  label: const Text('Chỉnh sửa Hồ sơ & Riêng tư'),
-                  onPressed: () => _openSettings(context, 1),
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.edit_rounded, size: 17),
+                      label: const Text('Sửa Hồ sơ'),
+                      onPressed: () => _openSettings(context, 1),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      icon: Icon(
+                        state.authAccount.isCloudSignedIn
+                            ? Icons.verified_user_rounded
+                            : Icons.login_rounded,
+                        size: 17,
+                      ),
+                      label: Text(
+                        state.authAccount.isCloudSignedIn
+                            ? 'Tài khoản'
+                            : 'Đăng nhập',
+                      ),
+                      onPressed: () => showAccountAuthSheet(context, state),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -269,39 +295,73 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                famCfg.members[i].name,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 15,
-                                  color: AppTheme.ink(context),
+                          child: Builder(builder: (_) {
+                            final m = famCfg.members[i];
+                            final person = state.personForId(m.effectivePersonId);
+                            final relLabel = state.relativeRelationFor(
+                              m.effectivePersonId,
+                              fallback: m.relation,
+                            );
+                            final status = person?.lifecycleStatus ??
+                                PersonLifecycleStatus.managed;
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  m.name,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15,
+                                    color: AppTheme.ink(context),
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                famCfg.members[i].relationSummary,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: AppTheme.muted(context),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '$relLabel${m.note.isNotEmpty ? " (${m.note})" : ""}',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppTheme.muted(context),
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 5),
-                              StatusPill(
-                                label: famCfg.members[i].accessLevel
-                                    .shortLabelFor(AppSpace.family),
-                                icon: famCfg.members[i].accessLevel.icon,
-                                backgroundColor: famCfg
-                                    .members[i].accessLevel.color
-                                    .withValues(alpha: 0.14),
-                                textColor: famCfg.members[i].accessLevel.color,
-                                fontSize: 11,
-                              ),
-                            ],
-                          ),
+                                const SizedBox(height: 5),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  children: [
+                                    StatusPill(
+                                      label: m.accessLevel
+                                          .shortLabelFor(AppSpace.family),
+                                      icon: m.accessLevel.icon,
+                                      backgroundColor: m.accessLevel.color
+                                          .withValues(alpha: 0.14),
+                                      textColor: m.accessLevel.color,
+                                      fontSize: 11,
+                                    ),
+                                    PersonLifecycleBadge(status: status),
+                                  ],
+                                ),
+                              ],
+                            );
+                          }),
                         ),
+                        if (state.canManageMembers(AppSpace.family) &&
+                            (state
+                                    .personForId(
+                                        famCfg.members[i].effectivePersonId)
+                                    ?.canBeInvited ??
+                                true))
+                          IconButton(
+                            tooltip: 'Mời ${famCfg.members[i].name}',
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.qr_code_2_rounded,
+                                size: 18, color: AppTheme.accentIndigo),
+                            onPressed: () => showCreateInviteSheet(
+                              context,
+                              state,
+                              space: AppSpace.family,
+                              directMember: famCfg.members[i],
+                            ),
+                          ),
                         if (famCfg.members[i].phone.isNotEmpty)
                           IconButton(
                             visualDensity: VisualDensity.compact,
