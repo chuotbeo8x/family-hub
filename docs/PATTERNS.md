@@ -1,0 +1,24 @@
+# Cách giải chuẩn (Patterns)
+
+Một vấn đề — một cách giải. Trước khi viết mới, xem bảng này.
+
+## Giao diện
+
+| Vấn đề | Cách giải chuẩn | File |
+|---|---|---|
+| Khoảng cách, lề, đệm | `HubSpacing.xxs/xs/sm/md/lg/xl` (4/8/12/16/24/32), `HubGap.xs` thay `SizedBox(height: 10)` | `core/theme/app_theme.dart`, `core/widgets/hub_components.dart` |
+| Thân trang cuộn (lề 16, màn rộng căn giữa 720, đệm đáy khi có nút nổi) | `HubPage` hoặc `hubPagePadding(context, hasFab: true)` | `core/widgets/hub_components.dart` |
+| Một mục có tiêu đề + "Xem tất cả" | `HubSection` (hoặc `SectionHeader` nếu tự xếp) | `core/widgets/hub_components.dart` |
+| Cỡ chữ | `Theme.of(context).textTheme` (12/14/16/20/24); không tự đặt `fontSize` | `core/theme/app_theme.dart` |
+| Màu nhấn dùng làm chữ (đọc được ở chế độ tối) | `AppTheme.accentText(context, color)` | `core/theme/app_theme.dart` |
+| Nút nền màu chữ trắng với màu tuỳ ý | `AppTheme.readableOnWhiteText(color)` | `core/theme/app_theme.dart` |
+| Danh sách trống | `HubEmptyState` (một câu + nút làm việc đầu tiên) | `core/widgets/hub_components.dart` |
+| Thông báo ngắn, Hoàn tác, Thử lại | `showHubSnackBar(context, msg, onUndo: …)` hoặc `actionLabel: 'Thử lại', onAction: …` | `core/widgets/hub_components.dart` |
+| Xoá không hoàn tác được | `confirmDeleteDialog` (nút "Xoá vĩnh viễn", "Giữ lại"), nói rõ mất gì | `core/widgets/hub_components.dart` |
+| Form thêm/sửa | `openFullScreenForm` — một nút Lưu ghim đáy, chống bấm 2 lần | `core/widgets/hub_components.dart` |
+| Chữ cái avatar | `personInitials(name)` / `PersonMonogramAvatar` | `core/widgets/hub_components.dart` |
+| Tiền | `formatVnd(x)` → "21.030.000 đ"; `formatVndDigits(x)` → "21.030.000" | `core/utils/money_format.dart` |
+
+## Thuật ngữ
+
+Xem bảng đề xuất ở `docs/ui-audit/2026-11-27-ui-audit.md` mục 5 (sẽ chốt khi làm Đợt 4).

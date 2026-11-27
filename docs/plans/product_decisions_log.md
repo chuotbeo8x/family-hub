@@ -274,3 +274,18 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - **Auto-Backup PostgreSQL 3 tầng sang GCS:** Sao lưu tự động hàng ngày, lưu giữ theo chu kỳ **7 bản ngày • 4 bản tuần • 12 bản tháng** và định kỳ test khôi phục.
   - **Giám sát chủ động (\$0):** Tích hợp **Firebase Crashlytics** + **Firebase Performance**.
   - **CI/CD & Phát hành cuốn chiếu:** Bật **GitHub Actions CI** chạy toàn bộ test Backend + Flutter trước khi merge `main`; phát hành Google Play cuốn chiếu (*Internal → 10% → 50% → 100%*) kết hợp **Firebase Remote Config** làm Feature Flag / Kill-Switch từ xa.
+
+---
+
+## DEC-025: Chuẩn giao diện — lưới khoảng cách 4, thang chữ chung, giữ nguyên thẻ chào
+- **Trạng thái:** Đã chốt (27/11/2026, sau rà soát `docs/ui-audit/2026-11-27-ui-audit.md`)
+- **Quyết định:**
+  - Khoảng cách chỉ dùng `HubSpacing` trên lưới 4: 4 · 8 · 12 · 16 · 24 · 32 (+ 88 cho đáy danh sách có nút nổi). Lề màn hình và đệm thẻ 16, giữa thẻ 12, giữa mục 24. Màn rộng giới hạn nội dung 720.
+  - Thang chữ trong `textTheme`: 12 · 14 · 16 (chữ đọc, tối thiểu) · 20 · 24. Màn Người cao tuổi giữ thang lớn riêng.
+  - Cỡ chữ = cỡ chữ của điện thoại × cài đặt "Cỡ chữ" trong app, tối đa 1.6 lần.
+  - Một định dạng tiền: dấu chấm, "21.030.000 đ".
+  - Form toàn màn hình có **một** nút Lưu, ghim ở đáy.
+  - Giữ màu chính emerald và hệ token hiện có của app (không đổi sang chuẩn indigo của React Native).
+  - **Thẻ chào màn Hôm nay giữ nguyên nội dung và kiểu dáng** (chủ dự án yêu cầu); quy tắc khoảng cách chỉ áp cho phần xung quanh.
+  - **Nút ẩn số tiền giữ trên thanh trên cùng** để bật/tắt một chạm.
+- **Phương án đã loại:** bỏ nút ẩn số tiền khỏi thanh trên (phải vào Cài đặt mới tắt được — quá chậm); chuyển "Giờ hoàng đạo" sang màn Lịch.
