@@ -17,6 +17,7 @@ Một vấn đề — một cách giải. Trước khi viết mới, xem bảng 
 | Thông báo ngắn, Hoàn tác, Thử lại | `showHubSnackBar(context, msg, onUndo: …)` hoặc `actionLabel: 'Thử lại', onAction: …` | `core/widgets/hub_components.dart` |
 | Xoá có thể khôi phục | `deleteWithUndo(context, state: state, message: 'Đã xoá …', delete: …)` | `core/widgets/hub_components.dart` |
 | Lọc theo Cá nhân/Gia đình/Dòng họ | `HubSpaceFilterBar` (ô "Tất cả" + 3 ô, giữ kiểu này — DEC-025) | `core/widgets/hub_components.dart` |
+| Danh sách nhiều mục cùng loại (thông báo…) | Chia mục bằng `SectionHeader`, một `SoftSurfaceCard` mỗi mục, các dòng ngăn bằng `Divider(indent: 64)`; gom ≥2 mục cùng loại thành một dòng mở ra (`groupNotifications`) | `features/inbox/presentation/notification_grouping.dart` |
 | Xoá không hoàn tác được | `confirmDeleteDialog` (nút "Xoá vĩnh viễn", "Giữ lại"), nói rõ mất gì | `core/widgets/hub_components.dart` |
 | Form thêm/sửa | `openFullScreenForm` — một nút Lưu ghim đáy, chống bấm 2 lần | `core/widgets/hub_components.dart` |
 | Chữ cái avatar | `personInitials(name)` / `PersonMonogramAvatar` | `core/widgets/hub_components.dart` |

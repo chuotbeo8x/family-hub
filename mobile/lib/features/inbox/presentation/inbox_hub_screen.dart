@@ -4,6 +4,7 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_select.dart';
+import 'notification_grouping.dart';
 
 /// Unified Notification Center, Structured 3-Channel Messaging, and Action/RSVP Inbox (v12).
 /// Opened from the AppBar Bell + Badge icon so Bottom Navigation stays clean at 4 tabs.
@@ -29,6 +30,8 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
   AppSpace? _notifSpaceFilter;
   String _notifModeFilter = 'all'; // 'all' | 'unread' | 'action'
   int _visibleNotifLimit = 20;
+  bool _showReadNotifs = false;
+  final Set<String> _expandedNotifGroups = {};
   int _visibleMsgLimit = 20;
 
   // Message composer state
@@ -142,6 +145,9 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
       unreadOnly: _notifModeFilter == 'unread',
       actionableOnly: _notifModeFilter == 'action',
     );
+    final sections = splitIntoSections(items);
+    final filtered = _notifSpaceFilter != null || _notifModeFilter != 'all';
+    final unread = state.unreadNotificationCount;
 
     return ListView(
       physics: AppTheme.scrollPhysics,
@@ -149,28 +155,27 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
       children: [
         if (state.isCurrentlyInQuietHours) ...[
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(
+              horizontal: HubSpacing.md,
+              vertical: HubSpacing.sm,
+            ),
             decoration: BoxDecoration(
               color: AppTheme.tintIndigo(context),
               borderRadius: HubRadius.smAll,
-              border: Border.all(
-                color: AppTheme.accentIndigo.withValues(alpha: 0.28),
-              ),
             ),
             child: Row(
               children: [
                 Icon(
                   Icons.bedtime_rounded,
-                  size: 18,
+                  size: 20,
                   color: AppTheme.onTintIndigo(context),
                 ),
-                const SizedBox(width: 8),
+                HubGap.xs,
                 Expanded(
                   child: Text(
-                    'Đang trong Giờ yên tĩnh (${state.appSettings.quietStart}–${state.appSettings.quietEnd}). Chỉ cảnh báo Khẩn cấp P0 phát chuông ngay.',
+                    'Đang giờ yên tĩnh (${state.appSettings.quietStart}–${state.appSettings.quietEnd}). Chỉ báo khẩn cấp mới đổ chuông.',
                     style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
                       color: AppTheme.onTintIndigo(context),
                     ),
                   ),
@@ -178,8 +183,9 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          HubGap.sm,
         ],
+        // Kept exactly as before (DEC-025).
         HubSpaceFilterBar(
           state: state,
           selectedSpace: _notifSpaceFilter,
@@ -189,222 +195,356 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
             _visibleNotifLimit = 20;
           }),
         ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            ChoiceChip(
-              label: const Text('Tất cả'),
-              selected: _notifModeFilter == 'all',
-              onSelected: (_) => setState(() {
-                _notifModeFilter = 'all';
-                _visibleNotifLimit = 20;
-              }),
+        HubGap.xs,
+        // One row instead of three chips that wrapped onto two lines.
+        HubSegmentedBar<String>(
+          value: _notifModeFilter,
+          items: [
+            (value: 'all', label: 'Tất cả', icon: null),
+            (
+              value: 'unread',
+              label: unread > 0 ? 'Chưa đọc $unread' : 'Chưa đọc',
+              icon: null,
             ),
-            ChoiceChip(
-              label: Text('Chưa đọc (${state.unreadNotificationCount})'),
-              selected: _notifModeFilter == 'unread',
-              onSelected: (_) => setState(() {
-                _notifModeFilter = 'unread';
-                _visibleNotifLimit = 20;
-              }),
-            ),
-            ChoiceChip(
-              label: const Text('Khẩn cấp & Cần xử lý'),
-              selected: _notifModeFilter == 'action',
-              onSelected: (_) => setState(() {
-                _notifModeFilter = 'action';
-                _visibleNotifLimit = 20;
-              }),
-            ),
+            (value: 'action', label: 'Cần làm', icon: null),
           ],
+          onChanged: (v) => setState(() {
+            _notifModeFilter = v;
+            _visibleNotifLimit = 20;
+          }),
         ),
-        const SizedBox(height: 12),
-        if (items.isEmpty)
-          const HubEmptyState(
+        if (items.isEmpty) ...[
+          HubGap.md,
+          HubEmptyState(
             icon: Icons.notifications_none_rounded,
-            title: 'Mọi thứ đều đã gọn gàng',
-            subtitle:
-                'Không có thông báo mới nào trong bộ lọc này. Bạn sẽ nhận được nhắc nhở khi có lịch giỗ, thuốc, hóa đơn hoặc tin nhắn mới.',
-          )
-        else ...[
-          for (final item in items.take(_visibleNotifLimit)) ...[
-            _buildNotificationCard(context, state, item),
-            const SizedBox(height: 8),
-          ],
-          if (items.length > _visibleNotifLimit)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.expand_more_rounded),
-                label: Text(
-                  'Xem thêm thông báo (còn ${items.length - _visibleNotifLimit})',
-                ),
-                onPressed: () => setState(() => _visibleNotifLimit += 20),
-              ),
-            ),
-        ],
+            title: 'Không có thông báo nào',
+            subtitle: filtered
+                ? 'Chọn "Tất cả" để xem mọi thông báo.'
+                : 'Lịch giỗ, giờ uống thuốc, hoá đơn và tin nhắn mới sẽ hiện ở đây.',
+            actionLabel: filtered ? 'Xem tất cả' : null,
+            onAction: filtered
+                ? () => setState(() {
+                      _notifSpaceFilter = null;
+                      _notifModeFilter = 'all';
+                    })
+                : null,
+          ),
+        ] else
+          for (final entry in sections.entries)
+            ..._buildNotificationSection(context, state, entry.key, entry.value),
       ],
     );
   }
 
-  Widget _buildNotificationCard(
+  List<Widget> _buildNotificationSection(
     BuildContext context,
     FamilyHubState state,
-    HubNotification item,
+    NotificationSection section,
+    List<HubNotification> list,
   ) {
-    final (Color accent, IconData icon) = switch (item.priority) {
-      NotificationPriority.p0Emergency => (
-          AppTheme.loveRose,
-          Icons.warning_amber_rounded
-        ),
-      NotificationPriority.p1Action => (
-          AppTheme.primaryAmber,
-          Icons.notification_important_rounded
-        ),
-      NotificationPriority.p2Reminder => (
-          AppTheme.primaryEmerald,
-          Icons.event_note_rounded
-        ),
-      NotificationPriority.p3Social => (
-          AppTheme.accentIndigo,
-          Icons.mark_chat_unread_rounded
-        ),
-    };
+    final isRead = section == NotificationSection.read;
+    final collapsed = isRead && !_showReadNotifs;
+    final shown = isRead ? list.take(_visibleNotifLimit).toList() : list;
+    final entries = groupNotifications(shown);
 
-    return SoftSurfaceCard(
-      padding: const EdgeInsets.all(16),
-      color: item.isRead
-          ? AppTheme.cardColor(context)
-          : AppTheme.tintSurface(context, accent),
-      border: Border.all(
-        color: item.priority == NotificationPriority.p0Emergency
-            ? AppTheme.loveRose
-            : (item.isRead
-                ? AppTheme.border(context)
-                : accent.withValues(alpha: 0.35)),
-        width: item.priority == NotificationPriority.p0Emergency ? 1.6 : 1,
+    return [
+      HubGap.lg,
+      SectionHeader(
+        title: '${section.title} (${list.length})',
+        actionLabel: isRead ? (collapsed ? 'Hiện' : 'Thu gọn') : null,
+        onAction: isRead
+            ? () => setState(() => _showReadNotifs = !_showReadNotifs)
+            : null,
       ),
-      onTap: () {
-        if (!item.isRead) state.markNotificationRead(item.id);
-      },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      if (!collapsed) ...[
+        HubGap.xs,
+        SoftSurfaceCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < entries.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    indent: 64,
+                    color: AppTheme.divider(context),
+                  ),
+                switch (entries[i]) {
+                  SingleNotification(:final item) =>
+                    _buildNotificationRow(context, state, item),
+                  NotificationGroup() => _buildNotificationGroupRow(
+                      context,
+                      state,
+                      section,
+                      entries[i] as NotificationGroup,
+                    ),
+                },
+              ],
+            ],
+          ),
+        ),
+        if (isRead && list.length > _visibleNotifLimit) ...[
+          HubGap.xs,
+          OutlinedButton.icon(
+            icon: const Icon(Icons.expand_more_rounded),
+            label: Text('Xem thêm (còn ${list.length - _visibleNotifLimit})'),
+            onPressed: () => setState(() => _visibleNotifLimit += 20),
+          ),
+        ],
+      ],
+    ];
+  }
+
+  /// One compact notification line: icon · title/details · one action · ⋮.
+  Widget _buildNotificationRow(
+    BuildContext context,
+    FamilyHubState state,
+    HubNotification item, {
+    bool nested = false,
+  }) {
+    final (icon, color) = notificationVisual(item.category);
+    final emergency =
+        item.priority == NotificationPriority.p0Emergency && !item.isRead;
+    final action = item.actionType.shortLabel;
+    final muted = AppTheme.muted(context);
+
+    return Material(
+      // Only emergencies get a coloured background; urgency of everything
+      // else is shown by its section.
+      color: emergency
+          ? AppTheme.tintSurface(context, AppTheme.loveRose)
+          : Colors.transparent,
+      child: InkWell(
+        onTap: () => _openNotification(context, state, item),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            nested ? 64 : HubSpacing.md,
+            HubSpacing.sm,
+            HubSpacing.xxs,
+            HubSpacing.sm,
+          ),
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SoftIconBadge(icon: icon, color: accent, size: 40),
-              const SizedBox(width: 12),
+              if (!nested) ...[
+                SoftIconBadge(icon: icon, color: color, size: 36),
+                HubGap.sm,
+              ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        StatusPill(
-                          label: item.priority.label,
-                          backgroundColor: accent.withValues(alpha: 0.14),
-                          textColor: AppTheme.onAccentTint(context, accent),
-                          fontSize: 12,
-                        ),
-                        const SizedBox(width: 8),
-                        StatusPill(
-                          label: item.space.shortLabel,
-                          backgroundColor: AppTheme.subtleBg(context),
-                          textColor: AppTheme.muted(context),
-                          fontSize: 12,
-                        ),
-                        const Spacer(),
-                        if (!item.isRead)
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: accent,
-                              shape: BoxShape.circle,
+                        if (!item.isRead) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(top: 7),
+                            child: Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: AppTheme.loveRose,
+                                shape: BoxShape.circle,
+                              ),
                             ),
                           ),
+                          HubGap.xs,
+                        ],
+                        Expanded(
+                          child: Text(
+                            shortNotificationTitle(item),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: item.isRead
+                                  ? FontWeight.w500
+                                  : FontWeight.w700,
+                              color: emergency
+                                  ? AppTheme.onTintRose(context)
+                                  : AppTheme.ink(context),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      item.title,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.ink(context),
+                    if (item.body.isNotEmpty) ...[
+                      HubGap.xxs,
+                      Text(
+                        item.body,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.4,
+                          color: AppTheme.inkSecondaryOf(context),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
+                    ],
+                    HubGap.xxs,
                     Text(
-                      item.body,
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.4,
-                        color: AppTheme.inkSecondaryOf(context),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '${item.category.label} • ${item.timeLabel}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.muted(context),
-                      ),
+                      '${item.space.shortLabel} · ${item.timeLabel}',
+                      style: TextStyle(fontSize: 12, color: muted),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              if (item.actionType != NotificationActionType.none &&
-                  item.actionLabel != null)
+              if (action != null) ...[
+                HubGap.xs,
                 FilledButton.tonal(
                   style: FilledButton.styleFrom(
-                    backgroundColor: accent.withValues(alpha: 0.14),
-                    foregroundColor: AppTheme.onAccentTint(context, accent),
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    minimumSize: const Size(0, 44),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
+                    backgroundColor: color.withValues(alpha: 0.14),
+                    foregroundColor: AppTheme.onAccentTint(context, color),
                   ),
-                  onPressed: () => _executeNotificationAction(context, state, item),
-                  child: Text(
-                    item.actionLabel!,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
+                  onPressed: () =>
+                      _executeNotificationAction(context, state, item),
+                  child: Text(action),
                 ),
-              const Spacer(),
-              TextButton(
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  foregroundColor: AppTheme.muted(context),
-                ),
-                onPressed: () {
-                  state.snoozeNotification(item.id, const Duration(minutes: 30));
-                  showHubSnackBar(
+              ],
+              PopupMenuButton<String>(
+                tooltip: 'Thêm lựa chọn',
+                icon: Icon(Icons.more_vert_rounded, color: muted),
+                onSelected: (choice) {
+                  if (choice == 'snooze') {
+                    state.snoozeNotification(
+                        item.id, const Duration(minutes: 30));
+                    showHubSnackBar(
+                      context,
+                      'Sẽ nhắc lại sau 30 phút.',
+                      icon: Icons.snooze_rounded,
+                    );
+                    return;
+                  }
+                  deleteWithUndo(
                     context,
-                    'Đã tạm hoãn thông báo 30 phút.',
-                    icon: Icons.snooze_rounded,
+                    state: state,
+                    message: 'Đã ẩn thông báo.',
+                    delete: () => state.archiveNotification(item.id),
                   );
                 },
-                child: const Text('Hoãn 30p'),
-              ),
-              IconButton(
-                tooltip: 'Ẩn thông báo',
-                visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.close_rounded,
-                    size: 18, color: AppTheme.muted(context)),
-                onPressed: () => state.archiveNotification(item.id),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: 'snooze',
+                    child: Text('Nhắc lại sau 30 phút'),
+                  ),
+                  PopupMenuItem(
+                    value: 'hide',
+                    child: Text('Ẩn thông báo'),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
+  }
+
+  /// "Uống thuốc · 3 cữ" — one line that opens to show each item.
+  Widget _buildNotificationGroupRow(
+    BuildContext context,
+    FamilyHubState state,
+    NotificationSection section,
+    NotificationGroup group,
+  ) {
+    final key = '${section.name}_${group.category.name}';
+    final expanded = _expandedNotifGroups.contains(key);
+    final (icon, color) = notificationVisual(group.category);
+    final preview = group.items.map(shortNotificationTitle).join(', ');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: () => setState(() {
+            if (!_expandedNotifGroups.remove(key)) _expandedNotifGroups.add(key);
+          }),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              HubSpacing.md,
+              HubSpacing.sm,
+              HubSpacing.xs,
+              HubSpacing.sm,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SoftIconBadge(icon: icon, color: color, size: 36),
+                HubGap.sm,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        group.title,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: group.unreadCount > 0
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: AppTheme.ink(context),
+                        ),
+                      ),
+                      HubGap.xxs,
+                      Text(
+                        preview,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: AppTheme.inkSecondaryOf(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(HubSpacing.xs),
+                  child: Icon(
+                    expanded
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    semanticLabel: expanded ? 'Thu gọn' : 'Mở ra',
+                    color: AppTheme.muted(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (expanded)
+          for (final item in group.items) ...[
+            Divider(height: 1, indent: 64, color: AppTheme.divider(context)),
+            _buildNotificationRow(context, state, item, nested: true),
+          ],
+      ],
+    );
+  }
+
+  /// Tapping a line marks it read and, where the app already has a place for
+  /// it, opens that place.
+  void _openNotification(
+    BuildContext context,
+    FamilyHubState state,
+    HubNotification item,
+  ) {
+    if (!item.isRead) state.markNotificationRead(item.id);
+    switch (item.category) {
+      case NotificationCategory.message:
+        setState(() => _activeTab = 1);
+      case NotificationCategory.approval:
+        setState(() => _activeTab = 2);
+      case NotificationCategory.anniversary:
+        Navigator.of(context).maybePop();
+        state.openCalendarWithIntent(focusDate: DateTime.now());
+      default:
+        break;
+    }
   }
 
   Future<void> _executeNotificationAction(
