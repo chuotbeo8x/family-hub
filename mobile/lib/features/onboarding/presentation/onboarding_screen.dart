@@ -172,7 +172,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Quản lý sinh hoạt gia đình, lịch âm dương – ngày giỗ, gia phả dòng họ và chăm sóc ông bà trên một nền tảng ngoại tuyến an toàn.',
+                  'Ghi lại việc nhà, ngày giỗ, gia phả. Cả nhà cùng xem, ông bà cũng dùng được.',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.9),
                     fontSize: 13.5,
@@ -197,7 +197,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             color: AppTheme.primaryEmerald,
             title: 'Tạo mới Gia đình của tôi',
             subtitle:
-                'Khởi tạo sạch 100% không gian riêng của bạn, đặt tên Tổ ấm và thêm nhanh người thân.',
+                'Đặt tên gia đình và thêm người thân.',
             badge: 'Khuyên dùng',
             onTap: () {
               HubHaptics.selection();
@@ -388,7 +388,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         _stepHeader(
           context,
           stepIndex: 2,
-          title: 'Tổ Ấm & Người Thân',
+          title: 'Tổ ấm & người thân',
           subtitle: 'Bạn có thể thêm nhanh vài người thân hoặc bổ sung sau bất cứ lúc nào.',
           onBack: () => setState(() => _step = 1),
         ),
@@ -405,7 +405,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     TextField(
                       controller: _familyNameCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'Tên Gia Đình / Tổ Ấm',
+                        labelText: 'Tên gia đình / tổ ấm',
                         hintText: 'VD: Tổ ấm Minh – Lan',
                         prefixIcon: Icon(Icons.home_rounded),
                       ),
@@ -444,7 +444,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         ),
                         ActionChip(
                           avatar: const Icon(Icons.child_care_rounded, size: 16),
-                          label: const Text('+ Thêm Con'),
+                          label: const Text('+ Thêm con'),
                           onPressed: () => _addRelativeRow(
                             relation: 'Con',
                             gender: PersonGender.male,
@@ -452,7 +452,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         ),
                         ActionChip(
                           avatar: const Icon(Icons.elderly_rounded, size: 16),
-                          label: const Text('+ Thêm Bố'),
+                          label: const Text('+ Thêm bố'),
                           onPressed: () => _addRelativeRow(
                             relation: 'Bố',
                             gender: PersonGender.male,
@@ -461,7 +461,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         ActionChip(
                           avatar: const Icon(Icons.elderly_woman_rounded,
                               size: 16),
-                          label: const Text('+ Thêm Mẹ'),
+                          label: const Text('+ Thêm mẹ'),
                           onPressed: () => _addRelativeRow(
                             relation: 'Mẹ',
                             gender: PersonGender.female,

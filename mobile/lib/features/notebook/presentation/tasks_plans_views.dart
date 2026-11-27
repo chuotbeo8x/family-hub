@@ -508,7 +508,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                 _onlyMine
                     ? 'Không có công việc nào được giao cho ${state.actingDisplayName} trong bộ lọc này.'
                     : (_filter == 'pending'
-                        ? 'Tuyệt vời! Hiện không còn công việc nào chưa hoàn thành.'
+                        ? 'Xong hết việc rồi.'
                         : 'Chưa có công việc nào trong mục này.'),
                 style: TextStyle(color: AppTheme.muted(context)),
               ),

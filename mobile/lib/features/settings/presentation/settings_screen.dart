@@ -56,7 +56,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Cài Đặt'),
+        title: const Text('Cài đặt'),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(54),
           child: Padding(
@@ -440,7 +440,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     showHubSnackBar(
                       context,
                       delivered
-                          ? 'Đã gửi thông báo thử & lưu vào Trung tâm Hộp thư!'
+                          ? 'Đã gửi thông báo thử & lưu vào Trung tâm Hộp thư.'
                           : 'Đang trong Giờ yên tĩnh — đã lưu vào Hộp thư để gửi vào sáng mai.',
                       icon: Icons.notifications_active_rounded,
                     );
@@ -511,7 +511,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 8),
               HubChoiceChips<int>(
-                label: 'Tự động khóa lại phiên bảo mật sau',
+                label: 'Tự khóa sau',
                 value: cfg.autoLockMinutes,
                 options: const [
                   HubSelectOption(value: 0, label: 'Ngay lập tức'),
@@ -609,7 +609,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
             ),
             subtitle: const Text(
-              'Kết nối máy chủ gia đình & thông tin ứng dụng',
+              'Lưu trữ chung & thông tin ứng dụng',
               style: TextStyle(fontSize: 12),
             ),
             children: [
@@ -621,7 +621,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     TextField(
                       controller: urlCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'Địa chỉ máy chủ đồng bộ (tùy chọn)',
+                        labelText: 'Địa chỉ lưu trữ chung (tùy chọn)',
                       ),
                       onSubmitted: (v) => state.setBackendUrl(v),
                     ),
@@ -637,7 +637,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     CircularProgressIndicator(strokeWidth: 2),
                               )
                             : const Icon(Icons.cloud_sync_rounded, size: 18),
-                        label: const Text('Kiểm tra kết nối máy chủ'),
+                        label: const Text('Kiểm tra kết nối'),
                         onPressed: _checkingServer
                             ? null
                             : () async {
@@ -659,7 +659,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   if (!mounted) return;
                                   setState(() {
                                     _serverStatus =
-                                        'Chưa có kết nối máy chủ. Ứng dụng đang lưu đầy đủ trên thiết bị.';
+                                        'Chưa kết nối. Dữ liệu vẫn lưu đầy đủ trên máy này.';
                                   });
                                 } finally {
                                   if (mounted) {
@@ -784,7 +784,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Tài khoản & Đồng bộ',
+                          'Tài khoản',
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
@@ -826,14 +826,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(width: 8),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.explore_outlined, size: 17),
-                    label: const Text('Khởi tạo'),
+                    label: const Text('Bắt đầu lại'),
                     onPressed: () async {
                       final ok = await confirmDeleteDialog(
                         context,
-                        title: 'Mở lại màn hình Khởi tạo?',
+                        title: 'Mở lại màn hình chào?',
                         message:
                             'Bạn có thể tạo mới Gia đình thật, nhập mã mời hoặc ghép máy cho Ông/Bà.',
-                        confirmLabel: 'Mở Khởi tạo',
+                        confirmLabel: 'Mở màn hình chào',
                       );
                       if (ok && context.mounted) {
                         Navigator.of(context).pop();
@@ -991,7 +991,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: 20),
 
-        const SectionHeader(title: 'Trải nghiệm dưới góc nhìn thành viên'),
+        const SectionHeader(title: 'Xem như thành viên'),
         const SizedBox(height: 6),
         Text(
           'Chuyển nhanh vai trò để kiểm tra quyền truy cập của từng cấp thành viên và bộ lọc "Việc của tôi".',
@@ -1166,7 +1166,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Bạn đang ở cấp "${currentLevel.labelFor(_editingSpace)}". Chỉ Quản trị viên mới có thể thay đổi cấu hình không gian ${_editingSpace.shortLabel}.',
+                    'Bạn đang ở cấp "${currentLevel.labelFor(_editingSpace)}". Chỉ Quản trị viên mới có thể thay đổi cài đặt không gian ${_editingSpace.shortLabel}.',
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -1278,7 +1278,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
         // 2. Per-Space Module toggles (no technical CORE/OPTIONAL tags!)
         SectionHeader(
-          title: 'Tính năng trên Sổ Tay (${_editingSpace.shortLabel})',
+          title: 'Tính năng trên Sổ tay (${_editingSpace.shortLabel})',
         ),
         const SizedBox(height: 4),
         Text(
@@ -1712,7 +1712,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Xác thực & Thiết lập PIN riêng',
+          title: 'Đặt mã PIN riêng',
           children: [
             Text(
               'Mã PIN này hoàn toàn độc lập với mã mở khóa màn hình điện thoại và được mã hóa bảo vệ Két Giấy Tờ cùng Ghi chú nhạy cảm.',
@@ -1740,7 +1740,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
                   icon: const Icon(Icons.fingerprint_rounded, size: 17),
-                  label: const Text('Quên PIN? Xác thực vân tay/khuôn mặt'),
+                  label: const Text('Quên PIN? Dùng vân tay hoặc khuôn mặt'),
                   onPressed: () async {
                     final hasBio =
                         await state.cryptoService.hasEnrolledBiometrics();
@@ -1758,14 +1758,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       });
                     } else {
                       setFormState(
-                          () => err = 'Xác thực sinh trắc học chưa khớp.');
+                          () => err = 'Vân tay hoặc khuôn mặt chưa khớp.');
                     }
                   },
                 ),
               ),
             ] else ...[
               const StatusPill(
-                label: 'Đã xác thực sinh trắc học — nhập mã PIN mới bên dưới ✓',
+                label: 'Đã nhận vân tay hoặc khuôn mặt. Nhập mã PIN mới bên dưới.',
                 backgroundColor: Color(0xFFD1FAE5),
                 textColor: AppTheme.primaryEmeraldDark,
                 fontSize: 12,
@@ -1855,7 +1855,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             behavior: SnackBarBehavior.floating,
             content: Text(
               ok
-                  ? 'Khôi phục dữ liệu thành công!'
+                  ? 'Khôi phục dữ liệu thành công.'
                   : 'Nội dung bản sao lưu không hợp lệ.',
             ),
           ),
@@ -2191,7 +2191,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               TextField(
                 controller: branchCtrl,
-                decoration: const InputDecoration(labelText: 'Chi / Cành'),
+                decoration: const InputDecoration(labelText: 'Chi / cành'),
               ),
               const SizedBox(height: 14),
               TextField(
@@ -2497,7 +2497,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Phát hiện hồ sơ tương tự: "${possibleDups.first.fullName}". Bạn có thể chọn liên kết để tránh trùng lặp!',
+                          'Phát hiện hồ sơ tương tự: "${possibleDups.first.fullName}". Bạn có thể chọn liên kết để tránh trùng lặp.',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,

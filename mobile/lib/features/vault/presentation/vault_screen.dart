@@ -26,14 +26,14 @@ class _VaultScreenState extends State<VaultScreen> {
     final ok = await verifySensitiveAccess(
       context,
       state,
-      title: 'Mở Khóa Két Giấy Tờ',
+      title: 'Mở khóa két giấy tờ',
     );
     if (!mounted || !ok) return;
     state.logVaultAudit('Mở khóa két giấy tờ');
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         behavior: SnackBarBehavior.floating,
-        content: Text('Đã mở khóa Két Giấy Tờ!'),
+        content: Text('Đã mở khóa Két Giấy Tờ.'),
       ),
     );
   }
@@ -273,7 +273,7 @@ class _VaultScreenState extends State<VaultScreen> {
             if (pickedImagePath != null) ...[
               const SizedBox(height: 12),
               const StatusPill(
-                label: 'Đã chọn ảnh đính kèm — sẽ khóa bảo mật khi lưu ✓',
+                label: 'Đã chọn ảnh đính kèm — sẽ khóa bảo mật khi lưu',
                 backgroundColor: Color(0xFFD1FAE5),
                 textColor: AppTheme.primaryEmeraldDark,
                 fontSize: 12,
@@ -444,7 +444,7 @@ class _VaultScreenState extends State<VaultScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Nhật Ký Truy Cập Két',
+                'Nhật ký truy cập két',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 12),

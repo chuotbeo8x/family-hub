@@ -190,7 +190,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
               const HubSheetHandle(),
               const SizedBox(height: 18),
               const Text(
-                'Chuyển Không Gian',
+                'Chuyển không gian',
                 style: TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.w700,
@@ -366,7 +366,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
               ),
               SizedBox(height: 2),
               Text(
-                'Sổ Tay Gia Đình',
+                'Sổ tay gia đình',
                 style: TextStyle(
                   fontSize: 21,
                   fontWeight: FontWeight.w700,

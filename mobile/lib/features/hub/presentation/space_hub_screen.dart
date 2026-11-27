@@ -217,7 +217,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                   color: AppTheme.primaryAmber,
                 ),
                 title: const Text(
-                  'Chế Độ Người Cao Tuổi',
+                  'Chế độ người cao tuổi',
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
                 ),
                 subtitle: const Text(
@@ -446,7 +446,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                             foregroundColor: AppTheme.primaryAmberDark,
                           ),
                           icon: const Icon(Icons.account_tree_rounded),
-                          label: const Text('Mở Cây Phả Hệ & Sơ Đồ Họ Hàng'),
+                          label: const Text('Mở cây phả hệ & sơ đồ họ hàng'),
                           onPressed: () {
                             HubHaptics.selection();
                             state.setSpace(AppSpace.clan);

@@ -391,8 +391,8 @@ class _FinancesScreenState extends State<FinancesScreen> {
           children: [
             SegmentedButton<bool>(
               segments: const [
-                ButtonSegment(value: false, label: Text('Khoản Chi')),
-                ButtonSegment(value: true, label: Text('Khoản Thu')),
+                ButtonSegment(value: false, label: Text('Khoản chi')),
+                ButtonSegment(value: true, label: Text('Khoản thu')),
               ],
               selected: {isIncome},
               onSelectionChanged: (s) =>
@@ -466,7 +466,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
 
     openFullScreenForm(
       context: context,
-      title: 'Thêm Hóa Đơn Định Kỳ',
+      title: 'Thêm hóa đơn định kỳ',
       accentColor: AppTheme.primaryAmberDark,
       onSave: (pageCtx, _) {
         final amt = int.tryParse(
@@ -513,7 +513,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
             const SizedBox(height: 14),
             HubSelectField<int>(
               label: 'Ngày đến hạn hàng tháng',
-              helperText: 'Sẽ tự động hiển thị nhắc hạn trên Tab Lịch',
+              helperText: 'Hạn trả sẽ hiện trong Lịch',
               value: dueDay,
               leadingIcon: Icons.calendar_today_rounded,
               searchable: false,
@@ -834,7 +834,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Phân Bổ Chi Tiêu Theo Danh Mục',
+                        'Phân bổ chi tiêu theo danh mục',
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 14,
@@ -896,7 +896,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
               // 4. RECURRING BILLS SECTION
               const SizedBox(height: 18),
               SectionHeader(
-                title: 'Hóa Đơn Định Kỳ Hàng Tháng',
+                title: 'Hóa đơn định kỳ hàng tháng',
                 actionLabel: '+ Hóa đơn',
                 onAction: () => _showAddBillDialog(state),
               ),
@@ -970,7 +970,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                                         bill.id),
                                                 child: StatusPill(
                                                   label: bill.paidThisMonth
-                                                      ? 'Đã đóng ✓'
+                                                      ? 'Đã đóng'
                                                       : 'Đóng ngay',
                                                   backgroundColor:
                                                       bill.paidThisMonth
@@ -1092,7 +1092,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                 state.promoteExpenseToFamily(visible[i].id);
                                 showHubSnackBar(
                                   context,
-                                  'Đã chuyển "${visible[i].title}" vào Quỹ Chung!',
+                                  'Đã chuyển "${visible[i].title}" vào Quỹ Chung.',
                                   icon: Icons.share_rounded,
                                 );
                               },

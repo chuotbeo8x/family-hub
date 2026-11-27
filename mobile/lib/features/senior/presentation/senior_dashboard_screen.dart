@@ -204,7 +204,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Hộp Thư Yêu Thương Từ Con Cháu',
+                'Hộp thư yêu thương từ con cháu',
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 12),
@@ -364,7 +364,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
         builder: (ctx) => Scaffold(
           appBar: AppBar(
             title: const Text(
-              'Cây Gia Phả Đại Tộc (Chữ Lớn)',
+              'Cây gia phả đại tộc (chữ lớn)',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
             ),
           ),
@@ -379,7 +379,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text(
-          'Sổ Vàng Quỹ Khuyến Học',
+          'Sổ vàng quỹ khuyến học',
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
         ),
         content: SingleChildScrollView(
@@ -798,7 +798,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  'Dòng Họ & Gọi Nhanh',
+                  'Dòng họ & gọi nhanh',
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
@@ -819,7 +819,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                   child: _buildActionTile(
                     icon: Icons.account_tree_rounded,
                     color: AppTheme.primaryAmber,
-                    title: 'Cây Gia Phả',
+                    title: 'Cây gia phả',
                     subtitle: '${state.genealogy.members.length} thành viên',
                     onTap: () => _openLargeGenealogyModal(context, state),
                   ),
@@ -829,7 +829,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                   child: _buildActionTile(
                     icon: Icons.emoji_events_rounded,
                     color: AppTheme.primaryEmerald,
-                    title: 'Quỹ Khuyến Học',
+                    title: 'Quỹ khuyến học',
                     subtitle: 'Sổ vàng con cháu',
                     onTap: () => _openScholarshipDialog(context, state),
                   ),

@@ -320,7 +320,7 @@ void main() {
       // Tab 3: Sổ Tay opens as 2-Tier Functional Group Grid WITHOUT redundant Tùy chỉnh button
       await tester.tap(find.text('Sổ tay'));
       await tester.pumpAndSettle();
-      expect(find.text('Sổ Tay Gia Đình'), findsOneWidget);
+      expect(find.text('Sổ tay gia đình'), findsOneWidget);
       expect(find.text('Tài Chính'), findsOneWidget);
       expect(find.text('Công Việc & Kế Hoạch'), findsOneWidget);
       expect(find.text('Nếp Nhà & Ghi Chép'), findsOneWidget);
@@ -577,7 +577,7 @@ void main() {
       // Sensitive seed note is masked and secret password is NOT exposed in list
       expect(find.text('Mật Khẩu Wifi & Khóa Cửa Thông Minh'), findsOneWidget);
       expect(find.text('Nhạy cảm'), findsOneWidget);
-      expect(find.text('•••••••• • Chạm để xác thực xem nội dung'), findsOneWidget);
+      expect(find.text('•••••••• • Chạm để mở'), findsOneWidget);
       expect(find.textContaining('HungMai2026@'), findsNothing);
 
       // Tap sensitive note -> prompts Method A App PIN dialog (biometrics unsupported in test)
@@ -870,15 +870,15 @@ void main() {
       // Tab 3: Notebook
       await tester.tap(find.text('Sổ tay'));
       await tester.pumpAndSettle();
-      expect(find.text('Sổ Tay Gia Đình'), findsOneWidget);
+      expect(find.text('Sổ tay gia đình'), findsOneWidget);
 
       // Tab 4: Space Hub (Family -> Clan Genealogy)
       await tester.tap(find.text('Gia đình').last);
       await tester.pumpAndSettle();
       state.setSpace(AppSpace.clan);
       await tester.pumpAndSettle();
-      expect(find.text('Cây Phụ Hệ'), findsOneWidget);
-      expect(find.text('Mạng Lưới 360°'), findsOneWidget);
+      expect(find.text('Cây phụ hệ'), findsOneWidget);
+      expect(find.text('Mạng lưới 360°'), findsOneWidget);
     });
   });
 
@@ -1279,7 +1279,7 @@ void main() {
       await tester.tap(find.byTooltip('Hộp thư & Thông báo'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Hộp Thư & Thông Báo'), findsOneWidget);
+      expect(find.text('Hộp thư & thông báo'), findsOneWidget);
 
       // Switch to Tin nhắn tab
       await tester.tap(find.textContaining('Tin nhắn'));
@@ -1287,9 +1287,9 @@ void main() {
       expect(find.textContaining('Ghi Thu Chi (420k)'), findsOneWidget);
 
       // Switch to Duyệt & RSVP tab
-      await tester.tap(find.textContaining('Duyệt & RSVP'));
+      await tester.tap(find.textContaining('Cần duyệt'));
       await tester.pumpAndSettle();
-      expect(find.text('Xác nhận tham dự (RSVP) & Tính Mâm Cỗ'), findsOneWidget);
+      expect(find.text('Xác nhận đi dự & số mâm cỗ'), findsOneWidget);
       expect(find.text('2 mâm'), findsOneWidget);
     });
   });

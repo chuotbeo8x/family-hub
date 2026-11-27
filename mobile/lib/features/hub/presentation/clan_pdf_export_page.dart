@@ -130,7 +130,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Xuất PDF Dòng Họ'),
+        title: const Text('Xuất PDF dòng họ'),
       ),
       body: SafeArea(
         child: ListView(
@@ -145,7 +145,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                     selected: _selectedKind == _ClanPdfKind.genealogyBook,
                     icon: Icons.menu_book_rounded,
                     color: AppTheme.primaryEmeraldDark,
-                    title: 'Sách Gia Phả',
+                    title: 'Sách gia phả',
                     subtitle: '${members.length} hồ sơ các đời & lời tựa',
                     onTap: () => setState(
                         () => _selectedKind = _ClanPdfKind.genealogyBook),
@@ -157,7 +157,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                     selected: _selectedKind == _ClanPdfKind.anniversaryCalendar,
                     icon: Icons.event_note_rounded,
                     color: AppTheme.primaryAmberDark,
-                    title: 'Lịch Giỗ Chạp',
+                    title: 'Lịch giỗ chạp',
                     subtitle: '${deceased.length} ngày giỗ Âm → Dương',
                     onTap: () => setState(
                         () => _selectedKind = _ClanPdfKind.anniversaryCalendar),

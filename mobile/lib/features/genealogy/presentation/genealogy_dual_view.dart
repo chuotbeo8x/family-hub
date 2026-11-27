@@ -615,7 +615,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 : AppTheme.loveRose,
             content: Text(
               result.valid
-                  ? 'Đã lưu hồ sơ ${nameCtrl.text.trim()}!'
+                  ? 'Đã lưu hồ sơ ${nameCtrl.text.trim()}.'
                   : 'Lỗi quan hệ phả hệ: ${result.error}',
             ),
           ),
@@ -715,7 +715,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
               options: const [
                 HubSelectOption(
                   value: 'PATERNAL',
-                  label: 'Bên Nội (Cây Phụ Hệ)',
+                  label: 'Bên nội (cây phụ hệ)',
                   subtitle: 'Hiển thị trực tiếp trên sơ đồ chính của dòng họ',
                   icon: Icons.account_tree_rounded,
                   color: AppTheme.primaryAmberDark,
@@ -736,7 +736,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 ),
                 HubSelectOption(
                   value: 'SPOUSE',
-                  label: 'Dâu / Rể (Vợ / Chồng)',
+                  label: 'Dâu / rể (vợ / chồng)',
                   subtitle: 'Liên kết hôn phối với thành viên trong họ',
                   icon: Icons.favorite_rounded,
                   color: AppTheme.loveRose,
@@ -1027,12 +1027,12 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                       items: const [
                         (
                           value: GenealogyViewMode.patrilineal,
-                          label: 'Cây Phụ Hệ',
+                          label: 'Cây phụ hệ',
                           icon: Icons.account_tree_rounded,
                         ),
                         (
                           value: GenealogyViewMode.egoCentric,
-                          label: 'Mạng Lưới 360°',
+                          label: 'Mạng lưới 360°',
                           icon: Icons.hub_rounded,
                         ),
                       ],
@@ -1094,7 +1094,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                 focusedBorder: InputBorder.none,
                                 isDense: true,
                                 contentPadding: EdgeInsets.zero,
-                                hintText: 'Tìm tên, vai vế (không dấu OK)...',
+                                hintText: 'Gõ tên hoặc vai vế, có dấu hay không đều được',
                                 hintStyle: TextStyle(
                                   fontSize: 13,
                                   color: AppTheme.muted(context),

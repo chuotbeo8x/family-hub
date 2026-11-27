@@ -54,7 +54,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
       backgroundColor: AppTheme.canvasColor(context),
       appBar: AppBar(
         title: const Text(
-          'Hộp Thư & Thông Báo',
+          'Hộp thư & thông báo',
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
         ),
         actions: [
@@ -106,8 +106,8 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                 (
                   value: 2,
                   label: pendingApprovals > 0
-                      ? 'Duyệt & RSVP ($pendingApprovals)'
-                      : 'Duyệt & RSVP',
+                      ? 'Cần duyệt ($pendingApprovals)'
+                      : 'Cần duyệt',
                   icon: Icons.fact_check_rounded,
                 ),
               ],
@@ -422,7 +422,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           if (context.mounted) {
             showHubSnackBar(
               context,
-              'Đã xác nhận uống thuốc & tắt chuông nhắc!',
+              'Đã xác nhận uống thuốc & tắt chuông nhắc.',
               icon: Icons.medication_rounded,
             );
           }
@@ -432,7 +432,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           state.toggleRecurringBillPaid(item.actionTargetId!);
           showHubSnackBar(
             context,
-            'Đã đánh dấu thanh toán hóa đơn & ghi vào Thu Chi!',
+            'Đã đánh dấu thanh toán hóa đơn & ghi vào Thu Chi.',
             icon: Icons.receipt_long_rounded,
           );
         }
@@ -441,7 +441,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           state.toggleTaskCompleted(item.actionTargetId!);
           showHubSnackBar(
             context,
-            'Đã đánh dấu hoàn thành công việc!',
+            'Đã đánh dấu hoàn thành công việc.',
             icon: Icons.task_alt_rounded,
           );
         }
@@ -450,7 +450,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           state.approveClaimRequest(item.actionTargetId!);
           showHubSnackBar(
             context,
-            'Đã duyệt liên kết hồ sơ thành viên!',
+            'Đã duyệt liên kết hồ sơ thành viên.',
             icon: Icons.verified_user_rounded,
           );
         }
@@ -463,7 +463,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         );
         showHubSnackBar(
           context,
-          'Đã thu hồi ủy quyền mở Két khẩn cấp ngay lập tức!',
+          'Đã thu hồi ủy quyền mở Két khẩn cấp ngay lập tức.',
           icon: Icons.shield_rounded,
         );
       case NotificationActionType.openRsvp:
@@ -652,7 +652,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                     if (state.convertMessageToTask(msg.id)) {
                       showHubSnackBar(
                         context,
-                        'Đã tạo Việc cần làm từ tin nhắn!',
+                        'Đã tạo Việc cần làm từ tin nhắn.',
                         icon: Icons.task_alt_rounded,
                       );
                     }
@@ -747,7 +747,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                     ),
                     label: Text(
                       msg.convertedToExpense
-                          ? 'Đã ghi Thu Chi ✓'
+                          ? 'Đã ghi Thu Chi'
                           : 'Ghi Thu Chi (${(msg.detectedExpenseAmount! / 1000).round()}k)',
                       style: const TextStyle(
                         fontSize: 12,
@@ -761,7 +761,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                               HubHaptics.medium();
                               showHubSnackBar(
                                 context,
-                                'Đã ghi khoản "${msg.detectedExpenseTitle}" vào Thu Chi!',
+                                'Đã ghi khoản "${msg.detectedExpenseTitle}" vào Thu Chi.',
                                 icon: Icons.check_circle_rounded,
                               );
                             }
@@ -775,14 +775,14 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                       color: AppTheme.primaryAmber,
                     ),
                     label: const Text(
-                      'Mở xác nhận RSVP mâm cỗ',
+                      'Xác nhận đi dự',
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                     ),
                     onPressed: () => setState(() => _activeTab = 2),
                   ),
                 if (msg.convertedToTask)
                   const StatusPill(
-                    label: 'Đã tạo Việc nhà ✓',
+                    label: 'Đã tạo Việc nhà',
                     backgroundColor: Color(0xFFD1FAE5),
                     textColor: AppTheme.primaryEmeraldDark,
                     fontSize: 11,
@@ -870,7 +870,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Bảng tin Dòng họ chỉ dành cho Trưởng họ & Ban quản trị đăng tin chính thức (tránh loãng tin). Bạn có thể thả cảm xúc hoặc xác nhận RSVP.',
+                  'Bảng tin Dòng họ chỉ dành cho Trưởng họ & Ban quản trị đăng tin chính thức (tránh loãng tin). Bạn có thể thả cảm xúc hoặc xác nhận đi dự.',
                   style: TextStyle(fontSize: 12, color: AppTheme.muted(context)),
                 ),
               ),
@@ -1069,7 +1069,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                     );
                     showHubSnackBar(
                       context,
-                      'Đã thu hồi quyền mở Két khẩn cấp!',
+                      'Đã thu hồi quyền mở Két khẩn cấp.',
                       icon: Icons.verified_user_rounded,
                     );
                   },
@@ -1134,7 +1134,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                             HubHaptics.medium();
                             showHubSnackBar(
                               context,
-                              'Đã duyệt liên kết hồ sơ "${req.targetPersonName}"!',
+                              'Đã duyệt liên kết hồ sơ "${req.targetPersonName}".',
                               icon: Icons.verified_user_rounded,
                             );
                           },
@@ -1151,7 +1151,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
 
         const SizedBox(height: 16),
         // Section 2: Event RSVP & Banquet Table Estimator
-        const SectionHeader(title: 'Xác nhận tham dự (RSVP) & Tính Mâm Cỗ'),
+        const SectionHeader(title: 'Xác nhận đi dự & số mâm cỗ'),
         const SizedBox(height: 8),
         for (final target in rsvpTargets) ...[
           _buildRsvpEventCard(
@@ -1493,7 +1493,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                     minimumSize: const Size(double.infinity, 50),
                   ),
                   icon: const Icon(Icons.check_rounded),
-                  label: const Text('Lưu xác nhận RSVP'),
+                  label: const Text('Lưu xác nhận'),
                   onPressed: () {
                     state.submitEventRsvp(
                       eventId: eventId,
@@ -1508,7 +1508,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                     Navigator.of(ctx).pop();
                     showHubSnackBar(
                       context,
-                      'Đã cập nhật xác nhận tham dự & tự động tính lại số mâm cỗ!',
+                      'Đã cập nhật xác nhận tham dự & tự động tính lại số mâm cỗ.',
                       icon: Icons.event_available_rounded,
                     );
                   },

@@ -276,7 +276,7 @@ void showUnifiedCalendarItemDetailSheet(
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.groups_rounded, size: 19),
-                    label: const Text('Xác nhận tham dự (RSVP) & Tính mâm cỗ'),
+                    label: const Text('Xác nhận đi dự & số mâm cỗ'),
                     onPressed: () {
                       Navigator.pop(ctx);
                       Navigator.of(context).push(

@@ -714,7 +714,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
 Future<bool> verifySensitiveAccess(
   BuildContext context,
   FamilyHubState state, {
-  String title = 'Xác thực nội dung bảo mật',
+  String title = 'Mở nội dung riêng tư',
   String subtitle =
       'Nhập Mã PIN bảo mật riêng của ứng dụng (không phải PIN mở khóa màn hình):',
   bool forcePrompt = false,
@@ -855,7 +855,7 @@ Future<bool> _showCreateAppPinDialog(
     builder: (ctx) => StatefulBuilder(
       builder: (dialogCtx, setDialogState) => AlertDialog(
         title: const Text(
-          'Tạo Mã PIN Bảo Mật Ứng Dụng',
+          'Tạo mã PIN bảo mật ứng dụng',
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
         content: Column(

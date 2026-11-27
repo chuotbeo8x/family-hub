@@ -84,11 +84,11 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
   String _notebookTitle(AppSpace space) {
     switch (space) {
       case AppSpace.personal:
-        return 'Sổ Tay Cá Nhân';
+        return 'Sổ tay cá nhân';
       case AppSpace.family:
-        return 'Sổ Tay Gia Đình';
+        return 'Sổ tay gia đình';
       case AppSpace.clan:
-        return 'Sổ Tay Dòng Họ';
+        return 'Sổ tay dòng họ';
     }
   }
 
@@ -266,7 +266,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       if (state.isModuleEnabled(OptionalModule.plans, space))
         const _SubModuleEntry(
           id: 'plans',
-          label: 'Kế Hoạch',
+          label: 'Kế hoạch',
           icon: Icons.flag_rounded,
         ),
     ];
@@ -296,19 +296,19 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       if (state.isModuleEnabled(OptionalModule.health, space))
         const _SubModuleEntry(
           id: 'health',
-          label: 'Y Tế & Thuốc',
+          label: 'Y tế & thuốc',
           icon: Icons.medical_services_rounded,
         ),
       if (state.isModuleEnabled(OptionalModule.mealPlan, space))
         const _SubModuleEntry(
           id: 'meals',
-          label: 'Thực Đơn',
+          label: 'Thực đơn',
           icon: Icons.restaurant_menu_rounded,
         ),
       if (state.isModuleEnabled(OptionalModule.education, space))
         const _SubModuleEntry(
           id: 'education',
-          label: 'Học Tập',
+          label: 'Học tập',
           icon: Icons.school_rounded,
         ),
     ];
@@ -346,7 +346,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       if (state.isModuleEnabled(OptionalModule.vehicles, space))
         const _SubModuleEntry(
           id: 'vehicles',
-          label: 'Phương Tiện',
+          label: 'Phương tiện',
           icon: Icons.directions_car_rounded,
         ),
     ];
@@ -406,7 +406,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       if (state.isModuleEnabled(OptionalModule.scholarship, space))
         const _SubModuleEntry(
           id: 'scholarship',
-          label: 'Khuyến Học',
+          label: 'Khuyến học',
           icon: Icons.emoji_events_rounded,
         ),
       if (state.isModuleEnabled(OptionalModule.genealogyBook, space))
@@ -1124,13 +1124,13 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       backgroundColor: Colors.transparent,
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Thêm Khoản Vay'),
+        label: const Text('Thêm khoản vay'),
         onPressed: () => _showLoanEditorDialog(context, state),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 84),
         children: [
-          const SectionHeader(title: 'Khoản Vay & Trả Góp'),
+          const SectionHeader(title: 'Khoản vay & trả góp'),
           const SizedBox(height: 12),
           if (loans.isEmpty)
             SoftSurfaceCard(
@@ -1215,7 +1215,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                         ),
                         label: Text(
                           loan.paidThisMonth
-                              ? 'Đã thanh toán kỳ này ✓'
+                              ? 'Đã thanh toán kỳ này'
                               : 'Đánh dấu đã thanh toán tháng này',
                         ),
                         onPressed: () => state.toggleLoanPaid(loan.id),
@@ -1574,7 +1574,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                           ),
                         ),
                         const Text(
-                          'Ngày hẹn tiêm tự động hiện trên Tab Lịch',
+                          'Ngày hẹn tiêm sẽ hiện trong Lịch',
                           style: TextStyle(fontSize: 12, color: AppTheme.inkMuted),
                         ),
                       ],
@@ -1637,7 +1637,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Thêm Mũi Tiêm Mới'),
+                  label: const Text('Thêm mũi tiêm mới'),
                   onPressed: () => _showVaccineDetailOrEditor(context, state),
                 ),
               ),
@@ -1646,7 +1646,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         ),
         const SizedBox(height: 18),
         SectionHeader(
-          title: 'Tủ Thuốc & Chuông Báo',
+          title: 'Tủ thuốc & chuông báo',
           actionLabel: '+ Thêm thuốc',
           onAction: () => _showMedicineEditorDialog(context, state),
         ),
@@ -1885,7 +1885,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     openFullScreenForm(
       context: context,
       title: 'Đề xuất Quỹ Khuyến Học',
-      saveLabel: 'Lưu Sổ Vàng',
+      saveLabel: 'Lưu sổ vàng',
       accentColor: AppTheme.primaryAmber,
       onSave: (pageCtx, setFormState) {
         final resolvedName = studentIds.isNotEmpty
@@ -1974,13 +1974,13 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: [
         SectionHeader(
-          title: 'Hồ Sơ Học Tập & Kỳ Thi',
+          title: 'Hồ sơ học tập & kỳ thi',
           actionLabel: '+ Kỳ thi',
           onAction: () => _showExamEditorDialog(context, state),
         ),
         const SizedBox(height: 4),
         Text(
-          'Ngày thi đã nhập sẽ tự động xuất hiện trên Tab Lịch.',
+          'Ngày thi sẽ hiện trong Lịch.',
           style: TextStyle(fontSize: 12, color: AppTheme.muted(context)),
         ),
         const SizedBox(height: 10),
@@ -2043,7 +2043,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         if (spaceAwards.isNotEmpty) ...[
           const SizedBox(height: 14),
           SectionHeader(
-            title: 'Khen Thưởng Học Tập',
+            title: 'Khen thưởng học tập',
             actionLabel: '+ Khen thưởng',
             onAction: () => _showAddScholarshipDialog(context, state),
           ),
@@ -2354,7 +2354,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       backgroundColor: Colors.transparent,
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Thêm Xe'),
+        label: const Text('Thêm xe'),
         onPressed: () => _showVehicleEditorDialog(context, state),
       ),
       body: ListView(
@@ -2363,7 +2363,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           const SectionHeader(title: 'Phương Tiện & Bảo Dưỡng'),
           const SizedBox(height: 4),
           Text(
-            'Hạn đăng kiểm & bảo hiểm tự động đồng bộ sang Tab Lịch.',
+            'Hạn đăng kiểm và bảo hiểm sẽ hiện trong Lịch.',
             style: TextStyle(fontSize: 12, color: AppTheme.muted(context)),
           ),
           const SizedBox(height: 12),
@@ -2471,7 +2471,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                               minimumSize: const Size(48, 42),
                             ),
                             onPressed: () => state.toggleInspectionBooked(v.id),
-                            child: Text(v.inspectionBooked ? 'Đã đặt ✓' : 'Đặt lịch'),
+                            child: Text(v.inspectionBooked ? 'Đã đặt' : 'Đặt lịch'),
                           ),
                         ],
                       ),
@@ -2753,7 +2753,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       backgroundColor: Colors.transparent,
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.note_add_rounded),
-        label: const Text('Thêm Ghi Chú'),
+        label: const Text('Thêm ghi chú'),
         onPressed: () => _showNoteEditorDialog(context, state),
       ),
       body: ListView(
@@ -2837,7 +2837,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  '•••••••• • Chạm để xác thực xem nội dung',
+                                  '•••••••• • Chạm để mở',
                                   style: TextStyle(
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w600,
@@ -2932,7 +2932,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: [
-        const SectionHeader(title: 'Thực Đơn Tuần (Chạm Để Sửa Món)'),
+        const SectionHeader(title: 'Thực đơn tuần (chạm để sửa món)'),
         const SizedBox(height: 12),
         SoftSurfaceCard(
           padding: const EdgeInsets.symmetric(vertical: 4),

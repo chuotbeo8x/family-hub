@@ -94,7 +94,7 @@ class _TodayScreenState extends State<TodayScreen> {
     openFullScreenForm(
       context: context,
       title: 'Gửi lời yêu thương',
-      saveLabel: 'Gửi Hộp Thư',
+      saveLabel: 'Gửi hộp thư',
       accentColor: AppTheme.loveRose,
       extraBottomActions: (pageCtx, setFormState) => [
         if (suggestion.phone.isNotEmpty)
@@ -135,7 +135,7 @@ class _TodayScreenState extends State<TodayScreen> {
         );
         showHubSnackBar(
           context,
-          'Đã gửi lời chúc vào Hộp thư của ${suggestion.personName}!',
+          'Đã gửi lời chúc vào Hộp thư của ${suggestion.personName}.',
           icon: Icons.favorite_rounded,
           accentColor: const Color(0xFFF43F5E),
         );
@@ -228,7 +228,7 @@ class _TodayScreenState extends State<TodayScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Nhịp Cầu Yêu Thương',
+                            'Nhịp cầu yêu thương',
                             style: TextStyle(
                               fontSize: 19,
                               fontWeight: FontWeight.w700,
@@ -353,7 +353,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                             ),
                                           if (c.contacted)
                                             const StatusPill(
-                                              label: 'Đã liên hệ ✓',
+                                              label: 'Đã liên hệ',
                                               backgroundColor:
                                                   Color(0xFFD1FAE5),
                                               textColor:
@@ -475,7 +475,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   }),
                 const SizedBox(height: 16),
                 const Text(
-                  'Lịch Sử Lời Chúc Đã Gửi',
+                  'Lịch sử lời chúc đã gửi',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
@@ -688,7 +688,7 @@ class _TodayScreenState extends State<TodayScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Lịch Uống Thuốc Hôm Nay',
+                              'Lịch uống thuốc hôm nay',
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w700,
@@ -712,7 +712,7 @@ class _TodayScreenState extends State<TodayScreen> {
                     SoftSurfaceCard(
                       padding: const EdgeInsets.all(16),
                       child: Text(
-                        'Chưa có cữ thuốc nào. Mở Y Tế & Thuốc trong Sổ Tay để thêm lịch uống thuốc.',
+                        'Chưa có cữ thuốc nào. Mở Y tế & thuốc trong Sổ tay để thêm lịch uống thuốc.',
                         style: TextStyle(color: AppTheme.muted(ctx)),
                       ),
                     )
@@ -2205,7 +2205,7 @@ class _TodayScreenState extends State<TodayScreen> {
         if (filteredMeds.isNotEmpty) ...[
           const SizedBox(height: 24),
           SectionHeader(
-            title: 'Nhắc Uống Thuốc Hôm Nay',
+            title: 'Nhắc uống thuốc hôm nay',
             trailing: StatusPill(
               label: '$takenMeds/$totalMeds đã uống',
               backgroundColor: AppTheme.tintEmerald(context),
@@ -2246,7 +2246,7 @@ class _TodayScreenState extends State<TodayScreen> {
             state.isModuleEnabled(OptionalModule.mealPlan, AppSpace.family)) ...[
           const SizedBox(height: 24),
           SectionHeader(
-            title: 'Bếp Nhà & Đi Chợ',
+            title: 'Bếp nhà & đi chợ',
             actionLabel: 'Đổi thực đơn',
             onAction: () => _showEditDinnerDialog(context, state),
           ),

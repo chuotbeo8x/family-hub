@@ -19,8 +19,8 @@ void main() {
     expect(find.byType(PatrilinealTreeWidget), findsOneWidget);
     expect(find.byType(EgoNetworkGraphWidget), findsNothing);
 
-    // Tap on 'Mạng Lưới 360°' segment
-    await tester.tap(find.text('Mạng Lưới 360°'));
+    // Tap on 'Mạng lưới 360°' segment
+    await tester.tap(find.text('Mạng lưới 360°'));
     await tester.pumpAndSettle();
 
     // Now EgoNetworkGraphWidget is rendered

@@ -254,7 +254,7 @@ Future<void> showAccountAuthSheet(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Tài Khoản & Đồng Bộ',
+                            'Tài khoản',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
@@ -291,8 +291,8 @@ Future<void> showAccountAuthSheet(
                   ),
                   child: Text(
                     acc.isCloudSignedIn
-                        ? 'Đã xác thực tài khoản (${acc.phone.isNotEmpty ? acc.phone : acc.email}). Dữ liệu trên máy luôn được giữ nguyên và sẵn sàng đồng bộ nhiều thiết bị.'
-                        : 'Bạn đang dùng chế độ Ngoại tuyến (Offline-first). Xác thực SĐT OTP hoặc Google để bảo vệ hồ sơ, đồng bộ gia đình và tự động nhận hồ sơ trùng SĐT.',
+                        ? 'Đã đăng nhập (${acc.phone.isNotEmpty ? acc.phone : acc.email}). Dữ liệu trên máy luôn được giữ nguyên.'
+                        : 'Dữ liệu đang lưu trên máy này. Đăng nhập để dùng trên máy khác và nhận lại hồ sơ của bạn.',
                     style: TextStyle(
                       fontSize: 13,
                       height: 1.45,
@@ -302,7 +302,7 @@ Future<void> showAccountAuthSheet(
                 ),
                 const SizedBox(height: 16),
                 HubChoiceChips<String>(
-                  label: 'Chọn phương thức xác thực',
+                  label: 'Chọn cách đăng nhập',
                   value: method,
                   options: const [
                     HubSelectOption(
@@ -346,7 +346,7 @@ Future<void> showAccountAuthSheet(
                       keyboardType: TextInputType.number,
                       maxLength: 6,
                       decoration: const InputDecoration(
-                        labelText: 'Mã xác thực OTP 6 số',
+                        labelText: 'Mã 6 số trong tin nhắn',
                         hintText: 'Nhập 6 chữ số (VD: 123456)',
                         prefixIcon: Icon(Icons.lock_clock_rounded),
                         counterText: '',
@@ -363,7 +363,7 @@ Future<void> showAccountAuthSheet(
                       otpSent ? Icons.verified_rounded : Icons.send_to_mobile_rounded,
                     ),
                     label: Text(
-                      otpSent ? 'Xác nhận OTP & Liên kết' : 'Gửi mã OTP xác thực',
+                      otpSent ? 'Xác nhận OTP & Liên kết' : 'Gửi mã',
                     ),
                     onPressed: () {
                       final phone = phoneCtrl.text.trim();
@@ -407,8 +407,8 @@ Future<void> showAccountAuthSheet(
                       showHubSnackBar(
                         context,
                         matchedId != null
-                            ? 'Đăng nhập SĐT thành công & tự động nhận hồ sơ khớp SĐT!'
-                            : 'Đã xác thực số điện thoại $phone thành công.',
+                            ? 'Đăng nhập SĐT thành công & tự động nhận hồ sơ khớp SĐT.'
+                            : 'Đã đăng nhập bằng số $phone.',
                         icon: Icons.verified_user_rounded,
                       );
                     },
@@ -1163,7 +1163,7 @@ Future<void> showClaimAndMergeSheet(
                 const HubSheetHandle(),
                 const SizedBox(height: 16),
                 Text(
-                  'Quản Trị Hồ Sơ & Duyệt Liên Kết',
+                  'Quản trị hồ sơ & duyệt liên kết',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
@@ -1328,7 +1328,7 @@ Future<void> showClaimAndMergeSheet(
                             });
                             showHubSnackBar(
                               ctx,
-                              'Đã gộp hồ sơ trùng thành công!',
+                              'Đã gộp hồ sơ trùng thành công.',
                               icon: Icons.merge_type_rounded,
                             );
                           }
@@ -1438,7 +1438,7 @@ Future<void> showCreateSpaceSheet(
 
   await openFullScreenForm(
     context: context,
-    title: 'Tạo Thêm Không Gian Mới',
+    title: 'Tạo thêm không gian mới',
     saveLabel: 'Tạo không gian',
     accentColor: accentColor,
     builder: (pageCtx, setFormState) => [
@@ -1558,7 +1558,7 @@ Future<void> showCreateSpaceSheet(
       );
       showHubSnackBar(
         context,
-        'Đã tạo và chuyển sang "$clean"!',
+        'Đã tạo và chuyển sang "$clean".',
         icon: Icons.check_circle_rounded,
       );
       return true;
