@@ -1,218 +1,939 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'core/notifications/local_alarm_service.dart';
+import 'core/state/app_state.dart';
+import 'core/storage/local_database.dart';
 import 'core/theme/app_theme.dart';
-import 'features/genealogy/presentation/genealogy_dual_view.dart';
+import 'core/widgets/hub_components.dart';
 import 'features/calendar/presentation/calendar_screen.dart';
-import 'features/finances/presentation/finances_screen.dart';
-import 'features/vault/presentation/vault_screen.dart';
+import 'features/hub/presentation/space_hub_screen.dart';
+import 'features/inbox/presentation/inbox_hub_screen.dart';
+import 'features/notebook/presentation/notebook_hub_screen.dart';
+import 'features/onboarding/presentation/account_identity_sheets.dart';
+import 'features/onboarding/presentation/onboarding_screen.dart';
 import 'features/senior/presentation/senior_dashboard_screen.dart';
+import 'features/settings/presentation/settings_screen.dart';
+import 'features/today/presentation/today_screen.dart';
 
-void main() {
-  runApp(const FamilyHubApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.dark,
+    ),
+  );
+  final state = FamilyHubState(
+    storage: SqliteKeyValueStore(),
+    alarmService: NativeLocalAlarmService(),
+  );
+  await state.loadFromStorage(enableFirstRunOnboarding: true);
+  runApp(FamilyHubApp(initialState: state));
 }
 
 class FamilyHubApp extends StatefulWidget {
-  const FamilyHubApp({super.key});
+  final FamilyHubState? initialState;
+  const FamilyHubApp({super.key, this.initialState});
 
   @override
   State<FamilyHubApp> createState() => _FamilyHubAppState();
 }
 
-class _FamilyHubAppState extends State<FamilyHubApp> {
-  bool _isSeniorMode = false;
-  int _currentIndex = 0;
+class _FamilyHubAppState extends State<FamilyHubApp>
+    with WidgetsBindingObserver {
+  late final FamilyHubState _state = widget.initialState ?? FamilyHubState();
 
-  void _toggleSeniorMode() {
-    setState(() {
-      _isSeniorMode = !_isSeniorMode;
-    });
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_state.refreshLocationAndWeather());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if ((state == AppLifecycleState.paused ||
+            state == AppLifecycleState.hidden) &&
+        _state.appSettings.autoLockMinutes == 0) {
+      _state.lockSecurityNow();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (widget.initialState == null) {
+      _state.dispose();
+    }
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Family Hub',
-      debugShowCheckedModeBanner: false,
-      theme: _isSeniorMode ? AppTheme.seniorTheme : AppTheme.lightTheme,
-      home: Scaffold(
-        appBar: AppBar(
-          title: Text(
-            _isSeniorMode ? 'Chế Độ Người Cao Tuổi' : 'Family Hub & Phả Hệ',
-            style: const TextStyle(fontWeight: FontWeight.bold),
+    return FamilyHubScope(
+      state: _state,
+      child: AnimatedBuilder(
+        animation: _state,
+        builder: (context, _) {
+          final textScale = _state.appSettings.textScale;
+          final season = _state.activeSeasonalTheme;
+          return MaterialApp(
+            title: 'Family Hub',
+            debugShowCheckedModeBanner: false,
+            themeAnimationDuration: Duration.zero,
+            theme: _state.isSeniorMode
+                ? AppTheme.seniorThemeFor(season)
+                : AppTheme.lightThemeFor(season),
+            darkTheme: _state.isSeniorMode
+                ? AppTheme.seniorThemeFor(season)
+                : AppTheme.darkThemeFor(season),
+            themeMode: _state.isSeniorMode
+                ? ThemeMode.light
+                : _state.appSettings.flutterThemeMode,
+            builder: (context, child) {
+              final mq = MediaQuery.of(context);
+              return AnnotatedRegion<SystemUiOverlayStyle>(
+                value: AppTheme.systemOverlayStyle(context),
+                child: MediaQuery(
+                  data: mq.copyWith(
+                    textScaler: TextScaler.linear(textScale),
+                  ),
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              );
+            },
+            home: const _FamilyHubShell(),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _FamilyHubShell extends StatefulWidget {
+  const _FamilyHubShell();
+
+  @override
+  State<_FamilyHubShell> createState() => _FamilyHubShellState();
+}
+
+class _FamilyHubShellState extends State<_FamilyHubShell> {
+  final ScrollController _todayScroll = ScrollController();
+  final ScrollController _calendarScroll = ScrollController();
+  final ScrollController _notebookScroll = ScrollController();
+  final ScrollController _spaceScroll = ScrollController();
+
+  @override
+  void dispose() {
+    _todayScroll.dispose();
+    _calendarScroll.dispose();
+    _notebookScroll.dispose();
+    _spaceScroll.dispose();
+    super.dispose();
+  }
+
+  ScrollController _controllerForTab(int idx) {
+    switch (idx) {
+      case 0:
+        return _todayScroll;
+      case 1:
+        return _calendarScroll;
+      case 2:
+        return _notebookScroll;
+      default:
+        return _spaceScroll;
+    }
+  }
+
+  void _handleTabSelected(FamilyHubState state, int idx) {
+    HubHaptics.selection();
+    if (state.currentTabIndex == idx) {
+      final controller = _controllerForTab(idx);
+      if (controller.hasClients && controller.offset > 0) {
+        controller.animateTo(
+          0,
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+        );
+      }
+      return;
+    }
+    state.setTabIndex(idx);
+  }
+
+  void _openSettings(BuildContext context, int initialTab, {AppSpace? space}) {
+    HubHaptics.selection();
+    Navigator.of(context).push(
+      HubPageRoute<void>(
+        builder: (_) => SettingsScreen(
+          initialTab: initialTab,
+          initialSpace: space,
+        ),
+      ),
+    );
+  }
+
+  void _showSpacePicker(BuildContext context, FamilyHubState state) {
+    HubHaptics.selection();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const HubSheetHandle(),
+              const SizedBox(height: 18),
+              const Text(
+                'Chuyển Không Gian',
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Hỗ trợ nhiều Tổ ấm (nhà riêng, nhà nội, nhà ngoại) và nhiều Dòng họ. Dữ liệu từng không gian được tách biệt rõ ràng.',
+                style: TextStyle(fontSize: 13, color: AppTheme.muted(context)),
+              ),
+              const SizedBox(height: 16),
+              for (final sp in AppSpace.values) ...[
+                for (final inst in state.spacesOfType(sp)) ...[
+                  _spaceInstanceOption(
+                    ctx,
+                    parentContext: context,
+                    state: state,
+                    instance: inst,
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              ],
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.add_home_work_rounded, size: 18),
+                      label: const Text('Tạo thêm không gian'),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        showCreateSpaceSheet(context, state);
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+                      label: const Text('Nhập mã mời'),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        showRedeemInviteSheet(context, state);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-          actions: [
-            Container(
-              margin: const EdgeInsets.only(right: 12),
-              child: FilterChip(
-                label: Text(
-                  _isSeniorMode ? 'Người Cao Tuổi: BẬT' : 'Chế độ người già',
+        ),
+      ),
+    );
+  }
+
+  Widget _spaceInstanceOption(
+    BuildContext ctx, {
+    required BuildContext parentContext,
+    required FamilyHubState state,
+    required SpaceInstance instance,
+  }) {
+    final space = instance.type;
+    final selected = state.activeSpace == space &&
+        state.activeSpaceInstanceId(space) == instance.id;
+    final cfg = instance.settings;
+    final color = cfg.accentColor;
+    final displayTitle = (space == AppSpace.personal && cfg.name == 'Sổ Cá Nhân')
+        ? 'Sổ Cá Nhân (${state.userProfile.fullName})'
+        : (space == AppSpace.clan && cfg.clanBranch.isNotEmpty)
+            ? '${cfg.name} (${cfg.clanBranch})'
+            : cfg.name;
+
+    return SoftSurfaceCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      color: selected
+          ? AppTheme.tintSurface(ctx, color)
+          : AppTheme.cardColor(ctx),
+      border: Border.all(
+        color: selected ? color : AppTheme.border(ctx),
+        width: selected ? 1.8 : 1,
+      ),
+      boxShadow: selected && !AppTheme.isDark(ctx) ? AppTheme.softShadow : const [],
+      onTap: () {
+        HubHaptics.selection();
+        state.selectSpaceInstance(instance.id);
+        Navigator.pop(ctx);
+      },
+      child: Row(
+        children: [
+          SoftIconBadge(icon: space.icon, color: color, size: 44),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  displayTitle,
                   style: TextStyle(
-                    fontSize: _isSeniorMode ? 14 : 12,
-                    fontWeight: FontWeight.bold,
-                    color: _isSeniorMode ? Colors.white : const Color(0xFF1B5E20),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    color: AppTheme.ink(ctx),
                   ),
                 ),
-                selected: _isSeniorMode,
-                selectedColor: const Color(0xFF1B5E20),
-                backgroundColor: const Color(0xFFE8F5E9),
-                onSelected: (_) => _toggleSeniorMode(),
+                const SizedBox(height: 2),
+                Text(
+                  '${space.shortLabel} • ${cfg.subtitle}',
+                  style: TextStyle(fontSize: 12.5, color: AppTheme.muted(ctx)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          if (selected)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Icon(Icons.check_circle_rounded, color: color, size: 22),
+            ),
+          IconButton(
+            tooltip: 'Cài đặt ${space.shortLabel}',
+            icon: Icon(Icons.settings_outlined,
+                size: 20, color: AppTheme.muted(ctx)),
+            onPressed: () {
+              state.selectSpaceInstance(instance.id);
+              Navigator.pop(ctx);
+              _openSettings(parentContext, 2, space: space);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  IconData _spaceIcon(AppSpace space) {
+    switch (space) {
+      case AppSpace.personal:
+        return Icons.person_rounded;
+      case AppSpace.family:
+        return Icons.home_rounded;
+      case AppSpace.clan:
+        return Icons.account_tree_rounded;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = FamilyHubScope.of(context);
+
+    if (state.needsOnboarding) {
+      return const OnboardingScreen();
+    }
+
+    // Chế Độ Người Cao Tuổi (Spec Section 6)
+    if (state.isSeniorMode) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFEEF2F6),
+        appBar: AppBar(
+          toolbarHeight: 70,
+          backgroundColor: const Color(0xFFEEF2F6),
+          titleSpacing: 18,
+          title: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'CHẾ ĐỘ NGƯỜI CAO TUỔI',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: AppTheme.royalIndigo,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                ),
+              ),
+              SizedBox(height: 2),
+              Text(
+                'Sổ Tay Gia Đình',
+                style: TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.inkPrimary,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: Material(
+                  color: AppTheme.inkPrimary,
+                  borderRadius: HubRadius.pillAll,
+                  child: InkWell(
+                    onTap: () async {
+                      final confirm = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text(
+                            'Về Chế Độ Thường?',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          content: const Text(
+                            'Chuyển sang giao diện đầy đủ 4 tab cho con cháu quản lý sổ tay, lịch và tài chính.',
+                            style: TextStyle(fontSize: 16, height: 1.45),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              child: const Text('Ở lại',
+                                  style: TextStyle(fontSize: 16)),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: const Text('Về Chế Độ Thường',
+                                  style: TextStyle(fontSize: 16)),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirm == true) {
+                        state.toggleSeniorMode(false);
+                      }
+                    },
+                    borderRadius: HubRadius.pillAll,
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      child: Text(
+                        'Về Chế Độ Thường',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ],
         ),
-        body: IndexedStack(
-          index: _currentIndex,
+        body: Column(
           children: [
-            _isSeniorMode
-                ? const SeniorDashboardScreen()
-                : TodayGeneralDashboard(isSeniorMode: _isSeniorMode),
-            CalendarScreen(isSeniorMode: _isSeniorMode),
-            const NotebookAndVaultHub(),
-            const GenealogyDualView(),
+            if (state.activeSeasonalTheme.isActive &&
+                state.activeSeasonalTheme.greeting.isNotEmpty)
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                color: state.activeSeasonalTheme.primaryLight,
+                child: Row(
+                  children: [
+                    Icon(
+                      state.activeSeasonalTheme.icon,
+                      color: const Color(0xFFFEF08A),
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        state.activeSeasonalTheme.greeting,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const Expanded(child: SeniorDashboardScreen()),
           ],
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _currentIndex,
-          onDestinationSelected: (idx) => setState(() => _currentIndex = idx),
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.today), label: 'Hôm nay'),
-            NavigationDestination(icon: Icon(Icons.calendar_month), label: 'Lịch & Giỗ'),
-            NavigationDestination(icon: Icon(Icons.menu_book), label: 'Sổ tay & Két'),
-            NavigationDestination(icon: Icon(Icons.account_tree), label: 'Phả hệ'),
+      );
+    }
+
+    // Giao diện chuẩn 4 Tab với Top Space Pill & Bottom Dock thích ứng Sáng/Tối + Mùa Lễ Hội
+    final season = state.activeSeasonalTheme;
+    final dark = AppTheme.isDark(context);
+    final accent = season.isActive
+        ? season.primaryFor(dark ? Brightness.dark : Brightness.light)
+        : state.spaceSettings().accentColor;
+    final showPrivacyBtn = state.appSettings.showPrivacyButtonOnAppBar;
+    final privacyOn = state.isPrivacyMode;
+
+    return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: 64,
+        titleSpacing: 16,
+        title: GestureDetector(
+          onTap: () => _showSpacePicker(context, state),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+            decoration: BoxDecoration(
+              color: AppTheme.cardColor(context),
+              borderRadius: HubRadius.pillAll,
+              border: Border.all(
+                color: season.isActive
+                    ? accent.withValues(alpha: dark ? 0.35 : 0.25)
+                    : AppTheme.border(context),
+              ),
+              boxShadow: dark ? const [] : AppTheme.softShadow,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: dark ? 0.22 : 0.14),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(_spaceIcon(state.activeSpace), color: accent, size: 18),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    state.spaceTitle,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.ink(context),
+                      letterSpacing: -0.2,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 18,
+                  color: AppTheme.muted(context),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          if (showPrivacyBtn) ...[
+            _HeaderIconPill(
+              tooltip: privacyOn
+                  ? 'Tắt chế độ riêng tư'
+                  : 'Bật chế độ riêng tư (ẩn số tiền & SĐT)',
+              icon: privacyOn
+                  ? Icons.visibility_off_rounded
+                  : Icons.visibility_outlined,
+              color: privacyOn
+                  ? AppTheme.onTintAmber(context)
+                  : AppTheme.muted(context),
+              bgColor: privacyOn
+                  ? AppTheme.tintAmber(context)
+                  : AppTheme.cardColor(context),
+              onTap: () {
+                HubHaptics.light();
+                final next = !privacyOn;
+                state.togglePrivacyMode(next);
+                showHubSnackBar(
+                  context,
+                  next
+                      ? 'Đã bật Chế độ Riêng tư — tạm ẩn số tiền & SĐT.'
+                      : 'Đã tắt Chế độ Riêng tư — hiển thị đầy đủ thông tin.',
+                  icon: next
+                      ? Icons.visibility_off_rounded
+                      : Icons.visibility_rounded,
+                  accentColor: next ? const Color(0xFFFBBF24) : const Color(0xFF34D399),
+                  duration: const Duration(seconds: 2),
+                );
+              },
+            ),
+            const SizedBox(width: 8),
           ],
+          Builder(builder: (ctx) {
+            final unread = state.totalUnreadInboxCount;
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                _HeaderIconPill(
+                  tooltip: 'Hộp thư & Thông báo',
+                  icon: unread > 0
+                      ? Icons.notifications_active_rounded
+                      : Icons.notifications_outlined,
+                  color: unread > 0 ? accent : AppTheme.ink(context),
+                  bgColor: AppTheme.cardColor(context),
+                  onTap: () {
+                    HubHaptics.selection();
+                    Navigator.of(context).push(
+                      HubPageRoute<void>(
+                        builder: (_) => const InboxHubScreen(),
+                      ),
+                    );
+                  },
+                ),
+                if (unread > 0)
+                  Positioned(
+                    top: -3,
+                    right: -3,
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 5, vertical: 1.5),
+                        constraints: const BoxConstraints(minWidth: 18),
+                        decoration: BoxDecoration(
+                          color: AppTheme.loveRose,
+                          borderRadius: HubRadius.pillAll,
+                          border: Border.all(
+                            color: AppTheme.canvasColor(context),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Text(
+                          unread > 99 ? '99+' : '$unread',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          }),
+          const SizedBox(width: 8),
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: _HeaderIconPill(
+              tooltip: 'Cài đặt',
+              icon: Icons.settings_rounded,
+              color: AppTheme.ink(context),
+              bgColor: AppTheme.cardColor(context),
+              onTap: () => _openSettings(context, 0),
+            ),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (season.isActive)
+            Container(
+              height: 2.5,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: season.heroGradient),
+              ),
+            ),
+          if (state.isExploreMode)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              color: AppTheme.tintEmerald(context),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.explore_rounded,
+                    size: 15,
+                    color: AppTheme.onTintEmerald(context),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Bạn đang xem thử dữ liệu mẫu',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.onTintEmerald(context),
+                      ),
+                    ),
+                  ),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppTheme.primaryEmerald,
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      minimumSize: const Size(0, 28),
+                    ),
+                    onPressed: () {
+                      HubHaptics.selection();
+                      state.restartOnboarding();
+                    },
+                    child: const Text(
+                      'Tạo gia đình thật',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (privacyOn)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              color: AppTheme.subtleBg(context),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.visibility_off_rounded,
+                    size: 15,
+                    color: AppTheme.onTintAmber(context),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Chế độ Riêng tư đang bật — đang che số tiền & số điện thoại',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.ink(context),
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(0, 26),
+                    ),
+                    onPressed: () {
+                      HubHaptics.selection();
+                      state.togglePrivacyMode(false);
+                    },
+                    child: const Text('Hiện lại'),
+                  ),
+                ],
+              ),
+            ),
+          if (state.isPreviewingOtherMember)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              color: AppTheme.tintAmber(context),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.visibility_rounded,
+                    size: 16,
+                    color: AppTheme.onTintAmber(context),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Đang xem dưới vai trò: ${state.actingDisplayName} (${state.currentAccessLevel().shortLabelFor(state.activeSpace)})',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.onTintAmber(context),
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(0, 28),
+                    ),
+                    onPressed: () => state.setActingMember(null),
+                    child: const Text('Thoát'),
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey<int>(state.currentTabIndex),
+              tween: Tween<double>(begin: 0.88, end: 1.0),
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOutCubic,
+              builder: (context, opacity, child) => Opacity(
+                opacity: opacity,
+                child: child,
+              ),
+              child: IndexedStack(
+                index: state.currentTabIndex,
+                children: [
+                  TodayScreen(scrollController: _todayScroll),
+                  CalendarScreen(scrollController: _calendarScroll),
+                  NotebookHubScreen(scrollController: _notebookScroll),
+                  SpaceHubScreen(scrollController: _spaceScroll),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: _RefinedBottomDock(
+        currentIndex: state.currentTabIndex,
+        onSelected: (idx) => _handleTabSelected(state, idx),
+        spaceLabel: state.spaceHubNavLabel,
+        spaceIcon: _spaceIcon(state.activeSpace),
+        accentColor: accent,
+      ),
+    );
+  }
+}
+
+class _HeaderIconPill extends StatelessWidget {
+  final String tooltip;
+  final IconData icon;
+  final Color color;
+  final Color bgColor;
+  final VoidCallback onTap;
+
+  const _HeaderIconPill({
+    required this.tooltip,
+    required this.icon,
+    required this.color,
+    required this.bgColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppTheme.isDark(context);
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: bgColor,
+        shape: const CircleBorder(),
+        elevation: 0,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: AppTheme.border(context)),
+              boxShadow: dark ? const [] : AppTheme.softShadow,
+            ),
+            child: Icon(icon, color: color, size: 20),
+          ),
         ),
       ),
     );
   }
 }
 
-class TodayGeneralDashboard extends StatelessWidget {
-  final bool isSeniorMode;
-  const TodayGeneralDashboard({super.key, required this.isSeniorMode});
+class _RefinedBottomDock extends StatelessWidget {
+  final int currentIndex;
+  final ValueChanged<int> onSelected;
+  final String spaceLabel;
+  final IconData spaceIcon;
+  final Color accentColor;
 
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Card(
-          color: const Color(0xFFFEF3C7),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: Color(0xFFF59E0B), width: 1.2),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            children: [
-              Row(
-                children: const [
-                  Icon(Icons.favorite, color: Color(0xFFD97706), size: 28),
-                  SizedBox(width: 10),
-                  Text(
-                    'Nhịp Cầu Yêu Thương (Core)',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Color(0xFF92400E)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'Hôm nay là tròn 1 tuần chưa liên lạc với Bác Trưởng Chi 2. Hãy gửi một lời hỏi thăm sức khỏe!',
-                style: TextStyle(fontSize: 15, color: Color(0xFF78350F), height: 1.4),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  FilledButton.tonalIcon(
-                    icon: const Icon(Icons.call, size: 20),
-                    label: const Text('Gọi Điện'),
-                    onPressed: () {},
-                  ),
-                  const SizedBox(width: 10),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.chat_bubble_outline, size: 20),
-                    label: const Text('Nhắn Tin'),
-                    onPressed: () {},
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: const [
-                      Icon(Icons.medication, color: Color(0xFF10B981), size: 26),
-                      SizedBox(width: 10),
-                      Text('Thuốc Uống Sáng (08:00)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    ],
-                  ),
-                  const Chip(
-                    label: Text('Đã nhắc', style: TextStyle(fontSize: 12, color: Colors.green)),
-                    backgroundColor: Color(0xFFDCFCE7),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              const Text('1 viên Amlodipine 5mg (Huyết áp) - Uống sau ăn', style: TextStyle(fontSize: 14)),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
+  const _RefinedBottomDock({
+    required this.currentIndex,
+    required this.onSelected,
+    required this.spaceLabel,
+    required this.spaceIcon,
+    required this.accentColor,
+  });
 
-class NotebookAndVaultHub extends StatefulWidget {
-  const NotebookAndVaultHub({super.key});
-
-  @override
-  State<NotebookAndVaultHub> createState() => _NotebookAndVaultHubState();
-}
-
-class _NotebookAndVaultHubState extends State<NotebookAndVaultHub> with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
+  Color _readableAccent(bool dark) {
+    if (!dark) return accentColor;
+    // Lift dark-mode icon/text luminance while preserving space hue
+    final hsl = HSLColor.fromColor(accentColor);
+    return hsl.withLightness(hsl.lightness.clamp(0.62, 0.78)).toColor();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        TabBar(
-          controller: _tabController,
-          labelColor: const Color(0xFF1B5E20),
-          indicatorColor: const Color(0xFF1B5E20),
-          tabs: const [
-            Tab(icon: Icon(Icons.account_balance_wallet), text: 'Thu Chi Gia Đình'),
-            Tab(icon: Icon(Icons.enhanced_encryption), text: 'Két Giấy Tờ (AES-256)'),
-          ],
-        ),
-        Expanded(
-          child: TabBarView(
-            controller: _tabController,
-            children: const [
-              FinancesScreen(isSeniorMode: false),
-              VaultScreen(),
-            ],
+    final dark = AppTheme.isDark(context);
+    final activeFg = _readableAccent(dark);
+    final items = [
+      (icon: Icons.wb_sunny_rounded, outline: Icons.wb_sunny_outlined, label: 'Hôm Nay'),
+      (icon: Icons.calendar_month_rounded, outline: Icons.calendar_month_outlined, label: 'Lịch'),
+      (icon: Icons.auto_stories_rounded, outline: Icons.auto_stories_outlined, label: 'Sổ Tay'),
+      (icon: spaceIcon, outline: spaceIcon, label: spaceLabel),
+    ];
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.cardColor(context),
+        border: Border(
+          top: BorderSide(
+            color: AppTheme.divider(context),
+            width: 0.8,
           ),
         ),
-      ],
+        boxShadow: dark
+            ? const []
+            : [
+                BoxShadow(
+                  color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+                  blurRadius: 20,
+                  offset: const Offset(0, -4),
+                ),
+              ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: List.generate(items.length, (idx) {
+              final item = items[idx];
+              final active = idx == currentIndex;
+              return Expanded(
+                child: InkWell(
+                  onTap: () => onSelected(idx),
+                  borderRadius: HubRadius.smAll,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: active
+                          ? accentColor.withValues(alpha: dark ? 0.22 : 0.12)
+                          : Colors.transparent,
+                      borderRadius: HubRadius.smAll,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          active ? item.icon : item.outline,
+                          size: 22,
+                          color: active ? activeFg : AppTheme.muted(context),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          item.label,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: active ? FontWeight.w800 : FontWeight.w500,
+                            color: active ? activeFg : AppTheme.muted(context),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
+      ),
     );
   }
 }

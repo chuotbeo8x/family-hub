@@ -1,61 +1,319 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/hub_components.dart';
+import '../data/genealogy_state.dart';
 
+/// 360-degree Ego-Centric Kinship Constellation dynamically centered around ANY chosen [egoMemberId].
 class EgoNetworkGraphWidget extends StatelessWidget {
-  const EgoNetworkGraphWidget({super.key});
+  final List<ClanMember> members;
+  final String? egoMemberId;
+  final void Function(ClanMember member)? onSelectMember;
+  final bool largeText;
+
+  const EgoNetworkGraphWidget({
+    super.key,
+    this.members = const [],
+    this.egoMemberId,
+    this.onSelectMember,
+    this.largeText = false,
+  });
+
+  ClanMember? _findById(String? id) {
+    if (id == null) return null;
+    for (final m in members) {
+      if (m.id == id) return m;
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 1,
-      child: Padding(
-        padding: const EdgeInsets.all(24.0),
+    final ego = _findById(egoMemberId) ??
+        members.where((m) => m.side == 'SELF').firstOrNull ??
+        members.firstOrNull;
+
+    final spouse = ego != null ? _findById(ego.spouseId) : null;
+    final directParent = ego != null ? _findById(ego.parentId) : null;
+    final inLawParent = spouse != null ? _findById(spouse.parentId) : null;
+
+    final children = ego != null
+        ? members
+            .where((m) =>
+                m.parentId == ego.id ||
+                (spouse != null && m.parentId == spouse.id))
+            .toList()
+        : <ClanMember>[];
+
+    final siblings = (ego != null && ego.parentId != null)
+        ? members
+            .where((m) => m.parentId == ego.parentId && m.id != ego.id)
+            .toList()
+        : <ClanMember>[];
+
+    // Collect distinct satellite nodes dynamically around the chosen Ego
+    final seen = <String>{if (ego != null) ego.id};
+    final rawSatellites = <({ClanMember member, String badge, Color color})>[];
+
+    void addSat(ClanMember? m, String badge, Color color) {
+      if (m != null && seen.add(m.id)) {
+        rawSatellites.add((member: m, badge: badge, color: color));
+      }
+    }
+
+    addSat(spouse, 'Vợ / Chồng', AppTheme.loveRose);
+    addSat(directParent, 'Cha / Mẹ', const Color(0xFF0284C7));
+    addSat(inLawParent, 'Bên Ngoại / Thông gia', const Color(0xFF9333EA));
+    for (final s in siblings) {
+      addSat(s, 'Anh / Chị / Em', AppTheme.primaryAmber);
+    }
+    for (final c in children) {
+      addSat(c, 'Con cái', AppTheme.primaryEmerald);
+    }
+    // Include grandparent or maternal relatives if network is small
+    if (directParent != null) {
+      addSat(_findById(directParent.parentId), 'Ông / Cụ', AppTheme.royalIndigo);
+    }
+
+    final satellites =
+        <({ClanMember member, String badge, Color color, double angle})>[];
+    final count = rawSatellites.length;
+    for (var i = 0; i < count; i++) {
+      final angle = -math.pi / 2 + (2 * math.pi * i / count);
+      satellites.add((
+        member: rawSatellites[i].member,
+        badge: rawSatellites[i].badge,
+        color: rawSatellites[i].color,
+        angle: angle,
+      ));
+    }
+
+    final canvasSize = largeText ? 540.0 : 480.0;
+    final center = Offset(canvasSize / 2, canvasSize / 2);
+    final orbitRadius = largeText ? 176.0 : 158.0;
+
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          StatusPill(
+            label:
+                'MẠNG LƯỚI 360° • TÂM: ${(ego?.name ?? "TÔI").toUpperCase()}',
+            backgroundColor: const Color(0xFFFEF3C7),
+            textColor: AppTheme.primaryAmberDark,
+            fontSize: 11,
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: canvasSize,
+            height: canvasSize,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _ConstellationPainter(
+                      center: center,
+                      orbitRadius: orbitRadius,
+                      angles: satellites.map((s) => s.angle).toList(),
+                      colors: satellites.map((s) => s.color).toList(),
+                    ),
+                  ),
+                ),
+
+                for (final sat in satellites)
+                  Positioned(
+                    left: center.dx + math.cos(sat.angle) * orbitRadius - 58,
+                    top: center.dy + math.sin(sat.angle) * orbitRadius - 46,
+                    child: _SatelliteChip(
+                      member: sat.member,
+                      badge: sat.badge,
+                      color: sat.color,
+                      largeText: largeText,
+                      onTap: onSelectMember == null
+                          ? null
+                          : () => onSelectMember!(sat.member),
+                    ),
+                  ),
+
+                // Center Ego node
+                Positioned(
+                  left: center.dx - 64,
+                  top: center.dy - 64,
+                  child: GestureDetector(
+                    onTap: (ego != null && onSelectMember != null)
+                        ? () => onSelectMember!(ego)
+                        : null,
+                    child: Container(
+                      width: 128,
+                      height: 128,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const LinearGradient(
+                          colors: [
+                            AppTheme.primaryEmerald,
+                            Color(0xFF0F172A),
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        border: Border.all(
+                          color: const Color(0xFFFDE68A),
+                          width: 3,
+                        ),
+                        boxShadow:
+                            AppTheme.coloredShadow(AppTheme.primaryEmeraldDark),
+                      ),
+                      padding: const EdgeInsets.all(10),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text(
+                            'TÂM (EGO)',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                              color: Color(0xFFFDE68A),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            ego?.name ?? 'Chủ hộ',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: largeText ? 14 : 13,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SatelliteChip extends StatelessWidget {
+  final ClanMember member;
+  final String badge;
+  final Color color;
+  final bool largeText;
+  final VoidCallback? onTap;
+
+  const _SatelliteChip({
+    required this.member,
+    required this.badge,
+    required this.color,
+    required this.largeText,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppTheme.isDark(context);
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 116,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppTheme.cardColor(context),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: color.withValues(alpha: dark ? 0.55 : 0.35),
+            width: 1.4,
+          ),
+          boxShadow: dark ? const [] : AppTheme.softShadow,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'Góc Nhìn Cá Nhân 360° (Nội & Ngoại)',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            PersonMonogramAvatar(
+              name: member.name,
+              size: largeText ? 38 : 34,
+              startColor: color,
+              endColor: color.withValues(alpha: 0.78),
             ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _buildCircleNode('Bố/Mẹ Đẻ', const Color(0xFFE0F2FE)),
-                const SizedBox(width: 16),
-                _buildCircleNode('Tôi (Ego)', const Color(0xFFFEF08A), isMe: true),
-                const SizedBox(width: 16),
-                _buildCircleNode('Vợ/Chồng', const Color(0xFFFCE7F3)),
-                const SizedBox(width: 16),
-                _buildCircleNode('Bố/Mẹ Vợ', const Color(0xFFF3E8FF)),
-              ],
+            const SizedBox(height: 6),
+            Text(
+              badge.toUpperCase(),
+              style: TextStyle(
+                fontSize: 8.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.3,
+                color: color,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              member.name,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: largeText ? 12.5 : 11.5,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.ink(context),
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _buildCircleNode(String name, Color bg, {bool isMe = false}) {
-    return Container(
-      width: 80,
-      height: 80,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: bg,
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: isMe ? const Color(0xFFCA8A04) : Colors.black12,
-          width: isMe ? 2.5 : 1,
-        ),
-      ),
-      child: Text(
-        name,
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: isMe ? FontWeight.bold : FontWeight.w500,
-        ),
-      ),
-    );
+class _ConstellationPainter extends CustomPainter {
+  final Offset center;
+  final double orbitRadius;
+  final List<double> angles;
+  final List<Color> colors;
+
+  const _ConstellationPainter({
+    required this.center,
+    required this.orbitRadius,
+    required this.angles,
+    required this.colors,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final ringPaint = Paint()
+      ..color = const Color(0xFFCBD5E1)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+
+    canvas.drawCircle(center, orbitRadius * 0.58, ringPaint);
+    canvas.drawCircle(center, orbitRadius, ringPaint);
+
+    for (var i = 0; i < angles.length; i++) {
+      final target = Offset(
+        center.dx + math.cos(angles[i]) * orbitRadius,
+        center.dy + math.sin(angles[i]) * orbitRadius,
+      );
+      final spokePaint = Paint()
+        ..color = colors[i].withValues(alpha: 0.38)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(center, target, spokePaint);
+    }
   }
+
+  @override
+  bool shouldRepaint(covariant _ConstellationPainter oldDelegate) =>
+      oldDelegate.angles.length != angles.length;
 }

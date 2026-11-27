@@ -45,7 +45,7 @@
   export function getNextDeathAnniversarySolar(lunarDay: number, lunarMonth: number, isLeap: boolean, fromYear: number): SolarDate;
   ```
 
-- [ ] **Step 1: Write failing unit tests for solar-lunar conversion and anniversary calculation**
+- [x] **Step 1: Write failing unit tests for solar-lunar conversion and anniversary calculation**
 
 ```typescript
 // backend/tests/unit/lunar-calendar.test.ts
@@ -66,21 +66,21 @@ describe('Lunar Calendar Engine', () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `npm test backend/tests/unit/lunar-calendar.test.ts`
 Expected: FAIL (Cannot find module `../../src/utils/lunar-calendar`)
 
-- [ ] **Step 3: Implement `solarToLunar`, `lunarToSolar`, `getNextDeathAnniversarySolar` in `backend/src/utils/lunar-calendar.ts`**
+- [x] **Step 3: Implement `solarToLunar`, `lunarToSolar`, `getNextDeathAnniversarySolar` in `backend/src/utils/lunar-calendar.ts`**
 
 Implement Ho Ngoc Duc's astronomical algorithm for timezone GMT+7 with JD (Julian Day Number) and lunar leap month tables.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `npm test backend/tests/unit/lunar-calendar.test.ts`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/src/utils/lunar-calendar.ts backend/tests/unit/lunar-calendar.test.ts
@@ -109,7 +109,7 @@ git commit -m "feat(calendar): implement Vietnamese lunar calendar and death ann
   export function buildEgoCentricNetwork(userProfileId: string, edges: Edge[], maxDepth: number): EgoNetworkNode[];
   ```
 
-- [ ] **Step 1: Write failing unit tests for cycle detection and ego-network traversal**
+- [x] **Step 1: Write failing unit tests for cycle detection and ego-network traversal**
 
 ```typescript
 // backend/tests/unit/graph-engine.test.ts
@@ -138,21 +138,21 @@ describe('Genealogy Graph Engine', () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `npm test backend/tests/unit/graph-engine.test.ts`
 Expected: FAIL with "function not defined"
 
-- [ ] **Step 3: Implement cycle detection (DFS with visited sets) and BFS ego-network search**
+- [x] **Step 3: Implement cycle detection (DFS with visited sets) and BFS ego-network search**
 
 Implement algorithms in `backend/src/services/graph-engine.ts`.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `npm test backend/tests/unit/graph-engine.test.ts`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/src/services/graph-engine.ts backend/tests/unit/graph-engine.test.ts
@@ -178,7 +178,7 @@ git commit -m "feat(graph): implement relationship validation, cycle detection a
   export function checkEmergencyAccess(grant: EmergencyAccessGrant, currentTime: Date): boolean;
   ```
 
-- [ ] **Step 1: Write failing unit test for promote-to-family and emergency access verification**
+- [x] **Step 1: Write failing unit test for promote-to-family and emergency access verification**
 
 ```typescript
 // backend/tests/unit/sharing-bridge.test.ts
@@ -202,21 +202,21 @@ describe('Sharing & Privacy Bridge', () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `npm test backend/tests/unit/sharing-bridge.test.ts`
 Expected: FAIL
 
-- [ ] **Step 3: Implement `promoteExpenseToFamily` and `checkEmergencyAccess`**
+- [x] **Step 3: Implement `promoteExpenseToFamily` and `checkEmergencyAccess`**
 
 Write implementation in `backend/src/services/sharing-bridge.ts`.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `npm test backend/tests/unit/sharing-bridge.test.ts`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/src/services/sharing-bridge.ts backend/tests/unit/sharing-bridge.test.ts
@@ -251,7 +251,7 @@ git commit -m "feat(bridge): implement personal-family promotion and emergency a
   }
   ```
 
-- [ ] **Step 1: Write failing unit test for notification routing and multi-channel dispatch**
+- [x] **Step 1: Write failing unit test for notification routing and multi-channel dispatch**
 
 ```typescript
 // backend/tests/unit/notification-dispatcher.test.ts
@@ -283,19 +283,19 @@ describe('Notification Dispatcher', () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `npm test backend/tests/unit/notification-dispatcher.test.ts`
 Expected: FAIL
 
-- [ ] **Step 3: Implement `NotificationDispatcher` in `backend/src/services/notification-dispatcher.ts`**
+- [x] **Step 3: Implement `NotificationDispatcher` in `backend/src/services/notification-dispatcher.ts`**
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `npm test backend/tests/unit/notification-dispatcher.test.ts`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/src/services/notification-dispatcher.ts backend/tests/unit/notification-dispatcher.test.ts
@@ -315,7 +315,7 @@ git commit -m "feat(notifications): implement multi-channel notification dispatc
 - Consumes: PostgreSQL connection.
 - Produces: Complete table structure for `Clans`, `Families`, `FamilyMembers`, `Profiles`, `Relationships`, `Expenses`, `HealthRecords`, `Documents`.
 
-- [ ] **Step 1: Write SQL migrations with Row-Level Security isolating family data from other families and clans**
+- [x] **Step 1: Write SQL migrations with Row-Level Security isolating family data from other families and clans**
 
 ```sql
 -- backend/migrations/002_row_level_security.sql
@@ -329,21 +329,21 @@ CREATE POLICY family_members_only ON expenses
   );
 ```
 
-- [ ] **Step 2: Write failing integration test verifying cross-family isolation**
+- [x] **Step 2: Write failing integration test verifying cross-family isolation**
 
 Test that User A in Family 1 cannot select or insert expenses into Family 2.
 
-- [ ] **Step 3: Run integration test to verify failure**
+- [x] **Step 3: Run integration test to verify failure**
 
 Run: `npm test backend/tests/integration/db-rls.test.ts`
 Expected: FAIL (Policies not applied)
 
-- [ ] **Step 4: Execute migrations and verify security policies pass**
+- [x] **Step 4: Execute migrations and verify security policies pass**
 
 Run: `npm test backend/tests/integration/db-rls.test.ts`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/migrations/
@@ -368,21 +368,21 @@ git commit -m "feat(db): create database schema and postgresql row-level securit
   }
   ```
 
-- [ ] **Step 1: Write unit test for reminder scheduling and cancellation logic**
+- [x] **Step 1: Write unit test for reminder scheduling and cancellation logic**
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `flutter test test/local_alarm_service_test.dart`
 Expected: FAIL
 
-- [ ] **Step 3: Implement `LocalAlarmService` handling timezone-aware recurrent reminders**
+- [x] **Step 3: Implement `LocalAlarmService` handling timezone-aware recurrent reminders**
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `flutter test test/local_alarm_service_test.dart`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add mobile/lib/core/notifications/ mobile/test/
@@ -403,21 +403,21 @@ git commit -m "feat(mobile): implement offline-capable local alarm and medicine 
 - Consumes: Graph Models from Task 2.
 - Produces: Interactive Widget with zoom/pan and toggle between "Cây Phụ Hệ Dòng Họ" and "Mạng Lưới Họ Hàng 360°".
 
-- [ ] **Step 1: Write widget test verifying mode switching between Patrilineal View and Ego-Centric View**
+- [x] **Step 1: Write widget test verifying mode switching between Patrilineal View and Ego-Centric View**
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `flutter test test/genealogy_view_test.dart`
 Expected: FAIL
 
-- [ ] **Step 3: Implement interactive graph rendering with toggle switch and node detail dialogs**
+- [x] **Step 3: Implement interactive graph rendering with toggle switch and node detail dialogs**
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `flutter test test/genealogy_view_test.dart`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add mobile/lib/features/genealogy/ mobile/test/
@@ -440,7 +440,7 @@ git commit -m "feat(ui): implement dual-view interactive genealogy viewer with z
   export function parseTelegramQuickLog(messageText: string): ParsedQuickExpense | null;
   ```
 
-- [ ] **Step 1: Write failing unit test for natural language expense parsing from chat**
+- [x] **Step 1: Write failing unit test for natural language expense parsing from chat**
 
 ```typescript
 // backend/tests/unit/telegram-bot-adapter.test.ts
@@ -454,19 +454,19 @@ describe('Telegram Quick Log Parser', () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `npm test backend/tests/unit/telegram-bot-adapter.test.ts`
 Expected: FAIL
 
-- [ ] **Step 3: Implement regex/NLP pattern matching for Vietnamese shorthand expense logs**
+- [x] **Step 3: Implement regex/NLP pattern matching for Vietnamese shorthand expense logs**
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `npm test backend/tests/unit/telegram-bot-adapter.test.ts`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/src/adapters/telegram-bot-adapter.ts backend/tests/unit/telegram-bot-adapter.test.ts

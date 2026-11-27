@@ -1,0 +1,276 @@
+# Nhật Ký Quyết Định Sản Phẩm — Family Hub & Clan OS
+
+Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thống nhất trong quá trình trao đổi để triển khai ở các phiên bản tiếp theo.
+
+---
+
+## DEC-001: Không tạo mặc định Không gian Dòng họ khi khởi tạo hồ sơ (Onboarding)
+- **Trạng thái:** Đã chốt
+- **Bối cảnh:** Hiện tại khi người dùng tạo hồ sơ mới, app mặc định sinh luôn một Không gian Dòng họ và tự gán người tạo làm "Trưởng họ", dễ gây phân mảnh nhiều cây trùng lặp trong cùng một dòng họ và nhạy cảm về tôn ti văn hóa.
+- **Quyết định:**
+  - Khi Onboarding mới, hệ thống chỉ khởi tạo **Cá nhân** và **Gia đình (Tổ ấm)** (trong Gia đình vẫn hỗ trợ ghi lịch giỗ ông bà nội/ngoại và quan hệ họ hàng gần).
+  - Không gian **Dòng họ** là tùy chọn (Opt-in). Khi chưa tham gia Dòng họ nào, màn hình Dòng họ hiển thị 2 lựa chọn rõ ràng:
+    1. **Tham gia Dòng họ đã có** *(bằng Mã mời / Quét QR)*.
+    2. **Khởi tạo Dòng họ mới** *(dành cho người tiên phong dựng phả hệ cho họ mình)*.
+
+---
+
+## DEC-002: Tách bạch "Quản trị viên số" khỏi chức danh truyền thống "Trưởng họ"
+- **Trạng thái:** Đã chốt
+- **Quyết định:**
+  - **Vai trò kỹ thuật trên ứng dụng:** *Người khởi tạo / Quản trị viên số / Ban biên tập Gia phả / Biên tập viên Chi* — quản lý dữ liệu, duyệt thành viên, phân quyền.
+  - **Chức danh truyền thống trong dòng họ:** *Trưởng họ (Tộc trưởng) / Trưởng chi / Hội đồng gia tộc* — là thuộc tính danh dự gắn đúng cho cá nhân ngoài đời thực (có thể gắn ngay cả khi cụ đó chưa dùng app hoặc chỉ dùng Chế độ Người cao tuổi).
+  - Người tự khởi tạo Dòng họ mới được gán vai trò **Quản trị viên số (Người khởi tạo)**, không tự động gắn danh xưng "Trưởng họ".
+
+---
+
+## DEC-003: Tham gia Dòng họ chỉ qua Mã mời / QR (Không làm Tìm kiếm toàn cục)
+- **Trạng thái:** Đã chốt
+- **Lý do:** Tránh phình to phạm vi dữ liệu toàn cục (Global Directory), giảm rủi ro lộ thông tin gia phả/thành viên và tránh nhầm lẫn giữa các dòng họ trùng tên ở cùng địa phương.
+- **Quyết định:**
+  - Luồng tham gia Dòng họ duy nhất là qua **Mã mời / Liên kết / Quét QR** do Quản trị viên số hoặc thành viên được ủy quyền cấp.
+  - Nếu thành viên mới đã tự tạo Gia đình riêng trước đó, khi quét mã mời vào Dòng họ sẽ sử dụng cơ chế khớp & liên kết `Person` toàn cục (giữ nguyên dữ liệu Gia đình riêng, chỉ nối hồ sơ vào cây Dòng họ).
+
+---
+
+## DEC-004: Cơ chế Sáp nhập / Ghép nhánh Dòng họ khi nhiều người lỡ tự lập riêng
+- **Trạng thái:** Đã ghi nhận hướng thiết kế (chờ chốt chi tiết khi làm)
+- **Các kịch bản cần hỗ trợ:**
+  1. **Cây phụ nhỏ / gần trống:** Tham gia cây chính qua mã mời → khớp `Person` trùng (SĐT / Tên + Năm sinh) → lưu trữ hoặc xóa cây phụ.
+  2. **Ghép Chi / Ghép Nhánh vào Đại Tộc (Anchor-Node Merge):**
+     - Quản trị nhánh phụ gửi yêu cầu ghép (qua QR/mã ghép nhánh do Quản trị cây chính cấp).
+     - Chọn **Nút Neo chung (Anchor Person)** (ví dụ cụ Tổ Chi 2 trùng nhau ở 2 cây).
+     - **Màn hình Xem trước (Dry-Run)** chia 3 nhóm: *Thêm mới (Xanh)*, *Trùng người cần gộp trường (Vàng — thông tin không chọn đẩy vào Ghi chú để không mất dữ liệu)*, *Xung đột quan hệ (Đỏ — bắt buộc chọn)*.
+     - **Snapshot & Hoàn tác (Undo trong 30 ngày)** trước khi chốt ghép.
+     - **Giữ quyền sau ghép:** Quản trị nhánh phụ tự động trở thành **Biên tập viên / Phó quản trị Chi** tương ứng trong cây Đại tộc.
+  3. **Sáp nhập 2 bản Đại tộc song song:** Chọn Cụ Thủy tổ làm Nút Neo → đối chiếu đệ quy từ đời trên xuống dưới, gom *Nếp nhà / Lịch giỗ / Quỹ họ* vào hàng đợi chờ Ban biên tập duyệt gộp.
+
+
+---
+
+## DEC-005: Mô hình 2 bên Nội – Ngoại & Phân tầng nhắc lịch giỗ theo từng Dòng họ
+- **Trạng thái:** Đã chốt
+- **Quyết định:**
+  - Mỗi Dòng họ trong tài khoản của người dùng có nhãn góc nhìn cá nhân: **Bên Nội / Bên Ngoại / Nhà Thông Gia / Khác** kèm màu phân biệt nhẹ.
+  - **Tab Hôm Nay & Tab Lịch:** Hợp nhất lịch giỗ & sự kiện của tất cả các Dòng họ tham gia (có chấm màu + tag ngắn + bộ lọc nhanh *Tất cả | Bên Nội | Bên Ngoại*).
+  - **Mức độ nhắc nhở ngày giỗ cấu hình riêng theo từng Dòng họ** (tránh làm phiền với họ lớn 200+ người):
+    1. **Nhánh trực hệ + Đại lễ Giỗ Tổ chung** *(mặc định: Ông bà, Bố mẹ, Cô dì chú bác ruột + Giỗ Tổ chung)*.
+    2. **Toàn bộ Chi của mình**.
+    3. **Toàn bộ Đại tộc** *(dành cho Ban biên tập / Hội đồng gia tộc)*.
+  - **Quỹ họ, Gia phả, Bảng tin:** Luôn tách biệt 100% theo từng Dòng họ, không trộn lẫn.
+
+---
+
+## DEC-006: Quyền riêng tư 3 vòng tròn & Các quan hệ thực tế nhạy cảm trên Gia phả
+- **Trạng thái:** Đã chốt
+- **Quyết định:**
+  - **Phân lớp riêng tư (Privacy Rings):**
+    - *Thông tin cơ bản trên cây* (Họ tên, Vai vế, Năm sinh/mất, Ảnh đại diện): Hiển thị trong toàn Dòng họ.
+    - *Thông tin liên hệ* (SĐT, Email, Địa chỉ, Nơi làm việc): Mặc định chỉ hiện với **Gia đình gần / Nhánh ruột thịt**; chính chủ (hoặc Quản trị nếu là người lớn tuổi chưa dùng app) tự bật chia sẻ cho toàn Dòng họ khi muốn.
+    - *Tài chính, Sức khỏe, Két sắt:* Khóa hoàn toàn trong không gian Cá nhân / Gia đình.
+    - *Người đã khuất:* Ngày giỗ Âm lịch, tiểu sử, ảnh thờ và **tọa độ GPS mộ phần** mặc định mở cho toàn Dòng họ để phục vụ tảo mộ; ghi chú nhạy cảm/di chúc vẫn giữ trong Két Gia đình.
+  - **Hỗ trợ đầy đủ quan hệ ngoài đời thật:**
+    - Hỗ trợ nhiều cuộc hôn nhân (tái hôn / vợ cả – vợ lẽ thời xưa) với trạng thái *Đang chung sống / Đã ly hôn / Đã mất vợ-chồng*.
+    - Quan hệ đã ly hôn hiển thị **nét đứt mảnh** và có tùy chọn *"Ẩn người cũ ở chế độ xem rút gọn, chỉ hiện trong hồ sơ chi tiết"*.
+    - Hỗ trợ gắn nhãn tinh tế cho **Con nuôi** (đường nối nét chấm) và con theo cặp cha/mẹ sinh học hoặc đơn thân.
+  - **Quyền tự cập nhật hồ sơ:** Thành viên đã nhận hồ sơ (`Claim`) được tự sửa ảnh, SĐT, tiểu sử của chính mình & con nhỏ; các thay đổi cấu trúc cây (cha/mẹ/vai vế) hoặc xóa người đi qua bước duyệt của Quản trị viên số.
+
+---
+
+## DEC-007: Kiến trúc Offline-First ↔ Cloud Sync theo Từng Thực Thể (Entity-Level Sync)
+- **Trạng thái:** Đã chốt
+- **Quyết định:**
+  - **100% hoạt động Offline mượt mà** (xem gia phả, văn khấn, tọa độ mộ phần, tick thuốc, ghi chi tiêu ngay cả khi mất mạng ở quê/nghĩa trang).
+  - **Đồng bộ theo từng thực thể (Entity-Level Sync)** thay vì ghi đè 1 file JSON lớn: mỗi bảng dữ liệu dùng UUID + `updated_at` + `version` + `deleted_at` (**Soft Delete**).
+  - **Outbox Queue tại máy:** Ghi SQLite tức thì (0ms lag) → xếp hàng đợi `Outbox` → tự đồng bộ 2 chiều qua `last_sync_cursor` khi có mạng.
+  - **Xử lý xung đột theo nhóm dữ liệu:**
+    - *Thu chi, Việc nhà, Lịch, Tin nhắn, RSVP:* Field-level merge + Last-Write-Wins theo `updated_at`.
+    - *Gia phả:* Optimistic Locking (`version`) + **Lịch sử chỉnh sửa (Audit Log / Revision History)** để đối chiếu và khôi phục 1 chạm, không âm thầm mất dữ liệu.
+  - **Ảnh & Két sắt:** Nén ảnh phía client (WebP/JPEG ~200–400KB) lưu Object Storage + cache thumbnail offline; tài liệu **Két sắt mã hóa đầu cuối (E2EE) ngay trên thiết bị trước khi upload**.
+
+
+---
+
+## DEC-008: Minh bạch Quỹ Họ & Đóng góp công đức (VietQR + Sổ cái không xóa dấu)
+- **Trạng thái:** Đã chốt
+- **Quyết định:**
+  - Phân tách quỹ theo từng **Đợt / Chiến dịch** (Giỗ Tổ, Khuyến học, Tu sửa Từ đường...).
+  - Hỗ trợ sinh mã **VietQR động chuẩn Napas** (miễn phí giao dịch, tự điền sẵn STK Thủ quỹ/Ban quản trị + số tiền + nội dung chuẩn hóa) để con cháu quét chuyển khoản nhanh, Thủ quỹ xác nhận đối soát.
+  - Hỗ trợ đóng theo **Hộ gia đình / Đinh / Tùy tâm**, có tùy chọn **ẩn số tiền công khai** (người ngoài chỉ thấy *Tên + Đã đóng góp*, Thủ quỹ & Ban kiểm soát thấy đủ số tiền).
+  - **Không xóa trắng giao dịch quỹ:** Mọi khoản chi cho phép đính kèm ảnh hóa đơn; ghi nhầm chỉ được tạo **bút toán điều chỉnh (Void/Hoàn)** lưu vĩnh viễn trong lịch sử; hỗ trợ xuất **Báo cáo Thu–Chi PDF** 1 chạm để in dán tại Từ đường.
+
+---
+
+## DEC-009: Tính kế thừa tài khoản (Digital Legacy) & Chống khóa chết dữ liệu
+- **Trạng thái:** Đã chốt
+- **Quyết định:**
+  - **Phó quản trị dự phòng (Backup Co-Admin):** Khuyến nghị/nhắc chỉ định tối thiểu 1 Phó quản trị khi Dòng họ có từ 2 thành viên tài khoản trở lên.
+  - **Quy trình Kế thừa có thời gian chờ (Succession Protocol):** Khi Quản trị chính không phản hồi/mất quyền truy cập, tối thiểu **2 thành viên đã xác minh** (Phó quản trị / Trưởng chi) cùng xác nhận yêu cầu bàn giao → hệ thống gửi cảnh báo khẩn (Push + Email/SMS) tới chủ cũ trong **7 ngày**; nếu không bị từ chối, quyền Quản trị số tự động chuyển tiếp an toàn.
+  - **Két sắt E2EE an toàn không mất chìa:** Sinh **Tờ Mã Khôi Phục giấy (Recovery QR/Code)** lúc khởi tạo Két sắt + kết hợp ủy quyền **Break-Glass 48h** có cảnh báo khẩn P0 xuyên giờ yên tĩnh.
+  - **Data Portability (Mang dữ liệu về nhà):** Luôn cho phép xuất **Gia phả chuẩn GEDCOM + PDF khổ lớn + JSON Backup**.
+
+
+---
+
+## DEC-010: Hạ tầng 100% Hệ sinh thái Google (Giữ nguyên PostgreSQL + Node.js) & Mô hình Chi phí bền vững
+- **Trạng thái:** Đã chốt
+- **Nguyên tắc:** Gom toàn bộ vận hành về **1 tài khoản Google Cloud / Firebase (1 hóa đơn duy nhất)**, **không đổi sang NoSQL/Firestore** để giữ nguyên sức mạnh của kiến trúc **PostgreSQL + RLS + Node.js/TypeScript** đã xây cho Gia phả, Ghép nhánh và Đối soát Quỹ họ.
+- **Kiến trúc triển khai:**
+  - **Backend API:** Deploy nguyên `backend/` Node.js lên **Google Cloud Run** *(Free 2M request/tháng, scale về 0 = \$0 khi rảnh)*.
+  - **Database (PostgreSQL + RLS):**
+    - *Giai đoạn 1 (tiết kiệm tối đa):* PostgreSQL chạy trên **GCP Compute Engine `e2-micro`** (Always Free US ~\$0/tháng tận dụng kiến trúc Offline-First, hoặc Singapore ~\$6–8/tháng) + tự động backup hằng ngày sang GCS.
+    - *Giai đoạn 2 (khi tăng trưởng):* Đổi duy nhất biến `DATABASE_URL` sang **Google Cloud SQL for PostgreSQL** (managed hoàn toàn, không sửa code).
+  - **Xác thực & Thông báo:** **Firebase Auth** *(Google / Apple / Email = \$0; hạn chế SMS OTP, ưu tiên xác minh chéo QR)* + **Firebase Cloud Messaging (FCM)** *(\$0)* + **Google Cloud Scheduler** *(Free 3 job/tháng cho Daily Digest & nhắc giỗ)*.
+  - **Lưu trữ Ảnh & Két sắt:** **Google Cloud Storage (GCS)** kèm nén ảnh phía máy (~40–250KB), cache dài hạn trên thiết bị, và mã hóa đầu cuối (E2EE) cho tài liệu Két sắt trước khi upload.
+  - **Giám sát & Kiểm soát chi phí:** Firebase Crashlytics, Analytics, Remote Config, App Check, và **GCP Billing Budget Alert** (`\$5 / \$15 / \$30`).
+- **Mô hình doanh thu (Freemium văn minh — 0 quảng cáo rác):**
+  - **Miễn phí trọn đời** toàn bộ tính năng Gia đình cốt lõi (Today, Lịch Âm–Dương, Nhắc thuốc, Thu chi, Việc nhà, Chế độ Người cao tuổi, Gia phả cơ bản, Két sắt cơ bản).
+  - **Gói Tổ Ấm Plus / Đại Tộc Pro** thanh toán qua **Google Play Billing** (1 người mua theo năm, cả nhà/cả họ dùng chung) cho dung lượng lưu trữ ảnh/Két sắt lớn, Gia phả đại tộc không giới hạn & xuất Phả đồ in khổ lớn A0/A1.
+
+
+---
+
+## DEC-011: Cụm Tài Chính — Thống kê theo tháng, Ngân sách & Liên kết Khoản vay
+- **Trạng thái:** Đã chốt *(Ưu tiên sớm)*
+- **Quyết định:**
+  - Bổ sung bộ chọn **Tháng/Năm** so sánh thu–chi giữa các tháng và **Ngân sách theo danh mục** (thanh tiến độ Xanh → Vàng → Đỏ khi sắp vượt ngưỡng).
+  - Thêm nút **1 chạm "Đóng kỳ tháng này"** trên Khoản vay → tự trừ dư nợ còn lại + tự ghi 1 giao dịch vào Thu Chi.
+  - Quỹ Họ triển khai theo `DEC-008` (VietQR + sổ cái không xóa dấu + PDF báo cáo).
+
+---
+
+## DEC-012: Cụm Công Việc & Kế Hoạch — Đi chợ chung, Checklist mẫu & Việc lặp ngày Âm
+- **Trạng thái:** Đã chốt *(Ưu tiên sớm)*
+- **Quyết định:**
+  - Bổ sung **Danh sách đi chợ / Mua sắm cộng tác** kèm nút **"Chốt đơn & Ghi vào Thu Chi"** 1 chạm.
+  - Bổ sung **Mẫu Checklist Việt Nam (Templates)**: *Chuẩn bị cỗ Giỗ*, *Sắm Tết*, *Du lịch có trẻ nhỏ*, *Đưa người nhà đi khám bệnh*.
+  - Hỗ trợ **việc lặp theo ngày Âm lịch** (vd: Rằm & Mùng 1 hàng tháng).
+
+---
+
+## DEC-013: Cụm Chăm Sóc & Đời Sống — Sổ khám bệnh, Tồn kho thuốc, Chỉ số Ông/Bà & Thực đơn
+- **Trạng thái:** Đã chốt *(Ưu tiên sớm cho Y tế; mở rộng dần Thực đơn & Học tập)*
+- **Quyết định:**
+  - **Y tế & Thuốc:** Bổ sung **Sổ khám bệnh + Ảnh đơn thuốc** theo từng thành viên, **Đếm tồn kho vỉ thuốc** (cảnh báo mua bổ sung trước khi hết 3–5 ngày), và **Chỉ số sức khỏe nhanh cho Ông/Bà** (Huyết áp / Đường huyết / Cân nặng — vượt ngưỡng báo con cháu).
+  - **Thực đơn tuần:** Gắn thẻ **Kiêng ăn / Dị ứng** của từng người trong nhà + đẩy nguyên liệu sang Danh sách đi chợ.
+  - **Học tập:** Bổ sung **Lịch học thêm / Đưa đón con** lặp theo thứ trong tuần.
+
+---
+
+## DEC-014: Cụm Tài Sản & Giấy Tờ — Nhắc hạn Két sắt, Bảo dưỡng theo Km & Thợ ruột
+- **Trạng thái:** Đã chốt *(Nhắc hạn Két sắt ưu tiên sớm; Bảo hành gia dụng mở rộng)*
+- **Quyết định:**
+  - **Két Sắt Số:** Tự động nhắc **ngày hết hạn giấy tờ quan trọng** (Hộ chiếu, CCCD, Bằng lái, Hợp đồng bảo hiểm/thuê nhà) trước 30/90 ngày và đồng bộ lên Lịch.
+  - **Phương tiện & Gia dụng:** Bổ sung **Nhật ký bảo dưỡng theo số Km (ODO)** cho xe, cùng mục nhỏ **Thiết bị gia dụng & Danh bạ thợ ruột gia đình** (bảo hành + gọi thợ 1 chạm).
+
+---
+
+## DEC-015: Cụm Nếp Nhà & Ghi Chép — Chế độ Đọc Văn Khấn thông minh (Prayer Mode)
+- **Trạng thái:** Đã chốt *(Ưu tiên sớm — Điểm bản sắc)*
+- **Quyết định:**
+  - Bổ sung **Chế độ Đọc Văn Khấn**: giữ màn hình luôn sáng (`Keep Screen On`) + thanh chỉnh nhanh cỡ chữ lớn khi đứng đọc trước ban thờ.
+  - **Tự động điền ngữ cảnh sống vào bài khấn mẫu:** `{Ngày Âm lịch hôm nay}`, `{Năm Can Chi}`, `{Họ tên gia chủ}`, `{Địa chỉ nhà}`.
+
+---
+
+## DEC-016: Cụm Cội Nguồn & Khuyến Học — Hành trình Tảo Mộ, Tra cứu Xưng Hô & Sổ Vàng
+- **Trạng thái:** Đã chốt *(Ưu tiên sớm cho Mộ phần & Tra cứu xưng hô)*
+- **Quyết định:**
+  - **Danh sách / Hành trình Tảo Mộ:** Gom toàn bộ mộ phần tổ tiên có GPS vào 1 danh sách theo khu nghĩa trang + dẫn đường từng điểm & ghi chú tình trạng tu sửa mộ.
+  - **Tra cứu Xưng Hô giữa 2 người bất kỳ** trên Gia phả (chỉ rõ vai vế & đường nối qua cụ tổ chung).
+  - **Sổ Vàng Khuyến Học:** Phụ huynh nộp ảnh giấy khen → Ban Khuyến học duyệt → vinh danh trên Bảng Vàng dòng họ dịp Giỗ Tổ.
+- **Nguyên tắc chống phình app:** Mọi module phụ vẫn giữ cơ chế **Bật/Tắt độc lập theo từng Không gian** (`OptionalModule`) để giao diện luôn gọn gàng theo đúng nhu cầu từng nhà.
+
+
+---
+
+## DEC-017: Nâng cấp Chế Độ Người Cao Tuổi (Senior Mode) — Chăm sóc từ xa & Chống bấm nhầm
+- **Trạng thái:** Đã chốt
+- **Quyết định:**
+  - **Quản trị từ xa bởi con cháu (Remote Caregiver Control):** Con cháu cấu hình lịch thuốc, danh bạ gọi nhanh và gửi lời chúc/ảnh từ máy của mình để tự đồng bộ hiển thị to rõ trên máy Ông/Bà.
+  - **Cảnh báo quên thuốc cho con cháu:** Quá giờ uống thuốc **30 phút** chưa xác nhận → tự đẩy thông báo P1 sang máy con cháu để gọi điện nhắc khéo.
+  - **Nút "Sáng nay Ông/Bà khỏe ✓" (Daily Check-in 1 chạm):** Báo bình an 1 chạm mỗi sáng cho con cháu ở xa yên tâm.
+  - **Tương tác không cần gõ phím:** Bổ sung **Voice Note giữ-để-nói (5–15 giây)** bên cạnh 4 nút trả lời nhanh, và nút **Loa đọc to (TTS tiếng Việt)** trên thẻ ngày, hộp thư & hướng dẫn uống thuốc.
+  - **Gọi nhanh bằng Ảnh Mặt Thật (Photo Speed-Dial):** Hiển thị ảnh chân dung lớn của con cháu kèm 2 nút **Gọi điện thường** và **Gọi Zalo Video**.
+  - **SOS Khẩn cấp thông minh:** Đếm ngược **3 giây** (có nút Hủy lớn chống bấm nhầm) → quay số người thân ưu tiên + đẩy cảnh báo P0 xuyên giờ yên tĩnh kèm **tọa độ GPS hiện tại**.
+  - **Chống thoát nhầm:** Đổi nút *"Về Chế Độ Thường"* sang **nhấn giữ 3 giây** (hoặc xác nhận PIN con cháu).
+
+---
+
+## DEC-018: Hệ thống Widget Màn Hình Chính Điện Thoại (Android trước, mở rộng iOS)
+- **Trạng thái:** Đã chốt
+- **Quyết định:** Xây dựng 4 mẫu Widget siêu nhẹ pin (dùng `home_widget` + native AppWidgetProvider / WidgetKit, tự cập nhật lúc 00:00 và khi dữ liệu thay đổi):
+  1. **Widget Lịch Âm–Dương & Đếm Ngược Mốc Sắp Tới (4×2):** Thứ/Ngày Dương + Ngày Âm + Tiết Khí + Đếm ngược ngày Giỗ/Sự kiện gần nhất; tự đổi tông màu theo Theme Mùa Lễ Hội.
+  2. **Widget Nhắc Thuốc & Việc Hôm Nay (4×2):** Tick trực tiếp 2–3 cữ thuốc/việc quan trọng ngay ngoài màn hình chính không cần mở app.
+  3. **Widget Gọi Nhanh Người Thân cho máy Ông/Bà (4×2 / 4×4):** 3–4 ảnh chân dung thật to của con cháu + nút SOS đỏ đặt thẳng ngoài màn hình chính.
+  4. **Widget Khung Ảnh & Lời Chúc Gia Đình (4×2):** Tự động hiển thị ảnh & lời chúc mới nhất con cháu gửi vào Hộp thư Ông/Bà (kiểu khung ảnh kỹ thuật số mini).
+
+
+---
+
+## DEC-019: Luồng Liên kết Tài khoản, Đa phương thức & Xác thực 3 bậc (Tối ưu 0 đồng SMS)
+- **Trạng thái:** Đã chốt
+- **Quyết định:**
+  - **Progressive Auth:** Dùng cục bộ (offline) ngay không ép đăng nhập; mời liên kết tài khoản khi cần sao lưu Cloud, mời người thân, tham gia Dòng họ hoặc đồng bộ Két sắt.
+  - **Multi-Provider trên 1 `uid` duy nhất (Firebase Auth):** Hỗ trợ **Google Sign-In**, **Sign in with Apple** (bắt buộc cho App Store) và **Email Link / Email–Mật khẩu**; tự động gộp (`linkWithCredential`) khi trùng email để không tạo tài khoản rỗng trùng lặp; không ép SMS OTP lúc đăng ký.
+  - **Ghép cặp không mật khẩu cho Ông/Bà (Senior QR Pairing):** Con cháu tạo mã QR có hạn **15 phút** → máy Ông/Bà quét → Cloud Run cấp Custom Auth Token giới hạn gắn thẳng vào hồ sơ Ông/Bà.
+  - **Xác thực & Nhận hồ sơ 3 bậc:**
+    - *Bậc 0:* Dùng thử cục bộ.
+    - *Bậc 1:* Đã xác thực Google / Apple / Email.
+    - *Bậc 2:* Đã khớp hồ sơ `Person` qua **Mã mời đích danh 1-1** (tự nhận ngay) hoặc **Mã mời chung + Duyệt 1 chạm** từ Quản trị viên số.
+  - **Quản lý thiết bị:** Danh sách thiết bị đang đăng nhập + nút **Đăng xuất từ xa**.
+
+---
+
+## DEC-020: Chính sách Pháp lý & Tuân thủ (Google Play • App Store • Nghị định 13/2023/NĐ-CP)
+- **Trạng thái:** Đã chốt
+- **Quyết định:** Chuẩn bị đủ 5 hạng mục pháp lý trước khi phát hành Store:
+  1. **Điều khoản Sử dụng (ToS) & Chính sách Quyền Riêng Tư (Privacy Policy)** bằng tiếng Việt minh bạch, host miễn phí trên **Firebase Hosting**, gắn link tại màn Đăng nhập, Cài đặt và trang Store.
+  2. **Đồng ý tường minh (Explicit Consent theo NĐ 13/2023):** Checkbox không tick sẵn khi bật Cloud Sync (cam kết không bán dữ liệu, không quảng cáo, Két sắt E2EE trên thiết bị).
+  3. **Quyền với Hồ sơ trẻ em (<16 tuổi) & Người chưa dùng app (Shadow Profiles):** Xác nhận thẩm quyền gia đình khi tạo + cơ chế **Yêu cầu ẩn / gỡ thông tin cá nhân (Opt-out / Takedown)** trên gia phả.
+  4. **Miễn trừ Y tế (Medical Disclaimer):** Hiển thị rõ tại mục Y tế & Thuốc rằng tính năng chỉ hỗ trợ ghi chép & nhắc lịch cá nhân, không thay thế chẩn đoán hay chỉ định bác sĩ.
+  5. **Miễn trừ Khẩn cấp (SOS Disclaimer):** Ghi rõ tính năng SOS phụ thuộc kết nối di động/Internet hiện có, không thay thế hạ tầng khẩn cấp quốc gia khi mất sóng.
+
+---
+
+## DEC-021: Luồng Xóa Tài Khoản (Chuẩn Store + Bảo toàn cấu trúc Gia Phả)
+- **Trạng thái:** Đã chốt
+- **Quyết định:**
+  - Cung cấp đủ **2 điểm xóa tài khoản**: ngay trong app (*Cài đặt → Cá nhân → Xóa tài khoản*) **VÀ** 1 trang **Web yêu cầu xóa tài khoản** trên Firebase Hosting (cho người đã gỡ app).
+  - **Pre-flight Check an toàn:** Nếu là Quản trị viên duy nhất của Gia đình/Dòng họ có thành viên khác → bắt buộc **Chuyển quyền Quản trị** (hoặc *Giải tán không gian* nếu chỉ có 1 mình) + nhắc tải **JSON Backup** trước khi xóa.
+  - **Xóa vĩnh viễn 100% dữ liệu riêng tư cá nhân:** Tài khoản Firebase Auth, Không gian Cá nhân, Két sắt cá nhân, SĐT, Email, địa chỉ, ảnh đại diện cá nhân, GPS, token push.
+  - **Bảo toàn cây Gia Phả — cho người dùng chọn 1 trong 2 mức:**
+    1. **Giữ vẹn cây gia phả *(khuyên dùng)*:** Hủy liên kết tài khoản, xóa sạch thông tin liên hệ/ảnh riêng tư, giữ nút lưu trữ tối giản (*Họ tên + quan hệ huyết thống*) để không làm đứt mạch cây của con cháu.
+    2. **Ẩn danh tuyệt đối *(Right to be Forgotten)*:** Đổi tên thành *"Thành viên đã ẩn thông tin"* và xóa sạch thuộc tính cá nhân, chỉ giữ nút cầu nối rỗng để đồ thị không bị lỗi cấu trúc.
+  - **Ân hạn 14 ngày (Grace Period):** Đăng xuất & vô hiệu hóa ngay lập tức khi bấm xóa; tự động xóa sạch vĩnh viễn sau 14 ngày nếu người dùng không đăng nhập lại để hủy yêu cầu.
+
+
+---
+
+## DEC-022: Bảo mật nhiều lớp (Defense-in-Depth)
+- **Trạng thái:** Đã chốt
+- **Quyết định:**
+  - **Khóa phần cứng thiết bị:** Lưu khóa chủ Két sắt & token nhạy cảm trong `Android Keystore / iOS Keychain` (`flutter_secure_storage`), không lưu khóa trần trong SQLite/SharedPreferences.
+  - **Bảo vệ màn hình:** Bật `FLAG_SECURE` (chống chụp/quay màn hình trên Android) & làm mờ màn hình đa nhiệm (App Switcher Privacy Blur) khi mở **Két Sắt Số**, **Ghi chú nhạy cảm**, hoặc bật **Chế độ Riêng tư**.
+  - **Chống dò mã & spam:** Nhập sai PIN 5 lần → khóa tạm tăng dần (30s → 2p → 15p); Rate Limit chống đoán mã mời trên Backend; bật **Firebase App Check** (Play Integrity / App Attest) chặn bot/app giả mạo.
+  - **Két sắt E2EE & Tách biệt cứng:** Mã hóa AES-256-GCM trên thiết bị trước khi upload lên GCS; khóa cứng ranh giới dữ liệu giữa các gia đình/dòng họ bằng **PostgreSQL RLS** theo `space_id`; ghi **Audit Log** cho mọi thao tác nhạy cảm (*Break-Glass, chuyển Admin, duyệt Claim, xuất Backup, điều chỉnh Quỹ họ*).
+
+---
+
+## DEC-023: Tốc độ & Hiệu năng 60fps trên mọi dòng máy (kể cả máy tầm trung của Ông/Bà)
+- **Trạng thái:** Đã chốt
+- **Quyết định:**
+  - **Cold Start < 1 giây:** Tách bảng SQLite chuẩn theo entity (`DEC-007`) + **Lazy-Load theo Tab** (mở app chỉ tải dữ liệu tab *Hôm Nay* trước trong ~50–100ms, các tab khác tải theo nhu cầu hoặc nạp ngầm sau frame đầu).
+  - **Zero Jank với Dart `Isolate`:** Đẩy nén ảnh, mã hóa/giải mã Két sắt, parse JSON backup lớn và tính bố cục gia phả lớn ra `Isolate` nền.
+  - **Gia phả lớn (300–2.000+ người):** Áp dụng **Viewport Culling** (chỉ vẽ các nút nằm trong vùng khung hình đang xem) + **Thu gọn / Mở rộng theo Chi** (`Collapsible Branches`) + tìm kiếm không dấu tức thì.
+  - **Quản lý ảnh & bộ nhớ máy:** Dùng 3 cỡ ảnh (*thumbnail 120px / medium 800px / full khi zoom*) + tự dọn cache ảnh vượt ngưỡng **150MB** để không đầy máy Ông/Bà; phát hành **Android App Bundle (`.aab`)** lên CH Play để gói tải nhẹ (~12–15MB).
+
+---
+
+## DEC-024: Độ Tin Cậy, Sao Lưu & Quy Trình Phát Hành An Toàn (Reliability & Ops)
+- **Trạng thái:** Đã chốt
+- **Quyết định:**
+  - **Schema Migration an toàn:** Mọi nâng cấp SQLite local & PostgreSQL đều có migration theo phiên bản và test tự động tương thích dữ liệu cũ.
+  - **Auto-Backup PostgreSQL 3 tầng sang GCS:** Sao lưu tự động hàng ngày, lưu giữ theo chu kỳ **7 bản ngày • 4 bản tuần • 12 bản tháng** và định kỳ test khôi phục.
+  - **Giám sát chủ động (\$0):** Tích hợp **Firebase Crashlytics** + **Firebase Performance**.
+  - **CI/CD & Phát hành cuốn chiếu:** Bật **GitHub Actions CI** chạy toàn bộ test Backend + Flutter trước khi merge `main`; phát hành Google Play cuốn chiếu (*Internal → 10% → 50% → 100%*) kết hợp **Firebase Remote Config** làm Feature Flag / Kill-Switch từ xa.

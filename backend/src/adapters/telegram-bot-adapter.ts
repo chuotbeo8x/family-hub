@@ -21,7 +21,16 @@ export function parseTelegramQuickLog(messageText: string): ParsedQuickExpense |
   const text = messageText.trim().toLowerCase();
 
   // Check if expense is intended for family / common fund
-  const familyKeywords = ['quy chung', 'quy gia dinh', 'gia dinh', 'nha'];
+  const familyKeywords = [
+    'quy chung',
+    'quỹ chung',
+    'quy gia dinh',
+    'quỹ gia đình',
+    'gia dinh',
+    'gia đình',
+    'nha',
+    'nhà',
+  ];
   const isFamily = familyKeywords.some((kw) => text.includes(kw));
 
   // Match formats like:

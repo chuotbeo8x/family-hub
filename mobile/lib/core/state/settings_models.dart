@@ -1,0 +1,1107 @@
+import 'package:flutter/material.dart';
+
+enum AppSpace {
+  personal,
+  family,
+  clan,
+}
+
+extension AppSpaceX on AppSpace {
+  String get shortLabel {
+    switch (this) {
+      case AppSpace.personal:
+        return 'Cá nhân';
+      case AppSpace.family:
+        return 'Gia đình';
+      case AppSpace.clan:
+        return 'Dòng họ';
+    }
+  }
+
+  IconData get icon {
+    switch (this) {
+      case AppSpace.personal:
+        return Icons.person_rounded;
+      case AppSpace.family:
+        return Icons.home_rounded;
+      case AppSpace.clan:
+        return Icons.account_tree_rounded;
+    }
+  }
+
+  Color get defaultColor {
+    switch (this) {
+      case AppSpace.personal:
+        return const Color(0xFF059669);
+      case AppSpace.family:
+        return const Color(0xFF0284C7);
+      case AppSpace.clan:
+        return const Color(0xFFD97706);
+    }
+  }
+}
+
+enum OptionalModule {
+  tasks,
+  plans,
+  heritage,
+  vehicles,
+  education,
+  loans,
+  health,
+  notes,
+  mealPlan,
+  scholarship,
+  genealogyBook,
+}
+
+class ModuleMeta {
+  final OptionalModule id;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final String groupTitle;
+
+  const ModuleMeta({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    this.groupTitle = 'Khác',
+  });
+}
+
+enum AppThemePreference {
+  light,
+  dark,
+  system,
+}
+
+/// Tier 1: Application / Device-local Settings.
+class AppSettings {
+  final AppThemePreference themePreference;
+  final double textScale; // 0.92 (compact), 1.0 (normal), 1.12 (large)
+  final bool launchInSeniorMode;
+  final AppSpace? defaultStartupSpace; // null = remember last used
+  final bool notifyMedicine;
+  final bool notifyAnniversary;
+  final bool notifyBillsAndVehicles;
+  final bool notifyCareCircle;
+  final bool quietHoursEnabled;
+  final String quietStart;
+  final String quietEnd;
+  final bool dailyDigestEnabled;
+  final String dailyDigestTime;
+  final bool biometricVaultEnabled;
+  final String vaultPin;
+  final bool vaultPinInitialized;
+  final int autoLockMinutes; // 0 = immediate, 1, 5
+  final bool privacyModeEnabled;
+  final bool showPrivacyButtonOnAppBar;
+  final bool autoSeasonalTheme;
+  final String seasonalThemeOverride; // 'auto' | SeasonalThemeId.name
+
+  const AppSettings({
+    this.themePreference = AppThemePreference.light,
+    this.textScale = 1.0,
+    this.launchInSeniorMode = false,
+    this.defaultStartupSpace,
+    this.notifyMedicine = true,
+    this.notifyAnniversary = true,
+    this.notifyBillsAndVehicles = true,
+    this.notifyCareCircle = true,
+    this.quietHoursEnabled = true,
+    this.quietStart = '22:00',
+    this.quietEnd = '06:30',
+    this.dailyDigestEnabled = true,
+    this.dailyDigestTime = '07:30',
+    this.biometricVaultEnabled = true,
+    this.vaultPin = '1234',
+    this.vaultPinInitialized = true,
+    this.autoLockMinutes = 5,
+    this.privacyModeEnabled = false,
+    this.showPrivacyButtonOnAppBar = true,
+    this.autoSeasonalTheme = true,
+    this.seasonalThemeOverride = 'auto',
+  });
+
+  ThemeMode get flutterThemeMode {
+    switch (themePreference) {
+      case AppThemePreference.light:
+        return ThemeMode.light;
+      case AppThemePreference.dark:
+        return ThemeMode.dark;
+      case AppThemePreference.system:
+        return ThemeMode.system;
+    }
+  }
+
+  AppSettings copyWith({
+    AppThemePreference? themePreference,
+    double? textScale,
+    bool? launchInSeniorMode,
+    AppSpace? defaultStartupSpace,
+    bool clearStartupSpace = false,
+    bool? notifyMedicine,
+    bool? notifyAnniversary,
+    bool? notifyBillsAndVehicles,
+    bool? notifyCareCircle,
+    bool? quietHoursEnabled,
+    String? quietStart,
+    String? quietEnd,
+    bool? dailyDigestEnabled,
+    String? dailyDigestTime,
+    bool? biometricVaultEnabled,
+    String? vaultPin,
+    bool? vaultPinInitialized,
+    int? autoLockMinutes,
+    bool? privacyModeEnabled,
+    bool? showPrivacyButtonOnAppBar,
+    bool? autoSeasonalTheme,
+    String? seasonalThemeOverride,
+  }) {
+    return AppSettings(
+      themePreference: themePreference ?? this.themePreference,
+      textScale: textScale ?? this.textScale,
+      launchInSeniorMode: launchInSeniorMode ?? this.launchInSeniorMode,
+      defaultStartupSpace: clearStartupSpace
+          ? null
+          : (defaultStartupSpace ?? this.defaultStartupSpace),
+      notifyMedicine: notifyMedicine ?? this.notifyMedicine,
+      notifyAnniversary: notifyAnniversary ?? this.notifyAnniversary,
+      notifyBillsAndVehicles:
+          notifyBillsAndVehicles ?? this.notifyBillsAndVehicles,
+      notifyCareCircle: notifyCareCircle ?? this.notifyCareCircle,
+      quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
+      quietStart: quietStart ?? this.quietStart,
+      quietEnd: quietEnd ?? this.quietEnd,
+      dailyDigestEnabled: dailyDigestEnabled ?? this.dailyDigestEnabled,
+      dailyDigestTime: dailyDigestTime ?? this.dailyDigestTime,
+      biometricVaultEnabled:
+          biometricVaultEnabled ?? this.biometricVaultEnabled,
+      vaultPin: vaultPin ?? this.vaultPin,
+      vaultPinInitialized: vaultPinInitialized ?? this.vaultPinInitialized,
+      autoLockMinutes: autoLockMinutes ?? this.autoLockMinutes,
+      privacyModeEnabled: privacyModeEnabled ?? this.privacyModeEnabled,
+      showPrivacyButtonOnAppBar:
+          showPrivacyButtonOnAppBar ?? this.showPrivacyButtonOnAppBar,
+      autoSeasonalTheme: autoSeasonalTheme ?? this.autoSeasonalTheme,
+      seasonalThemeOverride:
+          seasonalThemeOverride ?? this.seasonalThemeOverride,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'themePreference': themePreference.name,
+        'textScale': textScale,
+        'launchInSeniorMode': launchInSeniorMode,
+        'defaultStartupSpace': defaultStartupSpace?.name,
+        'notifyMedicine': notifyMedicine,
+        'notifyAnniversary': notifyAnniversary,
+        'notifyBillsAndVehicles': notifyBillsAndVehicles,
+        'notifyCareCircle': notifyCareCircle,
+        'quietHoursEnabled': quietHoursEnabled,
+        'quietStart': quietStart,
+        'quietEnd': quietEnd,
+        'dailyDigestEnabled': dailyDigestEnabled,
+        'dailyDigestTime': dailyDigestTime,
+        'biometricVaultEnabled': biometricVaultEnabled,
+        'vaultPin': vaultPin,
+        'vaultPinInitialized': vaultPinInitialized,
+        'autoLockMinutes': autoLockMinutes,
+        'privacyModeEnabled': privacyModeEnabled,
+        'showPrivacyButtonOnAppBar': showPrivacyButtonOnAppBar,
+        'autoSeasonalTheme': autoSeasonalTheme,
+        'seasonalThemeOverride': seasonalThemeOverride,
+      };
+
+  factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
+        themePreference: AppThemePreference.values.firstWhere(
+          (e) => e.name == json['themePreference'],
+          orElse: () => AppThemePreference.light,
+        ),
+        textScale: (json['textScale'] as num?)?.toDouble() ?? 1.0,
+        launchInSeniorMode: json['launchInSeniorMode'] as bool? ?? false,
+        defaultStartupSpace: json['defaultStartupSpace'] != null
+            ? AppSpace.values.firstWhere(
+                (s) => s.name == json['defaultStartupSpace'],
+                orElse: () => AppSpace.family,
+              )
+            : null,
+        notifyMedicine: json['notifyMedicine'] as bool? ?? true,
+        notifyAnniversary: json['notifyAnniversary'] as bool? ?? true,
+        notifyBillsAndVehicles: json['notifyBillsAndVehicles'] as bool? ?? true,
+        notifyCareCircle: json['notifyCareCircle'] as bool? ?? true,
+        quietHoursEnabled: json['quietHoursEnabled'] as bool? ?? true,
+        quietStart: json['quietStart'] as String? ?? '22:00',
+        quietEnd: json['quietEnd'] as String? ?? '06:30',
+        dailyDigestEnabled: json['dailyDigestEnabled'] as bool? ?? true,
+        dailyDigestTime: json['dailyDigestTime'] as String? ?? '07:30',
+        biometricVaultEnabled: json['biometricVaultEnabled'] as bool? ?? true,
+        vaultPin: json['vaultPin'] as String? ?? '1234',
+        vaultPinInitialized: json['vaultPinInitialized'] as bool? ?? true,
+        autoLockMinutes: (json['autoLockMinutes'] as num?)?.toInt() ?? 5,
+        privacyModeEnabled: json['privacyModeEnabled'] as bool? ?? false,
+        showPrivacyButtonOnAppBar:
+            json['showPrivacyButtonOnAppBar'] as bool? ?? true,
+        autoSeasonalTheme: json['autoSeasonalTheme'] as bool? ?? true,
+        seasonalThemeOverride:
+            json['seasonalThemeOverride'] as String? ?? 'auto',
+      );
+}
+
+/// Tier 2: Personal Profile, Privacy & Emergency Settings.
+class UserProfileSettings {
+  final String fullName;
+  final String nickname;
+  final String phone;
+  final String email;
+  final String birthDate;
+  final String bloodType;
+  final String medicalNotes;
+  final String linkedGenealogyMemberId;
+  final bool defaultExpenseShared;
+  final bool sharePhoneWithClan;
+  final bool shareBirthYearWithClan;
+  final String emergencyContactName;
+  final String emergencyContactPhone;
+  final String breakGlassDelegateName;
+  final int breakGlassWaitHours;
+
+  const UserProfileSettings({
+    this.fullName = 'Nguyễn Hùng',
+    this.nickname = 'Anh Hùng',
+    this.phone = '0987.654.321',
+    this.email = 'hung.nguyen@familyhub.vn',
+    this.birthDate = '15/08/1988',
+    this.bloodType = 'O+',
+    this.medicalNotes = 'Không có tiền sử dị ứng thuốc',
+    this.linkedGenealogyMemberId = 'm5',
+    this.defaultExpenseShared = false,
+    this.sharePhoneWithClan = true,
+    this.shareBirthYearWithClan = true,
+    this.emergencyContactName = 'Trần Thị Mai (Vợ)',
+    this.emergencyContactPhone = '0988.222.333',
+    this.breakGlassDelegateName = 'Trần Thị Mai (Vợ)',
+    this.breakGlassWaitHours = 48,
+  });
+
+  UserProfileSettings copyWith({
+    String? fullName,
+    String? nickname,
+    String? phone,
+    String? email,
+    String? birthDate,
+    String? bloodType,
+    String? medicalNotes,
+    String? linkedGenealogyMemberId,
+    bool? defaultExpenseShared,
+    bool? sharePhoneWithClan,
+    bool? shareBirthYearWithClan,
+    String? emergencyContactName,
+    String? emergencyContactPhone,
+    String? breakGlassDelegateName,
+    int? breakGlassWaitHours,
+  }) {
+    return UserProfileSettings(
+      fullName: fullName ?? this.fullName,
+      nickname: nickname ?? this.nickname,
+      phone: phone ?? this.phone,
+      email: email ?? this.email,
+      birthDate: birthDate ?? this.birthDate,
+      bloodType: bloodType ?? this.bloodType,
+      medicalNotes: medicalNotes ?? this.medicalNotes,
+      linkedGenealogyMemberId:
+          linkedGenealogyMemberId ?? this.linkedGenealogyMemberId,
+      defaultExpenseShared: defaultExpenseShared ?? this.defaultExpenseShared,
+      sharePhoneWithClan: sharePhoneWithClan ?? this.sharePhoneWithClan,
+      shareBirthYearWithClan:
+          shareBirthYearWithClan ?? this.shareBirthYearWithClan,
+      emergencyContactName: emergencyContactName ?? this.emergencyContactName,
+      emergencyContactPhone:
+          emergencyContactPhone ?? this.emergencyContactPhone,
+      breakGlassDelegateName:
+          breakGlassDelegateName ?? this.breakGlassDelegateName,
+      breakGlassWaitHours: breakGlassWaitHours ?? this.breakGlassWaitHours,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'fullName': fullName,
+        'nickname': nickname,
+        'phone': phone,
+        'email': email,
+        'birthDate': birthDate,
+        'bloodType': bloodType,
+        'medicalNotes': medicalNotes,
+        'linkedGenealogyMemberId': linkedGenealogyMemberId,
+        'defaultExpenseShared': defaultExpenseShared,
+        'sharePhoneWithClan': sharePhoneWithClan,
+        'shareBirthYearWithClan': shareBirthYearWithClan,
+        'emergencyContactName': emergencyContactName,
+        'emergencyContactPhone': emergencyContactPhone,
+        'breakGlassDelegateName': breakGlassDelegateName,
+        'breakGlassWaitHours': breakGlassWaitHours,
+      };
+
+  factory UserProfileSettings.fromJson(Map<String, dynamic> json) =>
+      UserProfileSettings(
+        fullName: json['fullName'] as String? ?? 'Nguyễn Hùng',
+        nickname: json['nickname'] as String? ?? 'Anh Hùng',
+        phone: json['phone'] as String? ?? '0987.654.321',
+        email: json['email'] as String? ?? 'hung.nguyen@familyhub.vn',
+        birthDate: json['birthDate'] as String? ?? '15/08/1988',
+        bloodType: json['bloodType'] as String? ?? 'O+',
+        medicalNotes:
+            json['medicalNotes'] as String? ?? 'Không có tiền sử dị ứng thuốc',
+        linkedGenealogyMemberId:
+            json['linkedGenealogyMemberId'] as String? ?? 'm5',
+        defaultExpenseShared: json['defaultExpenseShared'] as bool? ?? false,
+        sharePhoneWithClan: json['sharePhoneWithClan'] as bool? ?? true,
+        shareBirthYearWithClan: json['shareBirthYearWithClan'] as bool? ?? true,
+        emergencyContactName:
+            json['emergencyContactName'] as String? ?? 'Trần Thị Mai (Vợ)',
+        emergencyContactPhone:
+            json['emergencyContactPhone'] as String? ?? '0988.222.333',
+        breakGlassDelegateName:
+            json['breakGlassDelegateName'] as String? ?? 'Trần Thị Mai (Vợ)',
+        breakGlassWaitHours:
+            (json['breakGlassWaitHours'] as num?)?.toInt() ?? 48,
+      );
+}
+
+/// Cấp quyền quản trị thành viên theo từng Không gian.
+/// - Gia đình (3 cấp hiển thị): Quản trị (admin), Thành viên (member), Cần chăm sóc / Chỉ xem (viewer).
+/// - Dòng họ (4 cấp hiển thị): Trưởng họ / Quản trị (admin), Ban quản trị (manager), Thành viên họ (member), Chỉ xem (viewer).
+enum SpaceAccessLevel {
+  admin,
+  manager,
+  member,
+  viewer,
+}
+
+extension SpaceAccessLevelX on SpaceAccessLevel {
+  String labelFor(AppSpace space) {
+    switch (this) {
+      case SpaceAccessLevel.admin:
+        return space == AppSpace.clan ? 'Trưởng họ (Quản trị)' : 'Quản trị';
+      case SpaceAccessLevel.manager:
+        return space == AppSpace.clan ? 'Ban quản trị' : 'Đồng quản trị';
+      case SpaceAccessLevel.member:
+        return space == AppSpace.clan ? 'Thành viên họ' : 'Thành viên';
+      case SpaceAccessLevel.viewer:
+        return space == AppSpace.clan ? 'Chỉ xem' : 'Cần chăm sóc / Chỉ xem';
+    }
+  }
+
+  String shortLabelFor(AppSpace space) {
+    switch (this) {
+      case SpaceAccessLevel.admin:
+        return space == AppSpace.clan ? 'Trưởng họ' : 'Quản trị';
+      case SpaceAccessLevel.manager:
+        return space == AppSpace.clan ? 'Ban quản trị' : 'Đồng quản trị';
+      case SpaceAccessLevel.member:
+        return 'Thành viên';
+      case SpaceAccessLevel.viewer:
+        return space == AppSpace.clan ? 'Chỉ xem' : 'Chăm sóc';
+    }
+  }
+
+  Color get color {
+    switch (this) {
+      case SpaceAccessLevel.admin:
+        return const Color(0xFFD97706);
+      case SpaceAccessLevel.manager:
+        return const Color(0xFF4F46E5);
+      case SpaceAccessLevel.member:
+        return const Color(0xFF059669);
+      case SpaceAccessLevel.viewer:
+        return const Color(0xFF64748B);
+    }
+  }
+
+  IconData get icon {
+    switch (this) {
+      case SpaceAccessLevel.admin:
+        return Icons.workspace_premium_rounded;
+      case SpaceAccessLevel.manager:
+        return Icons.admin_panel_settings_rounded;
+      case SpaceAccessLevel.member:
+        return Icons.person_rounded;
+      case SpaceAccessLevel.viewer:
+        return Icons.visibility_rounded;
+    }
+  }
+
+  String descriptionFor(AppSpace space) {
+    switch (this) {
+      case SpaceAccessLevel.admin:
+        return space == AppSpace.clan
+            ? 'Toàn quyền quản trị Dòng họ, Gia phả, Quỹ họ & phân quyền'
+            : 'Toàn quyền cài đặt không gian, Thu/Chi, Két giấy tờ & thành viên';
+      case SpaceAccessLevel.manager:
+        return space == AppSpace.clan
+            ? 'Cập nhật Gia phả, Nếp nhà, Quỹ họ & quản lý thành viên'
+            : 'Quản lý Thu/Chi, Két giấy tờ & hồ sơ gia đình';
+      case SpaceAccessLevel.member:
+        return 'Xem lịch, nhận việc nhà, viết ghi chú & cập nhật kế hoạch';
+      case SpaceAccessLevel.viewer:
+        return space == AppSpace.clan
+            ? 'Chỉ xem Cây Gia Phả, Lịch giỗ & bài viết Nếp Nhà'
+            : 'Chế độ đơn giản / chỉ xem lịch & nhắc thuốc';
+    }
+  }
+
+  static List<SpaceAccessLevel> optionsFor(AppSpace space) {
+    if (space == AppSpace.clan) {
+      return const [
+        SpaceAccessLevel.admin,
+        SpaceAccessLevel.manager,
+        SpaceAccessLevel.member,
+        SpaceAccessLevel.viewer,
+      ];
+    }
+    return const [
+      SpaceAccessLevel.admin,
+      SpaceAccessLevel.member,
+      SpaceAccessLevel.viewer,
+    ];
+  }
+}
+
+/// Bộ mối quan hệ chuẩn hóa (chọn 1 chạm + mục "Khác" khi cần gọi riêng).
+class RelationPresets {
+  static const List<String> family = [
+    'Chồng',
+    'Vợ',
+    'Con trai',
+    'Con gái',
+    'Con dâu',
+    'Con rể',
+    'Bố',
+    'Mẹ',
+    'Ông nội',
+    'Bà nội',
+    'Ông ngoại',
+    'Bà ngoại',
+    'Anh trai',
+    'Chị gái',
+    'Em trai',
+    'Em gái',
+    'Cháu',
+    'Khác',
+  ];
+
+  static const List<String> clan = [
+    'Cụ Khởi Tổ',
+    'Cụ Ông',
+    'Cụ Bà',
+    'Ông Nội',
+    'Bà Nội',
+    'Ông Ngoại',
+    'Bà Ngoại',
+    'Bác Cả',
+    'Bác',
+    'Chú',
+    'Cô',
+    'Bố',
+    'Mẹ',
+    'Anh họ',
+    'Chị họ',
+    'Em họ',
+    'Con trưởng',
+    'Con thứ',
+    'Con trai',
+    'Con gái',
+    'Con dâu',
+    'Con rể',
+    'Cháu nội',
+    'Cháu ngoại',
+    'Khác',
+  ];
+
+  static List<String> forSpace(AppSpace space) =>
+      space == AppSpace.clan ? clan : family;
+
+  static String groupFor(String relation) {
+    final lower = relation.toLowerCase();
+    if (lower == 'khác') return 'Tùy chỉnh';
+    if (lower.contains('cụ') ||
+        lower.contains('ông') ||
+        lower.contains('bà') ||
+        lower == 'bố' ||
+        lower == 'mẹ') {
+      return 'Bố mẹ, Ông bà & Tiền nhân';
+    }
+    if (lower == 'chồng' ||
+        lower == 'vợ' ||
+        lower.contains('con') ||
+        lower.contains('cháu')) {
+      return 'Vợ chồng, Con & Cháu';
+    }
+    return 'Anh chị em & Họ hàng';
+  }
+}
+
+class SpaceMember {
+  final String id;
+  final String? personId; // Links to unified PersonRecord & ClanMember ID
+  final String name;
+  final String relation;
+  final String note;
+  final String role;
+  final SpaceAccessLevel accessLevel;
+  final String phone;
+  final String province;
+  final String? birthDate;
+
+  const SpaceMember({
+    required this.id,
+    this.personId,
+    required this.name,
+    required this.relation,
+    this.note = '',
+    required this.role,
+    this.accessLevel = SpaceAccessLevel.member,
+    this.phone = '',
+    this.province = '',
+    this.birthDate,
+  });
+
+  String get effectivePersonId =>
+      (personId != null && personId!.isNotEmpty) ? personId! : id;
+
+  String get relationSummary =>
+      note.trim().isEmpty ? relation : '$relation • $note';
+
+  SpaceMember copyWith({
+    String? personId,
+    String? name,
+    String? relation,
+    String? note,
+    String? role,
+    SpaceAccessLevel? accessLevel,
+    String? phone,
+    String? province,
+    String? birthDate,
+    bool clearBirthDate = false,
+  }) {
+    return SpaceMember(
+      id: id,
+      personId: personId ?? this.personId,
+      name: name ?? this.name,
+      relation: relation ?? this.relation,
+      note: note ?? this.note,
+      role: role ?? this.role,
+      accessLevel: accessLevel ?? this.accessLevel,
+      phone: phone ?? this.phone,
+      province: province ?? this.province,
+      birthDate: clearBirthDate ? null : (birthDate ?? this.birthDate),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'personId': personId,
+        'name': name,
+        'relation': relation,
+        'note': note,
+        'role': role,
+        'accessLevel': accessLevel.name,
+        'phone': phone,
+        'province': province,
+        'birthDate': birthDate,
+      };
+
+  static SpaceAccessLevel _inferLevel(String? rawLevel, String roleText) {
+    if (rawLevel != null) {
+      for (final v in SpaceAccessLevel.values) {
+        if (v.name == rawLevel) return v;
+      }
+    }
+    final lower = roleText.toLowerCase();
+    if (lower.contains('quản trị') || lower.contains('trưởng họ')) {
+      return SpaceAccessLevel.admin;
+    }
+    if (lower.contains('thủ quỹ') ||
+        lower.contains('thư ký') ||
+        lower.contains('quỹ chung')) {
+      return SpaceAccessLevel.manager;
+    }
+    if (lower.contains('tiêm chủng') || lower.contains('chỉ xem')) {
+      return SpaceAccessLevel.viewer;
+    }
+    return SpaceAccessLevel.member;
+  }
+
+  factory SpaceMember.fromJson(Map<String, dynamic> json) {
+    final roleText = json['role'] as String? ?? 'Thành viên';
+    return SpaceMember(
+      id: json['id'] as String,
+      personId: json['personId'] as String?,
+      name: json['name'] as String,
+      relation: json['relation'] as String? ?? '',
+      note: json['note'] as String? ?? '',
+      role: roleText,
+      accessLevel: _inferLevel(json['accessLevel'] as String?, roleText),
+      phone: json['phone'] as String? ?? '',
+      province: json['province'] as String? ?? '',
+      birthDate: json['birthDate'] as String?,
+    );
+  }
+}
+
+/// Tier 3: Per-Space Settings (independent configuration for Personal, Family, Clan).
+class SpaceSettings {
+  final AppSpace space;
+  final String name;
+  final String subtitle;
+  final int accentColorValue;
+  final Map<OptionalModule, bool> enabledModules;
+  final double monthlyBudget;
+  final int billingCutoffDay;
+  final int careCycleDays;
+  final String clanBranch;
+  final String clanHeadName;
+  final String clanHometown;
+  final String genealogyBookPreface;
+  final int anniversaryRemindDaysBefore;
+  final bool requireApprovalForGenealogy;
+  final List<SpaceMember> members;
+
+  const SpaceSettings({
+    required this.space,
+    required this.name,
+    required this.subtitle,
+    required this.accentColorValue,
+    required this.enabledModules,
+    this.monthlyBudget = 15000000,
+    this.billingCutoffDay = 1,
+    this.careCycleDays = 5,
+    this.clanBranch = 'Chi 2',
+    this.clanHeadName = 'Bác Cả Nguyễn Khắc Cường',
+    this.clanHometown = 'Xã Đông Sơn, Huyện Chương Mỹ, Hà Nội',
+    this.genealogyBookPreface =
+        'Cây có cội, nước có nguồn. Cuốn gia phả ghi lại công đức tổ tiên để con cháu đời sau biết cội rễ và gắn kết yêu thương.',
+    this.anniversaryRemindDaysBefore = 3,
+    this.requireApprovalForGenealogy = false,
+    this.members = const [],
+  });
+
+  Color get accentColor => Color(accentColorValue);
+
+  bool isModuleEnabled(OptionalModule module) => enabledModules[module] ?? false;
+
+  SpaceSettings copyWith({
+    String? name,
+    String? subtitle,
+    int? accentColorValue,
+    Map<OptionalModule, bool>? enabledModules,
+    double? monthlyBudget,
+    int? billingCutoffDay,
+    int? careCycleDays,
+    String? clanBranch,
+    String? clanHeadName,
+    String? clanHometown,
+    String? genealogyBookPreface,
+    int? anniversaryRemindDaysBefore,
+    bool? requireApprovalForGenealogy,
+    List<SpaceMember>? members,
+  }) {
+    return SpaceSettings(
+      space: space,
+      name: name ?? this.name,
+      subtitle: subtitle ?? this.subtitle,
+      accentColorValue: accentColorValue ?? this.accentColorValue,
+      enabledModules: enabledModules ?? Map.from(this.enabledModules),
+      monthlyBudget: monthlyBudget ?? this.monthlyBudget,
+      billingCutoffDay: billingCutoffDay ?? this.billingCutoffDay,
+      careCycleDays: careCycleDays ?? this.careCycleDays,
+      clanBranch: clanBranch ?? this.clanBranch,
+      clanHeadName: clanHeadName ?? this.clanHeadName,
+      clanHometown: clanHometown ?? this.clanHometown,
+      genealogyBookPreface: genealogyBookPreface ?? this.genealogyBookPreface,
+      anniversaryRemindDaysBefore:
+          anniversaryRemindDaysBefore ?? this.anniversaryRemindDaysBefore,
+      requireApprovalForGenealogy:
+          requireApprovalForGenealogy ?? this.requireApprovalForGenealogy,
+      members: members ?? List.from(this.members),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'space': space.name,
+        'name': name,
+        'subtitle': subtitle,
+        'accentColorValue': accentColorValue,
+        'enabledModules': {
+          for (final entry in enabledModules.entries) entry.key.name: entry.value,
+        },
+        'monthlyBudget': monthlyBudget,
+        'billingCutoffDay': billingCutoffDay,
+        'careCycleDays': careCycleDays,
+        'clanBranch': clanBranch,
+        'clanHeadName': clanHeadName,
+        'clanHometown': clanHometown,
+        'genealogyBookPreface': genealogyBookPreface,
+        'anniversaryRemindDaysBefore': anniversaryRemindDaysBefore,
+        'requireApprovalForGenealogy': requireApprovalForGenealogy,
+        'members': members.map((m) => m.toJson()).toList(),
+      };
+
+  factory SpaceSettings.fromJson(
+    Map<String, dynamic> json,
+    SpaceSettings fallback,
+  ) {
+    final parsedModules = Map<OptionalModule, bool>.from(fallback.enabledModules);
+    if (json['enabledModules'] is Map) {
+      final raw = json['enabledModules'] as Map;
+      for (final m in OptionalModule.values) {
+        if (raw.containsKey(m.name)) {
+          parsedModules[m] = raw[m.name] == true;
+        }
+      }
+    }
+    final parsedMembers = json['members'] is List
+        ? (json['members'] as List)
+            .map((e) => SpaceMember.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList()
+        : fallback.members;
+
+    return SpaceSettings(
+      space: fallback.space,
+      name: json['name'] as String? ?? fallback.name,
+      subtitle: json['subtitle'] as String? ?? fallback.subtitle,
+      accentColorValue:
+          (json['accentColorValue'] as num?)?.toInt() ?? fallback.accentColorValue,
+      enabledModules: parsedModules,
+      monthlyBudget:
+          (json['monthlyBudget'] as num?)?.toDouble() ?? fallback.monthlyBudget,
+      billingCutoffDay:
+          (json['billingCutoffDay'] as num?)?.toInt() ?? fallback.billingCutoffDay,
+      careCycleDays:
+          (json['careCycleDays'] as num?)?.toInt() ?? fallback.careCycleDays,
+      clanBranch: json['clanBranch'] as String? ?? fallback.clanBranch,
+      clanHeadName: json['clanHeadName'] as String? ?? fallback.clanHeadName,
+      clanHometown: json['clanHometown'] as String? ?? fallback.clanHometown,
+      genealogyBookPreface: json['genealogyBookPreface'] as String? ??
+          fallback.genealogyBookPreface,
+      anniversaryRemindDaysBefore:
+          (json['anniversaryRemindDaysBefore'] as num?)?.toInt() ??
+              fallback.anniversaryRemindDaysBefore,
+      requireApprovalForGenealogy:
+          json['requireApprovalForGenealogy'] as bool? ??
+              fallback.requireApprovalForGenealogy,
+      members: parsedMembers,
+    );
+  }
+
+  static Map<AppSpace, SpaceSettings> createDefaults() => {
+        AppSpace.personal: const SpaceSettings(
+          space: AppSpace.personal,
+          name: 'Sổ Cá Nhân',
+          subtitle: 'Thu chi riêng, sức khỏe, giấy tờ cá nhân',
+          accentColorValue: 0xFF059669,
+          monthlyBudget: 8000000,
+          billingCutoffDay: 1,
+          careCycleDays: 5,
+          enabledModules: {
+            OptionalModule.tasks: true,
+            OptionalModule.plans: true,
+            OptionalModule.heritage: false,
+            OptionalModule.vehicles: true,
+            OptionalModule.education: false,
+            OptionalModule.loans: true,
+            OptionalModule.health: true,
+            OptionalModule.notes: true,
+            OptionalModule.mealPlan: false,
+            OptionalModule.scholarship: false,
+            OptionalModule.genealogyBook: false,
+          },
+          members: [],
+        ),
+        AppSpace.family: const SpaceSettings(
+          space: AppSpace.family,
+          name: 'Tổ Ấm Nhỏ (Hùng & Mai)',
+          subtitle: 'Hỏi thăm người thân, quỹ chung, việc nhà & giấy tờ',
+          accentColorValue: 0xFF0284C7,
+          monthlyBudget: 25000000,
+          billingCutoffDay: 1,
+          careCycleDays: 5,
+          enabledModules: {
+            OptionalModule.tasks: true,
+            OptionalModule.plans: true,
+            OptionalModule.heritage: true,
+            OptionalModule.vehicles: true,
+            OptionalModule.education: true,
+            OptionalModule.loans: true,
+            OptionalModule.health: true,
+            OptionalModule.notes: true,
+            OptionalModule.mealPlan: true,
+            OptionalModule.scholarship: false,
+            OptionalModule.genealogyBook: false,
+          },
+          members: [
+            SpaceMember(
+              id: 'fm1',
+              personId: 'm5',
+              name: 'Nguyễn Hùng',
+              relation: 'Chồng',
+              note: 'Chủ hộ',
+              role: 'Quản trị',
+              accessLevel: SpaceAccessLevel.admin,
+              phone: '0987.654.321',
+              province: 'Hà Nội',
+              birthDate: '15/08',
+            ),
+            SpaceMember(
+              id: 'fm2',
+              personId: 'm6',
+              name: 'Trần Thị Mai',
+              relation: 'Vợ',
+              note: 'Quản trị Quỹ chung',
+              role: 'Quản trị',
+              accessLevel: SpaceAccessLevel.admin,
+              phone: '0988.222.333',
+              province: 'Hà Nội',
+              birthDate: '20/05',
+            ),
+            SpaceMember(
+              id: 'fm3',
+              personId: 'm8',
+              name: 'Nguyễn Minh An',
+              relation: 'Con trai',
+              note: 'Lớp 7',
+              role: 'Thành viên',
+              accessLevel: SpaceAccessLevel.member,
+              phone: '',
+              province: 'Hà Nội',
+            ),
+            SpaceMember(
+              id: 'fm4',
+              personId: 'p_bap',
+              name: 'Bé Bắp',
+              relation: 'Con trai',
+              note: '18 tháng tuổi',
+              role: 'Cần chăm sóc',
+              accessLevel: SpaceAccessLevel.viewer,
+              phone: '',
+              province: 'Hà Nội',
+            ),
+            SpaceMember(
+              id: 'fm5',
+              personId: 'p_hoa',
+              name: 'Bà Nguyễn Thị Hoa',
+              relation: 'Mẹ',
+              note: 'Quê Nam Sách',
+              role: 'Cần chăm sóc',
+              accessLevel: SpaceAccessLevel.viewer,
+              phone: '0913.222.444',
+              province: 'Hải Dương',
+              birthDate: '12/03',
+            ),
+          ],
+        ),
+        AppSpace.clan: const SpaceSettings(
+          space: AppSpace.clan,
+          name: 'Đại Tộc Nguyễn Văn',
+          subtitle: 'Gia phả, Nếp nhà, lịch giỗ họ & Quỹ Khuyến Học',
+          accentColorValue: 0xFFD97706,
+          monthlyBudget: 30000000,
+          billingCutoffDay: 1,
+          careCycleDays: 14,
+          clanBranch: 'Chi 2',
+          clanHeadName: 'Bác Cả Nguyễn Khắc Cường',
+          clanHometown: 'Xã Đông Sơn, Huyện Chương Mỹ, Hà Nội',
+          genealogyBookPreface:
+              'Cây có cội, nước có nguồn. Cuốn gia phả ghi lại công đức tổ tiên để con cháu đời sau biết cội rễ và gắn kết yêu thương.',
+          anniversaryRemindDaysBefore: 3,
+          requireApprovalForGenealogy: false,
+          enabledModules: {
+            OptionalModule.tasks: true,
+            OptionalModule.plans: true,
+            OptionalModule.heritage: true,
+            OptionalModule.vehicles: false,
+            OptionalModule.education: false,
+            OptionalModule.loans: false,
+            OptionalModule.health: false,
+            OptionalModule.notes: false,
+            OptionalModule.mealPlan: false,
+            OptionalModule.scholarship: true,
+            OptionalModule.genealogyBook: true,
+          },
+          members: [
+            SpaceMember(
+              id: 'cm1',
+              personId: 'm4',
+              name: 'Nguyễn Khắc Cường',
+              relation: 'Bác Cả',
+              note: 'Chi 1',
+              role: 'Trưởng họ',
+              accessLevel: SpaceAccessLevel.admin,
+              phone: '0912.345.678',
+              province: 'Hải Dương',
+            ),
+            SpaceMember(
+              id: 'cm2',
+              personId: 'p_tuan',
+              name: 'Nguyễn Minh Tuấn',
+              relation: 'Bố',
+              note: 'Chi 2',
+              role: 'Thủ quỹ họ',
+              accessLevel: SpaceAccessLevel.manager,
+              phone: '0989.111.222',
+              province: 'Hải Dương',
+            ),
+            SpaceMember(
+              id: 'cm3',
+              personId: 'm5',
+              name: 'Nguyễn Hùng',
+              relation: 'Con trưởng',
+              note: 'Chi 2',
+              role: 'Thư ký gia phả',
+              accessLevel: SpaceAccessLevel.admin,
+              phone: '0987.654.321',
+              province: 'Hà Nội',
+            ),
+          ],
+        ),
+      };
+}
+
+/// Unified member representation for HubMemberPicker across Personal, Family, and Clan spaces.
+class MemberCandidate {
+  final String id;
+  final String name;
+  final String relation;
+  final String phone;
+  final String groupLabel;
+  final SpaceAccessLevel? accessLevel;
+  final bool isDeceased;
+
+  const MemberCandidate({
+    required this.id,
+    required this.name,
+    required this.relation,
+    this.phone = '',
+    required this.groupLabel,
+    this.accessLevel,
+    this.isDeceased = false,
+  });
+}
+
+enum CalendarSourceType {
+  anniversary,
+  holiday,
+  event,
+  task,
+  plan,
+  finance,
+  health,
+  education,
+  vehicle,
+}
+
+extension CalendarSourceTypeX on CalendarSourceType {
+  String get label {
+    switch (this) {
+      case CalendarSourceType.anniversary:
+        return 'Giỗ chạp';
+      case CalendarSourceType.holiday:
+        return 'Lễ & Tiết khí';
+      case CalendarSourceType.event:
+        return 'Sự kiện';
+      case CalendarSourceType.task:
+        return 'Công việc';
+      case CalendarSourceType.plan:
+        return 'Kế hoạch';
+      case CalendarSourceType.finance:
+        return 'Tài chính';
+      case CalendarSourceType.health:
+        return 'Sức khỏe';
+      case CalendarSourceType.education:
+        return 'Học tập';
+      case CalendarSourceType.vehicle:
+        return 'Xe cộ';
+    }
+  }
+
+  IconData get icon {
+    switch (this) {
+      case CalendarSourceType.anniversary:
+        return Icons.local_fire_department_rounded;
+      case CalendarSourceType.holiday:
+        return Icons.auto_awesome_rounded;
+      case CalendarSourceType.event:
+        return Icons.event_rounded;
+      case CalendarSourceType.task:
+        return Icons.task_alt_rounded;
+      case CalendarSourceType.plan:
+        return Icons.flag_rounded;
+      case CalendarSourceType.finance:
+        return Icons.receipt_long_rounded;
+      case CalendarSourceType.health:
+        return Icons.vaccines_rounded;
+      case CalendarSourceType.education:
+        return Icons.school_rounded;
+      case CalendarSourceType.vehicle:
+        return Icons.directions_car_rounded;
+    }
+  }
+
+  Color get color {
+    switch (this) {
+      case CalendarSourceType.anniversary:
+        return const Color(0xFFD97706);
+      case CalendarSourceType.holiday:
+        return const Color(0xFFDC2626);
+      case CalendarSourceType.event:
+        return const Color(0xFF4F46E5);
+      case CalendarSourceType.task:
+        return const Color(0xFF0D9488);
+      case CalendarSourceType.plan:
+        return const Color(0xFF9333EA);
+      case CalendarSourceType.finance:
+        return const Color(0xFF059669);
+      case CalendarSourceType.health:
+        return const Color(0xFFE11D48);
+      case CalendarSourceType.education:
+        return const Color(0xFF7C3AED);
+      case CalendarSourceType.vehicle:
+        return const Color(0xFF0284C7);
+    }
+  }
+}
+
+/// Aggregated calendar entry computed from domain models across all spaces.
+class UnifiedCalendarItem {
+  final String id;
+  final String sourceId;
+  final CalendarSourceType sourceType;
+  final AppSpace space;
+  final DateTime date;
+  final String title;
+  final String subtitle;
+  final String? lunarLabel;
+  final bool isCompleted;
+  final double? amountVnd;
+  final String? heritageKeyword;
+  final bool isTombSweepingOccasion;
+  final String? burialMemberId;
+
+  const UnifiedCalendarItem({
+    required this.id,
+    required this.sourceId,
+    required this.sourceType,
+    required this.space,
+    required this.date,
+    required this.title,
+    required this.subtitle,
+    this.lunarLabel,
+    this.isCompleted = false,
+    this.amountVnd,
+    this.heritageKeyword,
+    this.isTombSweepingOccasion = false,
+    this.burialMemberId,
+  });
+}

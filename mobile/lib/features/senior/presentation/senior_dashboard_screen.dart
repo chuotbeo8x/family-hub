@@ -1,5 +1,13 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/native_actions_service.dart';
+import '../../../core/state/app_state.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/lunar_calendar.dart';
+import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/member_picker.dart';
+import '../../genealogy/presentation/genealogy_dual_view.dart';
 
+/// Chế Độ Người Cao Tuổi — Real 115 & Speed-Dial calls, Emergency SMS, Love Inbox History, Contact CRUD.
 class SeniorDashboardScreen extends StatefulWidget {
   const SeniorDashboardScreen({super.key});
 
@@ -8,43 +16,386 @@ class SeniorDashboardScreen extends StatefulWidget {
 }
 
 class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
-  bool _morningMedicineTaken = false;
-  bool _eveningMedicineTaken = false;
+  late final FamilyHubState _fallbackState = FamilyHubState();
 
-  void _triggerSos() {
+  FamilyHubState _resolveState(BuildContext context) {
+    return FamilyHubScope.maybeOf(context) ?? _fallbackState;
+  }
+
+  Future<void> _dial(String name, String phone) async {
+    final ok = await NativeActionsService.dialPhone(phone);
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            'Số điện thoại $name: $phone',
+            style: const TextStyle(fontSize: 16),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _triggerSos(FamilyHubState state) async {
+    final sosName = state.userProfile.emergencyContactName.isNotEmpty
+        ? state.userProfile.emergencyContactName
+        : (state.seniorContacts.isNotEmpty
+            ? state.seniorContacts.first.name
+            : '');
+    final sosPhone = state.userProfile.emergencyContactPhone.isNotEmpty
+        ? state.userProfile.emergencyContactPhone
+        : (state.seniorContacts.isNotEmpty
+            ? state.seniorContacts.first.phone
+            : '');
+    DeviceLocationResult? resolvedLoc;
+    bool fetchingLoc = true;
+
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          if (fetchingLoc) {
+            fetchingLoc = false;
+            LocationWeatherService.getCurrentPositionSafe(
+              requestPermissionIfNeeded: true,
+              timeout: const Duration(seconds: 3),
+            ).then((loc) {
+              if (ctx.mounted) {
+                setDialogState(() => resolvedLoc = loc);
+              }
+            });
+          }
+          final locText = resolvedLoc != null
+              ? 'Đã định vị GPS: ${resolvedLoc!.lat.toStringAsFixed(4)}, ${resolvedLoc!.lng.toStringAsFixed(4)} (sẽ đính kèm link bản đồ trong SMS)'
+              : 'Đang lấy tọa độ GPS để đính kèm vào tin nhắn khẩn cấp...';
+
+          return AlertDialog(
+            backgroundColor: const Color(0xFFFFF5F5),
+            title: const Row(
+              children: [
+                Icon(Icons.warning_amber_rounded,
+                    color: Color(0xFFDC2626), size: 34),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Báo Động Khẩn Cấp (SOS)',
+                    style: TextStyle(
+                      color: Color(0xFF991B1B),
+                      fontWeight: FontWeight.w800,
+                      fontSize: 20,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Chọn hành động khẩn cấp ngay lập tức:\n'
+                  '• Gọi Cấp Cứu 115 trực tiếp.\n'
+                  '• Hoặc gửi SMS kèm vị trí GPS cho con cháu.',
+                  style: TextStyle(
+                      fontSize: 17, color: Color(0xFF7F1D1D), height: 1.5),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: resolvedLoc != null
+                          ? AppTheme.primaryEmerald
+                          : const Color(0xFFFECACA),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        resolvedLoc != null
+                            ? Icons.my_location_rounded
+                            : Icons.location_searching_rounded,
+                        size: 20,
+                        color: resolvedLoc != null
+                            ? AppTheme.primaryEmeraldDark
+                            : const Color(0xFFDC2626),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          locText,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            color: AppTheme.inkPrimary,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child:
+                    const Text('Bấm Nhầm / Hủy', style: TextStyle(fontSize: 16)),
+              ),
+              if (sosPhone.isNotEmpty)
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.sms_rounded),
+                  label: Text('SMS $sosName'),
+                  onPressed: () async {
+                    Navigator.pop(ctx);
+                    final loc = resolvedLoc ??
+                        await LocationWeatherService.getCurrentPositionSafe(
+                          requestPermissionIfNeeded: true,
+                          timeout: const Duration(seconds: 3),
+                        );
+                    final locLine = loc != null
+                        ? '\nVị trí hiện tại (Google Maps): ${loc.googleMapsUrl}'
+                        : '';
+                    await NativeActionsService.sendSms(
+                      sosPhone,
+                      'KHẨN CẤP (SOS) từ Family Hub: Bố/Mẹ đang cần giúp đỡ ngay lập tức! Hãy gọi lại hoặc về nhà ngay!$locLine',
+                    );
+                  },
+                ),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFDC2626),
+                ),
+                icon: const Icon(Icons.phone_in_talk_rounded),
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  await _dial('Cấp cứu 115', '115');
+                },
+                label: const Text(
+                  'GỌI 115 NGAY',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _showLoveHistorySheet(BuildContext context, FamilyHubState state) {
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Hộp Thư Yêu Thương Từ Con Cháu',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: state.loveMessages.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  itemBuilder: (_, idx) {
+                    final m = state.loveMessages[idx];
+                    return SoftSurfaceCard(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${m.sender} • ${m.timestampLabel}',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.loveRoseDark,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '"${m.message}"',
+                            style: const TextStyle(
+                              fontSize: 17.5,
+                              fontStyle: FontStyle.italic,
+                              height: 1.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showContactEditorDialog(
+    BuildContext context,
+    FamilyHubState state, {
+    SeniorContact? existing,
+  }) {
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    String relation = existing?.relation ?? 'Con trai';
+    final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
+    List<String> pickedIds = HubMemberPicker.resolveInitialIds(
+      state,
+      AppSpace.family,
+      legacyName: existing?.name,
+    );
+
+    openFullScreenForm(
+      context: context,
+      title: existing == null ? 'Thêm số gọi nhanh' : 'Sửa số gọi nhanh',
+      saveLabel: 'Lưu',
+      accentColor: AppTheme.primaryEmerald,
+      deleteLabel: 'Xóa số liên hệ này',
+      onDelete: existing == null
+          ? null
+          : () => state.removeSeniorContact(existing.id),
+      onSave: (pageCtx, setFormState) {
+        if (nameCtrl.text.trim().isEmpty || phoneCtrl.text.trim().isEmpty) {
+          ScaffoldMessenger.of(pageCtx).showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text('Vui lòng nhập đầy đủ họ tên và số điện thoại.'),
+            ),
+          );
+          return false;
+        }
+        final resolvedRel =
+            relation.trim().isEmpty ? 'Người thân' : relation.trim();
+        if (existing == null) {
+          state.addSeniorContact(SeniorContact(
+            id: 'sc_${DateTime.now().millisecondsSinceEpoch}',
+            name: nameCtrl.text.trim(),
+            relation: resolvedRel,
+            phone: phoneCtrl.text.trim(),
+          ));
+        } else {
+          state.updateSeniorContact(existing.copyWith(
+            name: nameCtrl.text.trim(),
+            relation: resolvedRel,
+            phone: phoneCtrl.text.trim(),
+          ));
+        }
+        return true;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Chọn nhanh từ thành viên (tự động điền SĐT)',
+          children: [
+            HubMemberPicker(
+              state: state,
+              space: AppSpace.family,
+              label: 'Chọn người thân trong nhà / gia phả',
+              allowClear: true,
+              selectedIds: pickedIds,
+              onSelected: (picked) {
+                setFormState(() {
+                  pickedIds = picked.map((c) => c.id).toList();
+                  if (picked.isNotEmpty) {
+                    final c = picked.first;
+                    nameCtrl.text = c.name;
+                    if (c.relation.isNotEmpty) {
+                      relation = c.relation.split(' • ').first;
+                    }
+                    if (c.phone.isNotEmpty) {
+                      phoneCtrl.text = c.phone;
+                    }
+                  }
+                });
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        HubFormSection(
+          title: 'Thông tin người thân (Chữ lớn dễ đọc)',
+          children: [
+            TextField(
+              controller: nameCtrl,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+              decoration: const InputDecoration(labelText: 'Họ tên *'),
+            ),
+            const SizedBox(height: 16),
+            HubRelationPicker(
+              space: AppSpace.family,
+              initialValue: relation,
+              labelText: 'Mối quan hệ *',
+              onChanged: (v) => relation = v,
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: phoneCtrl,
+              keyboardType: TextInputType.phone,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+              decoration: const InputDecoration(labelText: 'Số điện thoại *'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  void _openLargeGenealogyModal(BuildContext context, FamilyHubState state) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (ctx) => Scaffold(
+          appBar: AppBar(
+            title: const Text(
+              'Cây Gia Phả Đại Tộc (Chữ Lớn)',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            ),
+          ),
+          body: GenealogyDualView(state: state.genealogy, largeText: true),
+        ),
+      ),
+    );
+  }
+
+  void _openScholarshipDialog(BuildContext context, FamilyHubState state) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFFFEE2E2),
-        title: Row(
-          children: const [
-            Icon(Icons.warning_amber_rounded, color: Color(0xFFDC2626), size: 36),
-            SizedBox(width: 8),
-            Text('Xác Nhận Gọi Cấp Cứu?', style: TextStyle(color: Color(0xFF991B1B), fontWeight: FontWeight.bold)),
-          ],
+        title: const Text(
+          'Sổ Vàng Quỹ Khuyến Học',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
         ),
-        content: const Text(
-          'Hệ thống sẽ ngay lập tức:\n1. Gọi điện thoại đến con cháu phụ trách.\n2. Gửi tin nhắn SMS khẩn cấp kèm vị trí GPS.\n3. Phát còi báo động trên máy.',
-          style: TextStyle(fontSize: 16, color: Color(0xFF7F1D1D), height: 1.4),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: state.scholarshipAwards
+                .map((a) => Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: Text(
+                        '• ${a.studentName}\n${a.achievement} (${a.schoolYear})',
+                        style: const TextStyle(fontSize: 17, height: 1.45),
+                      ),
+                    ))
+                .toList(),
+          ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Bấm Nhầm / Hủy', style: TextStyle(fontSize: 16)),
-          ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
-            onPressed: () {
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('ĐÃ PHÁT TÍN HIỆU CẤP CỨU VÀ TỌA ĐỘ GPS ĐẾN CON CHÁU!'),
-                  backgroundColor: Color(0xFFDC2626),
-                  duration: Duration(seconds: 4),
-                ),
-              );
-            },
-            child: const Text('GỌI CẤP CỨU NGAY', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Đóng', style: TextStyle(fontSize: 17)),
           ),
         ],
       ),
@@ -53,178 +404,535 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        // 1. Thẻ Ngày Hôm Nay To Rõ
-        Card(
-          color: const Color(0xFFF0FDF4),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: const BorderSide(color: Color(0xFF16A34A), width: 2),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            children: const [
-              Text('Hôm nay:', style: TextStyle(fontSize: 18, color: Color(0xFF166534))),
-              SizedBox(height: 6),
-              Text(
-                'Thứ Năm, ngày 26/11/2026',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF14532D)),
-              ),
-              SizedBox(height: 4),
-              Text(
-                'Ngày 18 Tháng 10 Âm Lịch (Năm Bính Ngọ)',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Color(0xFFB78103)),
-              ),
-            ],
-          ),
-        ),
+    final state = _resolveState(context);
 
-        const SizedBox(height: 20),
+    return AnimatedBuilder(
+      animation: state,
+      builder: (context, _) {
+        final now = DateTime.now();
+        final todaySolar = SolarDate.fromDateTime(now);
+        final todayLunar = VietnameseLunarCalendar.solarToLunar(todaySolar);
+        final weekday = VietnameseLunarCalendar.getWeekdayVietnamese(now);
+        final canChi = VietnameseLunarCalendar.getCanChiYear(todayLunar.year);
+        final auspicious = VietnameseLunarCalendar.getAuspiciousHours(todaySolar);
+        final nextAnniv = state.getNextAnniversary(now);
+        final latestLove =
+            state.loveMessages.isNotEmpty ? state.loveMessages.first : null;
 
-        // 2. Thẻ Nhắc Thuốc Siêu To
-        Card(
-          color: _morningMedicineTaken ? const Color(0xFFDCFCE7) : const Color(0xFFFFFBEB),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(
-              color: _morningMedicineTaken ? const Color(0xFF22C55E) : const Color(0xFFF59E0B),
-              width: 2,
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    _morningMedicineTaken ? Icons.check_circle : Icons.medication,
-                    size: 38,
-                    color: _morningMedicineTaken ? const Color(0xFF16A34A) : const Color(0xFFD97706),
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
+          children: [
+            // 1. DIGNIFIED CRIMSON SOS HERO BANNER
+            Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFB91C1C), Color(0xFFDC2626)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                boxShadow: AppTheme.coloredShadow(const Color(0xFFDC2626)),
+              ),
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(24),
+                child: InkWell(
+                  onTap: () => _triggerSos(state),
+                  onLongPress: () => _triggerSos(state),
+                  borderRadius: BorderRadius.circular(24),
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.emergency_share_rounded,
+                            color: Colors.white,
+                            size: 32,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'BÁO ĐỘNG KHẨN CẤP (SOS)',
+                                style: TextStyle(
+                                  fontSize: 18.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              SizedBox(height: 3),
+                                Text(
+                                  'Bấm khi cần giúp đỡ • Gọi 115 & gửi GPS cho con cháu',
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    color: Color(0xFFFEE2E2),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
+              // 2. LARGE TRADITIONAL LUNAR-SOLAR CALENDAR CARD
+              SoftSurfaceCard(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'HÔM NAY',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                            color: AppTheme.primaryEmeraldDark,
+                          ),
+                        ),
+                        StatusPill(
+                          label:
+                              'Năm $canChi • Tiết ${VietnameseLunarCalendar.getSolarTerm(todaySolar)}',
+                          backgroundColor: const Color(0xFFFEF3C7),
+                          textColor: AppTheme.primaryAmberDark,
+                          fontSize: 12.5,
+                        ),
+                      ],
+                    ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '$weekday, ${todaySolar.formatted}',
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                      color: AppTheme.inkPrimary,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Ngày ${todayLunar.day} Tháng ${todayLunar.month}${todayLunar.leap ? " Nhuận" : ""} Âm Lịch',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.primaryAmberDark,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Giờ tốt Hoàng đạo: $auspicious',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      color: AppTheme.primaryEmeraldDark,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (nextAnniv != null) ...[
+                    const SizedBox(height: 16),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF8EB),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'VIỆC DÒNG HỌ SẮP TỚI',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                              color: AppTheme.primaryAmberDark,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${nextAnniv.daysUntil == 0 ? "Hôm nay" : "Còn ${nextAnniv.daysUntil} ngày"}: Giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.inkPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${nextAnniv.member.deathAnniversaryLunar} • Dương lịch: ${nextAnniv.solarDate.formatted}',
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              color: AppTheme.inkSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 18),
+
+            // 3. CRISP LOVE LETTER INBOX (Tap to view full history)
+            if (latestLove != null)
+              SoftSurfaceCard(
+                padding: const EdgeInsets.all(20),
+                color: Colors.white,
+                onTap: () => _showLoveHistorySheet(context, state),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        PersonMonogramAvatar(
+                          name: latestLove.sender,
+                          size: 44,
+                          startColor: const Color(0xFFF43F5E),
+                          endColor: AppTheme.loveRoseDark,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Lời chúc từ ${latestLove.sender}',
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppTheme.loveRoseDark,
+                                ),
+                              ),
+                              Text(
+                                '${latestLove.timestampLabel} • Xem ${state.loveMessages.length} thư',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: AppTheme.inkMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.only(left: 14),
+                      decoration: const BoxDecoration(
+                        border: Border(
+                          left: BorderSide(color: AppTheme.loveRose, width: 3.5),
+                        ),
+                      ),
+                      child: Text(
+                        '"${latestLove.message}"',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontStyle: FontStyle.italic,
+                          color: AppTheme.inkPrimary,
+                          height: 1.5,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Trả lời nhanh cho con cháu (chạm 1 lần):',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.inkSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final reply in const [
+                          '❤️ Đã đọc, cảm ơn con nhiều',
+                          '💊 Đã uống thuốc đầy đủ rồi',
+                          '😊 Ông/Bà khỏe, con yên tâm nhé',
+                          '📞 Lúc nào rảnh gọi cho Ông/Bà nhé',
+                        ])
+                          FilledButton.tonal(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFFFFF1F2),
+                              foregroundColor: AppTheme.loveRoseDark,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            onPressed: () {
+                              HubHaptics.medium();
+                              state.sendSeniorQuickReply(reply);
+                              showHubSnackBar(
+                                context,
+                                'Đã gửi phản hồi: "$reply"',
+                                icon: Icons.favorite_rounded,
+                                accentColor: AppTheme.loveRose,
+                              );
+                            },
+                            child: Text(reply),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+
+            const SizedBox(height: 18),
+
+            // 4. BIG TACTILE MEDICINE REMINDER CARDS
+            ...state.medicineDoses.map((dose) => Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: SoftSurfaceCard(
+                    padding: const EdgeInsets.all(20),
+                    color: dose.taken ? const Color(0xFFF0FDF8) : Colors.white,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Thuốc Uống Sáng (08:00)',
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                        Row(
+                          children: [
+                            SoftIconBadge(
+                              icon: dose.taken
+                                  ? Icons.check_circle_rounded
+                                  : Icons.medication_rounded,
+                              color: dose.taken
+                                  ? AppTheme.primaryEmerald
+                                  : AppTheme.primaryAmber,
+                              size: 50,
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${dose.title} (${dose.timeLabel})',
+                                    style: const TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    dose.taken
+                                        ? 'Đã uống lúc ${dose.takenAtLabel ?? ""}'
+                                        : dose.dosage,
+                                    style: TextStyle(
+                                      fontSize: 16.5,
+                                      color: dose.taken
+                                          ? AppTheme.primaryEmeraldDark
+                                          : AppTheme.inkSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                        Text(
-                          _morningMedicineTaken ? 'Đã uống lúc 08:05' : '1 viên huyết áp (sau ăn sáng)',
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: _morningMedicineTaken ? const Color(0xFF15803D) : Colors.black87,
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 58,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: dose.taken
+                                  ? AppTheme.primaryEmeraldDark
+                                  : AppTheme.primaryEmerald,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            onPressed: () =>
+                                state.toggleMedicineTaken(dose.alarmId),
+                            child: Text(
+                              dose.taken
+                                  ? '✓ ĐÃ BÁO CHO CON: ĐÃ UỐNG THUỐC'
+                                  : '✓ XÁC NHẬN ĐÃ UỐNG THUỐC',
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                height: 54,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _morningMedicineTaken ? const Color(0xFF166534) : const Color(0xFF1B5E20),
-                  ),
-                  onPressed: () {
-                    setState(() {
-                      _morningMedicineTaken = !_morningMedicineTaken;
-                    });
-                  },
-                  child: Text(
-                    _morningMedicineTaken ? 'HỦY XÁC NHẬN (BẤM ĐỂ ĐỔI)' : 'BẤM VÀO ĐÂY: TÔI ĐÃ UỐNG THUỐC',
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                )),
+
+            const SizedBox(height: 6),
+
+            // 5. DÒNG HỌ & GỌI CON CHÁU NHANH 1-CHẠM (Editable contacts!)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Dòng Họ & Gọi Nhanh',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.inkPrimary,
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 20),
-
-        // 3. Nút Báo Động Khẩn Cấp (SOS)
-        Card(
-          color: const Color(0xFFFEF2F2),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: const BorderSide(color: Color(0xFFEF4444), width: 2.5),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            children: [
-              SizedBox(
-                width: double.infinity,
-                height: 64,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFDC2626),
-                    foregroundColor: Colors.white,
-                  ),
-                  icon: const Icon(Icons.emergency_share, size: 32),
-                  label: const Text(
-                    'BÁO ĐỘNG KHẨN CẤP (SOS)',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                  onPressed: _triggerSos,
+                TextButton.icon(
+                  icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                  label: const Text('Thêm số'),
+                  onPressed: () => _showContactEditorDialog(context, state),
                 ),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 20),
-
-        // 4. Gọi Con Cháu Nhanh
-        const Text('Gọi Con Cháu Nhanh 1-Chạm:', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _buildContactCard('Hải (Con Trai)', '0987654321', Icons.man),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildContactCard('Hương (Con Gái)', '0912345678', Icons.woman),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildActionTile(
+                    icon: Icons.account_tree_rounded,
+                    color: AppTheme.primaryAmber,
+                    title: 'Cây Gia Phả',
+                    subtitle: '${state.genealogy.members.length} thành viên',
+                    onTap: () => _openLargeGenealogyModal(context, state),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildActionTile(
+                    icon: Icons.emoji_events_rounded,
+                    color: AppTheme.primaryEmerald,
+                    title: 'Quỹ Khuyến Học',
+                    subtitle: 'Sổ vàng con cháu',
+                    onTap: () => _openScholarshipDialog(context, state),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 0.92,
+              ),
+              itemCount: state.seniorContacts.length,
+              itemBuilder: (ctx, idx) {
+                final c = state.seniorContacts[idx];
+                return _buildContactCard(
+                  context,
+                  state,
+                  c,
+                  idx.isEven ? AppTheme.primaryEmerald : const Color(0xFFF43F5E),
+                  idx.isEven ? AppTheme.primaryEmeraldDark : AppTheme.loveRoseDark,
+                );
+              },
             ),
           ],
-        ),
-      ],
+        );
+      },
     );
   }
 
-  Widget _buildContactCard(String name, String phone, IconData icon) {
-    return Card(
-      elevation: 2,
-      child: InkWell(
-        onTap: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Đang quay số gọi $name ($phone)...')),
-          );
-        },
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: const Color(0xFFDCFCE7),
-                child: Icon(icon, color: const Color(0xFF166534), size: 28),
-              ),
-              const SizedBox(height: 8),
-              Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              const SizedBox(height: 6),
-              const Text('Bấm để gọi', style: TextStyle(color: Color(0xFF15803D), fontWeight: FontWeight.w600)),
-            ],
+  Widget _buildActionTile({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return SoftSurfaceCard(
+      padding: const EdgeInsets.all(18),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SoftIconBadge(icon: icon, color: color, size: 46),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800),
           ),
-        ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            style: const TextStyle(fontSize: 14.5, color: AppTheme.inkMuted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildContactCard(
+    BuildContext context,
+    FamilyHubState state,
+    SeniorContact contact,
+    Color start,
+    Color end,
+  ) {
+    return SoftSurfaceCard(
+      padding: const EdgeInsets.all(14),
+      onTap: () => _dial(contact.name, contact.phone),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Align(
+            alignment: Alignment.topRight,
+            child: GestureDetector(
+              onTap: () =>
+                  _showContactEditorDialog(context, state, existing: contact),
+              child: const Icon(Icons.edit_outlined,
+                  size: 16, color: AppTheme.inkMuted),
+            ),
+          ),
+          PersonMonogramAvatar(
+            name: contact.name,
+            size: 52,
+            startColor: start,
+            endColor: end,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${contact.name} (${contact.relation})',
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+          ),
+          const SizedBox(height: 6),
+          const StatusPill(
+            label: 'Bấm để gọi',
+            icon: Icons.call_rounded,
+            backgroundColor: Color(0xFFD1FAE5),
+            textColor: AppTheme.primaryEmeraldDark,
+            fontSize: 13.5,
+          ),
+        ],
       ),
     );
   }

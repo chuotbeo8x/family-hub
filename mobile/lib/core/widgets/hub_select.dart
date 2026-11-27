@@ -1,0 +1,555 @@
+import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
+import '../utils/vietnamese_utils.dart';
+import 'hub_components.dart';
+
+/// Option descriptor for [HubSelectField] and [HubChoiceChips].
+class HubSelectOption<T> {
+  final T value;
+  final String label;
+  final String? subtitle;
+  final String? group;
+  final IconData? icon;
+  final Color? color;
+  final String? searchKeywords;
+
+  const HubSelectOption({
+    required this.value,
+    required this.label,
+    this.subtitle,
+    this.group,
+    this.icon,
+    this.color,
+    this.searchKeywords,
+  });
+}
+
+/// Opens the custom bottom-sheet picker directly (useful for compact filter pills).
+Future<HubSelectPickResult<T>?> showHubSelectSheet<T>({
+  required BuildContext context,
+  required String title,
+  required List<HubSelectOption<T>> options,
+  required T? selectedValue,
+  bool allowClear = false,
+  String? clearLabel,
+  bool? searchable,
+  String? searchHint,
+}) {
+  final showSearch = searchable ?? (options.length >= 6);
+  return showModalBottomSheet<HubSelectPickResult<T>>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: AppTheme.cardColor(context),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (ctx) => _HubSelectSheet<T>(
+      title: title,
+      options: options,
+      selectedValue: selectedValue,
+      allowClear: allowClear,
+      clearLabel: clearLabel,
+      showSearch: showSearch,
+      searchHint: searchHint,
+    ),
+  );
+}
+
+class HubSelectPickResult<T> {
+  final T? value;
+  const HubSelectPickResult(this.value);
+}
+
+/// Custom searchable bottom-sheet Select replacing cramped default Flutter Dropdowns.
+/// Automatically enables Vietnamese accent-insensitive search when options >= 6.
+class HubSelectField<T> extends StatelessWidget {
+  final String label;
+  final String? sheetTitle;
+  final String? placeholder;
+  final String? helperText;
+  final T? value;
+  final List<HubSelectOption<T>> options;
+  final ValueChanged<T?> onChanged;
+  final IconData? leadingIcon;
+  final bool allowClear;
+  final String? clearLabel;
+  final bool? searchable;
+  final bool? enableSearch;
+  final String? searchHint;
+  final bool enabled;
+
+  const HubSelectField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.sheetTitle,
+    this.placeholder,
+    this.helperText,
+    this.leadingIcon,
+    this.allowClear = false,
+    this.clearLabel,
+    this.searchable,
+    this.enableSearch,
+    this.searchHint,
+    this.enabled = true,
+  });
+
+  HubSelectOption<T>? _findSelected() {
+    for (final o in options) {
+      if (o.value == value) return o;
+    }
+    return null;
+  }
+
+  Future<void> _openPicker(BuildContext context) async {
+    if (!enabled) return;
+    final picked = await showHubSelectSheet<T>(
+      context: context,
+      title: sheetTitle ?? label,
+      options: options,
+      selectedValue: value,
+      allowClear: allowClear,
+      clearLabel: clearLabel,
+      searchable: searchable ?? enableSearch,
+      searchHint: searchHint,
+    );
+    if (picked != null) {
+      onChanged(picked.value);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = _findSelected();
+    final dark = AppTheme.isDark(context);
+    final iconToShow = selected?.icon ?? leadingIcon;
+    final iconColor = selected?.color ?? AppTheme.primaryEmeraldDark;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (label.isNotEmpty) ...[
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.muted(context),
+            ),
+          ),
+          const SizedBox(height: 6),
+        ],
+        Opacity(
+          opacity: enabled ? 1.0 : 0.55,
+          child: InkWell(
+            onTap: enabled ? () => _openPicker(context) : null,
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              decoration: BoxDecoration(
+                color: dark ? const Color(0xFF0F172A) : AppTheme.warmIvoryBg,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: selected != null
+                      ? iconColor.withValues(alpha: 0.4)
+                      : (dark
+                          ? const Color(0xFF334155)
+                          : AppTheme.borderNeutral),
+                ),
+              ),
+              child: Row(
+                children: [
+                  if (iconToShow != null) ...[
+                    Icon(iconToShow, size: 19, color: iconColor),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: selected != null
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                selected.label,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.ink(context),
+                                ),
+                              ),
+                              if (selected.subtitle != null &&
+                                  selected.subtitle!.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  selected.subtitle!,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppTheme.muted(context),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          )
+                        : Text(
+                            placeholder ?? 'Chạm để chọn...',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: AppTheme.muted(context),
+                            ),
+                          ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 20,
+                    color: AppTheme.muted(context),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (helperText != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            helperText!,
+            style: TextStyle(fontSize: 11.5, color: AppTheme.muted(context)),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _HubSelectSheet<T> extends StatefulWidget {
+  final String title;
+  final List<HubSelectOption<T>> options;
+  final T? selectedValue;
+  final bool allowClear;
+  final String? clearLabel;
+  final bool showSearch;
+  final String? searchHint;
+
+  const _HubSelectSheet({
+    required this.title,
+    required this.options,
+    required this.selectedValue,
+    required this.allowClear,
+    this.clearLabel,
+    required this.showSearch,
+    this.searchHint,
+  });
+
+  @override
+  State<_HubSelectSheet<T>> createState() => _HubSelectSheetState<T>();
+}
+
+class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _query.trim().isEmpty
+        ? widget.options
+        : widget.options.where((o) {
+            final hay =
+                '${o.label} ${o.subtitle ?? ""} ${o.group ?? ""} ${o.searchKeywords ?? ""}';
+            return matchesVietnameseQuery(hay, _query);
+          }).toList();
+
+    final grouped = <String, List<HubSelectOption<T>>>{};
+    for (final o in filtered) {
+      grouped.putIfAbsent(o.group ?? '', () => []).add(o);
+    }
+
+    final initialSize =
+        widget.options.length <= 5 ? 0.52 : (widget.showSearch ? 0.78 : 0.65);
+
+    return DraggableScrollableSheet(
+      initialChildSize: initialSize,
+      minChildSize: 0.4,
+      maxChildSize: 0.92,
+      expand: false,
+      builder: (ctx, scrollCtrl) => Column(
+        children: [
+          const SizedBox(height: 10),
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: AppTheme.muted(context).withValues(alpha: 0.3),
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 16, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.title,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                if (widget.allowClear && widget.selectedValue != null)
+                  TextButton(
+                    onPressed: () => Navigator.of(context)
+                        .pop(HubSelectPickResult<T>(null)),
+                    child: Text(widget.clearLabel ?? 'Bỏ chọn'),
+                  ),
+              ],
+            ),
+          ),
+          if (widget.showSearch)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: TextField(
+                decoration: InputDecoration(
+                  hintText:
+                      widget.searchHint ?? 'Tìm nhanh (hỗ trợ gõ không dấu)...',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12, vertical: 10),
+                ),
+                onChanged: (v) => setState(() => _query = v),
+              ),
+            ),
+          Expanded(
+            child: ListView(
+              controller: scrollCtrl,
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 20),
+              children: [
+                for (final entry in grouped.entries) ...[
+                  if (entry.key.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
+                      child: Text(
+                        entry.key,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.muted(context),
+                        ),
+                      ),
+                    ),
+                  for (final o in entry.value)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _buildOptionCard(context, o),
+                    ),
+                ],
+                if (filtered.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 28),
+                    child: Center(
+                      child: Text(
+                        'Không tìm thấy lựa chọn phù hợp.',
+                        style: TextStyle(color: AppTheme.muted(context)),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOptionCard(BuildContext context, HubSelectOption<T> o) {
+    final isSelected = o.value == widget.selectedValue;
+    final accent = o.color ?? AppTheme.primaryEmerald;
+    final dark = AppTheme.isDark(context);
+
+    return SoftSurfaceCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: Border.all(
+        color: isSelected
+            ? accent
+            : (dark ? const Color(0xFF334155) : AppTheme.borderNeutral),
+        width: isSelected ? 1.7 : 1,
+      ),
+      onTap: () => Navigator.of(context).pop(HubSelectPickResult<T>(o.value)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (o.icon != null) ...[
+            SoftIconBadge(
+              icon: o.icon!,
+              color: accent,
+              size: 36,
+            ),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  o.label,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w700,
+                    color: AppTheme.ink(context),
+                  ),
+                ),
+                if (o.subtitle != null && o.subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    o.subtitle!,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.35,
+                      color: AppTheme.muted(context),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (isSelected) ...[
+            const SizedBox(width: 8),
+            Icon(Icons.check_circle_rounded, color: accent, size: 22),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 1-tap Choice Chips for short 2–5 option selections directly inline on a form.
+class HubChoiceChips<T> extends StatelessWidget {
+  final String label;
+  final T value;
+  final List<HubSelectOption<T>> options;
+  final ValueChanged<T> onChanged;
+  final Color? accentColor;
+
+  const HubChoiceChips({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.accentColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppTheme.isDark(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (label.isNotEmpty) ...[
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.muted(context),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: options.map((o) {
+            final selected = o.value == value;
+            final c = o.color ?? accentColor ?? AppTheme.primaryEmerald;
+            return GestureDetector(
+              onTap: () => onChanged(o.value),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? c
+                      : (dark ? const Color(0xFF0F172A) : AppTheme.warmIvoryBg),
+                  borderRadius: BorderRadius.circular(100),
+                  border: Border.all(
+                    color: selected
+                        ? c
+                        : (dark
+                            ? const Color(0xFF334155)
+                            : AppTheme.borderNeutral),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (o.icon != null) ...[
+                      Icon(
+                        o.icon,
+                        size: 16,
+                        color: selected ? Colors.white : c,
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    Text(
+                      o.label,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: selected ? Colors.white : AppTheme.ink(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ],
+    );
+  }
+}
+
+/// Reusable searchable Vietnam Province/City picker (63 provinces grouped by region).
+class HubProvincePicker extends StatelessWidget {
+  final String label;
+  final String value;
+  final ValueChanged<String> onChanged;
+  final String? helperText;
+
+  const HubProvincePicker({
+    super.key,
+    this.label = 'Tỉnh / Thành phố sinh sống',
+    required this.value,
+    required this.onChanged,
+    this.helperText,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final options = VietnamLocationCatalog.provinces
+        .map((p) => HubSelectOption<String>(
+              value: p.name,
+              label: p.name,
+              group: p.region,
+              icon: Icons.location_on_outlined,
+              color: AppTheme.accentSky,
+            ))
+        .toList();
+
+    return HubSelectField<String>(
+      label: label,
+      placeholder: 'Chọn tỉnh / thành phố (tùy chọn)...',
+      helperText: helperText,
+      value: value.trim().isEmpty ? null : value.trim(),
+      options: options,
+      leadingIcon: Icons.location_on_outlined,
+      allowClear: true,
+      searchable: true,
+      onChanged: (v) => onChanged(v ?? ''),
+    );
+  }
+}
