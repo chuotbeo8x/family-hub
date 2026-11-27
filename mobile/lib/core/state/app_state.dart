@@ -3057,7 +3057,7 @@ class FamilyHubState extends ChangeNotifier {
     ModuleMeta(
       id: OptionalModule.vehicles,
       title: 'Phương Tiện & Bảo Dưỡng',
-      subtitle: 'Hạn đăng kiểm, bảo hiểm TNDS và lịch thay dầu xe',
+      subtitle: 'Hạn đăng kiểm, bảo hiểm và lịch thay dầu xe',
       icon: Icons.directions_car_rounded,
       groupTitle: 'Tài sản & Giấy tờ',
     ),
@@ -4182,7 +4182,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       senderName: 'Bác Cả Nguyễn Khắc Cường',
       recipientName: 'Toàn thể Đại Tộc',
       content:
-          'Kính báo bà con các Chi: Lễ Giỗ Tổ Đại Tộc tổ chức tập trung tại Nhà thờ Tổ Đông Sơn. Đề nghị các hộ xác nhận số người tham dự (RSVP) trước ngày 02/12 để Ban Trị sự đặt đủ mâm cỗ chu đáo.',
+          'Kính báo bà con các Chi: Lễ Giỗ Tổ Đại Tộc tổ chức tập trung tại Nhà thờ Tổ Đông Sơn. Đề nghị các hộ xác nhận số người tham dự trước ngày 02/12 để Ban Trị sự đặt đủ mâm cỗ chu đáo.',
       createdAtIso: '2026-11-26T08:00:00.000',
       timeLabel: 'Hôm nay, 08:00',
       isPinned: true,
@@ -4369,7 +4369,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             timeLabel: daysText,
             actionType: NotificationActionType.openRsvp,
             actionTargetId: 'ev_1',
-            actionLabel: 'Mở RSVP mâm cỗ',
+            actionLabel: 'Xác nhận đi dự',
           ));
         }
       }
@@ -5414,7 +5414,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       id: 'v1',
       title: 'Căn Cước Công Dân (Nguyễn Hùng)',
       type: 'CCCD',
-      encryptedSize: '1.2 MB • Đã khóa bảo mật',
+      encryptedSize: '1.2 MB · đã khoá',
       updatedAt: '12/10/2026',
       spaceOwner: 'PERSONAL',
       note: 'Số CCCD: 03008800**** • Cấp tại Cục CSQLHC về TTXH',
@@ -5423,7 +5423,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       id: 'v2',
       title: 'Căn Cước Công Dân (Trần Thị Mai)',
       type: 'CCCD',
-      encryptedSize: '1.1 MB • Đã khóa bảo mật',
+      encryptedSize: '1.1 MB · đã khoá',
       updatedAt: '12/10/2026',
       spaceOwner: 'FAMILY',
       note: 'Lưu bản chụp 2 mặt trong két giấy tờ gia đình',
@@ -5432,7 +5432,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       id: 'v3',
       title: 'Sổ Đỏ Nhà Đất Thổ Cư Căn hộ A12',
       type: 'Sổ Đỏ',
-      encryptedSize: '4.8 MB • Đã khóa bảo mật',
+      encryptedSize: '4.8 MB · đã khoá',
       updatedAt: '05/08/2026',
       spaceOwner: 'FAMILY',
       note: 'Bản gốc cất trong két sắt tại phòng ngủ chính',
@@ -5441,7 +5441,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       id: 'v4',
       title: 'Thẻ BHYT & Sổ Bệnh Án Ông Nội',
       type: 'BHYT',
-      encryptedSize: '850 KB • Đã khóa bảo mật',
+      encryptedSize: '850 KB · đã khoá',
       updatedAt: '19/11/2026',
       spaceOwner: 'FAMILY',
       note: 'Hồ sơ khám tim mạch BV Bạch Mai • Có ủy quyền khẩn cấp cho người thân',
@@ -5450,7 +5450,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       id: 'v5',
       title: 'Giấy tờ đất & Bản sao Sắc phong Nhà thờ Họ',
       type: 'Tư Liệu Họ',
-      encryptedSize: '3.4 MB • Đã khóa bảo mật',
+      encryptedSize: '3.4 MB · đã khoá',
       updatedAt: '01/11/2026',
       spaceOwner: 'CLAN',
       note: 'Bản lưu trữ điện tử do Ban quản trị dòng họ bảo quản',
@@ -6153,7 +6153,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           title: 'Hạn đăng kiểm: ${v.name} (${v.plate})',
           subtitle: v.inspectionBooked
               ? 'Đã đặt lịch đăng kiểm'
-              : 'Nhớ mang đăng ký xe & bảo hiểm TNDS',
+              : 'Nhớ mang đăng ký xe và bảo hiểm',
           isCompleted: v.inspectionBooked,
         ));
       }

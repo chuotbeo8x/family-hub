@@ -76,7 +76,7 @@ class _VaultScreenState extends State<VaultScreen> {
           final kb = (encRes.plainSizeBytes / 1024).round();
           sizeLabel = kb >= 1024
               ? '${(kb / 1024).toStringAsFixed(1)} MB · đã khoá'
-              : '$kb KB • Đã khóa bảo mật';
+              : '$kb KB · đã khoá';
         }
 
         if (existing == null) {

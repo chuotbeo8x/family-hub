@@ -2184,7 +2184,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('Sửa / Cập nhật ODO'),
+                      label: const Text('Cập nhật số km'),
                       onPressed: () {
                         Navigator.pop(ctx);
                         _showVehicleEditorDialog(context, state, existing: v);
@@ -2320,7 +2320,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             TextField(
               controller: odoCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Số ODO (km)'),
+              decoration: const InputDecoration(labelText: 'Số km đã đi'),
             ),
           ],
         ),
@@ -2335,7 +2335,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             ),
             const SizedBox(height: HubSpacing.sm),
             HubDatePickerField(
-              label: 'Hạn bảo hiểm TNDS',
+              label: 'Hạn bảo hiểm',
               value: insCtrl.text,
               onChanged: (v) => setFormState(() => insCtrl.text = v),
             ),
@@ -2437,7 +2437,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                                       ),
                                     ),
                                     Text(
-                                      '${v.driver} • ODO ${formatVndDigits(v.odometerKm)} km',
+                                      '${v.driver} · đã đi ${formatVndDigits(v.odometerKm)} km',
                                       style: TextStyle(
                                         fontSize: HubFontSize.caption,
                                         color: AppTheme.muted(context),
@@ -2465,7 +2465,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                                 ),
                               ),
                               Text(
-                                'Bảo hiểm TNDS: ${v.insuranceDue}',
+                                'Bảo hiểm: ${v.insuranceDue}',
                                 style: const TextStyle(
                                   fontSize: HubFontSize.caption,
                                   color: AppTheme.inkMuted,
