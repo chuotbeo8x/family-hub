@@ -77,14 +77,17 @@ class _FamilyHubAppState extends State<FamilyHubApp>
         animation: _state,
         builder: (context, _) {
           final textScale = _state.appSettings.textScale;
+          final season = _state.activeSeasonalTheme;
           return MaterialApp(
             title: 'Family Hub',
             debugShowCheckedModeBanner: false,
             themeAnimationDuration: Duration.zero,
-            theme:
-                _state.isSeniorMode ? AppTheme.seniorTheme : AppTheme.lightTheme,
-            darkTheme:
-                _state.isSeniorMode ? AppTheme.seniorTheme : AppTheme.darkTheme,
+            theme: _state.isSeniorMode
+                ? AppTheme.seniorThemeFor(season)
+                : AppTheme.lightThemeFor(season),
+            darkTheme: _state.isSeniorMode
+                ? AppTheme.seniorThemeFor(season)
+                : AppTheme.darkThemeFor(season),
             themeMode: _state.isSeniorMode
                 ? ThemeMode.light
                 : _state.appSettings.flutterThemeMode,
@@ -428,13 +431,48 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
             ),
           ],
         ),
-        body: const SeniorDashboardScreen(),
+        body: Column(
+          children: [
+            if (state.activeSeasonalTheme.isActive &&
+                state.activeSeasonalTheme.greeting.isNotEmpty)
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                color: state.activeSeasonalTheme.primaryLight,
+                child: Row(
+                  children: [
+                    Icon(
+                      state.activeSeasonalTheme.icon,
+                      color: const Color(0xFFFEF08A),
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        state.activeSeasonalTheme.greeting,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const Expanded(child: SeniorDashboardScreen()),
+          ],
+        ),
       );
     }
 
-    // Giao diện chuẩn 4 Tab với Top Space Pill & Bottom Dock thích ứng Sáng/Tối
-    final accent = state.spaceSettings().accentColor;
+    // Giao diện chuẩn 4 Tab với Top Space Pill & Bottom Dock thích ứng Sáng/Tối + Mùa Lễ Hội
+    final season = state.activeSeasonalTheme;
     final dark = AppTheme.isDark(context);
+    final accent = season.isActive
+        ? season.primaryFor(dark ? Brightness.dark : Brightness.light)
+        : state.spaceSettings().accentColor;
     final showPrivacyBtn = state.appSettings.showPrivacyButtonOnAppBar;
     final privacyOn = state.isPrivacyMode;
 
@@ -449,7 +487,11 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
             decoration: BoxDecoration(
               color: AppTheme.cardColor(context),
               borderRadius: HubRadius.pillAll,
-              border: Border.all(color: AppTheme.border(context)),
+              border: Border.all(
+                color: season.isActive
+                    ? accent.withValues(alpha: dark ? 0.35 : 0.25)
+                    : AppTheme.border(context),
+              ),
               boxShadow: dark ? const [] : AppTheme.softShadow,
             ),
             child: Row(
@@ -590,6 +632,14 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
       ),
       body: Column(
         children: [
+          if (season.isActive)
+            Container(
+              height: 2.5,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: season.heroGradient),
+              ),
+            ),
           if (state.isExploreMode)
             Container(
               width: double.infinity,

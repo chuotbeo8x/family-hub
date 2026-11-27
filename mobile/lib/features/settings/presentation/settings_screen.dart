@@ -217,6 +217,59 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text(
+                  'Giao diện tự động theo mùa lễ',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                ),
+                subtitle: const Text(
+                  'Tự đổi màu nhấn & hiệu ứng sinh động dịp Tết, Năm Mới, Noel, 14/2, Trung Thu, Vu Lan, Sinh nhật...',
+                  style: TextStyle(fontSize: 12.5),
+                ),
+                value: cfg.autoSeasonalTheme,
+                activeTrackColor: state.activeSeasonalTheme.isActive
+                    ? state.activeSeasonalTheme
+                        .primaryFor(Theme.of(context).brightness)
+                    : AppTheme.primaryEmerald,
+                onChanged: (v) {
+                  HubHaptics.light();
+                  state.updateAppSettings(cfg.copyWith(autoSeasonalTheme: v));
+                },
+              ),
+              const SizedBox(height: 8),
+              HubSelectField<String>(
+                label: 'Chủ đề lễ hội / Xem thử nhanh',
+                sheetTitle: 'Chọn giao diện mùa lễ hội',
+                value: cfg.seasonalThemeOverride,
+                options: [
+                  const HubSelectOption<String>(
+                    value: 'auto',
+                    label: 'Tự động theo lịch hôm nay',
+                    subtitle: 'Tự nhận diện cả Âm lịch & Dương lịch',
+                    icon: Icons.auto_awesome_rounded,
+                    color: AppTheme.primaryEmerald,
+                  ),
+                  for (final s in SeasonalThemeResolver.allThemes)
+                    HubSelectOption<String>(
+                      value: s.id.name,
+                      label: s.label,
+                      subtitle: s.greeting.isEmpty
+                          ? 'Giữ phong cách thanh lịch mặc định'
+                          : s.greeting,
+                      icon: s.icon,
+                      color: s.primaryLight,
+                    ),
+                ],
+                onChanged: (v) {
+                  if (v == null) return;
+                  HubHaptics.selection();
+                  state.updateAppSettings(
+                    cfg.copyWith(seasonalThemeOverride: v),
+                  );
+                },
+              ),
+              const Divider(height: 24),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
                   'Chế độ Người cao tuổi',
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
                 ),

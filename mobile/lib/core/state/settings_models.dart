@@ -98,6 +98,8 @@ class AppSettings {
   final int autoLockMinutes; // 0 = immediate, 1, 5
   final bool privacyModeEnabled;
   final bool showPrivacyButtonOnAppBar;
+  final bool autoSeasonalTheme;
+  final String seasonalThemeOverride; // 'auto' | SeasonalThemeId.name
 
   const AppSettings({
     this.themePreference = AppThemePreference.light,
@@ -119,6 +121,8 @@ class AppSettings {
     this.autoLockMinutes = 5,
     this.privacyModeEnabled = false,
     this.showPrivacyButtonOnAppBar = true,
+    this.autoSeasonalTheme = true,
+    this.seasonalThemeOverride = 'auto',
   });
 
   ThemeMode get flutterThemeMode {
@@ -153,6 +157,8 @@ class AppSettings {
     int? autoLockMinutes,
     bool? privacyModeEnabled,
     bool? showPrivacyButtonOnAppBar,
+    bool? autoSeasonalTheme,
+    String? seasonalThemeOverride,
   }) {
     return AppSettings(
       themePreference: themePreference ?? this.themePreference,
@@ -179,6 +185,9 @@ class AppSettings {
       privacyModeEnabled: privacyModeEnabled ?? this.privacyModeEnabled,
       showPrivacyButtonOnAppBar:
           showPrivacyButtonOnAppBar ?? this.showPrivacyButtonOnAppBar,
+      autoSeasonalTheme: autoSeasonalTheme ?? this.autoSeasonalTheme,
+      seasonalThemeOverride:
+          seasonalThemeOverride ?? this.seasonalThemeOverride,
     );
   }
 
@@ -202,6 +211,8 @@ class AppSettings {
         'autoLockMinutes': autoLockMinutes,
         'privacyModeEnabled': privacyModeEnabled,
         'showPrivacyButtonOnAppBar': showPrivacyButtonOnAppBar,
+        'autoSeasonalTheme': autoSeasonalTheme,
+        'seasonalThemeOverride': seasonalThemeOverride,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -233,6 +244,9 @@ class AppSettings {
         privacyModeEnabled: json['privacyModeEnabled'] as bool? ?? false,
         showPrivacyButtonOnAppBar:
             json['showPrivacyButtonOnAppBar'] as bool? ?? true,
+        autoSeasonalTheme: json['autoSeasonalTheme'] as bool? ?? true,
+        seasonalThemeOverride:
+            json['seasonalThemeOverride'] as String? ?? 'auto',
       );
 }
 

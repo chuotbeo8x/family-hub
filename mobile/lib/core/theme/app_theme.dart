@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'seasonal_theme.dart';
+export 'seasonal_theme.dart';
 
 /// Standardized Corner Radius Scale (5 tiers across the entire app).
 class HubRadius {
@@ -97,8 +99,10 @@ class AppTheme {
   static bool isDark(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
 
-  static Color canvasColor(BuildContext context) =>
-      isDark(context) ? darkCanvas : warmIvoryBg;
+  static Color canvasColor(BuildContext context) {
+    final themeBg = Theme.of(context).scaffoldBackgroundColor;
+    return themeBg;
+  }
 
   static Color cardColor(BuildContext context) =>
       isDark(context) ? darkCard : surfaceCard;
@@ -184,11 +188,16 @@ class AppTheme {
     },
   );
 
-  static ThemeData get lightTheme {
+  static ThemeData get lightTheme => lightThemeFor(SeasonalThemeResolver.none);
+
+  static ThemeData lightThemeFor(HubSeasonalTheme season) {
+    final primary = season.isActive ? season.primaryLight : primaryEmerald;
+    final secondary = season.isActive ? season.secondaryAccent : accentIndigo;
+    final canvas = season.isActive ? season.lightCanvasTint : warmIvoryBg;
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: primaryEmerald,
-      primary: primaryEmerald,
-      secondary: accentIndigo,
+      seedColor: primary,
+      primary: primary,
+      secondary: secondary,
       tertiary: loveRose,
       surface: surfaceCard,
       brightness: Brightness.light,
@@ -197,10 +206,11 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: warmIvoryBg,
+      scaffoldBackgroundColor: canvas,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       dividerColor: const Color(0xFFE2E8F0),
       pageTransitionsTheme: _smoothTransitions,
+      extensions: <ThemeExtension<dynamic>>[season],
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
           fontSize: 24,
@@ -235,13 +245,13 @@ class AppTheme {
           fontWeight: FontWeight.w600,
         ),
       ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: warmIvoryBg,
+      appBarTheme: AppBarTheme(
+        backgroundColor: canvas,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: TextStyle(
+        titleTextStyle: const TextStyle(
           color: inkPrimary,
           fontSize: 18,
           fontWeight: FontWeight.w700,
@@ -292,7 +302,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(HubRadius.sm),
-          borderSide: const BorderSide(color: primaryEmerald, width: 1.5),
+          borderSide: BorderSide(color: primary, width: 1.5),
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       ),
@@ -326,19 +336,23 @@ class AppTheme {
   }
 
   /// Crisp high-contrast Senior Mode Theme: clean pearl-slate canvas + stark white cards + deep ink.
-  static ThemeData get seniorTheme {
+  static ThemeData get seniorTheme => seniorThemeFor(SeasonalThemeResolver.none);
+
+  static ThemeData seniorThemeFor(HubSeasonalTheme season) {
+    final primary = season.isActive ? season.primaryLight : primaryEmeraldDark;
     return ThemeData(
       useMaterial3: true,
-      colorScheme: const ColorScheme.light(
-        primary: primaryEmeraldDark,
+      colorScheme: ColorScheme.light(
+        primary: primary,
         secondary: royalIndigo,
-        tertiary: Color(0xFFDC2626),
+        tertiary: const Color(0xFFDC2626),
         surface: Colors.white,
         onSurface: inkPrimary,
       ),
       scaffoldBackgroundColor: const Color(0xFFEEF2F6),
       materialTapTargetSize: MaterialTapTargetSize.padded,
       pageTransitionsTheme: _smoothTransitions,
+      extensions: <ThemeExtension<dynamic>>[season],
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
           fontSize: 26,
@@ -437,11 +451,18 @@ class AppTheme {
   }
 
   /// High-Contrast Midnight Slate Dark Theme matching lightTheme typography structure.
-  static ThemeData get darkTheme {
+  static ThemeData get darkTheme => darkThemeFor(SeasonalThemeResolver.none);
+
+  static ThemeData darkThemeFor(HubSeasonalTheme season) {
+    final primary =
+        season.isActive ? season.primaryDark : const Color(0xFF10B981);
+    final secondary =
+        season.isActive ? season.secondaryAccent : const Color(0xFF818CF8);
+    final canvas = season.isActive ? season.darkCanvasTint : darkCanvas;
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: primaryEmerald,
-      primary: const Color(0xFF10B981),
-      secondary: const Color(0xFF818CF8),
+      seedColor: primary,
+      primary: primary,
+      secondary: secondary,
       tertiary: const Color(0xFFFB7185),
       surface: darkCard,
       brightness: Brightness.dark,
@@ -450,10 +471,11 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: darkCanvas,
+      scaffoldBackgroundColor: canvas,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       dividerColor: darkBorder,
       pageTransitionsTheme: _smoothTransitions,
+      extensions: <ThemeExtension<dynamic>>[season],
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
           fontSize: 24,
@@ -488,13 +510,13 @@ class AppTheme {
           fontWeight: FontWeight.w600,
         ),
       ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: darkCanvas,
+      appBarTheme: AppBarTheme(
+        backgroundColor: canvas,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: TextStyle(
+        titleTextStyle: const TextStyle(
           color: darkInkPrimary,
           fontSize: 18,
           fontWeight: FontWeight.w700,
@@ -545,7 +567,7 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(HubRadius.sm),
-          borderSide: const BorderSide(color: Color(0xFF10B981), width: 1.5),
+          borderSide: BorderSide(color: primary, width: 1.5),
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       ),

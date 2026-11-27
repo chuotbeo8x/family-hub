@@ -5,6 +5,7 @@ import '../notifications/local_alarm_service.dart';
 import '../security/vault_crypto_service.dart';
 import '../services/location_weather_service.dart';
 import '../storage/local_database.dart';
+import '../theme/seasonal_theme.dart';
 import '../utils/kinship_resolver.dart';
 import '../utils/lunar_calendar.dart';
 import '../utils/vietnamese_utils.dart';
@@ -19,6 +20,7 @@ export 'identity_models.dart';
 export 'inbox_models.dart';
 export 'settings_models.dart';
 export '../services/location_weather_service.dart';
+export '../theme/seasonal_theme.dart';
 export '../utils/kinship_resolver.dart';
 export '../utils/vietnamese_utils.dart';
 
@@ -2517,6 +2519,15 @@ class FamilyHubState extends ChangeNotifier {
 
   AppSettings get appSettings => _appSettings;
   UserProfileSettings get userProfile => _userProfile;
+
+  /// Active subtle seasonal theme resolved offline via Lunar/Solar calendar
+  /// (or manual preview override from App Settings).
+  HubSeasonalTheme get activeSeasonalTheme => SeasonalThemeResolver.resolve(
+        date: DateTime.now(),
+        userBirthDate: _userProfile.birthDate,
+        autoEnabled: _appSettings.autoSeasonalTheme,
+        overrideKey: _appSettings.seasonalThemeOverride,
+      );
 
   SpaceSettings spaceSettings([AppSpace? space]) =>
       _spaceSettings[space ?? _activeSpace]!;

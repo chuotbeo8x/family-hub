@@ -1469,4 +1469,88 @@ void main() {
       expect(find.textContaining('Xem thêm ('), findsNothing);
     });
   });
+
+  group('v14 Today Hero Card Option A & Living Seasonal Themes', () {
+    test('SeasonalThemeResolver accurately detects Lunar/Solar holidays and resolves Tet > Valentine priority', () {
+      // Tết Nguyên Đán 2024: 10/02/2024 (Mùng 1 Tết) & 14/02/2024 (Mùng 5 Tết == Valentine!)
+      expect(
+        SeasonalThemeResolver.detectForDate(DateTime(2024, 2, 10)),
+        SeasonalThemeId.tet,
+      );
+      // Priority conflict check: 14/02/2024 is Mùng 5 Tết -> Tet takes priority over Valentine!
+      expect(
+        SeasonalThemeResolver.detectForDate(DateTime(2024, 2, 14)),
+        SeasonalThemeId.tet,
+      );
+      // Normal year Valentine (14/02/2025 is 17/1 ÂL -> Valentine!)
+      expect(
+        SeasonalThemeResolver.detectForDate(DateTime(2025, 2, 14)),
+        SeasonalThemeId.valentine,
+      );
+      // Christmas & New Year
+      expect(
+        SeasonalThemeResolver.detectForDate(DateTime(2026, 12, 24)),
+        SeasonalThemeId.christmas,
+      );
+      expect(
+        SeasonalThemeResolver.detectForDate(DateTime(2026, 1, 1)),
+        SeasonalThemeId.newYear,
+      );
+      // Women's Day (8/3 & 20/10)
+      expect(
+        SeasonalThemeResolver.detectForDate(DateTime(2026, 3, 8)),
+        SeasonalThemeId.womensDay,
+      );
+      expect(
+        SeasonalThemeResolver.detectForDate(DateTime(2026, 10, 20)),
+        SeasonalThemeId.womensDay,
+      );
+      // Mid-Autumn 2026: 25/09/2026 = 15/8 ÂL
+      expect(
+        SeasonalThemeResolver.detectForDate(DateTime(2026, 9, 25)),
+        SeasonalThemeId.midAutumn,
+      );
+      // Personal Birthday fallback when not a major holiday
+      expect(
+        SeasonalThemeResolver.detectForDate(
+          DateTime(2026, 6, 15),
+          userBirthDate: '15/06/1988',
+        ),
+        SeasonalThemeId.birthday,
+      );
+    });
+
+    test('AppSettings persists autoSeasonalTheme & seasonalThemeOverride across restarts', () async {
+      final storage = MemoryKeyValueStore();
+      final state = FamilyHubState(storage: storage);
+      state.updateAppSettings(state.appSettings.copyWith(
+        autoSeasonalTheme: false,
+        seasonalThemeOverride: 'tet',
+      ));
+      expect(state.activeSeasonalTheme.id, SeasonalThemeId.tet);
+
+      final reloaded = FamilyHubState(storage: storage);
+      await reloaded.loadFromStorage();
+      expect(reloaded.appSettings.autoSeasonalTheme, isFalse);
+      expect(reloaded.appSettings.seasonalThemeOverride, 'tet');
+      expect(reloaded.activeSeasonalTheme.id, SeasonalThemeId.tet);
+    });
+
+    testWidgets('Today Hero Card uses Option A layout and reacts live to Seasonal Theme override', (tester) async {
+      final state = FamilyHubState();
+      state.updateAppSettings(state.appSettings.copyWith(
+        seasonalThemeOverride: 'tet',
+      ));
+
+      await tester.pumpWidget(FamilyHubApp(initialState: state));
+      await tester.pumpAndSettle();
+
+      // Option A rows: Weather pill (top-left), Greeting row, Full Lunar row, Auspicious Hours row, Tet badge & greeting
+      expect(find.textContaining('Hà Nội'), findsWidgets);
+      expect(find.textContaining('Chào buổi'), findsOneWidget);
+      expect(find.textContaining('ÂL • Năm'), findsOneWidget);
+      expect(find.textContaining('Giờ Hoàng đạo:'), findsOneWidget);
+      expect(find.text('Tết Cổ Truyền'), findsOneWidget);
+    });
+  });
 }
