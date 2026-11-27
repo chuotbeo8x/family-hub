@@ -293,11 +293,11 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
 
 ---
 
-## DEC-026: Gói Lite · Plus · Dòng họ — mở hết mô-đun gia đình, giới hạn theo số lượng
-- **Trạng thái:** Đã chọn hướng (27/11/2026); đặc tả chờ duyệt tại `docs/features/goi-lite-plus-ex.md`.
+## DEC-026: Gói Cá nhân · Gia đình · Dòng họ — mở hết mô-đun gia đình, giới hạn theo số lượng
+- **Trạng thái:** Đã chọn hướng (27/11/2026); đặc tả chờ duyệt tại `docs/features/goi-ca-nhan-gia-dinh-dong-ho.md`.
 - **Quyết định:**
-  - 3 gói: **Lite** (miễn phí), **Plus** (một nhà, một người mua cả nhà dùng), **Dòng họ** (một họ, giá theo nấc 100 / 300 / không giới hạn người dùng).
-  - **Mô-đun gia đình mở hết ở mọi gói**; Lite chỉ giới hạn số lượng (6 người trong nhà, 5 giấy tờ két, dung lượng ảnh, sơ đồ 3 đời).
+  - 3 gói đặt tên theo 3 loại không gian: **gói Cá nhân** (miễn phí), **gói Gia đình** (một nhà, một người mua cả nhà dùng), **gói Dòng họ** (một họ, giá theo nấc 100 / 300 / không giới hạn người dùng). Không dùng tên Lite / Plus / Ex.
+  - **Mô-đun gia đình mở hết ở mọi gói**; gói Cá nhân chỉ giới hạn số lượng (6 người trong nhà, 5 giấy tờ két, dung lượng ảnh, sơ đồ 3 đời).
   - **Mô-đun dòng họ** (quỹ họ, khuyến học, duyệt thành viên, ghép nhánh, in sách gia phả đầy đủ) chỉ mở ở gói Dòng họ.
   - Gói gắn với **nhóm**, không tính tiền theo từng người. Máy ông bà ở chế độ người cao tuổi không tính vào giới hạn.
   - **Nhắc thuốc, SOS, chế độ người cao tuổi luôn miễn phí.** Hết hạn không xoá dữ liệu, phần vượt giới hạn chỉ xem.

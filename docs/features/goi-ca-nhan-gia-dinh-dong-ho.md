@@ -1,26 +1,26 @@
-# Đặc tả: Gói Lite · Plus · Dòng họ (Ex)
+# Đặc tả: Gói Cá nhân · Gia đình · Dòng họ
 
 - Trạng thái: **chờ duyệt**
 - Ngày: 27/11/2026
 - Hướng đã chọn: **Cách A** — mô-đun gia đình mở hết ở mọi gói; chỉ giới hạn số lượng; mô-đun dòng họ chỉ mở ở gói Dòng họ (DEC-026).
 - Liên quan: DEC-010 (Freemium, không quảng cáo, Google Play Billing), DEC-001 (dòng họ là tuỳ chọn).
 
-> Tên gói "Ex" trong đặc tả này hiển thị cho người dùng là **"Dòng họ"** (dễ hiểu với người lớn tuổi). Trong code có thể đặt tên `clan`.
+> Tên 3 gói đặt theo 3 loại không gian của app: **gói Cá nhân** (miễn phí), **gói Gia đình**, **gói Dòng họ**. Khi nói về không gian thì viết "nhà", "họ" để khỏi lẫn với tên gói. Trong code: `personal`, `family`, `clan`.
 
 ---
 
 ## 1. Mục tiêu
 
-- **Gia đình** dùng miễn phí mọi tính năng hằng ngày; khi nhà đông người, nhiều giấy tờ hoặc muốn gia phả sâu hơn thì **một người mua Plus, cả nhà dùng**.
+- Mọi người dùng miễn phí mọi tính năng hằng ngày với **gói Cá nhân**; khi nhà đông người, nhiều giấy tờ hoặc muốn sơ đồ họ hàng sâu hơn thì **một người mua gói Gia đình, cả nhà dùng**.
 - **Dòng họ** (trưởng họ, ban liên lạc) mua gói **Dòng họ** **một lần cho cả họ** để quản lý gia phả không giới hạn, quỹ họ, khuyến học, duyệt thành viên và in sách gia phả.
 - App có nguồn thu mà không quảng cáo, không bán dữ liệu.
 
 ## 2. Bản này có / Bản này chưa có
 
 **Có:**
-- 3 gói: Lite (miễn phí), Plus (cho một nhà), Dòng họ (cho một họ, 3 nấc theo số người dùng).
+- 3 gói: **Cá nhân** (miễn phí), **Gia đình** (cho một nhà), **Dòng họ** (cho một họ, 3 nấc theo số người dùng).
 - Gói gắn với **nhóm** (một nhà hoặc một họ), không gắn với từng người.
-- Giới hạn số lượng ở Lite và ở dòng họ chưa mua gói; chạm giới hạn thì mời nâng cấp, không chặn cứng.
+- Giới hạn số lượng ở gói Cá nhân và ở họ chưa mua gói Dòng họ; chạm giới hạn thì mời nâng cấp, không chặn cứng.
 - Khoá các mô-đun dòng họ khi chưa có gói Dòng họ.
 - Màn "Gói của nhà/họ" trong Cài đặt; màn mời nâng cấp khi chạm giới hạn.
 - Thanh toán qua Google Play (Android).
@@ -34,9 +34,9 @@
 
 ## 3. Các gói và giới hạn
 
-### Nhóm Gia đình (và nhóm Cá nhân)
+### Trong nhà (và không gian riêng của mỗi người)
 
-| | **Lite** (miễn phí) | **Plus** |
+| | **Gói Cá nhân** (miễn phí) | **Gói Gia đình** |
 |---|---|---|
 | Mọi mô-đun gia đình: Hôm nay, Lịch, Thu chi, Vay & trả góp, Việc nhà, Kế hoạch, Y tế & thuốc, Học tập, Phương tiện, Thực đơn, Ghi chú, Nếp nhà, Két giấy tờ | **Mở hết** | Mở hết |
 | Nhắc thuốc, nút SOS, chế độ người cao tuổi | **Luôn mở** | Luôn mở |
@@ -46,9 +46,9 @@
 | Sơ đồ họ hàng của nhà | **3 đời** | **5 đời** |
 | Ủy quyền mở két khi khẩn cấp | Có | Có |
 
-### Nhóm Dòng họ
+### Trong họ
 
-| | **Dòng họ cơ bản** (miễn phí) | **Gói Dòng họ** |
+| | **Họ chưa mua gói** (miễn phí) | **Gói Dòng họ** |
 |---|---|---|
 | Cây gia phả | **5 đời** | **Không giới hạn đời**, nhiều chi |
 | Người dùng trong họ | **30 người** | Theo nấc: **100 / 300 / không giới hạn** |
@@ -59,27 +59,28 @@
 | Ghép nhánh gia phả | Khoá | **Mở** |
 | Xuất sách gia phả, lịch giỗ PDF | Bản xem trước (có dấu "Bản xem trước") | **Bản đầy đủ**, in khổ lớn A0/A1 |
 | Dung lượng ảnh, tư liệu họ | 1 GB | **50 GB** |
-| Gói Plus cho nhà của người mua | — | **Tặng kèm** |
+| Gói Gia đình cho nhà của người mua | — | **Tặng kèm** |
 
 ### Giá (đề xuất, chốt sau khi thử với người dùng thật)
 
 | Gói | Giá |
 |---|---|
-| Plus | 199.000đ/năm **hoặc** 449.000đ trọn đời |
-| Dòng họ — đến 100 người dùng | 499.000đ/năm |
-| Dòng họ — đến 300 người dùng | 799.000đ/năm |
-| Dòng họ — không giới hạn | 1.200.000đ/năm |
+| Gói Cá nhân | Miễn phí |
+| Gói Gia đình | 199.000đ/năm **hoặc** 449.000đ trọn đời |
+| Gói Dòng họ — đến 100 người dùng | 499.000đ/năm |
+| Gói Dòng họ — đến 300 người dùng | 799.000đ/năm |
+| Gói Dòng họ — không giới hạn | 1.200.000đ/năm |
 
 ## 4. Cách dùng từng bước
 
 **Xem gói đang dùng**
 1. Mở **Cài đặt** → tab **Không gian** → chọn nhà hoặc họ.
 2. Thấy thẻ **"Gói của nhà"** (hoặc "Gói của họ"): tên gói, ngày hết hạn, đã dùng bao nhiêu (ví dụ "5/6 người · 3/5 giấy tờ · 120 MB/500 MB").
-3. Bấm **"Xem các gói"** → so sánh Lite/Plus (hoặc Cơ bản/Dòng họ) → bấm **"Mua Plus"** → màn thanh toán của Google Play → xong thấy **"Đã nâng cấp lên Plus"**.
+3. Bấm **"Xem các gói"** → so sánh gói Cá nhân / gói Gia đình (hoặc gói Dòng họ) → bấm **"Mua gói Gia đình"** → màn thanh toán của Google Play → xong thấy **"Nhà bạn đã dùng gói Gia đình"**.
 
 **Chạm giới hạn**
 1. Ví dụ nhà đã có 6 người, bấm **"Mời thêm người"**.
-2. Hiện bảng: **"Nhà bạn đã đủ 6 người"** · "Nâng cấp Plus để mời thêm, cả nhà dùng chung." · nút **"Xem gói Plus"** · nút **"Để sau"**.
+2. Hiện bảng: **"Nhà bạn đã đủ 6 người"** · "Dùng gói Gia đình để mời thêm, cả nhà dùng chung." · nút **"Xem gói Gia đình"** · nút **"Để sau"**.
 3. Không ai bị mất quyền; 6 người hiện có vẫn dùng bình thường.
 
 Các giới hạn khác (giấy tờ thứ 6, ảnh vượt dung lượng, thêm đời thứ 4 vào sơ đồ, người thứ 31 vào họ) làm giống hệt.
@@ -89,8 +90,8 @@ Các giới hạn khác (giấy tờ thứ 6, ảnh vượt dung lượng, thêm
 2. Thấy màn giới thiệu ngắn: "Quỹ họ có trong gói Dòng họ" + 3 dòng lợi ích + nút **"Xem gói Dòng họ"**. Người không phải quản trị thấy thêm câu: "Hãy nhắn trưởng họ để mở gói cho cả họ" và nút **"Nhắn trưởng họ"**.
 
 **Gia hạn và hết hạn**
-- 7 ngày trước hạn: thông báo cho người mua: "Gói Plus của nhà hết hạn ngày 12/12. Gia hạn để giữ đủ tính năng."
-- Hết hạn: nhóm về Lite/Cơ bản. Dữ liệu vượt giới hạn **vẫn xem được**, không sửa/thêm được; thấy nhãn "Chỉ xem — gói đã hết hạn" và nút "Gia hạn".
+- 7 ngày trước hạn: thông báo cho người mua: "Gói Gia đình của nhà hết hạn ngày 12/12. Gia hạn để giữ đủ tính năng."
+- Hết hạn: nhà về gói Cá nhân, họ về mức chưa mua gói. Dữ liệu vượt giới hạn **vẫn xem được**, không sửa/thêm được; thấy nhãn "Chỉ xem — gói đã hết hạn" và nút "Gia hạn".
 
 ## 5. Các tình huống khác
 
@@ -103,13 +104,13 @@ Các giới hạn khác (giấy tờ thứ 6, ảnh vượt dung lượng, thêm
 | Người mua rời nhóm | Gói vẫn thuộc nhóm đến hết hạn; quản trị khác gia hạn được. |
 | Đổi máy | Đăng nhập lại → gói tự hiện (gói lưu theo nhóm trên máy chủ). |
 | Google hoàn tiền | Nhóm về gói miễn phí từ lúc hoàn tiền; dữ liệu giữ nguyên, phần vượt giới hạn chỉ xem. |
-| Đang dùng dữ liệu mẫu ("Xem thử") | Thấy mọi tính năng như Plus/Dòng họ, nút mua bị ẩn, có dòng "Đây là dữ liệu mẫu". |
+| Đang dùng dữ liệu mẫu ("Xem thử") | Thấy mọi tính năng như gói Gia đình và gói Dòng họ, nút mua bị ẩn, có dòng "Đây là dữ liệu mẫu". |
 
 ## 6. Quy tắc
 
 - **Ai được mua:** quản trị của nhóm (nhà: chủ hộ/quản trị; họ: quản trị viên số theo DEC-002).
 - **Gói gắn với nhóm**, không gắn với người. Một người có thể ở nhiều nhóm với gói khác nhau.
-- **Gói Dòng họ tặng Plus** cho nhóm Gia đình của người mua (một nhà).
+- **Gói Dòng họ tặng gói Gia đình** cho nhà của người mua (một nhà).
 - **Không tính vào giới hạn người dùng:**
   - máy ông/bà ghép ở chế độ người cao tuổi;
   - hồ sơ trong gia phả không đăng nhập (các cụ, trẻ nhỏ).
@@ -132,19 +133,19 @@ Lịch sử thay đổi gói (mua, gia hạn, hết hạn, hoàn tiền) để h
 
 | Chỗ | Chữ |
 |---|---|
-| Thẻ gói | "Gói của nhà: Lite" · "Gói của họ: Dòng họ (đến 100 người)" · "Hết hạn 12/12/2027" |
-| Nút | "Xem các gói" · "Mua Plus" · "Mua gói Dòng họ" · "Gia hạn" · "Khôi phục gói đã mua" · "Để sau" |
-| Chạm giới hạn người | "Nhà bạn đã đủ 6 người" / "Nâng cấp Plus để mời thêm, cả nhà dùng chung." |
-| Chạm giới hạn két | "Két đã đủ 5 giấy tờ" / "Nâng cấp Plus để lưu không giới hạn." |
-| Chạm giới hạn dung lượng | "Đã dùng hết 500 MB" / "Nâng cấp Plus để có 10 GB cho cả nhà." |
-| Chạm giới hạn đời | "Sơ đồ đã đủ 3 đời" / "Nâng cấp Plus để thêm tới 5 đời." |
+| Thẻ gói | "Gói của nhà: Cá nhân" · "Gói của họ: Dòng họ (đến 100 người)" · "Hết hạn 12/12/2027" |
+| Nút | "Xem các gói" · "Mua gói Gia đình" · "Mua gói Dòng họ" · "Gia hạn" · "Khôi phục gói đã mua" · "Để sau" |
+| Chạm giới hạn người | "Nhà bạn đã đủ 6 người" / "Dùng gói Gia đình để mời thêm, cả nhà dùng chung." |
+| Chạm giới hạn két | "Két đã đủ 5 giấy tờ" / "Dùng gói Gia đình để lưu không giới hạn." |
+| Chạm giới hạn dung lượng | "Đã dùng hết 500 MB" / "Dùng gói Gia đình để có 10 GB cho cả nhà." |
+| Chạm giới hạn đời | "Sơ đồ đã đủ 3 đời" / "Dùng gói Gia đình để thêm tới 5 đời." |
 | Mô-đun dòng họ bị khoá | "Quỹ họ có trong gói Dòng họ" / "Một người mua, cả họ dùng." |
 | Không phải quản trị | "Chỉ quản trị mới mua được gói. Nhắn [tên]." |
-| Mua xong | "Đã nâng cấp lên Plus" |
+| Mua xong | "Nhà bạn đã dùng gói Gia đình" · "Họ đã dùng gói Dòng họ" |
 | Hết hạn | "Chỉ xem — gói đã hết hạn" |
 | Mất mạng | "Chưa kết nối được. Kiểm tra mạng rồi thử lại." |
 
-Không dùng: "Premium", "mở khoá trải nghiệm", "nâng tầm", dấu "!".
+Không dùng: "Premium", "Lite", "Plus", "Pro", "mở khoá trải nghiệm", "nâng tầm", dấu "!".
 
 ## 9. Điều kiện trước khi làm (quan trọng)
 
@@ -165,13 +166,13 @@ App **hiện lưu dữ liệu riêng trên từng máy**; phần máy chủ (`ba
 
 ## 11. Tiêu chí hoàn thành (tự thử trên app)
 
-- [ ] Nhà ở gói Lite dùng được mọi mô-đun gia đình (Vay, Y tế, Học tập, Xe, Thực đơn…).
-- [ ] Mời người thứ 7 vào nhà Lite → thấy bảng "Nhà bạn đã đủ 6 người", 6 người cũ vẫn dùng bình thường.
-- [ ] Thêm giấy tờ thứ 6 vào két ở Lite → thấy mời nâng cấp; 5 giấy tờ cũ vẫn mở được.
+- [ ] Nhà ở gói Cá nhân dùng được mọi mô-đun gia đình (Vay, Y tế, Học tập, Xe, Thực đơn…).
+- [ ] Mời người thứ 7 vào nhà đang ở gói Cá nhân → thấy bảng "Nhà bạn đã đủ 6 người", 6 người cũ vẫn dùng bình thường.
+- [ ] Thêm giấy tờ thứ 6 vào két ở gói Cá nhân → thấy mời nâng cấp; 5 giấy tờ cũ vẫn mở được.
 - [ ] Ghép máy ông/bà vào nhà đã đủ 6 người → vẫn ghép được (không tính vào giới hạn).
-- [ ] Mua Plus → mọi người trong nhà, trên máy khác, đều thấy "Gói của nhà: Plus" mà không phải mua lại.
+- [ ] Mua gói Gia đình → mọi người trong nhà, trên máy khác, đều thấy "Gói của nhà: Gia đình" mà không phải mua lại.
 - [ ] Dòng họ chưa có gói: mở Quỹ họ thấy màn giới thiệu; người không phải quản trị thấy nút "Nhắn trưởng họ".
-- [ ] Mua gói Dòng họ → Quỹ họ, Khuyến học, duyệt thành viên, ghép nhánh, in sách đầy đủ đều mở; nhà của người mua thành Plus.
+- [ ] Mua gói Dòng họ → Quỹ họ, Khuyến học, duyệt thành viên, ghép nhánh, in sách đầy đủ đều mở; nhà của người mua có gói Gia đình.
 - [ ] Họ ở nấc 100 người: người thứ 101 xin vào → quản trị thấy mời lên nấc 300.
 - [ ] Để gói hết hạn → dữ liệu vẫn xem được, phần vượt giới hạn có nhãn "Chỉ xem", có nút "Gia hạn".
 - [ ] Nhắc thuốc, SOS, chế độ người cao tuổi hoạt động như nhau ở mọi gói và cả khi gói hết hạn.
@@ -185,8 +186,8 @@ App **hiện lưu dữ liệu riêng trên từng máy**; phần máy chủ (`ba
 
 ## 13. Giả định cần bạn xác nhận
 
-1. Nhóm **Dòng họ chưa mua gói** vẫn dùng miễn phí ở mức cơ bản (cây 5 đời, 30 người), thay vì phải mua mới tạo được dòng họ.
-2. **Sơ đồ họ hàng trong nhà** giới hạn 3 đời (Lite) / 5 đời (Plus); cây **trong Dòng họ** giới hạn 5 đời khi chưa mua gói.
-3. Mức dung lượng: Lite 500 MB, Plus 10 GB, Dòng họ cơ bản 1 GB, gói Dòng họ 50 GB.
-4. Gói Dòng họ tặng Plus cho **đúng một nhà** (nhà của người mua).
+1. **Họ chưa mua gói Dòng họ** vẫn dùng miễn phí ở mức cơ bản (cây 5 đời, 30 người), thay vì phải mua mới tạo được dòng họ.
+2. **Sơ đồ họ hàng trong nhà** giới hạn 3 đời (gói Cá nhân) / 5 đời (gói Gia đình); cây **trong Dòng họ** giới hạn 5 đời khi chưa mua gói.
+3. Mức dung lượng: gói Cá nhân 500 MB, gói Gia đình 10 GB, họ chưa mua gói 1 GB, gói Dòng họ 50 GB.
+4. Gói Dòng họ tặng gói Gia đình cho **đúng một nhà** (nhà của người mua).
 5. Chỉ **quản trị** được mua gói.

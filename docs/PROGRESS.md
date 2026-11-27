@@ -4,7 +4,7 @@
 - Chờ chủ dự án thử APK sau 5 đợt sửa giao diện.
 
 ## Việc tiếp theo
-- Duyệt đặc tả gói Lite · Plus · Dòng họ (`docs/features/goi-lite-plus-ex.md`), xác nhận 5 giả định ở mục 13; việc đầu tiên khi làm là đặc tả "Đăng nhập thật + đồng bộ nhóm".
+- Duyệt đặc tả gói Cá nhân · Gia đình · Dòng họ (`docs/features/goi-ca-nhan-gia-dinh-dong-ho.md`), xác nhận 5 giả định ở mục 13; việc đầu tiên khi làm là đặc tả "Đăng nhập thật + đồng bộ nhóm".
 - Hỏi lại khi rời form còn thay đổi chưa lưu (cần theo dõi thay đổi riêng từng form).
 - Chốt bảng thuật ngữ (mục 5 báo cáo rà soát) vào PATTERNS.md; tên nhóm Sổ tay ("Tài Chính", "Công Việc & Kế Hoạch"…) còn viết hoa vì đang là dữ liệu trong state.
 - Thêm nhãn đọc màn hình (Semantics) cho thẻ bấm được và đồ thị phả hệ.
