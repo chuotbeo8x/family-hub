@@ -10,10 +10,12 @@ import '../utils/vietnamese_utils.dart';
 import '../../features/genealogy/data/genealogy_state.dart';
 import 'extra_module_models.dart';
 import 'identity_models.dart';
+import 'inbox_models.dart';
 import 'settings_models.dart';
 
 export 'extra_module_models.dart';
 export 'identity_models.dart';
+export 'inbox_models.dart';
 export 'settings_models.dart';
 export '../services/location_weather_service.dart';
 export '../utils/kinship_resolver.dart';
@@ -1583,6 +1585,12 @@ class FamilyHubState extends ChangeNotifier {
     _plans.clear();
     _spaceInvites.clear();
     _claimRequests.clear();
+    _savedNotifications.clear();
+    _readNotificationIds.clear();
+    _archivedNotificationIds.clear();
+    _snoozedNotificationUntilIso.clear();
+    _familyMessages.clear();
+    _eventRsvps.clear();
     _actingMemberId = null;
     _isSeniorMode = false;
     _tonightDinner = 'Chưa lên thực đơn hôm nay';
@@ -3910,14 +3918,30 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final now = DateTime.now();
     final hh = now.hour.toString().padLeft(2, '0');
     final mm = now.minute.toString().padLeft(2, '0');
+    final cleanMsg = message.trim();
+    final id = 'lm_${now.millisecondsSinceEpoch}';
     _loveMessages.insert(
       0,
       LoveMessage(
-        id: 'lm_${now.millisecondsSinceEpoch}',
+        id: id,
         sender: sender,
         recipient: recipient,
-        message: message.trim(),
+        message: cleanMsg,
         timestampLabel: 'Hôm nay, $hh:$mm',
+      ),
+    );
+    _familyMessages.insert(
+      0,
+      FamilyMessage(
+        id: 'msg_$id',
+        channel: MessageChannelType.seniorMailbox,
+        senderPersonId: currentActorPersonId,
+        senderName: sender,
+        recipientName: recipient,
+        content: cleanMsg,
+        createdAtIso: now.toIso8601String(),
+        timeLabel: 'Hôm nay, $hh:$mm',
+        readByPersonIds: [currentActorPersonId],
       ),
     );
     if (suggestionId != null) {
@@ -3929,6 +3953,720 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   void deleteLoveMessage(String id) {
     _loveMessages.removeWhere((m) => m.id == id);
+    _familyMessages.removeWhere((m) => m.id == 'msg_$id');
+    _commit();
+  }
+
+  // ==================== v12 NOTIFICATIONS, INBOX, MESSAGING & RSVP ====================
+  final List<HubNotification> _savedNotifications = [
+    const HubNotification(
+      id: 'notif_seed_clan_1',
+      space: AppSpace.clan,
+      priority: NotificationPriority.p2Reminder,
+      category: NotificationCategory.anniversary,
+      title: 'Trưởng họ thông báo họp trù bị Giỗ Tổ Đại Tộc',
+      body: 'Bác Cả Nguyễn Khắc Cường đã ghim lịch họp & mở đăng ký số lượng mâm cỗ.',
+      createdAtIso: '2026-11-26T08:00:00.000',
+      timeLabel: 'Hôm nay, 08:00',
+      actionType: NotificationActionType.openRsvp,
+      actionTargetId: 'ev_1',
+      actionLabel: 'Xác nhận tham dự',
+    ),
+    const HubNotification(
+      id: 'notif_seed_fam_1',
+      space: AppSpace.family,
+      priority: NotificationPriority.p3Social,
+      category: NotificationCategory.message,
+      title: 'Trần Thị Mai vừa nhắn trong Góc Gia Đình',
+      body: 'Anh ơi chiều nay nhớ mua sữa cho Bắp 420k quỹ gia đình nhé!',
+      createdAtIso: '2026-11-26T09:15:00.000',
+      timeLabel: 'Hôm nay, 09:15',
+      actionType: NotificationActionType.openMessages,
+      actionTargetId: 'familyChat',
+      actionLabel: 'Xem tin nhắn',
+    ),
+  ];
+  final Set<String> _readNotificationIds = {};
+  final Set<String> _archivedNotificationIds = {};
+  final Map<String, String> _snoozedNotificationUntilIso = {};
+
+  final List<FamilyMessage> _familyMessages = [
+    const FamilyMessage(
+      id: 'fmsg_1',
+      channel: MessageChannelType.familyChat,
+      senderPersonId: 'm6',
+      senderName: 'Trần Thị Mai',
+      recipientName: 'Cả nhà',
+      content: 'Anh ơi chiều nay tan làm nhớ mua sữa cho Bắp 420k quỹ gia đình nhé!',
+      createdAtIso: '2026-11-26T09:15:00.000',
+      timeLabel: 'Hôm nay, 09:15',
+      isPinned: true,
+      readByPersonIds: ['m6'],
+      reactions: {
+        '❤️': ['m5'],
+      },
+      detectedExpenseAmount: 420000,
+      detectedExpenseTitle: 'Mua sữa cho Bắp',
+    ),
+    const FamilyMessage(
+      id: 'fmsg_2',
+      channel: MessageChannelType.familyChat,
+      senderPersonId: 'm5',
+      senderName: 'Nguyễn Hùng',
+      recipientName: 'Cả nhà',
+      content: 'Cuối tuần này mình mời Ông Bà sang ăn lẩu gà lá é lúc 11h30 nhé cả nhà.',
+      createdAtIso: '2026-11-26T07:40:00.000',
+      timeLabel: 'Hôm nay, 07:40',
+      readByPersonIds: ['m5', 'm6'],
+      reactions: {
+        '👍': ['m6', 'm8'],
+      },
+      linkedEventId: 'ev_2',
+    ),
+    const FamilyMessage(
+      id: 'cmsg_1',
+      channel: MessageChannelType.clanBroadcast,
+      senderPersonId: 'm4',
+      senderName: 'Bác Cả Nguyễn Khắc Cường',
+      recipientName: 'Toàn thể Đại Tộc',
+      content:
+          'Kính báo bà con các Chi: Lễ Giỗ Tổ Đại Tộc tổ chức tập trung tại Nhà thờ Tổ Đông Sơn. Đề nghị các hộ xác nhận số người tham dự (RSVP) trước ngày 02/12 để Ban Trị sự đặt đủ mâm cỗ chu đáo.',
+      createdAtIso: '2026-11-26T08:00:00.000',
+      timeLabel: 'Hôm nay, 08:00',
+      isPinned: true,
+      readByPersonIds: ['m4', 'p_tuan'],
+      reactions: {
+        '🙏': ['m5', 'p_tuan'],
+      },
+      linkedEventId: 'ev_1',
+    ),
+    const FamilyMessage(
+      id: 'smsg_1',
+      channel: MessageChannelType.seniorMailbox,
+      senderPersonId: 'm5',
+      senderName: 'Nguyễn Hùng',
+      recipientName: 'Ông Bà Nội',
+      content: 'Bố mẹ nhớ uống thuốc huyết áp sau bữa sáng nhé, cuối tuần con đưa Bé Bắp sang chơi ạ!',
+      createdAtIso: '2026-11-26T07:15:00.000',
+      timeLabel: 'Hôm nay, 07:15',
+      readByPersonIds: ['m5'],
+      reactions: {
+        '❤️': ['p_hoa'],
+      },
+    ),
+  ];
+
+  final List<EventRsvp> _eventRsvps = [
+    const EventRsvp(
+      id: 'rsvp_1',
+      eventId: 'ev_1',
+      eventTitle: 'Họp trù bị & Lễ Giỗ Tổ Đại Tộc',
+      space: AppSpace.clan,
+      personId: 'm4',
+      personName: 'Bác Cả Nguyễn Khắc Cường',
+      status: RsvpStatus.going,
+      adultsCount: 4,
+      childrenCount: 1,
+      note: 'Chi 1 có mặt từ 07:30 chuẩn bị lễ vật',
+      updatedAtIso: '2026-11-26T08:10:00.000',
+    ),
+    const EventRsvp(
+      id: 'rsvp_2',
+      eventId: 'ev_1',
+      eventTitle: 'Họp trù bị & Lễ Giỗ Tổ Đại Tộc',
+      space: AppSpace.clan,
+      personId: 'p_tuan',
+      personName: 'Nguyễn Minh Tuấn',
+      status: RsvpStatus.going,
+      adultsCount: 2,
+      childrenCount: 2,
+      note: 'Phụ trách mang Sổ Vàng Khuyến Học',
+      updatedAtIso: '2026-11-26T08:30:00.000',
+    ),
+    const EventRsvp(
+      id: 'rsvp_3',
+      eventId: 'ev_2',
+      eventTitle: 'Bữa cơm cuối tuần mời Ông Bà sang chơi',
+      space: AppSpace.family,
+      personId: 'm6',
+      personName: 'Trần Thị Mai',
+      status: RsvpStatus.going,
+      adultsCount: 2,
+      childrenCount: 2,
+      note: 'Đặt sẵn gà ta và lá é tươi',
+      updatedAtIso: '2026-11-26T08:45:00.000',
+    ),
+  ];
+
+  int _inboxCacheRevision = -1;
+  List<HubNotification>? _cachedInboxNotifications;
+
+  String get currentActorPersonId {
+    final acting = actingMemberForSpace();
+    return acting?.effectivePersonId ??
+        _authAccount.claimedPersonId ??
+        _userProfile.linkedGenealogyMemberId;
+  }
+
+  /// Dynamically aggregates actionable notifications from all modules + saved history.
+  List<HubNotification> computeInboxNotifications({
+    AppSpace? spaceFilter,
+    bool unreadOnly = false,
+    bool actionableOnly = false,
+    DateTime? referenceTime,
+  }) {
+    final now = referenceTime ?? DateTime.now();
+    List<HubNotification> base;
+
+    if (referenceTime == null &&
+        _inboxCacheRevision == _stateRevision &&
+        _cachedInboxNotifications != null) {
+      base = _cachedInboxNotifications!;
+    } else {
+      final list = <HubNotification>[];
+      final nowIso = now.toIso8601String();
+
+      bool isSnoozed(String id) {
+        final raw = _snoozedNotificationUntilIso[id];
+        if (raw == null) return false;
+        final until = DateTime.tryParse(raw);
+        return until != null && now.isBefore(until);
+      }
+
+      void addItem(HubNotification n) {
+        if (_archivedNotificationIds.contains(n.id)) return;
+        if (isSnoozed(n.id)) return;
+        final isRead = n.isRead || _readNotificationIds.contains(n.id);
+        list.add(n.copyWith(isRead: isRead));
+      }
+
+      // 1. P0 Emergency: Active Break-Glass 48h Vault Unlock Alert
+      if (_emergencyGrant.isValidAt(now)) {
+        addItem(HubNotification(
+          id: 'live_break_glass',
+          space: AppSpace.family,
+          priority: NotificationPriority.p0Emergency,
+          category: NotificationCategory.security,
+          title: 'Cảnh báo: Ủy quyền mở Két khẩn cấp đang bật',
+          body:
+              '${_emergencyGrant.grantedToName} đang có quyền truy cập Két Giấy Tờ đến ${_emergencyGrant.expiresAt.hour}:${_emergencyGrant.expiresAt.minute.toString().padLeft(2, '0')}.',
+          createdAtIso: nowIso,
+          timeLabel: 'Đang kích hoạt',
+          actionType: NotificationActionType.cancelBreakGlass,
+          actionTargetId: 'break_glass',
+          actionLabel: 'Thu hồi ngay',
+        ));
+      }
+
+      // 2. P1 Action: Pending ProfileClaimRequests
+      for (final req in pendingClaimRequests) {
+        addItem(HubNotification(
+          id: 'live_claim_${req.id}',
+          space: req.spaceType,
+          priority: NotificationPriority.p1Action,
+          category: NotificationCategory.approval,
+          title: 'Duyệt nhận hồ sơ: ${req.targetPersonName}',
+          body: '${req.requesterName} xin liên kết hồ sơ • ${req.matchReason}',
+          createdAtIso: req.createdAtIso,
+          timeLabel: 'Chờ duyệt',
+          actionType: NotificationActionType.approveClaim,
+          actionTargetId: req.id,
+          actionLabel: 'Duyệt ngay',
+        ));
+      }
+
+      // 3. P1/P2 Medicine Reminders (respects AppSettings.notifyMedicine)
+      if (_appSettings.notifyMedicine) {
+        for (final dose in _medicineDoses) {
+          if (dose.taken) continue;
+          addItem(HubNotification(
+            id: 'live_med_${dose.alarmId}',
+            space: dose.spaceOwner,
+            priority: NotificationPriority.p1Action,
+            category: NotificationCategory.medicine,
+            title: 'Nhắc uống thuốc: ${dose.title} (${dose.timeLabel})',
+            body: '${dose.memberName} • ${dose.dosage}',
+            createdAtIso: nowIso,
+            timeLabel: 'Hôm nay, ${dose.timeLabel}',
+            actionType: NotificationActionType.markMedicineTaken,
+            actionTargetId: dose.alarmId.toString(),
+            actionLabel: 'Đã uống ngay',
+          ));
+        }
+      }
+
+      // 4. P2 Upcoming Clan Death Anniversary (respects AppSettings.notifyAnniversary)
+      if (_appSettings.notifyAnniversary) {
+        final nextAnniv = getNextAnniversary(now);
+        final remindBefore = spaceSettings(AppSpace.clan).anniversaryRemindDaysBefore;
+        if (nextAnniv != null && nextAnniv.daysUntil <= (remindBefore + 14)) {
+          final daysText = nextAnniv.daysUntil == 0
+              ? 'Hôm nay'
+              : 'Còn ${nextAnniv.daysUntil} ngày';
+          addItem(HubNotification(
+            id: 'live_anniv_${nextAnniv.member.id}_${nextAnniv.solarDate.year}',
+            space: AppSpace.clan,
+            priority: nextAnniv.daysUntil <= remindBefore
+                ? NotificationPriority.p1Action
+                : NotificationPriority.p2Reminder,
+            category: NotificationCategory.anniversary,
+            title: '$daysText tới Giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})',
+            body:
+                '${nextAnniv.member.deathAnniversaryLunar} • Dương lịch ${nextAnniv.solarDate.formatted}',
+            createdAtIso: nowIso,
+            timeLabel: daysText,
+            actionType: NotificationActionType.openRsvp,
+            actionTargetId: 'ev_1',
+            actionLabel: 'Mở RSVP mâm cỗ',
+          ));
+        }
+      }
+
+      // 5. P2 Unpaid Recurring Bills (respects AppSettings.notifyBillsAndVehicles)
+      if (_appSettings.notifyBillsAndVehicles) {
+        for (final bill in _recurringBills) {
+          if (bill.paidThisMonth) continue;
+          addItem(HubNotification(
+            id: 'live_bill_${bill.id}',
+            space: bill.spaceOwner,
+            priority: NotificationPriority.p2Reminder,
+            category: NotificationCategory.finance,
+            title: 'Hóa đơn chưa thanh toán: ${bill.title}',
+            body:
+                'Hạn ngày ${bill.dueDayOfMonth} hàng tháng • Dự kiến ${(bill.estimatedAmount / 1000).round()}k đ',
+            createdAtIso: nowIso,
+            timeLabel: 'Ngày ${bill.dueDayOfMonth} hàng tháng',
+            actionType: NotificationActionType.markBillPaid,
+            actionTargetId: bill.id,
+            actionLabel: 'Đánh dấu đã trả',
+          ));
+        }
+      }
+
+      // 6. P2 Today's unfinished Household Tasks
+      for (final task in todayTasks()) {
+        if (task.isCompletedAt(now)) continue;
+        addItem(HubNotification(
+          id: 'live_task_${task.id}',
+          space: task.spaceOwner,
+          priority: NotificationPriority.p2Reminder,
+          category: NotificationCategory.task,
+          title: 'Việc cần làm: ${task.title}',
+          body: '${resolveMemberNames(task.assigneeIds, task.assignee)} • ${task.scheduleSummary}',
+          createdAtIso: nowIso,
+          timeLabel: task.scheduleSummary,
+          actionType: NotificationActionType.completeTask,
+          actionTargetId: task.id,
+          actionLabel: 'Hoàn thành',
+        ));
+      }
+
+      // 7. Saved / pushed notification history
+      for (final saved in _savedNotifications) {
+        addItem(saved);
+      }
+
+      list.sort((a, b) {
+        final byPrio = a.priority.sortWeight.compareTo(b.priority.sortWeight);
+        if (byPrio != 0) return byPrio;
+        if (a.isRead != b.isRead) return a.isRead ? 1 : -1;
+        return b.createdAtIso.compareTo(a.createdAtIso);
+      });
+
+      base = List<HubNotification>.unmodifiable(list);
+      if (referenceTime == null) {
+        _cachedInboxNotifications = base;
+        _inboxCacheRevision = _stateRevision;
+      }
+    }
+
+    return base.where((n) {
+      if (spaceFilter != null && n.space != spaceFilter) return false;
+      if (unreadOnly && n.isRead) return false;
+      if (actionableOnly &&
+          n.priority != NotificationPriority.p0Emergency &&
+          n.priority != NotificationPriority.p1Action) {
+        return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  int get unreadNotificationCount =>
+      computeInboxNotifications(unreadOnly: true).length;
+
+  int unreadMessagesCount([MessageChannelType? channel]) {
+    final actor = currentActorPersonId;
+    return _familyMessages.where((m) {
+      if (channel != null && m.channel != channel) return false;
+      return !m.isReadBy(actor);
+    }).length;
+  }
+
+  int get totalUnreadInboxCount =>
+      unreadNotificationCount + unreadMessagesCount();
+
+  bool get isCurrentlyInQuietHours =>
+      _appSettings.quietHoursEnabled &&
+      isWithinQuietHours(
+        DateTime.now(),
+        _appSettings.quietStart,
+        _appSettings.quietEnd,
+      );
+
+  /// Dispatches a local OS notification respecting Quiet Hours (P0 Emergency always bypasses).
+  Future<bool> dispatchLocalNotification({
+    required HubNotification notification,
+    DateTime? nowOverride,
+  }) async {
+    _savedNotifications.insert(0, notification);
+    _commit();
+
+    final now = nowOverride ?? DateTime.now();
+    final isEmergency = notification.priority == NotificationPriority.p0Emergency;
+    final inQuiet = _appSettings.quietHoursEnabled &&
+        isWithinQuietHours(now, _appSettings.quietStart, _appSettings.quietEnd);
+    if (inQuiet && !isEmergency) {
+      return false; // Deferred for Daily Digest / Quiet Hours end
+    }
+
+    await alarmService.showInstantNotification(
+      id: notification.id.hashCode & 0x7fffffff,
+      title: notification.title,
+      body: notification.body,
+      isEmergency: isEmergency,
+      isMessage: notification.category == NotificationCategory.message,
+    );
+    return true;
+  }
+
+  Future<bool> sendTestNotification() async {
+    final now = DateTime.now();
+    final hh = now.hour.toString().padLeft(2, '0');
+    final mm = now.minute.toString().padLeft(2, '0');
+    return dispatchLocalNotification(
+      notification: HubNotification(
+        id: 'notif_test_${now.millisecondsSinceEpoch}',
+        space: _activeSpace,
+        priority: NotificationPriority.p1Action,
+        category: NotificationCategory.message,
+        title: 'Thử nghiệm thông báo Family Hub',
+        body:
+            'Kênh thông báo đang hoạt động tốt lúc $hh:$mm! Bản tin sáng: ${_appSettings.dailyDigestEnabled ? _appSettings.dailyDigestTime : "Đang tắt"}.',
+        createdAtIso: now.toIso8601String(),
+        timeLabel: 'Hôm nay, $hh:$mm',
+      ),
+    );
+  }
+
+  void markNotificationRead(String id) {
+    _readNotificationIds.add(id);
+    final idx = _savedNotifications.indexWhere((n) => n.id == id);
+    if (idx != -1) {
+      _savedNotifications[idx] = _savedNotifications[idx].copyWith(isRead: true);
+    }
+    _commit();
+  }
+
+  void markAllNotificationsRead() {
+    for (final n in computeInboxNotifications()) {
+      _readNotificationIds.add(n.id);
+    }
+    for (var i = 0; i < _savedNotifications.length; i++) {
+      _savedNotifications[i] = _savedNotifications[i].copyWith(isRead: true);
+    }
+    _commit();
+  }
+
+  void snoozeNotification(String id, Duration duration) {
+    _snoozedNotificationUntilIso[id] =
+        DateTime.now().add(duration).toIso8601String();
+    _commit();
+  }
+
+  void archiveNotification(String id) {
+    _archivedNotificationIds.add(id);
+    _commit();
+  }
+
+  // ---- Structured 3-Channel Messaging ----
+  List<FamilyMessage> messagesForChannel(MessageChannelType channel) {
+    final list = _familyMessages.where((m) => m.channel == channel).toList();
+    list.sort((a, b) {
+      if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
+      return b.createdAtIso.compareTo(a.createdAtIso);
+    });
+    return list;
+  }
+
+  bool canPostToChannel(MessageChannelType channel) {
+    if (channel == MessageChannelType.clanBroadcast) {
+      return canManageMembers(AppSpace.clan);
+    }
+    return true;
+  }
+
+  FamilyMessage? sendFamilyMessage({
+    required MessageChannelType channel,
+    required String content,
+    String? recipientName,
+    String? replyToMessageId,
+    String? replyPreviewText,
+    String? linkedEventId,
+    bool pinImmediately = false,
+  }) {
+    final clean = content.trim();
+    if (clean.isEmpty) return null;
+    final now = DateTime.now();
+    final hh = now.hour.toString().padLeft(2, '0');
+    final mm = now.minute.toString().padLeft(2, '0');
+    final actorId = currentActorPersonId;
+    final actorName = actingDisplayName;
+
+    // Smart Expense Hint detection for Family Chat!
+    final parsed = channel == MessageChannelType.familyChat
+        ? parseQuickExpense(clean)
+        : null;
+
+    final msg = FamilyMessage(
+      id: 'fmsg_${now.microsecondsSinceEpoch}',
+      channel: channel,
+      senderPersonId: actorId,
+      senderName: actorName,
+      recipientName: recipientName ??
+          (channel == MessageChannelType.clanBroadcast
+              ? 'Toàn thể Đại Tộc'
+              : (channel == MessageChannelType.seniorMailbox
+                  ? 'Ông Bà'
+                  : 'Cả nhà')),
+      content: clean,
+      createdAtIso: now.toIso8601String(),
+      timeLabel: 'Hôm nay, $hh:$mm',
+      isPinned: pinImmediately,
+      readByPersonIds: [actorId],
+      replyToMessageId: replyToMessageId,
+      replyPreviewText: replyPreviewText,
+      linkedEventId: linkedEventId,
+      detectedExpenseAmount: parsed != null ? parsed.amount.toDouble() : null,
+      detectedExpenseTitle: parsed?.description,
+    );
+    _familyMessages.insert(0, msg);
+
+    // Keep Senior Mode LoveMessage synced
+    if (channel == MessageChannelType.seniorMailbox) {
+      _loveMessages.insert(
+        0,
+        LoveMessage(
+          id: msg.id,
+          sender: actorName,
+          recipient: msg.recipientName,
+          message: clean,
+          timestampLabel: msg.timeLabel,
+        ),
+      );
+    }
+    _commit();
+    return msg;
+  }
+
+  /// One-tap reply from Senior Mode without typing on tiny keyboards.
+  void sendSeniorQuickReply(String replyText) {
+    final now = DateTime.now();
+    final hh = now.hour.toString().padLeft(2, '0');
+    final mm = now.minute.toString().padLeft(2, '0');
+    final senderName = _userProfile.fullName;
+    final msg = FamilyMessage(
+      id: 'sreply_${now.microsecondsSinceEpoch}',
+      channel: MessageChannelType.seniorMailbox,
+      senderPersonId: currentActorPersonId,
+      senderName: senderName,
+      recipientName: 'Con cháu',
+      content: replyText,
+      createdAtIso: now.toIso8601String(),
+      timeLabel: 'Hôm nay, $hh:$mm',
+      readByPersonIds: [currentActorPersonId],
+    );
+    _familyMessages.insert(0, msg);
+    _loveMessages.insert(
+      0,
+      LoveMessage(
+        id: msg.id,
+        sender: senderName,
+        recipient: 'Con cháu',
+        message: replyText,
+        timestampLabel: msg.timeLabel,
+      ),
+    );
+    _savedNotifications.insert(
+      0,
+      HubNotification(
+        id: 'notif_senior_reply_${now.microsecondsSinceEpoch}',
+        space: AppSpace.family,
+        priority: NotificationPriority.p3Social,
+        category: NotificationCategory.message,
+        title: 'Phản hồi nhanh từ $senderName',
+        body: replyText,
+        createdAtIso: now.toIso8601String(),
+        timeLabel: 'Hôm nay, $hh:$mm',
+        actionType: NotificationActionType.openMessages,
+        actionTargetId: 'seniorMailbox',
+        actionLabel: 'Xem hộp thư',
+      ),
+    );
+    _commit();
+  }
+
+  void markChannelMessagesRead(MessageChannelType channel) {
+    final actor = currentActorPersonId;
+    var changed = false;
+    for (var i = 0; i < _familyMessages.length; i++) {
+      final m = _familyMessages[i];
+      if (m.channel == channel && !m.isReadBy(actor)) {
+        _familyMessages[i] =
+            m.copyWith(readByPersonIds: [...m.readByPersonIds, actor]);
+        changed = true;
+      }
+    }
+    if (changed) _commit();
+  }
+
+  void togglePinFamilyMessage(String messageId) {
+    final idx = _familyMessages.indexWhere((m) => m.id == messageId);
+    if (idx == -1) return;
+    _familyMessages[idx] =
+        _familyMessages[idx].copyWith(isPinned: !_familyMessages[idx].isPinned);
+    _commit();
+  }
+
+  void toggleReactionOnMessage(String messageId, String emoji) {
+    final idx = _familyMessages.indexWhere((m) => m.id == messageId);
+    if (idx == -1) return;
+    final actor = currentActorPersonId;
+    final msg = _familyMessages[idx];
+    final nextMap = <String, List<String>>{
+      for (final e in msg.reactions.entries) e.key: List<String>.from(e.value),
+    };
+    final list = nextMap.putIfAbsent(emoji, () => <String>[]);
+    if (list.contains(actor)) {
+      list.remove(actor);
+      if (list.isEmpty) nextMap.remove(emoji);
+    } else {
+      list.add(actor);
+    }
+    _familyMessages[idx] = msg.copyWith(reactions: nextMap);
+    _commit();
+  }
+
+  void deleteFamilyMessage(String messageId) {
+    _familyMessages.removeWhere((m) => m.id == messageId);
+    _loveMessages.removeWhere((m) => m.id == messageId);
+    _commit();
+  }
+
+  bool convertMessageToExpense(String messageId) {
+    final idx = _familyMessages.indexWhere((m) => m.id == messageId);
+    if (idx == -1) return false;
+    final msg = _familyMessages[idx];
+    if (msg.convertedToExpense || msg.detectedExpenseAmount == null) {
+      return false;
+    }
+    addExpense(ExpenseRecord(
+      id: 'exp_msg_${DateTime.now().millisecondsSinceEpoch}',
+      title: msg.detectedExpenseTitle ?? msg.content,
+      amount: msg.detectedExpenseAmount!.round(),
+      category: 'Mua sắm',
+      isShared: true,
+      date: 'Hôm nay',
+      note: 'Tạo tự động từ tin nhắn của ${msg.senderName}',
+      familyId: 'fam-100',
+      spaceOwner: msg.channel.space,
+    ));
+    _familyMessages[idx] = msg.copyWith(convertedToExpense: true);
+    _commit();
+    return true;
+  }
+
+  bool convertMessageToTask(String messageId) {
+    final idx = _familyMessages.indexWhere((m) => m.id == messageId);
+    if (idx == -1) return false;
+    final msg = _familyMessages[idx];
+    if (msg.convertedToTask) return false;
+    addTask(HouseholdTask(
+      id: 'task_msg_${DateTime.now().millisecondsSinceEpoch}',
+      title: msg.content.length > 72
+          ? '${msg.content.substring(0, 72)}...'
+          : msg.content,
+      assignee: actingDisplayName,
+      assigneeIds: [actingMemberForSpace(msg.channel.space)?.id ?? 'self'],
+      dueDate: _todayDdMmYyyy(),
+      recurrence: 'Một lần',
+      category: msg.channel == MessageChannelType.clanBroadcast
+          ? 'Việc họ'
+          : 'Việc nhà',
+      note: 'Tạo từ tin nhắn của ${msg.senderName}',
+      spaceOwner: msg.channel.space,
+    ));
+    _familyMessages[idx] = msg.copyWith(convertedToTask: true);
+    _commit();
+    return true;
+  }
+
+  // ---- Event RSVP & Banquet Table Estimator ----
+  List<EventRsvp> get allEventRsvps => List.unmodifiable(_eventRsvps);
+
+  List<EventRsvp> rsvpsForEvent(String eventId) =>
+      _eventRsvps.where((r) => r.eventId == eventId).toList();
+
+  RsvpSummary rsvpSummaryForEvent(String eventId, {int seatsPerTable = 6}) =>
+      RsvpSummary.fromResponses(
+        eventId,
+        _eventRsvps,
+        seatsPerTable: seatsPerTable,
+      );
+
+  EventRsvp? myRsvpForEvent(String eventId) {
+    final actor = currentActorPersonId;
+    for (final r in _eventRsvps) {
+      if (r.eventId == eventId && r.personId == actor) return r;
+    }
+    return null;
+  }
+
+  void submitEventRsvp({
+    required String eventId,
+    required String eventTitle,
+    required AppSpace space,
+    required RsvpStatus status,
+    int adultsCount = 1,
+    int childrenCount = 0,
+    String note = '',
+  }) {
+    final actorId = currentActorPersonId;
+    final actorName = actingDisplayName;
+    final nowIso = DateTime.now().toIso8601String();
+    final idx = _eventRsvps.indexWhere(
+      (r) => r.eventId == eventId && r.personId == actorId,
+    );
+    final record = EventRsvp(
+      id: idx != -1
+          ? _eventRsvps[idx].id
+          : 'rsvp_${DateTime.now().microsecondsSinceEpoch}',
+      eventId: eventId,
+      eventTitle: eventTitle,
+      space: space,
+      personId: actorId,
+      personName: actorName,
+      status: status,
+      adultsCount: status == RsvpStatus.going ? adultsCount : 0,
+      childrenCount: status == RsvpStatus.going ? childrenCount : 0,
+      note: note.trim(),
+      updatedAtIso: nowIso,
+    );
+    if (idx != -1) {
+      _eventRsvps[idx] = record;
+    } else {
+      _eventRsvps.insert(0, record);
+    }
     _commit();
   }
 
@@ -5476,6 +6214,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       },
       'spaceInvites': _spaceInvites.map((e) => e.toJson()).toList(),
       'claimRequests': _claimRequests.map((e) => e.toJson()).toList(),
+      'savedNotifications': _savedNotifications.map((e) => e.toJson()).toList(),
+      'readNotificationIds': _readNotificationIds.toList(),
+      'archivedNotificationIds': _archivedNotificationIds.toList(),
+      'snoozedNotificationUntilIso': _snoozedNotificationUntilIso,
+      'familyMessages': _familyMessages.map((e) => e.toJson()).toList(),
+      'eventRsvps': _eventRsvps.map((e) => e.toJson()).toList(),
       'appSettings': _appSettings.toJson(),
       'userProfile': _userProfile.toJson(),
       'spaceSettings': {
@@ -5611,6 +6355,27 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
     loadList('spaceInvites', _spaceInvites, SpaceInvite.fromJson);
     loadList('claimRequests', _claimRequests, ProfileClaimRequest.fromJson);
+    loadList('savedNotifications', _savedNotifications, HubNotification.fromJson);
+    if (j['readNotificationIds'] is List<dynamic>) {
+      _readNotificationIds
+        ..clear()
+        ..addAll((j['readNotificationIds'] as List<dynamic>)
+            .map((e) => e.toString()));
+    }
+    if (j['archivedNotificationIds'] is List<dynamic>) {
+      _archivedNotificationIds
+        ..clear()
+        ..addAll((j['archivedNotificationIds'] as List<dynamic>)
+            .map((e) => e.toString()));
+    }
+    if (j['snoozedNotificationUntilIso'] is Map<String, dynamic>) {
+      _snoozedNotificationUntilIso
+        ..clear()
+        ..addAll((j['snoozedNotificationUntilIso'] as Map<String, dynamic>)
+            .map((k, v) => MapEntry(k, v.toString())));
+    }
+    loadList('familyMessages', _familyMessages, FamilyMessage.fromJson);
+    loadList('eventRsvps', _eventRsvps, EventRsvp.fromJson);
 
     if (j['careLastContactedIso'] is Map<String, dynamic>) {
       _careLastContactedIso

@@ -338,7 +338,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: const Text('Giờ yên lặng ban đêm',
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                 subtitle: Text(
-                  '${cfg.quietStart} – ${cfg.quietEnd} (luôn ưu tiên nhắc thuốc & SOS)',
+                  '${cfg.quietStart} – ${cfg.quietEnd} (cảnh báo Khẩn cấp SOS & Break-Glass luôn xuyên qua)',
                   style: const TextStyle(fontSize: 12.5),
                 ),
                 value: cfg.quietHoursEnabled,
@@ -346,25 +346,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onChanged: (v) =>
                     state.updateAppSettings(cfg.copyWith(quietHoursEnabled: v)),
               ),
-              const SizedBox(height: 6),
+              const Divider(height: 12),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Bản tin tóm tắt buổi sáng (Daily Digest)',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                subtitle: Text(
+                  'Gom các nhắc nhở thường trong ngày gửi gọn 1 lần lúc ${cfg.dailyDigestTime}',
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+                value: cfg.dailyDigestEnabled,
+                activeTrackColor: AppTheme.primaryEmerald,
+                onChanged: (v) =>
+                    state.updateAppSettings(cfg.copyWith(dailyDigestEnabled: v)),
+              ),
+              if (cfg.dailyDigestEnabled) ...[
+                const SizedBox(height: 6),
+                HubChoiceChips<String>(
+                  label: 'Khung giờ nhận bản tin sáng',
+                  value: cfg.dailyDigestTime,
+                  options: const [
+                    HubSelectOption(value: '06:30', label: '06:30'),
+                    HubSelectOption(value: '07:30', label: '07:30'),
+                    HubSelectOption(value: '08:30', label: '08:30'),
+                  ],
+                  onChanged: (v) => state
+                      .updateAppSettings(cfg.copyWith(dailyDigestTime: v)),
+                ),
+              ],
+              const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.notifications_active_rounded, size: 18),
-                  label: const Text('Gửi thông báo kiểm tra sau 5 giây'),
+                  label: const Text('Gửi thông báo kiểm tra ngay'),
                   onPressed: () async {
-                    await state.alarmService.scheduleMedicineReminder(
-                      id: 99901,
-                      title: 'Kiểm tra thông báo Family Hub',
-                      body: 'Thông báo nhắc việc trên điện thoại đang hoạt động ổn định.',
-                      time: DateTime.now().add(const Duration(seconds: 5)),
-                    );
+                    final delivered = await state.sendTestNotification();
                     if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        behavior: SnackBarBehavior.floating,
-                        content: Text('Đã đặt lịch thông báo thử sau 5 giây.'),
-                      ),
+                    showHubSnackBar(
+                      context,
+                      delivered
+                          ? 'Đã gửi thông báo thử & lưu vào Trung tâm Hộp thư!'
+                          : 'Đang trong Giờ yên tĩnh — đã lưu vào Hộp thư để gửi vào sáng mai.',
+                      icon: Icons.notifications_active_rounded,
                     );
                   },
                 ),

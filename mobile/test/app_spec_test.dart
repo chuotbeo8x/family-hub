@@ -1141,4 +1141,154 @@ void main() {
       expect(find.text('Tạo gia đình thật'), findsOneWidget);
     });
   });
+
+  group('v12 Notifications, Action Inbox, Contextual Messaging & Event RSVP', () {
+    test('Quiet Hours defers P2 reminders but ALWAYS delivers P0 Emergency alerts', () async {
+      final mockAlarm = MockLocalAlarmService();
+      final state = FamilyHubState(alarmService: mockAlarm);
+
+      expect(isWithinQuietHours(DateTime(2026, 11, 26, 23, 15), '22:00', '06:30'), isTrue);
+      expect(isWithinQuietHours(DateTime(2026, 11, 26, 7, 30), '22:00', '06:30'), isFalse);
+
+      final lateNight = DateTime(2026, 11, 26, 23, 30);
+      final p2Sent = await state.dispatchLocalNotification(
+        notification: const HubNotification(
+          id: 'n_p2_test',
+          space: AppSpace.family,
+          priority: NotificationPriority.p2Reminder,
+          category: NotificationCategory.finance,
+          title: 'Nhắc thanh toán tiền mạng',
+          body: 'Hạn ngày 28 hàng tháng',
+          createdAtIso: '2026-11-26T23:30:00.000',
+          timeLabel: '23:30',
+        ),
+        nowOverride: lateNight,
+      );
+      expect(p2Sent, isFalse);
+      expect(mockAlarm.instantDispatches, isEmpty);
+
+      final p0Sent = await state.dispatchLocalNotification(
+        notification: const HubNotification(
+          id: 'n_p0_test',
+          space: AppSpace.family,
+          priority: NotificationPriority.p0Emergency,
+          category: NotificationCategory.security,
+          title: 'SOS khẩn cấp từ Ông Nội',
+          body: 'Cần hỗ trợ ngay',
+          createdAtIso: '2026-11-26T23:31:00.000',
+          timeLabel: '23:31',
+        ),
+        nowOverride: lateNight,
+      );
+      expect(p0Sent, isTrue);
+      expect(mockAlarm.instantDispatches.length, 1);
+      expect(mockAlarm.instantDispatches.first.channelId, 'family_hub_emergency');
+
+      // Priority ordering: P0 always surfaces at index 0
+      final notifs = state.computeInboxNotifications();
+      expect(notifs.first.priority, NotificationPriority.p0Emergency);
+
+      // Mark all read clears unreadNotificationCount
+      state.markAllNotificationsRead();
+      expect(state.unreadNotificationCount, 0);
+    });
+
+    test('3-Channel Messaging supports Smart Expense/Task conversion, reactions, Clan permission, and Senior 1-tap reply', () {
+      final state = FamilyHubState();
+      final initialExpenses = state.expenses.length;
+      final initialTasks = state.tasks.length;
+
+      // Send Family Chat message with Vietnamese expense amount
+      final msg = state.sendFamilyMessage(
+        channel: MessageChannelType.familyChat,
+        content: 'Anh mua trái cây thắp hương 280k quỹ gia đình nhé',
+      );
+      expect(msg, isNotNull);
+      expect(msg!.detectedExpenseAmount, 280000);
+
+      // Convert message to Expense & Task in 1 tap
+      expect(state.convertMessageToExpense(msg.id), isTrue);
+      expect(state.expenses.length, initialExpenses + 1);
+      expect(state.convertMessageToExpense(msg.id), isFalse); // idempotent
+
+      expect(state.convertMessageToTask(msg.id), isTrue);
+      expect(state.tasks.length, initialTasks + 1);
+
+      // Toggle reaction & pin
+      state.toggleReactionOnMessage(msg.id, '❤️');
+      state.togglePinFamilyMessage(msg.id);
+      final updated = state
+          .messagesForChannel(MessageChannelType.familyChat)
+          .firstWhere((m) => m.id == msg.id);
+      expect(updated.isPinned, isTrue);
+      expect(updated.reactions['❤️'], isNotEmpty);
+
+      // Clan Broadcast anti-spam permission: regular member cannot post
+      state.setActingMember('fm3'); // member level
+      expect(state.canPostToChannel(MessageChannelType.clanBroadcast), isFalse);
+      state.setActingMember(null); // back to admin
+
+      // Senior 1-tap quick reply creates mailbox message & notification
+      final beforeSenior = state.messagesForChannel(MessageChannelType.seniorMailbox).length;
+      state.sendSeniorQuickReply('❤️ Đã đọc, cảm ơn con nhiều');
+      expect(
+        state.messagesForChannel(MessageChannelType.seniorMailbox).length,
+        beforeSenior + 1,
+      );
+    });
+
+    test('Event RSVP calculates banquet tables accurately and persists across restarts', () async {
+      final storage = MemoryKeyValueStore();
+      final state = FamilyHubState(storage: storage);
+
+      // Seed ev_1 has 4+1 (5) + 2+2 (4) = 9 people -> 2 tables
+      final initial = state.rsvpSummaryForEvent('ev_1');
+      expect(initial.totalPeople, 9);
+      expect(initial.estimatedTables, 2);
+
+      // Submit Hùng's RSVP: 2 adults + 2 children = +4 -> 13 people -> ceil(13/6) = 3 mâm cỗ!
+      state.submitEventRsvp(
+        eventId: 'ev_1',
+        eventTitle: 'Họp trù bị & Lễ Giỗ Tổ Đại Tộc',
+        space: AppSpace.clan,
+        status: RsvpStatus.going,
+        adultsCount: 2,
+        childrenCount: 2,
+        note: 'Nhà Hùng Mai có mặt đầy đủ',
+      );
+      final updated = state.rsvpSummaryForEvent('ev_1');
+      expect(updated.totalPeople, 13);
+      expect(updated.estimatedTables, 3);
+
+      // Persist & reload
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final reloaded = FamilyHubState(storage: storage);
+      await reloaded.loadFromStorage();
+      expect(reloaded.rsvpSummaryForEvent('ev_1').totalPeople, 13);
+      expect(reloaded.rsvpSummaryForEvent('ev_1').estimatedTables, 3);
+    });
+
+    testWidgets('AppBar Bell opens InboxHubScreen and navigates Notifications, Messages & RSVP tabs', (tester) async {
+      final state = FamilyHubState();
+      await tester.pumpWidget(FamilyHubApp(initialState: state));
+      await tester.pumpAndSettle();
+
+      // Tap Bell button on AppBar
+      await tester.tap(find.byTooltip('Hộp thư & Thông báo'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Hộp Thư & Thông Báo'), findsOneWidget);
+
+      // Switch to Tin nhắn tab
+      await tester.tap(find.textContaining('Tin nhắn'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Ghi Thu Chi (420k)'), findsOneWidget);
+
+      // Switch to Duyệt & RSVP tab
+      await tester.tap(find.textContaining('Duyệt & RSVP'));
+      await tester.pumpAndSettle();
+      expect(find.text('Xác nhận tham dự (RSVP) & Tính Mâm Cỗ'), findsOneWidget);
+      expect(find.text('2 mâm'), findsOneWidget);
+    });
+  });
 }

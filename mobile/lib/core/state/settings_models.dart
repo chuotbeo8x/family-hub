@@ -90,6 +90,8 @@ class AppSettings {
   final bool quietHoursEnabled;
   final String quietStart;
   final String quietEnd;
+  final bool dailyDigestEnabled;
+  final String dailyDigestTime;
   final bool biometricVaultEnabled;
   final String vaultPin;
   final bool vaultPinInitialized;
@@ -109,6 +111,8 @@ class AppSettings {
     this.quietHoursEnabled = true,
     this.quietStart = '22:00',
     this.quietEnd = '06:30',
+    this.dailyDigestEnabled = true,
+    this.dailyDigestTime = '07:30',
     this.biometricVaultEnabled = true,
     this.vaultPin = '1234',
     this.vaultPinInitialized = true,
@@ -141,6 +145,8 @@ class AppSettings {
     bool? quietHoursEnabled,
     String? quietStart,
     String? quietEnd,
+    bool? dailyDigestEnabled,
+    String? dailyDigestTime,
     bool? biometricVaultEnabled,
     String? vaultPin,
     bool? vaultPinInitialized,
@@ -163,6 +169,8 @@ class AppSettings {
       quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
       quietStart: quietStart ?? this.quietStart,
       quietEnd: quietEnd ?? this.quietEnd,
+      dailyDigestEnabled: dailyDigestEnabled ?? this.dailyDigestEnabled,
+      dailyDigestTime: dailyDigestTime ?? this.dailyDigestTime,
       biometricVaultEnabled:
           biometricVaultEnabled ?? this.biometricVaultEnabled,
       vaultPin: vaultPin ?? this.vaultPin,
@@ -186,6 +194,8 @@ class AppSettings {
         'quietHoursEnabled': quietHoursEnabled,
         'quietStart': quietStart,
         'quietEnd': quietEnd,
+        'dailyDigestEnabled': dailyDigestEnabled,
+        'dailyDigestTime': dailyDigestTime,
         'biometricVaultEnabled': biometricVaultEnabled,
         'vaultPin': vaultPin,
         'vaultPinInitialized': vaultPinInitialized,
@@ -214,6 +224,8 @@ class AppSettings {
         quietHoursEnabled: json['quietHoursEnabled'] as bool? ?? true,
         quietStart: json['quietStart'] as String? ?? '22:00',
         quietEnd: json['quietEnd'] as String? ?? '06:30',
+        dailyDigestEnabled: json['dailyDigestEnabled'] as bool? ?? true,
+        dailyDigestTime: json['dailyDigestTime'] as String? ?? '07:30',
         biometricVaultEnabled: json['biometricVaultEnabled'] as bool? ?? true,
         vaultPin: json['vaultPin'] as String? ?? '1234',
         vaultPinInitialized: json['vaultPinInitialized'] as bool? ?? true,

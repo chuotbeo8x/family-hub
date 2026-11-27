@@ -8,6 +8,11 @@ import {
   mergePersonRecords,
   redeemInvite,
 } from './services/identity-service';
+import {
+  buildDailyDigest,
+  extractMessageActionHints,
+  summarizeEventRsvp,
+} from './services/inbox-service';
 
 function sendJson(res: ServerResponse, status: number, data: any) {
   res.writeHead(status, { 'Content-Type': 'application/json' });
@@ -141,6 +146,43 @@ export async function appHandler(req: IncomingMessage, res: ServerResponse) {
         return sendJson(res, 200, { success: false, message: 'NO_EXPENSE_DETECTED' });
       }
       return sendJson(res, 200, { success: true, parsed });
+    } catch (e: any) {
+      return sendJson(res, 400, { error: e.message });
+    }
+  }
+
+  // POST /api/inbox/rsvp/summary
+  if (method === 'POST' && url === '/api/inbox/rsvp/summary') {
+    try {
+      const body = await parseBody(req);
+      const summary = summarizeEventRsvp(
+        body.eventId || '',
+        body.records || [],
+        body.seatsPerTable || 6
+      );
+      return sendJson(res, 200, summary);
+    } catch (e: any) {
+      return sendJson(res, 400, { error: e.message });
+    }
+  }
+
+  // POST /api/inbox/message-hints
+  if (method === 'POST' && url === '/api/inbox/message-hints') {
+    try {
+      const body = await parseBody(req);
+      const hints = extractMessageActionHints(body.text || '');
+      return sendJson(res, 200, hints);
+    } catch (e: any) {
+      return sendJson(res, 400, { error: e.message });
+    }
+  }
+
+  // POST /api/inbox/digest
+  if (method === 'POST' && url === '/api/inbox/digest') {
+    try {
+      const body = await parseBody(req);
+      const digest = buildDailyDigest(body.items || [], body.dateLabel);
+      return sendJson(res, 200, digest);
     } catch (e: any) {
       return sendJson(res, 400, { error: e.message });
     }

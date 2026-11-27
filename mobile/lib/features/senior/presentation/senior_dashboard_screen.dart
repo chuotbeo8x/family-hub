@@ -653,6 +653,53 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Trả lời nhanh cho con cháu (chạm 1 lần):',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.inkSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final reply in const [
+                          '❤️ Đã đọc, cảm ơn con nhiều',
+                          '💊 Đã uống thuốc đầy đủ rồi',
+                          '😊 Ông/Bà khỏe, con yên tâm nhé',
+                          '📞 Lúc nào rảnh gọi cho Ông/Bà nhé',
+                        ])
+                          FilledButton.tonal(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFFFFF1F2),
+                              foregroundColor: AppTheme.loveRoseDark,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            onPressed: () {
+                              HubHaptics.medium();
+                              state.sendSeniorQuickReply(reply);
+                              showHubSnackBar(
+                                context,
+                                'Đã gửi phản hồi: "$reply"',
+                                icon: Icons.favorite_rounded,
+                                accentColor: AppTheme.loveRose,
+                              );
+                            },
+                            child: Text(reply),
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ),

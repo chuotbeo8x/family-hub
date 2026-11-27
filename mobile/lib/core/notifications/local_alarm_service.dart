@@ -3,13 +3,14 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
-/// Model representing a scheduled medicine or anniversary alarm
+/// Model representing a scheduled medicine, anniversary, or instant notification.
 class ScheduledAlarm {
   final int id;
   final String title;
   final String body;
   final DateTime scheduledTime;
   final bool isRepeating;
+  final String channelId;
 
   const ScheduledAlarm({
     required this.id,
@@ -17,10 +18,11 @@ class ScheduledAlarm {
     required this.body,
     required this.scheduledTime,
     this.isRepeating = false,
+    this.channelId = 'family_hub_reminders',
   });
 }
 
-/// Abstract contract for offline-first local device notifications & alarms
+/// Abstract contract for offline-first local device notifications & alarms.
 abstract class LocalAlarmService {
   Future<void> initialize() async {}
 
@@ -31,13 +33,30 @@ abstract class LocalAlarmService {
     required DateTime time,
   });
 
+  Future<void> scheduleOneShotReminder({
+    required int id,
+    required String title,
+    required String body,
+    required DateTime time,
+    bool isEmergency = false,
+  }) async {}
+
+  Future<void> showInstantNotification({
+    required int id,
+    required String title,
+    required String body,
+    bool isEmergency = false,
+    bool isMessage = false,
+  }) async {}
+
   Future<void> cancelReminder(int id);
   Future<List<ScheduledAlarm>> getActiveAlarms();
 }
 
-/// In-memory & test-safe implementation
+/// In-memory & test-safe implementation.
 class MockLocalAlarmService implements LocalAlarmService {
   final Map<int, ScheduledAlarm> _alarms = {};
+  final List<ScheduledAlarm> instantDispatches = [];
 
   @override
   Future<void> initialize() async {}
@@ -55,7 +74,46 @@ class MockLocalAlarmService implements LocalAlarmService {
       body: body,
       scheduledTime: time,
       isRepeating: true,
+      channelId: 'family_hub_reminders',
     );
+  }
+
+  @override
+  Future<void> scheduleOneShotReminder({
+    required int id,
+    required String title,
+    required String body,
+    required DateTime time,
+    bool isEmergency = false,
+  }) async {
+    _alarms[id] = ScheduledAlarm(
+      id: id,
+      title: title,
+      body: body,
+      scheduledTime: time,
+      isRepeating: false,
+      channelId: isEmergency ? 'family_hub_emergency' : 'family_hub_reminders',
+    );
+  }
+
+  @override
+  Future<void> showInstantNotification({
+    required int id,
+    required String title,
+    required String body,
+    bool isEmergency = false,
+    bool isMessage = false,
+  }) async {
+    instantDispatches.add(ScheduledAlarm(
+      id: id,
+      title: title,
+      body: body,
+      scheduledTime: DateTime.now(),
+      isRepeating: false,
+      channelId: isEmergency
+          ? 'family_hub_emergency'
+          : (isMessage ? 'family_hub_messages' : 'family_hub_reminders'),
+    ));
   }
 
   @override
@@ -69,22 +127,45 @@ class MockLocalAlarmService implements LocalAlarmService {
   }
 }
 
-/// Real Android/iOS Local Notification & Alarm scheduler using flutter_local_notifications.
+/// Real Android/iOS Local Notification & Alarm scheduler using flutter_local_notifications
+/// with 3 dedicated channels: Emergency (MAX), Reminders (HIGH), Messages (DEFAULT).
 class NativeLocalAlarmService implements LocalAlarmService {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   final Map<int, ScheduledAlarm> _tracked = {};
   bool _initialized = false;
 
-  static const AndroidNotificationDetails _androidDetails =
+  static const AndroidNotificationDetails _emergencyDetails =
       AndroidNotificationDetails(
-    'family_hub_medicine_channel',
-    'Nhắc Uống Thuốc & Lịch Gia Đình',
-    channelDescription: 'Chuông báo nhắc uống thuốc hàng ngày và lịch giỗ chạp',
+    'family_hub_emergency',
+    'Khẩn Cấp & An Toàn Gia Đình',
+    channelDescription: 'Cảnh báo SOS 115 và yêu cầu mở két khẩn cấp Break-Glass',
     importance: Importance.max,
+    priority: Priority.max,
+    playSound: true,
+    enableVibration: true,
+    fullScreenIntent: true,
+  );
+
+  static const AndroidNotificationDetails _reminderDetails =
+      AndroidNotificationDetails(
+    'family_hub_reminders',
+    'Nhắc Uống Thuốc, Giỗ Chạp & Hóa Đơn',
+    channelDescription: 'Chuông báo nhắc uống thuốc hàng ngày, lịch giỗ và hóa đơn',
+    importance: Importance.high,
     priority: Priority.high,
     playSound: true,
     enableVibration: true,
+  );
+
+  static const AndroidNotificationDetails _messageDetails =
+      AndroidNotificationDetails(
+    'family_hub_messages',
+    'Hộp Thư & Tin Nhắn Gia Đình',
+    channelDescription: 'Lời chúc yêu thương, bảng tin dòng họ và phản hồi RSVP',
+    importance: Importance.defaultImportance,
+    priority: Priority.defaultPriority,
+    playSound: true,
   );
 
   @override
@@ -119,6 +200,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
       body: body,
       scheduledTime: time,
       isRepeating: true,
+      channelId: 'family_hub_reminders',
     );
 
     try {
@@ -140,13 +222,69 @@ class NativeLocalAlarmService implements LocalAlarmService {
         title: title,
         body: body,
         scheduledDate: target,
-        notificationDetails: const NotificationDetails(android: _androidDetails),
+        notificationDetails:
+            const NotificationDetails(android: _reminderDetails),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.time,
       );
     } catch (_) {
       // Keep in-memory record even if OS permission is denied
     }
+  }
+
+  @override
+  Future<void> scheduleOneShotReminder({
+    required int id,
+    required String title,
+    required String body,
+    required DateTime time,
+    bool isEmergency = false,
+  }) async {
+    _tracked[id] = ScheduledAlarm(
+      id: id,
+      title: title,
+      body: body,
+      scheduledTime: time,
+      isRepeating: false,
+      channelId: isEmergency ? 'family_hub_emergency' : 'family_hub_reminders',
+    );
+    try {
+      await initialize();
+      final target = tz.TZDateTime.from(time, tz.local);
+      if (target.isBefore(tz.TZDateTime.now(tz.local))) return;
+      await _plugin.zonedSchedule(
+        id: id,
+        title: title,
+        body: body,
+        scheduledDate: target,
+        notificationDetails: NotificationDetails(
+          android: isEmergency ? _emergencyDetails : _reminderDetails,
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      );
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> showInstantNotification({
+    required int id,
+    required String title,
+    required String body,
+    bool isEmergency = false,
+    bool isMessage = false,
+  }) async {
+    try {
+      await initialize();
+      final details = isEmergency
+          ? _emergencyDetails
+          : (isMessage ? _messageDetails : _reminderDetails);
+      await _plugin.show(
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(android: details),
+      );
+    } catch (_) {}
   }
 
   @override

@@ -8,6 +8,7 @@ import 'core/theme/app_theme.dart';
 import 'core/widgets/hub_components.dart';
 import 'features/calendar/presentation/calendar_screen.dart';
 import 'features/hub/presentation/space_hub_screen.dart';
+import 'features/inbox/presentation/inbox_hub_screen.dart';
 import 'features/notebook/presentation/notebook_hub_screen.dart';
 import 'features/onboarding/presentation/account_identity_sheets.dart';
 import 'features/onboarding/presentation/onboarding_screen.dart';
@@ -521,6 +522,60 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
             ),
             const SizedBox(width: 8),
           ],
+          Builder(builder: (ctx) {
+            final unread = state.totalUnreadInboxCount;
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                _HeaderIconPill(
+                  tooltip: 'Hộp thư & Thông báo',
+                  icon: unread > 0
+                      ? Icons.notifications_active_rounded
+                      : Icons.notifications_outlined,
+                  color: unread > 0 ? accent : AppTheme.ink(context),
+                  bgColor: AppTheme.cardColor(context),
+                  onTap: () {
+                    HubHaptics.selection();
+                    Navigator.of(context).push(
+                      HubPageRoute<void>(
+                        builder: (_) => const InboxHubScreen(),
+                      ),
+                    );
+                  },
+                ),
+                if (unread > 0)
+                  Positioned(
+                    top: -3,
+                    right: -3,
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 5, vertical: 1.5),
+                        constraints: const BoxConstraints(minWidth: 18),
+                        decoration: BoxDecoration(
+                          color: AppTheme.loveRose,
+                          borderRadius: HubRadius.pillAll,
+                          border: Border.all(
+                            color: AppTheme.canvasColor(context),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Text(
+                          unread > 99 ? '99+' : '$unread',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          }),
+          const SizedBox(width: 8),
           Padding(
             padding: const EdgeInsets.only(right: 16),
             child: _HeaderIconPill(
