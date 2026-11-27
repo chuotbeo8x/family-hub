@@ -11,6 +11,7 @@
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
+- 27/11/2026 — Ô "Tất cả" của bộ lọc đổi theo màu mùa lễ (Tết, Valentine, Trung thu…) ở cả sáng và tối; không có mùa lễ thì giữ như cũ.
 - 27/11/2026 — Giãn khoảng giữa thanh trên cùng và hàng bộ lọc (mặc định +12); đường viền màu mùa lễ có khoảng riêng, không còn dính vào bộ lọc. Bảng hồ sơ gia phả: nhãn nút một dòng khi chữ lớn, bỏ chữ "(Ego)".
 - 27/11/2026 — Sửa chữ đen trên nền chàm ở nút phụ (tonal) chế độ Người cao tuổi (ví dụ "Đặt làm tâm Mạng lưới 360°" trong hồ sơ gia phả): theme tự chọn màu chữ đủ tương phản (`AppTheme.bestTextOn`, `darkenToRead`); test kiểm mọi cặp màu nền/chữ ở 27 theme (sáng/tối/người cao tuổi × 9 mùa lễ), trước đó lỗi 17 cặp.
 - 27/11/2026 — Font Google Sans Flex (OFL, đóng gói sẵn, chữ Latin + tiếng Việt, ~450 KB), độ đậm cắt nhẹ hơn chuẩn; chế độ Người cao tuổi không xuống dòng ở tiêu đề/nhãn; bỏ emoji trong giao diện (trả lời nhanh, nút cảm xúc, chuông nhắc thuốc) thay bằng icon; APK tách theo loại chip (~20 MB thay ~65 MB). DEC-027.

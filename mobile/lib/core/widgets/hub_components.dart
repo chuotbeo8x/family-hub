@@ -228,6 +228,14 @@ class HubSpaceFilterBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final allSelected = selectedSpace == null;
     final dark = AppTheme.isDark(context);
+    // The selected "all" tile follows the seasonal colour (Tết, Valentine…)
+    // so it matches the rest of the screen; darkened so the white icon reads.
+    final season = HubSeasonalTheme.of(context);
+    final allColor = season.isActive
+        // The vivid light-mode colour in both modes: the pastel dark-mode
+        // variant turns muddy once darkened for the white icon.
+        ? AppTheme.readableOnWhiteText(season.primaryFor(Brightness.light))
+        : (dark ? AppTheme.primaryEmerald : AppTheme.inkPrimary);
 
     return Row(
       children: [
@@ -235,7 +243,7 @@ class HubSpaceFilterBar extends StatelessWidget {
           message: allTooltip,
           child: Material(
             color: allSelected
-                ? (dark ? AppTheme.primaryEmerald : AppTheme.inkPrimary)
+                ? allColor
                 : AppTheme.cardColor(context),
             borderRadius: HubRadius.smAll,
             child: InkWell(
@@ -255,7 +263,7 @@ class HubSpaceFilterBar extends StatelessWidget {
                   borderRadius: HubRadius.smAll,
                   border: Border.all(
                     color: allSelected
-                        ? (dark ? AppTheme.primaryEmerald : AppTheme.inkPrimary)
+                        ? allColor
                         : AppTheme.border(context),
                   ),
                 ),
