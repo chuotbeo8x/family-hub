@@ -430,6 +430,18 @@ class _SeasonalAmbientLayerState extends State<SeasonalAmbientLayer>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // With "reduce motion" on, build() paints a still frame; also stop the
+    // ticker so it does not keep running (and using battery) in the background.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller?.stop();
+    } else {
+      _syncController();
+    }
+  }
+
+  @override
   void didUpdateWidget(covariant SeasonalAmbientLayer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.theme.motif != widget.theme.motif) {

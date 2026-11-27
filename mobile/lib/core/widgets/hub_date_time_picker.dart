@@ -114,16 +114,16 @@ class HubDatePickerField extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const HubSheetHandle(),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   Text(
                     label,
                     style: TextStyle(
-                      fontSize: 17,
+                      fontSize: 18,
                       fontWeight: FontWeight.w700,
                       color: AppTheme.ink(ctx),
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
@@ -176,7 +176,7 @@ class HubDatePickerField extends StatelessWidget {
                             child: const Text('Xóa ngày'),
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 8),
                       ],
                       Expanded(
                         flex: 2,
@@ -219,7 +219,7 @@ class HubDatePickerField extends StatelessWidget {
               labelText: label,
               prefixIcon: Icon(leadingIcon, size: 20),
               suffixIcon: hasValue && allowClear
-                  ? IconButton(
+                  ? IconButton(tooltip: 'Xoá ngày', 
                       icon: const Icon(Icons.close_rounded, size: 18),
                       onPressed: () => onChanged(''),
                     )
@@ -231,7 +231,7 @@ class HubDatePickerField extends StatelessWidget {
                   : (placeholder ??
                       (dayMonthOnly ? 'Chọn ngày / tháng' : 'Chọn ngày')),
               style: TextStyle(
-                fontSize: 14.5,
+                fontSize: 14,
                 fontWeight: hasValue ? FontWeight.w700 : FontWeight.w500,
                 color: hasValue
                     ? AppTheme.ink(context)
@@ -349,7 +349,7 @@ class HubTimePickerField extends StatelessWidget {
               labelText: label,
               prefixIcon: const Icon(Icons.access_time_rounded, size: 20),
               suffixIcon: hasValue && allowClear
-                  ? IconButton(
+                  ? IconButton(tooltip: 'Xoá giờ', 
                       icon: const Icon(Icons.close_rounded, size: 18),
                       onPressed: () => onChanged(''),
                     )
@@ -358,7 +358,7 @@ class HubTimePickerField extends StatelessWidget {
             child: Text(
               hasValue ? value : 'Chọn giờ (24h)',
               style: TextStyle(
-                fontSize: 14.5,
+                fontSize: 14,
                 fontWeight: hasValue ? FontWeight.w700 : FontWeight.w500,
                 color: hasValue
                     ? AppTheme.ink(context)

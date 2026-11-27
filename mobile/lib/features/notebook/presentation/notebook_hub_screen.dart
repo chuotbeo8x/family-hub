@@ -147,7 +147,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     .map((c) => Tab(
                           text: c.label,
                           icon: Icon(c.icon, size: 18),
-                          iconMargin: const EdgeInsets.only(bottom: 3),
+                          iconMargin: const EdgeInsets.only(bottom: 4),
                         ))
                     .toList(),
               ),
@@ -175,7 +175,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           label: state.activeSpace.shortLabel,
           backgroundColor: color.withValues(alpha: 0.14),
           textColor: color,
-          fontSize: 11,
+          fontSize: 12,
         ),
       ),
     );
@@ -450,7 +450,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     return ListView(
       controller: widget.scrollController,
       physics: AppTheme.scrollPhysics,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      padding: hubPagePadding(context, top: 8, bottom: 28),
       children: [
         // 1. Clean Space Notebook Header (NO redundant Tùy chỉnh button)
         Column(
@@ -459,23 +459,23 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             Text(
               _notebookTitle(space),
               style: TextStyle(
-                fontSize: 21,
+                fontSize: 20,
                 fontWeight: FontWeight.w700,
                 letterSpacing: -0.4,
                 color: AppTheme.ink(context),
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 4),
             Text(
               '${state.spaceTitleFor(space)} • ${groups.length} nhóm chức năng',
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 14,
                 color: AppTheme.muted(context),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
 
         // 2. Space Summary Card (KPI strip)
         RepaintBoundary(
@@ -569,7 +569,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   Text(
                     group.title,
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: 16,
                       fontWeight: FontWeight.w700,
                       height: 1.25,
                       color: AppTheme.ink(context),
@@ -580,16 +580,16 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   Text(
                     group.primaryMetric,
                     style: TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 14,
                       fontWeight: FontWeight.w700,
                       color: group.color,
                     ),
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 4),
                   Text(
                     group.secondaryMetric,
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 12,
                       height: 1.3,
                       color: AppTheme.muted(context),
                     ),
@@ -613,7 +613,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           Text(
             label,
             style: TextStyle(
-              fontSize: 11.5,
+              fontSize: 12,
               color: Colors.white.withValues(alpha: 0.8),
               fontWeight: FontWeight.w600,
             ),
@@ -622,7 +622,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           Text(
             value,
             style: const TextStyle(
-              fontSize: 16.5,
+              fontSize: 16,
               fontWeight: FontWeight.w700,
               color: Colors.white,
             ),
@@ -636,7 +636,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     return Container(
       width: 1,
       height: 32,
-      margin: const EdgeInsets.symmetric(horizontal: 10),
+      margin: const EdgeInsets.symmetric(horizontal: 12),
       color: Colors.white.withValues(alpha: 0.25),
     );
   }
@@ -682,10 +682,10 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     final awards = state.scholarshipsForSpace();
     final total = awards.fold<int>(0, (s, a) => s + a.rewardAmount);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      padding: hubPagePadding(context, top: 12, bottom: 32),
       children: [
         SoftSurfaceCard(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -696,19 +696,19 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     color: AppTheme.primaryAmber,
                     size: 48,
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
                           'Tổng thưởng khuyến học đã trao',
-                          style: TextStyle(fontSize: 12.5, color: AppTheme.inkMuted),
+                          style: TextStyle(fontSize: 12, color: AppTheme.inkMuted),
                         ),
                         Text(
                           state.maskMoney('${formatVndDigits(total)} đ'),
                           style: const TextStyle(
-                            fontSize: 22,
+                            fontSize: 24,
                             fontWeight: FontWeight.w800,
                             color: AppTheme.primaryAmberDark,
                           ),
@@ -718,7 +718,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
@@ -733,7 +733,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         const SizedBox(height: 16),
         if (awards.isEmpty)
           SoftSurfaceCard(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(16),
             child: Text(
               'Chưa có bản ghi khen thưởng nào trong không gian này.',
               style: TextStyle(color: AppTheme.muted(context)),
@@ -741,9 +741,9 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           )
         else
           ...awards.map((award) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: SoftSurfaceCard(
-                  padding: const EdgeInsets.all(15),
+                  padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -760,7 +760,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       Text(
                         '${award.achievement} (${award.schoolYear})',
                         style: TextStyle(
-                          fontSize: 13.5,
+                          fontSize: 14,
                           height: 1.4,
                           color: AppTheme.muted(context),
                         ),
@@ -776,7 +776,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                             textColor: AppTheme.primaryEmeraldDark,
                             fontSize: 12,
                           ),
-                          IconButton(
+                          IconButton(tooltip: 'Xoá khen thưởng', 
                             visualDensity: VisualDensity.compact,
                             icon: const Icon(Icons.delete_outline_rounded,
                                 size: 20, color: AppTheme.loveRose),
@@ -805,26 +805,26 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     final deceased = members.where((m) => !m.isAlive).toList();
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      padding: hubPagePadding(context, top: 12, bottom: 32),
       children: [
         SoftSurfaceCard(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 state.spaceTitleFor(AppSpace.clan),
                 style: TextStyle(
-                  fontSize: 19,
+                  fontSize: 20,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.ink(context),
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(
                 'Trưởng họ: ${clanCfg.clanHeadName}\nQuê quán: ${clanCfg.clanHometown}',
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 14,
                   color: AppTheme.muted(context),
                   height: 1.45,
                 ),
@@ -858,11 +858,11 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         const SectionHeader(title: 'Danh sách thành viên trong gia phả'),
         const SizedBox(height: 8),
         SoftSurfaceCard(
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(vertical: 8),
           child: Column(
             children: [
               for (var i = 0; i < members.length; i++) ...[
@@ -872,7 +872,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     members[i].name,
                     style: const TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 15,
+                      fontSize: 16,
                     ),
                   ),
                   subtitle: Text(
@@ -906,14 +906,14 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       context: context,
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 loan.title,
-                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 4),
               StatusPill(
@@ -921,7 +921,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 backgroundColor: const Color(0xFFEEF2FF),
                 textColor: AppTheme.accentIndigo,
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Text(
                 'Dư nợ hiện tại: ${state.maskMoney('${formatVndDigits(loan.remainingAmount)} đ')}',
                 style: const TextStyle(
@@ -930,7 +930,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   color: AppTheme.loveRoseDark,
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               ClipRRect(
                 borderRadius: HubRadius.pillAll,
                 child: LinearProgressIndicator(
@@ -941,19 +941,19 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       const AlwaysStoppedAnimation(AppTheme.accentIndigo),
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(
                 'Đã trả ${(paidPct * 100).round()}% • Gốc+Lãi/tháng: ${state.maskMoney('${formatVndDigits(loan.monthlyPayment)} đ')} • Ước tính còn ~$monthsLeft kỳ • Hạn: ${loan.dueDate}',
-                style: const TextStyle(fontSize: 12.5, color: AppTheme.inkMuted),
+                style: const TextStyle(fontSize: 12, color: AppTheme.inkMuted),
               ),
               if (loan.note.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text(
                   'Ghi chú: ${loan.note}',
-                  style: const TextStyle(fontSize: 13.5, height: 1.45),
+                  style: const TextStyle(fontSize: 14, height: 1.45),
                 ),
               ],
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               Row(
                 children: [
                   Expanded(
@@ -966,7 +966,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       },
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
@@ -1069,7 +1069,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               controller: titleCtrl,
               decoration: const InputDecoration(labelText: 'Tên khoản vay'),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: lenderCtrl,
               decoration:
@@ -1087,7 +1087,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               decoration:
                   const InputDecoration(labelText: 'Dư nợ còn lại (VNĐ)'),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: payCtrl,
               keyboardType: TextInputType.number,
@@ -1095,14 +1095,14 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 labelText: 'Gốc + Lãi hàng tháng (VNĐ)',
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubDatePickerField(
               label: 'Ngày đến hạn kỳ tới',
               value: dueCtrl.text,
               showQuickChips: true,
               onChanged: (v) => setFormState(() => dueCtrl.text = v),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: noteCtrl,
               minLines: 3,
@@ -1128,13 +1128,13 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         onPressed: () => _showLoanEditorDialog(context, state),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 84),
+        padding: hubPagePadding(context, top: 8, bottom: HubSpacing.fabSafe),
         children: [
           const SectionHeader(title: 'Khoản vay & trả góp'),
           const SizedBox(height: 12),
           if (loans.isEmpty)
             SoftSurfaceCard(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(16),
               child: Text(
                 'Chưa có khoản vay hay trả góp nào trong không gian này.',
                 style: TextStyle(color: AppTheme.muted(context)),
@@ -1150,7 +1150,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             return Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: SoftSurfaceCard(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.all(16),
                 onTap: () => _showLoanDetailSheet(context, state, loan),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1164,13 +1164,13 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                         color: AppTheme.ink(context),
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     StatusPill(
                       label: loan.lender,
                       backgroundColor: const Color(0xFFEEF2FF),
                       textColor: AppTheme.accentIndigo,
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     Text(
                       'Dư nợ: ${state.maskMoney('${formatVndDigits(loan.remainingAmount)} đ')}',
                       style: const TextStyle(
@@ -1180,7 +1180,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                         fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     ClipRRect(
                       borderRadius: HubRadius.pillAll,
                       child: LinearProgressIndicator(
@@ -1191,11 +1191,11 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                             const AlwaysStoppedAnimation(AppTheme.accentIndigo),
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     Text(
                       'Gốc + Lãi: ${state.maskMoney('${formatVndDigits(loan.monthlyPayment)} đ')}/tháng • Hạn ${loan.dueDate}',
                       style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 12,
                         color: AppTheme.inkMuted,
                       ),
                     ),
@@ -1308,19 +1308,19 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 });
               },
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: nameCtrl,
               decoration: const InputDecoration(labelText: 'Tên vắc-xin'),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubDatePickerField(
               label: 'Ngày tiêm / Dự kiến',
               value: dateCtrl.text,
               showQuickChips: true,
               onChanged: (v) => setFormState(() => dateCtrl.text = v),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: noteCtrl,
               minLines: 3,
@@ -1426,7 +1426,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 hintText: 'VD: Thuốc huyết áp sáng, Vitamin D3...',
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubTimePickerField(
               label: 'Giờ nhắc uống thuốc',
               value: timeLabel,
@@ -1439,7 +1439,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               ],
               onChanged: (v) => setFormState(() => timeLabel = v),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubMemberPicker(
               state: state,
               space: targetSpace,
@@ -1453,7 +1453,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 });
               },
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: dosageCtrl,
               minLines: 2,
@@ -1482,11 +1482,11 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               ],
               onChanged: (v) => setFormState(() => mealTiming = v),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Text(
               'Lặp lại các ngày trong tuần',
               style: TextStyle(
-                fontSize: 12.5,
+                fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.muted(pageCtx),
               ),
@@ -1521,7 +1521,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               activeTrackColor: AppTheme.loveRose,
@@ -1552,10 +1552,10 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         spaceVaccines.isEmpty ? 0.0 : completedShots / spaceVaccines.length;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      padding: hubPagePadding(context, top: 8, bottom: 28),
       children: [
         SoftSurfaceCard(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1601,7 +1601,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               const SizedBox(height: 8),
               if (spaceVaccines.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Text(
                     'Chưa có mũi tiêm nào trong không gian này.',
                     style: TextStyle(color: AppTheme.muted(context)),
@@ -1632,7 +1632,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     onTap: () =>
                         _showVaccineDetailOrEditor(context, state, existing: shot),
                   )),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
@@ -1644,13 +1644,13 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         SectionHeader(
           title: 'Tủ thuốc & chuông báo',
           actionLabel: '+ Thêm thuốc',
           onAction: () => _showMedicineEditorDialog(context, state),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         SoftSurfaceCard(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: spaceMeds.isEmpty
@@ -1689,7 +1689,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                           '${spaceMeds[i].title} (${spaceMeds[i].timeLabel})',
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            fontSize: 14.5,
+                            fontSize: 14,
                             decoration: spaceMeds[i].taken
                                 ? TextDecoration.lineThrough
                                 : null,
@@ -1702,13 +1702,13 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                               '${spaceMeds[i].memberName} • ${spaceMeds[i].dosage}',
                               style: const TextStyle(fontSize: 12),
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: 4),
                             Text(
                               spaceMeds[i].alarmEnabled
                                   ? '🔔 ${spaceMeds[i].scheduleSummary}'
                                   : '🔕 Tạm tắt chuông • ${spaceMeds[i].mealTiming}',
                               style: TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: spaceMeds[i].alarmEnabled
                                     ? AppTheme.loveRose
@@ -1846,20 +1846,20 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 });
               },
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: titleCtrl,
               decoration:
                   const InputDecoration(labelText: 'Kỳ thi / Môn học'),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubDatePickerField(
               label: 'Ngày thi',
               value: dateCtrl.text,
               showQuickChips: true,
               onChanged: (v) => setFormState(() => dateCtrl.text = v),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: notesCtrl,
               minLines: 4,
@@ -1931,7 +1931,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 });
               },
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: achCtrl,
               minLines: 2,
@@ -1941,7 +1941,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 alignLabelWithHint: true,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
@@ -1971,7 +1971,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     final spaceExams = state.examsForSpace();
     final spaceAwards = state.scholarshipsForSpace();
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      padding: hubPagePadding(context, top: 8, bottom: 28),
       children: [
         SectionHeader(
           title: 'Hồ sơ học tập & kỳ thi',
@@ -1983,7 +1983,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           'Ngày thi sẽ hiện trong Lịch.',
           style: TextStyle(fontSize: 12, color: AppTheme.muted(context)),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         if (spaceExams.isEmpty)
           SoftSurfaceCard(
             padding: const EdgeInsets.all(16),
@@ -1993,7 +1993,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             ),
           ),
         ...spaceExams.map((ex) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.only(bottom: 12),
               child: SoftSurfaceCard(
                 padding: const EdgeInsets.all(16),
                 onTap: () => _showExamEditorDialog(context, state, existing: ex),
@@ -2013,13 +2013,13 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                             ex.title,
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
-                              fontSize: 14.5,
+                              fontSize: 14,
                             ),
                           ),
                           Text(
                             '${ex.studentName} • Ngày thi: ${ex.examDate}',
                             style: const TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 12,
                               color: AppTheme.inkMuted,
                             ),
                           ),
@@ -2027,7 +2027,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                             Text(
                               ex.notes,
                               style: TextStyle(
-                                fontSize: 12.5,
+                                fontSize: 12,
                                 color: AppTheme.inkSecondaryOf(context),
                               ),
                             ),
@@ -2041,15 +2041,15 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               ),
             )),
         if (spaceAwards.isNotEmpty) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           SectionHeader(
             title: 'Khen thưởng học tập',
             actionLabel: '+ Khen thưởng',
             onAction: () => _showAddScholarshipDialog(context, state),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           ...spaceAwards.map((award) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.only(bottom: 12),
               child: SoftSurfaceCard(
                 padding: const EdgeInsets.all(16),
                 child: Row(
@@ -2068,15 +2068,15 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                             award.studentName,
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
-                              fontSize: 14.5,
+                              fontSize: 14,
                               color: AppTheme.ink(context),
                             ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 4),
                           Text(
                             '${award.achievement} (${award.schoolYear})',
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 12,
                               color: AppTheme.inkSecondaryOf(context),
                             ),
                           ),
@@ -2086,12 +2086,12 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                                 'Thưởng Quỹ Họ: ${state.maskMoney('${formatVndDigits(award.rewardAmount)} đ')}',
                             backgroundColor: AppTheme.tintAmber(context),
                             textColor: AppTheme.onTintAmber(context),
-                            fontSize: 11,
+                            fontSize: 12,
                           ),
                         ],
                       ),
                     ),
-                    IconButton(
+                    IconButton(tooltip: 'Xoá khen thưởng', 
                       icon: Icon(Icons.delete_outline_rounded,
                           size: 18, color: AppTheme.muted(context)),
                       onPressed: () async {
@@ -2122,17 +2122,17 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       context: context,
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const HubSheetHandle(),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Text(
                 '${v.name} (${v.plate})',
                 style: TextStyle(
-                  fontSize: 19,
+                  fontSize: 20,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.ink(ctx),
                 ),
@@ -2140,16 +2140,16 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               const SizedBox(height: 4),
               Text(
                 'Người lái chính: ${v.driver} • ODO: ${formatVndDigits(v.odometerKm)} km',
-                style: TextStyle(fontSize: 13.5, color: AppTheme.muted(ctx)),
+                style: TextStyle(fontSize: 14, color: AppTheme.muted(ctx)),
               ),
               Divider(height: 24, color: AppTheme.divider(ctx)),
               Text('• Hạn đăng kiểm: ${v.inspectionDue}',
-                  style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 6),
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
               Text('• Hạn bảo hiểm TNDS: ${v.insuranceDue}',
-                  style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
               if (v.maintenanceNote.isNotEmpty) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
@@ -2160,13 +2160,13 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   child: Text(
                     'Nhật ký bảo dưỡng: ${v.maintenanceNote}',
                     style: TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 14,
                       color: AppTheme.ink(ctx),
                     ),
                   ),
                 ),
               ],
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               Row(
                 children: [
                   Expanded(
@@ -2179,7 +2179,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       },
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
@@ -2290,12 +2290,12 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               controller: nameCtrl,
               decoration: const InputDecoration(labelText: 'Tên xe'),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: plateCtrl,
               decoration: const InputDecoration(labelText: 'Biển số'),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubMemberPicker(
               state: state,
               space: targetSpace,
@@ -2309,7 +2309,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 });
               },
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: odoCtrl,
               keyboardType: TextInputType.number,
@@ -2326,13 +2326,13 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               value: inspCtrl.text,
               onChanged: (v) => setFormState(() => inspCtrl.text = v),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubDatePickerField(
               label: 'Hạn bảo hiểm TNDS',
               value: insCtrl.text,
               onChanged: (v) => setFormState(() => insCtrl.text = v),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: maintCtrl,
               minLines: 3,
@@ -2358,7 +2358,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         onPressed: () => _showVehicleEditorDialog(context, state),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 84),
+        padding: hubPagePadding(context, top: 8, bottom: HubSpacing.fabSafe),
         children: [
           const SectionHeader(title: 'Phương Tiện & Bảo Dưỡng'),
           const SizedBox(height: 4),
@@ -2405,7 +2405,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                                     color: AppTheme.ink(context),
                                   ),
                                 ),
-                                const SizedBox(height: 5),
+                                const SizedBox(height: 4),
                                 Wrap(
                                   spacing: 8,
                                   runSpacing: 6,
@@ -2414,7 +2414,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 8,
-                                        vertical: 3,
+                                        vertical: 4,
                                       ),
                                       decoration: BoxDecoration(
                                         color: AppTheme.subtleBg(context),
@@ -2432,7 +2432,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                                     Text(
                                       '${v.driver} • ODO ${formatVndDigits(v.odometerKm)} km',
                                       style: TextStyle(
-                                        fontSize: 12.5,
+                                        fontSize: 12,
                                         color: AppTheme.muted(context),
                                       ),
                                     ),
@@ -2454,7 +2454,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                                 'Đăng kiểm: ${v.inspectionDue}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
-                                  fontSize: 13.5,
+                                  fontSize: 14,
                                 ),
                               ),
                               Text(
@@ -2513,7 +2513,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       isScrollControlled: true,
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2544,7 +2544,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       );
                     },
                   ),
-                  IconButton(
+                  IconButton(tooltip: 'Ghim hoặc bỏ ghim', 
                     icon: Icon(
                       note.pinned
                           ? Icons.push_pin_rounded
@@ -2568,7 +2568,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   Text(
                     '${note.updatedBy} • ${note.spaceOwner == "PERSONAL" ? "Riêng tư Cá nhân" : "Dùng chung Gia đình"}',
                     style:
-                        const TextStyle(fontSize: 12.5, color: AppTheme.inkMuted),
+                        const TextStyle(fontSize: 12, color: AppTheme.inkMuted),
                   ),
                   if (note.isSensitive)
                     const StatusPill(
@@ -2576,16 +2576,16 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       icon: Icons.lock_open_rounded,
                       backgroundColor: Color(0xFFEEF2FF),
                       textColor: AppTheme.accentIndigo,
-                      fontSize: 11,
+                      fontSize: 12,
                     ),
                 ],
               ),
               const Divider(height: 22, color: AppTheme.borderNeutral),
               SelectableText(
                 note.content,
-                style: const TextStyle(fontSize: 14.5, height: 1.55),
+                style: const TextStyle(fontSize: 14, height: 1.55),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               Row(
                 children: [
                   Expanded(
@@ -2598,7 +2598,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       },
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
@@ -2681,7 +2681,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               controller: titleCtrl,
               decoration: const InputDecoration(labelText: 'Tiêu đề'),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubChoiceChips<String>(
               label: 'Không gian lưu trữ',
               value: spaceOwner,
@@ -2701,7 +2701,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               ],
               onChanged: (v) => setFormState(() => spaceOwner = v),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               secondary: SoftIconBadge(
@@ -2715,7 +2715,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               ),
               title: const Text(
                 'Ghi chú nhạy cảm',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
               ),
               subtitle: const Text(
                 'Che nội dung ngoài danh sách và yêu cầu PIN / Sinh trắc học khi mở (mật khẩu WiFi, mã khóa cửa, số thẻ...).',
@@ -2757,7 +2757,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         onPressed: () => _showNoteEditorDialog(context, state),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 84),
+        padding: hubPagePadding(context, top: 8, bottom: HubSpacing.fabSafe),
         children: [
           SectionHeader(
             title: state.activeSpace == AppSpace.personal
@@ -2777,7 +2777,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             )
           else
             ...notes.map((note) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.only(bottom: 12),
                   child: SoftSurfaceCard(
                     padding: const EdgeInsets.all(16),
                     onTap: () => _handleOpenNote(context, state, note),
@@ -2789,7 +2789,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                           children: [
                             if (note.pinned) ...[
                               const Padding(
-                                padding: EdgeInsets.only(top: 2, right: 6),
+                                padding: EdgeInsets.only(top: 2, right: 8),
                                 child: Icon(Icons.push_pin_rounded,
                                     size: 16, color: AppTheme.accentViolet),
                               ),
@@ -2799,7 +2799,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                                 note.title,
                                 style: TextStyle(
                                   fontWeight: FontWeight.w700,
-                                  fontSize: 15.5,
+                                  fontSize: 16,
                                   height: 1.3,
                                   color: AppTheme.ink(context),
                                 ),
@@ -2807,7 +2807,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
                         Wrap(
                           spacing: 6,
                           runSpacing: 6,
@@ -2816,7 +2816,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                               label: note.updatedBy,
                               backgroundColor: AppTheme.subtleBg(context),
                               textColor: AppTheme.muted(context),
-                              fontSize: 11,
+                              fontSize: 12,
                             ),
                             if (note.isSensitive)
                               const StatusPill(
@@ -2824,7 +2824,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                                 icon: Icons.lock_rounded,
                                 backgroundColor: Color(0xFFEEF2FF),
                                 textColor: AppTheme.accentIndigo,
-                                fontSize: 11,
+                                fontSize: 12,
                               ),
                           ],
                         ),
@@ -2839,7 +2839,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                                 child: Text(
                                   '•••••••• • Chạm để mở',
                                   style: TextStyle(
-                                    fontSize: 13.5,
+                                    fontSize: 14,
                                     fontWeight: FontWeight.w600,
                                     color: AppTheme.accentIndigo,
                                   ),
@@ -2851,7 +2851,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                           Text(
                             note.content,
                             style: TextStyle(
-                              fontSize: 13.5,
+                              fontSize: 14,
                               height: 1.55,
                               color: AppTheme.inkSecondaryOf(context),
                             ),
@@ -2930,7 +2930,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
 
   Widget _buildMealsView(BuildContext context, FamilyHubState state) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      padding: hubPagePadding(context, top: 8, bottom: 28),
       children: [
         const SectionHeader(title: 'Thực đơn tuần (chạm để sửa món)'),
         const SizedBox(height: 12),
@@ -2977,7 +2977,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     ),
                     subtitle: Text(
                       entry.value,
-                      style: const TextStyle(fontSize: 12.5),
+                      style: const TextStyle(fontSize: 12),
                     ),
                     trailing: const Icon(Icons.edit_outlined,
                         size: 18, color: AppTheme.inkMuted),

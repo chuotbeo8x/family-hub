@@ -141,7 +141,7 @@ class HeritageModuleView extends StatefulWidget {
                 alignLabelWithHint: true,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubChoiceChips<String>(
               label: 'Chuyên mục',
               value: category,
@@ -153,7 +153,7 @@ class HeritageModuleView extends StatefulWidget {
               ],
               onChanged: (v) => setFormState(() => category = v),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubChoiceChips<AppSpace>(
               label: 'Không gian lưu trữ',
               value: spaceOwner,
@@ -179,7 +179,7 @@ class HeritageModuleView extends StatefulWidget {
               ],
               onChanged: (v) => setFormState(() => spaceOwner = v),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubMemberPicker(
               state: state,
               space: spaceOwner,
@@ -197,7 +197,7 @@ class HeritageModuleView extends StatefulWidget {
                 });
               },
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: summaryCtrl,
               minLines: 2,
@@ -247,7 +247,7 @@ class HeritageModuleView extends StatefulWidget {
                   ),
                 ),
                 if (imagePath != null) ...[
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppTheme.loveRoseDark,
@@ -346,7 +346,7 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
             )
           : null,
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 92),
+        padding: hubPagePadding(context, top: 12, bottom: HubSpacing.fabSafe),
         children: [
           TextField(
             controller: _searchCtrl,
@@ -355,7 +355,7 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
               hintText: 'Tìm bài văn cúng, gia phong, kinh nghiệm...',
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: _searchCtrl.text.isNotEmpty
-                  ? IconButton(
+                  ? IconButton(tooltip: 'Xoá tìm kiếm', 
                       icon: const Icon(Icons.close_rounded, size: 18),
                       onPressed: () {
                         _searchCtrl.clear();
@@ -365,7 +365,7 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                   : null,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -418,17 +418,17 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                             label: art.category,
                             backgroundColor: c.withValues(alpha: 0.14),
                             textColor: c,
-                            fontSize: 11,
+                            fontSize: 12,
                           ),
                           if (art.pinned) ...[
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 8),
                             Icon(Icons.push_pin_rounded, size: 15, color: c),
                           ],
                           const Spacer(),
                           Text(
                             art.updatedAt,
                             style: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 12,
                               color: AppTheme.muted(context),
                             ),
                           ),
@@ -439,18 +439,18 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                       Text(
                         art.title,
                         style: TextStyle(
-                          fontSize: 16.5,
+                          fontSize: 16,
                           fontWeight: FontWeight.w700,
                           height: 1.35,
                           color: AppTheme.ink(context),
                         ),
                       ),
                       if (art.summary.isNotEmpty) ...[
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
                         Text(
                           art.summary,
                           style: TextStyle(
-                            fontSize: 13.5,
+                            fontSize: 14,
                             height: 1.45,
                             color: AppTheme.muted(context),
                           ),
@@ -535,7 +535,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                 tooltip: 'Giảm cỡ chữ',
                 icon: const Text('A-',
                     style:
-                        TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                        TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                 onPressed: () => setState(
                     () => _fontSize = (_fontSize - 1.5).clamp(14.0, 28.0)),
               ),
@@ -596,7 +596,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                 Text(
                   '${authorName.isNotEmpty ? "$authorName • " : ""}Cập nhật ${article.updatedAt}',
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 14,
                     color: AppTheme.muted(context),
                   ),
                 ),
@@ -647,7 +647,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                         },
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(

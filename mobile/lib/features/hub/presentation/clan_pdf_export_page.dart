@@ -134,10 +134,10 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 36),
+          padding: hubPagePadding(context, top: 12, bottom: 36),
           children: [
             const SectionHeader(title: 'Chọn loại tài liệu cần xuất'),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
@@ -151,7 +151,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                         () => _selectedKind = _ClanPdfKind.genealogyBook),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
                   child: _exportOptionCard(
                     selected: _selectedKind == _ClanPdfKind.anniversaryCalendar,
@@ -165,7 +165,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                 ),
               ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
             if (_selectedKind == _ClanPdfKind.genealogyBook) ...[
               HubFormSection(
                 title: 'Nội dung Sách Gia Phả',
@@ -173,7 +173,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                   Text(
                     state.spaceTitleFor(AppSpace.clan),
                     style: const TextStyle(
-                      fontSize: 17,
+                      fontSize: 18,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -181,7 +181,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                   Text(
                     'Trưởng họ: ${clanCfg.clanHeadName}\nQuê quán: ${clanCfg.clanHometown}',
                     style: TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 14,
                       height: 1.45,
                       color: AppTheme.muted(context),
                     ),
@@ -208,16 +208,16 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                     Text(
                       members[i].name,
                       style: const TextStyle(
-                        fontSize: 15,
+                        fontSize: 16,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
                     Text(
                       'Đời ${members[i].generation} • ${members[i].relation} • ${members[i].branch}'
                       '${!members[i].isAlive && members[i].deathAnniversaryLunar != null ? " • Giỗ ${members[i].deathAnniversaryLunar}" : ""}',
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 14,
                         color: AppTheme.muted(context),
                       ),
                     ),
@@ -243,7 +243,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                   Text(
                     'Bảng Lịch Giỗ Chạp năm $_selectedYear được sắp xếp sẵn theo thứ tự thời gian Dương lịch, thuận tiện in treo tại Nhà thờ Tổ hoặc gửi con cháu.',
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 14,
                       height: 1.45,
                       color: AppTheme.muted(context),
                     ),
@@ -267,7 +267,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                           Text(
                             'Giỗ ${anniversaryPreview[i].member.relation} — ${anniversaryPreview[i].member.name}',
                             style: const TextStyle(
-                              fontSize: 15.5,
+                              fontSize: 16,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -275,7 +275,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                           Text(
                             'Âm lịch: ${anniversaryPreview[i].member.deathAnniversaryLunar ?? "-"}  •  Dương lịch: ${anniversaryPreview[i].weekday}, ${anniversaryPreview[i].solar.formatted}',
                             style: const TextStyle(
-                              fontSize: 13,
+                              fontSize: 14,
                               fontWeight: FontWeight.w600,
                               color: AppTheme.primaryAmberDark,
                             ),
@@ -283,7 +283,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                           Text(
                             '${anniversaryPreview[i].member.branch} • Đời ${anniversaryPreview[i].member.generation}',
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 12,
                               color: AppTheme.muted(context),
                             ),
                           ),
@@ -334,7 +334,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: selected
               ? color.withValues(alpha: 0.12)
@@ -349,16 +349,16 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SoftIconBadge(icon: icon, color: color, size: 40),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Text(
               title,
               style: TextStyle(
-                fontSize: 15,
+                fontSize: 16,
                 fontWeight: FontWeight.w700,
                 color: selected ? color : AppTheme.ink(context),
               ),
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 4),
             Text(
               subtitle,
               style: TextStyle(

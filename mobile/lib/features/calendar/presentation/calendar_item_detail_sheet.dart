@@ -54,7 +54,7 @@ void showUnifiedCalendarItemDetailSheet(
     ),
     builder: (ctx) => SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,18 +89,18 @@ void showUnifiedCalendarItemDetailSheet(
                 color: AppTheme.ink(ctx),
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               'Ngày ${item.date.day}/${item.date.month}/${item.date.year}'
               '${item.lunarLabel != null ? " • ${item.lunarLabel}" : ""}',
               style: TextStyle(
-                fontSize: 13.5,
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.onTintAmber(ctx),
               ),
             ),
             if (item.amountVnd != null) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(
                 'Số tiền dự kiến: ${state.maskMoney(formatVnd(item.amountVnd!))}',
                 style: TextStyle(
@@ -111,7 +111,7 @@ void showUnifiedCalendarItemDetailSheet(
               ),
             ],
             if (item.subtitle.isNotEmpty) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Text(
                 item.amountVnd != null
                     ? state.maskMoney(item.subtitle)
@@ -149,7 +149,7 @@ void showUnifiedCalendarItemDetailSheet(
                                 ? burialMember.burialPlace
                                 : 'Vị trí mộ phần đã lưu',
                             style: TextStyle(
-                              fontSize: 13.5,
+                              fontSize: 14,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.ink(ctx),
                             ),
@@ -169,7 +169,7 @@ void showUnifiedCalendarItemDetailSheet(
                 ),
               ),
             ],
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -306,7 +306,7 @@ void showUnifiedCalendarItemDetailSheet(
                           },
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: FilledButton.icon(
                           style: FilledButton.styleFrom(

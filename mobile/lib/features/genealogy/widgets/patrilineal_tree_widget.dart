@@ -148,7 +148,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
         onTap: onSelectMember == null ? null : () => onSelectMember!(member),
         child: Container(
           width: cardWidth,
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             gradient: isRoot
                 ? const LinearGradient(
@@ -191,7 +191,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
                         ? null
                         : Icons.local_fire_department_rounded,
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -209,7 +209,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 4),
                         Text(
                           member.name,
                           style: TextStyle(
@@ -229,7 +229,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
               const SizedBox(height: 8),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 decoration: BoxDecoration(
                   color: isRoot
                       ? Colors.white.withValues(alpha: 0.12)
@@ -257,7 +257,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
                 ),
               ),
               if (spouse != null) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 GestureDetector(
                   onTap: onSelectMember == null
                       ? null
@@ -280,7 +280,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
                           child: Text(
                             spouse.name,
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.onTintRose(context),
                             ),

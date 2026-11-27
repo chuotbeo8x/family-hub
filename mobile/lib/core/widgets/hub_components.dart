@@ -92,7 +92,7 @@ void showHubSnackBar(
           children: [
             if (icon != null) ...[
               Icon(icon, size: 18, color: accentColor ?? const Color(0xFF34D399)),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
             ],
             Expanded(
               child: Text(
@@ -321,7 +321,7 @@ class HubSegmentedBar<T> extends StatelessWidget {
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
                   curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
                   decoration: BoxDecoration(
                     color: item.value == value
                         ? (activeAccent ?? AppTheme.cardColor(context))
@@ -350,7 +350,7 @@ class HubSegmentedBar<T> extends StatelessWidget {
                                   : AppTheme.ink(context))
                               : AppTheme.muted(context),
                         ),
-                        const SizedBox(width: 5),
+                        const SizedBox(width: 4),
                       ],
                       Flexible(
                         child: Text(
@@ -358,7 +358,7 @@ class HubSegmentedBar<T> extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 14,
                             fontWeight: item.value == value
                                 ? FontWeight.w700
                                 : FontWeight.w600,
@@ -533,7 +533,7 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-/// Fixed gap from the [HubSpacing] scale. Use instead of `SizedBox(height: 10)`
+/// Fixed gap from the [HubSpacing] scale. Use instead of `SizedBox(height: 8)`
 /// so every screen shares the same rhythm. The box is square, so it works in
 /// both rows and columns.
 class HubGap extends StatelessWidget {
@@ -598,6 +598,7 @@ EdgeInsets hubPagePadding(
   BuildContext context, {
   double top = HubSpacing.xs,
   bool hasFab = false,
+  double? bottom,
   double maxWidth = HubSpacing.maxContentWidth,
 }) {
   final width = MediaQuery.sizeOf(context).width;
@@ -608,7 +609,7 @@ EdgeInsets hubPagePadding(
     side,
     top,
     side,
-    hasFab ? HubSpacing.fabSafe : HubSpacing.xl,
+    bottom ?? (hasFab ? HubSpacing.fabSafe : HubSpacing.xl),
   );
 }
 
@@ -658,7 +659,7 @@ class StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
         color: backgroundColor,
         borderRadius: BorderRadius.circular(100),
@@ -870,7 +871,7 @@ class HubFormSection extends StatelessWidget {
             child: Text(
               title!,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.muted(context),
               ),

@@ -188,11 +188,11 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const HubSheetHandle(),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               const Text(
                 'Chuyển không gian',
                 style: TextStyle(
-                  fontSize: 19,
+                  fontSize: 20,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.3,
                 ),
@@ -200,7 +200,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
               const SizedBox(height: 4),
               Text(
                 'Hỗ trợ nhiều Tổ ấm (nhà riêng, nhà nội, nhà ngoại) và nhiều Dòng họ. Dữ liệu từng không gian được tách biệt rõ ràng.',
-                style: TextStyle(fontSize: 13, color: AppTheme.muted(context)),
+                style: TextStyle(fontSize: 14, color: AppTheme.muted(context)),
               ),
               const SizedBox(height: 16),
               for (final sp in AppSpace.values) ...[
@@ -211,10 +211,10 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                     state: state,
                     instance: inst,
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                 ],
               ],
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
@@ -227,7 +227,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                       },
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: FilledButton.tonalIcon(
                       icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
@@ -265,7 +265,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
             : cfg.name;
 
     return SoftSurfaceCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
       color: selected
           ? AppTheme.tintSurface(ctx, color)
           : AppTheme.cardColor(ctx),
@@ -291,14 +291,14 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                   displayTitle,
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 15,
+                    fontSize: 16,
                     color: AppTheme.ink(ctx),
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 Text(
                   '${space.shortLabel} • ${cfg.subtitle}',
-                  style: TextStyle(fontSize: 12.5, color: AppTheme.muted(ctx)),
+                  style: TextStyle(fontSize: 12, color: AppTheme.muted(ctx)),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -358,17 +358,17 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
               Text(
                 'CHẾ ĐỘ NGƯỜI CAO TUỔI',
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 12,
                   color: AppTheme.royalIndigo,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.8,
                 ),
               ),
-              SizedBox(height: 2),
+              SizedBox(height: 4),
               Text(
                 'Sổ tay gia đình',
                 style: TextStyle(
-                  fontSize: 21,
+                  fontSize: 20,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.inkPrimary,
                 ),
@@ -415,11 +415,11 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                     },
                     borderRadius: HubRadius.pillAll,
                     child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                       child: Text(
                         'Về giao diện thường',
                         style: TextStyle(
-                          fontSize: 13.5,
+                          fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: Colors.white,
                         ),
@@ -438,7 +438,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
               Container(
                 width: double.infinity,
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 color: state.activeSeasonalTheme.primaryLight,
                 child: Row(
                   children: [
@@ -447,12 +447,12 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                       color: const Color(0xFFFEF08A),
                       size: 20,
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         state.activeSeasonalTheme.greeting,
                         style: const TextStyle(
-                          fontSize: 15,
+                          fontSize: 16,
                           fontWeight: FontWeight.w700,
                           color: Colors.white,
                         ),
@@ -494,7 +494,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
         title: GestureDetector(
           onTap: () => _showSpacePicker(context, state),
           child: Container(
-            padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+            padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
             decoration: BoxDecoration(
               color: AppTheme.cardColor(context),
               borderRadius: HubRadius.pillAll,
@@ -603,7 +603,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                     child: IgnorePointer(
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 5, vertical: 1.5),
+                            horizontal: 4, vertical: 1.5),
                         constraints: const BoxConstraints(minWidth: 18),
                         decoration: BoxDecoration(
                           color: AppTheme.loveRose,
@@ -618,7 +618,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 10,
+                            fontSize: 12,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -656,7 +656,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
           if (state.isExploreMode)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               color: AppTheme.tintEmerald(context),
               child: Row(
                 children: [
@@ -670,7 +670,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                     child: Text(
                       'Bạn đang xem thử dữ liệu mẫu',
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.onTintEmerald(context),
                       ),
@@ -680,7 +680,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                     style: FilledButton.styleFrom(
                       backgroundColor: AppTheme.primaryEmeraldDark,
                       visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       minimumSize: const Size(0, 28),
                     ),
                     onPressed: () {
@@ -698,7 +698,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
           if (privacyOn)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               color: AppTheme.subtleBg(context),
               child: Row(
                 children: [
@@ -736,7 +736,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
           if (state.isPreviewingOtherMember)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               color: AppTheme.tintAmber(context),
               child: Row(
                 children: [
@@ -750,7 +750,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                     child: Text(
                       'Đang xem dưới vai trò: ${state.actingDisplayName} (${state.currentAccessLevel().shortLabelFor(state.activeSpace)})',
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.onTintAmber(context),
                       ),

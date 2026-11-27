@@ -135,12 +135,12 @@ class HubSelectField<T> extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: 12,
               fontWeight: FontWeight.w700,
               color: AppTheme.muted(context),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
         ],
         Opacity(
           opacity: enabled ? 1.0 : 0.55,
@@ -149,7 +149,7 @@ class HubSelectField<T> extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 color: dark ? const Color(0xFF0F172A) : AppTheme.warmIvoryBg,
                 borderRadius: BorderRadius.circular(14),
@@ -165,7 +165,7 @@ class HubSelectField<T> extends StatelessWidget {
                 children: [
                   if (iconToShow != null) ...[
                     Icon(iconToShow, size: 19, color: iconColor),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                   ],
                   Expanded(
                     child: selected != null
@@ -175,14 +175,14 @@ class HubSelectField<T> extends StatelessWidget {
                               Text(
                                 selected.label,
                                 style: TextStyle(
-                                  fontSize: 14.5,
+                                  fontSize: 14,
                                   fontWeight: FontWeight.w700,
                                   color: AppTheme.ink(context),
                                 ),
                               ),
                               if (selected.subtitle != null &&
                                   selected.subtitle!.isNotEmpty) ...[
-                                const SizedBox(height: 2),
+                                const SizedBox(height: 4),
                                 Text(
                                   selected.subtitle!,
                                   style: TextStyle(
@@ -216,7 +216,7 @@ class HubSelectField<T> extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             helperText!,
-            style: TextStyle(fontSize: 11.5, color: AppTheme.muted(context)),
+            style: TextStyle(fontSize: 12, color: AppTheme.muted(context)),
           ),
         ],
       ],
@@ -275,7 +275,7 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
       expand: false,
       builder: (ctx, scrollCtrl) => Column(
         children: [
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Container(
             width: 40,
             height: 4,
@@ -285,14 +285,14 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 16, 10),
+            padding: const EdgeInsets.fromLTRB(20, 16, 16, 12),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
                     widget.title,
                     style: const TextStyle(
-                      fontSize: 17,
+                      fontSize: 18,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -308,7 +308,7 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
           ),
           if (widget.showSearch)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: TextField(
                 decoration: InputDecoration(
                   hintText:
@@ -316,7 +316,7 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
                   prefixIcon: const Icon(Icons.search_rounded, size: 20),
                   isDense: true,
                   contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 10),
+                      horizontal: 12, vertical: 12),
                 ),
                 onChanged: (v) => setState(() => _query = v),
               ),
@@ -329,11 +329,11 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
                 for (final entry in grouped.entries) ...[
                   if (entry.key.isNotEmpty)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
+                      padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
                       child: Text(
                         entry.key,
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: AppTheme.muted(context),
                         ),
@@ -369,7 +369,7 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
     final dark = AppTheme.isDark(context);
 
     return SoftSurfaceCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       border: Border.all(
         color: isSelected
             ? accent
@@ -395,17 +395,17 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
                 Text(
                   o.label,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: 16,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w700,
                     color: AppTheme.ink(context),
                   ),
                 ),
                 if (o.subtitle != null && o.subtitle!.isNotEmpty) ...[
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 4),
                   Text(
                     o.subtitle!,
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 12,
                       height: 1.35,
                       color: AppTheme.muted(context),
                     ),
@@ -451,7 +451,7 @@ class HubChoiceChips<T> extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: 12,
               fontWeight: FontWeight.w700,
               color: AppTheme.muted(context),
             ),
@@ -469,7 +469,7 @@ class HubChoiceChips<T> extends StatelessWidget {
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
                   color: selected
                       ? c
@@ -492,12 +492,12 @@ class HubChoiceChips<T> extends StatelessWidget {
                         size: 16,
                         color: selected ? Colors.white : c,
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                     ],
                     Text(
                       o.label,
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: selected ? Colors.white : AppTheme.ink(context),
                       ),

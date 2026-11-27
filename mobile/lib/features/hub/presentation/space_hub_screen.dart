@@ -52,10 +52,10 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
     return ListView(
       controller: widget.scrollController,
       physics: AppTheme.scrollPhysics,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      padding: hubPagePadding(context, top: 8, bottom: 28),
       children: [
         SoftSurfaceCard(
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.all(24),
           child: Column(
             children: [
               PersonMonogramAvatar(
@@ -77,9 +77,9 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
               const SizedBox(height: 4),
               Text(
                 '${profile.email} • ${state.maskPhone(profile.phone)}',
-                style: TextStyle(fontSize: 13, color: AppTheme.muted(context)),
+                style: TextStyle(fontSize: 14, color: AppTheme.muted(context)),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
@@ -94,17 +94,17 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                     label: 'Sinh ${profile.birthDate}',
                     backgroundColor: AppTheme.tintSky(context),
                     textColor: AppTheme.onTintSky(context),
-                    fontSize: 11.5,
+                    fontSize: 12,
                   ),
                   StatusPill(
                     label: 'Nhóm máu ${profile.bloodType}',
                     backgroundColor: AppTheme.tintRose(context),
                     textColor: AppTheme.onTintRose(context),
-                    fontSize: 11.5,
+                    fontSize: 12,
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
@@ -136,7 +136,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         SoftSurfaceCard(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Column(
@@ -148,11 +148,11 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                 ),
                 title: const Text(
                   'Sổ tay cá nhân riêng tư',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                 ),
                 subtitle: Text(
                   '$personalExpenseCount giao dịch riêng • $personalVaultCount giấy tờ cá nhân',
-                  style: const TextStyle(fontSize: 12.5),
+                  style: const TextStyle(fontSize: 12),
                 ),
                 trailing: Icon(Icons.chevron_right_rounded,
                     color: AppTheme.muted(context)),
@@ -171,11 +171,11 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                 ),
                 title: const Text(
                   'Cài đặt không gian Cá nhân',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                 ),
                 subtitle: const Text(
                   'Đổi tên, chọn màu & bật tắt tính năng riêng',
-                  style: TextStyle(fontSize: 12.5),
+                  style: TextStyle(fontSize: 12),
                 ),
                 trailing: Icon(Icons.chevron_right_rounded,
                     color: AppTheme.muted(context)),
@@ -195,11 +195,11 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                 ),
                 title: const Text(
                   'Cài đặt Ứng dụng & Sao lưu',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                 ),
                 subtitle: const Text(
                   'Sáng/Tối, cỡ chữ, đổi PIN két sắt & sao lưu dữ liệu',
-                  style: TextStyle(fontSize: 12.5),
+                  style: TextStyle(fontSize: 12),
                 ),
                 trailing: Icon(Icons.chevron_right_rounded,
                     color: AppTheme.muted(context)),
@@ -218,11 +218,11 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                 ),
                 title: const Text(
                   'Chế độ người cao tuổi',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                 ),
                 subtitle: const Text(
                   'Cỡ chữ lớn, tương phản cao & nút SOS 115',
-                  style: TextStyle(fontSize: 12.5),
+                  style: TextStyle(fontSize: 12),
                 ),
                 trailing: Switch(
                   value: state.isSeniorMode,
@@ -247,7 +247,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
     return ListView(
       controller: widget.scrollController,
       physics: AppTheme.scrollPhysics,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      padding: hubPagePadding(context, top: 8, bottom: 28),
       children: [
         SectionHeader(
           title: state.spaceTitleFor(AppSpace.family),
@@ -262,7 +262,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
         ),
         const SizedBox(height: 12),
         SoftSurfaceCard(
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(vertical: 8),
           child: Column(
             children: [
               for (var i = 0; i < famCfg.members.length; i++) ...[
@@ -278,7 +278,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                       _openSettings(context, 2, space: AppSpace.family),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 11),
+                        horizontal: 16, vertical: 12),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -311,19 +311,19 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                                   m.name,
                                   style: TextStyle(
                                     fontWeight: FontWeight.w700,
-                                    fontSize: 15,
+                                    fontSize: 16,
                                     color: AppTheme.ink(context),
                                   ),
                                 ),
-                                const SizedBox(height: 2),
+                                const SizedBox(height: 4),
                                 Text(
                                   '$relLabel${m.note.isNotEmpty ? " (${m.note})" : ""}',
                                   style: TextStyle(
-                                    fontSize: 12.5,
+                                    fontSize: 12,
                                     color: AppTheme.muted(context),
                                   ),
                                 ),
-                                const SizedBox(height: 5),
+                                const SizedBox(height: 4),
                                 Wrap(
                                   spacing: 6,
                                   runSpacing: 4,
@@ -335,7 +335,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                                       backgroundColor: m.accessLevel.color
                                           .withValues(alpha: 0.14),
                                       textColor: m.accessLevel.color,
-                                      fontSize: 11,
+                                      fontSize: 12,
                                     ),
                                     PersonLifecycleBadge(status: status),
                                   ],
@@ -363,7 +363,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                             ),
                           ),
                         if (famCfg.members[i].phone.isNotEmpty)
-                          IconButton(
+                          IconButton(tooltip: 'Gọi điện', 
                             visualDensity: VisualDensity.compact,
                             icon: const Icon(Icons.call_rounded,
                                 size: 18, color: AppTheme.primaryEmerald),
@@ -388,7 +388,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         RepaintBoundary(
           child: Container(
             decoration: BoxDecoration(
@@ -416,7 +416,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                         label: 'GIA PHẢ DÒNG HỌ',
                         backgroundColor: Color(0x33FFFFFF),
                         textColor: Colors.white,
-                        fontSize: 10.5,
+                        fontSize: 12,
                       ),
                       const SizedBox(height: 12),
                       Text(
@@ -428,11 +428,11 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                           letterSpacing: -0.3,
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       Text(
                         '${state.genealogy.members.length} thành viên nhiều thế hệ. Mọi thông tin tài chính & riêng tư gia đình luôn được tách biệt khỏi cấp Dòng họ.',
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: 14,
                           color: Colors.white.withValues(alpha: 0.88),
                           height: 1.45,
                         ),
@@ -470,9 +470,9 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
           child: SoftSurfaceCard(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
             child: Row(
               children: [
                 SoftIconBadge(
@@ -489,14 +489,14 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                         state.spaceTitleFor(AppSpace.clan),
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
-                          fontSize: 15.5,
+                          fontSize: 16,
                           color: AppTheme.ink(context),
                         ),
                       ),
                       Text(
                         'Trưởng họ: ${clanCfg.clanHeadName} • ${state.genealogy.members.length} hồ sơ',
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 12,
                           color: AppTheme.onTintAmber(context),
                         ),
                       ),

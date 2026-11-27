@@ -347,7 +347,11 @@ void main() {
       expect(find.text('Cá nhân'), findsOneWidget);
       expect(find.text('Không gian'), findsOneWidget);
 
+      // Let the earlier SnackBar disappear so it does not cover the switch.
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Chế độ Người cao tuổi'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Chế độ Người cao tuổi'));
       await tester.pumpAndSettle();
 

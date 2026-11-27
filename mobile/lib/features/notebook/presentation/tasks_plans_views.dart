@@ -150,7 +150,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                 alignLabelWithHint: true,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubMemberPicker(
               state: state,
               space: targetSpace,
@@ -166,7 +166,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                 });
               },
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubChoiceChips<String>(
               label: 'Nhóm việc',
               value: category,
@@ -192,7 +192,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
               ),
               title: const Text(
                 'Ngày bắt đầu / Hạn thực hiện',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
               subtitle: Text(
                 _formatDdMmYyyy(pickedDate),
@@ -224,12 +224,12 @@ class _TasksModuleViewState extends State<TasksModuleView> {
               ),
               title: const Text(
                 'Giờ thực hiện (tùy chọn)',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
               subtitle: Text(
                 dueTime ?? 'Chưa chọn giờ cụ thể',
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: 16,
                   fontWeight:
                       dueTime != null ? FontWeight.w700 : FontWeight.w500,
                   color: dueTime != null
@@ -273,7 +273,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                 ],
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             HubChoiceChips<String>(
               label: 'Chế độ lặp lại',
               value: recurrence,
@@ -287,11 +287,11 @@ class _TasksModuleViewState extends State<TasksModuleView> {
               onChanged: (v) => setFormState(() => recurrence = v),
             ),
             if (recurrence == 'Theo thứ') ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Text(
                 'Chọn các thứ lặp lại trong tuần',
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.muted(pageCtx),
                 ),
@@ -335,7 +335,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                       child: Text(
                         dayText,
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: selected
                               ? Colors.white
@@ -374,7 +374,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
               ),
             ],
             if (recurrence == 'Theo giờ') ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               HubChoiceChips<int>(
                 label: 'Khoảng cách lặp lại',
                 value: repeatIntervalHours,
@@ -415,7 +415,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                       },
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: HubSelectField<int>(
                       label: 'Đến giờ',
@@ -438,7 +438,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                 ],
               ),
             ],
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: noteCtrl,
               minLines: 3,
@@ -479,7 +479,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
         onPressed: () => _openTaskForm(context),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 90),
+        padding: hubPagePadding(context, top: 12, bottom: HubSpacing.fabSafe),
         children: [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -519,9 +519,9 @@ class _TasksModuleViewState extends State<TasksModuleView> {
               final assigneeLabel =
                   state.resolveMemberNames(task.assigneeIds, task.assignee);
               return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: SoftSurfaceCard(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(16),
                   onTap: () => _openTaskForm(context, existing: task),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -536,7 +536,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                               state.toggleTaskCompleted(task.id),
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -546,7 +546,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                               task.title,
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
-                                fontSize: 15.5,
+                                fontSize: 16,
                                 height: 1.35,
                                 decoration: doneNow
                                     ? TextDecoration.lineThrough
@@ -556,7 +556,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                                     : AppTheme.ink(context),
                               ),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 8),
                             Wrap(
                               spacing: 6,
                               runSpacing: 6,
@@ -566,29 +566,29 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                                   backgroundColor: const Color(0xFFCCFBF1),
                                   textColor: AppTheme.accentTeal,
                                   icon: Icons.person_rounded,
-                                  fontSize: 11,
+                                  fontSize: 12,
                                 ),
                                 StatusPill(
                                   label: task.scheduleSummary,
                                   backgroundColor: AppTheme.subtleBg(context),
                                   textColor: AppTheme.muted(context),
                                   icon: Icons.repeat_rounded,
-                                  fontSize: 11,
+                                  fontSize: 12,
                                 ),
                                 StatusPill(
                                   label: 'Hạn ${task.dueDate}',
                                   backgroundColor: AppTheme.subtleBg(context),
                                   textColor: AppTheme.muted(context),
-                                  fontSize: 11,
+                                  fontSize: 12,
                                 ),
                               ],
                             ),
                             if (task.note.isNotEmpty) ...[
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 8),
                               Text(
                                 task.note,
                                 style: TextStyle(
-                                  fontSize: 13,
+                                  fontSize: 14,
                                   height: 1.4,
                                   color: AppTheme.muted(context),
                                 ),
@@ -735,7 +735,7 @@ class PlansModuleView extends StatelessWidget {
                 alignLabelWithHint: true,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubMemberPicker(
               state: state,
               space: targetSpace,
@@ -791,7 +791,7 @@ class PlansModuleView extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
@@ -812,7 +812,7 @@ class PlansModuleView extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: noteCtrl,
               minLines: 4,
@@ -848,7 +848,7 @@ class PlansModuleView extends StatelessWidget {
         onPressed: () => openPlanEditor(context, state),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 90),
+        padding: hubPagePadding(context, top: 12, bottom: HubSpacing.fabSafe),
         children: [
           if (plans.isEmpty)
             SoftSurfaceCard(
@@ -890,14 +890,14 @@ class PlansModuleView extends StatelessWidget {
                             label: '${plan.startDate} → ${plan.endDate}',
                             backgroundColor: const Color(0xFFF3E8FF),
                             textColor: AppTheme.accentViolet,
-                            fontSize: 11,
+                            fontSize: 12,
                           ),
                           StatusPill(
                             label: 'Phụ trách: $leaderName',
                             backgroundColor: AppTheme.subtleBg(context),
                             textColor: AppTheme.muted(context),
                             icon: Icons.person_rounded,
-                            fontSize: 11,
+                            fontSize: 12,
                           ),
                         ],
                       ),
@@ -908,7 +908,7 @@ class PlansModuleView extends StatelessWidget {
                           Text(
                             'Tiến độ: ${plan.completedSteps}/${plan.steps.length} đầu việc',
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.ink(context),
                             ),
@@ -916,14 +916,14 @@ class PlansModuleView extends StatelessWidget {
                           Text(
                             '$pct%',
                             style: const TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.accentViolet,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       ClipRRect(
                         borderRadius: BorderRadius.circular(100),
                         child: LinearProgressIndicator(
@@ -935,11 +935,11 @@ class PlansModuleView extends StatelessWidget {
                         ),
                       ),
                       if (plan.budgetVnd > 0) ...[
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
                         Text(
                           'Ngân sách: ${state.maskMoney('${formatVndDigits(plan.spentVnd)} đ')} / ${state.maskMoney('${formatVndDigits(plan.budgetVnd)} đ')}',
                           style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: AppTheme.muted(context),
                           ),
@@ -1017,7 +1017,7 @@ class _PlanDetailPage extends StatelessWidget {
                 alignLabelWithHint: true,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubMemberPicker(
               state: state,
               space: plan.spaceOwner,
@@ -1089,23 +1089,23 @@ class _PlanDetailPage extends StatelessWidget {
             onPressed: () => _openAddStepForm(context, plan),
           ),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 92),
+            padding: hubPagePadding(context, top: 12, bottom: HubSpacing.fabSafe),
             children: [
               SoftSurfaceCard(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       plan.title,
                       style: TextStyle(
-                        fontSize: 19,
+                        fontSize: 20,
                         fontWeight: FontWeight.w700,
                         height: 1.35,
                         color: AppTheme.ink(context),
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       runSpacing: 6,
@@ -1134,7 +1134,7 @@ class _PlanDetailPage extends StatelessWidget {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -1151,7 +1151,7 @@ class _PlanDetailPage extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(100),
                       child: LinearProgressIndicator(
@@ -1186,10 +1186,10 @@ class _PlanDetailPage extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               const SectionHeader(title: 'Danh sách đầu việc cần chuẩn bị'),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               if (plan.steps.isEmpty)
                 SoftSurfaceCard(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(16),
                   child: Text(
                     'Chưa có bước nào. Nhấn "Thêm đầu việc" để chia nhỏ kế hoạch.',
                     style: TextStyle(color: AppTheme.muted(context)),
@@ -1202,7 +1202,7 @@ class _PlanDetailPage extends StatelessWidget {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: SoftSurfaceCard(
-                      padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+                      padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1221,7 +1221,7 @@ class _PlanDetailPage extends StatelessWidget {
                                   Text(
                                     step.title,
                                     style: TextStyle(
-                                      fontSize: 15,
+                                      fontSize: 16,
                                       fontWeight: FontWeight.w700,
                                       height: 1.35,
                                       decoration: step.done
@@ -1237,7 +1237,7 @@ class _PlanDetailPage extends StatelessWidget {
                                     Text(
                                       'Phụ trách: $stepAssignee',
                                       style: TextStyle(
-                                        fontSize: 12.5,
+                                        fontSize: 12,
                                         color: AppTheme.muted(context),
                                       ),
                                     ),
@@ -1247,7 +1247,7 @@ class _PlanDetailPage extends StatelessWidget {
                             ),
                           ),
                           if (canDelete)
-                            IconButton(
+                            IconButton(tooltip: 'Xoá đầu việc', 
                               icon: const Icon(Icons.delete_outline_rounded,
                                   size: 20, color: AppTheme.loveRose),
                               onPressed: () async {

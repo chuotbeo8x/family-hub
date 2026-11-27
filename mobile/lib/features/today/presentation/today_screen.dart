@@ -165,13 +165,13 @@ class _TodayScreenState extends State<TodayScreen> {
                           fontSize: 16,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
                       Text(
                         displayPhone.isNotEmpty
                             ? displayPhone
                             : suggestion.relation,
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: 14,
                           color: AppTheme.muted(pageCtx),
                         ),
                       ),
@@ -217,7 +217,7 @@ class _TodayScreenState extends State<TodayScreen> {
             builder: (ctx, scrollCtrl) => ListView(
               controller: scrollCtrl,
               physics: AppTheme.scrollPhysics,
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
               children: [
                 const HubSheetHandle(),
                 const SizedBox(height: 16),
@@ -230,16 +230,16 @@ class _TodayScreenState extends State<TodayScreen> {
                           Text(
                             'Nhịp cầu yêu thương',
                             style: TextStyle(
-                              fontSize: 19,
+                              fontSize: 20,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.ink(ctx),
                             ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 4),
                           Text(
                             'Tự động gợi ý theo chu kỳ hỏi thăm, khoảng cách, thời tiết, ngày lễ, sinh nhật, lịch giỗ và sức khỏe.',
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 12,
                               color: AppTheme.muted(ctx),
                               height: 1.35,
                             ),
@@ -260,7 +260,7 @@ class _TodayScreenState extends State<TodayScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
@@ -284,11 +284,11 @@ class _TodayScreenState extends State<TodayScreen> {
                 const SizedBox(height: 8),
                 if (suggestions.isEmpty)
                   SoftSurfaceCard(
-                    padding: const EdgeInsets.all(18),
+                    padding: const EdgeInsets.all(16),
                     child: Text(
                       'Mọi người thân trong danh sách đều mới được hỏi thăm gần đây hoặc đang tạm ẩn. Bạn có thể bấm "Hiện lại tất cả" ở trên.',
                       style: TextStyle(
-                        fontSize: 13.5,
+                        fontSize: 14,
                         color: AppTheme.muted(ctx),
                         height: 1.45,
                       ),
@@ -302,9 +302,9 @@ class _TodayScreenState extends State<TodayScreen> {
                         ? ' • ~${c.distanceKm!.round()} km'
                         : '';
                     return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.only(bottom: 12),
                       child: SoftSurfaceCard(
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -327,11 +327,11 @@ class _TodayScreenState extends State<TodayScreen> {
                                         c.personName,
                                         style: TextStyle(
                                           fontWeight: FontWeight.w700,
-                                          fontSize: 15,
+                                          fontSize: 16,
                                           color: AppTheme.ink(ctx),
                                         ),
                                       ),
-                                      const SizedBox(height: 3),
+                                      const SizedBox(height: 4),
                                       Wrap(
                                         spacing: 6,
                                         runSpacing: 4,
@@ -341,7 +341,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                             backgroundColor:
                                                 tagColor.withValues(alpha: 0.12),
                                             textColor: tagColor,
-                                            fontSize: 10.5,
+                                            fontSize: 12,
                                           ),
                                           if (c.province.isNotEmpty)
                                             StatusPill(
@@ -349,7 +349,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                               backgroundColor:
                                                   AppTheme.subtleBg(ctx),
                                               textColor: AppTheme.muted(ctx),
-                                              fontSize: 10.5,
+                                              fontSize: 12,
                                             ),
                                           if (c.contacted)
                                             const StatusPill(
@@ -358,13 +358,13 @@ class _TodayScreenState extends State<TodayScreen> {
                                                   Color(0xFFD1FAE5),
                                               textColor:
                                                   AppTheme.primaryEmeraldDark,
-                                              fontSize: 10.5,
+                                              fontSize: 12,
                                             ),
                                         ],
                                       ),
                                       if (displayPhone.isNotEmpty ||
                                           c.lastContactedAt != null) ...[
-                                        const SizedBox(height: 3),
+                                        const SizedBox(height: 4),
                                         Text(
                                           '${displayPhone.isNotEmpty ? displayPhone : c.relation}${c.lastContactedAt != null ? " • ${c.lastContactedAt}" : ""}',
                                           style: TextStyle(
@@ -382,12 +382,12 @@ class _TodayScreenState extends State<TodayScreen> {
                             Text(
                               c.reason,
                               style: TextStyle(
-                                fontSize: 13.5,
+                                fontSize: 14,
                                 color: AppTheme.ink(ctx),
                                 height: 1.4,
                               ),
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 8),
                             Row(
                               children: [
                                 if (c.phone.isNotEmpty) ...[
@@ -415,7 +415,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 8),
                             Wrap(
                               spacing: 6,
                               runSpacing: 4,
@@ -482,7 +482,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 ...state.loveMessages.map((m) => Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: SoftSurfaceCard(
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(16),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -494,7 +494,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                     'Tới ${m.recipient} • ${m.timestampLabel}',
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w700,
-                                      fontSize: 12.5,
+                                      fontSize: 12,
                                       color: AppTheme.loveRoseDark,
                                     ),
                                   ),
@@ -502,14 +502,14 @@ class _TodayScreenState extends State<TodayScreen> {
                                   Text(
                                     '"${m.message}"',
                                     style: const TextStyle(
-                                      fontSize: 13.5,
+                                      fontSize: 14,
                                       fontStyle: FontStyle.italic,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            IconButton(
+                            IconButton(tooltip: 'Xoá lời chúc', 
                               icon: const Icon(Icons.close_rounded,
                                   size: 18, color: AppTheme.inkMuted),
                               onPressed: () async {
@@ -588,13 +588,13 @@ class _TodayScreenState extends State<TodayScreen> {
               controller: titleCtrl,
               decoration: const InputDecoration(labelText: 'Tên cữ thuốc'),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubTimePickerField(
               label: 'Giờ nhắc uống thuốc',
               value: timeLabel,
               onChanged: (v) => setFormState(() => timeLabel = v),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubChoiceChips<String>(
               label: 'Thời điểm uống',
               value: mealTiming,
@@ -606,7 +606,7 @@ class _TodayScreenState extends State<TodayScreen> {
               ],
               onChanged: (v) => setFormState(() => mealTiming = v),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               title: const Text(
@@ -617,7 +617,7 @@ class _TodayScreenState extends State<TodayScreen> {
               activeTrackColor: AppTheme.primaryEmerald,
               onChanged: (v) => setFormState(() => alarmEnabled = v),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             HubMemberPicker(
               state: state,
               space: dose.spaceOwner,
@@ -631,7 +631,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 });
               },
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: dosageCtrl,
               minLines: 3,
@@ -674,7 +674,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const HubSheetHandle(),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       const SoftIconBadge(
@@ -698,7 +698,7 @@ class _TodayScreenState extends State<TodayScreen> {
                             Text(
                               'Chạm để đánh dấu đã uống hoặc bật/tắt chuông báo',
                               style: TextStyle(
-                                fontSize: 12.5,
+                                fontSize: 12,
                                 color: AppTheme.muted(ctx),
                               ),
                             ),
@@ -707,7 +707,7 @@ class _TodayScreenState extends State<TodayScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   if (liveDoses.isEmpty)
                     SoftSurfaceCard(
                       padding: const EdgeInsets.all(16),
@@ -719,7 +719,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   else
                     for (final d in liveDoses) ...[
                       SoftSurfaceCard(
-                        padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                        padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
                         onTap: () {
                           Navigator.pop(ctx);
                           _showMedicineDetailSheet(context, state, d);
@@ -741,7 +741,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                   Text(
                                     '${d.title} (${d.memberName})',
                                     style: TextStyle(
-                                      fontSize: 14.5,
+                                      fontSize: 14,
                                       fontWeight: FontWeight.w700,
                                       decoration: d.taken
                                           ? TextDecoration.lineThrough
@@ -749,11 +749,11 @@ class _TodayScreenState extends State<TodayScreen> {
                                       color: AppTheme.ink(ctx),
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: 4),
                                   Text(
                                     '${d.scheduleSummary} • ${d.dosage}',
                                     style: TextStyle(
-                                      fontSize: 12.5,
+                                      fontSize: 12,
                                       color: AppTheme.muted(ctx),
                                     ),
                                   ),
@@ -819,13 +819,13 @@ class _TodayScreenState extends State<TodayScreen> {
       ),
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const HubSheetHandle(),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 6,
                 children: [
@@ -844,20 +844,20 @@ class _TodayScreenState extends State<TodayScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Text(
                 task.title,
                 style: TextStyle(
-                  fontSize: 17.5,
+                  fontSize: 18,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.ink(ctx),
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(
                 'Người phụ trách: $assigneeLabel',
                 style: TextStyle(
-                  fontSize: 13.5,
+                  fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: AppTheme.inkSecondaryOf(ctx),
                 ),
@@ -867,7 +867,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 Text(
                   task.note,
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 14,
                     height: 1.45,
                     color: AppTheme.muted(ctx),
                   ),
@@ -1001,7 +1001,7 @@ class _TodayScreenState extends State<TodayScreen> {
         );
       },
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
             SoftIconBadge(
@@ -1020,14 +1020,14 @@ class _TodayScreenState extends State<TodayScreen> {
                         label: item.space.shortLabel,
                         backgroundColor: spColor.withValues(alpha: 0.12),
                         textColor: spColor,
-                        fontSize: 10,
+                        fontSize: 12,
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                       if (showDate)
                         Text(
                           '${item.date.day}/${item.date.month}',
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: typeColor,
                           ),
@@ -1036,19 +1036,19 @@ class _TodayScreenState extends State<TodayScreen> {
                         Text(
                           item.sourceType.label,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: typeColor,
                           ),
                         ),
                     ],
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 4),
                   Text(
                     item.title,
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 15,
+                      fontSize: 16,
                       height: 1.3,
                       color: AppTheme.ink(context),
                       decoration:
@@ -1056,13 +1056,13 @@ class _TodayScreenState extends State<TodayScreen> {
                     ),
                   ),
                   if (item.subtitle.isNotEmpty) ...[
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
                     Text(
                       item.amountVnd != null
                           ? state.maskMoney(item.subtitle)
                           : item.subtitle,
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 12,
                         color: AppTheme.muted(context),
                       ),
                     ),
@@ -1792,7 +1792,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 final active = i == _carePageIdx;
                 return AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
                   width: active ? 18 : 6,
                   height: 6,
                   decoration: BoxDecoration(
@@ -2099,7 +2099,7 @@ class _TodayScreenState extends State<TodayScreen> {
                           _showTodayTaskDetailSheet(context, state, task);
                         },
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 10, 14, 10),
+                          padding: const EdgeInsets.fromLTRB(8, 12, 16, 12),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -2331,7 +2331,7 @@ class _TodayScreenState extends State<TodayScreen> {
                       },
                       borderRadius: HubRadius.xsAll,
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Row(
                           children: [
                             AnimatedContainer(
@@ -2378,7 +2378,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                 ),
                               ),
                             ),
-                            IconButton(
+                            IconButton(tooltip: 'Xoá món cần mua', 
                               visualDensity: VisualDensity.compact,
                               icon: Icon(Icons.close_rounded,
                                   size: 17, color: AppTheme.muted(context)),
@@ -2468,7 +2468,7 @@ class _MedicineRow extends StatelessWidget {
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 220),
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 7),
+                              horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
                             color: dose.taken
                                 ? AppTheme.tintEmerald(context)

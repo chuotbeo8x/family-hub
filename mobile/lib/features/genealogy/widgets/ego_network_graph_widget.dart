@@ -102,7 +102,7 @@ class EgoNetworkGraphWidget extends StatelessWidget {
                 'MẠNG LƯỚI 360° • TÂM: ${(ego?.name ?? "TÔI").toUpperCase()}',
             backgroundColor: const Color(0xFFFEF3C7),
             textColor: AppTheme.primaryAmberDark,
-            fontSize: 11,
+            fontSize: 12,
           ),
           const SizedBox(height: 12),
           SizedBox(
@@ -165,14 +165,14 @@ class EgoNetworkGraphWidget extends StatelessWidget {
                         boxShadow:
                             AppTheme.coloredShadow(AppTheme.primaryEmeraldDark),
                       ),
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.all(12),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           const Text(
                             'TÂM (EGO)',
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 12,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.8,
                               color: Color(0xFFFDE68A),
@@ -226,7 +226,7 @@ class _SatelliteChip extends StatelessWidget {
       onTap: onTap,
       child: Container(
         width: 116,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         decoration: BoxDecoration(
           color: AppTheme.cardColor(context),
           borderRadius: BorderRadius.circular(18),
@@ -245,7 +245,7 @@ class _SatelliteChip extends StatelessWidget {
               startColor: color,
               endColor: color.withValues(alpha: 0.78),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               badge.toUpperCase(),
               style: TextStyle(
@@ -257,7 +257,7 @@ class _SatelliteChip extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 4),
             Text(
               member.name,
               textAlign: TextAlign.center,

@@ -60,7 +60,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
       builder: (ctx) {
         return SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -79,7 +79,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                           ? AppTheme.primaryEmeraldDark
                           : AppTheme.primaryAmberDark,
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -92,14 +92,14 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                               letterSpacing: -0.3,
                             ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 4),
                           Text(
                             '${member.relation} • ${member.branch} • Đời ${member.generation}'
                             '${member.birthYear != null ? " • Sinh ${member.birthYear}" : ""}'
                             '${member.province.isNotEmpty ? " • ${member.province}" : ""}',
                             style: const TextStyle(
                               color: AppTheme.inkMuted,
-                              fontSize: 13,
+                              fontSize: 14,
                             ),
                           ),
                         ],
@@ -120,14 +120,14 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 if (member.biography.isNotEmpty) ...[
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: AppTheme.subtleBg(ctx),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Text(
                       member.biography,
-                      style: const TextStyle(fontSize: 13.5, height: 1.5),
+                      style: const TextStyle(fontSize: 14, height: 1.5),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -161,7 +161,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 ],
                 if (!member.isAlive && member.deathAnniversaryLunar != null) ...[
                   SoftSurfaceCard(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(16),
                     color: AppTheme.tintAmber(ctx),
                     boxShadow: const [],
                     child: Row(
@@ -186,7 +186,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                               Text(
                                 'Dương lịch $currentYear: ${computedSolar ?? "Đang tính"}',
                                 style: TextStyle(
-                                  fontSize: 12.5,
+                                  fontSize: 12,
                                   color: AppTheme.onTintAmber(ctx),
                                 ),
                               ),
@@ -200,7 +200,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 ],
                 if (!member.isAlive && member.hasBurialInfo) ...[
                   SoftSurfaceCard(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(16),
                     color: AppTheme.tintEmerald(ctx),
                     border: Border.all(
                       color: AppTheme.primaryEmerald.withValues(alpha: 0.35),
@@ -225,29 +225,29 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                   const Text(
                                     'MỘ PHẦN & NƠI AN NGHỈ',
                                     style: TextStyle(
-                                      fontSize: 10.5,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: 0.6,
                                       color: AppTheme.primaryEmeraldDark,
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: 4),
                                   Text(
                                     member.burialPlace.isNotEmpty
                                         ? member.burialPlace
                                         : 'Đã lưu tọa độ GPS mộ phần',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
-                                      fontSize: 14.5,
+                                      fontSize: 14,
                                       color: AppTheme.ink(ctx),
                                     ),
                                   ),
                                   if (member.burialNote.isNotEmpty) ...[
-                                    const SizedBox(height: 3),
+                                    const SizedBox(height: 4),
                                     Text(
                                       member.burialNote,
                                       style: TextStyle(
-                                        fontSize: 12.5,
+                                        fontSize: 12,
                                         color: AppTheme.muted(ctx),
                                         height: 1.4,
                                       ),
@@ -258,7 +258,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                     Text(
                                       'GPS: ${member.burialLat!.toStringAsFixed(5)}, ${member.burialLng!.toStringAsFixed(5)}',
                                       style: const TextStyle(
-                                        fontSize: 11.5,
+                                        fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                         color: AppTheme.primaryEmeraldDark,
                                       ),
@@ -272,7 +272,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                         if (member.burialPhotoPath != null &&
                             member.burialPhotoPath!.isNotEmpty &&
                             File(member.burialPhotoPath!).existsSync()) ...[
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 8),
                           ClipRRect(
                             borderRadius: BorderRadius.circular(12),
                             child: Image.file(
@@ -340,7 +340,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 ],
                 if (member.isAlive && member.phone.isNotEmpty) ...[
                   SoftSurfaceCard(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(16),
                     color: AppTheme.subtleBg(ctx),
                     boxShadow: const [],
                     child: Row(
@@ -355,7 +355,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                             displayPhone,
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
-                              fontSize: 15,
+                              fontSize: 16,
                             ),
                           ),
                         ),
@@ -389,7 +389,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 ),
                 if (FamilyHubScope.maybeOf(context)?.canEditGenealogy ??
                     true) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
@@ -403,7 +403,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                         ),
                       ),
                       if (member.generation > 1 && member.side != 'SELF') ...[
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: FilledButton.icon(
                             style: FilledButton.styleFrom(
@@ -645,7 +645,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
               },
             ),
             if (duplicateWarning != null) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -655,20 +655,20 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 child: Text(
                   duplicateWarning!,
                   style: const TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 12,
                     color: AppTheme.primaryAmberDark,
                   ),
                 ),
               ),
             ],
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubRelationPicker(
               space: AppSpace.clan,
               initialValue: relation,
               labelText: 'Vai vế trong họ',
               onChanged: (v) => relation = v,
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
@@ -690,13 +690,13 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: phoneCtrl,
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(labelText: 'Số điện thoại'),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubProvincePicker(
               value: province,
               label: 'Tỉnh / Thành phố đang sống hoặc quê quán',
@@ -748,7 +748,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             ),
             if ((selectedSide == 'PATERNAL' || selectedSide == 'SELF') &&
                 candidateParents.isNotEmpty) ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               HubSelectField<String>(
                 label: 'Con của',
                 sheetTitle: 'Chọn Cha / Mẹ trên Gia phả',
@@ -770,7 +770,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 onChanged: (v) => setFormState(() => selectedParentId = v),
               ),
             ],
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubSelectField<String>(
               label: 'Vợ / Chồng (tùy chọn)',
               sheetTitle: 'Chọn Vợ / Chồng trên Gia phả',
@@ -790,7 +790,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                   .toList(),
               onChanged: (v) => setFormState(() => selectedSpouseId = v),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: branchCtrl,
               decoration: const InputDecoration(labelText: 'Chi / Cành họ'),
@@ -821,7 +821,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
               onChanged: (val) => setFormState(() => isAlive = val),
             ),
             if (!isAlive) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
@@ -843,7 +843,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Tháng nhuận Âm lịch'),
@@ -855,13 +855,13 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
               const Text(
                 'MỘ PHẦN & CHỈ ĐƯỜNG TẢO MỘ',
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.5,
                   color: AppTheme.primaryEmeraldDark,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               TextField(
                 controller: burialPlaceCtrl,
                 decoration: const InputDecoration(
@@ -895,7 +895,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                   }
                 },
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
@@ -962,17 +962,17 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 ],
               ),
               if (burialPhotoPath != null) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     const Icon(Icons.check_circle_rounded,
                         size: 16, color: AppTheme.primaryEmeraldDark),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 8),
                     const Expanded(
                       child: Text(
                         'Đã đính kèm ảnh nhận diện mộ phần',
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 12,
                           color: AppTheme.primaryEmeraldDark,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1040,7 +1040,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                   ),
                   if (FamilyHubScope.maybeOf(context)?.canEditGenealogy ??
                       true) ...[
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Material(
                       color: AppTheme.primaryEmerald,
                       borderRadius: HubRadius.smAll,
@@ -1096,7 +1096,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                 contentPadding: EdgeInsets.zero,
                                 hintText: 'Gõ tên hoặc vai vế, có dấu hay không đều được',
                                 hintStyle: TextStyle(
-                                  fontSize: 13,
+                                  fontSize: 14,
                                   color: AppTheme.muted(context),
                                 ),
                               ),
@@ -1140,7 +1140,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                           Text(
                             currentBranch,
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.ink(context),
                             ),
@@ -1162,7 +1162,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             // Interactive Zoomable / Pannable Crisp Canvas
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 child: SoftSurfaceCard(
                   padding: EdgeInsets.zero,
                   color: AppTheme.subtleBg(context),
@@ -1199,8 +1199,8 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                         bottom: 12,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
+                            horizontal: 12,
+                            vertical: 4,
                           ),
                           decoration: BoxDecoration(
                             color: AppTheme.cardColor(context)
@@ -1220,7 +1220,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                               Text(
                                 'Vuốt / Chụm • Chạm thẻ xem chi tiết',
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                   color: AppTheme.muted(context),
                                 ),

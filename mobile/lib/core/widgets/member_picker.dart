@@ -224,18 +224,18 @@ class HubMemberPicker extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            fontSize: 12.5,
+            fontSize: 12,
             fontWeight: FontWeight.w700,
             color: AppTheme.muted(context),
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         InkWell(
           onTap: () => _openSheet(context),
           borderRadius: BorderRadius.circular(14),
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: AppTheme.isDark(context)
                   ? const Color(0xFF0F172A)
@@ -259,7 +259,7 @@ class HubMemberPicker extends StatelessWidget {
                           children: selectedCandidates
                               .map((c) => Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 5),
+                                        horizontal: 12, vertical: 4),
                                     decoration: BoxDecoration(
                                       color: AppTheme.primaryEmerald
                                           .withValues(alpha: 0.12),
@@ -276,12 +276,12 @@ class HubMemberPicker extends StatelessWidget {
                                           size: 14,
                                           color: AppTheme.primaryEmeraldDark,
                                         ),
-                                        const SizedBox(width: 5),
+                                        const SizedBox(width: 4),
                                         Flexible(
                                           child: Text(
                                             c.name,
                                             style: const TextStyle(
-                                              fontSize: 13,
+                                              fontSize: 14,
                                               fontWeight: FontWeight.w700,
                                               color: AppTheme.primaryEmeraldDark,
                                             ),
@@ -297,7 +297,7 @@ class HubMemberPicker extends StatelessWidget {
                           ? Text(
                               fallbackSelectedText!,
                               style: TextStyle(
-                                fontSize: 14.5,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w700,
                                 color: AppTheme.ink(context),
                               ),
@@ -326,7 +326,7 @@ class HubMemberPicker extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             helperText!,
-            style: TextStyle(fontSize: 11.5, color: AppTheme.muted(context)),
+            style: TextStyle(fontSize: 12, color: AppTheme.muted(context)),
           ),
         ],
       ],
@@ -425,13 +425,13 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
               controller: nameCtrl,
               decoration: const InputDecoration(labelText: 'Họ và tên'),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubRelationPicker(
               space: targetSpace,
               initialValue: relation,
               onChanged: (v) => relation = v,
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: noteCtrl,
               decoration: const InputDecoration(
@@ -439,7 +439,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
                 hintText: 'VD: Bé Bắp, Chi 2...',
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubSelectField<SpaceAccessLevel>(
               label: 'Cấp quyền',
               value: accessLevel,
@@ -456,12 +456,12 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
                 if (v != null) setFormState(() => accessLevel = v);
               },
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             HubProvincePicker(
               value: province,
               onChanged: (v) => setFormState(() => province = v),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             TextField(
               controller: phoneCtrl,
               keyboardType: TextInputType.phone,
@@ -515,7 +515,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
       expand: false,
       builder: (ctx, scrollCtrl) => Column(
         children: [
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Container(
             width: 40,
             height: 4,
@@ -525,14 +525,14 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 16, 10),
+            padding: const EdgeInsets.fromLTRB(20, 16, 16, 12),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
                     widget.title,
                     style: const TextStyle(
-                      fontSize: 17,
+                      fontSize: 18,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -558,14 +558,14 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
           ),
           if (all.length > 4)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: TextField(
                 decoration: const InputDecoration(
                   hintText: 'Tìm theo tên hoặc mối quan hệ (hỗ trợ không dấu)...',
                   prefixIcon: Icon(Icons.search_rounded, size: 20),
                   isDense: true,
                   contentPadding:
-                      EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 ),
                 onChanged: (v) => setState(() => _query = v),
               ),
@@ -577,11 +577,11 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
               children: [
                 for (final entry in groups.entries) ...[
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
+                    padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
                     child: Text(
                       entry.key,
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.muted(context),
                       ),
@@ -627,7 +627,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
     final phoneShown = widget.state.maskPhone(c.phone);
 
     return SoftSurfaceCard(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: Border.all(
         color: isSelected
             ? AppTheme.primaryEmerald
@@ -669,16 +669,16 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
                   c.name,
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 15,
+                    fontSize: 16,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 Text(
                   phoneShown.isNotEmpty
                       ? '${c.relation} • $phoneShown'
                       : c.relation,
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 12,
                     color: AppTheme.muted(context),
                   ),
                 ),
@@ -764,7 +764,7 @@ Future<bool> verifySensitiveAccess(
               child: Text(
                 title,
                 style:
-                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -773,7 +773,7 @@ Future<bool> verifySensitiveAccess(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(subtitle, style: const TextStyle(fontSize: 13)),
+            Text(subtitle, style: const TextStyle(fontSize: 14)),
             const SizedBox(height: 12),
             TextField(
               controller: pinCtrl,
@@ -856,7 +856,7 @@ Future<bool> _showCreateAppPinDialog(
       builder: (dialogCtx, setDialogState) => AlertDialog(
         title: const Text(
           'Tạo mã PIN bảo mật ứng dụng',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -864,7 +864,7 @@ Future<bool> _showCreateAppPinDialog(
           children: [
             const Text(
               'Mã PIN riêng này chỉ dùng để mở Két Giấy Tờ và Ghi chú nhạy cảm trong Family Hub (tách biệt hoàn toàn với mật khẩu mở màn hình điện thoại).',
-              style: TextStyle(fontSize: 13),
+              style: TextStyle(fontSize: 14),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -877,7 +877,7 @@ Future<bool> _showCreateAppPinDialog(
                 counterText: '',
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             TextField(
               controller: confirmCtrl,
               obscureText: true,
