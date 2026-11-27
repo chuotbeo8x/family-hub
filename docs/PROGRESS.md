@@ -10,6 +10,7 @@
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
-- 27/11/2026 — Đợt 2–5 giao diện: màn Hôm nay theo bản đã duyệt (giữ thẻ chào), bộ lọc gọn "Tất cả ▾", thanh bên cho tablet, nội dung căn giữa 720; Người cao tuổi hết tràn, SOS nút xếp dọc; xoá + Hoàn tác (14 loại mục + form); lưới Sổ tay theo cỡ chữ; một màu nút nổi; nhãn ô nhập luôn hiện, bỏ dấu *; ~60 tiêu đề sang chữ thường; bỏ từ kỹ thuật, "!" và ✓ trong chữ; chuẩn hoá ~940 cỡ chữ/khoảng cách; tooltip 20 nút icon; tương phản chữ trên nền nhạt.
+- 27/11/2026 — Khôi phục bộ lọc 4 ô kiểu cũ theo yêu cầu chủ dự án.
+- 27/11/2026 — Đợt 2–5 giao diện: màn Hôm nay theo bản đã duyệt (giữ thẻ chào), thanh bên cho tablet, nội dung căn giữa 720; Người cao tuổi hết tràn, SOS nút xếp dọc; xoá + Hoàn tác (14 loại mục + form); lưới Sổ tay theo cỡ chữ; một màu nút nổi; nhãn ô nhập luôn hiện, bỏ dấu *; ~60 tiêu đề sang chữ thường; bỏ từ kỹ thuật, "!" và ✓ trong chữ; chuẩn hoá ~940 cỡ chữ/khoảng cách; tooltip 20 nút icon; tương phản chữ trên nền nhạt.
 - 27/11/2026 — Đợt 1 (nền tảng giao diện): lưới khoảng cách 4 + `HubGap/HubSection/HubPage`; sửa nút chữ chìm (tonal); thang chữ chung; cỡ chữ theo điện thoại × cài đặt app; `accentText` cho chế độ tối (thanh tab các mục Sổ tay); avatar chữ cái; một định dạng tiền dấu chấm (gộp 5 hàm trùng); form một nút Lưu ghim đáy, nút tự đủ tương phản; hộp thoại xoá rõ ràng; lỗi xuất PDF không còn hiện chữ kỹ thuật, có "Thử lại".
 - 27/11/2026 — Rà soát giao diện toàn bộ màn hình, báo cáo + ảnh tại `docs/ui-audit/`.

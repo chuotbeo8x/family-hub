@@ -288,4 +288,5 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - Giữ màu chính emerald và hệ token hiện có của app (không đổi sang chuẩn indigo của React Native).
   - **Thẻ chào màn Hôm nay giữ nguyên nội dung và kiểu dáng** (chủ dự án yêu cầu); quy tắc khoảng cách chỉ áp cho phần xung quanh.
   - **Nút ẩn số tiền giữ trên thanh trên cùng** để bật/tắt một chạm.
-- **Phương án đã loại:** bỏ nút ẩn số tiền khỏi thanh trên (phải vào Cài đặt mới tắt được — quá chậm); chuyển "Giờ hoàng đạo" sang màn Lịch.
+  - **Bộ lọc Cá nhân / Gia đình / Dòng họ giữ kiểu cũ** (ô "Tất cả" + 3 ô) ở Hôm nay, Lịch, Hộp thư — chủ dự án thấy đẹp hơn bản thu gọn "Tất cả ▾".
+- **Phương án đã loại:** thu bộ lọc 4 ô thành một nút "Tất cả ▾"; bỏ nút ẩn số tiền khỏi thanh trên (phải vào Cài đặt mới tắt được — quá chậm); chuyển "Giờ hoàng đạo" sang màn Lịch.
