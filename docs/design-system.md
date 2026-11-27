@@ -1,0 +1,123 @@
+# Design system — Family Hub
+
+Mọi màn hình dùng **token có tên** và **component dùng chung** dưới đây, không gõ số hay mã màu trực tiếp. Đổi một quy tắc chỉ cần sửa một chỗ.
+
+- Token: `mobile/lib/core/theme/app_theme.dart`
+- Component: `mobile/lib/core/widgets/hub_components.dart` và `hub_kit.dart` (màn hình chỉ cần import `hub_components.dart`)
+- Xem tất cả ở sáng/tối: **Cài đặt → Nâng cao → Bộ sưu tập giao diện** (chỉ bản debug) — `features/dev/presentation/design_gallery_screen.dart`
+- Test: `test/ui_foundation_test.dart` (token, tương phản), `test/hub_kit_test.dart` (component), `test/design_gallery_golden_test.dart` (ảnh)
+- Quyết định liên quan: DEC-025 (lưới 4, thang chữ, giữ thẻ chào, nút ẩn số tiền, bộ lọc 4 ô)
+
+---
+
+## 1. Token
+
+### Màu theo ý nghĩa — `HubColors`
+Chọn màu theo **ý nghĩa**, không theo sắc. Mỗi vai trò có 3 màu:
+
+| Thuộc tính | Dùng cho |
+|---|---|
+| `fg` | Icon, chữ màu trên nền trang |
+| `tint` | Nền nhạt (nhãn, thẻ nhấn) |
+| `onTint` | Chữ trên `tint` |
+
+| Vai trò | Khi nào |
+|---|---|
+| `HubColors.primary(context)` | Hành động chính, mục đang chọn |
+| `HubColors.success(context)` | Đã xong, đã trả, còn sống |
+| `HubColors.warning(context)` | Sắp đến hạn, cần chú ý |
+| `HubColors.danger(context)` | Khẩn cấp, xoá, quá hạn |
+| `HubColors.info(context)` | Thông tin trung lập có màu |
+| `HubColors.neutral(context)` | Nhãn phụ không có ý nghĩa màu |
+| `HubColors.accent(context, màu)` | Màu riêng của mô-đun (Thu chi, Y tế…) |
+
+Mọi cặp đạt **4.5:1** ở cả sáng và tối (có test). Màu thô vẫn có trong `AppTheme` (ví dụ `AppTheme.primaryEmeraldDark`) nhưng chỉ dùng trong theme.
+
+Hàm hỗ trợ: `AppTheme.accentText(context, màu)` (màu nhấn dùng làm chữ), `AppTheme.onAccentTint(context, màu)`, `AppTheme.readableOnWhiteText(màu)` (nền nút chữ trắng).
+
+### Chữ — `HubText`, `HubFontSize`
+| Kiểu | Cỡ | Dùng cho |
+|---|---|---|
+| `HubText.display` | 24 | Số lớn, tiêu đề nổi bật |
+| `HubText.heading` | 20 | Tiêu đề màn hình, bảng trượt |
+| `HubText.title` | 16 đậm | Tiêu đề thẻ, dòng danh sách |
+| `HubText.subtitle` | 14 đậm | Tiêu đề nhỏ |
+| `HubText.body` | 16 | Chữ đọc chính |
+| `HubText.bodySmall` | 14 | Chữ phụ, mô tả |
+| `HubText.label` | 14 | Nút, chip |
+| `HubText.caption` | 12, màu mờ | Dòng phụ "Gia đình · 08:00" |
+
+Chỉ thêm `.copyWith(color: …)` khi cần đổi màu. Code cũ dùng `fontSize: HubFontSize.small` (12 · 14 · 16 · 18 · 20 · 24). Không có chữ dưới 12. Cỡ chữ = cài đặt điện thoại × "Cỡ chữ" trong app, tối đa 1,6 lần.
+
+### Khoảng cách — `HubSpacing`, `HubGap`
+4 · 8 · 12 · 16 · 24 · 32 (`xxs` · `xs` · `sm` · `md` · `lg` · `xl`), thêm `fabSafe` 88 (đáy danh sách có nút nổi) và `maxContentWidth` 720.
+
+- Lề màn hình, đệm thẻ: `md` (16). Giữa thẻ: `sm` (12). Giữa mục: `lg` (24). Trong thẻ: `xxs`/`xs`/`sm`.
+- Thân trang cuộn: `HubPage` hoặc `hubPagePadding(context)` — 16 trên điện thoại, căn giữa 720 trên tablet.
+- `SizedBox(height: HubSpacing.xs)` trong cột; `HubGap.xs` là ô vuông, chỉ dùng khi chắc chắn không lệch hướng.
+
+### Bo góc — `HubRadius`
+8 (`xs`, ô lịch, nhãn nhỏ) · 12 (`sm`, nút, ô nhập) · 16 (`md`, thẻ) · 24 (`lg`, thẻ lớn, bảng trượt, hộp thoại) · `pill` (chip). Dạng `HubRadius.mdAll` cho `BorderRadius`.
+
+### Độ nổi — `HubElevation`
+`flat` (không bóng) · `card` (bóng nhẹ) · `raised` (bảng trượt, nút nổi). `HubElevation.cardOf(context)` tự bỏ bóng ở chế độ tối (dùng viền).
+
+### Chuyển động — `HubMotion`
+`fast` 150 ms · `normal` 200 ms · `slow` 250 ms · `curve` easeOutCubic. Dùng `HubMotion.of(context, HubMotion.normal)` để tự tắt khi điện thoại bật "Giảm chuyển động".
+
+---
+
+## 2. Component
+
+| Component | Khi nào dùng | Ghi chú |
+|---|---|---|
+| `HubButton` | Mọi nút | `kind`: `primary` (một cái mỗi màn) · `secondary` · `text` · `danger`; `size`: `sm`/`md`/`lg` (≥ 44pt); hàm trả `Future` → tự hiện vòng xoay, chặn bấm 2 lần |
+| `SoftSurfaceCard` / `HubCard` | Thẻ | `role:` để tô nền theo ý nghĩa (khẩn cấp); `semanticLabel:` cho thẻ bấm được |
+| `HubListGroup` + `HubListRow` | Danh sách nhiều mục cùng loại | Dòng: icon · tiêu đề (đậm + chấm khi chưa đọc) · 1 dòng phụ · dòng chú thích · nút/⋮; `nested` cho dòng con; `highlight` chỉ cho khẩn cấp |
+| `SectionHeader` / `HubSection` | Tiêu đề mục + "Xem tất cả" | Nút phụ ≥ 44pt |
+| `StatusPill.role` / `HubPill` | Nhãn trạng thái nhỏ | Tối đa 2 nhãn mỗi thẻ |
+| `HubSpaceFilterBar` | Lọc Cá nhân / Gia đình / Dòng họ | **Giữ kiểu ô "Tất cả" + 3 ô** (DEC-025) |
+| `HubSegmentedBar` | Chọn 2–4 chế độ trên một hàng | |
+| `HubTextField` | Ô nhập | Nhãn luôn hiện; `optional: true` → "(tùy chọn)"; lỗi dưới ô, kiểm khi rời ô |
+| `openFullScreenForm` | Form thêm/sửa | Một nút Lưu ghim đáy; xoá có Hoàn tác |
+| `showHubSheet` | Bảng trượt | Tay kéo, tiêu đề, nút chính ghim đáy |
+| `showHubDialog` | Hỏi một câu | Chỉ khi không hoàn tác được; nút ghi rõ việc |
+| `confirmDeleteDialog` | Xoá không khôi phục | "Xoá vĩnh viễn" / "Giữ lại" |
+| `deleteWithUndo` | Xoá khôi phục được | "Đã xoá · Hoàn tác" |
+| `showHubSnackBar` | Thông báo ngắn | `onUndo` hoặc `actionLabel` + `onAction` ("Thử lại") |
+| `HubEmptyState` | Danh sách trống | Một câu + nút làm việc đầu tiên |
+| `HubSkeleton`, `HubSkeleton.list` | Đang tải | Không dùng vòng xoay cả màn hình |
+| `HubOfflineBar` | Mất mạng | "Đang ngoại tuyến · sẽ cập nhật khi có mạng" |
+| `showHubUpgradeSheet` | Chạm giới hạn gói | Không chặn, chỉ mời |
+| `PersonMonogramAvatar` / `HubAvatar` | Ảnh đại diện chữ cái | `personInitials` bỏ phần trong ngoặc |
+| `SoftIconBadge` / `HubIconBadge` | Icon trong ô màu | |
+
+Tên mới có tiền tố `Hub`; tên cũ (`SoftSurfaceCard`, `StatusPill`…) vẫn dùng được.
+
+---
+
+## 3. Nên / không nên
+
+| Nên | Không nên |
+|---|---|
+| `HubText.title(context)` | `TextStyle(fontSize: 16, fontWeight: FontWeight.w700)` |
+| `HubColors.success(context).tint` | `Color(0xFFD1FAE5)` (sai ở chế độ tối) |
+| `SizedBox(height: HubSpacing.sm)` | `SizedBox(height: 10)` |
+| `HubButton(kind: HubButtonKind.danger, label: 'Xoá vĩnh viễn')` | Nút đỏ tự style, chữ "OK" |
+| `deleteWithUndo(...)` | Hỏi "Bạn có chắc không?" cho thứ khôi phục được |
+| Một `primary` mỗi màn | Hai nút cùng nổi bật cạnh nhau |
+| Nhắc thuốc, SOS luôn mở | Khoá tính năng an toàn sau gói trả phí |
+
+---
+
+## 4. Hiện trạng (27/11/2026)
+
+Sau đợt C, số giá trị gõ trực tiếp còn lại (ngoài thẻ chào Hôm nay, cố ý giữ nguyên):
+- `Color(0x…)`: ~70 — chủ yếu dải màu trang trí sơ đồ gia phả, màn Người cao tuổi (luôn sáng, có chủ ý), màu avatar.
+- `fontSize` số: ~16 (phần lớn trong thẻ chào).
+- 3 SnackBar tự dựng có nội dung phức tạp.
+
+Đo lại: xem lệnh trong `docs/ui-audit/` hoặc mục Rà soát của kế hoạch design system.
+
+## 5. Cập nhật ảnh golden
+Sau khi đổi giao diện có chủ ý: `flutter test test/design_gallery_golden_test.dart --update-goldens`, xem ảnh trong `test/goldens/`, rồi commit. Ảnh tạo trên Linux, chữ dùng font của môi trường test (hiện thành ô) — so bố cục, màu, khoảng cách.

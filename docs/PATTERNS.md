@@ -1,5 +1,7 @@
 # Cách giải chuẩn (Patterns)
 
+Chi tiết token và component: `docs/design-system.md`.
+
 Một vấn đề — một cách giải. Trước khi viết mới, xem bảng này.
 
 ## Giao diện
@@ -9,7 +11,14 @@ Một vấn đề — một cách giải. Trước khi viết mới, xem bảng 
 | Khoảng cách, lề, đệm | `HubSpacing.xxs/xs/sm/md/lg/xl` (4/8/12/16/24/32), `HubGap.xs` thay `SizedBox(height: 10)` | `core/theme/app_theme.dart`, `core/widgets/hub_components.dart` |
 | Thân trang cuộn (lề 16, màn rộng căn giữa 720, đệm đáy khi có nút nổi) | `HubPage` hoặc `hubPagePadding(context, hasFab: true)` | `core/widgets/hub_components.dart` |
 | Một mục có tiêu đề + "Xem tất cả" | `HubSection` (hoặc `SectionHeader` nếu tự xếp) | `core/widgets/hub_components.dart` |
-| Cỡ chữ | `Theme.of(context).textTheme` (12/14/16/20/24); không tự đặt `fontSize` | `core/theme/app_theme.dart` |
+| Cỡ chữ | `HubText.title(context)`… (hoặc `HubFontSize.small` trong code cũ); không gõ số | `core/theme/app_theme.dart` |
+| Màu theo ý nghĩa | `HubColors.success(context).tint / .onTint / .fg` | `core/theme/app_theme.dart` |
+| Nút | `HubButton(kind: …, size: …)` | `core/widgets/hub_kit.dart` |
+| Danh sách gọn | `HubListGroup` + `HubListRow` | `core/widgets/hub_kit.dart` |
+| Bảng trượt / hộp thoại | `showHubSheet`, `showHubDialog` | `core/widgets/hub_kit.dart` |
+| Ô nhập | `HubTextField(optional: true)` | `core/widgets/hub_kit.dart` |
+| Đang tải / mất mạng / chạm giới hạn gói | `HubSkeleton`, `HubOfflineBar`, `showHubUpgradeSheet` | `core/widgets/hub_kit.dart` |
+| Chuyển động | `HubMotion.of(context, HubMotion.normal)` | `core/theme/app_theme.dart` |
 | Màu nhấn dùng làm chữ (đọc được ở chế độ tối) | `AppTheme.accentText(context, color)` | `core/theme/app_theme.dart` |
 | Chữ trên nền nhạt cùng màu (nhãn, nút tonal) | `AppTheme.onAccentTint(context, color)` | `core/theme/app_theme.dart` |
 | Nút nền màu chữ trắng với màu tuỳ ý | `AppTheme.readableOnWhiteText(color)` | `core/theme/app_theme.dart` |

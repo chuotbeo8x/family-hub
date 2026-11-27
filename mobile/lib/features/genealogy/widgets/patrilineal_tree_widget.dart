@@ -144,7 +144,12 @@ class PatrilinealTreeWidget extends StatelessWidget {
     final dark = AppTheme.isDark(context);
     return Opacity(
       opacity: isHighlighted ? 1.0 : 0.32,
-      child: GestureDetector(
+      // Screen readers announce the person instead of reading every label
+      // on the card separately.
+      child: Semantics(
+        button: onSelectMember != null,
+        label: '${member.name}${member.isAlive ? '' : ', đã mất'}',
+        child: GestureDetector(
         onTap: onSelectMember == null ? null : () => onSelectMember!(member),
         child: Container(
           width: cardWidth,
@@ -296,6 +301,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

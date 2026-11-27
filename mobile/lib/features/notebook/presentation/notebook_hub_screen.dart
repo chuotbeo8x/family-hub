@@ -558,6 +558,8 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             return SoftSurfaceCard(
               padding: const EdgeInsets.all(HubSpacing.md),
               onTap: () => _openGroupPage(context, state, group),
+              semanticLabel:
+                  '${group.title}. ${group.primaryMetric}. ${group.secondaryMetric}',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

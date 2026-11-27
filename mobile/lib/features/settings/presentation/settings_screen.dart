@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/api/api_client.dart';
+import '../../dev/presentation/design_gallery_screen.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -680,6 +682,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                     ],
+                    // Design gallery: debug builds only, never in release.
+                    if (kDebugMode)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.palette_outlined),
+                        title: const Text('Bộ sưu tập giao diện'),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => Navigator.of(context).push(
+                          HubPageRoute<void>(
+                            builder: (_) => const DesignGalleryScreen(),
+                          ),
+                        ),
+                      ),
                     const Divider(height: 22),
                     Text(
                       'Family Hub v1.0 • Lịch Âm–Dương tính theo lịch thiên văn Hồ Ngọc Đức (múi giờ Việt Nam GMT+7).',

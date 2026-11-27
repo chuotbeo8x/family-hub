@@ -11,6 +11,7 @@
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
+- 27/11/2026 — Design system: token đặt tên (`HubColors`, `HubText`, `HubMotion`, `HubElevation`, bo góc lưới 4); component mới (`HubButton`, `HubListRow`, `showHubSheet/Dialog`, `HubTextField`, `HubSkeleton`, `HubOfflineBar`, `showHubUpgradeSheet`); ~1.750 giá trị trên màn hình chuyển sang token; 32 SnackBar gom về một hàm; nhãn trình đọc màn hình cho thẻ Sổ tay, ô gia phả; màn Bộ sưu tập giao diện (debug); test golden. Tài liệu: `docs/design-system.md`.
 - 27/11/2026 — Bấm thông báo thuốc / hoá đơn / việc nhà mở thẳng Y tế / Thu chi / Việc (`openNotebookModule`); bỏ chữ lặp thời gian ở dòng phụ; bỏ thanh "Chế độ riêng tư đang bật" (nút con mắt đã báo trạng thái).
 - 27/11/2026 — Thiết kế lại tab Thông báo: chia mục (Cần làm ngay · Sắp tới · Gắn kết · Đã xem), danh sách gọn trong một khung, gom thuốc/việc nhà, nút ngắn (Đã uống, Đã trả, Xong, Đi dự), menu ⋮ (nhắc lại sau 30 phút, ẩn + Hoàn tác), bấm mở nơi liên quan; giữ bộ lọc 4 ô.
 - 27/11/2026 — Khôi phục bộ lọc 4 ô kiểu cũ theo yêu cầu chủ dự án.

@@ -647,3 +647,13 @@ class HubOfflineBar extends StatelessWidget {
     );
   }
 }
+
+// ===========================================================================
+// NAMES — one "Hub" prefix for every shared component. The older names stay
+// valid; prefer these in new code.
+// ===========================================================================
+
+typedef HubCard = SoftSurfaceCard;
+typedef HubPill = StatusPill;
+typedef HubAvatar = PersonMonogramAvatar;
+typedef HubIconBadge = SoftIconBadge;

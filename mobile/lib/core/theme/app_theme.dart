@@ -173,10 +173,11 @@ class HubColors {
         onTint: AppTheme.onTintSky(c),
       );
 
-  /// Neutral: page text on subtle backgrounds (chips, meta pills).
+  /// Neutral: page text on subtle backgrounds (chips, meta pills). The tint
+  /// is one step darker than the page so it stays visible on it.
   static HubColorRole neutral(BuildContext c) => HubColorRole(
         fg: AppTheme.inkSecondaryOf(c),
-        tint: AppTheme.subtleBg(c),
+        tint: AppTheme.surfaceSecondary(c),
         onTint: AppTheme.inkSecondaryOf(c),
       );
 
