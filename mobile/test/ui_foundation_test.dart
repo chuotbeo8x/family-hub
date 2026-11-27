@@ -136,4 +136,75 @@ void main() {
           AppTheme.primaryEmeraldDark);
     });
   });
+
+  group('Named tokens', () {
+    double ratio(Color a, Color b) {
+      final la = a.computeLuminance();
+      final lb = b.computeLuminance();
+      return ((la > lb ? la : lb) + 0.05) / ((la > lb ? lb : la) + 0.05);
+    }
+
+    for (final dark in [false, true]) {
+      testWidgets(
+          'semantic colour pairs reach 4.5:1 (${dark ? 'dark' : 'light'})',
+          (tester) async {
+        late BuildContext ctx;
+        await tester.pumpWidget(MaterialApp(
+          theme: dark ? AppTheme.darkThemeFor(SeasonalThemeResolver.none)
+              : AppTheme.lightTheme,
+          home: Builder(builder: (c) {
+            ctx = c;
+            return const SizedBox();
+          }),
+        ));
+        final page = Theme.of(ctx).scaffoldBackgroundColor;
+        final roles = {
+          'primary': HubColors.primary(ctx),
+          'success': HubColors.success(ctx),
+          'warning': HubColors.warning(ctx),
+          'danger': HubColors.danger(ctx),
+          'info': HubColors.info(ctx),
+          'neutral': HubColors.neutral(ctx),
+          'accent indigo': HubColors.accent(ctx, AppTheme.royalIndigo),
+          'accent amber': HubColors.accent(ctx, AppTheme.primaryAmber),
+        };
+        roles.forEach((name, r) {
+          expect(ratio(r.onTint, r.tint), greaterThanOrEqualTo(4.5),
+              reason: '$name onTint/tint');
+          expect(ratio(r.fg, page), greaterThanOrEqualTo(4.5),
+              reason: '$name fg/page');
+        });
+      });
+    }
+
+    test('radius, font sizes and motion sit on their scales', () {
+      for (final r in [HubRadius.xs, HubRadius.sm, HubRadius.md, HubRadius.lg]) {
+        expect(r % 4, 0);
+      }
+      expect([
+        HubFontSize.caption,
+        HubFontSize.small,
+        HubFontSize.body,
+        HubFontSize.title,
+        HubFontSize.heading,
+        HubFontSize.display,
+      ], [12, 14, 16, 18, 20, 24]);
+      for (final d in [HubMotion.fast, HubMotion.normal, HubMotion.slow]) {
+        expect(d.inMilliseconds, inInclusiveRange(150, 250));
+      }
+    });
+
+    testWidgets('motion turns off when the phone asks to reduce motion',
+        (tester) async {
+      late Duration d;
+      await tester.pumpWidget(MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: Builder(builder: (c) {
+          d = HubMotion.of(c);
+          return const SizedBox();
+        }),
+      ));
+      expect(d, Duration.zero);
+    });
+  });
 }

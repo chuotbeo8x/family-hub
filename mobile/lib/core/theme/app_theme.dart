@@ -5,13 +5,13 @@ import 'package:flutter/services.dart';
 import 'seasonal_theme.dart';
 export 'seasonal_theme.dart';
 
-/// Standardized Corner Radius Scale (5 tiers across the entire app).
+/// Corner radius scale on the 4pt grid.
 class HubRadius {
   HubRadius._();
-  static const double xs = 10; // Compact calendar cells, mini badges
-  static const double sm = 14; // Buttons, inputs, icon tiles, segmented controls
-  static const double md = 20; // Standard SoftSurfaceCard
-  static const double lg = 24; // Hero Banners, Dialogs, Bottom Sheets
+  static const double xs = 8; // Compact calendar cells, mini badges
+  static const double sm = 12; // Buttons, inputs, icon tiles, segmented controls
+  static const double md = 16; // Standard SoftSurfaceCard
+  static const double lg = 24; // Hero banners, dialogs, bottom sheets
   static const double pill = 100; // Chips, StatusPills, AppBar capsules
 
   static final BorderRadius xsAll = BorderRadius.circular(xs);
@@ -49,6 +49,143 @@ class HubSpacing {
 
   /// Content width cap on wide screens (tablet, web) for lists and forms.
   static const double maxContentWidth = 720;
+}
+
+/// Font sizes of the type scale. Use these names instead of numbers so the
+/// whole app changes from one place. New code should prefer [HubText].
+class HubFontSize {
+  HubFontSize._();
+  static const double caption = 12; // Small meta lines, badges
+  static const double small = 14; // Secondary text, buttons, labels
+  static const double body = 16; // Reading text, list titles
+  static const double title = 18; // Card and dialog titles
+  static const double heading = 20; // Screen headings
+  static const double display = 24; // Big numbers, hero headings
+}
+
+/// Named text styles taken from the theme's text scale, so screens never set
+/// a size or weight themselves. Add `.copyWith(color: …)` only for colour.
+class HubText {
+  HubText._();
+
+  static TextTheme _t(BuildContext c) => Theme.of(c).textTheme;
+
+  /// 24 bold — big numbers, hero headings.
+  static TextStyle display(BuildContext c) => _t(c).headlineMedium!;
+
+  /// 20 bold — screen headings.
+  static TextStyle heading(BuildContext c) => _t(c).titleLarge!;
+
+  /// 16 bold — card titles, list titles.
+  static TextStyle title(BuildContext c) => _t(c).titleMedium!;
+
+  /// 14 bold — small titles, section labels.
+  static TextStyle subtitle(BuildContext c) => _t(c).titleSmall!;
+
+  /// 16 regular — reading text.
+  static TextStyle body(BuildContext c) => _t(c).bodyLarge!;
+
+  /// 14 regular — secondary text.
+  static TextStyle bodySmall(BuildContext c) => _t(c).bodyMedium!;
+
+  /// 14 semi-bold — buttons, chips.
+  static TextStyle label(BuildContext c) => _t(c).labelLarge!;
+
+  /// 12 — meta lines ("Gia đình · 08:00"), in the muted colour.
+  static TextStyle caption(BuildContext c) =>
+      _t(c).bodySmall!.copyWith(color: AppTheme.muted(c));
+}
+
+/// Durations and curve for motion: short, ease-out, only to explain what
+/// changed. Use [HubMotion.of] so "reduce motion" turns animations off.
+class HubMotion {
+  HubMotion._();
+  static const Duration fast = Duration(milliseconds: 150);
+  static const Duration normal = Duration(milliseconds: 200);
+  static const Duration slow = Duration(milliseconds: 250);
+  static const Curve curve = Curves.easeOutCubic;
+
+  /// [d], or zero when the phone asks to reduce motion.
+  static Duration of(BuildContext context, [Duration d = normal]) =>
+      MediaQuery.disableAnimationsOf(context) ? Duration.zero : d;
+}
+
+/// Elevation levels: flat (no shadow), card (soft), raised (sheets, FAB).
+class HubElevation {
+  HubElevation._();
+  static const List<BoxShadow> flat = [];
+  static List<BoxShadow> get card => AppTheme.softShadow;
+  static List<BoxShadow> get raised => [
+        BoxShadow(
+          color: const Color(0xFF0F172A).withValues(alpha: 0.12),
+          blurRadius: 24,
+          offset: const Offset(0, 8),
+        ),
+      ];
+
+  /// Dark mode uses borders instead of shadows.
+  static List<BoxShadow> cardOf(BuildContext context) =>
+      AppTheme.isDark(context) ? flat : card;
+}
+
+/// The colours of one meaning (success, warning…): [fg] for icons and text on
+/// the page background, [tint] for pale backgrounds, [onTint] for text on
+/// [tint]. All pairs keep 4.5:1 in light and dark mode.
+class HubColorRole {
+  final Color fg;
+  final Color tint;
+  final Color onTint;
+  const HubColorRole({required this.fg, required this.tint, required this.onTint});
+}
+
+/// Semantic colours. Pick by meaning, never by hue, so the palette can change
+/// in one place: `HubColors.success(context).onTint`.
+class HubColors {
+  HubColors._();
+
+  static HubColorRole primary(BuildContext c) => HubColorRole(
+        fg: AppTheme.accentText(c, Theme.of(c).colorScheme.primary),
+        tint: AppTheme.tintEmerald(c),
+        onTint: AppTheme.onTintEmerald(c),
+      );
+
+  static HubColorRole success(BuildContext c) => HubColorRole(
+        fg: AppTheme.accentText(c, AppTheme.primaryEmeraldDark),
+        tint: AppTheme.tintEmerald(c),
+        onTint: AppTheme.onTintEmerald(c),
+      );
+
+  static HubColorRole warning(BuildContext c) => HubColorRole(
+        fg: AppTheme.accentText(c, AppTheme.primaryAmberDark),
+        tint: AppTheme.tintAmber(c),
+        onTint: AppTheme.onTintAmber(c),
+      );
+
+  static HubColorRole danger(BuildContext c) => HubColorRole(
+        fg: AppTheme.accentText(c, AppTheme.loveRoseDark),
+        tint: AppTheme.tintRose(c),
+        onTint: AppTheme.onTintRose(c),
+      );
+
+  static HubColorRole info(BuildContext c) => HubColorRole(
+        fg: AppTheme.accentText(c, const Color(0xFF0369A1)),
+        tint: AppTheme.tintSky(c),
+        onTint: AppTheme.onTintSky(c),
+      );
+
+  /// Neutral: page text on subtle backgrounds (chips, meta pills).
+  static HubColorRole neutral(BuildContext c) => HubColorRole(
+        fg: AppTheme.inkSecondaryOf(c),
+        tint: AppTheme.subtleBg(c),
+        onTint: AppTheme.inkSecondaryOf(c),
+      );
+
+  /// Role for any accent (module colour): pale tint + readable text.
+  static HubColorRole accent(BuildContext c, Color accent) => HubColorRole(
+        fg: AppTheme.accentText(c, accent),
+        tint: AppTheme.tintSurface(c, accent),
+        onTint: AppTheme.onAccentTint(c, accent),
+      );
 }
 
 /// Largest overall text scale (system setting × in-app setting). Above this
@@ -250,9 +387,21 @@ class AppTheme {
   /// Use when an accent colour is used for TEXT or a thin icon. Deep accents
   /// (royalIndigo, primaryEmeraldDark…) read well on white but drop to
   /// 1.6–3.4:1 on dark cards, so in dark mode they are lifted toward white.
+  /// Bright accents (amber, sky, teal) are only ~3:1 on the light page, so in
+  /// light mode they are darkened until they reach 4.5:1 on the page.
   static Color accentText(BuildContext context, Color accent) {
-    if (!isDark(context)) return accent;
-    return Color.lerp(accent, Colors.white, 0.55)!;
+    if (isDark(context)) return Color.lerp(accent, Colors.white, 0.55)!;
+    final page = Theme.of(context).scaffoldBackgroundColor.computeLuminance();
+    double contrast(Color c) {
+      final l = c.computeLuminance();
+      return (page + 0.05) / (l + 0.05);
+    }
+
+    var color = accent;
+    for (var i = 0; i < 10 && contrast(color) < 4.5; i++) {
+      color = Color.lerp(color, Colors.black, 0.12)!;
+    }
+    return color;
   }
 
   /// Dynamic Android status bar & navigation bar overlay matching Light/Dark/Senior mode.
