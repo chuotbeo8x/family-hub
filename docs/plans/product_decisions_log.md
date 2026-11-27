@@ -290,3 +290,17 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - **Nút ẩn số tiền giữ trên thanh trên cùng** để bật/tắt một chạm.
   - **Bộ lọc Cá nhân / Gia đình / Dòng họ giữ kiểu cũ** (ô "Tất cả" + 3 ô) ở Hôm nay, Lịch, Hộp thư — chủ dự án thấy đẹp hơn bản thu gọn "Tất cả ▾".
 - **Phương án đã loại:** thu bộ lọc 4 ô thành một nút "Tất cả ▾"; bỏ nút ẩn số tiền khỏi thanh trên (phải vào Cài đặt mới tắt được — quá chậm); chuyển "Giờ hoàng đạo" sang màn Lịch.
+
+---
+
+## DEC-026: Gói Lite · Plus · Dòng họ — mở hết mô-đun gia đình, giới hạn theo số lượng
+- **Trạng thái:** Đã chọn hướng (27/11/2026); đặc tả chờ duyệt tại `docs/features/goi-lite-plus-ex.md`.
+- **Quyết định:**
+  - 3 gói: **Lite** (miễn phí), **Plus** (một nhà, một người mua cả nhà dùng), **Dòng họ** (một họ, giá theo nấc 100 / 300 / không giới hạn người dùng).
+  - **Mô-đun gia đình mở hết ở mọi gói**; Lite chỉ giới hạn số lượng (6 người trong nhà, 5 giấy tờ két, dung lượng ảnh, sơ đồ 3 đời).
+  - **Mô-đun dòng họ** (quỹ họ, khuyến học, duyệt thành viên, ghép nhánh, in sách gia phả đầy đủ) chỉ mở ở gói Dòng họ.
+  - Gói gắn với **nhóm**, không tính tiền theo từng người. Máy ông bà ở chế độ người cao tuổi không tính vào giới hạn.
+  - **Nhắc thuốc, SOS, chế độ người cao tuổi luôn miễn phí.** Hết hạn không xoá dữ liệu, phần vượt giới hạn chỉ xem.
+- **Lý do:** người Việt ít trả tiền cho app gia đình (đã có nhiều bản miễn phí); nguồn thu thực tế nằm ở dòng họ — một người trả cho cả trăm người dùng, và mỗi họ kéo thêm con cháu vào app.
+- **Phương án đã loại:** bán lẻ từng mô-đun (nhiều lần phải quyết định, mỗi lần thu ít, các mô-đun đều có bản miễn phí ở app khác); khoá mô-đun gia đình theo gói (cách B); tính tiền theo đầu người; quảng cáo (DEC-010).
+- **Điều kiện:** cần đăng nhập thật + đồng bộ nhóm qua máy chủ trước khi bán (app hiện lưu riêng từng máy).
