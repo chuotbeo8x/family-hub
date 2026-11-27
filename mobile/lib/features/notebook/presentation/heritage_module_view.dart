@@ -75,7 +75,7 @@ class HeritageModuleView extends StatefulWidget {
           : () => state.removeHeritageArticle(existing.id),
       onSave: (pageCtx, setFormState) {
         if (titleCtrl.text.trim().isEmpty || contentCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Vui lòng nhập tiêu đề và nội dung bài viết.');
+          showHubSnackBar(pageCtx, 'Nhập tiêu đề và nội dung bài viết.');
           return false;
         }
         final now = DateTime.now();
@@ -131,8 +131,6 @@ class HeritageModuleView extends StatefulWidget {
               maxLines: 3,
               decoration: const InputDecoration(
                 labelText: 'Tiêu đề bài viết',
-                hintText:
-                    'VD: Văn khấn ngày Giỗ, Kinh nghiệm làm cỗ, Gia huấn...',
                 alignLabelWithHint: true,
               ),
             ),
@@ -178,9 +176,7 @@ class HeritageModuleView extends StatefulWidget {
             HubMemberPicker(
               state: state,
               space: spaceOwner,
-              label: 'Người biên soạn / Nguồn truyền lại',
-              helperText:
-                  'Có thể chọn thành viên hiện tại hoặc tiền nhân trên Gia phả.',
+              label: 'Người viết',
               includeDeceased: true,
               allowClear: true,
               selectedIds: authorIds,
@@ -206,15 +202,13 @@ class HeritageModuleView extends StatefulWidget {
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Nội dung chi tiết',
+          title: 'Nội dung',
           children: [
             TextField(
               controller: contentCtrl,
               minLines: 12,
               maxLines: 26,
               decoration: const InputDecoration(
-                hintText:
-                    'Viết nội dung bài văn khấn, lời răn dạy, kinh nghiệm hoặc ký ức của dòng họ...',
                 alignLabelWithHint: true,
               ),
             ),
@@ -347,7 +341,7 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
             controller: _searchCtrl,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              hintText: 'Tìm bài văn cúng, gia phong, kinh nghiệm...',
+              hintText: 'Tìm bài viết',
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: _searchCtrl.text.isNotEmpty
                   ? IconButton(tooltip: 'Xoá tìm kiếm', 
@@ -388,7 +382,7 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
             SoftSurfaceCard(
               padding: const EdgeInsets.all(20),
               child: Text(
-                'Chưa có bài viết nào trong chuyên mục này. Bấm "Viết bài mới" để lưu lại văn khấn, gia huấn hoặc kinh nghiệm quý.',
+                'Chưa có bài viết.',
                 style: TextStyle(color: AppTheme.muted(context)),
               ),
             )

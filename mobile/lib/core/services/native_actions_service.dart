@@ -465,7 +465,7 @@ class NativeActionsService {
         ShareParams(
           files: [XFile(filePath)],
           subject: 'Lịch Giỗ Chạp $clanName năm $year',
-          text: 'Bảng Lịch Giỗ Chạp năm $year (đã quy đổi Dương lịch) xuất từ Family Hub',
+          text: 'Lịch giỗ năm $year từ Family Hub',
         ),
       );
     }
@@ -485,7 +485,7 @@ class NativeActionsService {
       ShareParams(
         files: [XFile(filePath)],
         subject: 'Bản sao lưu dữ liệu Family Hub ($stamp)',
-        text: 'File sao lưu toàn bộ dữ liệu gia đình và cài đặt Family Hub.',
+        text: 'Bản sao lưu Family Hub.',
       ),
     );
     return filePath;

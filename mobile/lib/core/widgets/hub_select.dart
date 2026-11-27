@@ -312,7 +312,7 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
               child: TextField(
                 decoration: InputDecoration(
                   hintText:
-                      widget.searchHint ?? 'Tìm nhanh (hỗ trợ gõ không dấu)...',
+                      widget.searchHint ?? 'Tìm',
                   prefixIcon: const Icon(Icons.search_rounded, size: 20),
                   isDense: true,
                   contentPadding: const EdgeInsets.symmetric(
@@ -350,7 +350,7 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
                     padding: const EdgeInsets.symmetric(vertical: 28),
                     child: Center(
                       child: Text(
-                        'Không tìm thấy lựa chọn phù hợp.',
+                        'Không tìm thấy.',
                         style: TextStyle(color: AppTheme.muted(context)),
                       ),
                     ),
@@ -542,7 +542,7 @@ class HubProvincePicker extends StatelessWidget {
 
     return HubSelectField<String>(
       label: label,
-      placeholder: 'Chọn tỉnh / thành phố (tùy chọn)...',
+      placeholder: 'Chọn tỉnh, thành phố',
       helperText: helperText,
       value: value.trim().isEmpty ? null : value.trim(),
       options: options,

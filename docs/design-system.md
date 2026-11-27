@@ -113,7 +113,16 @@ Tên mới có tiền tố `Hub`; tên cũ (`SoftSurfaceCard`, `StatusPill`…) 
 
 ---
 
-## 4. Hiện trạng (27/11/2026)
+## 4. Câu chữ
+
+- Không dùng từ kỹ thuật: OTP, GPS, Offline, Break-Glass, Ego, mô-đun, máy chủ, mặc định… → "mã", "vị trí", "mất mạng", "mở Két khẩn cấp".
+- Không giải thích điều nhãn đã nói rõ. Dòng phụ chỉ dùng khi thêm thông tin thật (giờ, số lượng, trạng thái).
+- Ô nhập không có ví dụ ("VD: …") và không điền sẵn giá trị. Chỉ ô tìm kiếm có chữ gợi ý ngắn ("Tìm tên").
+- Báo lỗi ngắn, nói việc cần làm: "Nhập họ và tên." (không "Vui lòng…", không "hợp lệ").
+- Danh sách trống: "Chưa có X." Không thêm "trong không gian này", không hướng dẫn bấm nút (nút đã hiện sẵn).
+- Công cụ cho lập trình (địa chỉ máy chủ, "Xem như thành viên", Bộ sưu tập giao diện) chỉ hiện ở bản debug.
+
+## 5. Hiện trạng (27/11/2026)
 
 Sau đợt C, số giá trị gõ trực tiếp còn lại (ngoài thẻ chào Hôm nay, cố ý giữ nguyên):
 - `Color(0x…)`: ~70 — chủ yếu dải màu trang trí sơ đồ gia phả, màn Người cao tuổi (luôn sáng, có chủ ý), màu avatar.
@@ -122,5 +131,5 @@ Sau đợt C, số giá trị gõ trực tiếp còn lại (ngoài thẻ chào H
 
 Đo lại: xem lệnh trong `docs/ui-audit/` hoặc mục Rà soát của kế hoạch design system.
 
-## 5. Cập nhật ảnh golden
+## 6. Cập nhật ảnh golden
 Sau khi đổi giao diện có chủ ý: `flutter test test/design_gallery_golden_test.dart --update-goldens`, xem ảnh trong `test/goldens/`, rồi commit. Ảnh tạo trên Linux, chữ dùng font của môi trường test (hiện thành ô) — so bố cục, màu, khoảng cách.

@@ -437,18 +437,18 @@ extension SpaceAccessLevelX on SpaceAccessLevel {
     switch (this) {
       case SpaceAccessLevel.admin:
         return space == AppSpace.clan
-            ? 'Toàn quyền quản trị Dòng họ, Gia phả, Quỹ họ & phân quyền'
-            : 'Toàn quyền cài đặt không gian, Thu/Chi, Két giấy tờ & thành viên';
+            ? 'Sửa mọi thứ, phân quyền'
+            : 'Sửa mọi thứ, phân quyền';
       case SpaceAccessLevel.manager:
         return space == AppSpace.clan
-            ? 'Cập nhật Gia phả, Nếp nhà, Quỹ họ & quản lý thành viên'
-            : 'Quản lý Thu/Chi, Két giấy tờ & hồ sơ gia đình';
+            ? 'Sửa gia phả, quỹ họ, thành viên'
+            : 'Sửa thu chi, giấy tờ, thành viên';
       case SpaceAccessLevel.member:
-        return 'Xem lịch, nhận việc nhà, viết ghi chú & cập nhật kế hoạch';
+        return 'Xem lịch, nhận việc, viết ghi chú';
       case SpaceAccessLevel.viewer:
         return space == AppSpace.clan
-            ? 'Chỉ xem Cây Gia Phả, Lịch giỗ & bài viết Nếp Nhà'
-            : 'Chế độ đơn giản / chỉ xem lịch & nhắc thuốc';
+            ? 'Chỉ xem'
+            : 'Xem lịch và nhắc thuốc';
     }
   }
 

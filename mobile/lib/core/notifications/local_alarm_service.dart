@@ -139,7 +139,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
       AndroidNotificationDetails(
     'family_hub_emergency',
     'Khẩn Cấp & An Toàn Gia Đình',
-    channelDescription: 'Cảnh báo SOS 115 và yêu cầu mở két khẩn cấp Break-Glass',
+    channelDescription: 'Báo SOS và mở Két khẩn cấp',
     importance: Importance.max,
     priority: Priority.max,
     playSound: true,
@@ -150,8 +150,8 @@ class NativeLocalAlarmService implements LocalAlarmService {
   static const AndroidNotificationDetails _reminderDetails =
       AndroidNotificationDetails(
     'family_hub_reminders',
-    'Nhắc Uống Thuốc, Giỗ Chạp & Hóa Đơn',
-    channelDescription: 'Chuông báo nhắc uống thuốc hàng ngày, lịch giỗ và hóa đơn',
+    'Nhắc thuốc, giỗ, hoá đơn',
+    channelDescription: 'Nhắc uống thuốc, ngày giỗ, hoá đơn',
     importance: Importance.high,
     priority: Priority.high,
     playSound: true,
@@ -162,7 +162,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
       AndroidNotificationDetails(
     'family_hub_messages',
     'Hộp Thư & Tin Nhắn Gia Đình',
-    channelDescription: 'Lời chúc yêu thương, bảng tin dòng họ và phản hồi RSVP',
+    channelDescription: 'Lời chúc, tin dòng họ, xác nhận đi dự',
     importance: Importance.defaultImportance,
     priority: Priority.defaultPriority,
     playSound: true,

@@ -59,7 +59,7 @@ class _TodayScreenState extends State<TodayScreen> {
     if (!context.mounted || !showFeedback) return;
     showHubSnackBar(
       context,
-      'Đã cập nhật vị trí & thời tiết cho Nhịp Cầu Yêu Thương.',
+      'Đã cập nhật thời tiết.',
       icon: Icons.my_location_rounded,
       duration: const Duration(seconds: 2),
     );
@@ -103,7 +103,7 @@ class _TodayScreenState extends State<TodayScreen> {
               minimumSize: const Size(double.infinity, 48),
             ),
             icon: const Icon(Icons.sms_outlined, size: 18),
-            label: Text('Gửi tin nhắn SMS tới $displayPhone'),
+            label: Text('Nhắn tin tới $displayPhone'),
             onPressed: () async {
               if (msgCtrl.text.trim().isEmpty) return;
               state.sendLoveMessage(
@@ -121,7 +121,7 @@ class _TodayScreenState extends State<TodayScreen> {
         if (msgCtrl.text.trim().isEmpty) {
           showHubSnackBar(
             pageCtx,
-            'Vui lòng nhập lời hỏi thăm.',
+            'Nhập lời hỏi thăm.',
             icon: Icons.info_outline_rounded,
             accentColor: const Color(0xFFFBBF24),
           );
@@ -192,7 +192,6 @@ class _TodayScreenState extends State<TodayScreen> {
               maxLines: 12,
               autofocus: true,
               decoration: const InputDecoration(
-                hintText: 'Nhập lời hỏi thăm ân cần...',
                 alignLabelWithHint: true,
               ),
             ),
@@ -235,15 +234,6 @@ class _TodayScreenState extends State<TodayScreen> {
                               color: AppTheme.ink(ctx),
                             ),
                           ),
-                          const SizedBox(height: HubSpacing.xxs),
-                          Text(
-                            'Tự động gợi ý theo chu kỳ hỏi thăm, khoảng cách, thời tiết, ngày lễ, sinh nhật, lịch giỗ và sức khỏe.',
-                            style: TextStyle(
-                              fontSize: HubFontSize.caption,
-                              color: AppTheme.muted(ctx),
-                              height: 1.35,
-                            ),
-                          ),
                         ],
                       ),
                     ),
@@ -269,13 +259,13 @@ class _TodayScreenState extends State<TodayScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: HubSpacing.xs),
                     ),
                     icon: const Icon(Icons.restore_rounded, size: 16),
-                    label: const Text('Hiện lại tất cả người đã ẩn / tạm hoãn'),
+                    label: const Text('Hiện lại người đã ẩn'),
                     onPressed: () {
                       HubHaptics.light();
                       state.unmuteAllCarePeople();
                       showHubSnackBar(
                         ctx,
-                        'Đã khôi phục toàn bộ gợi ý hỏi thăm.',
+                        'Đã hiện lại tất cả.',
                         icon: Icons.restore_rounded,
                       );
                     },
@@ -286,7 +276,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   SoftSurfaceCard(
                     padding: const EdgeInsets.all(HubSpacing.md),
                     child: Text(
-                      'Mọi người thân trong danh sách đều mới được hỏi thăm gần đây hoặc đang tạm ẩn. Bạn có thể bấm "Hiện lại tất cả" ở trên.',
+                      'Mọi người đều mới được hỏi thăm.',
                       style: TextStyle(
                         fontSize: HubFontSize.small,
                         color: AppTheme.muted(ctx),
@@ -459,7 +449,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                     state.muteCarePerson(c.personId);
                                     showHubSnackBar(
                                       context,
-                                      'Đã ẩn ${c.personName} khỏi Nhịp Cầu Yêu Thương.',
+                                      'Đã ẩn ${c.personName}.',
                                       icon: Icons.visibility_off_outlined,
                                       onUndo: () =>
                                           state.unmuteCarePerson(c.personId),
@@ -561,7 +551,7 @@ class _TodayScreenState extends State<TodayScreen> {
         if (titleCtrl.text.trim().isEmpty) {
           showHubSnackBar(
             pageCtx,
-            'Vui lòng nhập tên cữ thuốc.',
+            'Nhập tên cữ thuốc.',
             icon: Icons.info_outline_rounded,
             accentColor: AppTheme.primaryAmber,
           );
@@ -695,13 +685,6 @@ class _TodayScreenState extends State<TodayScreen> {
                                 color: AppTheme.ink(ctx),
                               ),
                             ),
-                            Text(
-                              'Chạm để đánh dấu đã uống hoặc bật/tắt chuông báo',
-                              style: TextStyle(
-                                fontSize: HubFontSize.caption,
-                                color: AppTheme.muted(ctx),
-                              ),
-                            ),
                           ],
                         ),
                       ),
@@ -712,7 +695,7 @@ class _TodayScreenState extends State<TodayScreen> {
                     SoftSurfaceCard(
                       padding: const EdgeInsets.all(HubSpacing.md),
                       child: Text(
-                        'Chưa có cữ thuốc nào. Mở Y tế & thuốc trong Sổ tay để thêm lịch uống thuốc.',
+                        'Chưa có cữ thuốc nào.',
                         style: TextStyle(color: AppTheme.muted(ctx)),
                       ),
                     )
@@ -786,7 +769,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   const SizedBox(height: HubSpacing.xs),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.medical_services_outlined, size: 18),
-                    label: const Text('Mở Tủ Thuốc & Tiêm Chủng trong Sổ Tay'),
+                    label: const Text('Mở Y tế trong Sổ tay'),
                     onPressed: () {
                       Navigator.pop(ctx);
                       state.setTabIndex(2);
@@ -909,7 +892,7 @@ class _TodayScreenState extends State<TodayScreen> {
       accentColor: AppTheme.primaryEmerald,
       onSave: (pageCtx, setFormState) {
         if (ctrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Vui lòng nhập tên món cần mua.');
+          showHubSnackBar(pageCtx, 'Nhập tên món cần mua.');
           return false;
         }
         state.addShoppingItem(ctrl.text);
@@ -925,7 +908,6 @@ class _TodayScreenState extends State<TodayScreen> {
               minLines: 2,
               maxLines: 4,
               decoration: const InputDecoration(
-                hintText: 'Ví dụ: 500g sườn non, 1 bó hành lá, sữa tươi...',
               ),
             ),
           ],
@@ -943,7 +925,7 @@ class _TodayScreenState extends State<TodayScreen> {
       accentColor: AppTheme.primaryAmber,
       onSave: (pageCtx, setFormState) {
         if (ctrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Vui lòng nhập món ăn tối nay.');
+          showHubSnackBar(pageCtx, 'Nhập món ăn tối nay.');
           return false;
         }
         state.updateTonightDinner(ctrl.text, planner: 'Vừa cập nhật');
@@ -959,7 +941,6 @@ class _TodayScreenState extends State<TodayScreen> {
               minLines: 4,
               maxLines: 8,
               decoration: const InputDecoration(
-                hintText: 'Nhập thực đơn tối nay (VD: Canh chua cá, thịt kho tàu, rau luộc)...',
                 alignLabelWithHint: true,
               ),
             ),
@@ -1613,7 +1594,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 const SizedBox(width: HubSpacing.sm),
                 Expanded(
                   child: Text(
-                    'Mọi người thân đều mới được hỏi thăm gần đây. Chạm để xem lịch sử lời chúc.',
+                    'Mọi người đều mới được hỏi thăm.',
                     style: TextStyle(
                       fontSize: HubFontSize.small,
                       color: AppTheme.muted(context),
@@ -1877,7 +1858,7 @@ class _TodayScreenState extends State<TodayScreen> {
                         'Giỗ ${nextAnniversary.member.relation} (${nextAnniversary.member.name})',
                     subtitle: nextAnniversary.member.biography.isNotEmpty
                         ? nextAnniversary.member.biography
-                        : '${nextAnniversary.member.branch} • Lễ giỗ tại Nhà thờ Họ',
+                        : '${nextAnniversary.member.branch}',
                     lunarLabel:
                         '${nextAnniversary.member.deathAnniversaryLunar} • Còn ${nextAnniversary.daysUntil} ngày',
                     heritageKeyword: 'Giỗ',
@@ -1976,7 +1957,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   child: Text(
                     upcomingSchedule.isNotEmpty
                         ? 'Hôm nay trống lịch. Tuần này còn ${upcomingSchedule.length} việc.'
-                        : 'Hôm nay chưa có sự kiện hay hóa đơn đến hạn.',
+                        : 'Hôm nay trống lịch.',
                     style: TextStyle(
                       fontSize: HubFontSize.small,
                       color: AppTheme.muted(context),
@@ -2044,7 +2025,7 @@ class _TodayScreenState extends State<TodayScreen> {
           if (_onlyMyTasks) ...[
             const SizedBox(height: HubSpacing.xxs),
             Text(
-              'Đang lọc công việc giao cho ${state.actingDisplayName}',
+              'Việc của ${state.actingDisplayName}',
               style: TextStyle(
                 fontSize: HubFontSize.caption,
                 fontWeight: FontWeight.w600,
@@ -2057,7 +2038,7 @@ class _TodayScreenState extends State<TodayScreen> {
             SoftSurfaceCard(
               padding: const EdgeInsets.all(HubSpacing.md),
               child: Text(
-                'Hôm nay không có công việc nào được giao riêng cho ${state.actingDisplayName}.',
+                'Hôm nay ${state.actingDisplayName} không có việc.',
                 style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context)),
               ),
             )

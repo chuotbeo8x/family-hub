@@ -206,7 +206,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
               ),
               const SizedBox(height: HubSpacing.xxs),
               Text(
-                'Hỗ trợ nhiều Tổ ấm (nhà riêng, nhà nội, nhà ngoại) và nhiều Dòng họ. Dữ liệu từng không gian được tách biệt rõ ràng.',
+                'Mỗi không gian có dữ liệu riêng.',
                 style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context)),
               ),
               const SizedBox(height: HubSpacing.md),
@@ -399,7 +399,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                             style: TextStyle(fontWeight: FontWeight.w700),
                           ),
                           content: const Text(
-                            'Chuyển sang giao diện đầy đủ 4 tab cho con cháu quản lý sổ tay, lịch và tài chính.',
+                            'Giao diện đầy đủ cho con cháu.',
                             style: TextStyle(fontSize: HubFontSize.body, height: 1.45),
                           ),
                           actions: [
@@ -553,7 +553,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
             _HeaderIconPill(
               tooltip: privacyOn
                   ? 'Tắt chế độ riêng tư'
-                  : 'Bật chế độ riêng tư (ẩn số tiền & SĐT)',
+                  : 'Ẩn số tiền và số điện thoại',
               icon: privacyOn
                   ? Icons.visibility_off_rounded
                   : Icons.visibility_outlined,
@@ -570,8 +570,8 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                 showHubSnackBar(
                   context,
                   next
-                      ? 'Đã bật Chế độ Riêng tư — tạm ẩn số tiền & SĐT.'
-                      : 'Đã tắt Chế độ Riêng tư — hiển thị đầy đủ thông tin.',
+                      ? 'Đã ẩn số tiền và số điện thoại.'
+                      : 'Đã hiện lại số tiền và số điện thoại.',
                   icon: next
                       ? Icons.visibility_off_rounded
                       : Icons.visibility_rounded,
@@ -726,7 +726,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                   const SizedBox(width: HubSpacing.xs),
                   Expanded(
                     child: Text(
-                      'Đang xem dưới vai trò: ${state.actingDisplayName} (${state.currentAccessLevel().shortLabelFor(state.activeSpace)})',
+                      'Đang xem như ${state.actingDisplayName}',
                       style: TextStyle(
                         fontSize: HubFontSize.caption,
                         fontWeight: FontWeight.w700,

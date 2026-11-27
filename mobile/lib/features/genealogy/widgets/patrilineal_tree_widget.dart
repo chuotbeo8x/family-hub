@@ -38,7 +38,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
             ),
             SizedBox(height: HubSpacing.sm),
             Text(
-              'Chưa có thành viên nào trong Cây Phụ Hệ',
+              'Chưa có ai trong cây gia phả',
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
           ],

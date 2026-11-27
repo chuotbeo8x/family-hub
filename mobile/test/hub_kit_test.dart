@@ -92,7 +92,7 @@ void main() {
   testWidgets('HubOfflineBar says how many changes are waiting',
       (tester) async {
     await tester.pumpWidget(host(const HubOfflineBar(pendingCount: 3)));
-    expect(find.text('Đang ngoại tuyến · còn 3 thay đổi chưa gửi'),
+    expect(find.text('Mất mạng · còn 3 thay đổi chưa gửi'),
         findsOneWidget);
   });
 

@@ -55,7 +55,7 @@ class _VaultScreenState extends State<VaultScreen> {
           : () => state.removeVaultDocument(existing.id),
       onSave: (pageCtx, setFormState) async {
         if (titleCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Vui lòng nhập tên giấy tờ.');
+          showHubSnackBar(pageCtx, 'Nhập tên giấy tờ.');
           return false;
         }
         final now = DateTime.now();
@@ -75,7 +75,7 @@ class _VaultScreenState extends State<VaultScreen> {
           ivBase64 = encRes.ivBase64;
           final kb = (encRes.plainSizeBytes / 1024).round();
           sizeLabel = kb >= 1024
-              ? '${(kb / 1024).toStringAsFixed(1)} MB • Đã khóa bảo mật'
+              ? '${(kb / 1024).toStringAsFixed(1)} MB · đã khoá'
               : '$kb KB • Đã khóa bảo mật';
         }
 
@@ -159,7 +159,6 @@ class _VaultScreenState extends State<VaultScreen> {
                 HubSelectOption(
                   value: 'Khác',
                   label: 'Giấy tờ quan trọng',
-                  subtitle: 'Hợp đồng, bằng cấp, sổ tiết kiệm...',
                   icon: Icons.description_outlined,
                   color: AppTheme.inkMuted,
                 ),
@@ -263,7 +262,7 @@ class _VaultScreenState extends State<VaultScreen> {
             if (pickedImagePath != null) ...[
               const SizedBox(height: HubSpacing.sm),
               StatusPill(
-                label: 'Đã chọn ảnh đính kèm — sẽ khóa bảo mật khi lưu',
+                label: 'Đã chọn ảnh',
                 backgroundColor: HubColors.success(context).tint,
                 textColor: HubColors.success(context).onTint,
                 fontSize: HubFontSize.caption,
@@ -279,7 +278,7 @@ class _VaultScreenState extends State<VaultScreen> {
     FamilyHubState state,
     VaultDocument item,
   ) async {
-    state.logVaultAudit('Giải mã xem tài liệu: ${item.title}');
+    state.logVaultAudit('Mở ${item.title}');
     Uint8List? decryptedBytes;
     if (item.hasEncryptedAttachment) {
       decryptedBytes = await state.cryptoService.decryptStoredFile(
@@ -405,7 +404,7 @@ class _VaultScreenState extends State<VaultScreen> {
                           ctx,
                           title: 'Xóa vĩnh viễn giấy tờ?',
                           message:
-                              'Giấy tờ "${item.title}" và ảnh đính kèm (nếu có) sẽ bị xóa khỏi Két bảo mật.',
+                              'Xoá "${item.title}" và ảnh kèm theo.',
                           confirmLabel: 'Xóa vĩnh viễn',
                         );
                         if (!ok) return;
@@ -512,7 +511,7 @@ class _VaultScreenState extends State<VaultScreen> {
           title: 'Người thân được tin cậy',
           children: [
             Text(
-              'Cho phép người thân tin cậy tạm thời mở khóa hồ sơ y tế & giấy tờ thiết yếu khi khẩn cấp. Quyền tự động hết hạn theo thời gian bạn chọn.',
+              'Cho người thân mở két khi khẩn cấp. Tự hết hạn.',
               style: TextStyle(
                 fontSize: HubFontSize.small,
                 height: 1.45,
@@ -524,8 +523,6 @@ class _VaultScreenState extends State<VaultScreen> {
               state: state,
               space: AppSpace.family,
               label: 'Người thân được ủy quyền',
-              helperText:
-                  'Chọn đúng thành viên để tự động liên kết mối quan hệ.',
               selectedIds: delegateIds,
               fallbackSelectedText: delegateName,
               onSelected: (picked) {
@@ -550,7 +547,7 @@ class _VaultScreenState extends State<VaultScreen> {
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Trạng thái & Thời hạn hiệu lực',
+          title: 'Thời hạn',
           children: [
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -689,8 +686,8 @@ class _VaultScreenState extends State<VaultScreen> {
                             const SizedBox(height: HubSpacing.xs),
                             Text(
                               canAccessVault
-                                  ? '${docs.length} giấy tờ quan trọng được bảo vệ an toàn trong không gian ${state.spaceHubNavLabel}.'
-                                  : 'Bạn đang ở cấp "${state.currentAccessLevel().labelFor(state.activeSpace)}". Két Giấy Tờ chỉ dành cho Quản trị viên hoặc khi được bật ủy quyền khẩn cấp.',
+                                  ? '${docs.length} giấy tờ'
+                                  : 'Chỉ quản trị viên mở được Két giấy tờ.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: HubFontSize.small,
@@ -756,7 +753,7 @@ class _VaultScreenState extends State<VaultScreen> {
                           Text(
                             grantValid
                                 ? 'Đang bật cho ${grant.grantedToName}'
-                                : 'Đang tắt • Chỉ mình bạn mở được két',
+                                : 'Đang tắt',
                             style: TextStyle(
                               fontSize: HubFontSize.caption,
                               color: AppTheme.muted(context),
@@ -850,7 +847,7 @@ class _VaultScreenState extends State<VaultScreen> {
                         Text(
                           grantValid
                               ? 'Đang cấp tạm cho ${grant.grantedToName}'
-                              : 'Tắt • Nhấn để thiết lập quyền mở khẩn cấp',
+                              : 'Đang tắt',
                           style: TextStyle(
                             fontSize: HubFontSize.caption,
                             color: AppTheme.muted(context),
@@ -869,7 +866,7 @@ class _VaultScreenState extends State<VaultScreen> {
                 padding: const EdgeInsets.all(20),
                 child: Center(
                   child: Text(
-                    'Chưa có giấy tờ nào trong không gian này. Bấm + để thêm mới.',
+                    'Chưa có giấy tờ.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: AppTheme.muted(context)),
                   ),

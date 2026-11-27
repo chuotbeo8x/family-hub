@@ -106,8 +106,7 @@ class _HubRelationPickerState extends State<HubRelationPicker> {
           TextField(
             controller: _customCtrl,
             decoration: const InputDecoration(
-              labelText: 'Nhập cách gọi / mối quan hệ riêng',
-              hintText: 'VD: Chú ruột, Dì Út, Bác dâu...',
+              labelText: 'Cách gọi',
             ),
             onChanged: (text) => widget.onChanged(text.trim()),
           ),
@@ -304,7 +303,7 @@ class HubMemberPicker extends StatelessWidget {
                             )
                           : Text(
                               multiSelect
-                                  ? 'Chạm để chọn một hoặc nhiều thành viên...'
+                                  ? 'Chọn người'
                                   : 'Chạm để chọn thành viên...',
                               style: TextStyle(
                                 fontSize: HubFontSize.small,
@@ -393,7 +392,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
       accentColor: targetSpace.defaultColor,
       onSave: (pageCtx, setFormState) {
         if (nameCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Vui lòng nhập họ và tên thành viên.');
+          showHubSnackBar(pageCtx, 'Nhập họ và tên thành viên.');
           return false;
         }
         final resolvedRelation =
@@ -430,8 +429,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
             TextField(
               controller: noteCtrl,
               decoration: const InputDecoration(
-                labelText: 'Tên thân mật / Ghi chú ngắn (tùy chọn)',
-                hintText: 'VD: Bé Bắp, Chi 2...',
+                labelText: 'Tên gọi ở nhà (tùy chọn)',
               ),
             ),
             const SizedBox(height: HubSpacing.sm),
@@ -556,7 +554,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
               padding: const EdgeInsets.fromLTRB(HubSpacing.md, 0, HubSpacing.md, HubSpacing.sm),
               child: TextField(
                 decoration: const InputDecoration(
-                  hintText: 'Tìm theo tên hoặc mối quan hệ (hỗ trợ không dấu)...',
+                  hintText: 'Tìm tên',
                   prefixIcon: Icon(Icons.search_rounded, size: 20),
                   isDense: true,
                   contentPadding:
@@ -593,7 +591,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
                     padding: const EdgeInsets.symmetric(vertical: 28),
                     child: Center(
                       child: Text(
-                        'Không tìm thấy thành viên phù hợp.',
+                        'Không tìm thấy.',
                         style: TextStyle(color: AppTheme.muted(context)),
                       ),
                     ),
@@ -711,7 +709,7 @@ Future<bool> verifySensitiveAccess(
   FamilyHubState state, {
   String title = 'Mở nội dung riêng tư',
   String subtitle =
-      'Nhập Mã PIN bảo mật riêng của ứng dụng (không phải PIN mở khóa màn hình):',
+      'Nhập mã PIN của Family Hub:',
   bool forcePrompt = false,
 }) async {
   if (!forcePrompt && state.isSecuritySessionUnlocked) {
@@ -796,7 +794,7 @@ Future<bool> verifySensitiveAccess(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
                   icon: const Icon(Icons.fingerprint_rounded, size: 18),
-                  label: const Text('Thử lại bằng Vân tay / Khuôn mặt'),
+                  label: const Text('Thử lại bằng vân tay'),
                   onPressed: () async {
                     final bio = await state.cryptoService.authenticateBiometric(
                       reason: 'Quét vân tay / khuôn mặt để $title',
@@ -858,7 +856,7 @@ Future<bool> _showCreateAppPinDialog(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Mã PIN riêng này chỉ dùng để mở Két Giấy Tờ và Ghi chú nhạy cảm trong Family Hub (tách biệt hoàn toàn với mật khẩu mở màn hình điện thoại).',
+              'Để mở Két giấy tờ và ghi chú riêng tư. Khác mã mở khoá điện thoại.',
               style: TextStyle(fontSize: HubFontSize.small),
             ),
             const SizedBox(height: HubSpacing.sm),

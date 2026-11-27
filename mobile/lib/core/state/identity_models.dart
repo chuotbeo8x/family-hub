@@ -13,15 +13,15 @@ extension AuthProviderTypeX on AuthProviderType {
   String get label {
     switch (this) {
       case AuthProviderType.localGuest:
-        return 'Dùng trên thiết bị (Offline)';
+        return 'Chỉ trên máy này';
       case AuthProviderType.phoneOtp:
-        return 'Số điện thoại (OTP)';
+        return 'Số điện thoại';
       case AuthProviderType.google:
         return 'Tài khoản Google';
       case AuthProviderType.apple:
         return 'Tài khoản Apple';
       case AuthProviderType.seniorQr:
-        return 'Máy Ông/Bà (Ghép mã QR)';
+        return 'Máy ông bà (ghép mã)';
     }
   }
 }
@@ -51,13 +51,13 @@ extension PersonLifecycleStatusX on PersonLifecycleStatus {
   String get description {
     switch (this) {
       case PersonLifecycleStatus.claimed:
-        return 'Thành viên đang dùng ứng dụng trực tiếp bằng tài khoản riêng';
+        return 'Đang dùng ứng dụng';
       case PersonLifecycleStatus.invited:
-        return 'Đã tạo mã mời — đang chờ người thân quét mã nhận hồ sơ';
+        return 'Đã gửi mã, chờ người thân nhận';
       case PersonLifecycleStatus.managed:
-        return 'Hồ sơ bóng do gia đình quản lý hộ (trẻ nhỏ hoặc ông bà chưa dùng app)';
+        return 'Gia đình ghi hộ (trẻ nhỏ, ông bà chưa dùng)';
       case PersonLifecycleStatus.deceased:
-        return 'Tiền nhân / người thân đã khuất (lưu ngày giỗ & mộ phần)';
+        return 'Người đã khuất';
     }
   }
 }
@@ -351,7 +351,7 @@ class SpaceInvite {
 
   String get shareMessage {
     if (isSeniorPairing) {
-      return 'Mã ghép nối máy Ông/Bà (${targetPersonName ?? "Người thân"}) vào $spaceName trên Family Hub: $code (mở app -> "Thiết lập máy cho Ông/Bà" và nhập mã này).';
+      return 'Mã ghép máy cho ${targetPersonName ?? "ông bà"} vào $spaceName trên Family Hub: $code. Mở Family Hub, chọn "Thiết lập máy cho Ông/Bà" rồi nhập mã.';
     }
     if (isDirectInvite) {
       return '$createdByName mời $targetPersonName tham gia "$spaceName" trên Family Hub. Tải app và nhập mã mời: $code ($deepLink)';

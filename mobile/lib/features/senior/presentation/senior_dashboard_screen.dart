@@ -275,7 +275,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
           : () => state.removeSeniorContact(existing.id),
       onSave: (pageCtx, setFormState) {
         if (nameCtrl.text.trim().isEmpty || phoneCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Vui lòng nhập đầy đủ họ tên và số điện thoại.');
+          showHubSnackBar(pageCtx, 'Nhập đầy đủ họ tên và số điện thoại.');
           return false;
         }
         final resolvedRel =
@@ -298,7 +298,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Chọn nhanh từ thành viên (tự động điền SĐT)',
+          title: 'Chọn người thân',
           children: [
             HubMemberPicker(
               state: state,
@@ -326,7 +326,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Thông tin người thân (Chữ lớn dễ đọc)',
+          title: 'Người thân',
           children: [
             TextField(
               controller: nameCtrl,

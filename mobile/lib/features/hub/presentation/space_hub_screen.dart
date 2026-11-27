@@ -174,7 +174,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 subtitle: const Text(
-                  'Đổi tên, chọn màu & bật tắt tính năng riêng',
+                  'Tên, màu, các mục',
                   style: TextStyle(fontSize: HubFontSize.caption),
                 ),
                 trailing: Icon(Icons.chevron_right_rounded,
@@ -198,7 +198,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 subtitle: const Text(
-                  'Sáng/Tối, cỡ chữ, đổi PIN két sắt & sao lưu dữ liệu',
+                  'Giao diện, cỡ chữ, mã PIN, sao lưu',
                   style: TextStyle(fontSize: HubFontSize.caption),
                 ),
                 trailing: Icon(Icons.chevron_right_rounded,
@@ -221,7 +221,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 subtitle: const Text(
-                  'Cỡ chữ lớn, tương phản cao & nút SOS 115',
+                  'Chữ lớn, nút gọi nhanh và SOS',
                   style: TextStyle(fontSize: HubFontSize.caption),
                 ),
                 trailing: Switch(
@@ -254,7 +254,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
           trailing: GestureDetector(
             onTap: () => _openSettings(context, 2, space: AppSpace.family),
             child: StatusPill(
-              label: '${famCfg.members.length} Thành viên • Cài đặt',
+              label: '${famCfg.members.length} thành viên',
               backgroundColor: famCfg.accentColor.withValues(alpha: 0.14),
               textColor: famCfg.accentColor,
             ),
@@ -381,7 +381,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
               Divider(height: 1, color: AppTheme.divider(context)),
               TextButton.icon(
                 icon: const Icon(Icons.settings_rounded, size: 17),
-                label: const Text('Quản lý thành viên & cài đặt Gia đình'),
+                label: const Text('Thành viên và cài đặt'),
                 onPressed: () =>
                     _openSettings(context, 2, space: AppSpace.family),
               ),
@@ -430,7 +430,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                       ),
                       const SizedBox(height: HubSpacing.xs),
                       Text(
-                        '${state.genealogy.members.length} thành viên nhiều thế hệ. Mọi thông tin tài chính & riêng tư gia đình luôn được tách biệt khỏi cấp Dòng họ.',
+                        '${state.genealogy.members.length} người, nhiều thế hệ',
                         style: TextStyle(
                           fontSize: HubFontSize.small,
                           color: Colors.white.withValues(alpha: 0.88),
@@ -446,7 +446,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                             foregroundColor: AppTheme.primaryAmberDark,
                           ),
                           icon: const Icon(Icons.account_tree_rounded),
-                          label: const Text('Mở cây phả hệ & sơ đồ họ hàng'),
+                          label: const Text('Mở cây gia phả'),
                           onPressed: () {
                             HubHaptics.selection();
                             state.setSpace(AppSpace.clan);

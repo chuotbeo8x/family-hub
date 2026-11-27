@@ -54,7 +54,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
     if (parsed == null) {
       showHubSnackBar(
         context,
-        'Chưa nhận diện được số tiền. Thử nhập: "mua sữa cho con 250k"',
+        'Thiếu số tiền, ví dụ "sữa 250k".',
         icon: Icons.bolt_rounded,
         accentColor: AppTheme.primaryAmber,
       );
@@ -347,7 +347,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
             ) ??
             0;
         if (titleCtrl.text.trim().isEmpty || amt <= 0) {
-          showHubSnackBar(pageCtx, 'Vui lòng nhập nội dung và số tiền hợp lệ.');
+          showHubSnackBar(pageCtx, 'Nhập nội dung và số tiền.');
           return false;
         }
 
@@ -400,7 +400,6 @@ class _FinancesScreenState extends State<FinancesScreen> {
               style: const TextStyle(fontSize: HubFontSize.heading, fontWeight: FontWeight.w700),
               decoration: const InputDecoration(
                 labelText: 'Số tiền (VNĐ)',
-                hintText: 'VD: 250000',
               ),
             ),
             const SizedBox(height: HubSpacing.sm),
@@ -409,7 +408,6 @@ class _FinancesScreenState extends State<FinancesScreen> {
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
                 labelText: 'Nội dung',
-                hintText: 'VD: Đi chợ tuần, Đóng tiền điện...',
               ),
             ),
             const SizedBox(height: HubSpacing.sm),
@@ -434,7 +432,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
               minLines: 3,
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
-                labelText: 'Ghi chú chi tiết',
+                labelText: 'Ghi chú',
                 alignLabelWithHint: true,
               ),
             ),
@@ -443,7 +441,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Lưu vào Quỹ Chung Gia Đình'),
-                subtitle: const Text('Tắt = chỉ giữ riêng trong Sổ Cá Nhân'),
+                subtitle: const Text('Tắt thì lưu vào sổ cá nhân'),
                 value: isShared,
                 onChanged: (v) => setFormState(() => isShared = v),
               ),
@@ -471,7 +469,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
         if (titleCtrl.text.trim().isEmpty || amt <= 0) {
           showHubSnackBar(
             pageCtx,
-            'Vui lòng nhập tên hóa đơn và số tiền ước tính.',
+            'Nhập tên hóa đơn và số tiền ước tính.',
             icon: Icons.info_outline_rounded,
             accentColor: AppTheme.primaryAmber,
           );
@@ -495,7 +493,6 @@ class _FinancesScreenState extends State<FinancesScreen> {
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
                 labelText: 'Tên hóa đơn',
-                hintText: 'VD: Tiền điện EVN, Internet, Phí chung cư...',
               ),
             ),
             const SizedBox(height: HubSpacing.sm),
@@ -598,7 +595,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       const SizedBox(width: HubSpacing.xs),
                       Expanded(
                         child: Text(
-                          'Chế độ chỉ xem sổ quỹ (${state.currentAccessLevel(space).shortLabelFor(space)}). Chỉ Quản trị / Thủ quỹ mới có thể thêm hoặc sửa thu chi.',
+                          'Chỉ quản trị viên hoặc thủ quỹ được thêm, sửa thu chi.',
                           style: TextStyle(
                             fontSize: HubFontSize.caption,
                             fontWeight: FontWeight.w600,
@@ -753,7 +750,6 @@ class _FinancesScreenState extends State<FinancesScreen> {
                           isDense: true,
                           contentPadding: const EdgeInsets.symmetric(vertical: HubSpacing.xs),
                           labelText: 'Ghi nhanh khoản chi',
-                          hintText: 'Ví dụ: mua sữa 250k',
                           hintStyle: TextStyle(fontFamily: AppTheme.fontFamily,
                             fontSize: HubFontSize.small,
                             color: AppTheme.muted(context),
@@ -763,7 +759,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Mở Form Thu / Chi chi tiết',
+                      tooltip: 'Thu / chi chi tiết',
                       visualDensity: VisualDensity.compact,
                       icon: Icon(Icons.tune_rounded,
                           size: 19, color: AppTheme.muted(context)),
@@ -798,23 +794,6 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       ),
                       onPressed: () => _handleQuickLog(state),
                       child: const Text('Ghi', style: TextStyle(fontSize: HubFontSize.small)),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: HubSpacing.xs),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: HubSpacing.xxs),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Ghi khoản thu hoặc chọn danh mục: bấm "Thu / Chi chi tiết".',
-                        style: TextStyle(
-                          fontSize: HubFontSize.caption,
-                          color: AppTheme.muted(context),
-                        ),
-                      ),
                     ),
                   ],
                 ),
@@ -902,7 +881,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     ? Padding(
                         padding: const EdgeInsets.all(HubSpacing.md),
                         child: Text(
-                          'Chưa có hóa đơn định kỳ nào trong không gian này.',
+                          'Chưa có hóa đơn định kỳ.',
                           style: TextStyle(color: AppTheme.muted(context)),
                         ),
                       )
@@ -1011,7 +990,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
 
               // 5. CUSTOM PILL SEGMENT SWITCHER + SEARCH + WINDOWED PAGINATION (20/page)
               SectionHeader(
-                title: 'Lịch Sử Thu Chi (${filtered.length})',
+                title: 'Lịch sử thu chi (${filtered.length})',
               ),
               const SizedBox(height: HubSpacing.xs),
               HubSegmentedBar<String>(
@@ -1036,7 +1015,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   decoration: const InputDecoration(
                     isDense: true,
                     prefixIcon: Icon(Icons.search_rounded, size: 19),
-                    hintText: 'Tìm giao dịch theo tên, danh mục, tháng...',
+                    hintText: 'Tìm giao dịch',
                   ),
                 ),
               ],
@@ -1058,7 +1037,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   return const HubEmptyState(
                     icon: Icons.receipt_long_outlined,
                     title: 'Không có giao dịch phù hợp',
-                    subtitle: 'Thử đổi bộ lọc hoặc bấm "+ Thu / Chi chi tiết" để thêm mới.',
+                    subtitle: 'Thử đổi bộ lọc.',
                   );
                 }
                 return Column(
@@ -1101,7 +1080,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       OutlinedButton.icon(
                         icon: const Icon(Icons.expand_more_rounded, size: 18),
                         label: Text(
-                          'Xem thêm (${remaining > 20 ? 20 : remaining} / còn $remaining giao dịch)',
+                          'Xem thêm ($remaining)',
                         ),
                         onPressed: () {
                           HubHaptics.selection();

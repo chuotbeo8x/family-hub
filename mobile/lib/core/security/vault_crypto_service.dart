@@ -116,7 +116,7 @@ class VaultCryptoService {
   /// Triggers STRICT biometric-only prompt (`biometricOnly: true`) so Android NEVER overlaps
   /// device screen-lock PIN with the Family Hub app PIN (Method A).
   Future<({bool authenticated, bool supported})> authenticateBiometric({
-    String reason = 'Quét vân tay / khuôn mặt để mở khóa nội dung bảo mật',
+    String reason = 'Dùng vân tay hoặc khuôn mặt để mở',
   }) async {
     if (!Platform.isAndroid && !Platform.isIOS) {
       return (authenticated: false, supported: false);

@@ -360,12 +360,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             color: AppTheme.ink(context),
                           ),
                         ),
-                        const SizedBox(height: HubSpacing.xxs),
-                        Text(
-                          'Nhấn "+ Thêm lịch" để tạo sự kiện hoặc vuốt ngang để chuyển tuần/tháng.',
-                          style: TextStyle(
-                              fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
-                        ),
                       ],
                     ),
                   ),
@@ -400,7 +394,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             SoftSurfaceCard(
               padding: const EdgeInsets.all(HubSpacing.md),
               child: Text(
-                'Tuần này chưa có mốc lịch nào theo bộ lọc hiện tại.',
+                'Tuần này chưa có lịch.',
                 style:
                     TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context)),
               ),
@@ -437,7 +431,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       'Giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})',
                   subtitle: nextAnniv.member.biography.isNotEmpty
                       ? nextAnniv.member.biography
-                      : '${nextAnniv.member.branch} • Lễ giỗ tại Nhà thờ Họ',
+                      : '${nextAnniv.member.branch}',
                   lunarLabel:
                       '${nextAnniv.member.deathAnniversaryLunar} • Còn ${nextAnniv.daysUntil} ngày',
                   heritageKeyword: 'Giỗ',
@@ -935,7 +929,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           : null,
       onSave: (pageCtx, _) {
         if (titleCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Vui lòng nhập tên sự kiện.');
+          showHubSnackBar(pageCtx, 'Nhập tên sự kiện.');
           return false;
         }
         final solar = SolarDate(
@@ -989,7 +983,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(
                   labelText: 'Tên sự kiện',
-                  hintText: 'VD: Sinh nhật bố, Họp họ đầu năm...',
                 ),
               ),
               const SizedBox(height: HubSpacing.sm),
@@ -1053,7 +1046,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 minLines: 3,
                 textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(
-                  labelText: 'Ghi chú / Địa điểm / Giờ tổ chức',
+                  labelText: 'Ghi chú',
                   alignLabelWithHint: true,
                 ),
               ),

@@ -613,8 +613,8 @@ class HubOfflineBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final role = HubColors.neutral(context);
     final text = pendingCount > 0
-        ? 'Đang ngoại tuyến · còn $pendingCount thay đổi chưa gửi'
-        : 'Đang ngoại tuyến · sẽ cập nhật khi có mạng';
+        ? 'Mất mạng · còn $pendingCount thay đổi chưa gửi'
+        : 'Mất mạng · sẽ cập nhật khi có mạng';
     return Semantics(
       liveRegion: true,
       child: Container(

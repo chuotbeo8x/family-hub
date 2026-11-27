@@ -235,7 +235,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                   Text(
                                     member.burialPlace.isNotEmpty
                                         ? member.burialPlace
-                                        : 'Đã lưu tọa độ GPS mộ phần',
+                                        : 'Đã lưu vị trí mộ',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
                                       fontSize: HubFontSize.small,
@@ -417,7 +417,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                 ctx,
                                 title: 'Xóa hồ sơ thành viên?',
                                 message:
-                                    'Xóa "${member.name}" khỏi Cây Gia Phả? Hành động này không thể hoàn tác.',
+                                    'Xoá "${member.name}" khỏi gia phả? Không hoàn tác được.',
                               );
                               if (!ok) return;
                               state.removeMember(member.id);
@@ -505,7 +505,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
       accentColor: AppTheme.primaryAmber,
       onSave: (pageCtx, setFormState) {
         if (nameCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Vui lòng nhập họ và tên thành viên.');
+          showHubSnackBar(pageCtx, 'Nhập họ và tên thành viên.');
           return false;
         }
         final parent = selectedParentId != null
@@ -611,7 +611,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             content: Text(
               result.valid
                   ? 'Đã lưu hồ sơ ${nameCtrl.text.trim()}.'
-                  : 'Lỗi quan hệ phả hệ: ${result.error}',
+                  : '${result.error}',
             ),
           ),
         );
@@ -634,7 +634,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 );
                 setFormState(() {
                   duplicateWarning = dups.isNotEmpty
-                      ? 'Phát hiện hồ sơ có thể trùng: ${dups.first.name} (${dups.first.branch}). Đề xuất kiểm tra trước khi tạo mới.'
+                      ? 'Đã có ${dups.first.name} (${dups.first.branch}). Kiểm tra trước khi thêm.'
                       : null;
                 });
               },
@@ -694,7 +694,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             const SizedBox(height: HubSpacing.sm),
             HubProvincePicker(
               value: province,
-              label: 'Tỉnh / Thành phố đang sống hoặc quê quán',
+              label: 'Quê quán, nơi ở',
               onChanged: (v) => setFormState(() => province = v),
             ),
           ],
@@ -711,14 +711,12 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 HubSelectOption(
                   value: 'PATERNAL',
                   label: 'Bên nội (cây phụ hệ)',
-                  subtitle: 'Hiển thị trực tiếp trên sơ đồ chính của dòng họ',
                   icon: Icons.account_tree_rounded,
                   color: AppTheme.primaryAmberDark,
                 ),
                 HubSelectOption(
                   value: 'SELF',
                   label: 'Bản thân (Chủ hộ)',
-                  subtitle: 'Điểm gốc mặc định của Mạng lưới 360°',
                   icon: Icons.person_pin_circle_rounded,
                   color: AppTheme.primaryEmeraldDark,
                 ),
@@ -732,7 +730,6 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 HubSelectOption(
                   value: 'SPOUSE',
                   label: 'Dâu / rể (vợ / chồng)',
-                  subtitle: 'Liên kết hôn phối với thành viên trong họ',
                   icon: Icons.favorite_rounded,
                   color: AppTheme.loveRose,
                 ),
@@ -801,7 +798,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
               minLines: 4,
               maxLines: 8,
               decoration: const InputDecoration(
-                labelText: 'Tiểu sử / Công đức / Ghi chú gia sử',
+                labelText: 'Tiểu sử',
                 alignLabelWithHint: true,
               ),
             ),
@@ -848,7 +845,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
               ),
               const Divider(height: 22),
               const Text(
-                'MỘ PHẦN & CHỈ ĐƯỜNG TẢO MỘ',
+                'MỘ PHẦN',
                 style: TextStyle(
                   fontSize: HubFontSize.caption,
                   fontWeight: FontWeight.w700,
@@ -861,7 +858,6 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 controller: burialPlaceCtrl,
                 decoration: const InputDecoration(
                   labelText: 'Nghĩa trang / Khu vực an táng',
-                  hintText: 'VD: Nghĩa trang nhân dân thôn Đông, Hải Dương',
                 ),
               ),
               const SizedBox(height: HubSpacing.sm),
@@ -870,8 +866,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 minLines: 2,
                 maxLines: 4,
                 decoration: const InputDecoration(
-                  labelText: 'Chỉ dẫn chi tiết vị trí mộ (hàng, lô, vật mốc...)',
-                  hintText: 'VD: Khu A, hàng 3 từ cổng vào, bên cạnh cây đa',
+                  labelText: 'Chỉ dẫn tìm mộ',
                   alignLabelWithHint: true,
                 ),
               ),
@@ -879,8 +874,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
               TextField(
                 controller: burialCoordsCtrl,
                 decoration: const InputDecoration(
-                  labelText: 'Tọa độ GPS hoặc dán link Google Maps',
-                  hintText: 'VD: 20.9373, 106.3146 hoặc link maps.google.com',
+                  labelText: 'Vị trí trên bản đồ',
                 ),
                 onChanged: (v) {
                   final parsed = parseGoogleMapsCoords(v);
@@ -902,7 +896,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.my_location_rounded, size: 18),
-                      label: const Text('Lấy GPS hiện tại'),
+                      label: const Text('Lấy vị trí hiện tại'),
                       onPressed: fetchingBurialGps
                           ? null
                           : () async {
@@ -922,7 +916,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                 }
                               });
                               if (loc == null && pageCtx.mounted) {
-                                showHubSnackBar(pageCtx, 'Không lấy được GPS lúc này. Bạn có thể dán link Google Maps hoặc tọa độ trực tiếp.');
+                                showHubSnackBar(pageCtx, 'Chưa lấy được vị trí. Dán đường dẫn Google Maps vào ô trên.');
                               }
                             },
                     ),
@@ -958,7 +952,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                     const SizedBox(width: HubSpacing.xs),
                     const Expanded(
                       child: Text(
-                        'Đã đính kèm ảnh nhận diện mộ phần',
+                        'Đã thêm ảnh mộ',
                         style: TextStyle(
                           fontSize: HubFontSize.caption,
                           color: AppTheme.primaryEmeraldDark,
@@ -1082,7 +1076,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                 focusedBorder: InputBorder.none,
                                 isDense: true,
                                 contentPadding: EdgeInsets.zero,
-                                hintText: 'Gõ tên hoặc vai vế, có dấu hay không đều được',
+                                hintText: 'Tìm tên',
                                 hintStyle: TextStyle(fontFamily: AppTheme.fontFamily,
                                   fontSize: HubFontSize.small,
                                   color: AppTheme.muted(context),
@@ -1206,7 +1200,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                   size: 14, color: AppTheme.muted(context)),
                               const SizedBox(width: HubSpacing.xxs),
                               Text(
-                                'Vuốt / Chụm • Chạm thẻ xem chi tiết',
+                                'Chạm vào người để xem',
                                 style: TextStyle(
                                   fontSize: HubFontSize.caption,
                                   fontWeight: FontWeight.w600,

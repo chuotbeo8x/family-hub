@@ -38,7 +38,6 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
     final clanName = state.spaceTitleFor(AppSpace.clan);
     setState(() => _exporting = true);
     try {
-      late final String filePath;
       if (_selectedKind == _ClanPdfKind.genealogyBook) {
         final appendix = _includeHeritageAppendix
             ? state
@@ -52,7 +51,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                     ))
                 .toList()
             : const <({String title, String author, String content})>[];
-        filePath = await NativeActionsService.generateAndShareGenealogyPdf(
+        await NativeActionsService.generateAndShareGenealogyPdf(
           clanName: clanName,
           members: state.genealogy.members,
           preface: clanCfg.genealogyBookPreface,
@@ -62,8 +61,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
           shareImmediately: true,
         );
       } else {
-        filePath =
-            await NativeActionsService.generateAndShareAnniversaryCalendarPdf(
+        await NativeActionsService.generateAndShareAnniversaryCalendarPdf(
           clanName: clanName,
           members: state.genealogy.members,
           year: _selectedYear,
@@ -73,7 +71,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
         );
       }
       if (!mounted) return;
-      showHubSnackBar(context, 'Đã xuất file PDF thành công: $filePath');
+      showHubSnackBar(context, 'Đã lưu file PDF.');
     } catch (e, stack) {
       // Keep the technical detail for debugging; people only need to know
       // it did not work and how to try again.
@@ -185,7 +183,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text(
-                      'Đính kèm phụ lục Nếp Nhà (Gia phong & Ký ức)',
+                      'Kèm bài viết Nếp nhà',
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                     value: _includeHeritageAppendix,
@@ -196,7 +194,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
               ),
               const SizedBox(height: HubSpacing.md),
               HubFormSection(
-                title: 'Xem trước danh sách phả đồ (${members.length} người)',
+                title: 'Xem trước (${members.length} người)',
                 children: [
                   for (var i = 0; i < members.length; i++) ...[
                     if (i > 0) const Divider(height: 16),
@@ -236,7 +234,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                   ),
                   const SizedBox(height: HubSpacing.xs),
                   Text(
-                    'Bảng Lịch Giỗ Chạp năm $_selectedYear được sắp xếp sẵn theo thứ tự thời gian Dương lịch, thuận tiện in treo tại Nhà thờ Tổ hoặc gửi con cháu.',
+                    'Xếp theo ngày dương lịch năm $_selectedYear.',
                     style: TextStyle(
                       fontSize: HubFontSize.small,
                       height: 1.45,
@@ -248,11 +246,11 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
               const SizedBox(height: HubSpacing.md),
               HubFormSection(
                 title:
-                    'Xem trước Lịch Giỗ năm $_selectedYear (${anniversaryPreview.length} ngày)',
+                    'Xem trước (${anniversaryPreview.length} ngày)',
                 children: anniversaryPreview.isEmpty
                     ? [
                         Text(
-                          'Chưa có thành viên nào có ngày giỗ Âm lịch trong Gia phả.',
+                          'Chưa có ngày giỗ nào trong gia phả.',
                           style: TextStyle(color: AppTheme.muted(context)),
                         ),
                       ]
@@ -306,8 +304,8 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                   : const Icon(Icons.picture_as_pdf_rounded),
               label: Text(
                 _selectedKind == _ClanPdfKind.genealogyBook
-                    ? 'Xuất & Chia sẻ Sách Gia Phả (PDF)'
-                    : 'Xuất & Chia sẻ Lịch Giỗ Năm $_selectedYear (PDF)',
+                    ? 'In / gửi sách gia phả'
+                    : 'In / gửi lịch giỗ $_selectedYear',
               ),
               onPressed: _exporting ? null : _exportNow,
             ),

@@ -233,7 +233,7 @@ void showUnifiedCalendarItemDetailSheet(
                     icon: const Icon(Icons.event_available_rounded),
                     label: Text(item.isCompleted
                         ? 'Hủy trạng thái đã đặt lịch'
-                        : 'Đánh dấu đã đặt lịch đăng kiểm'),
+                        : 'Đã đặt lịch đăng kiểm'),
                     onPressed: () {
                       HubHaptics.light();
                       state.toggleInspectionBooked(item.sourceId);
@@ -247,7 +247,7 @@ void showUnifiedCalendarItemDetailSheet(
                       backgroundColor: AppTheme.primaryEmeraldDark,
                     ),
                     icon: const Icon(Icons.directions_rounded, size: 19),
-                    label: const Text('Chỉ đường tới Mộ phần (Google Maps)'),
+                    label: const Text('Chỉ đường tới mộ'),
                     onPressed: () async {
                       await NativeActionsService.openGoogleMapsNavigation(
                         lat: burialMember.burialLat,

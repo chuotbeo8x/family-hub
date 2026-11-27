@@ -26,7 +26,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _nickCtrl = TextEditingController();
   final _birthCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
-  final _provinceCtrl = TextEditingController(text: 'Hà Nội');
+  final _provinceCtrl = TextEditingController();
   final _familyNameCtrl = TextEditingController();
   final _clanNameCtrl = TextEditingController();
 
@@ -60,7 +60,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (cleanName.isEmpty) {
       showHubSnackBar(
         context,
-        'Vui lòng nhập họ và tên của bạn ở Bước 1.',
+        'Nhập họ và tên ở bước 1.',
         icon: Icons.info_outline_rounded,
         accentColor: AppTheme.primaryAmber,
       );
@@ -210,7 +210,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             color: AppTheme.accentIndigo,
             title: 'Tôi có Mã mời / Quét QR',
             subtitle:
-                'Gia nhập Gia đình hoặc Dòng họ đã có và tự động liên kết hồ sơ của bạn.',
+                'Vào gia đình hoặc dòng họ người thân đã tạo.',
             onTap: () async {
               HubHaptics.selection();
               await showRedeemInviteSheet(context, state);
@@ -222,7 +222,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             color: AppTheme.primaryAmber,
             title: 'Thiết lập máy cho Ông/Bà',
             subtitle:
-                'Ghép nối nhanh bằng mã QR không cần mật khẩu, vào thẳng Chế Độ Chữ Lớn.',
+                'Nhập mã là dùng được, chữ lớn dễ nhìn.',
             onTap: () async {
               HubHaptics.selection();
               await showRedeemInviteSheet(
@@ -259,7 +259,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           context,
           stepIndex: 1,
           title: 'Hồ sơ của bạn',
-          subtitle: 'Dùng để nhận diện bạn trên Tổ ấm và Cây Gia Phả.',
           onBack: () => setState(() => _step = 0),
         ),
         Expanded(
@@ -277,7 +276,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       textCapitalization: TextCapitalization.words,
                       decoration: const InputDecoration(
                         labelText: 'Họ và tên',
-                        hintText: 'VD: Nguyễn Văn Minh',
                         prefixIcon: Icon(Icons.person_rounded),
                       ),
                     ),
@@ -286,13 +284,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       controller: _nickCtrl,
                       decoration: const InputDecoration(
                         labelText: 'Tên gọi ở nhà (tùy chọn)',
-                        hintText: 'VD: Bố Bắp, Anh Minh...',
                         prefixIcon: Icon(Icons.tag_faces_rounded),
                       ),
                     ),
                     const SizedBox(height: HubSpacing.sm),
                     HubChoiceChips<PersonGender>(
-                      label: 'Giới tính (để tự động tính xưng hô)',
+                      label: 'Giới tính',
                       value: _gender,
                       options: const [
                         HubSelectOption(
@@ -329,7 +326,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       keyboardType: TextInputType.phone,
                       decoration: const InputDecoration(
                         labelText: 'Số điện thoại',
-                        hintText: 'VD: 0912345678',
                         prefixIcon: Icon(Icons.phone_outlined),
                       ),
                     ),
@@ -337,7 +333,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     TextField(
                       controller: _provinceCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'Tỉnh / Thành phố đang sinh sống',
+                        labelText: 'Tỉnh, thành phố',
                         prefixIcon: Icon(Icons.location_on_outlined),
                       ),
                     ),
@@ -350,24 +346,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     minimumSize: const Size(double.infinity, 52),
                   ),
                   icon: const Icon(Icons.arrow_forward_rounded),
-                  label: const Text('Tiếp tục • Tạo Tổ Ấm'),
+                  label: const Text('Tiếp tục'),
                   onPressed: () {
                     if (_nameCtrl.text.trim().isEmpty) {
                       showHubSnackBar(
                         context,
-                        'Vui lòng nhập họ và tên của bạn.',
+                        'Nhập họ và tên.',
                         icon: Icons.info_outline_rounded,
                         accentColor: AppTheme.primaryAmber,
                       );
                       return;
-                    }
-                    if (_familyNameCtrl.text.trim().isEmpty) {
-                      final lastName = _nameCtrl.text.trim().split(' ').last;
-                      _familyNameCtrl.text = 'Tổ ấm $lastName';
-                    }
-                    if (_clanNameCtrl.text.trim().isEmpty) {
-                      final surname = _nameCtrl.text.trim().split(' ').first;
-                      _clanNameCtrl.text = 'Dòng họ $surname';
                     }
                     HubHaptics.selection();
                     setState(() => _step = 2);
@@ -389,7 +377,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           context,
           stepIndex: 2,
           title: 'Tổ ấm & người thân',
-          subtitle: 'Bạn có thể thêm nhanh vài người thân hoặc bổ sung sau bất cứ lúc nào.',
+          subtitle: 'Thêm sau cũng được.',
           onBack: () => setState(() => _step = 1),
         ),
         Expanded(
@@ -406,7 +394,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       controller: _familyNameCtrl,
                       decoration: const InputDecoration(
                         labelText: 'Tên gia đình / tổ ấm',
-                        hintText: 'VD: Tổ ấm Minh – Lan',
                         prefixIcon: Icon(Icons.home_rounded),
                       ),
                     ),
@@ -414,8 +401,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     TextField(
                       controller: _clanNameCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'Tên Dòng Họ (tùy chọn)',
-                        hintText: 'VD: Dòng họ Nguyễn Văn',
+                        labelText: 'Tên dòng họ (tùy chọn)',
                         prefixIcon: Icon(Icons.account_tree_rounded),
                       ),
                     ),
@@ -487,7 +473,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                   icon: const Icon(Icons.check_circle_rounded),
                   label: const Text(
-                    'Hoàn tất & Vào Tổ Ấm',
+                    'Hoàn tất',
                     style: TextStyle(fontSize: HubFontSize.body, fontWeight: FontWeight.w700),
                   ),
                   onPressed: () => _finishCreateNew(state),
@@ -569,7 +555,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     BuildContext context, {
     required int stepIndex,
     required String title,
-    required String subtitle,
+    String? subtitle,
     required VoidCallback onBack,
   }) {
     return Padding(
@@ -609,14 +595,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     color: AppTheme.ink(context),
                   ),
                 ),
-                const SizedBox(height: HubSpacing.xxs),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: HubFontSize.small,
-                    color: AppTheme.muted(context),
+                if (subtitle != null) ...[
+                  const SizedBox(height: HubSpacing.xxs),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: HubFontSize.small,
+                      color: AppTheme.muted(context),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
