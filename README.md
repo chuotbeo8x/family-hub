@@ -1,19 +1,19 @@
-# Family Hub — Android APK Preview (v11)
+# Family Hub — Android APK Preview (v12)
 
-Bản dựng Android Release APK mới nhất (**v11 — Luồng Thành Viên, Khởi Tạo, Đăng Nhập Tiến Dần, Liên Kết Hồ Sơ / QR / Gộp Trùng & Đa Không Gian 1–N**) từ nhánh `feat/complete-spec-app` (`802c1eb`).
+Bản dựng Android Release APK mới nhất (**v12 — Trung tâm Thông báo Hành động, Hộp thư Duyệt & RSVP Mâm cỗ, và Tin nhắn Có Ngữ Cảnh 3 Kênh**) từ nhánh `feat/complete-spec-app` (`b8de359`).
 
 ## Tải cài đặt trực tiếp
-- **Máy Android hiện đại (64-bit, khuyên dùng):** [family-hub-arm64-v8a.apk](https://github.com/chuotbeo8x/family-hub/raw/apk-preview/family-hub-arm64-v8a.apk) (~22.5 MB)
-- **Máy Android cũ hơn (32-bit):** [family-hub-armeabi-v7a.apk](https://github.com/chuotbeo8x/family-hub/raw/apk-preview/family-hub-armeabi-v7a.apk) (~20.6 MB)
+- **Máy Android hiện đại (64-bit, khuyên dùng):** [family-hub-arm64-v8a.apk](https://github.com/chuotbeo8x/family-hub/raw/apk-preview/family-hub-arm64-v8a.apk) (~22.7 MB)
+- **Máy Android cũ hơn (32-bit):** [family-hub-armeabi-v7a.apk](https://github.com/chuotbeo8x/family-hub/raw/apk-preview/family-hub-armeabi-v7a.apk) (~20.7 MB)
 
-## Điểm mới nổi bật ở bản v11
-1. **Mô hình định danh thống nhất (`Account` – `PersonRecord` – `SpaceMembership`)**: Liên kết một `personId` xuyên suốt Hồ sơ Cá nhân, Gia đình, Dòng họ và Gia phả với 4 trạng thái vòng đời (`Đã xác thực`, `Đã gửi mời`, `Quản lý hộ`, `Đã mất`) và đồng bộ 2 chiều có tôn trọng quyền riêng tư `sharePhoneWithClan`.
-2. **Xưng hô tương đối theo góc nhìn (`RelativeKinshipResolver`)**: Tự động tính quan hệ tiếng Việt (`Vợ`/`Chồng`, `Bố chồng`/`Mẹ vợ`, `Bố`/`Mẹ`, `Con`...) dựa trên đồ thị gia phả và người đang xem.
-3. **Màn hình Khởi tạo lần đầu (`OnboardingScreen`) 4 hướng**:
-   - Tạo mới Gia đình thật sạch 100% dữ liệu mẫu (2 bước: hồ sơ của bạn + tổ ấm & thêm nhanh người thân).
-   - Gia nhập bằng Mã mời / QR (`FH-XXXX`, `CL-XXXX`).
-   - Ghép máy cho Ông/Bà bằng QR không cần mật khẩu (`SR-XXXX`, hiệu lực 30 phút) vào thẳng Chế Độ Người Cao Tuổi.
-   - Xem thử với dữ liệu mẫu (kèm banner chuyển nhanh sang "Tạo gia đình thật").
-4. **Đăng nhập tiến dần (Offline-First Progressive Auth)**: Dùng ngoại tuyến hoàn toàn, nâng cấp bất cứ lúc nào bằng SĐT OTP (tự động nhận hồ sơ khớp SĐT) hoặc Google, tách biệt hoàn toàn với Khóa Két sắt (Vân tay + Mã PIN riêng).
-5. **Quản trị hồ sơ nâng cao**: Mời đích danh 1–1, mã mời nhóm kèm duyệt yêu cầu nhận hồ sơ (`ProfileClaimRequest`), cảnh báo trùng lặp khi thêm thành viên, công cụ Gộp hồ sơ trùng bảo toàn liên kết gia phả (`mergeDuplicatePersons`), và chuyển quyền Quản trị / Trưởng họ 2 bước an toàn.
-6. **Đa không gian 1–N (Nhiều Gia đình & Nhiều Dòng họ)**: Tạo và chuyển đổi linh hoạt giữa nhiều Tổ ấm (nhà riêng, nhà nội, nhà ngoại) và nhiều Dòng họ (họ nội, họ ngoại) ngay trên Bộ chọn Không gian.
+## Điểm mới nổi bật ở bản v12
+1. **Trung tâm Thông báo Hành động (`InboxHubScreen` — mở từ Chuông + Badge đỏ trên AppBar):**
+   - Phân cấp 4 mức ưu tiên (`P0 Khẩn cấp` → `P3 Gắn kết`), tự động tổng hợp nhắc thuốc, giỗ chạp, hóa đơn, việc nhà, duyệt hồ sơ & Break-Glass.
+   - Xử lý **1 chạm ngay trên thông báo** (*Đã uống ngay*, *Đánh dấu đã trả*, *Hoàn thành*, *Duyệt hồ sơ*, *Thu hồi mở két khẩn cấp*, *Hoãn 30 phút*).
+   - **3 Kênh thông báo Android độc lập** (`family_hub_emergency`, `family_hub_reminders`, `family_hub_messages`), tôn trọng **Giờ yên tĩnh 22:00–06:30** (riêng P0 SOS & Break-Glass luôn xuyên qua), kèm tùy chọn **Bản tin tóm tắt sáng (Daily Digest)**.
+2. **Tin nhắn có Ngữ cảnh (3 Kênh — Không loãng tin như Zalo):**
+   - **Góc Gia Đình:** Nhắn nhanh + Ghim + Trả lời trích dẫn + Thả cảm xúc (`❤️ 👍 🙏`) + **Smart Action Chip** tự động phát hiện số tiền trong tin nhắn để **Ghi vào Thu Chi** hoặc **Tạo Việc Nhà** chỉ bằng 1 chạm.
+   - **Bảng Tin Dòng Họ:** Chỉ Trưởng họ / Ban quản trị đăng thông báo chính thức (chống spam nhóm họ), hỗ trợ xác nhận đã xem & chuyển tiếp nhanh sang Zalo/SMS.
+   - **Hộp Thư Ông/Bà 2 chiều:** Trên **Chế Độ Người Cao Tuổi**, Ông/Bà có 4 nút **trả lời nhanh 1 chạm chữ cực lớn** (*Đã đọc cảm ơn con*, *Đã uống thuốc*, *Ông/Bà khỏe*, *Gọi lại cho con*) không cần gõ bàn phím.
+3. **Hộp thư Cần duyệt & RSVP Tính Mâm Cỗ:**
+   - Gom duyệt nhận hồ sơ (`ProfileClaimRequest`), thu hồi mã mời, kiểm soát Break-Glass 48h, và **Xác nhận tham dự (RSVP) Lễ Giỗ Tổ / Họp mặt** tự động cộng tổng số người lớn/trẻ em và **ước tính số mâm cỗ (6 người/mâm)**.
