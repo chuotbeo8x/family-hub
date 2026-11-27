@@ -109,4 +109,28 @@ describe('v12 Inbox, Quiet Hours, RSVP Banquet Summary & Smart Message Hints', (
     expect(digest.body).toContain('1. Uống thuốc huyết áp 07:30');
     expect(digest.body).toContain('2. Hạn thanh toán tiền điện');
   });
+
+  test('paginateByCursor returns deterministic pages with nextCursor and hasMore', () => {
+    const { paginateByCursor } = require('../../src/utils/pagination');
+    const all = Array.from({ length: 45 }, (_, i) => ({ id: `item_${i + 1}`, idx: i + 1 }));
+
+    const p1 = paginateByCursor(all, { limit: 20 });
+    expect(p1.items).toHaveLength(20);
+    expect(p1.items[0].id).toBe('item_1');
+    expect(p1.nextCursor).toBe('item_20');
+    expect(p1.hasMore).toBe(true);
+    expect(p1.totalCount).toBe(45);
+
+    const p2 = paginateByCursor(all, { cursor: p1.nextCursor, limit: 20 });
+    expect(p2.items).toHaveLength(20);
+    expect(p2.items[0].id).toBe('item_21');
+    expect(p2.nextCursor).toBe('item_40');
+    expect(p2.hasMore).toBe(true);
+
+    const p3 = paginateByCursor(all, { cursor: p2.nextCursor, limit: 20 });
+    expect(p3.items).toHaveLength(5);
+    expect(p3.items[0].id).toBe('item_41');
+    expect(p3.nextCursor).toBeNull();
+    expect(p3.hasMore).toBe(false);
+  });
 });

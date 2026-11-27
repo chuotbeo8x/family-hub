@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_select.dart';
 import 'account_identity_sheets.dart';
 
@@ -313,13 +314,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 HubFormSection(
                   title: 'Liên hệ & Quê quán (tuỳ chọn)',
                   children: [
-                    TextField(
-                      controller: _birthCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Ngày sinh (dd/MM/yyyy)',
-                        hintText: 'VD: 15/08/1990',
-                        prefixIcon: Icon(Icons.cake_outlined),
-                      ),
+                    HubDatePickerField(
+                      label: 'Ngày sinh',
+                      value: _birthCtrl.text,
+                      firstDate: DateTime(1920),
+                      lastDate: DateTime.now(),
+                      allowClear: true,
+                      showQuickChips: false,
+                      onChanged: (v) => setState(() => _birthCtrl.text = v),
                     ),
                     const SizedBox(height: 12),
                     TextField(

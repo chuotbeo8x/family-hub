@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../notifications/local_alarm_service.dart';
@@ -185,6 +186,20 @@ class CareSuggestion {
       );
 }
 
+class CalendarNavIntent {
+  final DateTime? focusDate;
+  final bool scrollToWeekSummary;
+  final AppSpace? spaceFilter;
+  final int nonce;
+
+  const CalendarNavIntent({
+    this.focusDate,
+    this.scrollToWeekSummary = false,
+    this.spaceFilter,
+    required this.nonce,
+  });
+}
+
 class MedicineDose {
   final int alarmId;
   final String title;
@@ -194,6 +209,9 @@ class MedicineDose {
   final bool taken;
   final String? takenAtLabel;
   final AppSpace spaceOwner;
+  final bool alarmEnabled;
+  final String mealTiming; // 'Trước ăn' | 'Sau ăn' | 'Trước khi ngủ' | 'Bất kỳ'
+  final List<int> repeatDays; // 1=T2..7=CN, empty = Hằng ngày
 
   const MedicineDose({
     required this.alarmId,
@@ -204,7 +222,19 @@ class MedicineDose {
     this.taken = false,
     this.takenAtLabel,
     this.spaceOwner = AppSpace.family,
+    this.alarmEnabled = true,
+    this.mealTiming = 'Sau ăn',
+    this.repeatDays = const [],
   });
+
+  String get repeatLabel {
+    if (repeatDays.isEmpty || repeatDays.length == 7) return 'Hằng ngày';
+    const names = {1: 'T2', 2: 'T3', 3: 'T4', 4: 'T5', 5: 'T6', 6: 'T7', 7: 'CN'};
+    final sorted = List<int>.from(repeatDays)..sort();
+    return sorted.map((d) => names[d] ?? 'T$d').join(', ');
+  }
+
+  String get scheduleSummary => '$timeLabel • $repeatLabel • $mealTiming';
 
   MedicineDose copyWith({
     String? title,
@@ -215,6 +245,9 @@ class MedicineDose {
     String? takenAtLabel,
     bool clearTakenAt = false,
     AppSpace? spaceOwner,
+    bool? alarmEnabled,
+    String? mealTiming,
+    List<int>? repeatDays,
   }) =>
       MedicineDose(
         alarmId: alarmId,
@@ -225,6 +258,9 @@ class MedicineDose {
         taken: taken ?? this.taken,
         takenAtLabel: clearTakenAt ? null : (takenAtLabel ?? this.takenAtLabel),
         spaceOwner: spaceOwner ?? this.spaceOwner,
+        alarmEnabled: alarmEnabled ?? this.alarmEnabled,
+        mealTiming: mealTiming ?? this.mealTiming,
+        repeatDays: repeatDays ?? this.repeatDays,
       );
 
   Map<String, dynamic> toJson() => {
@@ -236,6 +272,9 @@ class MedicineDose {
         'taken': taken,
         'takenAtLabel': takenAtLabel,
         'spaceOwner': spaceOwner.name,
+        'alarmEnabled': alarmEnabled,
+        'mealTiming': mealTiming,
+        'repeatDays': repeatDays,
       };
 
   factory MedicineDose.fromJson(Map<String, dynamic> j) => MedicineDose(
@@ -247,6 +286,12 @@ class MedicineDose {
         taken: j['taken'] as bool? ?? false,
         takenAtLabel: j['takenAtLabel'] as String?,
         spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
+        alarmEnabled: j['alarmEnabled'] as bool? ?? true,
+        mealTiming: j['mealTiming'] as String? ?? 'Sau ăn',
+        repeatDays: (j['repeatDays'] as List<dynamic>?)
+                ?.map((e) => (e as num).toInt())
+                .toList() ??
+            const [],
       );
 }
 
@@ -1115,8 +1160,11 @@ class FamilyHubState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Timer? _persistDebounceTimer;
+
   @override
   void dispose() {
+    _persistDebounceTimer?.cancel();
     genealogy.removeListener(_onGenealogyChanged);
     super.dispose();
   }
@@ -1163,11 +1211,57 @@ class FamilyHubState extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Coalesces rapid consecutive mutations (300ms window) on SQLite to keep UI 60fps.
+  void _schedulePersist() {
+    if (storage is MemoryKeyValueStore) {
+      unawaited(_persist());
+      return;
+    }
+    _persistDebounceTimer?.cancel();
+    _persistDebounceTimer = Timer(
+      const Duration(milliseconds: 300),
+      () => unawaited(_persist()),
+    );
+  }
+
+  Future<void> flushPersistence() async {
+    _persistDebounceTimer?.cancel();
+    _persistDebounceTimer = null;
+    await _persist();
+  }
+
   void _commit() {
     _syncActiveSpaceInstance();
     _invalidateComputedCaches();
-    _persist();
+    _schedulePersist();
     notifyListeners();
+  }
+
+  // ==================== CROSS-TAB DEEP-LINK INTENTS ====================
+  CalendarNavIntent? _pendingCalendarIntent;
+  int _navIntentNonce = 0;
+
+  CalendarNavIntent? get pendingCalendarIntent => _pendingCalendarIntent;
+
+  void openCalendarWithIntent({
+    DateTime? focusDate,
+    bool scrollToWeekSummary = false,
+    AppSpace? spaceFilter,
+  }) {
+    _pendingCalendarIntent = CalendarNavIntent(
+      focusDate: focusDate,
+      scrollToWeekSummary: scrollToWeekSummary,
+      spaceFilter: spaceFilter,
+      nonce: ++_navIntentNonce,
+    );
+    _currentTabIndex = 1;
+    notifyListeners();
+  }
+
+  CalendarNavIntent? consumeCalendarNavIntent() {
+    final intent = _pendingCalendarIntent;
+    _pendingCalendarIntent = null;
+    return intent;
   }
 
   // ==================== UNIFIED IDENTITY, PERSON REGISTRY & MULTI-SPACE (1-N) ====================
@@ -3007,6 +3101,17 @@ class FamilyHubState extends ChangeNotifier {
       spaceOwner: AppSpace.family,
     ),
     HouseholdTask(
+      id: 'task_5',
+      title: 'Chuẩn bị thực đơn ăn dặm & mua trái cây cho Bé Bắp',
+      assignee: 'Trần Thị Mai',
+      assigneeIds: const ['fm2'],
+      dueDate: _todayDdMmYyyy(),
+      recurrence: 'Hằng ngày',
+      category: 'Việc nhà',
+      note: 'Ưu tiên bơ sáp, chuối chín và sữa chua không đường.',
+      spaceOwner: AppSpace.family,
+    ),
+    HouseholdTask(
       id: 'task_3',
       title: 'Đọc 20 trang sách & đi bộ 30 phút buổi tối',
       assignee: 'Nguyễn Hùng',
@@ -3416,6 +3521,21 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       _lastUserLat ?? LocationWeatherService.lastKnownMemoryLocation?.lat;
   double? get lastUserLng =>
       _lastUserLng ?? LocationWeatherService.lastKnownMemoryLocation?.lng;
+
+  String get currentUserProvince {
+    final selfPerson = personForId(currentActorPersonId);
+    if (selfPerson != null && selfPerson.province.trim().isNotEmpty) {
+      return selfPerson.province.trim();
+    }
+    return 'Hà Nội';
+  }
+
+  WeatherSnapshot? get currentUserWeather {
+    final norm = normalizeVietnamese(currentUserProvince);
+    if (_provinceWeather.containsKey(norm)) return _provinceWeather[norm];
+    if (_provinceWeather.isNotEmpty) return _provinceWeather.values.first;
+    return null;
+  }
 
   final List<LoveMessage> _loveMessages = [
     const LoveMessage(
@@ -4715,11 +4835,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   Future<void> _scheduleInitialAlarms() async {
     if (!_appSettings.notifyMedicine) return;
     for (final dose in List<MedicineDose>.from(_medicineDoses)) {
-      if (!dose.taken) {
+      if (!dose.taken && dose.alarmEnabled) {
         await alarmService.scheduleMedicineReminder(
           id: dose.alarmId,
           title: '${dose.title} (${dose.memberName})',
-          body: dose.dosage,
+          body: '${dose.mealTiming} • ${dose.dosage}',
           time: _timeFromLabel(dose.timeLabel),
         );
       }
@@ -4732,6 +4852,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     required String dosage,
     required String memberName,
     AppSpace? spaceOwner,
+    bool alarmEnabled = true,
+    String mealTiming = 'Sau ăn',
+    List<int> repeatDays = const [],
   }) async {
     final newId = DateTime.now().millisecondsSinceEpoch % 100000 + 200;
     final dose = MedicineDose(
@@ -4741,13 +4864,16 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       dosage: dosage.trim(),
       memberName: memberName.trim(),
       spaceOwner: spaceOwner ?? _activeSpace,
+      alarmEnabled: alarmEnabled,
+      mealTiming: mealTiming,
+      repeatDays: repeatDays,
     );
     _medicineDoses.add(dose);
-    if (_appSettings.notifyMedicine) {
+    if (_appSettings.notifyMedicine && dose.alarmEnabled) {
       await alarmService.scheduleMedicineReminder(
         id: dose.alarmId,
         title: '${dose.title} (${dose.memberName})',
-        body: dose.dosage,
+        body: '${dose.mealTiming} • ${dose.dosage}',
         time: _timeFromLabel(dose.timeLabel),
       );
     }
@@ -4759,12 +4885,31 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (idx == -1) return;
     _medicineDoses[idx] = updated;
     await alarmService.cancelReminder(updated.alarmId);
-    if (!updated.taken) {
+    if (!updated.taken && updated.alarmEnabled && _appSettings.notifyMedicine) {
       await alarmService.scheduleMedicineReminder(
         id: updated.alarmId,
         title: '${updated.title} (${updated.memberName})',
-        body: updated.dosage,
+        body: '${updated.mealTiming} • ${updated.dosage}',
         time: _timeFromLabel(updated.timeLabel),
+      );
+    }
+    _commit();
+  }
+
+  Future<void> toggleMedicineAlarmEnabled(int alarmId) async {
+    final idx = _medicineDoses.indexWhere((d) => d.alarmId == alarmId);
+    if (idx == -1) return;
+    final current = _medicineDoses[idx];
+    final nextEnabled = !current.alarmEnabled;
+    _medicineDoses[idx] = current.copyWith(alarmEnabled: nextEnabled);
+    if (!nextEnabled) {
+      await alarmService.cancelReminder(alarmId);
+    } else if (!current.taken && _appSettings.notifyMedicine) {
+      await alarmService.scheduleMedicineReminder(
+        id: current.alarmId,
+        title: '${current.title} (${current.memberName})',
+        body: '${current.mealTiming} • ${current.dosage}',
+        time: _timeFromLabel(current.timeLabel),
       );
     }
     _commit();

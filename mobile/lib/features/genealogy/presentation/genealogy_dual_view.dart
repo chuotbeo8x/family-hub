@@ -5,6 +5,7 @@ import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../data/genealogy_state.dart';
@@ -679,12 +680,12 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: TextField(
-                    controller: birthDateCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Sinh nhật (dd/mm)',
-                      hintText: 'VD: 15/08',
-                    ),
+                  child: HubDatePickerField(
+                    label: 'Sinh nhật',
+                    value: birthDateCtrl.text,
+                    dayMonthOnly: true,
+                    allowClear: true,
+                    onChanged: (v) => setFormState(() => birthDateCtrl.text = v),
                   ),
                 ),
               ],

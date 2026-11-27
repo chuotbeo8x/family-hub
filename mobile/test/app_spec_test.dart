@@ -7,6 +7,7 @@ import 'package:family_hub/core/security/vault_crypto_service.dart';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/utils/lunar_calendar.dart';
+import 'package:family_hub/core/widgets/hub_date_time_picker.dart';
 import 'package:family_hub/features/genealogy/data/genealogy_state.dart';
 import 'package:family_hub/main.dart';
 
@@ -379,14 +380,14 @@ void main() {
       await tester.tap(find.text('Lưu').first);
       await tester.pumpAndSettle();
 
-      // Returned to CalendarScreen and event is visible after scrolling down
+      // Returned to CalendarScreen and event is visible in Day & Week Summary
       expect(find.text('Thêm Sự Kiện Mới'), findsNothing);
       await tester.scrollUntilVisible(
-        find.text('Họp mặt cuối tuần'),
+        find.text('Họp mặt cuối tuần').first,
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Họp mặt cuối tuần'), findsOneWidget);
+      expect(find.text('Họp mặt cuối tuần'), findsWidgets);
     });
 
     test('persists HouseholdTask, FamilyPlan, and HeritageArticle and syncs tasks/plans to Calendar', () async {
@@ -1289,6 +1290,183 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Xác nhận tham dự (RSVP) & Tính Mâm Cỗ'), findsOneWidget);
       expect(find.text('2 mâm'), findsOneWidget);
+    });
+  });
+
+  group('v13 UX Deep Review, Unified Date/Time Pickers & Scalable Pagination', () {
+    test('MedicineDose v13 schedule fields & toggleMedicineAlarmEnabled persist cleanly', () async {
+      final storage = MemoryKeyValueStore();
+      final mockAlarm = MockLocalAlarmService();
+      final state = FamilyHubState(storage: storage, alarmService: mockAlarm);
+
+      await state.addMedicineDose(
+        title: 'Vitamin D3 + Canxi',
+        timeLabel: '07:30',
+        dosage: '1 viên sáng',
+        memberName: 'Bà Nội',
+        alarmEnabled: true,
+        mealTiming: 'Trước ăn',
+        repeatDays: const [1, 3, 5],
+      );
+
+      final added = state.medicineDoses.last;
+      expect(added.mealTiming, 'Trước ăn');
+      expect(added.repeatDays, [1, 3, 5]);
+      expect(added.repeatLabel, 'T2, T4, T6');
+      expect(added.alarmEnabled, isTrue);
+      expect(added.scheduleSummary, contains('07:30'));
+      expect(added.scheduleSummary, contains('Trước ăn'));
+
+      final activeBefore = await mockAlarm.getActiveAlarms();
+      expect(activeBefore.any((a) => a.id == added.alarmId), isTrue);
+
+      // Toggle alarm off cancels native reminder
+      await state.toggleMedicineAlarmEnabled(added.alarmId);
+      final muted =
+          state.medicineDoses.firstWhere((m) => m.alarmId == added.alarmId);
+      expect(muted.alarmEnabled, isFalse);
+      final activeAfter = await mockAlarm.getActiveAlarms();
+      expect(activeAfter.any((a) => a.id == added.alarmId), isFalse);
+
+      // Reload from storage verifies full v13 JSON round-trip
+      final reloaded = FamilyHubState(storage: storage, alarmService: mockAlarm);
+      await reloaded.loadFromStorage();
+      final persisted =
+          reloaded.medicineDoses.firstWhere((m) => m.alarmId == added.alarmId);
+      expect(persisted.alarmEnabled, isFalse);
+      expect(persisted.mealTiming, 'Trước ăn');
+      expect(persisted.repeatDays, [1, 3, 5]);
+    });
+
+    test('CalendarNavIntent opens Calendar tab with Week Summary scroll intent and consumes once', () {
+      final state = FamilyHubState();
+      expect(state.pendingCalendarIntent, isNull);
+
+      state.openCalendarWithIntent(
+        scrollToWeekSummary: true,
+        spaceFilter: AppSpace.family,
+      );
+      expect(state.currentTabIndex, 1); // Calendar tab
+      expect(state.pendingCalendarIntent, isNotNull);
+      expect(state.pendingCalendarIntent!.scrollToWeekSummary, isTrue);
+      expect(state.pendingCalendarIntent!.spaceFilter, AppSpace.family);
+
+      final consumed = state.consumeCalendarNavIntent();
+      expect(consumed?.scrollToWeekSummary, isTrue);
+      expect(state.pendingCalendarIntent, isNull);
+    });
+
+    test('HubDatePickerField & HubTimePickerField parse and format Vietnamese dates/times accurately', () {
+      final full = HubDatePickerField.parseDate('15/08/1990');
+      expect(full, DateTime(1990, 8, 15));
+      expect(HubDatePickerField.formatFullDate(full!), '15/08/1990');
+
+      final short = HubDatePickerField.parseDate('20/11');
+      expect(short?.day, 20);
+      expect(short?.month, 11);
+      expect(HubDatePickerField.formatDayMonth(5, 9), '05/09');
+
+      final t = HubTimePickerField.parseTime('21:45');
+      expect(t, const TimeOfDay(hour: 21, minute: 45));
+      expect(HubTimePickerField.formatTime(t), '21:45');
+      expect(HubTimePickerField.parseTime('invalid'), const TimeOfDay(hour: 8, minute: 0));
+    });
+
+    testWidgets('Today screen shows Dynamic Hero, Care Carousel, My Tasks count chips & Week Summary deep-link', (tester) async {
+      final state = FamilyHubState();
+      await tester.pumpWidget(FamilyHubApp(initialState: state));
+      await tester.pumpAndSettle();
+
+      final verticalScroll = find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      );
+
+      // Dynamic Hero Location/Weather pill & Time Greeting
+      expect(find.textContaining('Hà Nội'), findsWidgets);
+      expect(find.textContaining('Giờ Hoàng đạo'), findsOneWidget);
+
+      // Scroll to Care Circle Carousel
+      await tester.scrollUntilVisible(
+        find.text('NHỊP CẦU YÊU THƯƠNG'),
+        250,
+        scrollable: verticalScroll.first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('NHỊP CẦU YÊU THƯƠNG'), findsOneWidget);
+
+      // Clear Task Filter chips with explicit counts (Tất cả vs Của tôi)
+      await tester.scrollUntilVisible(
+        find.textContaining('Việc Cần Làm Hôm Nay'),
+        250,
+        scrollable: verticalScroll.first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Tất cả ('), findsOneWidget);
+      expect(find.textContaining('Của tôi ('), findsOneWidget);
+
+      // Scroll to Sắp Tới Trong 7 Ngày -> tap Xem tất cả -> switches to Calendar tab
+      await tester.scrollUntilVisible(
+        find.textContaining('Sắp Tới Trong 7 Ngày'),
+        250,
+        scrollable: verticalScroll.first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Xem tất cả').last);
+      await tester.pumpAndSettle();
+
+      expect(state.currentTabIndex, 1);
+      expect(find.textContaining('Tổng hợp trong tuần'), findsOneWidget);
+    });
+
+    testWidgets('Finances screen clarifies Quick Expense vs Detailed FAB and paginates 25+ expenses', (tester) async {
+      final state = FamilyHubState();
+      // Seed 24 additional expenses so total > 20 triggers windowed pagination
+      for (var i = 0; i < 24; i++) {
+        state.addExpense(ExpenseRecord(
+          id: 'seed_exp_$i',
+          title: 'Chi tiêu mẫu #$i',
+          amount: 50000 + i * 1000,
+          category: 'Ăn uống',
+          isShared: true,
+          date: 'Hôm nay',
+        ));
+      }
+
+      await tester.pumpWidget(FamilyHubApp(initialState: state));
+      await tester.pumpAndSettle();
+
+      final verticalScroll = find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+      );
+
+      // Switch to Sổ Tay tab -> open Tài Chính card
+      await tester.tap(find.text('Sổ Tay'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Tài Chính'),
+        150,
+        scrollable: verticalScroll.first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tài Chính'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Ghi nhanh cho khoản chi thường ngày'), findsOneWidget);
+      expect(find.text('Thu / Chi chi tiết'), findsOneWidget);
+
+      // Scroll to Load More button for windowed 20-item history
+      await tester.scrollUntilVisible(
+        find.textContaining('Xem thêm ('),
+        400,
+        scrollable: verticalScroll.last,
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Xem thêm ('), findsOneWidget);
+
+      // Tap Load More loads remaining transactions
+      await tester.tap(find.textContaining('Xem thêm ('));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Xem thêm ('), findsNothing);
     });
   });
 }

@@ -13,6 +13,7 @@ import {
   extractMessageActionHints,
   summarizeEventRsvp,
 } from './services/inbox-service';
+import { paginateByCursor } from './utils/pagination';
 
 function sendJson(res: ServerResponse, status: number, data: any) {
   res.writeHead(status, { 'Content-Type': 'application/json' });
@@ -183,6 +184,20 @@ export async function appHandler(req: IncomingMessage, res: ServerResponse) {
       const body = await parseBody(req);
       const digest = buildDailyDigest(body.items || [], body.dateLabel);
       return sendJson(res, 200, digest);
+    } catch (e: any) {
+      return sendJson(res, 400, { error: e.message });
+    }
+  }
+
+  // POST /api/inbox/paginate
+  if (method === 'POST' && url === '/api/inbox/paginate') {
+    try {
+      const body = await parseBody(req);
+      const page = paginateByCursor(body.items || [], {
+        cursor: body.cursor,
+        limit: body.limit,
+      });
+      return sendJson(res, 200, page);
     } catch (e: any) {
       return sendJson(res, 400, { error: e.message });
     }

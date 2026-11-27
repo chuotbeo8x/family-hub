@@ -33,6 +33,8 @@ class FinancesScreen extends StatefulWidget {
 
 class _FinancesScreenState extends State<FinancesScreen> {
   String _filter = 'ALL'; // 'ALL', 'SHARED', 'PERSONAL'
+  int _visibleCount = 20;
+  String _searchQuery = '';
   final TextEditingController _quickLogCtrl = TextEditingController();
   late final FamilyHubState _fallbackState = FamilyHubState();
 
@@ -49,13 +51,11 @@ class _FinancesScreenState extends State<FinancesScreen> {
   void _handleQuickLog(FamilyHubState state) {
     final parsed = FamilyHubState.parseQuickExpense(_quickLogCtrl.text);
     if (parsed == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text(
-            'Chưa nhận diện được số tiền. Thử nhập: "mua sữa cho con 250k"',
-          ),
-        ),
+      showHubSnackBar(
+        context,
+        'Chưa nhận diện được số tiền. Thử nhập: "mua sữa cho con 250k"',
+        icon: Icons.bolt_rounded,
+        accentColor: AppTheme.primaryAmber,
       );
       return;
     }
@@ -68,7 +68,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 ? AppSpace.family
                 : state.activeSpace));
 
-    state.addExpense(ExpenseRecord(
+    final created = ExpenseRecord(
       id: 'exp_${DateTime.now().millisecondsSinceEpoch}',
       title: parsed.description,
       amount: parsed.amount,
@@ -77,18 +77,19 @@ class _FinancesScreenState extends State<FinancesScreen> {
           : (targetSpace == AppSpace.family ? 'Sinh hoạt' : 'Cá nhân'),
       isShared: targetSpace == AppSpace.family,
       date: 'Vừa xong',
-      note: 'Ghi nhanh (${targetSpace.shortLabel})',
+      note: 'Ghi chi nhanh (${targetSpace.shortLabel})',
       familyId: targetSpace == AppSpace.family ? 'fam-100' : null,
       spaceOwner: targetSpace,
-    ));
+    );
+    state.addExpense(created);
     _quickLogCtrl.clear();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        content: Text(
-          'Đã ghi vào ${targetSpace.shortLabel}: ${parsed.description} (${_formatCurrency(parsed.amount)} đ)',
-        ),
-      ),
+    HubHaptics.light();
+    showHubSnackBar(
+      context,
+      'Đã ghi chi ${parsed.description} (${_formatCurrency(parsed.amount)} đ)',
+      icon: Icons.bolt_rounded,
+      undoLabel: 'Sửa chi tiết',
+      onUndo: () => _showExpenseEditorDialog(state, existing: created),
     );
   }
 
@@ -462,7 +463,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
   void _showAddBillDialog(FamilyHubState state) {
     final titleCtrl = TextEditingController();
     final amtCtrl = TextEditingController();
-    final dayCtrl = TextEditingController(text: '15');
+    int dueDay = 15;
 
     openFullScreenForm(
       context: context,
@@ -473,13 +474,12 @@ class _FinancesScreenState extends State<FinancesScreen> {
               amtCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
             ) ??
             0;
-        final due = (int.tryParse(dayCtrl.text.trim()) ?? 15).clamp(1, 31);
         if (titleCtrl.text.trim().isEmpty || amt <= 0) {
-          ScaffoldMessenger.of(pageCtx).showSnackBar(
-            const SnackBar(
-              behavior: SnackBarBehavior.floating,
-              content: Text('Vui lòng nhập tên hóa đơn và số tiền ước tính.'),
-            ),
+          showHubSnackBar(
+            pageCtx,
+            'Vui lòng nhập tên hóa đơn và số tiền ước tính.',
+            icon: Icons.info_outline_rounded,
+            accentColor: AppTheme.primaryAmber,
           );
           return false;
         }
@@ -487,12 +487,12 @@ class _FinancesScreenState extends State<FinancesScreen> {
           id: 'bill_${DateTime.now().millisecondsSinceEpoch}',
           title: titleCtrl.text.trim(),
           estimatedAmount: amt,
-          dueDayOfMonth: due,
+          dueDayOfMonth: dueDay,
           spaceOwner: state.activeSpace,
         ));
         return true;
       },
-      builder: (_, __) => [
+      builder: (_, setFormState) => [
         HubFormSection(
           title: 'Thông tin hóa đơn hàng tháng',
           children: [
@@ -512,13 +512,22 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   const InputDecoration(labelText: 'Số tiền ước tính (VNĐ) *'),
             ),
             const SizedBox(height: 14),
-            TextField(
-              controller: dayCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Ngày đến hạn hàng tháng (1–31)',
-                helperText: 'Sẽ tự động hiển thị nhắc hạn trên Tab Lịch',
+            HubSelectField<int>(
+              label: 'Ngày đến hạn hàng tháng',
+              helperText: 'Sẽ tự động hiển thị nhắc hạn trên Tab Lịch',
+              value: dueDay,
+              leadingIcon: Icons.calendar_today_rounded,
+              searchable: false,
+              options: List.generate(
+                31,
+                (i) => HubSelectOption(
+                  value: i + 1,
+                  label: 'Ngày ${(i + 1).toString().padLeft(2, '0')} hàng tháng',
+                ),
               ),
+              onChanged: (v) {
+                if (v != null) setFormState(() => dueDay = v);
+              },
             ),
           ],
         ),
@@ -571,7 +580,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   elevation: 2,
                   icon: const Icon(Icons.add_rounded),
                   label: const Text(
-                    'Ghi Thu / Chi',
+                    'Thu / Chi chi tiết',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   backgroundColor: AppTheme.primaryEmeraldDark,
@@ -733,7 +742,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
 
               const SizedBox(height: 14),
 
-              // 2. FLOATING CAPSULE QUICK-LOG BAR
+              // 2. FLOATING CAPSULE QUICK-EXPENSE BAR (Ghi chi nhanh 1 dòng ⚡ vs Form Thu/Chi chi tiết)
               SoftSurfaceCard(
                 padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
                 borderRadius: HubRadius.pillAll,
@@ -751,26 +760,68 @@ class _FinancesScreenState extends State<FinancesScreen> {
                           focusedBorder: InputBorder.none,
                           isDense: true,
                           contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                          hintText: 'Ghi nhanh: "mua sữa 250k quỹ chung"',
+                          hintText: 'Ghi chi nhanh 1 dòng: "mua sữa 250k"',
                           hintStyle: TextStyle(
-                            fontSize: 13.5,
+                            fontSize: 13,
                             color: AppTheme.muted(context),
                           ),
                         ),
                         onSubmitted: (_) => _handleQuickLog(state),
                       ),
                     ),
+                    IconButton(
+                      tooltip: 'Mở Form Thu / Chi chi tiết',
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(Icons.tune_rounded,
+                          size: 19, color: AppTheme.muted(context)),
+                      onPressed: () {
+                        final parsed =
+                            FamilyHubState.parseQuickExpense(_quickLogCtrl.text);
+                        _showExpenseEditorDialog(
+                          state,
+                          existing: parsed == null
+                              ? null
+                              : ExpenseRecord(
+                                  id: 'exp_${DateTime.now().millisecondsSinceEpoch}',
+                                  title: parsed.description,
+                                  amount: parsed.amount,
+                                  category: 'Sinh hoạt',
+                                  isShared: parsed.isFamily ||
+                                      state.activeSpace == AppSpace.family,
+                                  date: 'Hôm nay',
+                                  spaceOwner: state.activeSpace,
+                                ),
+                        );
+                      },
+                    ),
                     FilledButton(
                       style: FilledButton.styleFrom(
                         backgroundColor: AppTheme.primaryEmerald,
                         minimumSize: const Size(48, 38),
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: HubRadius.pillAll,
                         ),
                       ),
                       onPressed: () => _handleQuickLog(state),
                       child: const Text('Ghi', style: TextStyle(fontSize: 13)),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Ghi nhanh cho khoản chi thường ngày • Cần ghi Khoản Thu hoặc chọn danh mục hãy bấm nút "+ Thu / Chi chi tiết".',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppTheme.muted(context),
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -970,53 +1021,109 @@ class _FinancesScreenState extends State<FinancesScreen> {
 
               const SizedBox(height: 18),
 
-              // 5. CUSTOM PILL SEGMENT SWITCHER + TRANSACTIONS
-              const SectionHeader(title: 'Lịch Sử Thu Chi'),
+              // 5. CUSTOM PILL SEGMENT SWITCHER + SEARCH + WINDOWED PAGINATION (20/page)
+              SectionHeader(
+                title: 'Lịch Sử Thu Chi (${filtered.length})',
+              ),
               const SizedBox(height: 10),
               HubSegmentedBar<String>(
                 value: _filter,
-                onChanged: (next) => setState(() => _filter = next),
+                onChanged: (next) => setState(() {
+                  _filter = next;
+                  _visibleCount = 20;
+                }),
                 items: const [
                   (value: 'ALL', label: 'Tất cả', icon: null),
                   (value: 'SHARED', label: 'Khoản thu', icon: null),
                   (value: 'PERSONAL', label: 'Khoản chi', icon: null),
                 ],
               ),
+              if (spaceExpenses.length >= 6) ...[
+                const SizedBox(height: 10),
+                TextField(
+                  onChanged: (q) => setState(() {
+                    _searchQuery = q.trim();
+                    _visibleCount = 20;
+                  }),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    prefixIcon: Icon(Icons.search_rounded, size: 19),
+                    hintText: 'Tìm giao dịch theo tên, danh mục, tháng...',
+                  ),
+                ),
+              ],
 
               const SizedBox(height: 12),
 
-              SoftSurfaceCard(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Column(
+              Builder(builder: (_) {
+                final searched = _searchQuery.isEmpty
+                    ? filtered
+                    : filtered.where((e) {
+                        final hay = normalizeVietnamese(
+                            '${e.title} ${e.category} ${e.date} ${e.note}');
+                        return hay.contains(normalizeVietnamese(_searchQuery));
+                      }).toList();
+                final visible = searched.take(_visibleCount).toList();
+                final remaining = searched.length - visible.length;
+
+                if (visible.isEmpty) {
+                  return const HubEmptyState(
+                    icon: Icons.receipt_long_outlined,
+                    title: 'Không có giao dịch phù hợp',
+                    subtitle: 'Thử đổi bộ lọc hoặc bấm "+ Thu / Chi chi tiết" để thêm mới.',
+                  );
+                }
+                return Column(
                   children: [
-                    for (var i = 0; i < filtered.length; i++) ...[
-                      if (i > 0)
-                        Divider(
-                          height: 1,
-                          indent: 68,
-                          endIndent: 16,
-                          color: AppTheme.divider(context),
+                    SoftSurfaceCard(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < visible.length; i++) ...[
+                            if (i > 0)
+                              Divider(
+                                height: 1,
+                                indent: 68,
+                                endIndent: 16,
+                                color: AppTheme.divider(context),
+                              ),
+                            _TransactionRow(
+                              item: visible[i],
+                              displayAmount: state.maskMoney(
+                                '${visible[i].isIncome ? "+" : "-"}${_formatCurrency(visible[i].amount)} đ',
+                              ),
+                              onTap: () =>
+                                  _showExpenseDetailSheet(state, visible[i]),
+                              onPromote: () {
+                                HubHaptics.light();
+                                state.promoteExpenseToFamily(visible[i].id);
+                                showHubSnackBar(
+                                  context,
+                                  'Đã chuyển "${visible[i].title}" vào Quỹ Chung!',
+                                  icon: Icons.share_rounded,
+                                );
+                              },
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (remaining > 0) ...[
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.expand_more_rounded, size: 18),
+                        label: Text(
+                          'Xem thêm (${remaining > 20 ? 20 : remaining} / còn $remaining giao dịch)',
                         ),
-                      _TransactionRow(
-                        item: filtered[i],
-                        displayAmount: state.maskMoney(
-                          '${filtered[i].isIncome ? "+" : "-"}${_formatCurrency(filtered[i].amount)} đ',
-                        ),
-                        onTap: () => _showExpenseDetailSheet(state, filtered[i]),
-                        onPromote: () {
-                          HubHaptics.light();
-                          state.promoteExpenseToFamily(filtered[i].id);
-                          showHubSnackBar(
-                            context,
-                            'Đã chuyển "${filtered[i].title}" vào Quỹ Chung!',
-                            icon: Icons.share_rounded,
-                          );
+                        onPressed: () {
+                          HubHaptics.selection();
+                          setState(() => _visibleCount += 20);
                         },
                       ),
                     ],
                   ],
-                ),
-              ),
+                );
+              }),
             ],
           ),
         );

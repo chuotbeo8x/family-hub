@@ -28,6 +28,8 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
   // Notification filters
   AppSpace? _notifSpaceFilter;
   String _notifModeFilter = 'all'; // 'all' | 'unread' | 'action'
+  int _visibleNotifLimit = 20;
+  int _visibleMsgLimit = 20;
 
   // Message composer state
   final _msgCtrl = TextEditingController();
@@ -180,7 +182,10 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           state: state,
           selectedSpace: _notifSpaceFilter,
           allTooltip: 'Tất cả không gian',
-          onChanged: (sp) => setState(() => _notifSpaceFilter = sp),
+          onChanged: (sp) => setState(() {
+            _notifSpaceFilter = sp;
+            _visibleNotifLimit = 20;
+          }),
         ),
         const SizedBox(height: 10),
         Wrap(
@@ -190,17 +195,26 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
             ChoiceChip(
               label: const Text('Tất cả'),
               selected: _notifModeFilter == 'all',
-              onSelected: (_) => setState(() => _notifModeFilter = 'all'),
+              onSelected: (_) => setState(() {
+                _notifModeFilter = 'all';
+                _visibleNotifLimit = 20;
+              }),
             ),
             ChoiceChip(
               label: Text('Chưa đọc (${state.unreadNotificationCount})'),
               selected: _notifModeFilter == 'unread',
-              onSelected: (_) => setState(() => _notifModeFilter = 'unread'),
+              onSelected: (_) => setState(() {
+                _notifModeFilter = 'unread';
+                _visibleNotifLimit = 20;
+              }),
             ),
             ChoiceChip(
               label: const Text('Khẩn cấp & Cần xử lý'),
               selected: _notifModeFilter == 'action',
-              onSelected: (_) => setState(() => _notifModeFilter = 'action'),
+              onSelected: (_) => setState(() {
+                _notifModeFilter = 'action';
+                _visibleNotifLimit = 20;
+              }),
             ),
           ],
         ),
@@ -212,11 +226,23 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
             subtitle:
                 'Không có thông báo mới nào trong bộ lọc này. Bạn sẽ nhận được nhắc nhở khi có lịch giỗ, thuốc, hóa đơn hoặc tin nhắn mới.',
           )
-        else
-          for (final item in items) ...[
+        else ...[
+          for (final item in items.take(_visibleNotifLimit)) ...[
             _buildNotificationCard(context, state, item),
             const SizedBox(height: 10),
           ],
+          if (items.length > _visibleNotifLimit)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.expand_more_rounded),
+                label: Text(
+                  'Xem thêm thông báo (còn ${items.length - _visibleNotifLimit})',
+                ),
+                onPressed: () => setState(() => _visibleNotifLimit += 20),
+              ),
+            ),
+        ],
       ],
     );
   }
@@ -496,6 +522,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   setState(() {
                     _activeChannel = ch;
                     _replyingTo = null;
+                    _visibleMsgLimit = 20;
                   });
                   state.markChannelMessagesRead(ch);
                 },
@@ -520,14 +547,29 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                         : 'Bắt đầu nhắn tin có ngữ cảnh — không lo trôi thông tin quan trọng.',
                   ),
                 )
-              : ListView.separated(
-                  physics: AppTheme.scrollPhysics,
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                  itemCount: messages.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (ctx, i) =>
-                      _buildMessageCard(ctx, state, messages[i]),
-                ),
+              : Builder(builder: (_) {
+                  final visibleMsgs = messages.take(_visibleMsgLimit).toList();
+                  final hasMore = messages.length > visibleMsgs.length;
+                  return ListView.separated(
+                    physics: AppTheme.scrollPhysics,
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                    itemCount: visibleMsgs.length + (hasMore ? 1 : 0),
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (ctx, i) {
+                      if (i == visibleMsgs.length) {
+                        return OutlinedButton.icon(
+                          icon: const Icon(Icons.expand_more_rounded),
+                          label: Text(
+                            'Xem thêm tin nhắn cũ (còn ${messages.length - visibleMsgs.length})',
+                          ),
+                          onPressed: () =>
+                              setState(() => _visibleMsgLimit += 20),
+                        );
+                      }
+                      return _buildMessageCard(ctx, state, visibleMsgs[i]);
+                    },
+                  );
+                }),
         ),
         _buildMessageComposer(context, state, canPost),
       ],

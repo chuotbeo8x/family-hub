@@ -5,6 +5,7 @@ import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../onboarding/presentation/account_identity_sheets.dart';
@@ -1914,11 +1915,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               decoration: const InputDecoration(labelText: 'Tên gọi trong nhà'),
             ),
             const SizedBox(height: 14),
-            TextField(
-              controller: birthCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Ngày sinh (dd/mm/yyyy)',
-              ),
+            HubDatePickerField(
+              label: 'Ngày sinh',
+              value: birthCtrl.text,
+              firstDate: DateTime(1920),
+              lastDate: DateTime.now(),
+              allowClear: true,
+              showQuickChips: false,
+              onChanged: (v) => setFormState(() => birthCtrl.text = v),
             ),
           ],
         ),
@@ -2491,12 +2495,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: TextField(
-                      controller: birthDateCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Sinh nhật (dd/mm)',
-                        hintText: 'VD: 20/11',
-                      ),
+                    child: HubDatePickerField(
+                      label: 'Sinh nhật',
+                      value: birthDateCtrl.text,
+                      dayMonthOnly: true,
+                      allowClear: true,
+                      onChanged: (v) =>
+                          setFormState(() => birthDateCtrl.text = v),
                     ),
                   ),
                 ],
