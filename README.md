@@ -1,19 +1,24 @@
-# Family Hub — Android APK Preview (v12)
+# Family Hub — Android APK Preview (v13)
 
-Bản dựng Android Release APK mới nhất (**v12 — Trung tâm Thông báo Hành động, Hộp thư Duyệt & RSVP Mâm cỗ, và Tin nhắn Có Ngữ Cảnh 3 Kênh**) từ nhánh `feat/complete-spec-app` (`b8de359`).
+Bản dựng Android Release APK mới nhất (**v13 — Nâng cấp sâu UX Today, Lịch, Sổ Tay, Đồng bộ Chọn Ngày/Giờ 100% & Tối ưu Dữ liệu Lớn**) từ nhánh `feat/complete-spec-app` (`ed0cff7`).
 
 ## Tải cài đặt trực tiếp
-- **Máy Android hiện đại (64-bit, khuyên dùng):** [family-hub-arm64-v8a.apk](https://github.com/chuotbeo8x/family-hub/raw/apk-preview/family-hub-arm64-v8a.apk) (~22.7 MB)
-- **Máy Android cũ hơn (32-bit):** [family-hub-armeabi-v7a.apk](https://github.com/chuotbeo8x/family-hub/raw/apk-preview/family-hub-armeabi-v7a.apk) (~20.7 MB)
+- **Máy Android hiện đại (64-bit, khuyên dùng):** [family-hub-arm64-v8a.apk](https://github.com/chuotbeo8x/family-hub/raw/apk-preview/family-hub-arm64-v8a.apk) (~22.8 MB)
+- **Máy Android cũ hơn (32-bit):** [family-hub-armeabi-v7a.apk](https://github.com/chuotbeo8x/family-hub/raw/apk-preview/family-hub-armeabi-v7a.apk) (~20.8 MB)
 
-## Điểm mới nổi bật ở bản v12
-1. **Trung tâm Thông báo Hành động (`InboxHubScreen` — mở từ Chuông + Badge đỏ trên AppBar):**
-   - Phân cấp 4 mức ưu tiên (`P0 Khẩn cấp` → `P3 Gắn kết`), tự động tổng hợp nhắc thuốc, giỗ chạp, hóa đơn, việc nhà, duyệt hồ sơ & Break-Glass.
-   - Xử lý **1 chạm ngay trên thông báo** (*Đã uống ngay*, *Đánh dấu đã trả*, *Hoàn thành*, *Duyệt hồ sơ*, *Thu hồi mở két khẩn cấp*, *Hoãn 30 phút*).
-   - **3 Kênh thông báo Android độc lập** (`family_hub_emergency`, `family_hub_reminders`, `family_hub_messages`), tôn trọng **Giờ yên tĩnh 22:00–06:30** (riêng P0 SOS & Break-Glass luôn xuyên qua), kèm tùy chọn **Bản tin tóm tắt sáng (Daily Digest)**.
-2. **Tin nhắn có Ngữ cảnh (3 Kênh — Không loãng tin như Zalo):**
-   - **Góc Gia Đình:** Nhắn nhanh + Ghim + Trả lời trích dẫn + Thả cảm xúc (`❤️ 👍 🙏`) + **Smart Action Chip** tự động phát hiện số tiền trong tin nhắn để **Ghi vào Thu Chi** hoặc **Tạo Việc Nhà** chỉ bằng 1 chạm.
-   - **Bảng Tin Dòng Họ:** Chỉ Trưởng họ / Ban quản trị đăng thông báo chính thức (chống spam nhóm họ), hỗ trợ xác nhận đã xem & chuyển tiếp nhanh sang Zalo/SMS.
-   - **Hộp Thư Ông/Bà 2 chiều:** Trên **Chế Độ Người Cao Tuổi**, Ông/Bà có 4 nút **trả lời nhanh 1 chạm chữ cực lớn** (*Đã đọc cảm ơn con*, *Đã uống thuốc*, *Ông/Bà khỏe*, *Gọi lại cho con*) không cần gõ bàn phím.
-3. **Hộp thư Cần duyệt & RSVP Tính Mâm Cỗ:**
-   - Gom duyệt nhận hồ sơ (`ProfileClaimRequest`), thu hồi mã mời, kiểm soát Break-Glass 48h, và **Xác nhận tham dự (RSVP) Lễ Giỗ Tổ / Họp mặt** tự động cộng tổng số người lớn/trẻ em và **ước tính số mâm cỗ (6 người/mâm)**.
+## Điểm mới nổi bật ở bản v13
+1. **Today — Hero Card sống động & Điều hướng trực quan:**
+   - **Dynamic Living Hero Card:** Tự đổi nền Gradient & lời khuyên theo **Lễ/Giỗ/Rằm > Thời tiết khắc nghiệt > Khung giờ Sáng/Trưa/Chiều/Tối**, hiện Weather/Location Pill & số việc còn lại bấm được ngay.
+   - **Nhịp Cầu Yêu Thương dạng Carousel vuốt ngang (`PageView` + `1/N` + chấm chuyển trang):** Xử lý gọn đến 5 gợi ý hỏi thăm/sự kiện liền kề mà không kéo dài màn hình.
+   - **Sự kiện mở chi tiết tại chỗ (`showUnifiedCalendarItemDetailSheet`):** Bấm bất kỳ sự kiện nào trên Today sẽ mở Sheet chi tiết (Văn khấn, Tọa độ mộ phần, RSVP mâm cỗ, Sửa/Xóa) thay vì đá đột ngột sang tab Lịch.
+   - **Đi thẳng đúng sự kiện từ Quick Glance:** Bấm *Uống thuốc hôm nay* mở danh sách cữ thuốc để tick/bật tắt chuông ngay; bấm *Giỗ sắp tới* mở thẳng chi tiết ngày Giỗ.
+   - **Việc cần làm hôm nay:** Chip lọc có số lượng rõ ràng (`Tất cả (N)` | `Của tôi (M)`), tách riêng ô checkbox (đánh dấu xong) với bấm vào dòng (mở chi tiết giao việc).
+   - **Sắp tới trong 7 ngày -> Xem tất cả:** Chuyển sang Tab Lịch (chế độ Tuần) và **tự động cuộn mượt xuống thẳng mục `Tổng hợp trong tuần`**.
+2. **Lịch — Banner Ngày Giỗ Sắp Tới thông minh:**
+   - Bấm vào banner *NGÀY GIỖ SẮP TỚI* mở ngay **Sheet Chi Tiết Ngày Giỗ** (Văn khấn, Dẫn đường GPS mộ phần, RSVP mâm cỗ) kèm nút *"Xem ngày này trên Lịch tuần"* tự chuyển ngày & cuộn mượt lên đầu trang.
+3. **Sổ Tay — Tài Chính & Tủ Thuốc nâng cấp rõ ràng:**
+   - **Tài Chính:** Phân định rõ **Thanh Ghi chi nhanh 1 dòng ⚡** (cho khoản chi hằng ngày, kèm nút mở Form đầy đủ & SnackBar *Sửa chi tiết* 1 chạm) với nút nổi **`+ Thu / Chi chi tiết`** (ghi Khoản Thu, chọn Danh mục/Quỹ). Bổ sung thanh tìm kiếm & đổi ô *Ngày đóng hóa đơn* sang `HubSelectField` (ngày 1–31).
+   - **Y tế & Thuốc:** Nâng cấp bộ đặt lịch uống thuốc với **Bộ chọn giờ 24h (`HubTimePickerField`)**, **Thời điểm uống** (*Trước ăn / Sau ăn / Trước ngủ / Bất kỳ*), **Lặp lại theo thứ (`T2–CN`)** và **Công tắc bật/tắt chuông nhắc độc lập** ngay trên cả form lẫn thẻ thuốc.
+4. **100% Đồng bộ Bộ Chọn Ngày & Giờ + Kiến trúc Tải Dữ Liệu Lớn:**
+   - Thay toàn bộ các ô nhập chữ `dd/mm/yyyy`, `dd/mm`, `HH:mm` trên toàn app (Tài chính, Y tế, Học tập, Xe cộ, Cá nhân, Thành viên, Gia phả, Onboarding) bằng **`HubDatePickerField`** & **`HubTimePickerField`**.
+   - **Hiệu năng mượt khi dữ liệu lớn:** Debounce lưu SQLite 300ms (`_schedulePersist`), phân trang cửa sổ 20 mục (`Xem thêm`) cho Lịch sử Giao dịch, Thông báo & Tin nhắn, cùng hàm phân trang cursor (`paginateByCursor`) + endpoint `POST /api/inbox/paginate` trên Backend.
