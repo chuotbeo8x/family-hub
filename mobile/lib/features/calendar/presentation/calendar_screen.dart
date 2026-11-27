@@ -5,6 +5,7 @@ import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_select.dart';
 import 'calendar_item_detail_sheet.dart';
+import '../../../core/utils/money_format.dart';
 
 /// Tab 2: Lịch Âm–Dương Hợp Nhất — Mặc định hiển thị theo Tuần (Week View)
 /// với tùy chọn mở rộng Tháng, bộ lọc theo Không gian & Chủ đề, tự động tổng hợp
@@ -117,15 +118,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
     });
   }
 
-  String _formatMoney(double v) {
-    final s = v.round().toString();
-    final buf = StringBuffer();
-    for (var i = 0; i < s.length; i++) {
-      if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
-      buf.write(s[i]);
-    }
-    return '${buf}đ';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -889,7 +881,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       [
                         if (item.lunarLabel != null) item.lunarLabel!,
                         if (item.amountVnd != null)
-                          state.maskMoney(_formatMoney(item.amountVnd!)),
+                          state.maskMoney(formatVnd(item.amountVnd!)),
                       ].join(' • '),
                       style: TextStyle(
                         fontSize: 12,

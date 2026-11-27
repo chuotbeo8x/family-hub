@@ -12,6 +12,7 @@ import '../../settings/presentation/settings_screen.dart';
 import '../../vault/presentation/vault_screen.dart';
 import 'heritage_module_view.dart';
 import 'tasks_plans_views.dart';
+import '../../../core/utils/money_format.dart';
 
 /// Opens Space Settings (Tab 2) for configuring the active space's features.
 void showModuleConfigSheet(BuildContext context, FamilyHubState state) {
@@ -136,11 +137,11 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 isScrollable: group.children.length > 2,
                 tabAlignment:
                     group.children.length > 2 ? TabAlignment.start : TabAlignment.fill,
-                indicatorColor: group.color,
-                labelColor: group.color,
+                indicatorColor: AppTheme.accentText(context, group.color),
+                labelColor: AppTheme.accentText(context, group.color),
                 labelStyle: const TextStyle(
                   fontWeight: FontWeight.w700,
-                  fontSize: 13.5,
+                  fontSize: 14,
                 ),
                 tabs: group.children
                     .map((c) => Tab(
@@ -701,7 +702,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                           style: TextStyle(fontSize: 12.5, color: AppTheme.inkMuted),
                         ),
                         Text(
-                          state.maskMoney('${_fmt(total)} đ'),
+                          state.maskMoney('${formatVndDigits(total)} đ'),
                           style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
@@ -766,7 +767,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                         children: [
                           StatusPill(
                             label:
-                                'Thưởng ${state.maskMoney('${_fmt(award.rewardAmount)} đ')}',
+                                'Thưởng ${state.maskMoney('${formatVndDigits(award.rewardAmount)} đ')}',
                             backgroundColor: const Color(0xFFD1FAE5),
                             textColor: AppTheme.primaryEmeraldDark,
                             fontSize: 12,
@@ -919,7 +920,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               ),
               const SizedBox(height: 14),
               Text(
-                'Dư nợ hiện tại: ${state.maskMoney('${_fmt(loan.remainingAmount)} đ')}',
+                'Dư nợ hiện tại: ${state.maskMoney('${formatVndDigits(loan.remainingAmount)} đ')}',
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
@@ -939,7 +940,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Đã trả ${(paidPct * 100).round()}% • Gốc+Lãi/tháng: ${state.maskMoney('${_fmt(loan.monthlyPayment)} đ')} • Ước tính còn ~$monthsLeft kỳ • Hạn: ${loan.dueDate}',
+                'Đã trả ${(paidPct * 100).round()}% • Gốc+Lãi/tháng: ${state.maskMoney('${formatVndDigits(loan.monthlyPayment)} đ')} • Ước tính còn ~$monthsLeft kỳ • Hạn: ${loan.dueDate}',
                 style: const TextStyle(fontSize: 12.5, color: AppTheme.inkMuted),
               ),
               if (loan.note.isNotEmpty) ...[
@@ -1172,7 +1173,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'Dư nợ: ${state.maskMoney('${_fmt(loan.remainingAmount)} đ')}',
+                      'Dư nợ: ${state.maskMoney('${formatVndDigits(loan.remainingAmount)} đ')}',
                       style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
@@ -1193,7 +1194,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Gốc + Lãi: ${state.maskMoney('${_fmt(loan.monthlyPayment)} đ')}/tháng • Hạn ${loan.dueDate}',
+                      'Gốc + Lãi: ${state.maskMoney('${formatVndDigits(loan.monthlyPayment)} đ')}/tháng • Hạn ${loan.dueDate}',
                       style: const TextStyle(
                         fontSize: 12.5,
                         color: AppTheme.inkMuted,
@@ -2083,7 +2084,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                           const SizedBox(height: 4),
                           StatusPill(
                             label:
-                                'Thưởng Quỹ Họ: ${state.maskMoney('${_fmt(award.rewardAmount)} đ')}',
+                                'Thưởng Quỹ Họ: ${state.maskMoney('${formatVndDigits(award.rewardAmount)} đ')}',
                             backgroundColor: AppTheme.tintAmber(context),
                             textColor: AppTheme.onTintAmber(context),
                             fontSize: 11,
@@ -2140,7 +2141,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Người lái chính: ${v.driver} • ODO: ${_fmt(v.odometerKm)} km',
+                'Người lái chính: ${v.driver} • ODO: ${formatVndDigits(v.odometerKm)} km',
                 style: TextStyle(fontSize: 13.5, color: AppTheme.muted(ctx)),
               ),
               Divider(height: 24, color: AppTheme.divider(ctx)),
@@ -2435,7 +2436,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                                       ),
                                     ),
                                     Text(
-                                      '${v.driver} • ODO ${_fmt(v.odometerKm)} km',
+                                      '${v.driver} • ODO ${formatVndDigits(v.odometerKm)} km',
                                       style: TextStyle(
                                         fontSize: 12.5,
                                         color: AppTheme.muted(context),
@@ -3000,10 +3001,4 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     );
   }
 
-  String _fmt(int amount) {
-    return amount.toString().replaceAllMapped(
-          RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-          (Match m) => '${m[1]},',
-        );
-  }
 }

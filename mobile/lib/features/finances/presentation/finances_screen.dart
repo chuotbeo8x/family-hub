@@ -3,6 +3,7 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_select.dart';
+import '../../../core/utils/money_format.dart';
 
 /// Backwards-compatible Expense model used by unit tests.
 class Expense {
@@ -86,7 +87,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
     HubHaptics.light();
     showHubSnackBar(
       context,
-      'Đã ghi chi ${parsed.description} (${_formatCurrency(parsed.amount)} đ)',
+      'Đã ghi chi ${parsed.description} (${formatVndDigits(parsed.amount)} đ)',
       icon: Icons.bolt_rounded,
       undoLabel: 'Sửa chi tiết',
       onUndo: () => _showExpenseEditorDialog(state, existing: created),
@@ -165,7 +166,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     ),
                     Text(
                       state.maskMoney(
-                        '${item.isIncome ? "+" : "-"}${_formatCurrency(item.amount)} đ',
+                        '${item.isIncome ? "+" : "-"}${formatVndDigits(item.amount)} đ',
                       ),
                       style: TextStyle(
                         fontSize: 20,
@@ -679,7 +680,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                             const SizedBox(height: 8),
                             Text(
                               state.maskMoney(
-                                '${_formatCurrency(incomeTotal > 0 ? balance : spent)} đ',
+                                '${formatVndDigits(incomeTotal > 0 ? balance : spent)} đ',
                               ),
                               style: const TextStyle(
                                 color: Colors.white,
@@ -710,7 +711,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                         ? 'Ngân sách / Thu'
                                         : 'Hạn mức tháng',
                                     value: state.maskMoney(
-                                      '+${_formatCurrency(budget)} đ',
+                                      '+${formatVndDigits(budget)} đ',
                                     ),
                                     color: const Color(0xFFA7F3D0),
                                   ),
@@ -725,7 +726,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                   child: _BalanceStat(
                                     label: 'Đã chi tháng này',
                                     value: state.maskMoney(
-                                      '-${_formatCurrency(spent)} đ',
+                                      '-${formatVndDigits(spent)} đ',
                                     ),
                                     color: const Color(0xFFFDE68A),
                                   ),
@@ -864,7 +865,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                     ),
                                   ),
                                   Text(
-                                    '${state.maskMoney('${_formatCurrency(entry.value)} đ')} (${(pct * 100).round()}%)',
+                                    '${state.maskMoney('${formatVndDigits(entry.value)} đ')} (${(pct * 100).round()}%)',
                                     style: TextStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w700,
@@ -959,7 +960,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                             children: [
                                               Expanded(
                                                 child: Text(
-                                                  'Hạn ngày ${bill.dueDayOfMonth} • ~${state.maskMoney('${_formatCurrency(bill.estimatedAmount)} đ')}',
+                                                  'Hạn ngày ${bill.dueDayOfMonth} • ~${state.maskMoney('${formatVndDigits(bill.estimatedAmount)} đ')}',
                                                   style: TextStyle(
                                                     fontSize: 12.5,
                                                     color: AppTheme.muted(context),
@@ -1090,7 +1091,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                             _TransactionRow(
                               item: visible[i],
                               displayAmount: state.maskMoney(
-                                '${visible[i].isIncome ? "+" : "-"}${_formatCurrency(visible[i].amount)} đ',
+                                '${visible[i].isIncome ? "+" : "-"}${formatVndDigits(visible[i].amount)} đ',
                               ),
                               onTap: () =>
                                   _showExpenseDetailSheet(state, visible[i]),
@@ -1131,14 +1132,6 @@ class _FinancesScreenState extends State<FinancesScreen> {
     );
   }
 
-  String _formatCurrency(int amount) {
-    final negative = amount < 0;
-    final digits = amount.abs().toString().replaceAllMapped(
-          RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-          (Match m) => '${m[1]},',
-        );
-    return negative ? '-$digits' : digits;
-  }
 }
 
 class _BalanceStat extends StatelessWidget {

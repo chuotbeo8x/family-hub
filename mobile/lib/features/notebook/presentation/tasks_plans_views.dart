@@ -4,16 +4,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
+import '../../../core/utils/money_format.dart';
 
-String _fmtVnd(int amount) {
-  final str = amount.abs().toString();
-  final buf = StringBuffer();
-  for (var i = 0; i < str.length; i++) {
-    if (i > 0 && (str.length - i) % 3 == 0) buf.write('.');
-    buf.write(str[i]);
-  }
-  return amount < 0 ? '-$buf' : buf.toString();
-}
 
 String _formatDdMmYyyy(DateTime dt) =>
     '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
@@ -949,7 +941,7 @@ class PlansModuleView extends StatelessWidget {
                       if (plan.budgetVnd > 0) ...[
                         const SizedBox(height: 10),
                         Text(
-                          'Ngân sách: ${state.maskMoney('${_fmtVnd(plan.spentVnd)} đ')} / ${state.maskMoney('${_fmtVnd(plan.budgetVnd)} đ')}',
+                          'Ngân sách: ${state.maskMoney('${formatVndDigits(plan.spentVnd)} đ')} / ${state.maskMoney('${formatVndDigits(plan.budgetVnd)} đ')}',
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
@@ -1184,11 +1176,11 @@ class _PlanDetailPage extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'Dự trù: ${state.maskMoney('${_fmtVnd(plan.budgetVnd)} đ')}',
+                            'Dự trù: ${state.maskMoney('${formatVndDigits(plan.budgetVnd)} đ')}',
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           Text(
-                            'Đã chi: ${state.maskMoney('${_fmtVnd(plan.spentVnd)} đ')}',
+                            'Đã chi: ${state.maskMoney('${formatVndDigits(plan.spentVnd)} đ')}',
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               color: AppTheme.primaryEmeraldDark,

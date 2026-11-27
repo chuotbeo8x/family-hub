@@ -97,7 +97,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
                 value: AppTheme.systemOverlayStyle(context),
                 child: MediaQuery(
                   data: mq.copyWith(
-                    textScaler: TextScaler.linear(textScale),
+                    textScaler: combinedTextScaler(mq.textScaler, textScale),
                   ),
                   child: child ?? const SizedBox.shrink(),
                 ),

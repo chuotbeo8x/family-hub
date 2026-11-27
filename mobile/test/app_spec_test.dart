@@ -547,8 +547,8 @@ void main() {
       expect(find.byType(AlertDialog), findsOneWidget);
       expect(find.text('Xóa bài viết Nếp Nhà?'), findsOneWidget);
 
-      // Tap Hủy -> reader stays open and article was NOT deleted
-      await tester.tap(find.text('Hủy'));
+      // Tap "Giữ lại" -> reader stays open and article was NOT deleted
+      await tester.tap(find.text('Giữ lại'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text('A+'), findsOneWidget);

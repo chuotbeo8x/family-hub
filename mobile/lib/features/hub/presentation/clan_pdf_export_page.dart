@@ -79,13 +79,19 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
           content: Text('Đã xuất file PDF thành công: $filePath'),
         ),
       );
-    } catch (e) {
+    } catch (e, stack) {
+      // Keep the technical detail for debugging; people only need to know
+      // it did not work and how to try again.
+      debugPrint('PDF export failed: $e\n$stack');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text('Không thể xuất PDF: $e'),
-        ),
+      showHubSnackBar(
+        context,
+        'Chưa xuất được file PDF. Bạn thử lại nhé.',
+        icon: Icons.error_outline_rounded,
+        accentColor: const Color(0xFFFDA4AF),
+        actionLabel: 'Thử lại',
+        onAction: _exportNow,
+        duration: const Duration(seconds: 6),
       );
     } finally {
       if (mounted) setState(() => _exporting = false);

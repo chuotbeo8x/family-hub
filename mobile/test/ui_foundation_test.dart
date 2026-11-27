@@ -1,0 +1,139 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:family_hub/core/theme/app_theme.dart';
+import 'package:family_hub/core/utils/money_format.dart';
+import 'package:family_hub/core/widgets/hub_components.dart';
+
+void main() {
+  group('Money format (one format for the whole app)', () {
+    test('uses dots as thousand separators', () {
+      expect(formatVndDigits(21030000), '21.030.000');
+      expect(formatVndDigits(1500000), '1.500.000');
+      expect(formatVndDigits(999), '999');
+      expect(formatVndDigits(0), '0');
+    });
+
+    test('keeps the minus sign and rounds decimals', () {
+      expect(formatVndDigits(-2970000), '-2.970.000');
+      expect(formatVndDigits(1234.6), '1.235');
+    });
+
+    test('adds the currency sign with a space', () {
+      expect(formatVnd(21030000), '21.030.000 đ');
+      expect(formatVnd(-500), '-500 đ');
+    });
+  });
+
+  group('Monogram initials', () {
+    test('takes first letters of the first and last word', () {
+      expect(personInitials('Nguyễn Hùng'), 'NH');
+      expect(personInitials('Trần Thị Mai'), 'TM');
+    });
+
+    test('ignores text in brackets and words that are not names', () {
+      expect(personInitials('Con Trai (Hùng)'), 'CT');
+      expect(personInitials('Nguyễn Khắc Cường (Chi 1)'), 'NC');
+      expect(personInitials('Bé Bắp 2'), 'BB');
+    });
+
+    test('handles one word and empty names', () {
+      expect(personInitials('mai'), 'M');
+      expect(personInitials('   '), '?');
+      expect(personInitials('(Chi 1)'), '?');
+    });
+  });
+
+  group('Text scale', () {
+    test('multiplies the phone setting by the in-app setting', () {
+      final scaler = combinedTextScaler(const TextScaler.linear(1.2), 1.12);
+      expect(scaler.scale(10), closeTo(13.44, 0.001));
+    });
+
+    test('never goes above the maximum scale', () {
+      final scaler = combinedTextScaler(const TextScaler.linear(2.0), 1.12);
+      expect(scaler.scale(10), closeTo(10 * kMaxTextScale, 0.001));
+    });
+  });
+
+  group('Spacing scale', () {
+    test('all spacing tokens sit on the 4pt grid', () {
+      for (final v in [
+        HubSpacing.xxs,
+        HubSpacing.xs,
+        HubSpacing.sm,
+        HubSpacing.md,
+        HubSpacing.lg,
+        HubSpacing.xl,
+        HubSpacing.fabSafe,
+      ]) {
+        expect(v % 4, 0, reason: '$v is not a multiple of 4');
+      }
+    });
+
+    testWidgets('page padding is 16 on phones and centres content on tablets',
+        (tester) async {
+      late EdgeInsets phone;
+      late EdgeInsets tablet;
+      await tester.pumpWidget(MediaQuery(
+        data: const MediaQueryData(size: Size(390, 844)),
+        child: Builder(builder: (c) {
+          phone = hubPagePadding(c, hasFab: true);
+          return const SizedBox();
+        }),
+      ));
+      await tester.pumpWidget(MediaQuery(
+        data: const MediaQueryData(size: Size(1024, 768)),
+        child: Builder(builder: (c) {
+          tablet = hubPagePadding(c);
+          return const SizedBox();
+        }),
+      ));
+      expect(phone.left, HubSpacing.md);
+      expect(phone.bottom, HubSpacing.fabSafe);
+      expect(tablet.left, (1024 - HubSpacing.maxContentWidth) / 2);
+    });
+  });
+
+  group('Buttons stay readable', () {
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance();
+      final lb = b.computeLuminance();
+      final hi = la > lb ? la : lb;
+      final lo = la > lb ? lb : la;
+      return (hi + 0.05) / (lo + 0.05);
+    }
+
+    test('filled and tonal buttons reach 4.5:1 in the light theme', () {
+      final scheme = AppTheme.lightTheme.colorScheme;
+      expect(contrast(scheme.primary, scheme.onPrimary),
+          greaterThanOrEqualTo(4.5));
+      expect(contrast(scheme.secondaryContainer, scheme.onSecondaryContainer),
+          greaterThanOrEqualTo(4.5));
+      // The theme must not force one background onto every FilledButton,
+      // which is what made tonal buttons dark-on-dark.
+      final forced = AppTheme.lightTheme.filledButtonTheme.style?.backgroundColor;
+      expect(forced, isNull);
+    });
+  });
+
+  group('Readable white-text buttons', () {
+    test('bright accents are darkened until white text reaches 4.5:1', () {
+      for (final c in [
+        AppTheme.primaryEmerald,
+        AppTheme.accentTeal,
+        AppTheme.accentSky,
+        AppTheme.primaryAmber,
+        AppTheme.accentViolet,
+      ]) {
+        final bg = AppTheme.readableOnWhiteText(c);
+        final ratio = 1.05 / (bg.computeLuminance() + 0.05);
+        expect(ratio, greaterThanOrEqualTo(4.5), reason: '$c');
+      }
+    });
+
+    test('colours that already pass are left unchanged', () {
+      expect(AppTheme.readableOnWhiteText(AppTheme.primaryEmeraldDark),
+          AppTheme.primaryEmeraldDark);
+    });
+  });
+}

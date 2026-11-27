@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'seasonal_theme.dart';
@@ -19,15 +21,69 @@ class HubRadius {
   static final BorderRadius pillAll = BorderRadius.circular(pill);
 }
 
-/// Standardized Spacing Scale (4pt/2pt harmonic grid).
+/// Spacing scale on a 4pt grid. Use only these values for padding and gaps so
+/// related items sit close together and separate groups read as separate.
 class HubSpacing {
   HubSpacing._();
-  static const double xs = 6;
-  static const double sm = 10;
-  static const double md = 14;
-  static const double lg = 16;
-  static const double xl = 20;
-  static const double xxl = 24;
+
+  /// Title to its subtitle, icon to its label.
+  static const double xxs = 4;
+
+  /// Between lines inside a card, between chips.
+  static const double xs = 8;
+
+  /// Between cards in a list, between blocks inside a card.
+  static const double sm = 12;
+
+  /// Screen edge, card padding, sheet padding.
+  static const double md = 16;
+
+  /// Between sections of a screen.
+  static const double lg = 24;
+
+  /// Before the main button at the end of a form.
+  static const double xl = 32;
+
+  /// Bottom padding for lists covered by a floating action button.
+  static const double fabSafe = 88;
+
+  /// Content width cap on wide screens (tablet, web) for lists and forms.
+  static const double maxContentWidth = 720;
+}
+
+/// Largest overall text scale (system setting × in-app setting). Above this
+/// fixed-height cards start to clip, and text this large is already very big.
+const double kMaxTextScale = 1.6;
+
+/// Combines the phone's own text size setting with the in-app "Cỡ chữ"
+/// setting, so people who enlarged text on their phone keep it in the app.
+TextScaler combinedTextScaler(TextScaler system, double appScale) =>
+    _CombinedTextScaler(system, appScale);
+
+class _CombinedTextScaler extends TextScaler {
+  final TextScaler system;
+  final double appScale;
+
+  const _CombinedTextScaler(this.system, this.appScale);
+
+  @override
+  double scale(double fontSize) => math.min(
+        system.scale(fontSize) * appScale,
+        fontSize * kMaxTextScale,
+      );
+
+  @override
+  // ignore: deprecated_member_use
+  double get textScaleFactor => scale(14) / 14;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _CombinedTextScaler &&
+      other.system == system &&
+      other.appScale == appScale;
+
+  @override
+  int get hashCode => Object.hash(system, appScale);
 }
 
 /// High-Contrast Modern Material Design 3 Design System for Family Hub & Clan OS.
@@ -171,6 +227,26 @@ class AppTheme {
   static Color onTintSky(BuildContext context) =>
       isDark(context) ? const Color(0xFF7DD3FC) : const Color(0xFF0369A1);
 
+  /// Background for a button with white text. Bright accents such as
+  /// primaryEmerald (3.8:1 with white) are darkened step by step until white
+  /// text reaches 4.5:1, so callers can pass any module colour safely.
+  static Color readableOnWhiteText(Color background) {
+    double contrastWithWhite(Color c) => 1.05 / (c.computeLuminance() + 0.05);
+    var color = background;
+    for (var i = 0; i < 10 && contrastWithWhite(color) < 4.5; i++) {
+      color = Color.lerp(color, Colors.black, 0.12)!;
+    }
+    return color;
+  }
+
+  /// Use when an accent colour is used for TEXT or a thin icon. Deep accents
+  /// (royalIndigo, primaryEmeraldDark…) read well on white but drop to
+  /// 1.6–3.4:1 on dark cards, so in dark mode they are lifted toward white.
+  static Color accentText(BuildContext context, Color accent) {
+    if (!isDark(context)) return accent;
+    return Color.lerp(accent, Colors.white, 0.55)!;
+  }
+
   /// Dynamic Android status bar & navigation bar overlay matching Light/Dark/Senior mode.
   static SystemUiOverlayStyle systemOverlayStyle(BuildContext context) {
     final dark = isDark(context);
@@ -202,7 +278,11 @@ class AppTheme {
     final canvas = season.isActive ? season.lightCanvasTint : warmIvoryBg;
     final colorScheme = ColorScheme.fromSeed(
       seedColor: primary,
-      primary: primary,
+      // White text on primaryEmerald is only 3.8:1, so the scheme's primary
+      // (used by FilledButton) is the darker emerald (5.5:1). Seasonal
+      // primaries are already dark. Setting it here instead of forcing a
+      // FilledButton background keeps FilledButton.tonal readable.
+      primary: season.isActive ? primary : primaryEmeraldDark,
       secondary: secondary,
       tertiary: loveRose,
       surface: surfaceCard,
@@ -217,6 +297,8 @@ class AppTheme {
       dividerColor: const Color(0xFFE2E8F0),
       pageTransitionsTheme: _smoothTransitions,
       extensions: <ThemeExtension<dynamic>>[season],
+      // Type scale: 12 · 14 · 16 (body, minimum for reading text) · 20 · 24.
+      // Screens should use these styles instead of their own fontSize.
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
           fontSize: 24,
@@ -225,7 +307,7 @@ class AppTheme {
           color: inkPrimary,
         ),
         titleLarge: TextStyle(
-          fontSize: 19,
+          fontSize: 20,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
           color: inkPrimary,
@@ -236,18 +318,36 @@ class AppTheme {
           letterSpacing: -0.2,
           color: inkPrimary,
         ),
+        titleSmall: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+          color: inkPrimary,
+        ),
         bodyLarge: TextStyle(
-          fontSize: 15.5,
+          fontSize: 16,
           color: inkBody,
-          height: 1.45,
+          height: 1.5,
         ),
         bodyMedium: TextStyle(
           fontSize: 14,
           color: inkSecondary,
           height: 1.45,
         ),
+        bodySmall: TextStyle(
+          fontSize: 12,
+          color: inkMuted,
+          height: 1.4,
+        ),
         labelLarge: TextStyle(
           fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
+        labelMedium: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+        labelSmall: TextStyle(
+          fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -274,18 +374,14 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          // White text on primaryEmerald is only 3.8:1, so standard buttons
-          // use the darker emerald (5.5:1). Seasonal primaries are already dark.
-          backgroundColor: season.isActive ? primary : primaryEmeraldDark,
           minimumSize: const Size(48, 48),
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(HubRadius.sm),
           ),
           textStyle: const TextStyle(
-            fontSize: 14.5,
+            fontSize: 14,
             fontWeight: FontWeight.w700,
-            letterSpacing: -0.1,
           ),
         ),
       ),
@@ -333,7 +429,7 @@ class AppTheme {
         backgroundColor: inkPrimary,
         contentTextStyle: const TextStyle(
           color: Colors.white,
-          fontSize: 13.5,
+          fontSize: 14,
           fontWeight: FontWeight.w600,
         ),
         actionTextColor: const Color(0xFF6EE7B7),
@@ -485,6 +581,8 @@ class AppTheme {
       dividerColor: darkBorder,
       pageTransitionsTheme: _smoothTransitions,
       extensions: <ThemeExtension<dynamic>>[season],
+      // Type scale: 12 · 14 · 16 (body, minimum for reading text) · 20 · 24.
+      // Screens should use these styles instead of their own fontSize.
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
           fontSize: 24,
@@ -493,7 +591,7 @@ class AppTheme {
           color: darkInkPrimary,
         ),
         titleLarge: TextStyle(
-          fontSize: 19,
+          fontSize: 20,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
           color: darkInkPrimary,
@@ -504,18 +602,36 @@ class AppTheme {
           letterSpacing: -0.2,
           color: darkInkPrimary,
         ),
-        bodyLarge: TextStyle(
-          fontSize: 15.5,
+        titleSmall: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
           color: darkInkPrimary,
-          height: 1.45,
+        ),
+        bodyLarge: TextStyle(
+          fontSize: 16,
+          color: darkInkPrimary,
+          height: 1.5,
         ),
         bodyMedium: TextStyle(
           fontSize: 14,
           color: darkInkSecondary,
           height: 1.45,
         ),
+        bodySmall: TextStyle(
+          fontSize: 12,
+          color: darkInkMuted,
+          height: 1.4,
+        ),
         labelLarge: TextStyle(
           fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
+        labelMedium: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+        labelSmall: TextStyle(
+          fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -548,9 +664,8 @@ class AppTheme {
             borderRadius: BorderRadius.circular(HubRadius.sm),
           ),
           textStyle: const TextStyle(
-            fontSize: 14.5,
+            fontSize: 14,
             fontWeight: FontWeight.w700,
-            letterSpacing: -0.1,
           ),
         ),
       ),
@@ -598,7 +713,7 @@ class AppTheme {
         backgroundColor: const Color(0xFF243146),
         contentTextStyle: const TextStyle(
           color: darkInkPrimary,
-          fontSize: 13.5,
+          fontSize: 14,
           fontWeight: FontWeight.w600,
         ),
         actionTextColor: const Color(0xFF34D399),

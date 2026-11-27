@@ -62,7 +62,9 @@ class HubPageRoute<T> extends PageRouteBuilder<T> {
         );
 }
 
-/// Standardized floating SnackBar with optional icon and 1-tap Undo action.
+/// Standardized floating SnackBar with optional icon and one action button:
+/// "Hoàn tác" via [onUndo], or any other action (e.g. "Thử lại") via
+/// [actionLabel] + [onAction].
 void showHubSnackBar(
   BuildContext context,
   String message, {
@@ -70,8 +72,12 @@ void showHubSnackBar(
   Color? accentColor,
   String? undoLabel,
   VoidCallback? onUndo,
+  String? actionLabel,
+  VoidCallback? onAction,
   Duration duration = const Duration(seconds: 3),
 }) {
+  final action = onUndo ?? onAction;
+  final label = onUndo != null ? (undoLabel ?? 'Hoàn tác') : actionLabel;
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return;
   messenger
@@ -91,18 +97,18 @@ void showHubSnackBar(
             Expanded(
               child: Text(
                 message,
-                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
             ),
           ],
         ),
-        action: onUndo != null
+        action: action != null && label != null
             ? SnackBarAction(
-                label: undoLabel ?? 'Hoàn tác',
+                label: label,
                 textColor: const Color(0xFF6EE7B7),
                 onPressed: () {
                   HubHaptics.selection();
-                  onUndo();
+                  action();
                 },
               )
             : null,
@@ -153,33 +159,36 @@ class HubEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SoftSurfaceCard(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      padding: const EdgeInsets.symmetric(
+        horizontal: HubSpacing.md,
+        vertical: HubSpacing.lg,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           SoftIconBadge(icon: icon, color: color, size: 52),
-          const SizedBox(height: 12),
+          HubGap.sm,
           Text(
             title,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 15.5,
+              fontSize: 16,
               fontWeight: FontWeight.w700,
               color: AppTheme.ink(context),
             ),
           ),
-          const SizedBox(height: 6),
+          HubGap.xxs,
           Text(
             subtitle,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 14,
               height: 1.45,
               color: AppTheme.muted(context),
             ),
           ),
           if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: 14),
+            HubGap.md,
             FilledButton.tonal(
               onPressed: () {
                 HubHaptics.light();
@@ -546,9 +555,9 @@ class SectionHeader extends StatelessWidget {
           child: Text(
             title,
             style: TextStyle(
-              fontSize: 16.5,
+              fontSize: 16,
               fontWeight: FontWeight.w700,
-              letterSpacing: -0.3,
+              letterSpacing: -0.2,
               color: AppTheme.ink(context),
             ),
           ),
@@ -556,21 +565,125 @@ class SectionHeader extends StatelessWidget {
         if (trailing != null)
           trailing!
         else if (actionLabel != null && onAction != null)
-          GestureDetector(
-            onTap: onAction,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-              child: Text(
-                actionLabel!,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.onTintEmerald(context),
-                ),
+          // TextButton keeps the 44pt+ touch target the old text link lacked.
+          TextButton(
+            onPressed: onAction,
+            style: TextButton.styleFrom(
+              foregroundColor: AppTheme.onTintEmerald(context),
+              padding: const EdgeInsets.symmetric(horizontal: HubSpacing.xs),
+              textStyle: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
               ),
             ),
+            child: Text(actionLabel!),
           ),
       ],
+    );
+  }
+}
+
+/// Fixed gap from the [HubSpacing] scale. Use instead of `SizedBox(height: 10)`
+/// so every screen shares the same rhythm. The box is square, so it works in
+/// both rows and columns.
+class HubGap extends StatelessWidget {
+  final double size;
+
+  const HubGap._(this.size);
+
+  static const HubGap xxs = HubGap._(HubSpacing.xxs);
+  static const HubGap xs = HubGap._(HubSpacing.xs);
+  static const HubGap sm = HubGap._(HubSpacing.sm);
+  static const HubGap md = HubGap._(HubSpacing.md);
+  static const HubGap lg = HubGap._(HubSpacing.lg);
+  static const HubGap xl = HubGap._(HubSpacing.xl);
+
+  @override
+  Widget build(BuildContext context) => SizedBox(width: size, height: size);
+}
+
+/// A titled block of a screen: [SectionHeader], a small gap, then [child].
+/// Sections are separated by [HubSpacing.lg] when [spaceBefore] is true.
+class HubSection extends StatelessWidget {
+  final String title;
+  final Widget child;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final Widget? trailing;
+  final bool spaceBefore;
+
+  const HubSection({
+    super.key,
+    required this.title,
+    required this.child,
+    this.actionLabel,
+    this.onAction,
+    this.trailing,
+    this.spaceBefore = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (spaceBefore) HubGap.lg,
+        SectionHeader(
+          title: title,
+          actionLabel: actionLabel,
+          onAction: onAction,
+          trailing: trailing,
+        ),
+        HubGap.xs,
+        child,
+      ],
+    );
+  }
+}
+
+/// Standard horizontal padding for a scrolling screen: 16 on phones; on wide
+/// screens the content is capped at [HubSpacing.maxContentWidth] and centred.
+EdgeInsets hubPagePadding(
+  BuildContext context, {
+  double top = HubSpacing.xs,
+  bool hasFab = false,
+  double maxWidth = HubSpacing.maxContentWidth,
+}) {
+  final width = MediaQuery.sizeOf(context).width;
+  final side = width > maxWidth + HubSpacing.md * 2
+      ? (width - maxWidth) / 2
+      : HubSpacing.md;
+  return EdgeInsets.fromLTRB(
+    side,
+    top,
+    side,
+    hasFab ? HubSpacing.fabSafe : HubSpacing.xl,
+  );
+}
+
+/// Scrolling page body with the standard padding from [hubPagePadding].
+class HubPage extends StatelessWidget {
+  final List<Widget> children;
+  final ScrollController? controller;
+  final bool hasFab;
+  final double top;
+
+  const HubPage({
+    super.key,
+    required this.children,
+    this.controller,
+    this.hasFab = false,
+    this.top = HubSpacing.xs,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      controller: controller,
+      physics: AppTheme.scrollPhysics,
+      padding: hubPagePadding(context, top: top, hasFab: hasFab),
+      children: children,
     );
   }
 }
@@ -623,6 +736,23 @@ class StatusPill extends StatelessWidget {
 }
 
 /// Circular gradient monogram avatar for people & family members.
+/// Two-letter monogram for an avatar: first letters of the first and last
+/// word of a name. Text in brackets ("Con Trai (Hùng)", "(Chi 1)") and words
+/// that do not start with a letter are skipped, so labels never show "C(" or
+/// "N1". Returns "?" when nothing usable is left.
+String personInitials(String name) {
+  final words = name
+      .replaceAll(RegExp(r'\(.*?\)'), ' ')
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty && RegExp(r'^\p{L}', unicode: true).hasMatch(w))
+      .toList();
+  if (words.isEmpty) return '?';
+  final first = words.first.characters.first;
+  if (words.length == 1) return first.toUpperCase();
+  return '$first${words.last.characters.first}'.toUpperCase();
+}
+
 class PersonMonogramAvatar extends StatelessWidget {
   final String name;
   final double size;
@@ -641,12 +771,7 @@ class PersonMonogramAvatar extends StatelessWidget {
     this.badgeIcon,
   });
 
-  String get _initials {
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.isEmpty) return '?';
-    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
-    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
-  }
+  String get _initials => personInitials(name);
 
   @override
   Widget build(BuildContext context) {
@@ -899,121 +1024,133 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
 
   @override
   Widget build(BuildContext context) {
-    final color = widget.accentColor ?? AppTheme.primaryEmerald;
+    final color = AppTheme.readableOnWhiteText(
+      widget.accentColor ?? AppTheme.primaryEmeraldDark,
+    );
     final extras = widget.extraBottomActions?.call(context, setState) ?? const [];
 
+    // One save button, pinned under the form: always reachable without
+    // scrolling and lifted above the keyboard because it sits in the body
+    // (which the Scaffold resizes), not in the app bar.
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.title,
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: color,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(76, 38),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: HubRadius.pillAll,
-                ),
-              ),
-              onPressed: _saving ? null : _handleSave,
-              child: _saving
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Text(widget.saveLabel),
-            ),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: Text(widget.title)),
       body: SafeArea(
-        child: SingleChildScrollView(
-          physics: AppTheme.scrollPhysics,
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ...widget.builder(context, setState),
-              const SizedBox(height: 22),
-              if (extras.isNotEmpty) ...[
-                ...extras,
-                const SizedBox(height: 10),
-              ],
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: color,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(double.infinity, 52),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                physics: AppTheme.scrollPhysics,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(
+                  HubSpacing.md,
+                  HubSpacing.sm,
+                  HubSpacing.md,
+                  HubSpacing.lg,
                 ),
-                onPressed: _saving ? null : _handleSave,
-                child: Text(widget.saveLabel),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ...widget.builder(context, setState),
+                    if (extras.isNotEmpty) ...[
+                      HubGap.lg,
+                      ...extras,
+                    ],
+                    if (widget.onDelete != null) ...[
+                      HubGap.xl,
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppTheme.loveRoseDark,
+                          side: BorderSide(
+                            color: AppTheme.loveRose.withValues(alpha: 0.45),
+                          ),
+                          minimumSize: const Size(double.infinity, 48),
+                        ),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                        label: Text(widget.deleteLabel ?? 'Xoá mục này'),
+                        onPressed: () async {
+                          final confirmed = await confirmDeleteDialog(
+                            context,
+                            title: widget.deleteLabel ?? 'Xoá mục này?',
+                            message: 'Mục này sẽ bị xoá và không lấy lại được.',
+                          );
+                          if (!confirmed) return;
+                          await widget.onDelete!();
+                          if (context.mounted) Navigator.of(context).pop();
+                        },
+                      ),
+                    ],
+                  ],
+                ),
               ),
-              if (widget.onDelete != null) ...[
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppTheme.loveRoseDark,
-                    side: BorderSide(
-                      color: AppTheme.loveRose.withValues(alpha: 0.45),
-                    ),
-                    minimumSize: const Size(double.infinity, 48),
-                  ),
-                  icon: const Icon(Icons.delete_outline_rounded, size: 19),
-                  label: Text(widget.deleteLabel ?? 'Xóa mục này'),
-                  onPressed: () async {
-                    final confirmed = await confirmDeleteDialog(
-                      context,
-                      title: widget.deleteLabel ?? 'Xác nhận xóa',
-                      message:
-                          'Mục này sẽ bị xóa khỏi danh sách và không thể hoàn tác. Bạn chắc chắn muốn xóa?',
-                    );
-                    if (!confirmed) return;
-                    await widget.onDelete!();
-                    if (context.mounted) Navigator.of(context).pop();
-                  },
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: Theme.of(context).scaffoldBackgroundColor,
+                border: Border(
+                  top: BorderSide(color: AppTheme.divider(context)),
                 ),
-              ],
-            ],
-          ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  HubSpacing.md,
+                  HubSpacing.sm,
+                  HubSpacing.md,
+                  HubSpacing.sm,
+                ),
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: color,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(double.infinity, 52),
+                  ),
+                  onPressed: _saving ? null : _handleSave,
+                  child: _saving
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(widget.saveLabel),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Shows a mandatory confirmation dialog before any destructive delete action.
+/// Asks before a delete that cannot be undone. Say what will be lost in
+/// [message]; the red button names the action ("Xoá vĩnh viễn" by default).
+/// Prefer deleting at once with an "Hoàn tác" SnackBar ([showHubSnackBar]
+/// with onUndo) when the item can be restored.
 Future<bool> confirmDeleteDialog(
   BuildContext context, {
   required String title,
   String? message,
-  String confirmLabel = 'Xóa',
+  String confirmLabel = 'Xoá vĩnh viễn',
 }) async {
   final result = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text(title),
-      content: Text(
-        message ??
-            'Hành động này sẽ xóa vĩnh viễn mục đã chọn. Bạn có chắc chắn muốn tiếp tục?',
-      ),
+      content: Text(message ?? 'Mục này sẽ bị xoá và không lấy lại được.'),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Hủy'),
+          child: const Text('Giữ lại'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppTheme.loveRose),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppTheme.loveRoseDark,
+            foregroundColor: Colors.white,
+          ),
           onPressed: () => Navigator.of(ctx).pop(true),
           child: Text(confirmLabel),
         ),

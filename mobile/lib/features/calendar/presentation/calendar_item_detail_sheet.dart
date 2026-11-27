@@ -5,16 +5,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../inbox/presentation/inbox_hub_screen.dart';
 import '../../notebook/presentation/heritage_module_view.dart';
+import '../../../core/utils/money_format.dart';
 
-String _formatVndShort(double v) {
-  final s = v.round().toString();
-  final buf = StringBuffer();
-  for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
-    buf.write(s[i]);
-  }
-  return '${buf}đ';
-}
 
 /// Shared Material 3 Bottom Sheet displaying full details & 1-tap actions for any
 /// [UnifiedCalendarItem] — used identically by both TodayScreen and CalendarScreen.
@@ -110,7 +102,7 @@ void showUnifiedCalendarItemDetailSheet(
             if (item.amountVnd != null) ...[
               const SizedBox(height: 6),
               Text(
-                'Số tiền dự kiến: ${state.maskMoney(_formatVndShort(item.amountVnd!))}',
+                'Số tiền dự kiến: ${state.maskMoney(formatVnd(item.amountVnd!))}',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
