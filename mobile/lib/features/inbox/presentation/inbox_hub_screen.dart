@@ -385,7 +385,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                     ],
                     HubGap.xxs,
                     Text(
-                      '${item.space.shortLabel} · ${item.timeLabel}',
+                      notificationMetaLine(item),
                       style: TextStyle(fontSize: 12, color: muted),
                     ),
                   ],
@@ -542,9 +542,26 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
       case NotificationCategory.anniversary:
         Navigator.of(context).maybePop();
         state.openCalendarWithIntent(focusDate: DateTime.now());
+      case NotificationCategory.medicine:
+        _openModule(context, state, 'health', item);
+      case NotificationCategory.finance:
+        _openModule(context, state, 'finance', item);
+      case NotificationCategory.task:
+        _openModule(context, state, 'tasks', item);
       default:
         break;
     }
+  }
+
+  /// Closes the inbox and opens a Sổ tay module in the notification's space.
+  void _openModule(
+    BuildContext context,
+    FamilyHubState state,
+    String moduleId,
+    HubNotification item,
+  ) {
+    Navigator.of(context).maybePop();
+    state.openNotebookModule(moduleId, space: item.space);
   }
 
   Future<void> _executeNotificationAction(

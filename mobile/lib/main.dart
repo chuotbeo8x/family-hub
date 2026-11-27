@@ -695,44 +695,8 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                 ],
               ),
             ),
-          if (privacyOn)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              color: AppTheme.subtleBg(context),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.visibility_off_rounded,
-                    size: 15,
-                    color: AppTheme.onTintAmber(context),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Chế độ Riêng tư đang bật — đang che số tiền & số điện thoại',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.ink(context),
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      minimumSize: const Size(0, 26),
-                    ),
-                    onPressed: () {
-                      HubHaptics.selection();
-                      state.togglePrivacyMode(false);
-                    },
-                    child: const Text('Hiện lại'),
-                  ),
-                ],
-              ),
-            ),
+          // No banner when privacy mode is on: the eye button in the app bar
+          // already switches to a crossed-out eye on a tinted background.
           if (state.isPreviewingOtherMember)
             Container(
               width: double.infinity,

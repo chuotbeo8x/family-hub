@@ -112,6 +112,21 @@ void main() {
           'Còn 1 ngày tới Giỗ Cụ');
     });
 
+    test('meta line skips the time when the title already says it', () {
+      final anniv = HubNotification(
+        id: 'a',
+        space: AppSpace.clan,
+        priority: NotificationPriority.p1Action,
+        category: NotificationCategory.anniversary,
+        title: 'Còn 1 ngày tới Giỗ Cụ Thứ Chi',
+        body: '',
+        createdAtIso: '',
+        timeLabel: 'Còn 1 ngày',
+      );
+      expect(notificationMetaLine(anniv), 'Dòng họ');
+      expect(notificationMetaLine(n('b')), 'Gia đình · Hôm nay');
+    });
+
     test('action buttons use short verbs', () {
       expect(NotificationActionType.markMedicineTaken.shortLabel, 'Đã uống');
       expect(NotificationActionType.markBillPaid.shortLabel, 'Đã trả');

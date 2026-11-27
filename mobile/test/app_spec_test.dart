@@ -327,18 +327,15 @@ void main() {
       expect(find.text('Tùy chỉnh'), findsNothing);
 
       // AppBar eye icon toggles Privacy Mode (NOT Senior Mode!)
+      // No banner any more: the eye button itself shows the state.
       await tester.tap(find.byTooltip('Bật chế độ riêng tư (ẩn số tiền & SĐT)'));
       await tester.pumpAndSettle();
-      expect(
-        find.text('Chế độ Riêng tư đang bật — đang che số tiền & số điện thoại'),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Hiện lại'));
+      expect(find.byTooltip('Tắt chế độ riêng tư'), findsOneWidget);
+      expect(find.textContaining('Chế độ Riêng tư đang bật'), findsNothing);
+      await tester.tap(find.byTooltip('Tắt chế độ riêng tư'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Chế độ Riêng tư đang bật — đang che số tiền & số điện thoại'),
-        findsNothing,
-      );
+          find.byTooltip('Bật chế độ riêng tư (ẩn số tiền & SĐT)'), findsOneWidget);
 
       // Open 3-Tier Settings from AppBar & switch to Senior Mode from Settings -> Ứng dụng
       await tester.tap(find.byTooltip('Cài đặt'));

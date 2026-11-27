@@ -10,6 +10,7 @@
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
+- 27/11/2026 — Bấm thông báo thuốc / hoá đơn / việc nhà mở thẳng Y tế / Thu chi / Việc (`openNotebookModule`); bỏ chữ lặp thời gian ở dòng phụ; bỏ thanh "Chế độ riêng tư đang bật" (nút con mắt đã báo trạng thái).
 - 27/11/2026 — Thiết kế lại tab Thông báo: chia mục (Cần làm ngay · Sắp tới · Gắn kết · Đã xem), danh sách gọn trong một khung, gom thuốc/việc nhà, nút ngắn (Đã uống, Đã trả, Xong, Đi dự), menu ⋮ (nhắc lại sau 30 phút, ẩn + Hoàn tác), bấm mở nơi liên quan; giữ bộ lọc 4 ô.
 - 27/11/2026 — Khôi phục bộ lọc 4 ô kiểu cũ theo yêu cầu chủ dự án.
 - 27/11/2026 — Đợt 2–5 giao diện: màn Hôm nay theo bản đã duyệt (giữ thẻ chào), thanh bên cho tablet, nội dung căn giữa 720; Người cao tuổi hết tràn, SOS nút xếp dọc; xoá + Hoàn tác (14 loại mục + form); lưới Sổ tay theo cỡ chữ; một màu nút nổi; nhãn ô nhập luôn hiện, bỏ dấu *; ~60 tiêu đề sang chữ thường; bỏ từ kỹ thuật, "!" và ✓ trong chữ; chuẩn hoá ~940 cỡ chữ/khoảng cách; tooltip 20 nút icon; tương phản chữ trên nền nhạt.

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:family_hub/core/state/app_state.dart';
+import 'package:family_hub/features/finances/presentation/finances_screen.dart';
 import 'package:family_hub/main.dart';
 
 Future<void> openInbox(WidgetTester tester, FamilyHubState state) async {
@@ -39,6 +40,21 @@ void main() {
     await tester.tap(taken.first);
     await tester.pumpAndSettle();
     expect(state.medicineDoses.where((d) => !d.taken).length, pending - 1);
+  });
+
+  testWidgets('tapping a bill reminder opens the finance module',
+      (tester) async {
+    final state = FamilyHubState();
+    await openInbox(tester, state);
+
+    final bill = find.text('Internet Cáp Quang & Truyền Hình');
+    await tester.scrollUntilVisible(bill, 200,
+        scrollable: find.byType(Scrollable).last);
+    await tester.tap(bill);
+    await tester.pumpAndSettle();
+
+    expect(state.currentTabIndex, 2);
+    expect(find.byType(FinancesScreen), findsOneWidget);
   });
 
   testWidgets('hiding a notification can be undone', (tester) async {

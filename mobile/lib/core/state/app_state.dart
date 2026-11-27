@@ -1266,6 +1266,27 @@ class FamilyHubState extends ChangeNotifier {
     return intent;
   }
 
+  String? _pendingNotebookModule;
+
+  /// Module id ('health', 'finance', 'tasks'…) the Sổ tay tab should open.
+  String? get pendingNotebookModule => _pendingNotebookModule;
+
+  /// Switches to the Sổ tay tab and asks it to open [moduleId] (e.g. from a
+  /// notification). [space] switches the active space first so the module
+  /// shows the item the notification is about.
+  void openNotebookModule(String moduleId, {AppSpace? space}) {
+    if (space != null && space != _activeSpace) setSpace(space);
+    _pendingNotebookModule = moduleId;
+    _currentTabIndex = 2;
+    notifyListeners();
+  }
+
+  String? consumeNotebookModule() {
+    final id = _pendingNotebookModule;
+    _pendingNotebookModule = null;
+    return id;
+  }
+
   // ==================== UNIFIED IDENTITY, PERSON REGISTRY & MULTI-SPACE (1-N) ====================
   AuthAccount _authAccount = const AuthAccount();
   final Map<String, PersonRecord> _persons = {};

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/state/inbox_models.dart';
+import '../../../core/state/settings_models.dart';
 import '../../../core/theme/app_theme.dart';
 
 /// Sections of the notification list, in display order.
@@ -114,6 +115,17 @@ String shortNotificationTitle(HubNotification item) {
   final time = RegExp(r'\s*\((\d{1,2}:\d{2})\)$').firstMatch(t);
   if (time != null) t = '${t.substring(0, time.start)} · ${time.group(1)}';
   return t;
+}
+
+/// Small grey line under a notification: space, then time — the time is
+/// left out when the title already says it (e.g. "Còn 1 ngày tới Giỗ…").
+String notificationMetaLine(HubNotification item) {
+  final time = item.timeLabel.trim();
+  final title = item.title.toLowerCase();
+  if (time.isEmpty || title.contains(time.toLowerCase())) {
+    return item.space.shortLabel;
+  }
+  return '${item.space.shortLabel} · $time';
 }
 
 extension NotificationActionShortLabel on NotificationActionType {

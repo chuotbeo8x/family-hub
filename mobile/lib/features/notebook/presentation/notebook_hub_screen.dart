@@ -95,8 +95,9 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
   void _openGroupPage(
     BuildContext context,
     FamilyHubState state,
-    _GroupModuleCardData group,
-  ) {
+    _GroupModuleCardData group, {
+    String? initialModuleId,
+  }) {
     if (group.children.isEmpty) return;
     HubHaptics.selection();
 
@@ -129,6 +130,11 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       HubPageRoute<void>(
         builder: (_) => DefaultTabController(
           length: group.children.length,
+          initialIndex: initialModuleId == null
+              ? 0
+              : group.children
+                  .indexWhere((c) => c.id == initialModuleId)
+                  .clamp(0, group.children.length - 1),
           child: Scaffold(
             appBar: AppBar(
               title: Text(group.title),
@@ -446,6 +452,21 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         spaceVehicles.length +
         spaceNotes.length +
         spaceAwards.length;
+
+    // Opened from a notification: jump straight to the requested module.
+    final pendingModule = state.consumeNotebookModule();
+    if (pendingModule != null) {
+      final target = groups
+          .where((g) => g.children.any((c) => c.id == pendingModule))
+          .firstOrNull;
+      if (target != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            _openGroupPage(context, state, target, initialModuleId: pendingModule);
+          }
+        });
+      }
+    }
 
     return ListView(
       controller: widget.scrollController,
