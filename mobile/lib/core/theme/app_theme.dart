@@ -381,6 +381,31 @@ class AppTheme {
   /// Background for a button with white text. Bright accents such as
   /// primaryEmerald (3.8:1 with white) are darkened step by step until white
   /// text reaches 4.5:1, so callers can pass any module colour safely.
+  static double _contrastOf(Color a, Color b) {
+    final la = a.computeLuminance();
+    final lb = b.computeLuminance();
+    return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+  }
+
+  /// White or near-black, whichever reads better on [background]. Used for
+  /// the theme's "on" colours so seasonal colours never give dark-on-dark.
+  static Color bestTextOn(Color background) {
+    const ink = Color(0xFF0F172A);
+    return _contrastOf(background, Colors.white) >=
+            _contrastOf(background, ink)
+        ? Colors.white
+        : ink;
+  }
+
+  /// [color] darkened until it reaches 4.5:1 on the light [background].
+  static Color darkenToRead(Color color, Color background) {
+    var c = color;
+    for (var t = 0.1; _contrastOf(c, background) < 4.5 && t <= 1.0; t += 0.1) {
+      c = Color.lerp(color, Colors.black, t)!;
+    }
+    return c;
+  }
+
   static Color readableOnWhiteText(Color background) {
     double contrastWithWhite(Color c) => 1.05 / (c.computeLuminance() + 0.05);
     var color = background;
@@ -446,7 +471,9 @@ class AppTheme {
       // primaries are already dark. Setting it here instead of forcing a
       // FilledButton background keeps FilledButton.tonal readable.
       primary: season.isActive ? primary : primaryEmeraldDark,
+      onPrimary: bestTextOn(season.isActive ? primary : primaryEmeraldDark),
       secondary: secondary,
+      onSecondary: bestTextOn(secondary),
       tertiary: loveRose,
       surface: surfaceCard,
       brightness: Brightness.light,
@@ -637,13 +664,27 @@ class AppTheme {
 
   static ThemeData seniorThemeFor(HubSeasonalTheme season) {
     final primary = season.isActive ? season.primaryLight : primaryEmeraldDark;
+    final primaryContainer =
+        Color.alphaBlend(primary.withValues(alpha: 0.10), Colors.white);
     return ThemeData(
       useMaterial3: true,
       fontFamily: fontFamily,
+      // Every colour role needs its "on" colour set explicitly: ColorScheme.light
+      // otherwise reuses the strong colour as the container and black as the
+      // text, which made tonal buttons black-on-indigo.
       colorScheme: ColorScheme.light(
         primary: primary,
+        onPrimary: bestTextOn(primary),
+        primaryContainer: primaryContainer,
+        onPrimaryContainer: darkenToRead(primary, primaryContainer),
         secondary: royalIndigo,
+        onSecondary: Colors.white,
+        secondaryContainer: const Color(0xFFE0E7FF),
+        onSecondaryContainer: royalIndigo,
         tertiary: const Color(0xFFDC2626),
+        onTertiary: Colors.white,
+        tertiaryContainer: const Color(0xFFFEE2E2),
+        onTertiaryContainer: const Color(0xFF991B1B),
         surface: Colors.white,
         onSurface: inkPrimary,
       ),
@@ -770,7 +811,9 @@ class AppTheme {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: primary,
       primary: primary,
+      onPrimary: bestTextOn(primary),
       secondary: secondary,
+      onSecondary: bestTextOn(secondary),
       tertiary: const Color(0xFFFB7185),
       surface: darkCard,
       brightness: Brightness.dark,

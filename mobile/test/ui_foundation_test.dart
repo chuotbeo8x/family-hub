@@ -114,6 +114,46 @@ void main() {
       final forced = AppTheme.lightTheme.filledButtonTheme.style?.backgroundColor;
       expect(forced, isNull);
     });
+
+    test('every colour pair in every theme reaches 4.5:1', () {
+      const seasons = {
+        'none': SeasonalThemeResolver.none,
+        'tet': SeasonalThemeResolver.tet,
+        'newYear': SeasonalThemeResolver.newYear,
+        'christmas': SeasonalThemeResolver.christmas,
+        'valentine': SeasonalThemeResolver.valentine,
+        'womensDay': SeasonalThemeResolver.womensDay,
+        'midAutumn': SeasonalThemeResolver.midAutumn,
+        'vuLan': SeasonalThemeResolver.vuLan,
+        'ancestralHeritage': SeasonalThemeResolver.ancestralHeritage,
+      };
+      final themes = <String, ThemeData>{
+        for (final MapEntry(key: id, value: season) in seasons.entries) ...{
+          'light/$id': AppTheme.lightThemeFor(season),
+          'dark/$id': AppTheme.darkThemeFor(season),
+          'senior/$id': AppTheme.seniorThemeFor(season),
+        },
+      };
+      final failures = <String>[];
+      for (final MapEntry(key: name, value: theme) in themes.entries) {
+        final s = theme.colorScheme;
+        final pairs = <String, (Color, Color)>{
+          'primary': (s.primary, s.onPrimary),
+          'primaryContainer': (s.primaryContainer, s.onPrimaryContainer),
+          'secondary': (s.secondary, s.onSecondary),
+          'secondaryContainer': (s.secondaryContainer, s.onSecondaryContainer),
+          'tertiary': (s.tertiary, s.onTertiary),
+          'tertiaryContainer': (s.tertiaryContainer, s.onTertiaryContainer),
+          'error': (s.error, s.onError),
+          'surface': (s.surface, s.onSurface),
+        };
+        for (final MapEntry(key: pair, value: (bg, fg)) in pairs.entries) {
+          final c = contrast(bg, fg);
+          if (c < 4.5) failures.add('$name $pair ${c.toStringAsFixed(2)}:1');
+        }
+      }
+      expect(failures, isEmpty);
+    });
   });
 
   group('Readable white-text buttons', () {
