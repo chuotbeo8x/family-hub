@@ -164,7 +164,7 @@ class HubEmptyState extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 15.5,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               color: AppTheme.ink(context),
             ),
           ),
@@ -401,7 +401,7 @@ class HubSegmentedBar<T> extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: item.value == value
-                                ? FontWeight.w800
+                                ? FontWeight.w700
                                 : FontWeight.w600,
                             color: item.value == value
                                 ? (activeAccent != null
@@ -547,7 +547,7 @@ class SectionHeader extends StatelessWidget {
             title,
             style: TextStyle(
               fontSize: 16.5,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               letterSpacing: -0.3,
               color: AppTheme.ink(context),
             ),
@@ -680,7 +680,7 @@ class PersonMonogramAvatar extends StatelessWidget {
             style: TextStyle(
               color: Colors.white,
               fontSize: size * 0.36,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               letterSpacing: -0.3,
             ),
           ),
@@ -796,7 +796,7 @@ class HubFormSection extends StatelessWidget {
               title!,
               style: TextStyle(
                 fontSize: 13,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 color: AppTheme.muted(context),
               ),
             ),
@@ -906,7 +906,7 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
       appBar: AppBar(
         title: Text(
           widget.title,
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
         actions: [
           Padding(

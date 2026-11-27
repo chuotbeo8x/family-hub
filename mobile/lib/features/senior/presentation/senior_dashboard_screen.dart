@@ -84,7 +84,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                     'Báo Động Khẩn Cấp (SOS)',
                     style: TextStyle(
                       color: Color(0xFF991B1B),
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       fontSize: 20,
                     ),
                   ),
@@ -200,7 +200,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             children: [
               const Text(
                 'Hộp Thư Yêu Thương Từ Con Cháu',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 12),
               Flexible(
@@ -219,7 +219,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                             '${m.sender} • ${m.timestampLabel}',
                             style: const TextStyle(
                               fontSize: 15,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppTheme.loveRoseDark,
                             ),
                           ),
@@ -360,7 +360,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
           appBar: AppBar(
             title: const Text(
               'Cây Gia Phả Đại Tộc (Chữ Lớn)',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
             ),
           ),
           body: GenealogyDualView(state: state.genealogy, largeText: true),
@@ -375,7 +375,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text(
           'Sổ Vàng Quỹ Khuyến Học',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
         ),
         content: SingleChildScrollView(
           child: Column(
@@ -466,7 +466,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                 'BÁO ĐỘNG KHẨN CẤP (SOS)',
                                 style: TextStyle(
                                   fontSize: 18.5,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w800,
                                   color: Colors.white,
                                 ),
                               ),
@@ -503,7 +503,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                           'HÔM NAY',
                           style: TextStyle(
                             fontSize: 13,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             letterSpacing: 0.8,
                             color: AppTheme.primaryEmeraldDark,
                           ),
@@ -522,7 +522,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                     '$weekday, ${todaySolar.formatted}',
                     style: const TextStyle(
                       fontSize: 24,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                       color: AppTheme.inkPrimary,
                       letterSpacing: -0.4,
                     ),
@@ -532,7 +532,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                     'Ngày ${todayLunar.day} Tháng ${todayLunar.month}${todayLunar.leap ? " Nhuận" : ""} Âm Lịch',
                     style: const TextStyle(
                       fontSize: 20,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: AppTheme.primaryAmberDark,
                     ),
                   ),
@@ -561,7 +561,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                             'VIỆC DÒNG HỌ SẮP TỚI',
                             style: TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               letterSpacing: 0.5,
                               color: AppTheme.primaryAmberDark,
                             ),
@@ -571,7 +571,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                             '${nextAnniv.daysUntil == 0 ? "Hôm nay" : "Còn ${nextAnniv.daysUntil} ngày"}: Giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})',
                             style: const TextStyle(
                               fontSize: 18,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppTheme.inkPrimary,
                             ),
                           ),
@@ -619,7 +619,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                 'Lời chúc từ ${latestLove.sender}',
                                 style: const TextStyle(
                                   fontSize: 17,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   color: AppTheme.loveRoseDark,
                                 ),
                               ),
@@ -658,7 +658,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                       'Trả lời nhanh cho con cháu (chạm 1 lần):',
                       style: TextStyle(
                         fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppTheme.inkSecondary,
                       ),
                     ),
@@ -683,7 +683,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                               ),
                               textStyle: const TextStyle(
                                 fontSize: 15,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             onPressed: () {
@@ -735,7 +735,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                     '${dose.title} (${dose.timeLabel})',
                                     style: const TextStyle(
                                       fontSize: 20,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
@@ -776,7 +776,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                   : '✓ XÁC NHẬN ĐÃ UỐNG THUỐC',
                               style: const TextStyle(
                                 fontSize: 17,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -796,7 +796,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                   'Dòng Họ & Gọi Nhanh',
                   style: TextStyle(
                     fontSize: 20,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppTheme.inkPrimary,
                   ),
                 ),
@@ -876,7 +876,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
           const SizedBox(height: 12),
           Text(
             title,
-            style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 2),
           Text(
@@ -922,7 +922,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
           ),
           const SizedBox(height: 6),
           const StatusPill(

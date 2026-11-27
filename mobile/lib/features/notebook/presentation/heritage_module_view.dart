@@ -442,7 +442,7 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                         art.title,
                         style: TextStyle(
                           fontSize: 16.5,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           height: 1.35,
                           color: AppTheme.ink(context),
                         ),
@@ -537,7 +537,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                 tooltip: 'Giảm cỡ chữ',
                 icon: const Text('A-',
                     style:
-                        TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                        TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 onPressed: () => setState(
                     () => _fontSize = (_fontSize - 1.5).clamp(14.0, 28.0)),
               ),
@@ -545,7 +545,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                 tooltip: 'Tăng cỡ chữ',
                 icon: const Text('A+',
                     style:
-                        TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                        TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                 onPressed: () => setState(
                     () => _fontSize = (_fontSize + 1.5).clamp(14.0, 28.0)),
               ),
@@ -588,7 +588,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                   article.title,
                   style: TextStyle(
                     fontSize: (_fontSize + 5).clamp(20.0, 30.0),
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w800,
                     height: 1.3,
                     letterSpacing: -0.3,
                     color: AppTheme.ink(context),

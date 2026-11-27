@@ -129,7 +129,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                           item.title,
                           style: const TextStyle(
                             fontSize: 17.5,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -169,7 +169,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       ),
                       style: TextStyle(
                         fontSize: 20,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                         fontFeatures: const [FontFeature.tabularFigures()],
                         color: item.isIncome
                             ? AppTheme.onTintEmerald(ctx)
@@ -403,7 +403,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
             TextField(
               controller: amountCtrl,
               keyboardType: TextInputType.number,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
               decoration: const InputDecoration(
                 labelText: 'Số tiền (VNĐ) *',
                 hintText: 'VD: 250000',
@@ -652,7 +652,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                   style: TextStyle(
                                     color: Colors.white.withValues(alpha: 0.78),
                                     fontSize: 11.5,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     letterSpacing: 0.9,
                                   ),
                                 ),
@@ -684,7 +684,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 30,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w800,
                                 letterSpacing: -0.8,
                                 fontFeatures: [FontFeature.tabularFigures()],
                               ),
@@ -796,7 +796,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     ),
                     FilledButton(
                       style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.primaryEmerald,
+                        backgroundColor: AppTheme.primaryEmeraldDark,
                         minimumSize: const Size(48, 38),
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                         shape: RoundedRectangleBorder(
@@ -838,7 +838,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       Text(
                         'Phân Bổ Chi Tiêu Theo Danh Mục',
                         style: TextStyle(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           fontSize: 14,
                           color: AppTheme.ink(context),
                         ),
@@ -948,7 +948,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                           Text(
                                             bill.title,
                                             style: TextStyle(
-                                              fontWeight: FontWeight.w800,
+                                              fontWeight: FontWeight.w700,
                                               fontSize: 15,
                                               height: 1.3,
                                               color: AppTheme.ink(context),
@@ -1169,7 +1169,7 @@ class _BalanceStat extends StatelessWidget {
           value,
           style: TextStyle(
             fontSize: 14,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             color: color,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
@@ -1219,7 +1219,7 @@ class _TransactionRow extends StatelessWidget {
                       Text(
                         item.title,
                         style: TextStyle(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           fontSize: 15,
                           height: 1.3,
                           color: AppTheme.ink(context),
@@ -1241,7 +1241,7 @@ class _TransactionRow extends StatelessWidget {
                           Text(
                             displayAmount,
                             style: TextStyle(
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               fontSize: 14.5,
                               fontFeatures: const [FontFeature.tabularFigures()],
                               color: item.isIncome
@@ -1286,7 +1286,7 @@ class _TransactionRow extends StatelessWidget {
                             'Đưa vào Quỹ chung',
                             style: TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppTheme.onTintEmerald(context),
                             ),
                           ),

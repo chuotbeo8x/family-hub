@@ -533,7 +533,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
                     widget.title,
                     style: const TextStyle(
                       fontSize: 17,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -582,7 +582,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
                       entry.key,
                       style: TextStyle(
                         fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppTheme.muted(context),
                       ),
                     ),
@@ -668,7 +668,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
                 Text(
                   c.name,
                   style: const TextStyle(
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     fontSize: 15,
                   ),
                 ),
@@ -764,7 +764,7 @@ Future<bool> verifySensitiveAccess(
               child: Text(
                 title,
                 style:
-                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -856,7 +856,7 @@ Future<bool> _showCreateAppPinDialog(
       builder: (dialogCtx, setDialogState) => AlertDialog(
         title: const Text(
           'Tạo Mã PIN Bảo Mật Ứng Dụng',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,

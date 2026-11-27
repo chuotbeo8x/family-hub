@@ -173,7 +173,7 @@ class EgoNetworkGraphWidget extends StatelessWidget {
                             'TÂM (EGO)',
                             style: TextStyle(
                               fontSize: 10,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               letterSpacing: 0.8,
                               color: Color(0xFFFDE68A),
                             ),
@@ -184,7 +184,7 @@ class EgoNetworkGraphWidget extends StatelessWidget {
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: largeText ? 14 : 13,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: Colors.white,
                             ),
                             maxLines: 2,
@@ -250,7 +250,7 @@ class _SatelliteChip extends StatelessWidget {
               badge.toUpperCase(),
               style: TextStyle(
                 fontSize: 8.5,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 letterSpacing: 0.3,
                 color: color,
               ),

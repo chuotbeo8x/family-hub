@@ -161,7 +161,7 @@ class _TodayScreenState extends State<TodayScreen> {
                       Text(
                         suggestion.personName,
                         style: const TextStyle(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           fontSize: 16,
                         ),
                       ),
@@ -231,7 +231,7 @@ class _TodayScreenState extends State<TodayScreen> {
                             'Nhịp Cầu Yêu Thương',
                             style: TextStyle(
                               fontSize: 19,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppTheme.ink(ctx),
                             ),
                           ),
@@ -326,7 +326,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                       Text(
                                         c.personName,
                                         style: TextStyle(
-                                          fontWeight: FontWeight.w800,
+                                          fontWeight: FontWeight.w700,
                                           fontSize: 15,
                                           color: AppTheme.ink(ctx),
                                         ),
@@ -476,7 +476,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 const SizedBox(height: 16),
                 const Text(
                   'Lịch Sử Lời Chúc Đã Gửi',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 ...state.loveMessages.map((m) => Padding(
@@ -692,7 +692,7 @@ class _TodayScreenState extends State<TodayScreen> {
                               'Lịch Uống Thuốc Hôm Nay',
                               style: TextStyle(
                                 fontSize: 18,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 color: AppTheme.ink(ctx),
                               ),
                             ),
@@ -743,7 +743,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                     '${d.title} (${d.memberName})',
                                     style: TextStyle(
                                       fontSize: 14.5,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w700,
                                       decoration: d.taken
                                           ? TextDecoration.lineThrough
                                           : null,
@@ -850,7 +850,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 task.title,
                 style: TextStyle(
                   fontSize: 17.5,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppTheme.ink(ctx),
                 ),
               ),
@@ -879,7 +879,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 width: double.infinity,
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.accentTeal,
+                    backgroundColor: AppTheme.accentTealDark,
                     minimumSize: const Size(double.infinity, 48),
                   ),
                   icon: Icon(doneNow
@@ -1048,7 +1048,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   Text(
                     item.title,
                     style: TextStyle(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       fontSize: 15,
                       height: 1.3,
                       color: AppTheme.ink(context),
@@ -1280,7 +1280,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                     '$pendingCount việc hôm nay',
                                     style: const TextStyle(
                                       fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w700,
                                       color: Color(0xFF451A03),
                                     ),
                                   ),
@@ -1330,7 +1330,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                         season.shortBadge,
                                         style: const TextStyle(
                                           fontSize: 10.5,
-                                          fontWeight: FontWeight.w800,
+                                          fontWeight: FontWeight.w700,
                                           color: Color(0xFFFEF08A),
                                         ),
                                       ),
@@ -1346,7 +1346,7 @@ class _TodayScreenState extends State<TodayScreen> {
                             '$weekday, ${todaySolar.formatted}',
                             style: const TextStyle(
                               fontSize: 23,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               letterSpacing: -0.5,
                               height: 1.2,
                               color: Colors.white,
@@ -1444,7 +1444,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                           primaryMarker.title,
                                           style: const TextStyle(
                                             fontSize: 13,
-                                            fontWeight: FontWeight.w800,
+                                            fontWeight: FontWeight.w700,
                                             color: Colors.white,
                                           ),
                                         ),
@@ -1480,7 +1480,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                       child: const Text(
                                         'Văn khấn',
                                         style: TextStyle(
-                                            fontWeight: FontWeight.w800),
+                                            fontWeight: FontWeight.w700),
                                       ),
                                     )
                                   else if (primaryMarker.isTombSweepingOccasion)
@@ -1499,7 +1499,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                       child: const Text(
                                         'Mộ phần',
                                         style: TextStyle(
-                                            fontWeight: FontWeight.w800),
+                                            fontWeight: FontWeight.w700),
                                       ),
                                     ),
                                 ],
@@ -1585,7 +1585,7 @@ class _TodayScreenState extends State<TodayScreen> {
               'NHỊP CẦU YÊU THƯƠNG',
               style: TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w800,
                 letterSpacing: 0.6,
                 color: AppTheme.loveRose,
               ),
@@ -1623,7 +1623,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 'Tất cả (${filteredCare.length})',
                 style: const TextStyle(
                   fontSize: 12.5,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppTheme.loveRose,
                 ),
               ),
@@ -1723,7 +1723,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 15.5,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w700,
                                       color: AppTheme.ink(context),
                                     ),
                                   ),
@@ -1884,7 +1884,7 @@ class _TodayScreenState extends State<TodayScreen> {
                           '$takenMeds/$totalMeds',
                           style: TextStyle(
                             fontSize: 18,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: AppTheme.onTintEmerald(context),
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
@@ -2171,7 +2171,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                       task.title,
                                       style: TextStyle(
                                         fontSize: 15,
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w700,
                                         height: 1.3,
                                         decoration: doneNow
                                             ? TextDecoration.lineThrough
@@ -2330,7 +2330,7 @@ class _TodayScreenState extends State<TodayScreen> {
                               state.dinnerPlanner.toUpperCase(),
                               style: TextStyle(
                                 fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 letterSpacing: 0.6,
                                 color: AppTheme.onTintEmerald(context),
                               ),
@@ -2491,7 +2491,7 @@ class _MedicineRow extends StatelessWidget {
                   Text(
                     '${dose.title} • ${dose.timeLabel}',
                     style: TextStyle(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       fontSize: 15,
                       height: 1.3,
                       color: AppTheme.ink(context),

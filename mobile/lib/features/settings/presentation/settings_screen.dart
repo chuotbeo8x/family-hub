@@ -128,7 +128,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 label,
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                   color: selected
                       ? AppTheme.ink(context)
                       : AppTheme.muted(context),
@@ -730,7 +730,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       profile.fullName,
                       style: TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppTheme.ink(context),
                       ),
                     ),
@@ -787,7 +787,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           'Tài khoản & Đồng bộ',
                           style: TextStyle(
                             fontSize: 15,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: AppTheme.ink(context),
                           ),
                         ),
@@ -1022,7 +1022,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Text(
                           state.actingDisplayName,
                           style: const TextStyle(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             fontSize: 15,
                           ),
                         ),
@@ -1203,7 +1203,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Text(
                           state.spaceTitleFor(_editingSpace),
                           style: TextStyle(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             fontSize: 16,
                             color: AppTheme.ink(context),
                           ),
@@ -1302,7 +1302,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         entry.key.toUpperCase(),
                         style: TextStyle(
                           fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           letterSpacing: 0.4,
                           color: AppTheme.muted(context),
                         ),
@@ -1467,7 +1467,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                         Text(
                                           m.name,
                                           style: const TextStyle(
-                                            fontWeight: FontWeight.w800,
+                                            fontWeight: FontWeight.w700,
                                             fontSize: 15,
                                           ),
                                         ),

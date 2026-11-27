@@ -55,7 +55,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
       appBar: AppBar(
         title: const Text(
           'Hộp Thư & Thông Báo',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
         ),
         actions: [
           if (_activeTab == 0 && unreadNotifs > 0)
@@ -331,7 +331,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                       item.title,
                       style: TextStyle(
                         fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppTheme.ink(context),
                       ),
                     ),
@@ -618,7 +618,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                             msg.senderName,
                             style: TextStyle(
                               fontSize: 14,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppTheme.ink(context),
                             ),
                             overflow: TextOverflow.ellipsis,
@@ -1038,7 +1038,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                         'Ủy quyền mở Két khẩn cấp (Break-Glass) đang bật',
                         style: TextStyle(
                           fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: AppTheme.onTintRose(context),
                         ),
                       ),
@@ -1104,7 +1104,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                     '${req.requesterName} xin nhận hồ sơ "${req.targetPersonName}"',
                     style: TextStyle(
                       fontSize: 14,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: AppTheme.ink(context),
                     ),
                   ),
@@ -1127,7 +1127,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                       Expanded(
                         child: FilledButton(
                           style: FilledButton.styleFrom(
-                            backgroundColor: AppTheme.primaryEmerald,
+                            backgroundColor: AppTheme.primaryEmeraldDark,
                           ),
                           onPressed: () {
                             state.approveClaimRequest(req.id);
@@ -1193,7 +1193,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                         Text(
                           inv.code,
                           style: TextStyle(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             fontSize: 15,
                             letterSpacing: 1.2,
                             color: AppTheme.ink(context),
@@ -1263,7 +1263,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                       title,
                       style: TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppTheme.ink(context),
                       ),
                     ),
@@ -1375,7 +1375,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           value,
           style: TextStyle(
             fontSize: 16,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w800,
             color: highlight ?? AppTheme.ink(context),
           ),
         ),
@@ -1428,7 +1428,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   'Xác nhận tham dự: $eventTitle',
                   style: TextStyle(
                     fontSize: 17,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppTheme.ink(ctx),
                   ),
                 ),
@@ -1489,7 +1489,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                 const SizedBox(height: 16),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.primaryEmerald,
+                    backgroundColor: AppTheme.primaryEmeraldDark,
                     minimumSize: const Size(double.infinity, 50),
                   ),
                   icon: const Icon(Icons.check_rounded),
@@ -1557,7 +1557,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                 '$value',
                 style: TextStyle(
                   fontSize: 18,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w800,
                   color: AppTheme.ink(context),
                 ),
               ),

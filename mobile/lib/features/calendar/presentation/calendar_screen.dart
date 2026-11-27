@@ -208,7 +208,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                 : 'Tháng ${_focusedMonth.month} / ${_focusedMonth.year}',
                             style: TextStyle(
                               fontSize: 15,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppTheme.ink(context),
                               letterSpacing: -0.2,
                             ),
@@ -489,7 +489,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           'NGÀY GIỖ SẮP TỚI',
                           style: TextStyle(
                             fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             letterSpacing: 0.6,
                             color: AppTheme.onTintAmber(context),
                           ),
@@ -498,7 +498,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         Text(
                           'Giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})',
                           style: TextStyle(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             fontSize: 14.5,
                             color: AppTheme.ink(context),
                           ),
@@ -578,7 +578,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     '${day.day}',
                     style: TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: selected
                           ? Colors.white
                           : (day.weekday >= 6
@@ -592,7 +592,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: lunar.day == 1 || lunar.day == 15
-                          ? FontWeight.w800
+                          ? FontWeight.w700
                           : FontWeight.w500,
                       color: selected
                           ? Colors.white.withValues(alpha: 0.9)
@@ -770,7 +770,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           label,
           style: TextStyle(
             fontSize: 12,
-            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
             color: selected ? color : AppTheme.muted(context),
           ),
         ),
@@ -809,7 +809,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       '${item.date.day}',
                       style: TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: typeColor,
                       ),
                     ),
@@ -861,7 +861,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   Text(
                     item.title,
                     style: TextStyle(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       fontSize: 15,
                       height: 1.3,
                       color: AppTheme.ink(context),
@@ -1031,7 +1031,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
                 title: Text(
                   '${pickedDate.day}/${pickedDate.month}/${pickedDate.year}',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 subtitle: Text('Âm lịch: ${previewLunar.fullLabel}'),
                 trailing: const StatusPill(

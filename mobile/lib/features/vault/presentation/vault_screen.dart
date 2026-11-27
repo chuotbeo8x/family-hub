@@ -327,7 +327,7 @@ class _VaultScreenState extends State<VaultScreen> {
                           item.title,
                           style: const TextStyle(
                             fontSize: 17.5,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -445,7 +445,7 @@ class _VaultScreenState extends State<VaultScreen> {
             children: [
               const Text(
                 'Nhật Ký Truy Cập Két',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 12),
               Flexible(
@@ -691,7 +691,7 @@ class _VaultScreenState extends State<VaultScreen> {
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontSize: 22,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 color: Colors.white,
                                 letterSpacing: -0.4,
                               ),
@@ -714,7 +714,7 @@ class _VaultScreenState extends State<VaultScreen> {
                               height: 52,
                               child: FilledButton.icon(
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: AppTheme.primaryEmerald,
+                                  backgroundColor: AppTheme.primaryEmeraldDark,
                                   foregroundColor: Colors.white,
                                   shape: RoundedRectangleBorder(
                                     borderRadius: HubRadius.smAll,
@@ -797,7 +797,7 @@ class _VaultScreenState extends State<VaultScreen> {
                 Text(
                   'Giấy Tờ (${docs.length})',
                   style: TextStyle(
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     fontSize: 17,
                     letterSpacing: -0.3,
                     color: AppTheme.ink(context),

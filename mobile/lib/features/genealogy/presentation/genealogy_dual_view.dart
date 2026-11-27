@@ -88,7 +88,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                             member.name,
                             style: const TextStyle(
                               fontSize: 20,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               letterSpacing: -0.3,
                             ),
                           ),
@@ -226,7 +226,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                     'MỘ PHẦN & NƠI AN NGHỈ',
                                     style: TextStyle(
                                       fontSize: 10.5,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w700,
                                       letterSpacing: 0.6,
                                       color: AppTheme.primaryEmeraldDark,
                                     ),
@@ -237,7 +237,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                         ? member.burialPlace
                                         : 'Đã lưu tọa độ GPS mộ phần',
                                     style: TextStyle(
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w700,
                                       fontSize: 14.5,
                                       color: AppTheme.ink(ctx),
                                     ),
@@ -289,7 +289,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                             Expanded(
                               child: FilledButton.icon(
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: AppTheme.primaryEmerald,
+                                  backgroundColor: AppTheme.primaryEmeraldDark,
                                   minimumSize: const Size(0, 42),
                                 ),
                                 icon: const Icon(Icons.directions_rounded,
@@ -856,7 +856,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 'MỘ PHẦN & CHỈ ĐƯỜNG TẢO MỘ',
                 style: TextStyle(
                   fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 0.5,
                   color: AppTheme.primaryEmeraldDark,
                 ),

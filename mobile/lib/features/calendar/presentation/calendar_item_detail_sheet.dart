@@ -93,7 +93,7 @@ void showUnifiedCalendarItemDetailSheet(
               item.title,
               style: TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 color: AppTheme.ink(ctx),
               ),
             ),
@@ -113,7 +113,7 @@ void showUnifiedCalendarItemDetailSheet(
                 'Số tiền dự kiến: ${state.maskMoney(_formatVndShort(item.amountVnd!))}',
                 style: TextStyle(
                   fontSize: 14,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppTheme.onTintEmerald(ctx),
                 ),
               ),
@@ -184,7 +184,7 @@ void showUnifiedCalendarItemDetailSheet(
                 if (isTask)
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.accentTeal,
+                      backgroundColor: AppTheme.accentTealDark,
                     ),
                     icon: Icon(item.isCompleted
                         ? Icons.undo_rounded
@@ -252,7 +252,7 @@ void showUnifiedCalendarItemDetailSheet(
                   const SizedBox(height: 8),
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.primaryEmerald,
+                      backgroundColor: AppTheme.primaryEmeraldDark,
                     ),
                     icon: const Icon(Icons.directions_rounded, size: 19),
                     label: const Text('Chỉ đường tới Mộ phần (Google Maps)'),

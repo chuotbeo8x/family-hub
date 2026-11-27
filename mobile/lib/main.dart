@@ -193,7 +193,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                 'Chuyển Không Gian',
                 style: TextStyle(
                   fontSize: 19,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: -0.3,
                 ),
               ),
@@ -360,7 +360,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                 style: TextStyle(
                   fontSize: 11.5,
                   color: AppTheme.royalIndigo,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 0.8,
                 ),
               ),
@@ -369,7 +369,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                 'Sổ Tay Gia Đình',
                 style: TextStyle(
                   fontSize: 21,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppTheme.inkPrimary,
                 ),
               ),
@@ -389,7 +389,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                         builder: (ctx) => AlertDialog(
                           title: const Text(
                             'Về Chế Độ Thường?',
-                            style: TextStyle(fontWeight: FontWeight.w800),
+                            style: TextStyle(fontWeight: FontWeight.w700),
                           ),
                           content: const Text(
                             'Chuyển sang giao diện đầy đủ 4 tab cho con cháu quản lý sổ tay, lịch và tài chính.',
@@ -453,7 +453,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                         state.activeSeasonalTheme.greeting,
                         style: const TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: Colors.white,
                         ),
                       ),
@@ -608,7 +608,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 10,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -665,7 +665,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                   ),
                   FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.primaryEmerald,
+                      backgroundColor: AppTheme.primaryEmeraldDark,
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       minimumSize: const Size(0, 28),
@@ -919,7 +919,7 @@ class _RefinedBottomDock extends StatelessWidget {
                           item.label,
                           style: TextStyle(
                             fontSize: 11.5,
-                            fontWeight: active ? FontWeight.w800 : FontWeight.w500,
+                            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                             color: active ? activeFg : AppTheme.muted(context),
                           ),
                           maxLines: 1,
