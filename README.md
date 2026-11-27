@@ -1,20 +1,19 @@
-# Family Hub — Bản Cài Đặt Android APK (v10)
+# Family Hub — Android APK Preview (v11)
 
-Bản build phát hành mới nhất từ nhánh `feat/complete-spec-app` (commit `0efbc5f`, `35/35` kiểm thử tự động đạt).
+Bản dựng Android Release APK mới nhất (**v11 — Luồng Thành Viên, Khởi Tạo, Đăng Nhập Tiến Dần, Liên Kết Hồ Sơ / QR / Gộp Trùng & Đa Không Gian 1–N**) từ nhánh `feat/complete-spec-app` (`802c1eb`).
 
-## Tải file APK trực tiếp
+## Tải cài đặt trực tiếp
+- **Máy Android hiện đại (64-bit, khuyên dùng):** [family-hub-arm64-v8a.apk](https://github.com/chuotbeo8x/family-hub/raw/apk-preview/family-hub-arm64-v8a.apk) (~22.5 MB)
+- **Máy Android cũ hơn (32-bit):** [family-hub-armeabi-v7a.apk](https://github.com/chuotbeo8x/family-hub/raw/apk-preview/family-hub-armeabi-v7a.apk) (~20.6 MB)
 
-- **Điện thoại Android phổ biến (64-bit, khuyên dùng):** [family-hub-arm64-v8a.apk](https://github.com/chuotbeo8x/family-hub/raw/apk-preview/family-hub-arm64-v8a.apk) (~22.3 MB)
-- **Điện thoại Android đời cũ (32-bit):** [family-hub-armeabi-v7a.apk](https://github.com/chuotbeo8x/family-hub/raw/apk-preview/family-hub-armeabi-v7a.apk) (~20.3 MB)
-
-## Điểm mới trong bản v10 (Design System, Dark Mode 100% & Độ mượt 60/120fps)
-
-1. **Đồng nhất Design System & Dark Mode 100%:** Chuẩn hóa 5 bậc bo góc (`HubRadius`), hệ màu thích ứng Sáng/Tối toàn diện (`AppTheme`), xử lý triệt để toàn bộ thẻ nền sáng bị lệch màu ở Chế độ Tối (Bếp nhà & Đi chợ, Tài chính, Két sắt, Sơ đồ Gia phả, Sổ tay).
-2. **Tối ưu hiệu năng & 60/120fps:** Thêm cơ chế cache theo revision (`stateRevision`) cho `unifiedEventsForDate` & `computeCareSuggestions` (giảm hàng chục lần tính lại trên Lịch tháng xuống O(1)), bọc `RepaintBoundary` quanh các Hero Banner và Canvas Gia phả.
-3. **Nâng cấp trải nghiệm & chuyển động mượt mà:**
-   - Thanh trạng thái & điều hướng Android đổi màu tự động theo Sáng/Tối/Người cao tuổi.
-   - Thanh dock đổi màu nhấn động theo từng Không gian (Cá nhân / Gia đình / Dòng họ).
-   - Chạm lại tab đang mở để cuộn mượt về đầu trang; kéo xuống để làm mới GPS & thời tiết ở tab Hôm Nay.
-   - Vuốt ngang trên Lịch tuần/tháng để chuyển tuần/tháng mượt mà.
-   - Tự động khóa bảo mật khi thoát app ra nền (khi cài tự khóa "Ngay lập tức").
-   - Phản hồi xúc giác nhẹ (`HubHaptics`), hiệu ứng nhấn thẻ (`0.985`), hiệu ứng chuyển trang `HubPageRoute`, và thông báo `showHubSnackBar` kèm nút **Hoàn tác** 1 chạm khi tạm hoãn/ẩn người thân.
+## Điểm mới nổi bật ở bản v11
+1. **Mô hình định danh thống nhất (`Account` – `PersonRecord` – `SpaceMembership`)**: Liên kết một `personId` xuyên suốt Hồ sơ Cá nhân, Gia đình, Dòng họ và Gia phả với 4 trạng thái vòng đời (`Đã xác thực`, `Đã gửi mời`, `Quản lý hộ`, `Đã mất`) và đồng bộ 2 chiều có tôn trọng quyền riêng tư `sharePhoneWithClan`.
+2. **Xưng hô tương đối theo góc nhìn (`RelativeKinshipResolver`)**: Tự động tính quan hệ tiếng Việt (`Vợ`/`Chồng`, `Bố chồng`/`Mẹ vợ`, `Bố`/`Mẹ`, `Con`...) dựa trên đồ thị gia phả và người đang xem.
+3. **Màn hình Khởi tạo lần đầu (`OnboardingScreen`) 4 hướng**:
+   - Tạo mới Gia đình thật sạch 100% dữ liệu mẫu (2 bước: hồ sơ của bạn + tổ ấm & thêm nhanh người thân).
+   - Gia nhập bằng Mã mời / QR (`FH-XXXX`, `CL-XXXX`).
+   - Ghép máy cho Ông/Bà bằng QR không cần mật khẩu (`SR-XXXX`, hiệu lực 30 phút) vào thẳng Chế Độ Người Cao Tuổi.
+   - Xem thử với dữ liệu mẫu (kèm banner chuyển nhanh sang "Tạo gia đình thật").
+4. **Đăng nhập tiến dần (Offline-First Progressive Auth)**: Dùng ngoại tuyến hoàn toàn, nâng cấp bất cứ lúc nào bằng SĐT OTP (tự động nhận hồ sơ khớp SĐT) hoặc Google, tách biệt hoàn toàn với Khóa Két sắt (Vân tay + Mã PIN riêng).
+5. **Quản trị hồ sơ nâng cao**: Mời đích danh 1–1, mã mời nhóm kèm duyệt yêu cầu nhận hồ sơ (`ProfileClaimRequest`), cảnh báo trùng lặp khi thêm thành viên, công cụ Gộp hồ sơ trùng bảo toàn liên kết gia phả (`mergeDuplicatePersons`), và chuyển quyền Quản trị / Trưởng họ 2 bước an toàn.
+6. **Đa không gian 1–N (Nhiều Gia đình & Nhiều Dòng họ)**: Tạo và chuyển đổi linh hoạt giữa nhiều Tổ ấm (nhà riêng, nhà nội, nhà ngoại) và nhiều Dòng họ (họ nội, họ ngoại) ngay trên Bộ chọn Không gian.
