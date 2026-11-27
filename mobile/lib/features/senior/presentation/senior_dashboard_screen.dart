@@ -31,7 +31,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
           behavior: SnackBarBehavior.floating,
           content: Text(
             'Số điện thoại $name: $phone',
-            style: const TextStyle(fontSize: 16),
+            style: const TextStyle(fontSize: HubFontSize.body),
           ),
         ),
       );
@@ -87,7 +87,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                     style: TextStyle(
                       color: Color(0xFF991B1B),
                       fontWeight: FontWeight.w700,
-                      fontSize: 24,
+                      fontSize: HubFontSize.display,
                     ),
                   ),
                 ),
@@ -100,7 +100,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                 const Text(
                   'Gọi cấp cứu, hoặc nhắn con cháu kèm vị trí của bạn.',
                   style: TextStyle(
-                      fontSize: 18, color: Color(0xFF7F1D1D), height: 1.5),
+                      fontSize: HubFontSize.title, color: Color(0xFF7F1D1D), height: 1.5),
                 ),
                 HubGap.md,
                 FilledButton.icon(
@@ -109,7 +109,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                     foregroundColor: Colors.white,
                     minimumSize: const Size(double.infinity, 60),
                     textStyle: const TextStyle(
-                        fontSize: 20, fontWeight: FontWeight.w700),
+                        fontSize: HubFontSize.heading, fontWeight: FontWeight.w700),
                   ),
                   icon: const Icon(Icons.phone_in_talk_rounded, size: 26),
                   onPressed: () async {
@@ -127,7 +127,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                       side: const BorderSide(
                           color: Color(0xFFDC2626), width: 1.5),
                       textStyle: const TextStyle(
-                          fontSize: 18, fontWeight: FontWeight.w700),
+                          fontSize: HubFontSize.title, fontWeight: FontWeight.w700),
                     ),
                     icon: const Icon(Icons.sms_rounded),
                     label: Text(
@@ -168,7 +168,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                         child: Text(
                           locText,
                           style: const TextStyle(
-                            fontSize: 14,
+                            fontSize: HubFontSize.small,
                             color: AppTheme.inkBody,
                           ),
                         ),
@@ -180,7 +180,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                 TextButton(
                   style: TextButton.styleFrom(
                     minimumSize: const Size(double.infinity, 52),
-                    textStyle: const TextStyle(fontSize: 18),
+                    textStyle: const TextStyle(fontSize: HubFontSize.title),
                   ),
                   onPressed: () => Navigator.pop(ctx),
                   child: const Text('Đóng, tôi bấm nhầm'),
@@ -198,41 +198,41 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
       context: context,
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          padding: const EdgeInsets.fromLTRB(20, HubSpacing.md, 20, HubSpacing.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
                 'Hộp thư yêu thương từ con cháu',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                style: TextStyle(fontSize: HubFontSize.heading, fontWeight: FontWeight.w700),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
               Flexible(
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: state.loveMessages.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  separatorBuilder: (_, __) => const SizedBox(height: HubSpacing.xs),
                   itemBuilder: (_, idx) {
                     final m = state.loveMessages[idx];
                     return SoftSurfaceCard(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(HubSpacing.md),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             '${m.sender} • ${m.timestampLabel}',
                             style: const TextStyle(
-                              fontSize: 16,
+                              fontSize: HubFontSize.body,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.loveRoseDark,
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: HubSpacing.xs),
                           Text(
                             '"${m.message}"',
                             style: const TextStyle(
-                              fontSize: 18,
+                              fontSize: HubFontSize.title,
                               fontStyle: FontStyle.italic,
                               height: 1.5,
                             ),
@@ -275,12 +275,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
           : () => state.removeSeniorContact(existing.id),
       onSave: (pageCtx, setFormState) {
         if (nameCtrl.text.trim().isEmpty || phoneCtrl.text.trim().isEmpty) {
-          ScaffoldMessenger.of(pageCtx).showSnackBar(
-            const SnackBar(
-              behavior: SnackBarBehavior.floating,
-              content: Text('Vui lòng nhập đầy đủ họ tên và số điện thoại.'),
-            ),
-          );
+          showHubSnackBar(pageCtx, 'Vui lòng nhập đầy đủ họ tên và số điện thoại.');
           return false;
         }
         final resolvedRel =
@@ -329,27 +324,27 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: HubSpacing.md),
         HubFormSection(
           title: 'Thông tin người thân (Chữ lớn dễ đọc)',
           children: [
             TextField(
               controller: nameCtrl,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w600),
               decoration: const InputDecoration(labelText: 'Họ tên'),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: HubSpacing.md),
             HubRelationPicker(
               space: AppSpace.family,
               initialValue: relation,
               labelText: 'Mối quan hệ',
               onChanged: (v) => relation = v,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: HubSpacing.md),
             TextField(
               controller: phoneCtrl,
               keyboardType: TextInputType.phone,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w600),
               decoration: const InputDecoration(labelText: 'Số điện thoại'),
             ),
           ],
@@ -365,7 +360,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
           appBar: AppBar(
             title: const Text(
               'Cây gia phả đại tộc (chữ lớn)',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              style: TextStyle(fontSize: HubFontSize.heading, fontWeight: FontWeight.w700),
             ),
           ),
           body: GenealogyDualView(state: state.genealogy, largeText: true),
@@ -380,7 +375,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text(
           'Sổ vàng quỹ khuyến học',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+          style: TextStyle(fontSize: HubFontSize.heading, fontWeight: FontWeight.w700),
         ),
         content: SingleChildScrollView(
           child: Column(
@@ -388,10 +383,10 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: state.scholarshipAwards
                 .map((a) => Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
+                      padding: const EdgeInsets.only(bottom: HubSpacing.md),
                       child: Text(
                         '• ${a.studentName}\n${a.achievement} (${a.schoolYear})',
-                        style: const TextStyle(fontSize: 18, height: 1.45),
+                        style: const TextStyle(fontSize: HubFontSize.title, height: 1.45),
                       ),
                     ))
                 .toList(),
@@ -400,7 +395,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Đóng', style: TextStyle(fontSize: 18)),
+            child: const Text('Đóng', style: TextStyle(fontSize: HubFontSize.title)),
           ),
         ],
       ),
@@ -430,7 +425,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             // 1. DIGNIFIED CRIMSON SOS HERO BANNER
             Container(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: HubRadius.lgAll,
                 gradient: const LinearGradient(
                   colors: [Color(0xFFB91C1C), Color(0xFFDC2626)],
                   begin: Alignment.topLeft,
@@ -440,11 +435,11 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
               ),
               child: Material(
                 color: Colors.transparent,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: HubRadius.lgAll,
                 child: InkWell(
                   onTap: () => _triggerSos(state),
                   onLongPress: () => _triggerSos(state),
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: HubRadius.lgAll,
                   child: Padding(
                     padding: const EdgeInsets.all(20),
                     child: Row(
@@ -462,7 +457,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                             size: 32,
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: HubSpacing.sm),
                         const Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -470,16 +465,16 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                               Text(
                                 'BÁO ĐỘNG KHẨN CẤP (SOS)',
                                 style: TextStyle(
-                                  fontSize: 18,
+                                  fontSize: HubFontSize.title,
                                   fontWeight: FontWeight.w800,
                                   color: Colors.white,
                                 ),
                               ),
-                              SizedBox(height: 4),
+                              SizedBox(height: HubSpacing.xxs),
                                 Text(
                                   'Bấm khi cần giúp đỡ • Gọi 115 & gửi GPS cho con cháu',
                                   style: TextStyle(
-                                    fontSize: 14,
+                                    fontSize: HubFontSize.small,
                                     color: Color(0xFFFEE2E2),
                                   ),
                                 ),
@@ -493,7 +488,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                 ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: HubSpacing.md),
 
               // 2. LARGE TRADITIONAL LUNAR-SOLAR CALENDAR CARD
               SoftSurfaceCard(
@@ -507,7 +502,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                         const Text(
                           'HÔM NAY',
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: HubFontSize.small,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.8,
                             color: AppTheme.primaryEmeraldDark,
@@ -518,46 +513,46 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                               'Năm $canChi • Tiết ${VietnameseLunarCalendar.getSolarTerm(todaySolar)}',
                           backgroundColor: const Color(0xFFFEF3C7),
                           textColor: AppTheme.primaryAmberDark,
-                          fontSize: 12,
+                          fontSize: HubFontSize.caption,
                         ),
                       ],
                     ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: HubSpacing.xs),
                   Text(
                     '$weekday, ${todaySolar.formatted}',
                     style: const TextStyle(
-                      fontSize: 24,
+                      fontSize: HubFontSize.display,
                       fontWeight: FontWeight.w800,
                       color: AppTheme.inkPrimary,
                       letterSpacing: -0.4,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: HubSpacing.xs),
                   Text(
                     'Ngày ${todayLunar.day} tháng ${todayLunar.month}${todayLunar.leap ? " nhuận" : ""} âm lịch',
                     style: const TextStyle(
-                      fontSize: 20,
+                      fontSize: HubFontSize.heading,
                       fontWeight: FontWeight.w700,
                       color: AppTheme.primaryAmberDark,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: HubSpacing.xxs),
                   Text(
                     'Giờ tốt Hoàng đạo: $auspicious',
                     style: const TextStyle(
-                      fontSize: 16,
+                      fontSize: HubFontSize.body,
                       color: AppTheme.primaryEmeraldDark,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   if (nextAnniv != null) ...[
-                    const SizedBox(height: 16),
+                    const SizedBox(height: HubSpacing.md),
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(HubSpacing.md),
                       decoration: BoxDecoration(
                         color: const Color(0xFFFFF8EB),
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: HubRadius.mdAll,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -565,26 +560,26 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                           const Text(
                             'VIỆC DÒNG HỌ SẮP TỚI',
                             style: TextStyle(
-                              fontSize: 14,
+                              fontSize: HubFontSize.small,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.5,
                               color: AppTheme.primaryAmberDark,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: HubSpacing.xxs),
                           Text(
                             '${nextAnniv.daysUntil == 0 ? "Hôm nay" : "Còn ${nextAnniv.daysUntil} ngày"}: Giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})',
                             style: const TextStyle(
-                              fontSize: 18,
+                              fontSize: HubFontSize.title,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.inkPrimary,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: HubSpacing.xxs),
                           Text(
                             '${nextAnniv.member.deathAnniversaryLunar} • Dương lịch: ${nextAnniv.solarDate.formatted}',
                             style: const TextStyle(
-                              fontSize: 16,
+                              fontSize: HubFontSize.body,
                               color: AppTheme.inkSecondary,
                             ),
                           ),
@@ -596,7 +591,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
               ),
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: HubSpacing.md),
 
             // 3. CRISP LOVE LETTER INBOX (Tap to view full history)
             if (latestLove != null)
@@ -615,7 +610,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                           startColor: const Color(0xFFF43F5E),
                           endColor: AppTheme.loveRoseDark,
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: HubSpacing.sm),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -623,7 +618,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                               Text(
                                 'Lời chúc từ ${latestLove.sender}',
                                 style: const TextStyle(
-                                  fontSize: 18,
+                                  fontSize: HubFontSize.title,
                                   fontWeight: FontWeight.w700,
                                   color: AppTheme.loveRoseDark,
                                 ),
@@ -631,7 +626,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                               Text(
                                 '${latestLove.timestampLabel} • Xem ${state.loveMessages.length} thư',
                                 style: const TextStyle(
-                                  fontSize: 14,
+                                  fontSize: HubFontSize.small,
                                   color: AppTheme.inkMuted,
                                 ),
                               ),
@@ -640,9 +635,9 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: HubSpacing.sm),
                     Container(
-                      padding: const EdgeInsets.only(left: 16),
+                      padding: const EdgeInsets.only(left: HubSpacing.md),
                       decoration: const BoxDecoration(
                         border: Border(
                           left: BorderSide(color: AppTheme.loveRose, width: 3.5),
@@ -651,23 +646,23 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                       child: Text(
                         '"${latestLove.message}"',
                         style: const TextStyle(
-                          fontSize: 18,
+                          fontSize: HubFontSize.title,
                           fontStyle: FontStyle.italic,
                           color: AppTheme.inkPrimary,
                           height: 1.5,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: HubSpacing.md),
                     const Text(
                       'Trả lời nhanh cho con cháu (chạm 1 lần):',
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: HubFontSize.small,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.inkSecondary,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: HubSpacing.xs),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -683,11 +678,11 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                               backgroundColor: const Color(0xFFFFF1F2),
                               foregroundColor: AppTheme.loveRoseDark,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 12,
+                                horizontal: HubSpacing.md,
+                                vertical: HubSpacing.sm,
                               ),
                               textStyle: const TextStyle(
-                                fontSize: 16,
+                                fontSize: HubFontSize.body,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -709,11 +704,11 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                 ),
               ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: HubSpacing.md),
 
             // 4. BIG TACTILE MEDICINE REMINDER CARDS
             ...state.medicineDoses.map((dose) => Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.only(bottom: HubSpacing.md),
                   child: SoftSurfaceCard(
                     padding: const EdgeInsets.all(20),
                     color: dose.taken ? const Color(0xFFF0FDF8) : Colors.white,
@@ -731,7 +726,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                   : AppTheme.primaryAmber,
                               size: 50,
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: HubSpacing.sm),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -739,17 +734,17 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                   Text(
                                     '${dose.title} (${dose.timeLabel})',
                                     style: const TextStyle(
-                                      fontSize: 20,
+                                      fontSize: HubFontSize.heading,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                  const SizedBox(height: 4),
+                                  const SizedBox(height: HubSpacing.xxs),
                                   Text(
                                     dose.taken
                                         ? 'Đã uống lúc ${dose.takenAtLabel ?? ""}'
                                         : dose.dosage,
                                     style: TextStyle(
-                                      fontSize: 16,
+                                      fontSize: HubFontSize.body,
                                       color: dose.taken
                                           ? AppTheme.primaryEmeraldDark
                                           : AppTheme.inkSecondary,
@@ -760,7 +755,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: HubSpacing.md),
                         SizedBox(
                           width: double.infinity,
                           height: 58,
@@ -770,7 +765,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                   ? AppTheme.primaryEmeraldDark
                                   : AppTheme.primaryEmerald,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
+                                borderRadius: HubRadius.mdAll,
                               ),
                             ),
                             onPressed: () =>
@@ -780,7 +775,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                   ? '✓ ĐÃ BÁO CHO CON: ĐÃ UỐNG THUỐC'
                                   : '✓ XÁC NHẬN ĐÃ UỐNG THUỐC',
                               style: const TextStyle(
-                                fontSize: 18,
+                                fontSize: HubFontSize.title,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -791,7 +786,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                   ),
                 )),
 
-            const SizedBox(height: 8),
+            const SizedBox(height: HubSpacing.xs),
 
             // 5. DÒNG HỌ & GỌI CON CHÁU NHANH 1-CHẠM (Editable contacts!)
             Row(
@@ -800,7 +795,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                 const Text(
                   'Dòng họ & gọi nhanh',
                   style: TextStyle(
-                    fontSize: 20,
+                    fontSize: HubFontSize.heading,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.inkPrimary,
                   ),
@@ -812,7 +807,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: HubSpacing.xs),
             Row(
               children: [
                 Expanded(
@@ -824,7 +819,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                     onTap: () => _openLargeGenealogyModal(context, state),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: HubSpacing.sm),
                 Expanded(
                   child: _buildActionTile(
                     icon: Icons.emoji_events_rounded,
@@ -836,7 +831,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -876,21 +871,21 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
     required VoidCallback onTap,
   }) {
     return SoftSurfaceCard(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(HubSpacing.md),
       onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SoftIconBadge(icon: icon, color: color, size: 46),
-          const SizedBox(height: 12),
+          const SizedBox(height: HubSpacing.sm),
           Text(
             title,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: HubSpacing.xxs),
           Text(
             subtitle,
-            style: const TextStyle(fontSize: 14, color: AppTheme.inkMuted),
+            style: const TextStyle(fontSize: HubFontSize.small, color: AppTheme.inkMuted),
           ),
         ],
       ),
@@ -931,13 +926,13 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             startColor: start,
             endColor: end,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: HubSpacing.xs),
           Text(
             '${contact.name} (${contact.relation})',
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.body),
           ),
           HubGap.xs,
           const StatusPill(
@@ -945,7 +940,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             icon: Icons.call_rounded,
             backgroundColor: Color(0xFFD1FAE5),
             textColor: AppTheme.primaryEmeraldDark,
-            fontSize: 14,
+            fontSize: HubFontSize.small,
           ),
         ],
       ),

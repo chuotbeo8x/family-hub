@@ -60,12 +60,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(54),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            padding: const EdgeInsets.fromLTRB(HubSpacing.md, 0, HubSpacing.md, HubSpacing.sm),
             child: Container(
-              padding: const EdgeInsets.all(4),
+              padding: const EdgeInsets.all(HubSpacing.xxs),
               decoration: BoxDecoration(
-                color: dark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                borderRadius: BorderRadius.circular(14),
+                color: dark ? AppTheme.inkPrimary : AppTheme.surfaceSubtle,
+                borderRadius: HubRadius.smAll,
               ),
               child: Row(
                 children: [
@@ -97,12 +97,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         onTap: () => setState(() => _selectedTab = index),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: HubSpacing.xs),
           decoration: BoxDecoration(
             color: selected
-                ? (dark ? const Color(0xFF334155) : Colors.white)
+                ? (dark ? AppTheme.inkBody : Colors.white)
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: HubRadius.xsAll,
             boxShadow: selected && !dark
                 ? [
                     BoxShadow(
@@ -123,11 +123,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ? AppTheme.primaryEmerald
                     : AppTheme.muted(context),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: HubSpacing.xxs),
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: HubFontSize.small,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                   color: selected
                       ? AppTheme.ink(context)
@@ -152,9 +152,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       padding: hubPagePadding(context, top: 8, bottom: 32),
       children: [
         const SectionHeader(title: 'Hiển thị & Trợ năng'),
-        const SizedBox(height: 8),
+        const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(HubSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -162,11 +162,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 'Giao diện màn hình',
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  fontSize: 14,
+                  fontSize: HubFontSize.small,
                   color: AppTheme.ink(context),
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
               SegmentedButton<AppThemePreference>(
                 segments: const [
                   ButtonSegment(
@@ -192,16 +192,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   );
                 },
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: HubSpacing.md),
               Text(
                 'Cỡ chữ hiển thị',
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  fontSize: 14,
+                  fontSize: HubFontSize.small,
                   color: AppTheme.ink(context),
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
               SegmentedButton<double>(
                 segments: const [
                   ButtonSegment(value: 0.92, label: Text('Gọn')),
@@ -218,11 +218,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 contentPadding: EdgeInsets.zero,
                 title: const Text(
                   'Giao diện tự động theo mùa lễ',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 subtitle: const Text(
                   'Tự đổi màu nhấn & hiệu ứng sinh động dịp Tết, Năm Mới, Noel, 14/2, Trung Thu, Vu Lan, Sinh nhật...',
-                  style: TextStyle(fontSize: 12),
+                  style: TextStyle(fontSize: HubFontSize.caption),
                 ),
                 value: cfg.autoSeasonalTheme,
                 activeTrackColor: state.activeSeasonalTheme.isActive
@@ -234,7 +234,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   state.updateAppSettings(cfg.copyWith(autoSeasonalTheme: v));
                 },
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
               HubSelectField<String>(
                 label: 'Chủ đề lễ hội / Xem thử nhanh',
                 sheetTitle: 'Chọn giao diện mùa lễ hội',
@@ -271,11 +271,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 contentPadding: EdgeInsets.zero,
                 title: const Text(
                   'Chế độ Người cao tuổi',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 subtitle: const Text(
                   'Chữ lớn, tương phản cao, nút gọi nhanh & SOS 115',
-                  style: TextStyle(fontSize: 12),
+                  style: TextStyle(fontSize: HubFontSize.caption),
                 ),
                 value: state.isSeniorMode,
                 activeTrackColor: AppTheme.primaryEmerald,
@@ -288,11 +288,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 contentPadding: EdgeInsets.zero,
                 title: const Text(
                   'Mở chế độ Người cao tuổi khi khởi động',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 subtitle: const Text(
                   'Phù hợp khi cài ứng dụng trên điện thoại của ông bà',
-                  style: TextStyle(fontSize: 12),
+                  style: TextStyle(fontSize: HubFontSize.caption),
                 ),
                 value: cfg.launchInSeniorMode,
                 activeTrackColor: AppTheme.primaryEmerald,
@@ -339,21 +339,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   );
                 },
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: HubSpacing.md),
         const SectionHeader(title: 'Thông báo & Nhắc nhở'),
-        const SizedBox(height: 8),
+        const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: HubSpacing.md, vertical: HubSpacing.xs),
           child: Column(
             children: [
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Nhắc uống thuốc đúng giờ',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
                 value: cfg.notifyMedicine,
                 activeTrackColor: AppTheme.primaryEmerald,
                 onChanged: (v) =>
@@ -362,7 +362,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Nhắc ngày giỗ & ngày lễ Âm lịch',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
                 value: cfg.notifyAnniversary,
                 activeTrackColor: AppTheme.primaryEmerald,
                 onChanged: (v) =>
@@ -371,7 +371,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Nhắc hạn hóa đơn, trả góp & đăng kiểm xe',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
                 value: cfg.notifyBillsAndVehicles,
                 activeTrackColor: AppTheme.primaryEmerald,
                 onChanged: (v) => state.updateAppSettings(
@@ -380,7 +380,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Nhắc hỏi thăm người thân (Nhịp Cầu Yêu Thương)',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
                 value: cfg.notifyCareCircle,
                 activeTrackColor: AppTheme.primaryEmerald,
                 onChanged: (v) =>
@@ -390,10 +390,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Giờ yên lặng ban đêm',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
                 subtitle: Text(
                   '${cfg.quietStart} – ${cfg.quietEnd} (cảnh báo Khẩn cấp SOS & Break-Glass luôn xuyên qua)',
-                  style: const TextStyle(fontSize: 12),
+                  style: const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 value: cfg.quietHoursEnabled,
                 activeTrackColor: AppTheme.primaryEmerald,
@@ -404,10 +404,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Bản tin tóm tắt buổi sáng (Daily Digest)',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
                 subtitle: Text(
                   'Gom các nhắc nhở thường trong ngày gửi gọn 1 lần lúc ${cfg.dailyDigestTime}',
-                  style: const TextStyle(fontSize: 12),
+                  style: const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 value: cfg.dailyDigestEnabled,
                 activeTrackColor: AppTheme.primaryEmerald,
@@ -415,7 +415,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     state.updateAppSettings(cfg.copyWith(dailyDigestEnabled: v)),
               ),
               if (cfg.dailyDigestEnabled) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: HubSpacing.xs),
                 HubChoiceChips<String>(
                   label: 'Khung giờ nhận bản tin sáng',
                   value: cfg.dailyDigestTime,
@@ -428,7 +428,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       .updateAppSettings(cfg.copyWith(dailyDigestTime: v)),
                 ),
               ],
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
@@ -447,25 +447,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: HubSpacing.md),
         const SectionHeader(title: 'Bảo mật, Riêng tư & Két Giấy Tờ'),
-        const SizedBox(height: 8),
+        const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: HubSpacing.md, vertical: HubSpacing.sm),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Hiện nút Chế độ riêng tư trên thanh trên cùng',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
                 subtitle: const Text(
                   'Chạm biểu tượng con mắt để tạm che số tiền & SĐT khi ở nơi đông người',
-                  style: TextStyle(fontSize: 12),
+                  style: TextStyle(fontSize: HubFontSize.caption),
                 ),
                 value: cfg.showPrivacyButtonOnAppBar,
                 activeTrackColor: AppTheme.primaryEmerald,
@@ -476,10 +476,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Mở khóa nhanh bằng Vân tay / Khuôn mặt',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
                 subtitle: const Text(
                   'Chỉ dùng sinh trắc học thật trên máy — không dùng mã PIN mở khóa màn hình',
-                  style: TextStyle(fontSize: 12),
+                  style: TextStyle(fontSize: HubFontSize.caption),
                 ),
                 value: cfg.biometricVaultEnabled,
                 activeTrackColor: AppTheme.primaryEmerald,
@@ -498,18 +498,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ? 'Đổi mã PIN riêng của Family Hub'
                       : 'Thiết lập mã PIN riêng của Family Hub',
                   style: const TextStyle(
-                      fontWeight: FontWeight.w700, fontSize: 14),
+                      fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 subtitle: Text(
                   cfg.vaultPinInitialized
                       ? 'Dùng chung cho Két Giấy Tờ & Ghi chú nhạy cảm (độc lập với khóa máy)'
                       : 'PIN mặc định đang là 1234 — chạm để đổi sang mã PIN riêng của bạn',
-                  style: const TextStyle(fontSize: 12),
+                  style: const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => _showChangePinDialog(context, state),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
               HubChoiceChips<int>(
                 label: 'Tự khóa sau',
                 value: cfg.autoLockMinutes,
@@ -521,15 +521,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onChanged: (v) =>
                     state.updateAppSettings(cfg.copyWith(autoLockMinutes: v)),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: HubSpacing.md),
         const SectionHeader(title: 'Dữ liệu & Sao lưu'),
-        const SizedBox(height: 8),
+        const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(HubSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -540,7 +540,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     color: AppTheme.primaryEmerald,
                     size: 42,
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: HubSpacing.sm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -548,13 +548,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const Text(
                           'Dữ liệu đang lưu an toàn trên thiết bị',
                           style: TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 14),
+                              fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: HubSpacing.xxs),
                         Text(
                           '${state.expenses.length} giao dịch • ${state.vaultDocs.length} giấy tờ • ${state.genealogy.members.length} hồ sơ gia phả • ${state.sharedNotes.length} ghi chú',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: HubFontSize.caption,
                             color: AppTheme.muted(context),
                           ),
                         ),
@@ -563,7 +563,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
               Row(
                 children: [
                   Expanded(
@@ -573,7 +573,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onPressed: () => _exportBackup(context, state),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: HubSpacing.xs),
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.restore_rounded, size: 18),
@@ -583,7 +583,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
               SizedBox(
                 width: double.infinity,
                 child: TextButton.icon(
@@ -598,23 +598,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: HubSpacing.sm),
         SoftSurfaceCard(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.xxs),
           child: ExpansionTile(
-            tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+            tilePadding: const EdgeInsets.symmetric(horizontal: HubSpacing.xxs),
             shape: const Border(),
             title: const Text(
               'Nâng cao & Giới thiệu',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
             ),
             subtitle: const Text(
               'Lưu trữ chung & thông tin ứng dụng',
-              style: TextStyle(fontSize: 12),
+              style: TextStyle(fontSize: HubFontSize.caption),
             ),
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 4, 4, 16),
+                padding: const EdgeInsets.fromLTRB(HubSpacing.xxs, HubSpacing.xxs, HubSpacing.xxs, HubSpacing.md),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -625,7 +625,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       onSubmitted: (v) => state.setBackendUrl(v),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: HubSpacing.xs),
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
@@ -670,11 +670,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     if (_serverStatus != null) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: HubSpacing.xs),
                       Text(
                         _serverStatus!,
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: HubFontSize.caption,
                           color: AppTheme.primaryEmeraldDark,
                           fontWeight: FontWeight.w600,
                         ),
@@ -684,7 +684,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Text(
                       'Family Hub v1.0 • Lịch Âm–Dương tính theo lịch thiên văn Hồ Ngọc Đức (múi giờ Việt Nam GMT+7).',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: HubFontSize.caption,
                         color: AppTheme.muted(context),
                         height: 1.4,
                       ),
@@ -712,7 +712,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       padding: hubPagePadding(context, top: 8, bottom: 32),
       children: [
         SoftSurfaceCard(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(HubSpacing.md),
           child: Row(
             children: [
               PersonMonogramAvatar(
@@ -721,7 +721,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 startColor: AppTheme.accentIndigo,
                 endColor: AppTheme.royalIndigo,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: HubSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -729,24 +729,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Text(
                       profile.fullName,
                       style: TextStyle(
-                        fontSize: 18,
+                        fontSize: HubFontSize.title,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.ink(context),
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: HubSpacing.xxs),
                     Text(
                       '${profile.nickname} • ${profile.phone}',
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: HubFontSize.small,
                         color: AppTheme.muted(context),
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: HubSpacing.xxs),
                     Text(
                       'Sinh: ${profile.birthDate} • Nhóm máu: ${profile.bloodType}',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: HubFontSize.caption,
                         color: AppTheme.muted(context),
                       ),
                     ),
@@ -761,9 +761,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: HubSpacing.md),
         SoftSurfaceCard(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(HubSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -778,7 +778,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         : AppTheme.accentIndigo,
                     size: 42,
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: HubSpacing.sm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -786,16 +786,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Text(
                           'Tài khoản',
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: HubFontSize.body,
                             fontWeight: FontWeight.w700,
                             color: AppTheme.ink(context),
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: HubSpacing.xxs),
                         Text(
                           state.authAccount.provider.label,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: HubFontSize.caption,
                             color: AppTheme.muted(context),
                           ),
                         ),
@@ -809,7 +809,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
               Row(
                 children: [
                   Expanded(
@@ -823,7 +823,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onPressed: () => showAccountAuthSheet(context, state),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: HubSpacing.xs),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.explore_outlined, size: 17),
                     label: const Text('Bắt đầu lại'),
@@ -846,24 +846,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: HubSpacing.md),
         const SectionHeader(title: 'Liên kết trên Gia Phả'),
-        const SizedBox(height: 8),
+        const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(HubSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
                 'Hồ sơ của tôi trên Cây Gia Phả',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: HubSpacing.xxs),
               Text(
                 'Chọn vị trí của bạn để Sơ đồ Họ hàng luôn lấy bạn làm trung tâm xưng hô.',
-                style: TextStyle(fontSize: 12, color: AppTheme.muted(context)),
+                style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
               HubSelectField<String>(
                 label: 'Hồ sơ trên Cây Gia Phả',
                 sheetTitle: 'Chọn hồ sơ của bạn trên Gia Phả',
@@ -892,22 +892,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: HubSpacing.md),
         const SectionHeader(title: 'Quyền riêng tư mặc định'),
-        const SizedBox(height: 8),
+        const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: HubSpacing.md, vertical: HubSpacing.xs),
           child: Column(
             children: [
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text(
                   'Ghi nhanh chi tiêu vào Quỹ Gia Đình',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 subtitle: const Text(
                   'Nếu tắt, khoản ghi nhanh luôn lưu riêng trong Sổ Cá Nhân',
-                  style: TextStyle(fontSize: 12),
+                  style: TextStyle(fontSize: HubFontSize.caption),
                 ),
                 value: profile.defaultExpenseShared,
                 activeTrackColor: AppTheme.primaryEmerald,
@@ -919,7 +919,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 contentPadding: EdgeInsets.zero,
                 title: const Text(
                   'Cho phép thành viên Dòng họ xem SĐT',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 value: profile.sharePhoneWithClan,
                 activeTrackColor: AppTheme.primaryEmerald,
@@ -931,7 +931,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 contentPadding: EdgeInsets.zero,
                 title: const Text(
                   'Hiển thị năm sinh trong Sách Gia Phả',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 value: profile.shareBirthYearWithClan,
                 activeTrackColor: AppTheme.primaryEmerald,
@@ -942,11 +942,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: HubSpacing.md),
         const SectionHeader(title: 'Liên hệ khẩn cấp & Ủy quyền'),
-        const SizedBox(height: 8),
+        const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(HubSpacing.md),
           child: Column(
             children: [
               ListTile(
@@ -958,11 +958,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 title: const Text(
                   'Người nhận tin SOS khẩn cấp',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 subtitle: Text(
                   '${profile.emergencyContactName} • ${profile.emergencyContactPhone}',
-                  style: const TextStyle(fontSize: 12),
+                  style: const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 trailing: const Icon(Icons.edit_rounded, size: 18),
                 onTap: () => _showEditEmergencyDialog(context, state),
@@ -977,11 +977,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 title: const Text(
                   'Người thân được ủy quyền mở Két giấy tờ',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 subtitle: Text(
                   '${profile.breakGlassDelegateName} • Thời hạn xác nhận ${profile.breakGlassWaitHours} giờ',
-                  style: const TextStyle(fontSize: 12),
+                  style: const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 trailing: const Icon(Icons.edit_rounded, size: 18),
                 onTap: () => _showEditEmergencyDialog(context, state),
@@ -992,14 +992,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 20),
 
         const SectionHeader(title: 'Xem như thành viên'),
-        const SizedBox(height: 8),
+        const SizedBox(height: HubSpacing.xs),
         Text(
           'Chuyển nhanh vai trò để kiểm tra quyền truy cập của từng cấp thành viên và bộ lọc "Việc của tôi".',
-          style: TextStyle(fontSize: 12, color: AppTheme.muted(context)),
+          style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(HubSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1014,7 +1014,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         : AppTheme.primaryEmerald,
                     size: 42,
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: HubSpacing.sm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1023,16 +1023,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           state.actingDisplayName,
                           style: const TextStyle(
                             fontWeight: FontWeight.w700,
-                            fontSize: 16,
+                            fontSize: HubFontSize.body,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: HubSpacing.xxs),
                         Text(
                           state.isPreviewingOtherMember
                               ? 'Gia đình: ${state.currentAccessLevel(AppSpace.family).shortLabelFor(AppSpace.family)} • Dòng họ: ${state.currentAccessLevel(AppSpace.clan).shortLabelFor(AppSpace.clan)}'
                               : 'Tài khoản chính (Quản trị đầy đủ)',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: HubFontSize.caption,
                             color: AppTheme.muted(context),
                           ),
                         ),
@@ -1046,7 +1046,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -1104,18 +1104,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
             return Expanded(
               child: Padding(
                 padding: EdgeInsets.only(
-                  right: sp != AppSpace.clan ? 8 : 0,
+                  right: sp != AppSpace.clan ? HubSpacing.xs : 0,
                 ),
                 child: GestureDetector(
                   onTap: () => setState(() => _editingSpace = sp),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    padding: const EdgeInsets.symmetric(vertical: HubSpacing.sm),
                     decoration: BoxDecoration(
                       color: selected
                           ? spCfg.accentColor
                           : AppTheme.cardColor(context),
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: HubRadius.smAll,
                       border: Border.all(
                         color: selected
                             ? spCfg.accentColor
@@ -1129,11 +1129,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           size: 18,
                           color: selected ? Colors.white : spCfg.accentColor,
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: HubSpacing.xxs),
                         Text(
                           sp.shortLabel,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: HubFontSize.caption,
                             fontWeight: FontWeight.w700,
                             color: selected
                                 ? Colors.white
@@ -1148,11 +1148,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
             );
           }).toList(),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: HubSpacing.md),
 
         if (!canManageSpace) ...[
           SoftSurfaceCard(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(HubSpacing.md),
             color: AppTheme.isDark(context)
                 ? const Color(0xFF422006)
                 : const Color(0xFFFFFBEB),
@@ -1163,12 +1163,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 const Icon(Icons.shield_outlined,
                     color: AppTheme.primaryAmberDark, size: 22),
-                const SizedBox(width: 8),
+                const SizedBox(width: HubSpacing.xs),
                 Expanded(
                   child: Text(
                     'Bạn đang ở cấp "${currentLevel.labelFor(_editingSpace)}". Chỉ Quản trị viên mới có thể thay đổi cài đặt không gian ${_editingSpace.shortLabel}.',
                     style: const TextStyle(
-                      fontSize: 14,
+                      fontSize: HubFontSize.small,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.primaryAmberDark,
                     ),
@@ -1177,14 +1177,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: HubSpacing.sm),
         ],
 
         // 1. Space identity card
         const SectionHeader(title: 'Thông tin không gian'),
-        const SizedBox(height: 8),
+        const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(HubSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1195,7 +1195,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     color: cfg.accentColor,
                     size: 46,
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: HubSpacing.sm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1204,15 +1204,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           state.spaceTitleFor(_editingSpace),
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            fontSize: 16,
+                            fontSize: HubFontSize.body,
                             color: AppTheme.ink(context),
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: HubSpacing.xxs),
                         Text(
                           cfg.subtitle,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: HubFontSize.caption,
                             color: AppTheme.muted(context),
                           ),
                         ),
@@ -1227,21 +1227,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
               Text(
                 'Màu nhận diện không gian',
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: HubFontSize.caption,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.muted(context),
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
               Row(
                 children: palette.map((hex) {
                   final active = cfg.accentColorValue == hex;
                   return Padding(
-                    padding: const EdgeInsets.only(right: 12),
+                    padding: const EdgeInsets.only(right: HubSpacing.sm),
                     child: GestureDetector(
                       onTap: canManageSpace
                           ? () => state.updateSpaceSettings(
@@ -1274,34 +1274,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: HubSpacing.md),
 
         // 2. Per-Space Module toggles (no technical CORE/OPTIONAL tags!)
         SectionHeader(
           title: 'Tính năng trên Sổ tay (${_editingSpace.shortLabel})',
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: HubSpacing.xxs),
         Text(
           'Bật hoặc tắt các mô-đun con theo từng nhóm cho không gian này. Thu & Chi và Két Giấy Tờ luôn sẵn sàng khi bạn cần.',
-          style: TextStyle(fontSize: 12, color: AppTheme.muted(context)),
+          style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: HubSpacing.sm),
         ...() {
           final grouped = <String, List<ModuleMeta>>{};
           for (final meta in FamilyHubState.optionalModulesMeta) {
             grouped.putIfAbsent(meta.groupTitle, () => []).add(meta);
           }
           return grouped.entries.map((entry) => Padding(
-                padding: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.only(bottom: HubSpacing.sm),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 8),
+                      padding: const EdgeInsets.only(left: HubSpacing.xxs, bottom: HubSpacing.xs),
                       child: Text(
                         entry.key.toUpperCase(),
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: HubFontSize.caption,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.4,
                           color: AppTheme.muted(context),
@@ -1310,7 +1310,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     SoftSurfaceCard(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 8),
+                          horizontal: HubSpacing.md, vertical: HubSpacing.xs),
                       child: Column(
                         children: [
                           for (var i = 0; i < entry.value.length; i++) ...[
@@ -1332,12 +1332,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   meta.title,
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w700,
-                                    fontSize: 14,
+                                    fontSize: HubFontSize.small,
                                   ),
                                 ),
                                 subtitle: Text(
                                   meta.subtitle,
-                                  style: const TextStyle(fontSize: 12),
+                                  style: const TextStyle(fontSize: HubFontSize.caption),
                                 ),
                                 value: enabled,
                                 activeTrackColor: cfg.accentColor,
@@ -1355,7 +1355,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ));
         }(),
-        const SizedBox(height: 16),
+        const SizedBox(height: HubSpacing.md),
 
         // 3. Space Members & Access Hierarchy (for Family & Clan)
         if (_editingSpace != AppSpace.personal) ...[
@@ -1369,7 +1369,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 : null,
           ),
           if (canManageMembers) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: HubSpacing.xs),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -1409,12 +1409,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
           ],
-          const SizedBox(height: 8),
+          const SizedBox(height: HubSpacing.xs),
           SoftSurfaceCard(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.symmetric(vertical: HubSpacing.xs),
             child: cfg.members.isEmpty
                 ? Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(HubSpacing.md),
                     child: Text(
                       'Chưa có thành viên nào. Nhấn "+ Thêm" để mời người thân.',
                       style: TextStyle(color: AppTheme.muted(context)),
@@ -1445,7 +1445,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 : null,
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 12),
+                                  horizontal: HubSpacing.md, vertical: HubSpacing.sm),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -1458,7 +1458,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                         ? Icons.workspace_premium_rounded
                                         : null,
                                   ),
-                                  const SizedBox(width: 12),
+                                  const SizedBox(width: HubSpacing.sm),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment:
@@ -1468,18 +1468,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                           m.name,
                                           style: const TextStyle(
                                             fontWeight: FontWeight.w700,
-                                            fontSize: 16,
+                                            fontSize: HubFontSize.body,
                                           ),
                                         ),
-                                        const SizedBox(height: 4),
+                                        const SizedBox(height: HubSpacing.xxs),
                                         Text(
                                           '$relLabel${m.note.isNotEmpty ? " (${m.note})" : ""}${m.phone.isNotEmpty ? " • ${state.maskPhone(m.phone)}" : ""}${m.province.isNotEmpty ? " • ${m.province}" : ""}',
                                           style: TextStyle(
-                                            fontSize: 12,
+                                            fontSize: HubFontSize.caption,
                                             color: AppTheme.muted(context),
                                           ),
                                         ),
-                                        const SizedBox(height: 8),
+                                        const SizedBox(height: HubSpacing.xs),
                                         Wrap(
                                           spacing: 6,
                                           runSpacing: 4,
@@ -1491,7 +1491,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                               backgroundColor: lvl.color
                                                   .withValues(alpha: 0.12),
                                               textColor: lvl.color,
-                                              fontSize: 12,
+                                              fontSize: HubFontSize.caption,
                                             ),
                                             PersonLifecycleBadge(status: status),
                                             if (m.role.isNotEmpty &&
@@ -1506,7 +1506,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                                     AppTheme.subtleBg(context),
                                                 textColor:
                                                     AppTheme.muted(context),
-                                                fontSize: 12,
+                                                fontSize: HubFontSize.caption,
                                               ),
                                           ],
                                         ),
@@ -1532,7 +1532,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     ),
                                   if (canManageMembers)
                                     const Padding(
-                                      padding: EdgeInsets.only(top: 12),
+                                      padding: EdgeInsets.only(top: HubSpacing.sm),
                                       child: Icon(Icons.chevron_right_rounded,
                                           size: 18, color: AppTheme.inkMuted),
                                     ),
@@ -1545,7 +1545,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: HubSpacing.md),
         ],
 
         // 4. Space-specific operational preferences
@@ -1554,9 +1554,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ? 'Thiết lập Dòng họ & Sách Gia Phả'
               : 'Thiết lập Tài chính & Nhắc nhở',
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(HubSpacing.md),
           child: _editingSpace == AppSpace.clan
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1566,31 +1566,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _kvRow('Quê quán / Nhà thờ', cfg.clanHometown),
                     _kvRow('Nhắc trước ngày giỗ',
                         '${cfg.anniversaryRemindDaysBefore} ngày'),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: HubSpacing.xs),
                     Text(
                       'Lời tựa Sách Gia Phả PDF:',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: HubFontSize.caption,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.muted(context),
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: HubSpacing.xxs),
                     Text(
                       cfg.genealogyBookPreface,
                       style: const TextStyle(
-                        fontSize: 14,
+                        fontSize: HubFontSize.small,
                         fontStyle: FontStyle.italic,
                         height: 1.4,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: HubSpacing.sm),
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
                       title: const Text(
                         'Yêu cầu Trưởng họ duyệt khi thêm thành viên',
                         style: TextStyle(
-                            fontWeight: FontWeight.w700, fontSize: 14),
+                            fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                       ),
                       value: cfg.requireApprovalForGenealogy,
                       activeTrackColor: cfg.accentColor,
@@ -1598,7 +1598,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         cfg.copyWith(requireApprovalForGenealogy: v),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: HubSpacing.xs),
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
@@ -1621,7 +1621,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     if (_editingSpace == AppSpace.family)
                       _kvRow('Chu kỳ nhắc hỏi thăm người thân',
                           'Mỗi ${cfg.careCycleDays} ngày'),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: HubSpacing.xs),
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
@@ -1640,7 +1640,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _kvRow(String label, String value) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: HubSpacing.xs),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1649,7 +1649,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Text(
               label,
               style: TextStyle(
-                fontSize: 14,
+                fontSize: HubFontSize.small,
                 color: AppTheme.muted(context),
               ),
             ),
@@ -1658,7 +1658,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Text(
               value,
               style: TextStyle(
-                fontSize: 14,
+                fontSize: HubFontSize.small,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.ink(context),
               ),
@@ -1702,12 +1702,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           return false;
         }
         state.updateAppPin(np);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            behavior: SnackBarBehavior.floating,
-            content: Text('Đã lưu mã PIN bảo mật riêng của Family Hub.'),
-          ),
-        );
+        showHubSnackBar(context, 'Đã lưu mã PIN bảo mật riêng của Family Hub.');
         return true;
       },
       builder: (pageCtx, setFormState) => [
@@ -1717,12 +1712,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Text(
               'Mã PIN này hoàn toàn độc lập với mã mở khóa màn hình điện thoại và được mã hóa bảo vệ Két Giấy Tờ cùng Ghi chú nhạy cảm.',
               style: TextStyle(
-                fontSize: 12,
+                fontSize: HubFontSize.caption,
                 color: AppTheme.muted(pageCtx),
                 height: 1.4,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             if (!bypassOldViaBio) ...[
               TextField(
                 controller: oldCtrl,
@@ -1735,7 +1730,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   prefixIcon: const Icon(Icons.lock_outline_rounded),
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
@@ -1764,15 +1759,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ] else ...[
-              const StatusPill(
+              StatusPill(
                 label: 'Đã nhận vân tay hoặc khuôn mặt. Nhập mã PIN mới bên dưới.',
-                backgroundColor: Color(0xFFD1FAE5),
-                textColor: AppTheme.primaryEmeraldDark,
-                fontSize: 12,
+                backgroundColor: HubColors.success(context).tint,
+                textColor: HubColors.success(context).onTint,
+                fontSize: HubFontSize.caption,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
             ],
-            const SizedBox(height: 8),
+            const SizedBox(height: HubSpacing.xs),
             TextField(
               controller: newCtrl,
               obscureText: true,
@@ -1782,7 +1777,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 prefixIcon: Icon(Icons.pin_outlined),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: confirmCtrl,
               obscureText: true,
@@ -1793,12 +1788,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             if (err != null) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
               Text(
                 err!,
                 style: const TextStyle(
                   color: AppTheme.loveRoseDark,
-                  fontSize: 14,
+                  fontSize: HubFontSize.small,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1818,12 +1813,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       // Fallback already copied to clipboard
     }
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        behavior: SnackBarBehavior.floating,
-        content: Text('Đã xuất file sao lưu và sao chép vào bộ nhớ tạm.'),
-      ),
-    );
+    showHubSnackBar(context, 'Đã xuất file sao lưu và sao chép vào bộ nhớ tạm.');
   }
 
   void _showImportBackupDialog(BuildContext context, FamilyHubState state) {
@@ -1868,9 +1858,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             Text(
               'Dán toàn bộ nội dung bản sao lưu đã xuất trước đó để khôi phục dữ liệu của bạn.',
-              style: TextStyle(fontSize: 14, color: AppTheme.muted(pageCtx)),
+              style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(pageCtx)),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: ctrl,
               minLines: 10,
@@ -1904,12 +1894,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (!ctx.mounted) return;
               Navigator.pop(ctx);
               if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  behavior: SnackBarBehavior.floating,
-                  content: Text('Đã đặt lại dữ liệu ban đầu.'),
-                ),
-              );
+              showHubSnackBar(context, 'Đã đặt lại dữ liệu ban đầu.');
             },
             child: const Text('Đặt lại'),
           ),
@@ -1935,12 +1920,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       accentColor: AppTheme.primaryEmerald,
       onSave: (pageCtx, setFormState) {
         if (nameCtrl.text.trim().isEmpty) {
-          ScaffoldMessenger.of(pageCtx).showSnackBar(
-            const SnackBar(
-              behavior: SnackBarBehavior.floating,
-              content: Text('Vui lòng nhập họ và tên.'),
-            ),
-          );
+          showHubSnackBar(pageCtx, 'Vui lòng nhập họ và tên.');
           return false;
         }
         state.updateUserProfile(p.copyWith(
@@ -1962,12 +1942,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               controller: nameCtrl,
               decoration: const InputDecoration(labelText: 'Họ và tên'),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: nickCtrl,
               decoration: const InputDecoration(labelText: 'Tên gọi trong nhà'),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             HubDatePickerField(
               label: 'Ngày sinh',
               value: birthCtrl.text,
@@ -1979,7 +1959,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: HubSpacing.md),
         HubFormSection(
           title: 'Liên hệ',
           children: [
@@ -1988,7 +1968,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(labelText: 'Số điện thoại'),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: emailCtrl,
               keyboardType: TextInputType.emailAddress,
@@ -1996,7 +1976,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: HubSpacing.md),
         HubFormSection(
           title: 'Thông tin y tế cá nhân',
           children: [
@@ -2004,7 +1984,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               controller: bloodCtrl,
               decoration: const InputDecoration(labelText: 'Nhóm máu'),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: medCtrl,
               minLines: 3,
@@ -2078,7 +2058,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 });
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: sosPhoneCtrl,
               keyboardType: TextInputType.phone,
@@ -2086,7 +2066,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: HubSpacing.md),
         HubFormSection(
           title: 'Ủy quyền mở Két Giấy Tờ khi khẩn cấp',
           children: [
@@ -2108,7 +2088,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 });
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             HubChoiceChips<int>(
               label: 'Thời gian chờ xác nhận trước khi mở khóa',
               value: waitHours,
@@ -2145,12 +2125,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       accentColor: cfg.accentColor,
       onSave: (pageCtx, setFormState) {
         if (nameCtrl.text.trim().isEmpty) {
-          ScaffoldMessenger.of(pageCtx).showSnackBar(
-            const SnackBar(
-              behavior: SnackBarBehavior.floating,
-              content: Text('Vui lòng nhập tên không gian.'),
-            ),
-          );
+          showHubSnackBar(pageCtx, 'Vui lòng nhập tên không gian.');
           return false;
         }
         state.updateSpaceSettings(cfg.copyWith(
@@ -2172,7 +2147,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               controller: nameCtrl,
               decoration: const InputDecoration(labelText: 'Tên không gian'),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: subCtrl,
               minLines: 2,
@@ -2185,7 +2160,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ],
         ),
         if (cfg.space == AppSpace.clan) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: HubSpacing.md),
           HubFormSection(
             title: 'Thông tin Dòng họ & Nhà thờ tổ',
             children: [
@@ -2193,12 +2168,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 controller: branchCtrl,
                 decoration: const InputDecoration(labelText: 'Chi / cành'),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
               TextField(
                 controller: headCtrl,
                 decoration: const InputDecoration(labelText: 'Trưởng họ'),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
               TextField(
                 controller: homeCtrl,
                 minLines: 2,
@@ -2207,7 +2182,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   labelText: 'Quê quán / Địa chỉ Nhà thờ tổ',
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
               HubChoiceChips<int>(
                 label: 'Nhắc trước ngày giỗ',
                 value: remindDays,
@@ -2220,7 +2195,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: HubSpacing.md),
           HubFormSection(
             title: 'Lời tựa Sách Gia Phả',
             children: [
@@ -2277,7 +2252,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 labelText: 'Hạn mức chi tiêu tháng (triệu đ)',
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             HubChoiceChips<int>(
               label: 'Ngày chốt sổ hàng tháng',
               value: cutoff,
@@ -2291,7 +2266,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ],
         ),
         if (cfg.space == AppSpace.family) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: HubSpacing.md),
           HubFormSection(
             title: 'Nhịp cầu yêu thương',
             children: [
@@ -2356,25 +2331,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           : () => state.removeSpaceMember(space, existing.id),
       onSave: (pageCtx, setFormState) {
         if (nameCtrl.text.trim().isEmpty) {
-          ScaffoldMessenger.of(pageCtx).showSnackBar(
-            const SnackBar(
-              behavior: SnackBarBehavior.floating,
-              content: Text('Vui lòng nhập họ và tên thành viên.'),
-            ),
-          );
+          showHubSnackBar(pageCtx, 'Vui lòng nhập họ và tên thành viên.');
           return false;
         }
         if (existing != null &&
             !state.canChangeMemberAccessLevel(
                 space, existing.id, accessLevel)) {
-          ScaffoldMessenger.of(pageCtx).showSnackBar(
-            const SnackBar(
-              behavior: SnackBarBehavior.floating,
-              content: Text(
-                'Không thể hạ quyền Quản trị viên cuối cùng. Hãy phân quyền Quản trị cho thành viên khác trước.',
-              ),
-            ),
-          );
+          showHubSnackBar(pageCtx, 'Không thể hạ quyền Quản trị viên cuối cùng. Hãy phân quyền Quản trị cho thành viên khác trước.');
           return false;
         }
         final resolvedRelation =
@@ -2466,7 +2429,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: HubSpacing.md),
           ],
           HubFormSection(
             title: 'Thông tin thành viên (${space.shortLabel})',
@@ -2477,9 +2440,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 decoration: const InputDecoration(labelText: 'Họ và tên'),
               ),
               if (possibleDups.isNotEmpty) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: HubSpacing.xs),
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(HubSpacing.sm),
                   decoration: BoxDecoration(
                     color: AppTheme.tintAmber(pageCtx),
                     borderRadius: HubRadius.smAll,
@@ -2494,12 +2457,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         size: 18,
                         color: AppTheme.onTintAmber(pageCtx),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: HubSpacing.xs),
                       Expanded(
                         child: Text(
                           'Phát hiện hồ sơ tương tự: "${possibleDups.first.fullName}". Bạn có thể chọn liên kết để tránh trùng lặp.',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: HubFontSize.caption,
                             fontWeight: FontWeight.w600,
                             color: AppTheme.onTintAmber(pageCtx),
                           ),
@@ -2520,13 +2483,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
               HubRelationPicker(
                 space: space,
                 initialValue: relation,
                 onChanged: (v) => relation = v,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
               TextField(
                 controller: noteCtrl,
                 decoration: const InputDecoration(
@@ -2534,7 +2497,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   hintText: 'VD: Bé Bắp (18 tháng), Chi 2...',
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
               Row(
                 children: [
                   Expanded(
@@ -2546,7 +2509,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           labelText: 'Số điện thoại (tùy chọn)'),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: HubSpacing.sm),
                   Expanded(
                     child: HubDatePickerField(
                       label: 'Sinh nhật',
@@ -2559,7 +2522,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
               HubProvincePicker(
                 value: province,
                 label: 'Tỉnh / Thành phố đang sống',
@@ -2567,7 +2530,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: HubSpacing.md),
           HubFormSection(
             title: 'Phân cấp quản trị & Vai trò',
             children: [
@@ -2596,7 +2559,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   });
                 },
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
               TextField(
                 controller: roleCtrl,
                 decoration: const InputDecoration(
@@ -2604,11 +2567,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               if (existing != null && !canRemove) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: HubSpacing.sm),
                 Text(
                   'Đây là Quản trị viên duy nhất của không gian ${space.shortLabel}, nên không thể xóa hoặc hạ quyền trước khi chỉ định Quản trị viên khác.',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: HubFontSize.caption,
                     color: AppTheme.primaryAmberDark,
                     fontWeight: FontWeight.w600,
                   ),

@@ -92,18 +92,18 @@ void showHubSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
         duration: duration,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        margin: const EdgeInsets.fromLTRB(HubSpacing.md, 0, HubSpacing.md, HubSpacing.md),
         shape: RoundedRectangleBorder(borderRadius: HubRadius.smAll),
         content: Row(
           children: [
             if (icon != null) ...[
               Icon(icon, size: 18, color: accentColor ?? const Color(0xFF34D399)),
-              const SizedBox(width: 8),
+              const SizedBox(width: HubSpacing.xs),
             ],
             Expanded(
               child: Text(
                 message,
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                style: const TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w600),
               ),
             ),
           ],
@@ -134,8 +134,8 @@ class HubSheetHandle extends StatelessWidget {
         height: 4,
         decoration: BoxDecoration(
           color: AppTheme.isDark(context)
-              ? const Color(0xFF475569)
-              : const Color(0xFFCBD5E1),
+              ? AppTheme.inkSecondary
+              : AppTheme.borderNeutral,
           borderRadius: HubRadius.pillAll,
         ),
       ),
@@ -178,7 +178,7 @@ class HubEmptyState extends StatelessWidget {
             title,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 16,
+              fontSize: HubFontSize.body,
               fontWeight: FontWeight.w700,
               color: AppTheme.ink(context),
             ),
@@ -188,7 +188,7 @@ class HubEmptyState extends StatelessWidget {
             subtitle,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: HubFontSize.small,
               height: 1.45,
               color: AppTheme.muted(context),
             ),
@@ -268,7 +268,7 @@ class HubSpaceFilterBar extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: HubSpacing.xs),
         for (final sp in AppSpace.values) ...[
           Expanded(
             child: _SpaceFilterChip(
@@ -357,7 +357,7 @@ class HubSegmentedBar<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = AppTheme.isDark(context);
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(HubSpacing.xxs),
       decoration: BoxDecoration(
         color: AppTheme.surfaceSecondary(context),
         borderRadius: HubRadius.smAll,
@@ -377,7 +377,7 @@ class HubSegmentedBar<T> extends StatelessWidget {
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
                   curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                  padding: const EdgeInsets.symmetric(vertical: HubSpacing.xs, horizontal: HubSpacing.xs),
                   decoration: BoxDecoration(
                     color: item.value == value
                         ? (activeAccent ?? AppTheme.cardColor(context))
@@ -406,7 +406,7 @@ class HubSegmentedBar<T> extends StatelessWidget {
                                   : AppTheme.ink(context))
                               : AppTheme.muted(context),
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: HubSpacing.xxs),
                       ],
                       Flexible(
                         child: Text(
@@ -414,7 +414,7 @@ class HubSegmentedBar<T> extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: HubFontSize.small,
                             fontWeight: item.value == value
                                 ? FontWeight.w700
                                 : FontWeight.w600,
@@ -583,7 +583,7 @@ class SectionHeader extends StatelessWidget {
           child: Text(
             title,
             style: TextStyle(
-              fontSize: 16,
+              fontSize: HubFontSize.body,
               fontWeight: FontWeight.w700,
               letterSpacing: -0.2,
               color: AppTheme.ink(context),
@@ -600,7 +600,7 @@ class SectionHeader extends StatelessWidget {
               foregroundColor: AppTheme.onTintEmerald(context),
               padding: const EdgeInsets.symmetric(horizontal: HubSpacing.xs),
               textStyle: const TextStyle(
-                fontSize: 14,
+                fontSize: HubFontSize.small,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -611,7 +611,7 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-/// Fixed gap from the [HubSpacing] scale. Use instead of `SizedBox(height: 8)`
+/// Fixed gap from the [HubSpacing] scale. Use instead of `SizedBox(height: HubSpacing.xs)`
 /// so every screen shares the same rhythm. The box is square, so it works in
 /// both rows and columns.
 class HubGap extends StatelessWidget {
@@ -754,7 +754,7 @@ class StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.xxs),
       decoration: BoxDecoration(
         color: backgroundColor,
         borderRadius: BorderRadius.circular(100),
@@ -764,7 +764,7 @@ class StatusPill extends StatelessWidget {
         children: [
           if (icon != null) ...[
             Icon(icon, size: fontSize + 2, color: textColor),
-            const SizedBox(width: 4),
+            const SizedBox(width: HubSpacing.xxs),
           ],
           Text(
             label,
@@ -962,11 +962,11 @@ class HubFormSection extends StatelessWidget {
       children: [
         if (title != null) ...[
           Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            padding: const EdgeInsets.only(left: HubSpacing.xxs, bottom: HubSpacing.xs),
             child: Text(
               title!,
               style: TextStyle(
-                fontSize: 14,
+                fontSize: HubFontSize.small,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.muted(context),
               ),
@@ -974,7 +974,7 @@ class HubFormSection extends StatelessWidget {
           ),
         ],
         SoftSurfaceCard(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(HubSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: children,

@@ -173,11 +173,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
             allTooltip: 'Tất cả không gian',
             onChanged: (sp) => setState(() => _spaceFilter = sp),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: HubSpacing.xs),
 
           // 2. Week / Month Calendar Card (with horizontal swipe)
           SoftSurfaceCard(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.md, HubSpacing.md, HubSpacing.md),
             child: Column(
               children: [
                 // Header: Month/Week range + Today + Week/Month switch
@@ -197,17 +197,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                 ? 'Tuần ${weekStart.day}/${weekStart.month} – ${weekEnd.day}/${weekEnd.month}/${weekEnd.year}'
                                 : 'Tháng ${_focusedMonth.month} / ${_focusedMonth.year}',
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: HubFontSize.body,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.ink(context),
                               letterSpacing: -0.2,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: HubSpacing.xxs),
                           Text(
                             '${selectedLunar.fullLabel} · tiết $selectedSolarTerm',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: HubFontSize.caption,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.onTintAmber(context),
                             ),
@@ -224,7 +224,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: HubSpacing.xs),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -233,7 +233,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       avatar: const Icon(Icons.today_rounded, size: 15),
                       label: const Text('Hôm nay',
                           style: TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.w700)),
+                              fontSize: HubFontSize.caption, fontWeight: FontWeight.w700)),
                       onPressed: _jumpToToday,
                     ),
                     SegmentedButton<bool>(
@@ -253,7 +253,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: HubSpacing.sm),
 
                 // Weekday headers
                 const Row(
@@ -267,7 +267,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     _WeekdayLabel('CN', isWeekend: true),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: HubSpacing.xs),
 
                 // Calendar grid: swipe left/right to navigate weeks or months
                 GestureDetector(
@@ -302,7 +302,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             ),
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: HubSpacing.sm),
 
           // 3. Category Filter Chips
           SizedBox(
@@ -311,16 +311,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
               scrollDirection: Axis.horizontal,
               children: [
                 _typeChip(null, 'Tất cả lịch'),
-                const SizedBox(width: 8),
+                const SizedBox(width: HubSpacing.xs),
                 ...CalendarSourceType.values.map((t) => Padding(
-                      padding: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsets.only(right: HubSpacing.xs),
                       child: _typeChip(t, t.label),
                     )),
               ],
             ),
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: HubSpacing.sm),
 
           // 4. Selected Day Agenda
           SectionHeader(
@@ -329,17 +329,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
             trailing: Text(
               selectedLunar.shortLabel,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: HubFontSize.caption,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.onTintAmber(context),
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: HubSpacing.xs),
 
           if (dayItems.isEmpty)
             SoftSurfaceCard(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(HubSpacing.md),
               child: Row(
                 children: [
                   const SoftIconBadge(
@@ -347,7 +347,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     color: AppTheme.primaryEmerald,
                     size: 42,
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: HubSpacing.sm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -356,15 +356,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           'Không có lịch nào trong ngày này',
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            fontSize: 14,
+                            fontSize: HubFontSize.small,
                             color: AppTheme.ink(context),
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: HubSpacing.xxs),
                         Text(
                           'Nhấn "+ Thêm lịch" để tạo sự kiện hoặc vuốt ngang để chuyển tuần/tháng.',
                           style: TextStyle(
-                              fontSize: 12, color: AppTheme.muted(context)),
+                              fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
                         ),
                       ],
                     ),
@@ -381,7 +381,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 )),
 
           // 5. Full Week Overview List (so user sees entire week at a glance!)
-          const SizedBox(height: 16),
+          const SizedBox(height: HubSpacing.md),
           KeyedSubtree(
             key: _weekSummaryKey,
             child: SectionHeader(
@@ -391,18 +391,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 label: '${weekItems.length} mục',
                 backgroundColor: AppTheme.tintSky(context),
                 textColor: AppTheme.onTintSky(context),
-                fontSize: 12,
+                fontSize: HubFontSize.caption,
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: HubSpacing.xs),
           if (weekItems.isEmpty)
             SoftSurfaceCard(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(HubSpacing.md),
               child: Text(
                 'Tuần này chưa có mốc lịch nào theo bộ lọc hiện tại.',
                 style:
-                    TextStyle(fontSize: 14, color: AppTheme.muted(context)),
+                    TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context)),
               ),
             )
           else
@@ -418,9 +418,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
               (_spaceFilter == null || _spaceFilter == AppSpace.clan) &&
               (_typeFilter == null ||
                   _typeFilter == CalendarSourceType.anniversary)) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: HubSpacing.md),
             SoftSurfaceCard(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(HubSpacing.md),
               color: AppTheme.tintAmber(context),
               border: Border.all(
                   color: AppTheme.primaryAmber.withValues(alpha: 0.4)),
@@ -470,7 +470,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     color: AppTheme.onTintAmber(context),
                     size: 44,
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: HubSpacing.sm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -478,25 +478,25 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         Text(
                           'NGÀY GIỖ SẮP TỚI',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: HubFontSize.caption,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.6,
                             color: AppTheme.onTintAmber(context),
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: HubSpacing.xxs),
                         Text(
                           'Giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})',
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            fontSize: 14,
+                            fontSize: HubFontSize.small,
                             color: AppTheme.ink(context),
                           ),
                         ),
                         Text(
                           '${nextAnniv.solarDate.formatted} (Âm ${nextAnniv.member.deathAnniversaryLunar}) • Còn ${nextAnniv.daysUntil} ngày',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: HubFontSize.caption,
                             color: AppTheme.muted(context),
                           ),
                         ),
@@ -550,14 +550,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 160),
               margin: const EdgeInsets.symmetric(horizontal: 2),
-              padding: const EdgeInsets.symmetric(vertical: 12),
+              padding: const EdgeInsets.symmetric(vertical: HubSpacing.sm),
               decoration: BoxDecoration(
                 color: selected
                     ? AppTheme.primaryEmerald
                     : (isToday
                         ? AppTheme.primaryEmerald.withValues(alpha: 0.12)
                         : Colors.transparent),
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: HubRadius.smAll,
                 border: isToday && !selected
                     ? Border.all(color: AppTheme.primaryEmerald, width: 1.3)
                     : null,
@@ -567,7 +567,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   Text(
                     '${day.day}',
                     style: TextStyle(
-                      fontSize: 16,
+                      fontSize: HubFontSize.body,
                       fontWeight: FontWeight.w700,
                       color: selected
                           ? Colors.white
@@ -576,11 +576,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
                               : AppTheme.ink(context)),
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: HubSpacing.xxs),
                   Text(
                     lunar.day == 1 ? '${lunar.day}/${lunar.month}' : '${lunar.day}',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: HubFontSize.caption,
                       fontWeight: lunar.day == 1 || lunar.day == 15
                           ? FontWeight.w700
                           : FontWeight.w500,
@@ -591,7 +591,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                               : AppTheme.muted(context)),
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: HubSpacing.xxs),
                   SizedBox(
                     height: 6,
                     child: dotSpaces.isEmpty
@@ -637,7 +637,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return Column(
       children: List.generate(rows, (r) {
         return Padding(
-          padding: const EdgeInsets.only(bottom: 4),
+          padding: const EdgeInsets.only(bottom: HubSpacing.xxs),
           child: Row(
             children: List.generate(7, (c) {
               final cellIndex = r * 7 + c;
@@ -675,7 +675,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           : (isToday
                               ? AppTheme.primaryEmerald.withValues(alpha: 0.12)
                               : Colors.transparent),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: HubRadius.xsAll,
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -683,7 +683,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         Text(
                           '$dayNum',
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: HubFontSize.small,
                             fontWeight: FontWeight.w700,
                             color: selected
                                 ? Colors.white
@@ -695,7 +695,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                               ? '${lunar.day}/${lunar.month}'
                               : '${lunar.day}',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: HubFontSize.caption,
                             color: selected
                                 ? Colors.white70
                                 : AppTheme.muted(context),
@@ -745,7 +745,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected
@@ -759,7 +759,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: HubFontSize.caption,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
             color: selected ? color : AppTheme.muted(context),
           ),
@@ -778,9 +778,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final typeColor = item.sourceType.color;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: HubSpacing.sm),
       child: SoftSurfaceCard(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(HubSpacing.md),
         onTap: () => _showItemDetailSheet(context, state, item),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -788,17 +788,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
             if (showDateBadge)
               Container(
                 width: 44,
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.symmetric(vertical: HubSpacing.xs),
                 decoration: BoxDecoration(
                   color: typeColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: HubRadius.smAll,
                 ),
                 child: Column(
                   children: [
                     Text(
                       '${item.date.day}',
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: HubFontSize.body,
                         fontWeight: FontWeight.w700,
                         color: typeColor,
                       ),
@@ -806,7 +806,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     Text(
                       'Th${item.date.month}',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: HubFontSize.caption,
                         fontWeight: FontWeight.w700,
                         color: typeColor,
                       ),
@@ -820,7 +820,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 color: typeColor,
                 size: 42,
               ),
-            const SizedBox(width: 12),
+            const SizedBox(width: HubSpacing.sm),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -831,28 +831,28 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         label: item.space.shortLabel,
                         backgroundColor: spaceColor.withValues(alpha: 0.12),
                         textColor: spaceColor,
-                        fontSize: 12,
+                        fontSize: HubFontSize.caption,
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: HubSpacing.xs),
                       StatusPill(
                         label: item.sourceType.label,
                         backgroundColor: typeColor.withValues(alpha: 0.12),
                         textColor: typeColor,
-                        fontSize: 12,
+                        fontSize: HubFontSize.caption,
                       ),
                       if (item.isCompleted) ...[
-                        const SizedBox(width: 8),
+                        const SizedBox(width: HubSpacing.xs),
                         const Icon(Icons.check_circle_rounded,
                             size: 16, color: AppTheme.primaryEmerald),
                       ],
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: HubSpacing.xs),
                   Text(
                     item.title,
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 16,
+                      fontSize: HubFontSize.body,
                       height: 1.3,
                       color: AppTheme.ink(context),
                       decoration: item.isCompleted
@@ -861,20 +861,20 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     ),
                   ),
                   if (item.subtitle.isNotEmpty) ...[
-                    const SizedBox(height: 4),
+                    const SizedBox(height: HubSpacing.xxs),
                     Text(
                       item.amountVnd != null
                           ? state.maskMoney(item.subtitle)
                           : item.subtitle,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: HubFontSize.caption,
                         height: 1.35,
                         color: AppTheme.muted(context),
                       ),
                     ),
                   ],
                   if (item.lunarLabel != null || item.amountVnd != null) ...[
-                    const SizedBox(height: 4),
+                    const SizedBox(height: HubSpacing.xxs),
                     Text(
                       [
                         if (item.lunarLabel != null) item.lunarLabel!,
@@ -882,7 +882,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           state.maskMoney(formatVnd(item.amountVnd!)),
                       ].join(' • '),
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: HubFontSize.caption,
                         fontWeight: FontWeight.w700,
                         color: typeColor,
                       ),
@@ -935,12 +935,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           : null,
       onSave: (pageCtx, _) {
         if (titleCtrl.text.trim().isEmpty) {
-          ScaffoldMessenger.of(pageCtx).showSnackBar(
-            const SnackBar(
-              behavior: SnackBarBehavior.floating,
-              content: Text('Vui lòng nhập tên sự kiện.'),
-            ),
-          );
+          showHubSnackBar(pageCtx, 'Vui lòng nhập tên sự kiện.');
           return false;
         }
         final solar = SolarDate(
@@ -997,7 +992,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   hintText: 'VD: Sinh nhật bố, Họp họ đầu năm...',
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
               HubChoiceChips<AppSpace>(
                 label: 'Thuộc không gian',
                 value: chosenSpace,
@@ -1011,7 +1006,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     .toList(),
                 onChanged: (v) => setFormState(() => chosenSpace = v),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const SoftIconBadge(
@@ -1024,10 +1019,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 subtitle: Text(previewLunar.fullLabel),
-                trailing: const StatusPill(
+                trailing: StatusPill(
                   label: 'Đổi ngày',
-                  backgroundColor: Color(0xFFD1FAE5),
-                  textColor: AppTheme.primaryEmeraldDark,
+                  backgroundColor: HubColors.success(context).tint,
+                  textColor: HubColors.success(context).onTint,
                 ),
                 onTap: () async {
                   final d = await showDatePicker(
@@ -1048,7 +1043,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: HubSpacing.sm),
           HubFormSection(
             title: 'Chi tiết & Địa điểm',
             children: [
@@ -1083,7 +1078,7 @@ class _WeekdayLabel extends StatelessWidget {
         child: Text(
           text,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: HubFontSize.caption,
             fontWeight: FontWeight.w700,
             color: isWeekend ? AppTheme.loveRoseDark : AppTheme.muted(context),
           ),

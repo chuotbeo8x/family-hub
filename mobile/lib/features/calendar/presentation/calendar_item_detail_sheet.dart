@@ -54,13 +54,13 @@ void showUnifiedCalendarItemDetailSheet(
     ),
     builder: (ctx) => SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+        padding: const EdgeInsets.fromLTRB(20, HubSpacing.md, 20, 28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const HubSheetHandle(),
-            const SizedBox(height: 16),
+            const SizedBox(height: HubSpacing.md),
             Row(
               children: [
                 StatusPill(
@@ -71,7 +71,7 @@ void showUnifiedCalendarItemDetailSheet(
                       .withValues(alpha: 0.14),
                   textColor: state.spaceSettings(item.space).accentColor,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: HubSpacing.xs),
                 StatusPill(
                   label: item.sourceType.label,
                   backgroundColor:
@@ -80,54 +80,54 @@ void showUnifiedCalendarItemDetailSheet(
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             Text(
               item.title,
               style: TextStyle(
-                fontSize: 18,
+                fontSize: HubFontSize.title,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.ink(ctx),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: HubSpacing.xs),
             Text(
               'Ngày ${item.date.day}/${item.date.month}/${item.date.year}'
               '${item.lunarLabel != null ? " • ${item.lunarLabel}" : ""}',
               style: TextStyle(
-                fontSize: 14,
+                fontSize: HubFontSize.small,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.onTintAmber(ctx),
               ),
             ),
             if (item.amountVnd != null) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
               Text(
                 'Số tiền dự kiến: ${state.maskMoney(formatVnd(item.amountVnd!))}',
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: HubFontSize.small,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.onTintEmerald(ctx),
                 ),
               ),
             ],
             if (item.subtitle.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
               Text(
                 item.amountVnd != null
                     ? state.maskMoney(item.subtitle)
                     : item.subtitle,
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: HubFontSize.small,
                   color: AppTheme.muted(ctx),
                   height: 1.45,
                 ),
               ),
             ],
             if (hasBurialRoute) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(HubSpacing.sm),
                 decoration: BoxDecoration(
                   color: AppTheme.subtleBg(ctx),
                   borderRadius: HubRadius.smAll,
@@ -139,7 +139,7 @@ void showUnifiedCalendarItemDetailSheet(
                       size: 20,
                       color: AppTheme.onTintEmerald(ctx),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: HubSpacing.xs),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -149,7 +149,7 @@ void showUnifiedCalendarItemDetailSheet(
                                 ? burialMember.burialPlace
                                 : 'Vị trí mộ phần đã lưu',
                             style: TextStyle(
-                              fontSize: 14,
+                              fontSize: HubFontSize.small,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.ink(ctx),
                             ),
@@ -158,7 +158,7 @@ void showUnifiedCalendarItemDetailSheet(
                             Text(
                               burialMember.burialNote,
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: HubFontSize.caption,
                                 color: AppTheme.muted(ctx),
                               ),
                             ),
@@ -169,7 +169,7 @@ void showUnifiedCalendarItemDetailSheet(
                 ),
               ),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: HubSpacing.md),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -241,7 +241,7 @@ void showUnifiedCalendarItemDetailSheet(
                     },
                   ),
                 if (hasBurialRoute) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: HubSpacing.xs),
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
                       backgroundColor: AppTheme.primaryEmeraldDark,
@@ -258,7 +258,7 @@ void showUnifiedCalendarItemDetailSheet(
                   ),
                 ],
                 if (matchedHeritage != null) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: HubSpacing.xs),
                   FilledButton.tonalIcon(
                     icon: const Icon(Icons.auto_stories_rounded, size: 19),
                     label: Text('Đọc ${matchedHeritage.title}'),
@@ -273,7 +273,7 @@ void showUnifiedCalendarItemDetailSheet(
                   ),
                 ],
                 if (supportsRsvp) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: HubSpacing.xs),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.groups_rounded, size: 19),
                     label: const Text('Xác nhận đi dự & số mâm cỗ'),
@@ -288,7 +288,7 @@ void showUnifiedCalendarItemDetailSheet(
                   ),
                 ],
                 if (isCustom && onEditCustomEvent != null) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: HubSpacing.xs),
                   Row(
                     children: [
                       Expanded(
@@ -306,7 +306,7 @@ void showUnifiedCalendarItemDetailSheet(
                           },
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: HubSpacing.xs),
                       Expanded(
                         child: FilledButton.icon(
                           style: FilledButton.styleFrom(
@@ -329,7 +329,7 @@ void showUnifiedCalendarItemDetailSheet(
                   ),
                 ],
                 if (onJumpToDateOnCalendar != null) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: HubSpacing.xs),
                   TextButton.icon(
                     icon: const Icon(Icons.calendar_month_rounded, size: 18),
                     label: const Text('Xem ngày này trên Lịch tuần'),

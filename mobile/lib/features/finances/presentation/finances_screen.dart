@@ -99,13 +99,13 @@ class _FinancesScreenState extends State<FinancesScreen> {
       context: context,
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+          padding: const EdgeInsets.fromLTRB(HubSpacing.lg, HubSpacing.md, HubSpacing.lg, HubSpacing.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const HubSheetHandle(),
-              const SizedBox(height: 16),
+              const SizedBox(height: HubSpacing.md),
               Row(
                 children: [
                   SoftIconBadge(
@@ -121,7 +121,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                             : AppTheme.primaryAmber),
                     size: 48,
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: HubSpacing.sm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,15 +129,15 @@ class _FinancesScreenState extends State<FinancesScreen> {
                         Text(
                           item.title,
                           style: const TextStyle(
-                            fontSize: 18,
+                            fontSize: HubFontSize.title,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: HubSpacing.xxs),
                         Text(
                           '${item.category} • ${item.date}',
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: HubFontSize.small,
                             color: AppTheme.muted(ctx),
                           ),
                         ),
@@ -146,10 +146,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: HubSpacing.md),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(HubSpacing.md),
                 decoration: BoxDecoration(
                   color: AppTheme.subtleBg(ctx),
                   borderRadius: HubRadius.smAll,
@@ -169,7 +169,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                         '${item.isIncome ? "+" : "-"}${formatVndDigits(item.amount)} đ',
                       ),
                       style: TextStyle(
-                        fontSize: 20,
+                        fontSize: HubFontSize.heading,
                         fontWeight: FontWeight.w800,
                         fontFeatures: const [FontFeature.tabularFigures()],
                         color: item.isIncome
@@ -180,12 +180,12 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
               Row(
                 children: [
                   Text(
                     'Phạm vi hiển thị: ',
-                    style: TextStyle(fontSize: 14, color: AppTheme.muted(ctx)),
+                    style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(ctx)),
                   ),
                   StatusPill(
                     label: item.isShared
@@ -201,17 +201,17 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 ],
               ),
               if (item.note.isNotEmpty) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: HubSpacing.sm),
                 Text(
                   'Ghi chú: ${item.note}',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: HubFontSize.small,
                     color: AppTheme.inkSecondaryOf(ctx),
                     height: 1.45,
                   ),
                 ),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: HubSpacing.md),
               if (!item.isShared && !item.isIncome) ...[
                 SizedBox(
                   width: double.infinity,
@@ -224,7 +224,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     },
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: HubSpacing.xs),
               ],
               Row(
                 children: [
@@ -238,7 +238,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       },
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: HubSpacing.xs),
                   Expanded(
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
@@ -347,12 +347,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
             ) ??
             0;
         if (titleCtrl.text.trim().isEmpty || amt <= 0) {
-          ScaffoldMessenger.of(pageCtx).showSnackBar(
-            const SnackBar(
-              behavior: SnackBarBehavior.floating,
-              content: Text('Vui lòng nhập nội dung và số tiền hợp lệ.'),
-            ),
-          );
+          showHubSnackBar(pageCtx, 'Vui lòng nhập nội dung và số tiền hợp lệ.');
           return false;
         }
 
@@ -398,17 +393,17 @@ class _FinancesScreenState extends State<FinancesScreen> {
               onSelectionChanged: (s) =>
                   setFormState(() => isIncome = s.first),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: amountCtrl,
               keyboardType: TextInputType.number,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: HubFontSize.heading, fontWeight: FontWeight.w700),
               decoration: const InputDecoration(
                 labelText: 'Số tiền (VNĐ)',
                 hintText: 'VD: 250000',
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: titleCtrl,
               textCapitalization: TextCapitalization.sentences,
@@ -417,7 +412,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 hintText: 'VD: Đi chợ tuần, Đóng tiền điện...',
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             HubSelectField<String>(
               label: 'Danh mục',
               sheetTitle: 'Chọn danh mục Thu / Chi',
@@ -429,7 +424,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: HubSpacing.sm),
         HubFormSection(
           title: 'Ghi chú & Quyền chia sẻ',
           children: [
@@ -444,7 +439,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
               ),
             ),
             if (state.activeSpace != AppSpace.clan) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Lưu vào Quỹ Chung Gia Đình'),
@@ -503,14 +498,14 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 hintText: 'VD: Tiền điện EVN, Internet, Phí chung cư...',
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: amtCtrl,
               keyboardType: TextInputType.number,
               decoration:
                   const InputDecoration(labelText: 'Số tiền ước tính (VNĐ)'),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             HubSelectField<int>(
               label: 'Ngày đến hạn hàng tháng',
               helperText: 'Hạn trả sẽ hiện trong Lịch',
@@ -591,7 +586,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
             children: [
               if (!canEditFinance) ...[
                 SoftSurfaceCard(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(HubSpacing.sm),
                   color: AppTheme.tintAmber(context),
                   border: Border.all(
                     color: AppTheme.primaryAmber.withValues(alpha: 0.45),
@@ -600,12 +595,12 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     children: [
                       Icon(Icons.visibility_rounded,
                           size: 18, color: AppTheme.onTintAmber(context)),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: HubSpacing.xs),
                       Expanded(
                         child: Text(
                           'Chế độ chỉ xem sổ quỹ (${state.currentAccessLevel(space).shortLabelFor(space)}). Chỉ Quản trị / Thủ quỹ mới có thể thêm hoặc sửa thu chi.',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: HubFontSize.caption,
                             fontWeight: FontWeight.w600,
                             color: AppTheme.onTintAmber(context),
                           ),
@@ -614,7 +609,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: HubSpacing.sm),
               ],
               // 1. PREMIUM BANKING-STYLE JADE BALANCE CARD
               RepaintBoundary(
@@ -623,14 +618,14 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     borderRadius: HubRadius.lgAll,
                     gradient: const LinearGradient(
                       colors: [
-                        Color(0xFF0F172A),
+                        AppTheme.primaryDeepPine,
                         Color(0xFF0D4F4B),
                         AppTheme.primaryEmerald,
                       ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
-                    boxShadow: AppTheme.coloredShadow(const Color(0xFF0F172A)),
+                    boxShadow: AppTheme.coloredShadow(AppTheme.primaryDeepPine),
                   ),
                   child: ClipRRect(
                     borderRadius: HubRadius.lgAll,
@@ -648,15 +643,15 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                   cardHeader,
                                   style: TextStyle(
                                     color: Colors.white.withValues(alpha: 0.78),
-                                    fontSize: 12,
+                                    fontSize: HubFontSize.caption,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: 0.9,
                                   ),
                                 ),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
+                                    horizontal: HubSpacing.xs,
+                                    vertical: HubSpacing.xxs,
                                   ),
                                   decoration: BoxDecoration(
                                     color: Colors.white.withValues(alpha: 0.14),
@@ -666,14 +661,14 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                     'Đã dùng $spentPercent%',
                                     style: const TextStyle(
                                       color: Colors.white,
-                                      fontSize: 12,
+                                      fontSize: HubFontSize.caption,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: HubSpacing.xs),
                             Text(
                               state.maskMoney(
                                 '${formatVndDigits(incomeTotal > 0 ? balance : spent)} đ',
@@ -686,7 +681,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                 fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: HubSpacing.sm),
                             ClipRRect(
                               borderRadius: HubRadius.pillAll,
                               child: LinearProgressIndicator(
@@ -698,7 +693,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: HubSpacing.sm),
                             Row(
                               children: [
                                 Expanded(
@@ -717,7 +712,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                   height: 28,
                                   color: Colors.white.withValues(alpha: 0.18),
                                 ),
-                                const SizedBox(width: 12),
+                                const SizedBox(width: HubSpacing.sm),
                                 Expanded(
                                   child: _BalanceStat(
                                     label: 'Đã chi tháng này',
@@ -737,17 +732,17 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 ),
               ),
 
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
 
               // 2. FLOATING CAPSULE QUICK-EXPENSE BAR (Ghi chi nhanh 1 dòng ⚡ vs Form Thu/Chi chi tiết)
               SoftSurfaceCard(
-                padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.xs, HubSpacing.xs, HubSpacing.xs),
                 borderRadius: HubRadius.pillAll,
                 child: Row(
                   children: [
                     const Icon(Icons.bolt_rounded,
                         color: AppTheme.primaryAmber, size: 22),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: HubSpacing.xs),
                     Expanded(
                       child: TextField(
                         controller: _quickLogCtrl,
@@ -760,7 +755,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                           labelText: 'Ghi nhanh khoản chi',
                           hintText: 'Ví dụ: mua sữa 250k',
                           hintStyle: TextStyle(
-                            fontSize: 14,
+                            fontSize: HubFontSize.small,
                             color: AppTheme.muted(context),
                           ),
                         ),
@@ -802,21 +797,21 @@ class _FinancesScreenState extends State<FinancesScreen> {
                         ),
                       ),
                       onPressed: () => _handleQuickLog(state),
-                      child: const Text('Ghi', style: TextStyle(fontSize: 14)),
+                      child: const Text('Ghi', style: TextStyle(fontSize: HubFontSize.small)),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
+                padding: const EdgeInsets.symmetric(horizontal: HubSpacing.xxs),
                 child: Row(
                   children: [
                     Expanded(
                       child: Text(
                         'Ghi khoản thu hoặc chọn danh mục: bấm "Thu / Chi chi tiết".',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: HubFontSize.caption,
                           color: AppTheme.muted(context),
                         ),
                       ),
@@ -827,9 +822,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
 
               // 3. CATEGORY SPENDING BREAKDOWN BAR
               if (sortedCategories.isNotEmpty) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: HubSpacing.sm),
                 SoftSurfaceCard(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(HubSpacing.md),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -837,17 +832,17 @@ class _FinancesScreenState extends State<FinancesScreen> {
                         'Phân bổ chi tiêu theo danh mục',
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
-                          fontSize: 14,
+                          fontSize: HubFontSize.small,
                           color: AppTheme.ink(context),
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: HubSpacing.sm),
                       ...sortedCategories.take(4).map((entry) {
                         final pct = totalAllSpent == 0
                             ? 0.0
                             : entry.value / totalAllSpent;
                         return Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.only(bottom: HubSpacing.sm),
                           child: Column(
                             children: [
                               Row(
@@ -856,7 +851,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                   Text(
                                     entry.key,
                                     style: TextStyle(
-                                      fontSize: 14,
+                                      fontSize: HubFontSize.small,
                                       fontWeight: FontWeight.w600,
                                       color: AppTheme.ink(context),
                                     ),
@@ -864,7 +859,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                   Text(
                                     '${state.maskMoney('${formatVndDigits(entry.value)} đ')} (${(pct * 100).round()}%)',
                                     style: TextStyle(
-                                      fontSize: 12,
+                                      fontSize: HubFontSize.caption,
                                       fontWeight: FontWeight.w700,
                                       color: AppTheme.inkSecondaryOf(context),
                                       fontFeatures: const [FontFeature.tabularFigures()],
@@ -872,7 +867,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: HubSpacing.xxs),
                               ClipRRect(
                                 borderRadius: HubRadius.pillAll,
                                 child: LinearProgressIndicator(
@@ -894,18 +889,18 @@ class _FinancesScreenState extends State<FinancesScreen> {
               ],
 
               // 4. RECURRING BILLS SECTION
-              const SizedBox(height: 16),
+              const SizedBox(height: HubSpacing.md),
               SectionHeader(
                 title: 'Hóa đơn định kỳ hàng tháng',
                 actionLabel: '+ Hóa đơn',
                 onAction: () => _showAddBillDialog(state),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
               SoftSurfaceCard(
-                padding: const EdgeInsets.symmetric(vertical: 4),
+                padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
                 child: spaceBills.isEmpty
                     ? Padding(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(HubSpacing.md),
                         child: Text(
                           'Chưa có hóa đơn định kỳ nào trong không gian này.',
                           style: TextStyle(color: AppTheme.muted(context)),
@@ -924,7 +919,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                             Builder(builder: (_) {
                               final bill = spaceBills[i];
                               return Padding(
-                                padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+                                padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.sm, HubSpacing.sm, HubSpacing.sm),
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -937,7 +932,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                           : AppTheme.primaryAmber,
                                       size: 40,
                                     ),
-                                    const SizedBox(width: 12),
+                                    const SizedBox(width: HubSpacing.sm),
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment:
@@ -947,19 +942,19 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                             bill.title,
                                             style: TextStyle(
                                               fontWeight: FontWeight.w700,
-                                              fontSize: 16,
+                                              fontSize: HubFontSize.body,
                                               height: 1.3,
                                               color: AppTheme.ink(context),
                                             ),
                                           ),
-                                          const SizedBox(height: 8),
+                                          const SizedBox(height: HubSpacing.xs),
                                           Row(
                                             children: [
                                               Expanded(
                                                 child: Text(
                                                   'Hạn ngày ${bill.dueDayOfMonth} • ~${state.maskMoney('${formatVndDigits(bill.estimatedAmount)} đ')}',
                                                   style: TextStyle(
-                                                    fontSize: 12,
+                                                    fontSize: HubFontSize.caption,
                                                     color: AppTheme.muted(context),
                                                   ),
                                                 ),
@@ -974,12 +969,12 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                                       : 'Đóng ngay',
                                                   backgroundColor:
                                                       bill.paidThisMonth
-                                                          ? const Color(0xFFD1FAE5)
-                                                          : const Color(0xFFFEF3C7),
+                                                          ? HubColors.success(context).tint
+                                                          : HubColors.warning(context).tint,
                                                   textColor: bill.paidThisMonth
-                                                      ? AppTheme.primaryEmeraldDark
-                                                      : AppTheme.primaryAmberDark,
-                                                  fontSize: 12,
+                                                      ? HubColors.success(context).onTint
+                                                      : HubColors.warning(context).onTint,
+                                                  fontSize: HubFontSize.caption,
                                                 ),
                                               ),
                                               IconButton(tooltip: 'Xoá hoá đơn', 
@@ -1012,13 +1007,13 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: HubSpacing.md),
 
               // 5. CUSTOM PILL SEGMENT SWITCHER + SEARCH + WINDOWED PAGINATION (20/page)
               SectionHeader(
                 title: 'Lịch Sử Thu Chi (${filtered.length})',
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
               HubSegmentedBar<String>(
                 value: _filter,
                 onChanged: (next) => setState(() {
@@ -1032,7 +1027,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 ],
               ),
               if (spaceExpenses.length >= 6) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: HubSpacing.xs),
                 TextField(
                   onChanged: (q) => setState(() {
                     _searchQuery = q.trim();
@@ -1046,7 +1041,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 ),
               ],
 
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
 
               Builder(builder: (_) {
                 final searched = _searchQuery.isEmpty
@@ -1069,7 +1064,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 return Column(
                   children: [
                     SoftSurfaceCard(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
                       child: Column(
                         children: [
                           for (var i = 0; i < visible.length; i++) ...[
@@ -1102,7 +1097,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       ),
                     ),
                     if (remaining > 0) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: HubSpacing.xs),
                       OutlinedButton.icon(
                         icon: const Icon(Icons.expand_more_rounded, size: 18),
                         label: Text(
@@ -1145,15 +1140,15 @@ class _BalanceStat extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: HubFontSize.caption,
             color: Colors.white.withValues(alpha: 0.72),
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: HubSpacing.xxs),
         Text(
           value,
           style: TextStyle(
-            fontSize: 14,
+            fontSize: HubFontSize.small,
             fontWeight: FontWeight.w700,
             color: color,
             fontFeatures: const [FontFeature.tabularFigures()],
@@ -1181,7 +1176,7 @@ class _TransactionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final iconColor = item.isIncome
         ? AppTheme.primaryEmerald
-        : (item.isShared ? const Color(0xFF0284C7) : AppTheme.primaryAmber);
+        : (item.isShared ? AppTheme.accentSky : AppTheme.primaryAmber);
     final iconData = item.isIncome
         ? Icons.savings_rounded
         : (item.isShared ? Icons.groups_rounded : Icons.lock_person_rounded);
@@ -1189,14 +1184,14 @@ class _TransactionRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(HubSpacing.md),
         child: Column(
           children: [
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SoftIconBadge(icon: iconData, color: iconColor),
-                const SizedBox(width: 12),
+                const SizedBox(width: HubSpacing.sm),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1205,29 +1200,29 @@ class _TransactionRow extends StatelessWidget {
                         item.title,
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
-                          fontSize: 16,
+                          fontSize: HubFontSize.body,
                           height: 1.3,
                           color: AppTheme.ink(context),
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: HubSpacing.xxs),
                       Row(
                         children: [
                           Expanded(
                             child: Text(
                               '${item.category} • ${item.date}',
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: HubFontSize.caption,
                                 color: AppTheme.muted(context),
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: HubSpacing.xs),
                           Text(
                             displayAmount,
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
-                              fontSize: 14,
+                              fontSize: HubFontSize.small,
                               fontFeatures: const [FontFeature.tabularFigures()],
                               color: item.isIncome
                                   ? AppTheme.onTintEmerald(context)
@@ -1242,9 +1237,9 @@ class _TransactionRow extends StatelessWidget {
               ],
             ),
             if (!item.isShared && !item.isIncome) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.xs),
                 decoration: BoxDecoration(
                   color: AppTheme.tintAmber(context),
                   borderRadius: HubRadius.xsAll,
@@ -1255,7 +1250,7 @@ class _TransactionRow extends StatelessWidget {
                     Text(
                       'Khoản chi riêng tư',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: HubFontSize.caption,
                         color: AppTheme.onTintAmber(context),
                         fontWeight: FontWeight.w600,
                       ),
@@ -1266,11 +1261,11 @@ class _TransactionRow extends StatelessWidget {
                         children: [
                           Icon(Icons.share_rounded,
                               size: 14, color: AppTheme.onTintEmerald(context)),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: HubSpacing.xxs),
                           Text(
                             'Đưa vào Quỹ chung',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: HubFontSize.caption,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.onTintEmerald(context),
                             ),

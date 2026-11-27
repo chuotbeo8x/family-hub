@@ -62,7 +62,7 @@ class EgoNetworkGraphWidget extends StatelessWidget {
     }
 
     addSat(spouse, 'Vợ / Chồng', AppTheme.loveRose);
-    addSat(directParent, 'Cha / Mẹ', const Color(0xFF0284C7));
+    addSat(directParent, 'Cha / Mẹ', AppTheme.accentSky);
     addSat(inLawParent, 'Bên Ngoại / Thông gia', const Color(0xFF9333EA));
     for (final s in siblings) {
       addSat(s, 'Anh / Chị / Em', AppTheme.primaryAmber);
@@ -93,18 +93,18 @@ class EgoNetworkGraphWidget extends StatelessWidget {
     final orbitRadius = largeText ? 176.0 : 158.0;
 
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(HubSpacing.md),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           StatusPill(
             label:
                 'MẠNG LƯỚI 360° • TÂM: ${(ego?.name ?? "TÔI").toUpperCase()}',
-            backgroundColor: const Color(0xFFFEF3C7),
-            textColor: AppTheme.primaryAmberDark,
-            fontSize: 12,
+            backgroundColor: HubColors.warning(context).tint,
+            textColor: HubColors.warning(context).onTint,
+            fontSize: HubFontSize.caption,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: HubSpacing.sm),
           SizedBox(
             width: canvasSize,
             height: canvasSize,
@@ -153,7 +153,7 @@ class EgoNetworkGraphWidget extends StatelessWidget {
                         gradient: const LinearGradient(
                           colors: [
                             AppTheme.primaryEmerald,
-                            Color(0xFF0F172A),
+                            AppTheme.primaryDeepPine,
                           ],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
@@ -165,20 +165,20 @@ class EgoNetworkGraphWidget extends StatelessWidget {
                         boxShadow:
                             AppTheme.coloredShadow(AppTheme.primaryEmeraldDark),
                       ),
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(HubSpacing.sm),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           const Text(
                             'TÂM (EGO)',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: HubFontSize.caption,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.8,
                               color: Color(0xFFFDE68A),
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: HubSpacing.xxs),
                           Text(
                             ego?.name ?? 'Chủ hộ',
                             textAlign: TextAlign.center,
@@ -226,7 +226,7 @@ class _SatelliteChip extends StatelessWidget {
       onTap: onTap,
       child: Container(
         width: 116,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.sm),
         decoration: BoxDecoration(
           color: AppTheme.cardColor(context),
           borderRadius: BorderRadius.circular(18),
@@ -245,7 +245,7 @@ class _SatelliteChip extends StatelessWidget {
               startColor: color,
               endColor: color.withValues(alpha: 0.78),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: HubSpacing.xs),
             Text(
               badge.toUpperCase(),
               style: TextStyle(
@@ -257,7 +257,7 @@ class _SatelliteChip extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: HubSpacing.xxs),
             Text(
               member.name,
               textAlign: TextAlign.center,
@@ -292,7 +292,7 @@ class _ConstellationPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final ringPaint = Paint()
-      ..color = const Color(0xFFCBD5E1)
+      ..color = AppTheme.borderNeutral
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
 

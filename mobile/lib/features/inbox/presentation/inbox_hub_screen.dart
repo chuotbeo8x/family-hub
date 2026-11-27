@@ -58,7 +58,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
       appBar: AppBar(
         title: const Text(
           'Hộp thư & thông báo',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          style: TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w700),
         ),
         actions: [
           if (_activeTab == 0 && unreadNotifs > 0)
@@ -89,7 +89,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.xxs, HubSpacing.md, HubSpacing.sm),
             // No icons here: with unread counts, icon + text gets cut off
             // on phones ('Thông báo…').
             child: HubSegmentedBar<int>(
@@ -175,7 +175,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   child: Text(
                     'Đang giờ yên tĩnh (${state.appSettings.quietStart}–${state.appSettings.quietEnd}). Chỉ báo khẩn cấp mới đổ chuông.',
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: HubFontSize.small,
                       color: AppTheme.onTintIndigo(context),
                     ),
                   ),
@@ -388,7 +388,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                       Text(
                         group.title,
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: HubFontSize.body,
                           fontWeight: group.unreadCount > 0
                               ? FontWeight.w700
                               : FontWeight.w500,
@@ -401,7 +401,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 14,
+                          fontSize: HubFontSize.small,
                           color: AppTheme.inkSecondaryOf(context),
                         ),
                       ),
@@ -559,7 +559,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          padding: const EdgeInsets.fromLTRB(HubSpacing.md, 0, HubSpacing.md, HubSpacing.xs),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -589,10 +589,10 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   state.markChannelMessagesRead(ch);
                 },
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
               Text(
                 _activeChannel.description,
-                style: TextStyle(fontSize: 12, color: AppTheme.muted(context)),
+                style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
               ),
             ],
           ),
@@ -600,7 +600,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         Expanded(
           child: messages.isEmpty
               ? Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(HubSpacing.md),
                   child: HubEmptyState(
                     icon: Icons.chat_bubble_outline_rounded,
                     title: 'Chưa có tin nhắn trong ${_activeChannel.shortLabel}',
@@ -614,9 +614,9 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   final hasMore = messages.length > visibleMsgs.length;
                   return ListView.separated(
                     physics: AppTheme.scrollPhysics,
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                    padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.xxs, HubSpacing.md, HubSpacing.md),
                     itemCount: visibleMsgs.length + (hasMore ? 1 : 0),
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    separatorBuilder: (_, __) => const SizedBox(height: HubSpacing.xs),
                     itemBuilder: (ctx, i) {
                       if (i == visibleMsgs.length) {
                         return OutlinedButton.icon(
@@ -653,7 +653,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         msg.detectedExpenseAmount != null && msg.detectedExpenseAmount! > 0;
 
     return SoftSurfaceCard(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(HubSpacing.md),
       border: msg.isPinned
           ? Border.all(color: accent.withValues(alpha: 0.55), width: 1.5)
           : null,
@@ -668,7 +668,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                 startColor: accent,
                 endColor: accent.withValues(alpha: 0.72),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: HubSpacing.xs),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -679,7 +679,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                           child: Text(
                             msg.senderName,
                             style: TextStyle(
-                              fontSize: 14,
+                              fontSize: HubFontSize.small,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.ink(context),
                             ),
@@ -687,7 +687,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                           ),
                         ),
                         if (msg.isPinned) ...[
-                          const SizedBox(width: 8),
+                          const SizedBox(width: HubSpacing.xs),
                           Icon(Icons.push_pin_rounded, size: 14, color: accent),
                         ],
                       ],
@@ -695,7 +695,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                     Text(
                       'Tới ${msg.recipientName} • ${msg.timeLabel}',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: HubFontSize.caption,
                         color: AppTheme.muted(context),
                       ),
                     ),
@@ -761,9 +761,9 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
             ],
           ),
           if (msg.replyPreviewText != null && msg.replyPreviewText!.isNotEmpty) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: HubSpacing.xs),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.xs),
               decoration: BoxDecoration(
                 color: AppTheme.subtleBg(context),
                 borderRadius: HubRadius.xsAll,
@@ -774,18 +774,18 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: HubFontSize.caption,
                   fontStyle: FontStyle.italic,
                   color: AppTheme.muted(context),
                 ),
               ),
             ),
           ],
-          const SizedBox(height: 8),
+          const SizedBox(height: HubSpacing.xs),
           Text(
             msg.content,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: HubFontSize.small,
               height: 1.45,
               color: AppTheme.ink(context),
             ),
@@ -793,7 +793,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
 
           // Smart Action Chips (Expense Quick-Log / RSVP / Task)
           if (hasExpenseHint || msg.linkedEventId != null || msg.convertedToTask) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: HubSpacing.xs),
             Wrap(
               spacing: 8,
               runSpacing: 6,
@@ -812,7 +812,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                           ? 'Đã ghi Thu Chi'
                           : 'Ghi Thu Chi (${(msg.detectedExpenseAmount! / 1000).round()}k)',
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: HubFontSize.caption,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -838,22 +838,22 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                     ),
                     label: const Text(
                       'Xác nhận đi dự',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                      style: TextStyle(fontSize: HubFontSize.caption, fontWeight: FontWeight.w700),
                     ),
                     onPressed: () => setState(() => _activeTab = 2),
                   ),
                 if (msg.convertedToTask)
-                  const StatusPill(
+                  StatusPill(
                     label: 'Đã tạo Việc nhà',
-                    backgroundColor: Color(0xFFD1FAE5),
-                    textColor: AppTheme.primaryEmeraldDark,
-                    fontSize: 12,
+                    backgroundColor: HubColors.success(context).tint,
+                    textColor: HubColors.success(context).onTint,
+                    fontSize: HubFontSize.caption,
                   ),
               ],
             ),
           ],
 
-          const SizedBox(height: 8),
+          const SizedBox(height: HubSpacing.xs),
           // Reactions + Read Receipt Footer
           Row(
             children: [
@@ -862,7 +862,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   final voters = msg.reactions[emoji] ?? const [];
                   final active = voters.contains(actor);
                   return Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.only(right: HubSpacing.xs),
                     child: InkWell(
                       borderRadius: HubRadius.pillAll,
                       onTap: () {
@@ -871,7 +871,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                       },
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
+                            horizontal: HubSpacing.xs, vertical: HubSpacing.xxs),
                         decoration: BoxDecoration(
                           color: active
                               ? AppTheme.tintSurface(context, accent)
@@ -886,7 +886,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                         child: Text(
                           voters.isEmpty ? emoji : '$emoji ${voters.length}',
                           style: const TextStyle(
-                            fontSize: 12,
+                            fontSize: HubFontSize.caption,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -898,10 +898,10 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
               const Spacer(),
               Icon(Icons.done_all_rounded,
                   size: 14, color: AppTheme.muted(context)),
-              const SizedBox(width: 4),
+              const SizedBox(width: HubSpacing.xxs),
               Text(
                 '${msg.readByPersonIds.length} đã xem',
-                style: TextStyle(fontSize: 12, color: AppTheme.muted(context)),
+                style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
               ),
             ],
           ),
@@ -920,7 +920,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         top: false,
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: HubSpacing.md, vertical: HubSpacing.sm),
           decoration: BoxDecoration(
             color: AppTheme.cardColor(context),
             border: Border(top: BorderSide(color: AppTheme.divider(context))),
@@ -929,11 +929,11 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
             children: [
               const Icon(Icons.campaign_rounded,
                   size: 18, color: AppTheme.primaryAmber),
-              const SizedBox(width: 8),
+              const SizedBox(width: HubSpacing.xs),
               Expanded(
                 child: Text(
                   'Bảng tin Dòng họ chỉ dành cho Trưởng họ & Ban quản trị đăng tin chính thức (tránh loãng tin). Bạn có thể thả cảm xúc hoặc xác nhận đi dự.',
-                  style: TextStyle(fontSize: 12, color: AppTheme.muted(context)),
+                  style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
                 ),
               ),
             ],
@@ -945,7 +945,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     return SafeArea(
       top: false,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.xs, HubSpacing.md, HubSpacing.sm),
         decoration: BoxDecoration(
           color: AppTheme.cardColor(context),
           border: Border(top: BorderSide(color: AppTheme.divider(context))),
@@ -955,8 +955,8 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           children: [
             if (_replyingTo != null)
               Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                margin: const EdgeInsets.only(bottom: HubSpacing.xs),
+                padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.xs),
                 decoration: BoxDecoration(
                   color: AppTheme.subtleBg(context),
                   borderRadius: HubRadius.xsAll,
@@ -969,7 +969,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: HubFontSize.caption,
                           color: AppTheme.muted(context),
                         ),
                       ),
@@ -1015,11 +1015,11 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                           'Gửi lời chúc / dặn uống thuốc cho Ông Bà...',
                       },
                       contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 12),
+                          horizontal: HubSpacing.md, vertical: HubSpacing.sm),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: HubSpacing.xs),
                 IconButton.filled(tooltip: 'Gửi', 
                   style: IconButton.styleFrom(
                     backgroundColor: AppTheme.primaryEmerald,
@@ -1084,7 +1084,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
       children: [
         if (breakGlassActive) ...[
           SoftSurfaceCard(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(HubSpacing.md),
             color: AppTheme.tintRose(context),
             border: Border.all(color: AppTheme.loveRose, width: 1.5),
             child: Column(
@@ -1094,12 +1094,12 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   children: [
                     const Icon(Icons.warning_amber_rounded,
                         color: AppTheme.loveRose, size: 22),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: HubSpacing.xs),
                     Expanded(
                       child: Text(
                         'Ủy quyền mở Két khẩn cấp (Break-Glass) đang bật',
                         style: TextStyle(
-                          fontSize: 14,
+                          fontSize: HubFontSize.small,
                           fontWeight: FontWeight.w700,
                           color: AppTheme.onTintRose(context),
                         ),
@@ -1107,15 +1107,15 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: HubSpacing.xs),
                 Text(
                   'Người được ủy quyền: ${state.emergencyGrant.grantedToName}. Nếu bạn không yêu cầu, hãy bấm thu hồi ngay.',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: HubFontSize.small,
                     color: AppTheme.inkSecondaryOf(context),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: HubSpacing.xs),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
                     backgroundColor: AppTheme.loveRose,
@@ -1139,44 +1139,44 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: HubSpacing.md),
         ],
 
         // Section 1: Pending Profile Claim Approvals
         SectionHeader(
           title: 'Duyệt nhận hồ sơ thành viên (${pendingClaims.length})',
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: HubSpacing.xs),
         if (pendingClaims.isEmpty)
           SoftSurfaceCard(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(HubSpacing.md),
             child: Text(
               'Hiện không có yêu cầu nhận hồ sơ nào chờ duyệt.',
-              style: TextStyle(fontSize: 14, color: AppTheme.muted(context)),
+              style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context)),
             ),
           )
         else
           for (final req in pendingClaims) ...[
             SoftSurfaceCard(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(HubSpacing.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     '${req.requesterName} xin nhận hồ sơ "${req.targetPersonName}"',
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: HubFontSize.small,
                       fontWeight: FontWeight.w700,
                       color: AppTheme.ink(context),
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: HubSpacing.xxs),
                   Text(
                     '${req.matchReason}${req.requesterPhone.isNotEmpty ? ' • SĐT: ${req.requesterPhone}' : ''}',
                     style:
-                        TextStyle(fontSize: 12, color: AppTheme.muted(context)),
+                        TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: HubSpacing.xs),
                   Row(
                     children: [
                       Expanded(
@@ -1185,7 +1185,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                           child: const Text('Từ chối'),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: HubSpacing.xs),
                       Expanded(
                         child: FilledButton(
                           style: FilledButton.styleFrom(
@@ -1208,13 +1208,13 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: HubSpacing.xs),
           ],
 
-        const SizedBox(height: 16),
+        const SizedBox(height: HubSpacing.md),
         // Section 2: Event RSVP & Banquet Table Estimator
         const SectionHeader(title: 'Xác nhận đi dự & số mâm cỗ'),
-        const SizedBox(height: 8),
+        const SizedBox(height: HubSpacing.xs),
         for (final target in rsvpTargets) ...[
           _buildRsvpEventCard(
             context,
@@ -1224,18 +1224,18 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
             subtitle: target.subtitle,
             space: target.space,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: HubSpacing.sm),
         ],
 
         if (activeInvites.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: HubSpacing.xs),
           SectionHeader(
             title: 'Mã mời đang hoạt động (${activeInvites.length})',
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: HubSpacing.xs),
           for (final inv in activeInvites.take(5)) ...[
             SoftSurfaceCard(
-              padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+              padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.sm, HubSpacing.xs, HubSpacing.sm),
               child: Row(
                 children: [
                   SoftIconBadge(
@@ -1247,7 +1247,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                         : AppTheme.primaryEmerald,
                     size: 38,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: HubSpacing.xs),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1256,7 +1256,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                           inv.code,
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            fontSize: 16,
+                            fontSize: HubFontSize.body,
                             letterSpacing: 1.2,
                             color: AppTheme.ink(context),
                           ),
@@ -1264,7 +1264,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                         Text(
                           '${inv.spaceName} • ${inv.targetPersonName ?? 'Mã nhóm (${inv.usedCount}/${inv.maxUses})'}',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: HubFontSize.caption,
                             color: AppTheme.muted(context),
                           ),
                         ),
@@ -1281,7 +1281,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: HubSpacing.xs),
           ],
         ],
       ],
@@ -1303,7 +1303,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         space == AppSpace.clan ? AppTheme.primaryAmber : AppTheme.primaryEmerald;
 
     return SoftSurfaceCard(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(HubSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1316,7 +1316,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                 color: accent,
                 size: 42,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: HubSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1324,16 +1324,16 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                     Text(
                       title,
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: HubFontSize.body,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.ink(context),
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: HubSpacing.xxs),
                     Text(
                       subtitle,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: HubFontSize.caption,
                         color: AppTheme.muted(context),
                       ),
                     ),
@@ -1342,9 +1342,9 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: HubSpacing.sm),
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(HubSpacing.sm),
             decoration: BoxDecoration(
               color: AppTheme.tintSurface(context, accent),
               borderRadius: HubRadius.smAll,
@@ -1364,10 +1364,10 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
             ),
           ),
           if (responses.isNotEmpty) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: HubSpacing.xs),
             for (final r in responses)
               Padding(
-                padding: const EdgeInsets.only(bottom: 4),
+                padding: const EdgeInsets.only(bottom: HubSpacing.xxs),
                 child: Row(
                   children: [
                     Icon(
@@ -1383,12 +1383,12 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                               ? AppTheme.primaryAmber
                               : AppTheme.inkMuted),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: HubSpacing.xs),
                     Expanded(
                       child: Text(
                         '${r.personName}: ${r.status.label}${r.status == RsvpStatus.going ? ' (${r.adultsCount} lớn, ${r.childrenCount} nhỏ)' : ''}${r.note.isNotEmpty ? ' • ${r.note}' : ''}',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: HubFontSize.caption,
                           color: AppTheme.inkSecondaryOf(context),
                         ),
                       ),
@@ -1397,7 +1397,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                 ),
               ),
           ],
-          const SizedBox(height: 8),
+          const SizedBox(height: HubSpacing.xs),
           SizedBox(
             width: double.infinity,
             child: FilledButton.tonalIcon(
@@ -1436,15 +1436,15 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         Text(
           value,
           style: TextStyle(
-            fontSize: 16,
+            fontSize: HubFontSize.body,
             fontWeight: FontWeight.w800,
             color: highlight ?? AppTheme.ink(context),
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: HubSpacing.xxs),
         Text(
           label,
-          style: TextStyle(fontSize: 12, color: AppTheme.muted(context)),
+          style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
         ),
       ],
     );
@@ -1485,16 +1485,16 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const HubSheetHandle(),
-                const SizedBox(height: 12),
+                const SizedBox(height: HubSpacing.sm),
                 Text(
                   'Xác nhận tham dự: $eventTitle',
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: HubFontSize.title,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.ink(ctx),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: HubSpacing.sm),
                 HubChoiceChips<RsvpStatus>(
                   label: 'Trạng thái tham dự',
                   value: status,
@@ -1518,7 +1518,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   onChanged: (v) => setSheetState(() => status = v),
                 ),
                 if (status == RsvpStatus.going) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: HubSpacing.sm),
                   Row(
                     children: [
                       Expanded(
@@ -1529,7 +1529,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                           onChanged: (v) => setSheetState(() => adults = v),
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: HubSpacing.sm),
                       Expanded(
                         child: _counterBox(
                           ctx,
@@ -1541,14 +1541,14 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                     ],
                   ),
                 ],
-                const SizedBox(height: 12),
+                const SizedBox(height: HubSpacing.sm),
                 TextField(
                   controller: noteCtrl,
                   decoration: const InputDecoration(
                     labelText: 'Ghi chú (VD: Về từ sáng sớm, mang hoa quả...)',
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: HubSpacing.md),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
                     backgroundColor: AppTheme.primaryEmeraldDark,
@@ -1591,7 +1591,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     required ValueChanged<int> onChanged,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.xs),
       decoration: BoxDecoration(
         color: AppTheme.subtleBg(context),
         borderRadius: HubRadius.smAll,
@@ -1601,12 +1601,12 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           Text(
             label,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: HubFontSize.caption,
               fontWeight: FontWeight.w700,
               color: AppTheme.muted(context),
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: HubSpacing.xxs),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -1618,7 +1618,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
               Text(
                 '$value',
                 style: TextStyle(
-                  fontSize: 18,
+                  fontSize: HubFontSize.title,
                   fontWeight: FontWeight.w800,
                   color: AppTheme.ink(context),
                 ),

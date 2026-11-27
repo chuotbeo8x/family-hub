@@ -27,7 +27,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
 
     if (patrilineal.isEmpty) {
       return SoftSurfaceCard(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(HubSpacing.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: const [
@@ -36,7 +36,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
               color: AppTheme.primaryEmerald,
               size: 48,
             ),
-            SizedBox(height: 12),
+            SizedBox(height: HubSpacing.sm),
             Text(
               'Chưa có thành viên nào trong Cây Phụ Hệ',
               style: TextStyle(fontWeight: FontWeight.w700),
@@ -98,8 +98,8 @@ class PatrilinealTreeWidget extends StatelessWidget {
               painter: _TreeBranchPainter(
                 childCount: children.length,
                 color: AppTheme.isDark(context)
-                    ? const Color(0xFF475569)
-                    : const Color(0xFF94A3B8),
+                    ? AppTheme.inkSecondary
+                    : AppTheme.darkInkMuted,
               ),
             ),
           ),
@@ -134,7 +134,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
       avatarStart = AppTheme.primaryEmerald;
       avatarEnd = AppTheme.primaryEmeraldDark;
     } else if (!member.isAlive) {
-      avatarStart = const Color(0xFFD97706);
+      avatarStart = AppTheme.primaryAmber;
       avatarEnd = const Color(0xFF92400E);
     } else {
       avatarStart = const Color(0xFF0EA5E9);
@@ -148,11 +148,11 @@ class PatrilinealTreeWidget extends StatelessWidget {
         onTap: onSelectMember == null ? null : () => onSelectMember!(member),
         child: Container(
           width: cardWidth,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(HubSpacing.md),
           decoration: BoxDecoration(
             gradient: isRoot
                 ? const LinearGradient(
-                    colors: [Color(0xFF0F172A), Color(0xFF1E3A5F)],
+                    colors: [AppTheme.primaryDeepPine, Color(0xFF1E3A5F)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   )
@@ -165,7 +165,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
             borderRadius: HubRadius.mdAll,
             border: Border.all(
               color: isRoot
-                  ? const Color(0xFF334155)
+                  ? AppTheme.inkBody
                   : (isSelf
                       ? AppTheme.primaryEmerald
                       : (member.isAlive
@@ -174,7 +174,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
               width: isSelf ? 1.8 : 1.2,
             ),
             boxShadow: isRoot
-                ? AppTheme.coloredShadow(const Color(0xFF0F172A))
+                ? AppTheme.coloredShadow(AppTheme.primaryDeepPine)
                 : (dark ? const [] : AppTheme.softShadow),
           ),
           child: Column(
@@ -191,7 +191,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
                         ? null
                         : Icons.local_fire_department_rounded,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: HubSpacing.xs),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -209,7 +209,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: HubSpacing.xxs),
                         Text(
                           member.name,
                           style: TextStyle(
@@ -226,10 +226,10 @@ class PatrilinealTreeWidget extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: HubSpacing.xs),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.xxs),
                 decoration: BoxDecoration(
                   color: isRoot
                       ? Colors.white.withValues(alpha: 0.12)
@@ -257,7 +257,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
                 ),
               ),
               if (spouse != null) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: HubSpacing.xs),
                 GestureDetector(
                   onTap: onSelectMember == null
                       ? null
@@ -265,7 +265,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
                   child: Container(
                     width: double.infinity,
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        const EdgeInsets.symmetric(horizontal: HubSpacing.xs, vertical: HubSpacing.xxs),
                     decoration: BoxDecoration(
                       color: AppTheme.tintRose(context),
                       borderRadius: HubRadius.xsAll,
@@ -275,12 +275,12 @@ class PatrilinealTreeWidget extends StatelessWidget {
                       children: [
                         const Icon(Icons.favorite_rounded,
                             size: 12, color: AppTheme.loveRose),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: HubSpacing.xxs),
                         Flexible(
                           child: Text(
                             spouse.name,
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: HubFontSize.caption,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.onTintRose(context),
                             ),

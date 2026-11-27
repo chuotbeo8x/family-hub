@@ -73,12 +73,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
         );
       }
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text('Đã xuất file PDF thành công: $filePath'),
-        ),
-      );
+      showHubSnackBar(context, 'Đã xuất file PDF thành công: $filePath');
     } catch (e, stack) {
       // Keep the technical detail for debugging; people only need to know
       // it did not work and how to try again.
@@ -137,7 +132,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
           padding: hubPagePadding(context, top: 12, bottom: 36),
           children: [
             const SectionHeader(title: 'Chọn loại tài liệu cần xuất'),
-            const SizedBox(height: 8),
+            const SizedBox(height: HubSpacing.xs),
             Row(
               children: [
                 Expanded(
@@ -151,7 +146,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                         () => _selectedKind = _ClanPdfKind.genealogyBook),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: HubSpacing.xs),
                 Expanded(
                   child: _exportOptionCard(
                     selected: _selectedKind == _ClanPdfKind.anniversaryCalendar,
@@ -165,7 +160,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: HubSpacing.md),
             if (_selectedKind == _ClanPdfKind.genealogyBook) ...[
               HubFormSection(
                 title: 'Nội dung Sách Gia Phả',
@@ -173,20 +168,20 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                   Text(
                     state.spaceTitleFor(AppSpace.clan),
                     style: const TextStyle(
-                      fontSize: 18,
+                      fontSize: HubFontSize.title,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: HubSpacing.xxs),
                   Text(
                     'Trưởng họ: ${clanCfg.clanHeadName}\nQuê quán: ${clanCfg.clanHometown}',
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: HubFontSize.small,
                       height: 1.45,
                       color: AppTheme.muted(context),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: HubSpacing.xs),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text(
@@ -199,7 +194,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: HubSpacing.md),
               HubFormSection(
                 title: 'Xem trước danh sách phả đồ (${members.length} người)',
                 children: [
@@ -208,16 +203,16 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                     Text(
                       members[i].name,
                       style: const TextStyle(
-                        fontSize: 16,
+                        fontSize: HubFontSize.body,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: HubSpacing.xxs),
                     Text(
                       'Đời ${members[i].generation} • ${members[i].relation} • ${members[i].branch}'
                       '${!members[i].isAlive && members[i].deathAnniversaryLunar != null ? " • Giỗ ${members[i].deathAnniversaryLunar}" : ""}',
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: HubFontSize.small,
                         color: AppTheme.muted(context),
                       ),
                     ),
@@ -239,18 +234,18 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                             ))
                         .toList(),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: HubSpacing.xs),
                   Text(
                     'Bảng Lịch Giỗ Chạp năm $_selectedYear được sắp xếp sẵn theo thứ tự thời gian Dương lịch, thuận tiện in treo tại Nhà thờ Tổ hoặc gửi con cháu.',
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: HubFontSize.small,
                       height: 1.45,
                       color: AppTheme.muted(context),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: HubSpacing.md),
               HubFormSection(
                 title:
                     'Xem trước Lịch Giỗ năm $_selectedYear (${anniversaryPreview.length} ngày)',
@@ -267,15 +262,15 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                           Text(
                             'Giỗ ${anniversaryPreview[i].member.relation} — ${anniversaryPreview[i].member.name}',
                             style: const TextStyle(
-                              fontSize: 16,
+                              fontSize: HubFontSize.body,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: HubSpacing.xxs),
                           Text(
                             'Âm lịch: ${anniversaryPreview[i].member.deathAnniversaryLunar ?? "-"}  •  Dương lịch: ${anniversaryPreview[i].weekday}, ${anniversaryPreview[i].solar.formatted}',
                             style: const TextStyle(
-                              fontSize: 14,
+                              fontSize: HubFontSize.small,
                               fontWeight: FontWeight.w600,
                               color: AppTheme.primaryAmberDark,
                             ),
@@ -283,7 +278,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                           Text(
                             '${anniversaryPreview[i].member.branch} • Đời ${anniversaryPreview[i].member.generation}',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: HubFontSize.caption,
                               color: AppTheme.muted(context),
                             ),
                           ),
@@ -334,7 +329,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(HubSpacing.md),
         decoration: BoxDecoration(
           color: selected
               ? color.withValues(alpha: 0.12)
@@ -349,20 +344,20 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SoftIconBadge(icon: icon, color: color, size: 40),
-            const SizedBox(height: 8),
+            const SizedBox(height: HubSpacing.xs),
             Text(
               title,
               style: TextStyle(
-                fontSize: 16,
+                fontSize: HubFontSize.body,
                 fontWeight: FontWeight.w700,
                 color: selected ? color : AppTheme.ink(context),
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: HubSpacing.xxs),
             Text(
               subtitle,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: HubFontSize.caption,
                 height: 1.35,
                 color: AppTheme.muted(context),
               ),

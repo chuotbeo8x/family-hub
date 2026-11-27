@@ -68,19 +68,14 @@ class HeritageModuleView extends StatefulWidget {
       context: context,
       title: existing == null ? 'Viết bài Nếp Nhà mới' : 'Chỉnh sửa bài viết',
       saveLabel: 'Lưu bài',
-      accentColor: const Color(0xFFB45309),
+      accentColor: AppTheme.primaryAmberDark,
       deleteLabel: 'Xóa bài viết này',
       onDelete: (existing == null || !state.canDeleteRecords(spaceOwner))
           ? null
           : () => state.removeHeritageArticle(existing.id),
       onSave: (pageCtx, setFormState) {
         if (titleCtrl.text.trim().isEmpty || contentCtrl.text.trim().isEmpty) {
-          ScaffoldMessenger.of(pageCtx).showSnackBar(
-            const SnackBar(
-              behavior: SnackBarBehavior.floating,
-              content: Text('Vui lòng nhập tiêu đề và nội dung bài viết.'),
-            ),
-          );
+          showHubSnackBar(pageCtx, 'Vui lòng nhập tiêu đề và nội dung bài viết.');
           return false;
         }
         final now = DateTime.now();
@@ -141,7 +136,7 @@ class HeritageModuleView extends StatefulWidget {
                 alignLabelWithHint: true,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             HubChoiceChips<String>(
               label: 'Chuyên mục',
               value: category,
@@ -153,7 +148,7 @@ class HeritageModuleView extends StatefulWidget {
               ],
               onChanged: (v) => setFormState(() => category = v),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             HubChoiceChips<AppSpace>(
               label: 'Không gian lưu trữ',
               value: spaceOwner,
@@ -179,7 +174,7 @@ class HeritageModuleView extends StatefulWidget {
               ],
               onChanged: (v) => setFormState(() => spaceOwner = v),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             HubMemberPicker(
               state: state,
               space: spaceOwner,
@@ -197,7 +192,7 @@ class HeritageModuleView extends StatefulWidget {
                 });
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: summaryCtrl,
               minLines: 2,
@@ -209,7 +204,7 @@ class HeritageModuleView extends StatefulWidget {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: HubSpacing.md),
         HubFormSection(
           title: 'Nội dung chi tiết',
           children: [
@@ -225,7 +220,7 @@ class HeritageModuleView extends StatefulWidget {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: HubSpacing.md),
         HubFormSection(
           title: 'Ảnh minh họa (tùy chọn)',
           children: [
@@ -247,7 +242,7 @@ class HeritageModuleView extends StatefulWidget {
                   ),
                 ),
                 if (imagePath != null) ...[
-                  const SizedBox(width: 8),
+                  const SizedBox(width: HubSpacing.xs),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppTheme.loveRoseDark,
@@ -260,9 +255,9 @@ class HeritageModuleView extends StatefulWidget {
               ],
             ),
             if (imagePath != null && File(imagePath!).existsSync()) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sm),
               ClipRRect(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: HubRadius.smAll,
                 child: Image.file(
                   File(imagePath!),
                   height: 170,
@@ -300,7 +295,7 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
   Color _catColor(String cat) {
     switch (cat) {
       case 'Văn cúng':
-        return const Color(0xFFB45309);
+        return AppTheme.primaryAmberDark;
       case 'Gia phong':
         return AppTheme.primaryEmeraldDark;
       case 'Kinh nghiệm':
@@ -365,7 +360,7 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                   : null,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: HubSpacing.xs),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -378,7 +373,7 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                   'Ký ức',
                 ])
                   Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.only(right: HubSpacing.xs),
                     child: ChoiceChip(
                       label: Text(cat),
                       selected: _categoryFilter == cat,
@@ -388,7 +383,7 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: HubSpacing.sm),
           if (articles.isEmpty)
             SoftSurfaceCard(
               padding: const EdgeInsets.all(20),
@@ -403,9 +398,9 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
               final authorName =
                   state.resolveMemberName(art.authorId, art.author);
               return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.only(bottom: HubSpacing.sm),
                 child: SoftSurfaceCard(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(HubSpacing.md),
                   onTap: () =>
                       HeritageModuleView.openArticleReader(context, state, art),
                   child: Column(
@@ -418,39 +413,39 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                             label: art.category,
                             backgroundColor: c.withValues(alpha: 0.14),
                             textColor: c,
-                            fontSize: 12,
+                            fontSize: HubFontSize.caption,
                           ),
                           if (art.pinned) ...[
-                            const SizedBox(width: 8),
+                            const SizedBox(width: HubSpacing.xs),
                             Icon(Icons.push_pin_rounded, size: 15, color: c),
                           ],
                           const Spacer(),
                           Text(
                             art.updatedAt,
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: HubFontSize.caption,
                               color: AppTheme.muted(context),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: HubSpacing.xs),
                       // Row 2: Full-width non-truncated article title
                       Text(
                         art.title,
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: HubFontSize.body,
                           fontWeight: FontWeight.w700,
                           height: 1.35,
                           color: AppTheme.ink(context),
                         ),
                       ),
                       if (art.summary.isNotEmpty) ...[
-                        const SizedBox(height: 8),
+                        const SizedBox(height: HubSpacing.xs),
                         Text(
                           art.summary,
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: HubFontSize.small,
                             height: 1.45,
                             color: AppTheme.muted(context),
                           ),
@@ -459,11 +454,11 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                         ),
                       ],
                       if (authorName.isNotEmpty) ...[
-                        const SizedBox(height: 8),
+                        const SizedBox(height: HubSpacing.xs),
                         Text(
                           'Biên soạn: $authorName',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: HubFontSize.caption,
                             fontWeight: FontWeight.w600,
                             color: c,
                           ),
@@ -535,7 +530,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                 tooltip: 'Giảm cỡ chữ',
                 icon: const Text('A-',
                     style:
-                        TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                        TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.body)),
                 onPressed: () => setState(
                     () => _fontSize = (_fontSize - 1.5).clamp(14.0, 28.0)),
               ),
@@ -543,7 +538,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                 tooltip: 'Tăng cỡ chữ',
                 icon: const Text('A+',
                     style:
-                        TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                        TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.body)),
                 onPressed: () => setState(
                     () => _fontSize = (_fontSize + 1.5).clamp(14.0, 28.0)),
               ),
@@ -572,16 +567,16 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
           ),
           body: SafeArea(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+              padding: const EdgeInsets.fromLTRB(20, HubSpacing.sm, 20, 40),
               children: [
                 StatusPill(
                   label:
                       '${article.category} • ${article.spaceOwner.shortLabel}',
-                  backgroundColor: const Color(0xFFFEF3C7),
-                  textColor: AppTheme.primaryAmberDark,
-                  fontSize: 12,
+                  backgroundColor: HubColors.warning(context).tint,
+                  textColor: HubColors.warning(context).onTint,
+                  fontSize: HubFontSize.caption,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: HubSpacing.sm),
                 Text(
                   article.title,
                   style: TextStyle(
@@ -592,17 +587,17 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                     color: AppTheme.ink(context),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: HubSpacing.xs),
                 Text(
                   '${authorName.isNotEmpty ? "$authorName • " : ""}Cập nhật ${article.updatedAt}',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: HubFontSize.small,
                     color: AppTheme.muted(context),
                   ),
                 ),
                 if (article.imagePath != null &&
                     File(article.imagePath!).existsSync()) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: HubSpacing.md),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(18),
                     child: Image.file(
@@ -638,20 +633,15 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                             ),
                           );
                           if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              behavior: SnackBarBehavior.floating,
-                              content: Text('Đã sao chép nội dung bài viết.'),
-                            ),
-                          );
+                          showHubSnackBar(context, 'Đã sao chép nội dung bài viết.');
                         },
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: HubSpacing.xs),
                     Expanded(
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFB45309),
+                          backgroundColor: AppTheme.primaryAmberDark,
                           minimumSize: const Size(0, 48),
                         ),
                         icon: const Icon(Icons.share_rounded, size: 18),
@@ -665,7 +655,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                   ],
                 ),
                 if (canDelete) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: HubSpacing.sm),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppTheme.loveRoseDark,

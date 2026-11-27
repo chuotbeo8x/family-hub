@@ -40,8 +40,8 @@ class PersonLifecycleBadge extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: compact ? 8 : 12,
-        vertical: compact ? 4 : 4,
+        horizontal: compact ? HubSpacing.xs : HubSpacing.sm,
+        vertical: compact ? HubSpacing.xxs : HubSpacing.xxs,
       ),
       decoration: BoxDecoration(
         color: AppTheme.tintSurface(context, color),
@@ -52,7 +52,7 @@ class PersonLifecycleBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: compact ? 12 : 14, color: color),
-          const SizedBox(width: 4),
+          const SizedBox(width: HubSpacing.xxs),
           Text(
             status.label,
             style: TextStyle(
@@ -85,7 +85,7 @@ class VisualInviteQrBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(HubSpacing.md),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: HubRadius.mdAll,
@@ -236,7 +236,7 @@ Future<void> showAccountAuthSheet(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const HubSheetHandle(),
-                const SizedBox(height: 16),
+                const SizedBox(height: HubSpacing.md),
                 Row(
                   children: [
                     SoftIconBadge(
@@ -248,7 +248,7 @@ Future<void> showAccountAuthSheet(
                           : AppTheme.accentIndigo,
                       size: 46,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: HubSpacing.sm),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -256,16 +256,16 @@ Future<void> showAccountAuthSheet(
                           Text(
                             'Tài khoản',
                             style: TextStyle(
-                              fontSize: 18,
+                              fontSize: HubFontSize.title,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.ink(ctx),
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: HubSpacing.xxs),
                           Text(
                             acc.provider.label,
                             style: TextStyle(
-                              fontSize: 14,
+                              fontSize: HubFontSize.small,
                               color: AppTheme.muted(ctx),
                             ),
                           ),
@@ -279,9 +279,9 @@ Future<void> showAccountAuthSheet(
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: HubSpacing.sm),
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(HubSpacing.md),
                   decoration: BoxDecoration(
                     color: AppTheme.tintSurface(ctx, AppTheme.primaryEmerald),
                     borderRadius: HubRadius.smAll,
@@ -294,13 +294,13 @@ Future<void> showAccountAuthSheet(
                         ? 'Đã đăng nhập (${acc.phone.isNotEmpty ? acc.phone : acc.email}). Dữ liệu trên máy luôn được giữ nguyên.'
                         : 'Dữ liệu đang lưu trên máy này. Đăng nhập để dùng trên máy khác và nhận lại hồ sơ của bạn.',
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: HubFontSize.small,
                       height: 1.45,
                       color: AppTheme.inkSecondaryOf(ctx),
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: HubSpacing.md),
                 HubChoiceChips<String>(
                   label: 'Chọn cách đăng nhập',
                   value: method,
@@ -321,7 +321,7 @@ Future<void> showAccountAuthSheet(
                     otpSent = false;
                   }),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: HubSpacing.sm),
                 TextField(
                   controller: nameCtrl,
                   decoration: const InputDecoration(
@@ -329,7 +329,7 @@ Future<void> showAccountAuthSheet(
                     prefixIcon: Icon(Icons.person_outline_rounded),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: HubSpacing.sm),
                 if (method == 'phone') ...[
                   TextField(
                     controller: phoneCtrl,
@@ -340,7 +340,7 @@ Future<void> showAccountAuthSheet(
                     ),
                   ),
                   if (otpSent) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: HubSpacing.sm),
                     TextField(
                       controller: otpCtrl,
                       keyboardType: TextInputType.number,
@@ -353,7 +353,7 @@ Future<void> showAccountAuthSheet(
                       ),
                     ),
                   ],
-                  const SizedBox(height: 12),
+                  const SizedBox(height: HubSpacing.sm),
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
                       backgroundColor: AppTheme.primaryEmeraldDark,
@@ -423,7 +423,7 @@ Future<void> showAccountAuthSheet(
                       prefixIcon: Icon(Icons.alternate_email_rounded),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: HubSpacing.sm),
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
                       backgroundColor: AppTheme.accentIndigo,
@@ -457,7 +457,7 @@ Future<void> showAccountAuthSheet(
                   ),
                 ],
                 if (acc.isCloudSignedIn) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: HubSpacing.xs),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppTheme.loveRoseDark,
@@ -554,7 +554,7 @@ Future<void> showCreateInviteSheet(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const HubSheetHandle(),
-                const SizedBox(height: 16),
+                const SizedBox(height: HubSpacing.md),
                 Text(
                   isSenior
                       ? 'Ghép Máy Cho Ông/Bà (QR Không Cần Mật Khẩu)'
@@ -562,23 +562,23 @@ Future<void> showCreateInviteSheet(
                           ? 'Mời ${directMember.name} nhận hồ sơ'
                           : 'Mời Thành Viên Vào ${state.spaceTitleFor(space)}',
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: HubFontSize.title,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.ink(ctx),
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: HubSpacing.xxs),
                 Text(
                   isSenior
                       ? 'Mã có hiệu lực 30 phút. Máy Ông/Bà quét hoặc nhập mã là vào thẳng Chế Độ Người Cao Tuổi, không cần đăng ký mật khẩu.'
                       : 'Chọn mời đích danh 1 hồ sơ (tự động liên kết ngay) hoặc tạo mã mời nhóm để nhiều người thân gia nhập.',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: HubFontSize.small,
                     height: 1.4,
                     color: AppTheme.muted(ctx),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: HubSpacing.sm),
                 if (directMember == null) ...[
                   HubChoiceChips<bool>(
                     label: 'Chế độ mời',
@@ -606,7 +606,7 @@ Future<void> showCreateInviteSheet(
                       }
                     }),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: HubSpacing.sm),
                   HubSelectField<String>(
                     label: isSenior
                         ? 'Chọn hồ sơ của Ông/Bà'
@@ -633,7 +633,7 @@ Future<void> showCreateInviteSheet(
                     }),
                   ),
                   if (!isSenior && selectedPersonId == null) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: HubSpacing.sm),
                     HubChoiceChips<SpaceAccessLevel>(
                       label: 'Quyền mặc định khi tham gia',
                       value: presetLevel,
@@ -654,7 +654,7 @@ Future<void> showCreateInviteSheet(
                       onChanged: (v) => setSheetState(() => presetLevel = v),
                     ),
                   ],
-                  const SizedBox(height: 12),
+                  const SizedBox(height: HubSpacing.sm),
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
                       backgroundColor: accent,
@@ -690,9 +690,9 @@ Future<void> showCreateInviteSheet(
                   ),
                 ],
                 if (generated != null) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: HubSpacing.md),
                   Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(HubSpacing.md),
                     decoration: BoxDecoration(
                       color: AppTheme.tintSurface(ctx, accent),
                       borderRadius: HubRadius.mdAll,
@@ -704,7 +704,7 @@ Future<void> showCreateInviteSheet(
                           code: generated!.code,
                           accentColor: accent,
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: HubSpacing.sm),
                         SelectableText(
                           generated!.code,
                           style: TextStyle(
@@ -714,7 +714,7 @@ Future<void> showCreateInviteSheet(
                             color: AppTheme.ink(ctx),
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: HubSpacing.xxs),
                         Text(
                           generated!.isSeniorPairing
                               ? 'Ghép máy cho ${generated!.targetPersonName ?? 'Ông/Bà'} • Hiệu lực 30 phút'
@@ -723,12 +723,12 @@ Future<void> showCreateInviteSheet(
                                   : 'Mã mời nhóm • Tối đa ${generated!.maxUses} lượt • Hiệu lực 7 ngày',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: HubFontSize.caption,
                             fontWeight: FontWeight.w600,
                             color: AppTheme.muted(ctx),
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: HubSpacing.sm),
                         Row(
                           children: [
                             Expanded(
@@ -748,7 +748,7 @@ Future<void> showCreateInviteSheet(
                                 },
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: HubSpacing.xs),
                             Expanded(
                               child: FilledButton.icon(
                                 style: FilledButton.styleFrom(
@@ -775,21 +775,21 @@ Future<void> showCreateInviteSheet(
                   ),
                 ],
                 if (activeInvites.isNotEmpty) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: HubSpacing.md),
                   Text(
                     'Mã mời đang hoạt động (${activeInvites.length})',
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: HubFontSize.small,
                       fontWeight: FontWeight.w700,
                       color: AppTheme.muted(ctx),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: HubSpacing.xs),
                   for (final inv in activeInvites.take(5))
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.only(bottom: HubSpacing.xs),
                       child: SoftSurfaceCard(
-                        padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+                        padding: const EdgeInsets.fromLTRB(HubSpacing.sm, HubSpacing.sm, HubSpacing.xs, HubSpacing.sm),
                         child: Row(
                           children: [
                             SoftIconBadge(
@@ -801,7 +801,7 @@ Future<void> showCreateInviteSheet(
                                   : accent,
                               size: 38,
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: HubSpacing.xs),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -809,7 +809,7 @@ Future<void> showCreateInviteSheet(
                                   Text(
                                     inv.code,
                                     style: TextStyle(
-                                      fontSize: 16,
+                                      fontSize: HubFontSize.body,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: 1.2,
                                       color: AppTheme.ink(ctx),
@@ -820,7 +820,7 @@ Future<void> showCreateInviteSheet(
                                         ? 'Đích danh: ${inv.targetPersonName}'
                                         : 'Mã nhóm • Đã dùng ${inv.usedCount}/${inv.maxUses}',
                                     style: TextStyle(
-                                      fontSize: 12,
+                                      fontSize: HubFontSize.caption,
                                       color: AppTheme.muted(ctx),
                                     ),
                                   ),
@@ -900,35 +900,35 @@ Future<bool> showRedeemInviteSheet(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const HubSheetHandle(),
-                const SizedBox(height: 16),
+                const SizedBox(height: HubSpacing.md),
                 Text(
                   seniorModeOnly
                       ? 'Ghép Máy Cho Ông/Bà'
                       : 'Nhập Mã Mời / Quét QR Gia Nhập',
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: HubFontSize.title,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.ink(ctx),
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: HubSpacing.xxs),
                 Text(
                   seniorModeOnly
                       ? 'Nhập mã SR-XXXX do con cháu tạo để vào thẳng Chế Độ Người Cao Tuổi (chữ lớn, 1 chạm gọi người thân).'
                       : 'Nhập mã 6 ký tự (VD: FH-8K2P hoặc CL-39AB) từ người thân hoặc Trưởng họ.',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: HubFontSize.small,
                     height: 1.4,
                     color: AppTheme.muted(ctx),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: HubSpacing.sm),
                 TextField(
                   controller: codeCtrl,
                   textCapitalization: TextCapitalization.characters,
                   onChanged: (_) => setSheetState(() {}),
                   style: const TextStyle(
-                    fontSize: 18,
+                    fontSize: HubFontSize.title,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 2,
                   ),
@@ -940,16 +940,16 @@ Future<bool> showRedeemInviteSheet(
                   ),
                 ),
                 if (activeLocalCodes.isNotEmpty) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: HubSpacing.xs),
                   Text(
                     'Mã vừa tạo trên thiết bị này:',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: HubFontSize.caption,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.muted(ctx),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: HubSpacing.xs),
                   Wrap(
                     spacing: 8,
                     runSpacing: 6,
@@ -976,9 +976,9 @@ Future<bool> showRedeemInviteSheet(
                   ),
                 ],
                 if (preview != null) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: HubSpacing.sm),
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(HubSpacing.sm),
                     decoration: BoxDecoration(
                       color: AppTheme.tintSurface(ctx, AppTheme.primaryEmerald),
                       borderRadius: HubRadius.smAll,
@@ -993,7 +993,7 @@ Future<bool> showRedeemInviteSheet(
                           color: AppTheme.primaryEmerald,
                           size: 20,
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: HubSpacing.xs),
                         Expanded(
                           child: Text(
                             preview.isSeniorPairing
@@ -1002,7 +1002,7 @@ Future<bool> showRedeemInviteSheet(
                                     ? 'Mời đích danh "${preview.targetPersonName}" vào ${preview.spaceName}'
                                     : 'Mã mời vào ${preview.spaceName} (tạo bởi ${preview.createdByName})',
                             style: TextStyle(
-                              fontSize: 14,
+                              fontSize: HubFontSize.small,
                               fontWeight: FontWeight.w700,
                               color: AppTheme.ink(ctx),
                             ),
@@ -1015,7 +1015,7 @@ Future<bool> showRedeemInviteSheet(
                 if (!seniorModeOnly &&
                     (preview == null ||
                         (!preview.isSeniorPairing && !preview.isDirectInvite))) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: HubSpacing.sm),
                   TextField(
                     controller: nameCtrl,
                     decoration: const InputDecoration(
@@ -1023,7 +1023,7 @@ Future<bool> showRedeemInviteSheet(
                       prefixIcon: Icon(Icons.person_outline_rounded),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: HubSpacing.sm),
                   TextField(
                     controller: phoneCtrl,
                     keyboardType: TextInputType.phone,
@@ -1033,7 +1033,7 @@ Future<bool> showRedeemInviteSheet(
                     ),
                   ),
                   if (preview != null && unclaimedOptions.isNotEmpty) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: HubSpacing.sm),
                     HubSelectField<String>(
                       label: 'Bạn có phải một trong các hồ sơ đã có?',
                       placeholder: 'Tạo hồ sơ mới hoàn toàn',
@@ -1057,7 +1057,7 @@ Future<bool> showRedeemInviteSheet(
                     ),
                   ],
                 ],
-                const SizedBox(height: 16),
+                const SizedBox(height: HubSpacing.md),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
                     backgroundColor: seniorModeOnly
@@ -1161,66 +1161,66 @@ Future<void> showClaimAndMergeSheet(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const HubSheetHandle(),
-                const SizedBox(height: 16),
+                const SizedBox(height: HubSpacing.md),
                 Text(
                   'Quản trị hồ sơ & duyệt liên kết',
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: HubFontSize.title,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.ink(ctx),
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: HubSpacing.xxs),
                 Text(
                   'Duyệt yêu cầu nhận hồ sơ, gộp hồ sơ trùng lặp không mất liên kết gia phả, và chuyển quyền quản trị an toàn.',
-                  style: TextStyle(fontSize: 14, color: AppTheme.muted(ctx)),
+                  style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(ctx)),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: HubSpacing.md),
 
                 // Section 1: Pending Claim Requests
                 Text(
                   '1. Yêu cầu nhận hồ sơ chờ duyệt (${pendingClaims.length})',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: HubFontSize.small,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.ink(ctx),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: HubSpacing.xs),
                 if (pendingClaims.isEmpty)
                   SoftSurfaceCard(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(HubSpacing.md),
                     child: Text(
                       'Không có yêu cầu chờ duyệt nào.',
-                      style: TextStyle(fontSize: 14, color: AppTheme.muted(ctx)),
+                      style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(ctx)),
                     ),
                   )
                 else
                   for (final req in pendingClaims)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.only(bottom: HubSpacing.xs),
                       child: SoftSurfaceCard(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(HubSpacing.md),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               '${req.requesterName} xin nhận hồ sơ "${req.targetPersonName}"',
                               style: TextStyle(
-                                fontSize: 14,
+                                fontSize: HubFontSize.small,
                                 fontWeight: FontWeight.w700,
                                 color: AppTheme.ink(ctx),
                               ),
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: HubSpacing.xxs),
                             Text(
                               '${req.matchReason}${req.requesterPhone.isNotEmpty ? ' • SĐT: ${req.requesterPhone}' : ''}',
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: HubFontSize.caption,
                                 color: AppTheme.muted(ctx),
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: HubSpacing.xs),
                             Row(
                               children: [
                                 Expanded(
@@ -1232,7 +1232,7 @@ Future<void> showClaimAndMergeSheet(
                                     child: const Text('Từ chối'),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: HubSpacing.xs),
                                 Expanded(
                                   child: FilledButton(
                                     style: FilledButton.styleFrom(
@@ -1258,17 +1258,17 @@ Future<void> showClaimAndMergeSheet(
                       ),
                     ),
 
-                const SizedBox(height: 16),
+                const SizedBox(height: HubSpacing.md),
                 // Section 2: Merge Duplicate Persons
                 Text(
                   '2. Gộp hồ sơ trùng lặp (Bảo toàn Gia phả & Lịch sử)',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: HubFontSize.small,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.ink(ctx),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: HubSpacing.xs),
                 HubSelectField<String>(
                   label: 'Hồ sơ CHÍNH (giữ lại)',
                   placeholder: 'Chọn hồ sơ chính',
@@ -1284,7 +1284,7 @@ Future<void> showClaimAndMergeSheet(
                       .toList(),
                   onChanged: (v) => setSheetState(() => primaryPersonId = v),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: HubSpacing.xs),
                 HubSelectField<String>(
                   label: 'Hồ sơ TRÙNG (gộp vào hồ sơ chính)',
                   placeholder: 'Chọn hồ sơ trùng cần gộp',
@@ -1301,7 +1301,7 @@ Future<void> showClaimAndMergeSheet(
                       .toList(),
                   onChanged: (v) => setSheetState(() => duplicatePersonId = v),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: HubSpacing.xs),
                 FilledButton.tonalIcon(
                   icon: const Icon(Icons.call_merge_rounded),
                   label: const Text('Gộp 2 hồ sơ thành 1'),
@@ -1335,23 +1335,23 @@ Future<void> showClaimAndMergeSheet(
                         },
                 ),
 
-                const SizedBox(height: 16),
+                const SizedBox(height: HubSpacing.md),
                 // Section 3: Safe 2-Step Admin / Clan Head Transfer
                 Text(
                   '3. Chuyển quyền ${space == AppSpace.clan ? 'Trưởng Họ' : 'Quản Trị Chính'}',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: HubFontSize.small,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.ink(ctx),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: HubSpacing.xs),
                 if (currentAdmins.isEmpty || transferCandidates.isEmpty)
                   SoftSurfaceCard(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(HubSpacing.md),
                     child: Text(
                       'Cần có ít nhất 1 thành viên khác trong không gian để chuyển quyền quản trị.',
-                      style: TextStyle(fontSize: 14, color: AppTheme.muted(ctx)),
+                      style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(ctx)),
                     ),
                   )
                 else ...[
@@ -1371,7 +1371,7 @@ Future<void> showClaimAndMergeSheet(
                     onChanged: (v) =>
                         setSheetState(() => transferToMemberId = v),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: HubSpacing.xs),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.swap_horiz_rounded),
                     label: Text(
@@ -1467,7 +1467,7 @@ Future<void> showCreateSpaceSheet(
           ),
         ],
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: HubSpacing.sm),
       HubFormSection(
         title: 'Thông tin không gian',
         children: [
@@ -1481,7 +1481,7 @@ Future<void> showCreateSpaceSheet(
               prefixIcon: Icon(selectedType.icon),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: HubSpacing.sm),
           TextField(
             controller: subtitleCtrl,
             decoration: InputDecoration(
@@ -1492,7 +1492,7 @@ Future<void> showCreateSpaceSheet(
             ),
           ),
           if (selectedType == AppSpace.clan) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: branchCtrl,
               decoration: const InputDecoration(
@@ -1501,16 +1501,16 @@ Future<void> showCreateSpaceSheet(
               ),
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: HubSpacing.sm),
           Text(
             'Màu đại diện',
             style: TextStyle(
-              fontSize: 14,
+              fontSize: HubFontSize.small,
               fontWeight: FontWeight.w700,
               color: AppTheme.muted(pageCtx),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: HubSpacing.xs),
           Wrap(
             spacing: 10,
             children: presets.map((c) {

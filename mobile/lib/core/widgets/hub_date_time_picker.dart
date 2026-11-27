@@ -108,22 +108,22 @@ class HubDatePickerField extends StatelessWidget {
           if (day > maxDay) day = maxDay;
           return SafeArea(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              padding: const EdgeInsets.fromLTRB(20, HubSpacing.sm, 20, HubSpacing.lg),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const HubSheetHandle(),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: HubSpacing.sm),
                   Text(
                     label,
                     style: TextStyle(
-                      fontSize: 18,
+                      fontSize: HubFontSize.title,
                       fontWeight: FontWeight.w700,
                       color: AppTheme.ink(ctx),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: HubSpacing.sm),
                   Row(
                     children: [
                       Expanded(
@@ -143,7 +143,7 @@ class HubDatePickerField extends StatelessWidget {
                           },
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: HubSpacing.sm),
                       Expanded(
                         child: HubSelectField<int>(
                           label: 'Tháng',
@@ -163,7 +163,7 @@ class HubDatePickerField extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: HubSpacing.md),
                   Row(
                     children: [
                       if (allowClear) ...[
@@ -176,7 +176,7 @@ class HubDatePickerField extends StatelessWidget {
                             child: const Text('Xóa ngày'),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: HubSpacing.xs),
                       ],
                       Expanded(
                         flex: 2,
@@ -231,7 +231,7 @@ class HubDatePickerField extends StatelessWidget {
                   : (placeholder ??
                       (dayMonthOnly ? 'Chọn ngày / tháng' : 'Chọn ngày')),
               style: TextStyle(
-                fontSize: 14,
+                fontSize: HubFontSize.small,
                 fontWeight: hasValue ? FontWeight.w700 : FontWeight.w500,
                 color: hasValue
                     ? AppTheme.ink(context)
@@ -241,7 +241,7 @@ class HubDatePickerField extends StatelessWidget {
           ),
         ),
         if (showQuickChips && !dayMonthOnly) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: HubSpacing.xs),
           Wrap(
             spacing: 6,
             runSpacing: 4,
@@ -268,7 +268,7 @@ class HubDatePickerField extends StatelessWidget {
     final selected = value == formatted;
     return ChoiceChip(
       visualDensity: VisualDensity.compact,
-      label: Text(labelText, style: const TextStyle(fontSize: 12)),
+      label: Text(labelText, style: const TextStyle(fontSize: HubFontSize.caption)),
       selected: selected,
       onSelected: (_) {
         HubHaptics.selection();
@@ -358,7 +358,7 @@ class HubTimePickerField extends StatelessWidget {
             child: Text(
               hasValue ? value : 'Chọn giờ (24h)',
               style: TextStyle(
-                fontSize: 14,
+                fontSize: HubFontSize.small,
                 fontWeight: hasValue ? FontWeight.w700 : FontWeight.w500,
                 color: hasValue
                     ? AppTheme.ink(context)
@@ -368,7 +368,7 @@ class HubTimePickerField extends StatelessWidget {
           ),
         ),
         if (showQuickPresets && presets.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: HubSpacing.xs),
           Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -376,7 +376,7 @@ class HubTimePickerField extends StatelessWidget {
               final active = value == p.time;
               return ChoiceChip(
                 visualDensity: VisualDensity.compact,
-                label: Text(p.label, style: const TextStyle(fontSize: 12)),
+                label: Text(p.label, style: const TextStyle(fontSize: HubFontSize.caption)),
                 selected: active,
                 onSelected: (_) {
                   HubHaptics.selection();

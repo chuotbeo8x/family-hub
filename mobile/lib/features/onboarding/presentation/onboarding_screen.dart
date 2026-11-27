@@ -123,12 +123,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(HubSpacing.lg),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF065F46), Color(0xFF059669)],
+                colors: [Color(0xFF065F46), AppTheme.primaryEmerald],
               ),
               borderRadius: HubRadius.lgAll,
               boxShadow: AppTheme.coloredShadow(AppTheme.primaryEmerald),
@@ -137,7 +137,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.xxs),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.18),
                     borderRadius: HubRadius.pillAll,
@@ -147,19 +147,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     children: [
                       Icon(Icons.family_restroom_rounded,
                           color: Colors.white, size: 15),
-                      SizedBox(width: 8),
+                      SizedBox(width: HubSpacing.xs),
                       Text(
                         'Family Hub • Nếp Nhà Việt',
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: 12,
+                          fontSize: HubFontSize.caption,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: HubSpacing.sm),
                 const Text(
                   'Gìn giữ nếp nhà,\nkết nối nhiều thế hệ',
                   style: TextStyle(
@@ -170,28 +170,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     letterSpacing: -0.4,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: HubSpacing.xs),
                 Text(
                   'Ghi lại việc nhà, ngày giỗ, gia phả. Cả nhà cùng xem, ông bà cũng dùng được.',
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.9),
-                    fontSize: 14,
+                    fontSize: HubFontSize.small,
                     height: 1.45,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: HubSpacing.lg),
           Text(
             'Bạn muốn bắt đầu theo cách nào?',
             style: TextStyle(
-              fontSize: 16,
+              fontSize: HubFontSize.body,
               fontWeight: FontWeight.w700,
               color: AppTheme.ink(context),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: HubSpacing.sm),
           _OnboardingChoiceCard(
             icon: Icons.add_home_work_rounded,
             color: AppTheme.primaryEmerald,
@@ -204,7 +204,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               setState(() => _step = 1);
             },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: HubSpacing.sm),
           _OnboardingChoiceCard(
             icon: Icons.qr_code_scanner_rounded,
             color: AppTheme.accentIndigo,
@@ -216,7 +216,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               await showRedeemInviteSheet(context, state);
             },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: HubSpacing.sm),
           _OnboardingChoiceCard(
             icon: Icons.elderly_rounded,
             color: AppTheme.primaryAmber,
@@ -232,7 +232,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               );
             },
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: HubSpacing.md),
           Center(
             child: TextButton.icon(
               icon: const Icon(Icons.explore_outlined, size: 19),
@@ -265,7 +265,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Expanded(
           child: SingleChildScrollView(
             physics: AppTheme.scrollPhysics,
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            padding: const EdgeInsets.fromLTRB(20, HubSpacing.xs, 20, HubSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -281,7 +281,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         prefixIcon: Icon(Icons.person_rounded),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: HubSpacing.sm),
                     TextField(
                       controller: _nickCtrl,
                       decoration: const InputDecoration(
@@ -290,7 +290,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         prefixIcon: Icon(Icons.tag_faces_rounded),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: HubSpacing.sm),
                     HubChoiceChips<PersonGender>(
                       label: 'Giới tính (để tự động tính xưng hô)',
                       value: _gender,
@@ -310,7 +310,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: HubSpacing.sm),
                 HubFormSection(
                   title: 'Liên hệ & Quê quán (tùy chọn)',
                   children: [
@@ -323,7 +323,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       showQuickChips: false,
                       onChanged: (v) => setState(() => _birthCtrl.text = v),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: HubSpacing.sm),
                     TextField(
                       controller: _phoneCtrl,
                       keyboardType: TextInputType.phone,
@@ -333,7 +333,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         prefixIcon: Icon(Icons.phone_outlined),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: HubSpacing.sm),
                     TextField(
                       controller: _provinceCtrl,
                       decoration: const InputDecoration(
@@ -395,7 +395,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Expanded(
           child: SingleChildScrollView(
             physics: AppTheme.scrollPhysics,
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            padding: const EdgeInsets.fromLTRB(20, HubSpacing.xs, 20, 28),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -410,7 +410,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         prefixIcon: Icon(Icons.home_rounded),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: HubSpacing.sm),
                     TextField(
                       controller: _clanNameCtrl,
                       decoration: const InputDecoration(
@@ -421,7 +421,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: HubSpacing.sm),
                 HubFormSection(
                   title: 'Thêm nhanh người thân (${_relatives.length})',
                   children: [
@@ -470,16 +470,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ],
                     ),
                     if (_relatives.isNotEmpty) ...[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: HubSpacing.sm),
                       for (var i = 0; i < _relatives.length; i++) ...[
                         _buildRelativeRow(context, i),
                         if (i < _relatives.length - 1)
-                          const SizedBox(height: 12),
+                          const SizedBox(height: HubSpacing.sm),
                       ],
                     ],
                   ],
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: HubSpacing.lg),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
                     backgroundColor: AppTheme.primaryEmeraldDark,
@@ -488,7 +488,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   icon: const Icon(Icons.check_circle_rounded),
                   label: const Text(
                     'Hoàn tất & Vào Tổ Ấm',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    style: TextStyle(fontSize: HubFontSize.body, fontWeight: FontWeight.w700),
                   ),
                   onPressed: () => _finishCreateNew(state),
                 ),
@@ -503,7 +503,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _buildRelativeRow(BuildContext context, int index) {
     final draft = _relatives[index];
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(HubSpacing.sm),
       decoration: BoxDecoration(
         color: AppTheme.subtleBg(context),
         borderRadius: HubRadius.smAll,
@@ -515,7 +515,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             children: [
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.xxs),
                 decoration: BoxDecoration(
                   color: AppTheme.tintSurface(context, AppTheme.primaryEmerald),
                   borderRadius: HubRadius.pillAll,
@@ -523,7 +523,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 child: Text(
                   draft.relation,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: HubFontSize.caption,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.primaryEmerald,
                   ),
@@ -542,7 +542,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: HubSpacing.xs),
           TextField(
             controller: draft.nameCtrl,
             textCapitalization: TextCapitalization.words,
@@ -551,7 +551,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               isDense: true,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: HubSpacing.xs),
           TextField(
             controller: draft.phoneCtrl,
             keyboardType: TextInputType.phone,
@@ -573,7 +573,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     required VoidCallback onBack,
   }) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 20, 8),
+      padding: const EdgeInsets.fromLTRB(HubSpacing.sm, HubSpacing.xs, 20, HubSpacing.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -583,12 +583,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 onPressed: onBack,
                 icon: const Icon(Icons.arrow_back_rounded),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: HubSpacing.xxs),
               Expanded(
                 child: Text(
                   'Bước $stepIndex / 2',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: HubFontSize.small,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.primaryEmerald,
                   ),
@@ -597,23 +597,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ],
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(horizontal: HubSpacing.xs),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
                   style: TextStyle(
-                    fontSize: 24,
+                    fontSize: HubFontSize.display,
                     fontWeight: FontWeight.w800,
                     color: AppTheme.ink(context),
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: HubSpacing.xxs),
                 Text(
                   subtitle,
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: HubFontSize.small,
                     color: AppTheme.muted(context),
                   ),
                 ),
@@ -661,12 +661,12 @@ class _OnboardingChoiceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return SoftSurfaceCard(
       onTap: onTap,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(HubSpacing.md),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SoftIconBadge(icon: icon, color: color, size: 48),
-          const SizedBox(width: 12),
+          const SizedBox(width: HubSpacing.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -677,7 +677,7 @@ class _OnboardingChoiceCard extends StatelessWidget {
                       child: Text(
                         title,
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: HubFontSize.body,
                           fontWeight: FontWeight.w700,
                           color: AppTheme.ink(context),
                         ),
@@ -686,7 +686,7 @@ class _OnboardingChoiceCard extends StatelessWidget {
                     if (badge != null)
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 4),
+                            horizontal: HubSpacing.xs, vertical: HubSpacing.xxs),
                         decoration: BoxDecoration(
                           color: AppTheme.tintSurface(context, color),
                           borderRadius: HubRadius.pillAll,
@@ -694,7 +694,7 @@ class _OnboardingChoiceCard extends StatelessWidget {
                         child: Text(
                           badge!,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: HubFontSize.caption,
                             fontWeight: FontWeight.w700,
                             color: color,
                           ),
@@ -702,11 +702,11 @@ class _OnboardingChoiceCard extends StatelessWidget {
                       ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: HubSpacing.xxs),
                 Text(
                   subtitle,
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: HubFontSize.small,
                     height: 1.4,
                     color: AppTheme.muted(context),
                   ),
@@ -714,7 +714,7 @@ class _OnboardingChoiceCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: HubSpacing.xs),
           Icon(
             Icons.chevron_right_rounded,
             color: AppTheme.muted(context),
