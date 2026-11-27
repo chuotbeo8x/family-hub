@@ -181,7 +181,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   ButtonSegment(
                     value: AppThemePreference.system,
-                    label: Text('Theo máy'),
+                    label: Text('Tự động'),
                     icon: Icon(Icons.brightness_auto_rounded, size: 16),
                   ),
                 ],
@@ -205,7 +205,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SegmentedButton<double>(
                 segments: const [
                   ButtonSegment(value: 0.92, label: Text('Gọn')),
-                  ButtonSegment(value: 1.0, label: Text('Tiêu chuẩn')),
+                  ButtonSegment(value: 1.0, label: Text('Vừa')),
                   ButtonSegment(value: 1.12, label: Text('Lớn')),
                 ],
                 selected: {cfg.textScale},

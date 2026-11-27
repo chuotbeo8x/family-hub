@@ -227,6 +227,14 @@ class AppTheme {
   static Color onTintSky(BuildContext context) =>
       isDark(context) ? const Color(0xFF7DD3FC) : const Color(0xFF0369A1);
 
+  /// Text colour on a pale tint of the same accent (pill, tonal button).
+  /// The raw accent on its own tint is often under 3:1 (e.g. amber), so it
+  /// is darkened in light mode and lifted in dark mode.
+  static Color onAccentTint(BuildContext context, Color accent) =>
+      isDark(context)
+          ? accentText(context, accent)
+          : Color.lerp(accent, Colors.black, 0.4)!;
+
   /// Background for a button with white text. Bright accents such as
   /// primaryEmerald (3.8:1 with white) are darkened step by step until white
   /// text reaches 4.5:1, so callers can pass any module colour safely.

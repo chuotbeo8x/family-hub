@@ -1,13 +1,15 @@
 # Tiến độ
 
 ## Đang dở
-- Sửa giao diện theo `docs/ui-audit/2026-11-27-ui-audit.md`: xong Đợt 1, chờ duyệt Đợt 2.
+- Chờ chủ dự án thử APK sau 5 đợt sửa giao diện.
 
 ## Việc tiếp theo
-- Đợt 2: màn Hôm nay + khung app + Người cao tuổi (bỏ hàng chip trùng, thẻ Nhịp cầu gọn, thanh bên cho tablet, sửa tràn khi chữ lớn, hộp thoại SOS). Giữ nguyên thẻ chào và nút ẩn số tiền (DEC-025).
-- Đợt 3–5: xem mục 6 của báo cáo rà soát.
-- Còn chưa làm từ Đợt 1: hỏi lại khi rời form chưa lưu; xoá có "Hoàn tác" cho từng loại mục (cần hàm khôi phục trong state) — làm cùng các màn ở Đợt 3.
+- Hỏi lại khi rời form còn thay đổi chưa lưu (cần theo dõi thay đổi riêng từng form).
+- Chốt bảng thuật ngữ (mục 5 báo cáo rà soát) vào PATTERNS.md; tên nhóm Sổ tay ("Tài Chính", "Công Việc & Kế Hoạch"…) còn viết hoa vì đang là dữ liệu trong state.
+- Thêm nhãn đọc màn hình (Semantics) cho thẻ bấm được và đồ thị phả hệ.
+- Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
+- 27/11/2026 — Đợt 2–5 giao diện: màn Hôm nay theo bản đã duyệt (giữ thẻ chào), bộ lọc gọn "Tất cả ▾", thanh bên cho tablet, nội dung căn giữa 720; Người cao tuổi hết tràn, SOS nút xếp dọc; xoá + Hoàn tác (14 loại mục + form); lưới Sổ tay theo cỡ chữ; một màu nút nổi; nhãn ô nhập luôn hiện, bỏ dấu *; ~60 tiêu đề sang chữ thường; bỏ từ kỹ thuật, "!" và ✓ trong chữ; chuẩn hoá ~940 cỡ chữ/khoảng cách; tooltip 20 nút icon; tương phản chữ trên nền nhạt.
 - 27/11/2026 — Đợt 1 (nền tảng giao diện): lưới khoảng cách 4 + `HubGap/HubSection/HubPage`; sửa nút chữ chìm (tonal); thang chữ chung; cỡ chữ theo điện thoại × cài đặt app; `accentText` cho chế độ tối (thanh tab các mục Sổ tay); avatar chữ cái; một định dạng tiền dấu chấm (gộp 5 hàm trùng); form một nút Lưu ghim đáy, nút tự đủ tương phản; hộp thoại xoá rõ ràng; lỗi xuất PDF không còn hiện chữ kỹ thuật, có "Thử lại".
 - 27/11/2026 — Rà soát giao diện toàn bộ màn hình, báo cáo + ảnh tại `docs/ui-audit/`.

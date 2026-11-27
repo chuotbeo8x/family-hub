@@ -87,6 +87,8 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            // No icons here: with unread counts, icon + text gets cut off
+            // on phones ('Thông báo…').
             child: HubSegmentedBar<int>(
               value: _activeTab,
               items: [
@@ -95,20 +97,20 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   label: unreadNotifs > 0
                       ? 'Thông báo ($unreadNotifs)'
                       : 'Thông báo',
-                  icon: Icons.notifications_rounded,
+                  icon: null,
                 ),
                 (
                   value: 1,
                   label:
                       unreadMsgs > 0 ? 'Tin nhắn ($unreadMsgs)' : 'Tin nhắn',
-                  icon: Icons.forum_rounded,
+                  icon: null,
                 ),
                 (
                   value: 2,
                   label: pendingApprovals > 0
                       ? 'Cần duyệt ($pendingApprovals)'
                       : 'Cần duyệt',
-                  icon: Icons.fact_check_rounded,
+                  icon: null,
                 ),
               ],
               onChanged: (idx) {
@@ -304,7 +306,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                         StatusPill(
                           label: item.priority.label,
                           backgroundColor: accent.withValues(alpha: 0.14),
-                          textColor: accent,
+                          textColor: AppTheme.onAccentTint(context, accent),
                           fontSize: 12,
                         ),
                         const SizedBox(width: 8),
@@ -365,9 +367,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                 FilledButton.tonal(
                   style: FilledButton.styleFrom(
                     backgroundColor: accent.withValues(alpha: 0.14),
-                    foregroundColor: AppTheme.isDark(context)
-                        ? accent.withValues(alpha: 0.95)
-                        : accent,
+                    foregroundColor: AppTheme.onAccentTint(context, accent),
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                   ),

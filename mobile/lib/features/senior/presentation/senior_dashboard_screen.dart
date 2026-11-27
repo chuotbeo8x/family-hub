@@ -534,7 +534,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Ngày ${todayLunar.day} Tháng ${todayLunar.month}${todayLunar.leap ? " Nhuận" : ""} Âm Lịch',
+                    'Ngày ${todayLunar.day} tháng ${todayLunar.month}${todayLunar.leap ? " nhuận" : ""} âm lịch',
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
