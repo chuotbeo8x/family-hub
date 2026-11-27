@@ -734,7 +734,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
 
               const SizedBox(height: HubSpacing.sm),
 
-              // 2. FLOATING CAPSULE QUICK-EXPENSE BAR (Ghi chi nhanh 1 dòng ⚡ vs Form Thu/Chi chi tiết)
+              // 2. FLOATING CAPSULE QUICK-EXPENSE BAR (Ghi chi nhanh 1 dòng vs Form Thu/Chi chi tiết)
               SoftSurfaceCard(
                 padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.xs, HubSpacing.xs, HubSpacing.xs),
                 borderRadius: HubRadius.pillAll,
@@ -754,7 +754,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                           contentPadding: const EdgeInsets.symmetric(vertical: HubSpacing.xs),
                           labelText: 'Ghi nhanh khoản chi',
                           hintText: 'Ví dụ: mua sữa 250k',
-                          hintStyle: TextStyle(
+                          hintStyle: TextStyle(fontFamily: AppTheme.fontFamily,
                             fontSize: HubFontSize.small,
                             color: AppTheme.muted(context),
                           ),

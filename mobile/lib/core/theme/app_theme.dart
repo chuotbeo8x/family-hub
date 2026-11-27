@@ -229,6 +229,11 @@ class _CombinedTextScaler extends TextScaler {
 /// multi-accent semantic palette (Emerald, Royal Indigo, Sky Blue, Rose, Heritage Gold),
 /// with full Midnight Slate Dark Mode parity.
 class AppTheme {
+  /// App-wide typeface: Google Sans Flex (SIL OFL 1.1), bundled in
+  /// assets/fonts/google_sans_flex with Latin + Vietnamese glyphs only.
+  /// Change the font here and in pubspec.yaml.
+  static const String fontFamily = 'GoogleSansFlex';
+
   static const Color primaryEmerald = Color(0xFF059669);
   static const Color primaryEmeraldDark = Color(0xFF047857);
   static const Color primaryDeepPine = Color(0xFF0F172A); // Deep Midnight Slate
@@ -449,6 +454,7 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: fontFamily,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: canvas,
       materialTapTargetSize: MaterialTapTargetSize.padded,
@@ -459,52 +465,62 @@ class AppTheme {
       // Screens should use these styles instead of their own fontSize.
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 24,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.5,
           color: inkPrimary,
         ),
         titleLarge: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 20,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
           color: inkPrimary,
         ),
         titleMedium: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 16,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.2,
           color: inkPrimary,
         ),
         titleSmall: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 14,
           fontWeight: FontWeight.w700,
           color: inkPrimary,
         ),
         bodyLarge: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 16,
           color: inkBody,
           height: 1.5,
         ),
         bodyMedium: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 14,
           color: inkSecondary,
           height: 1.45,
         ),
         bodySmall: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 12,
           color: inkMuted,
           height: 1.4,
         ),
         labelLarge: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 14,
           fontWeight: FontWeight.w600,
         ),
         labelMedium: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
         labelSmall: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
@@ -516,6 +532,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: const TextStyle(
+          fontFamily: fontFamily,
           color: inkPrimary,
           fontSize: 18,
           fontWeight: FontWeight.w700,
@@ -536,6 +553,7 @@ class AppTheme {
         backgroundColor: colorScheme.primary,
         foregroundColor: colorScheme.onPrimary,
         extendedTextStyle: const TextStyle(
+          fontFamily: fontFamily,
           fontSize: 16,
           fontWeight: FontWeight.w700,
         ),
@@ -548,6 +566,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(HubRadius.sm),
           ),
           textStyle: const TextStyle(
+            fontFamily: fontFamily,
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
@@ -561,6 +580,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(HubRadius.sm),
           ),
           textStyle: const TextStyle(
+            fontFamily: fontFamily,
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
@@ -599,6 +619,7 @@ class AppTheme {
         behavior: SnackBarBehavior.floating,
         backgroundColor: inkPrimary,
         contentTextStyle: const TextStyle(
+          fontFamily: fontFamily,
           color: Colors.white,
           fontSize: 14,
           fontWeight: FontWeight.w600,
@@ -618,6 +639,7 @@ class AppTheme {
     final primary = season.isActive ? season.primaryLight : primaryEmeraldDark;
     return ThemeData(
       useMaterial3: true,
+      fontFamily: fontFamily,
       colorScheme: ColorScheme.light(
         primary: primary,
         secondary: royalIndigo,
@@ -631,34 +653,40 @@ class AppTheme {
       extensions: <ThemeExtension<dynamic>>[season],
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 26,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.4,
           color: inkPrimary,
         ),
         titleLarge: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 22,
           fontWeight: FontWeight.w700,
           color: inkPrimary,
         ),
         titleMedium: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 19,
           fontWeight: FontWeight.w700,
           color: inkPrimary,
         ),
         bodyLarge: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 18,
           fontWeight: FontWeight.w600,
           color: inkPrimary,
           height: 1.5,
         ),
         bodyMedium: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 16.5,
           fontWeight: FontWeight.w500,
           color: inkBody,
           height: 1.5,
         ),
         labelLarge: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 16,
           fontWeight: FontWeight.w700,
         ),
@@ -670,6 +698,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
+          fontFamily: fontFamily,
           color: inkPrimary,
           fontSize: 20,
           fontWeight: FontWeight.w700,
@@ -692,6 +721,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(HubRadius.sm),
           ),
           textStyle: const TextStyle(
+            fontFamily: fontFamily,
             fontSize: 16,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.1,
@@ -706,6 +736,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(HubRadius.sm),
           ),
           textStyle: const TextStyle(
+            fontFamily: fontFamily,
             fontSize: 16,
             fontWeight: FontWeight.w700,
           ),
@@ -715,6 +746,7 @@ class AppTheme {
         behavior: SnackBarBehavior.floating,
         backgroundColor: inkPrimary,
         contentTextStyle: const TextStyle(
+          fontFamily: fontFamily,
           color: Colors.white,
           fontSize: 15.5,
           fontWeight: FontWeight.w600,
@@ -746,6 +778,7 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: fontFamily,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: canvas,
       materialTapTargetSize: MaterialTapTargetSize.padded,
@@ -756,52 +789,62 @@ class AppTheme {
       // Screens should use these styles instead of their own fontSize.
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 24,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.5,
           color: darkInkPrimary,
         ),
         titleLarge: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 20,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
           color: darkInkPrimary,
         ),
         titleMedium: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 16,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.2,
           color: darkInkPrimary,
         ),
         titleSmall: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 14,
           fontWeight: FontWeight.w700,
           color: darkInkPrimary,
         ),
         bodyLarge: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 16,
           color: darkInkPrimary,
           height: 1.5,
         ),
         bodyMedium: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 14,
           color: darkInkSecondary,
           height: 1.45,
         ),
         bodySmall: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 12,
           color: darkInkMuted,
           height: 1.4,
         ),
         labelLarge: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 14,
           fontWeight: FontWeight.w600,
         ),
         labelMedium: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
         labelSmall: TextStyle(
+          fontFamily: fontFamily,
           fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
@@ -813,6 +856,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: const TextStyle(
+          fontFamily: fontFamily,
           color: darkInkPrimary,
           fontSize: 18,
           fontWeight: FontWeight.w700,
@@ -833,6 +877,7 @@ class AppTheme {
         backgroundColor: colorScheme.primary,
         foregroundColor: colorScheme.onPrimary,
         extendedTextStyle: const TextStyle(
+          fontFamily: fontFamily,
           fontSize: 16,
           fontWeight: FontWeight.w700,
         ),
@@ -845,6 +890,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(HubRadius.sm),
           ),
           textStyle: const TextStyle(
+            fontFamily: fontFamily,
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
@@ -858,6 +904,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(HubRadius.sm),
           ),
           textStyle: const TextStyle(
+            fontFamily: fontFamily,
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
@@ -896,6 +943,7 @@ class AppTheme {
         behavior: SnackBarBehavior.floating,
         backgroundColor: const Color(0xFF243146),
         contentTextStyle: const TextStyle(
+          fontFamily: fontFamily,
           color: darkInkPrimary,
           fontSize: 14,
           fontWeight: FontWeight.w600,

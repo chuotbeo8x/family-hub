@@ -87,7 +87,7 @@ class _HubButtonState extends State<HubButton> {
     final padding = EdgeInsets.symmetric(
       horizontal: widget.size == HubButtonSize.sm ? HubSpacing.sm : HubSpacing.md,
     );
-    final textStyle = TextStyle(fontSize: textSize, fontWeight: FontWeight.w700);
+    final textStyle = TextStyle(fontFamily: AppTheme.fontFamily, fontSize: textSize, fontWeight: FontWeight.w700);
     final primary = Theme.of(context).colorScheme.primary;
     final enabled = widget.onPressed != null && !_loading;
 

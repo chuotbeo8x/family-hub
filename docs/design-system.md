@@ -6,7 +6,7 @@ Mọi màn hình dùng **token có tên** và **component dùng chung** dưới 
 - Component: `mobile/lib/core/widgets/hub_components.dart` và `hub_kit.dart` (màn hình chỉ cần import `hub_components.dart`)
 - Xem tất cả ở sáng/tối: **Cài đặt → Nâng cao → Bộ sưu tập giao diện** (chỉ bản debug) — `features/dev/presentation/design_gallery_screen.dart`
 - Test: `test/ui_foundation_test.dart` (token, tương phản), `test/hub_kit_test.dart` (component), `test/design_gallery_golden_test.dart` (ảnh)
-- Quyết định liên quan: DEC-025 (lưới 4, thang chữ, giữ thẻ chào, nút ẩn số tiền, bộ lọc 4 ô)
+- Quyết định liên quan: DEC-025 (lưới 4, thang chữ, giữ thẻ chào, nút ẩn số tiền, bộ lọc 4 ô), DEC-027 (font Google Sans Flex, không emoji)
 
 ---
 
@@ -36,6 +36,8 @@ Mọi cặp đạt **4.5:1** ở cả sáng và tối (có test). Màu thô vẫ
 Hàm hỗ trợ: `AppTheme.accentText(context, màu)` (màu nhấn dùng làm chữ), `AppTheme.onAccentTint(context, màu)`, `AppTheme.readableOnWhiteText(màu)` (nền nút chữ trắng).
 
 ### Chữ — `HubText`, `HubFontSize`
+Font: **Google Sans Flex** (OFL 1.1), đóng gói trong `assets/fonts/google_sans_flex/`, độ đậm 400 · 500 · 600 · 700 (đã cắt nhẹ hơn một chút, xem README trong thư mục font; đậm hơn 700 hiện như 700). Tên font: `AppTheme.fontFamily`. `Text` và `TextStyle(...)` thường tự lấy font từ theme; riêng `textStyle:` của nút và `labelStyle:` của thanh tab phải ghi `fontFamily: AppTheme.fontFamily`.
+
 | Kiểu | Cỡ | Dùng cho |
 |---|---|---|
 | `HubText.display` | 24 | Số lớn, tiêu đề nổi bật |
@@ -107,6 +109,7 @@ Tên mới có tiền tố `Hub`; tên cũ (`SoftSurfaceCard`, `StatusPill`…) 
 | `deleteWithUndo(...)` | Hỏi "Bạn có chắc không?" cho thứ khôi phục được |
 | Một `primary` mỗi màn | Hai nút cùng nổi bật cạnh nhau |
 | Nhắc thuốc, SOS luôn mở | Khoá tính năng an toàn sau gói trả phí |
+| Icon Material (`Icons.favorite_rounded`) | Emoji trong chữ ("❤️ Đã đọc") |
 
 ---
 

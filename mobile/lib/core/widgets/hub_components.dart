@@ -599,7 +599,7 @@ class SectionHeader extends StatelessWidget {
             style: TextButton.styleFrom(
               foregroundColor: AppTheme.onTintEmerald(context),
               padding: const EdgeInsets.symmetric(horizontal: HubSpacing.xs),
-              textStyle: const TextStyle(
+              textStyle: const TextStyle(fontFamily: AppTheme.fontFamily,
                 fontSize: HubFontSize.small,
                 fontWeight: FontWeight.w700,
               ),

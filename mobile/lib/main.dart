@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'core/notifications/local_alarm_service.dart';
@@ -18,6 +19,12 @@ import 'features/today/presentation/today_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Show the bundled font's licence in Settings → licences.
+  LicenseRegistry.addLicense(() async* {
+    final text = await rootBundle
+        .loadString('assets/fonts/google_sans_flex/OFL.txt');
+    yield LicenseEntryWithLineBreaks(const ['Google Sans Flex'], text);
+  });
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,

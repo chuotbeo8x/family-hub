@@ -304,3 +304,15 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
 - **Lý do:** người Việt ít trả tiền cho app gia đình (đã có nhiều bản miễn phí); nguồn thu thực tế nằm ở dòng họ — một người trả cho cả trăm người dùng, và mỗi họ kéo thêm con cháu vào app.
 - **Phương án đã loại:** bán lẻ từng mô-đun (nhiều lần phải quyết định, mỗi lần thu ít, các mô-đun đều có bản miễn phí ở app khác); khoá mô-đun gia đình theo gói (cách B); tính tiền theo đầu người; quảng cáo (DEC-010).
 - **Điều kiện:** cần đăng nhập thật + đồng bộ nhóm qua máy chủ trước khi bán (app hiện lưu riêng từng máy).
+
+## DEC-027: Font Google Sans Flex đóng gói sẵn; không dùng emoji trong giao diện
+- **Trạng thái:** Đã chốt (27/11/2026).
+- **Quyết định:**
+  - Cả app dùng **Google Sans Flex** (bản Google Sans mở của Google, phát hành 11/2025, giấy phép SIL OFL 1.1, dùng thương mại được). 4 file độ đậm tĩnh cắt từ file biến thiên, chỉ giữ chữ Latin + tiếng Việt (~450 KB), ở `mobile/assets/fonts/google_sans_flex/` kèm `OFL.txt` (hiện trong màn Giấy phép). Tên font ở một chỗ: `AppTheme.fontFamily`.
+  - **Độ đậm đã chỉnh nhẹ hơn**: Google Sans trông đậm hơn Roboto ở cùng số, chủ dự án thấy tiêu đề hơi đậm. File "Medium/SemiBold/Bold" (500/600/700 trong code) được cắt ở trục đậm 480/530/580. Chỉnh ở file font nên áp dụng đồng loạt, kể cả chỗ ghi `FontWeight.w700` trực tiếp.
+  - **Không dùng emoji** trong chữ hiển thị (tin nhắn trả lời nhanh, nút cảm xúc, nhắc thuốc…); dùng icon Material. Emoji hiện khác nhau giữa các máy và không theo màu chủ đề. Khoá cảm xúc lưu trong dữ liệu (`reactions`) vẫn giữ nguyên để không phải đổi dữ liệu cũ, chỉ đổi cách hiện.
+  - **Chế độ Người cao tuổi không xuống dòng** ở tiêu đề và nhãn: nhãn ngắn tự thu nhỏ vừa một dòng (`_oneLine`), nội dung dài (tên thuốc, việc dòng họ) cắt "…"; giờ uống thuốc chuyển xuống dòng phụ, quan hệ người thân thành dòng riêng. Chỉ nội dung tin nhắn được nhiều dòng.
+- **Lý do:** chủ dự án thích Google Sans; chữ tròn, thân thiện, dễ đọc. Trước đó app không đặt font → Android hiện Roboto, iPhone hiện SF Pro.
+- **Phương án đã loại:** Google Sans gốc / Product Sans (độc quyền); tải font qua mạng bằng gói `google_fonts` (mất mạng thì hiện font khác, thêm phụ thuộc).
+- **Lưu ý:** thẻ chào màn Hôm nay chỉ đổi font theo cả app, không đổi bố cục (DEC-025). Ký hiệu ₫ không có trong font (app dùng chữ "đ"). `textStyle:` của nút và `labelStyle:` của thanh tab phải ghi `fontFamily: AppTheme.fontFamily` vì không tự thừa hưởng font của theme (có test).
+- **Kèm theo — dung lượng APK:** bản gộp 3 loại chip ~65 MB; build tách theo chip (`--split-per-abi`) mỗi file ~20 MB; lên Google Play dùng `.aab`. Lệnh trong `README.md`.

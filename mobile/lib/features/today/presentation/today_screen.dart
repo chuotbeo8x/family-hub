@@ -1587,7 +1587,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 style: TextButton.styleFrom(
                   foregroundColor: AppTheme.onTintEmerald(context),
                   padding: const EdgeInsets.symmetric(horizontal: HubSpacing.xs),
-                  textStyle: const TextStyle(
+                  textStyle: const TextStyle(fontFamily: AppTheme.fontFamily,
                     fontSize: HubFontSize.small,
                     fontWeight: FontWeight.w700,
                   ),
@@ -2466,7 +2466,7 @@ class _MedicineRow extends StatelessWidget {
                             borderRadius: HubRadius.pillAll,
                           ),
                           child: Text(
-                            dose.taken ? '✓ Xong' : 'Đã uống',
+                            dose.taken ? 'Xong' : 'Đã uống',
                             style: TextStyle(
                               fontSize: HubFontSize.caption,
                               fontWeight: FontWeight.w700,

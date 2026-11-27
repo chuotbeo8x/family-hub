@@ -145,7 +145,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     group.children.length > 2 ? TabAlignment.start : TabAlignment.fill,
                 indicatorColor: AppTheme.accentText(context, group.color),
                 labelColor: AppTheme.accentText(context, group.color),
-                labelStyle: const TextStyle(
+                labelStyle: const TextStyle(fontFamily: AppTheme.fontFamily,
                   fontWeight: FontWeight.w700,
                   fontSize: HubFontSize.small,
                 ),
@@ -1711,17 +1711,33 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                               style: const TextStyle(fontSize: HubFontSize.caption),
                             ),
                             const SizedBox(height: HubSpacing.xxs),
-                            Text(
-                              spaceMeds[i].alarmEnabled
-                                  ? '🔔 ${spaceMeds[i].scheduleSummary}'
-                                  : '🔕 Tạm tắt chuông • ${spaceMeds[i].mealTiming}',
-                              style: TextStyle(
-                                fontSize: HubFontSize.caption,
-                                fontWeight: FontWeight.w600,
-                                color: spaceMeds[i].alarmEnabled
-                                    ? AppTheme.loveRose
-                                    : AppTheme.muted(context),
-                              ),
+                            Row(
+                              children: [
+                                Icon(
+                                  spaceMeds[i].alarmEnabled
+                                      ? Icons.notifications_active_rounded
+                                      : Icons.notifications_off_rounded,
+                                  size: 14,
+                                  color: spaceMeds[i].alarmEnabled
+                                      ? AppTheme.loveRose
+                                      : AppTheme.muted(context),
+                                ),
+                                const SizedBox(width: HubSpacing.xxs),
+                                Expanded(
+                                  child: Text(
+                                    spaceMeds[i].alarmEnabled
+                                        ? spaceMeds[i].scheduleSummary
+                                        : 'Tạm tắt chuông • ${spaceMeds[i].mealTiming}',
+                                    style: TextStyle(
+                                      fontSize: HubFontSize.caption,
+                                      fontWeight: FontWeight.w600,
+                                      color: spaceMeds[i].alarmEnabled
+                                          ? AppTheme.loveRose
+                                          : AppTheme.muted(context),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),

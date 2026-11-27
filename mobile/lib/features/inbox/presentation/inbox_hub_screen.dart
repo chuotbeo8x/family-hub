@@ -857,7 +857,12 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           // Reactions + Read Receipt Footer
           Row(
             children: [
-              for (final emoji in const ['❤️', '👍', '🙏']) ...[
+              // Reaction keys are stored data; they are shown as icons.
+              for (final (emoji, icon, label) in const [
+                ('❤️', Icons.favorite_rounded, 'Thương'),
+                ('👍', Icons.thumb_up_rounded, 'Thích'),
+                ('🙏', Icons.volunteer_activism_rounded, 'Cảm ơn'),
+              ]) ...[
                 Builder(builder: (_) {
                   final voters = msg.reactions[emoji] ?? const [];
                   final active = voters.contains(actor);
@@ -883,11 +888,31 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                                 : Colors.transparent,
                           ),
                         ),
-                        child: Text(
-                          voters.isEmpty ? emoji : '$emoji ${voters.length}',
-                          style: const TextStyle(
-                            fontSize: HubFontSize.caption,
-                            fontWeight: FontWeight.w700,
+                        child: Semantics(
+                          label: voters.isEmpty
+                              ? label
+                              : '$label, ${voters.length} người',
+                          selected: active,
+                          excludeSemantics: true,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(icon,
+                                  size: 16,
+                                  color: active
+                                      ? AppTheme.accentText(context, accent)
+                                      : AppTheme.muted(context)),
+                              if (voters.isNotEmpty) ...[
+                                const SizedBox(width: HubSpacing.xxs),
+                                Text(
+                                  '${voters.length}',
+                                  style: const TextStyle(
+                                    fontSize: HubFontSize.caption,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       ),

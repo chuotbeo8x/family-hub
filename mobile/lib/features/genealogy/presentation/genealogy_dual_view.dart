@@ -1083,7 +1083,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                 isDense: true,
                                 contentPadding: EdgeInsets.zero,
                                 hintText: 'Gõ tên hoặc vai vế, có dấu hay không đều được',
-                                hintStyle: TextStyle(
+                                hintStyle: TextStyle(fontFamily: AppTheme.fontFamily,
                                   fontSize: HubFontSize.small,
                                   color: AppTheme.muted(context),
                                 ),

@@ -1233,7 +1233,7 @@ void main() {
 
       // Senior 1-tap quick reply creates mailbox message & notification
       final beforeSenior = state.messagesForChannel(MessageChannelType.seniorMailbox).length;
-      state.sendSeniorQuickReply('❤️ Đã đọc, cảm ơn con nhiều');
+      state.sendSeniorQuickReply('Đã đọc, cảm ơn con nhiều');
       expect(
         state.messagesForChannel(MessageChannelType.seniorMailbox).length,
         beforeSenior + 1,

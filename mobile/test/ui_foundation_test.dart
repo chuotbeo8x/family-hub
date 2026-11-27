@@ -207,4 +207,23 @@ void main() {
       expect(d, Duration.zero);
     });
   });
+
+  group('font', () {
+    test('every theme uses Google Sans Flex, including buttons', () {
+      for (final theme in [
+        AppTheme.lightTheme,
+        AppTheme.darkThemeFor(SeasonalThemeResolver.none),
+        AppTheme.seniorTheme,
+      ]) {
+        expect(theme.textTheme.bodyLarge!.fontFamily, AppTheme.fontFamily);
+        expect(theme.textTheme.titleMedium!.fontFamily, AppTheme.fontFamily);
+        expect(
+          theme.filledButtonTheme.style!.textStyle!
+              .resolve(<WidgetState>{})!
+              .fontFamily,
+          AppTheme.fontFamily,
+        );
+      }
+    });
+  });
 }

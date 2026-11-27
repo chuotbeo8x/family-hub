@@ -38,7 +38,15 @@ npm run dev
 cd mobile
 flutter pub get
 flutter test
-flutter build apk --release
+# APK nhẹ, mỗi file cho một loại chip (~20 MB thay vì ~65 MB bản gộp)
+flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols
+# Đưa lên Google Play: dùng gói .aab, Play tự gửi đúng phần cho từng máy
+flutter build appbundle --release --obfuscate --split-debug-info=build/symbols
 ```
 
-File APK đầu ra: `mobile/build/app/outputs/flutter-apk/app-release.apk`
+File APK đầu ra trong `mobile/build/app/outputs/flutter-apk/`:
+- `app-arm64-v8a-release.apk` — gần như mọi điện thoại Android từ ~2017 (gửi bản này để cài thử)
+- `app-armeabi-v7a-release.apk` — máy Android 32-bit rất cũ
+- `app-x86_64-release.apk` — máy ảo trên máy tính
+
+`build/symbols` giữ bảng ký hiệu để đọc báo lỗi của bản đã làm rối mã; không commit, nhưng nên lưu lại cho mỗi bản phát hành.
