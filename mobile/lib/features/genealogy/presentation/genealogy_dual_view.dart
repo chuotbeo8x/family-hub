@@ -294,7 +294,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                 ),
                                 icon: const Icon(Icons.directions_rounded,
                                     size: 18),
-                                label: const Text('Chỉ đường'),
+                                label: _fitLabel('Chỉ đường'),
                                 onPressed: () async {
                                   await NativeActionsService
                                       .openGoogleMapsNavigation(
@@ -313,7 +313,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                 ),
                                 icon: const Icon(Icons.share_location_rounded,
                                     size: 18),
-                                label: const Text('Chia sẻ vị trí'),
+                                label: _fitLabel('Chia sẻ vị trí'),
                                 onPressed: () async {
                                   final parts = [
                                     'Vị trí mộ phần: ${member.name} (${member.relation})',
@@ -364,7 +364,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                             minimumSize: const Size(48, 42),
                           ),
                           icon: const Icon(Icons.call_rounded, size: 17),
-                          label: const Text('Gọi'),
+                          label: _fitLabel('Gọi'),
                           onPressed: () {
                             Navigator.pop(ctx);
                             NativeActionsService.dialPhone(member.phone);
@@ -379,7 +379,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                   width: double.infinity,
                   child: FilledButton.tonalIcon(
                     icon: const Icon(Icons.hub_rounded, size: 18),
-                    label: const Text('Đặt làm tâm Mạng Lưới 360° (Ego)'),
+                    label: _fitLabel('Đặt làm tâm Mạng lưới 360°'),
                     onPressed: () {
                       state.setEgoMember(member.id);
                       setState(() => _mode = GenealogyViewMode.egoCentric);
@@ -395,7 +395,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                       Expanded(
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.edit_outlined, size: 18),
-                          label: const Text('Sửa hồ sơ'),
+                          label: _fitLabel('Sửa hồ sơ'),
                           onPressed: () {
                             Navigator.pop(ctx);
                             _showMemberEditorDialog(state, existing: member);
@@ -411,7 +411,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                             ),
                             icon: const Icon(Icons.delete_outline_rounded,
                                 size: 18),
-                            label: const Text('Xóa'),
+                            label: _fitLabel('Xóa'),
                             onPressed: () async {
                               final ok = await confirmDeleteDialog(
                                 ctx,
@@ -1228,3 +1228,10 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
     );
   }
 }
+
+/// Button label kept on one line: with large text it shrinks to fit the
+/// button instead of wrapping (senior mode asks for no wrapped labels).
+Widget _fitLabel(String text) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(text, maxLines: 1, softWrap: false),
+    );

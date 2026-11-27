@@ -11,6 +11,7 @@
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
+- 27/11/2026 — Giãn khoảng giữa thanh trên cùng và hàng bộ lọc (mặc định +12); đường viền màu mùa lễ có khoảng riêng, không còn dính vào bộ lọc. Bảng hồ sơ gia phả: nhãn nút một dòng khi chữ lớn, bỏ chữ "(Ego)".
 - 27/11/2026 — Sửa chữ đen trên nền chàm ở nút phụ (tonal) chế độ Người cao tuổi (ví dụ "Đặt làm tâm Mạng lưới 360°" trong hồ sơ gia phả): theme tự chọn màu chữ đủ tương phản (`AppTheme.bestTextOn`, `darkenToRead`); test kiểm mọi cặp màu nền/chữ ở 27 theme (sáng/tối/người cao tuổi × 9 mùa lễ), trước đó lỗi 17 cặp.
 - 27/11/2026 — Font Google Sans Flex (OFL, đóng gói sẵn, chữ Latin + tiếng Việt, ~450 KB), độ đậm cắt nhẹ hơn chuẩn; chế độ Người cao tuổi không xuống dòng ở tiêu đề/nhãn; bỏ emoji trong giao diện (trả lời nhanh, nút cảm xúc, chuông nhắc thuốc) thay bằng icon; APK tách theo loại chip (~20 MB thay ~65 MB). DEC-027.
 - 27/11/2026 — Design system: token đặt tên (`HubColors`, `HubText`, `HubMotion`, `HubElevation`, bo góc lưới 4); component mới (`HubButton`, `HubListRow`, `showHubSheet/Dialog`, `HubTextField`, `HubSkeleton`, `HubOfflineBar`, `showHubUpgradeSheet`); ~1.750 giá trị trên màn hình chuyển sang token; 32 SnackBar gom về một hàm; nhãn trình đọc màn hình cho thẻ Sổ tay, ô gia phả; màn Bộ sưu tập giao diện (debug); test golden. Tài liệu: `docs/design-system.md`.

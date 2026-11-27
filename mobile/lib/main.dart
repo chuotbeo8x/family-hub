@@ -652,14 +652,21 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
         wide ? dock : null,
         Column(
         children: [
+          // Seasonal accent line sits in its own gap so it never presses
+          // against the space pill above or the filter chips below.
           if (season.isActive)
-            Container(
-              height: 2.5,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: season.heroGradient),
+            Padding(
+              padding: const EdgeInsets.only(top: HubSpacing.xs),
+              child: Container(
+                height: 2,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: season.heroGradient),
+                ),
               ),
             ),
+          // Default breathing room between the app bar and each tab's first row.
+          const SizedBox(height: HubSpacing.sm),
           if (state.isExploreMode)
             Container(
               width: double.infinity,
