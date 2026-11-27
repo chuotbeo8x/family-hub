@@ -388,7 +388,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                         context: context,
                         builder: (ctx) => AlertDialog(
                           title: const Text(
-                            'Về Chế Độ Thường?',
+                            'Về giao diện thường?',
                             style: TextStyle(fontWeight: FontWeight.w700),
                           ),
                           content: const Text(
@@ -403,7 +403,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                             ),
                             FilledButton(
                               onPressed: () => Navigator.pop(ctx, true),
-                              child: const Text('Về Chế Độ Thường',
+                              child: const Text('Về giao diện thường',
                                   style: TextStyle(fontSize: 16)),
                             ),
                           ],
@@ -417,7 +417,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                     child: const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       child: Text(
-                        'Về Chế Độ Thường',
+                        'Về giao diện thường',
                         style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
@@ -475,6 +475,17 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
         : state.spaceSettings().accentColor;
     final showPrivacyBtn = state.appSettings.showPrivacyButtonOnAppBar;
     final privacyOn = state.isPrivacyMode;
+    // Tablets and wide windows: tabs move to a side rail (bottom bars that
+    // stretch 1000pt wide are hard to use).
+    final wide = MediaQuery.sizeOf(context).width >= 768;
+    final dock = _RefinedBottomDock(
+      currentIndex: state.currentTabIndex,
+      onSelected: (idx) => _handleTabSelected(state, idx),
+      spaceLabel: state.spaceHubNavLabel,
+      spaceIcon: _spaceIcon(state.activeSpace),
+      accentColor: accent,
+      vertical: wide,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -630,7 +641,9 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
           ),
         ],
       ),
-      body: Column(
+      body: _withSideRail(
+        wide ? dock : null,
+        Column(
         children: [
           if (season.isActive)
             Container(
@@ -778,15 +791,20 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
           ),
         ],
       ),
-      bottomNavigationBar: _RefinedBottomDock(
-        currentIndex: state.currentTabIndex,
-        onSelected: (idx) => _handleTabSelected(state, idx),
-        spaceLabel: state.spaceHubNavLabel,
-        spaceIcon: _spaceIcon(state.activeSpace),
-        accentColor: accent,
       ),
+      bottomNavigationBar: wide ? null : dock,
     );
   }
+}
+
+/// Puts [rail] (the tab dock in vertical form) to the left of [content] on
+/// wide screens; on phones returns [content] unchanged.
+Widget _withSideRail(Widget? rail, Widget content) {
+  if (rail == null) return content;
+  return Row(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [rail, Expanded(child: content)],
+  );
 }
 
 class _HeaderIconPill extends StatelessWidget {
@@ -845,7 +863,11 @@ class _RefinedBottomDock extends StatelessWidget {
     required this.spaceLabel,
     required this.spaceIcon,
     required this.accentColor,
+    this.vertical = false,
   });
+
+  /// Side-rail layout for wide screens.
+  final bool vertical;
 
   Color _readableAccent(bool dark) {
     if (!dark) return accentColor;
@@ -859,11 +881,83 @@ class _RefinedBottomDock extends StatelessWidget {
     final dark = AppTheme.isDark(context);
     final activeFg = _readableAccent(dark);
     final items = [
-      (icon: Icons.wb_sunny_rounded, outline: Icons.wb_sunny_outlined, label: 'Hôm Nay'),
+      (icon: Icons.wb_sunny_rounded, outline: Icons.wb_sunny_outlined, label: 'Hôm nay'),
       (icon: Icons.calendar_month_rounded, outline: Icons.calendar_month_outlined, label: 'Lịch'),
-      (icon: Icons.auto_stories_rounded, outline: Icons.auto_stories_outlined, label: 'Sổ Tay'),
+      (icon: Icons.auto_stories_rounded, outline: Icons.auto_stories_outlined, label: 'Sổ tay'),
       (icon: spaceIcon, outline: spaceIcon, label: spaceLabel),
     ];
+
+    Widget tile(int idx) {
+      final item = items[idx];
+      final active = idx == currentIndex;
+      return InkWell(
+        onTap: () => onSelected(idx),
+        borderRadius: HubRadius.smAll,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(vertical: HubSpacing.xs),
+          decoration: BoxDecoration(
+            color: active
+                ? accentColor.withValues(alpha: dark ? 0.22 : 0.12)
+                : Colors.transparent,
+            borderRadius: HubRadius.smAll,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                active ? item.icon : item.outline,
+                size: 24,
+                color: active ? activeFg : AppTheme.muted(context),
+              ),
+              HubGap.xxs,
+              Text(
+                item.label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                  color: active ? activeFg : AppTheme.muted(context),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (vertical) {
+      return Container(
+        width: 96,
+        decoration: BoxDecoration(
+          color: AppTheme.cardColor(context),
+          border: Border(
+            right: BorderSide(color: AppTheme.divider(context), width: 0.8),
+          ),
+        ),
+        child: SafeArea(
+          right: false,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: HubSpacing.xs,
+              vertical: HubSpacing.md,
+            ),
+            child: Column(
+              children: [
+                for (var i = 0; i < items.length; i++) ...[
+                  if (i > 0) HubGap.xs,
+                  tile(i),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Container(
       decoration: BoxDecoration(
@@ -887,50 +981,14 @@ class _RefinedBottomDock extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(
+            horizontal: HubSpacing.sm,
+            vertical: HubSpacing.xs,
+          ),
           child: Row(
-            children: List.generate(items.length, (idx) {
-              final item = items[idx];
-              final active = idx == currentIndex;
-              return Expanded(
-                child: InkWell(
-                  onTap: () => onSelected(idx),
-                  borderRadius: HubRadius.smAll,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(
-                      color: active
-                          ? accentColor.withValues(alpha: dark ? 0.22 : 0.12)
-                          : Colors.transparent,
-                      borderRadius: HubRadius.smAll,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          active ? item.icon : item.outline,
-                          size: 22,
-                          color: active ? activeFg : AppTheme.muted(context),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          item.label,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                            color: active ? activeFg : AppTheme.muted(context),
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }),
+            children: [
+              for (var i = 0; i < items.length; i++) Expanded(child: tile(i)),
+            ],
           ),
         ),
       ),

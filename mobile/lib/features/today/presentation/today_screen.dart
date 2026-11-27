@@ -1168,7 +1168,7 @@ class _TodayScreenState extends State<TodayScreen> {
       child: ListView(
         controller: widget.scrollController,
         physics: AppTheme.scrollPhysics,
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+        padding: hubPagePadding(context, top: HubSpacing.xxs),
         children: [
           // 0. ALL-SPACES QUICK FILTER ([All icon] | Cá nhân | Gia đình | Dòng họ)
           HubSpaceFilterBar(
@@ -1574,63 +1574,42 @@ class _TodayScreenState extends State<TodayScreen> {
             ),
           ),
 
-        const SizedBox(height: 16),
+        HubGap.lg,
 
-        // 2. NHỊP CẦU YÊU THƯƠNG — HORIZONTAL CAROUSEL FOR MULTIPLE SUGGESTIONS
-        Row(
-          children: [
-            const Icon(Icons.favorite_rounded, size: 16, color: AppTheme.loveRose),
-            const SizedBox(width: 6),
-            const Text(
-              'NHỊP CẦU YÊU THƯƠNG',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.6,
-                color: AppTheme.loveRose,
+        // 2. NHỊP CẦU YÊU THƯƠNG
+        SectionHeader(
+          title: 'Nhịp cầu yêu thương',
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: 'Gợi ý khác',
+                icon: _refreshingCare
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(Icons.refresh_rounded,
+                        size: 20, color: AppTheme.muted(context)),
+                onPressed: () => _refreshCareSignals(context, state),
               ),
-            ),
-            if (careCards.length > 1) ...[
-              const SizedBox(width: 6),
-              StatusPill(
-                label: '${_carePageIdx + 1}/${careCards.length}',
-                backgroundColor: AppTheme.tintRose(context),
-                textColor: AppTheme.onTintRose(context),
-                fontSize: 10.5,
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: AppTheme.onTintEmerald(context),
+                  padding: const EdgeInsets.symmetric(horizontal: HubSpacing.xs),
+                  textStyle: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onPressed: () => _showCareManagerSheet(context, state),
+                child: Text('Xem tất cả (${filteredCare.length})'),
               ),
             ],
-            const Spacer(),
-            IconButton(
-              tooltip: 'Cập nhật GPS & thời tiết',
-              visualDensity: VisualDensity.compact,
-              icon: _refreshingCare
-                  ? const SizedBox(
-                      width: 15,
-                      height: 15,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(Icons.refresh_rounded,
-                      size: 18, color: AppTheme.muted(context)),
-              onPressed: () => _refreshCareSignals(context, state),
-            ),
-            TextButton(
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-              ),
-              onPressed: () => _showCareManagerSheet(context, state),
-              child: Text(
-                'Tất cả (${filteredCare.length})',
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.loveRose,
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
-        const SizedBox(height: 6),
+        HubGap.xs,
         if (careCards.isEmpty)
           SoftSurfaceCard(
             padding: const EdgeInsets.all(16),
@@ -1647,7 +1626,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   child: Text(
                     'Mọi người thân đều mới được hỏi thăm gần đây. Chạm để xem lịch sử lời chúc.',
                     style: TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 14,
                       color: AppTheme.muted(context),
                     ),
                   ),
@@ -1657,7 +1636,7 @@ class _TodayScreenState extends State<TodayScreen> {
           )
         else ...[
           SizedBox(
-            height: 224,
+            height: 248,
             child: PageView.builder(
               controller: _carePageCtrl,
               itemCount: careCards.length,
@@ -1666,7 +1645,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 final c = careCards[idx];
                 final tagColor = _careTagColor(c.contextTag);
                 return Padding(
-                  padding: const EdgeInsets.only(right: 8, bottom: 4),
+                  padding: const EdgeInsets.only(right: HubSpacing.sm, bottom: HubSpacing.xxs),
                   child: SoftSurfaceCard(
                     padding: const EdgeInsets.all(16),
                     onTap: () => _showCareManagerSheet(context, state),
@@ -1687,59 +1666,73 @@ class _TodayScreenState extends State<TodayScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Wrap(
-                                    spacing: 6,
-                                    runSpacing: 4,
-                                    children: [
-                                      StatusPill(
-                                        label: c.contextTag,
-                                        backgroundColor:
-                                            tagColor.withValues(alpha: 0.13),
-                                        textColor: tagColor,
-                                        fontSize: 10,
-                                      ),
-                                      if (c.distanceKm != null &&
-                                          c.distanceKm! >= 30)
-                                        StatusPill(
-                                          label: '~${c.distanceKm!.round()} km',
-                                          backgroundColor:
-                                              AppTheme.subtleBg(context),
-                                          textColor: AppTheme.muted(context),
-                                          fontSize: 10,
-                                        ),
-                                      if (c.contacted)
-                                        const StatusPill(
-                                          label: 'Đã gọi ✓',
-                                          backgroundColor: Color(0xFFD1FAE5),
-                                          textColor: AppTheme.primaryEmeraldDark,
-                                          fontSize: 10,
-                                        ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 3),
                                   Text(
                                     c.personName,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      fontSize: 15.5,
+                                      fontSize: 16,
                                       fontWeight: FontWeight.w700,
                                       color: AppTheme.ink(context),
+                                    ),
+                                  ),
+                                  HubGap.xxs,
+                                  Text(
+                                    [
+                                      c.contextTag,
+                                      if (c.distanceKm != null &&
+                                          c.distanceKm! >= 30)
+                                        'cách ${c.distanceKm!.round()} km',
+                                      if (c.contacted) 'đã gọi',
+                                    ].join(' · '),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.accentText(context, tagColor),
                                     ),
                                   ),
                                 ],
                               ),
                             ),
+                            PopupMenuButton<int>(
+                              tooltip: 'Thêm lựa chọn',
+                              icon: Icon(Icons.more_vert_rounded,
+                                  color: AppTheme.muted(context)),
+                              onSelected: (v) {
+                                if (v == 0) {
+                                  HubHaptics.light();
+                                  state.markCareContacted(c.personId);
+                                  return;
+                                }
+                                HubHaptics.selection();
+                                state.snoozeCarePerson(c.personId);
+                                showHubSnackBar(
+                                  context,
+                                  'Sẽ nhắc lại ${c.personName} sau 3 ngày.',
+                                  icon: Icons.snooze_rounded,
+                                  onUndo: () =>
+                                      state.unsnoozeCarePerson(c.personId),
+                                );
+                              },
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(
+                                    value: 0, child: Text('Đã thăm hoặc gọi')),
+                                PopupMenuItem(
+                                    value: 1, child: Text('Nhắc lại sau 3 ngày')),
+                              ],
+                            ),
                           ],
                         ),
-                        const SizedBox(height: 8),
+                        HubGap.xs,
                         Expanded(
                           child: Text(
                             c.reason,
-                            maxLines: 2,
+                            maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 13.5,
+                              fontSize: 14,
                               color: AppTheme.muted(context),
                               height: 1.4,
                             ),
@@ -1753,13 +1746,13 @@ class _TodayScreenState extends State<TodayScreen> {
                                   style: FilledButton.styleFrom(
                                     backgroundColor: AppTheme.loveRose,
                                     foregroundColor: Colors.white,
-                                    minimumSize: const Size(44, 42),
+                                    minimumSize: const Size(44, 48),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                   ),
                                   icon: const Icon(Icons.call_rounded, size: 17),
-                                  label: const Text('Gọi Ngay'),
+                                  label: const Text('Gọi'),
                                   onPressed: () {
                                     state.markCareContacted(c.personId);
                                     _dial(context, c.personName, c.phone);
@@ -1778,52 +1771,10 @@ class _TodayScreenState extends State<TodayScreen> {
                                 ),
                                 icon: const Icon(Icons.mail_outline_rounded,
                                     size: 17),
-                                label: const Text('Gửi Lời Chúc'),
+                                label: const Text('Nhắn tin'),
                                 onPressed: () =>
                                     _showSendLoveMessageDialog(context, state, c),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            TextButton.icon(
-                              style: TextButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                                padding: const EdgeInsets.symmetric(horizontal: 6),
-                                minimumSize: const Size(0, 30),
-                              ),
-                              icon: const Icon(
-                                  Icons.check_circle_outline_rounded,
-                                  size: 15),
-                              label: const Text('Đã thăm/gọi',
-                                  style: TextStyle(fontSize: 12)),
-                              onPressed: () {
-                                HubHaptics.light();
-                                state.markCareContacted(c.personId);
-                              },
-                            ),
-                            TextButton.icon(
-                              style: TextButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                                padding: const EdgeInsets.symmetric(horizontal: 6),
-                                minimumSize: const Size(0, 30),
-                              ),
-                              icon: const Icon(Icons.snooze_rounded, size: 15),
-                              label: const Text('Nhắc sau 3 ngày',
-                                  style: TextStyle(fontSize: 12)),
-                              onPressed: () {
-                                HubHaptics.selection();
-                                state.snoozeCarePerson(c.personId);
-                                showHubSnackBar(
-                                  context,
-                                  'Đã tạm hoãn nhắc ${c.personName} trong 3 ngày.',
-                                  icon: Icons.snooze_rounded,
-                                  onUndo: () =>
-                                      state.unsnoozeCarePerson(c.personId),
-                                );
-                              },
                             ),
                           ],
                         ),
@@ -1835,7 +1786,7 @@ class _TodayScreenState extends State<TodayScreen> {
             ),
           ),
           if (careCards.length > 1) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(careCards.length, (i) {
@@ -1864,7 +1815,7 @@ class _TodayScreenState extends State<TodayScreen> {
           children: [
             Expanded(
               child: SoftSurfaceCard(
-                padding: const EdgeInsets.all(15),
+                padding: const EdgeInsets.all(16),
                 onTap: () {
                   HubHaptics.selection();
                   _showTodayMedicinesSheet(context, state, filteredMeds);
@@ -1895,12 +1846,12 @@ class _TodayScreenState extends State<TodayScreen> {
                     Text(
                       'Uống thuốc hôm nay',
                       style: TextStyle(
-                        fontSize: 13.5,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.ink(context),
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     ClipRRect(
                       borderRadius: HubRadius.pillAll,
                       child: LinearProgressIndicator(
@@ -1919,7 +1870,7 @@ class _TodayScreenState extends State<TodayScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: SoftSurfaceCard(
-                padding: const EdgeInsets.all(15),
+                padding: const EdgeInsets.all(16),
                 onTap: () {
                   HubHaptics.selection();
                   if (nextAnniversary == null) {
@@ -1971,7 +1922,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                 : 'Còn ${nextAnniversary.daysUntil} ngày',
                             backgroundColor: AppTheme.tintAmber(context),
                             textColor: AppTheme.onTintAmber(context),
-                            fontSize: 11,
+                            fontSize: 12,
                           ),
                       ],
                     ),
@@ -1981,20 +1932,20 @@ class _TodayScreenState extends State<TodayScreen> {
                           ? 'Giỗ ${nextAnniversary.member.relation}'
                           : 'Lịch giỗ họ',
                       style: TextStyle(
-                        fontSize: 13.5,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.ink(context),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
                     Text(
                       nextAnniversary != null
                           ? '${nextAnniversary.member.deathAnniversaryLunar} • ${nextAnniversary.solarDate.formatted}'
                           : 'Xem lịch tuần',
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12,
                         color: AppTheme.muted(context),
                       ),
                       maxLines: 1,
@@ -2008,22 +1959,22 @@ class _TodayScreenState extends State<TodayScreen> {
         ),
 
         // 4. LỊCH & VIỆC HÔM NAY TỪ TẤT CẢ KHÔNG GIAN
-        const SizedBox(height: 22),
+        const SizedBox(height: 24),
         KeyedSubtree(
           key: _todayScheduleKey,
           child: SectionHeader(
-            title: 'Lịch & Hạn Hôm Nay (${todaySchedule.length})',
-            actionLabel: 'Mở Lịch tuần',
+            title: 'Lịch hôm nay (${todaySchedule.length})',
+            actionLabel: 'Xem lịch',
             onAction: () => state.openCalendarWithIntent(
               focusDate: now,
               spaceFilter: _spaceFilter,
             ),
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         if (todaySchedule.isEmpty)
           SoftSurfaceCard(
-            padding: const EdgeInsets.all(15),
+            padding: const EdgeInsets.all(16),
             child: Row(
               children: [
                 const SoftIconBadge(
@@ -2035,10 +1986,10 @@ class _TodayScreenState extends State<TodayScreen> {
                 Expanded(
                   child: Text(
                     upcomingSchedule.isNotEmpty
-                        ? 'Hôm nay thong thả! Có ${upcomingSchedule.length} mốc lịch trong 7 ngày tới.'
+                        ? 'Hôm nay trống lịch. Tuần này còn ${upcomingSchedule.length} việc.'
                         : 'Hôm nay chưa có sự kiện hay hóa đơn đến hạn.',
                     style: TextStyle(
-                      fontSize: 13.5,
+                      fontSize: 14,
                       color: AppTheme.muted(context),
                     ),
                   ),
@@ -2067,10 +2018,10 @@ class _TodayScreenState extends State<TodayScreen> {
 
         // 4B. VIỆC CẦN LÀM HÔM NAY (Rõ ràng Tất cả vs Của tôi + tách chạm Checkbox / Xem chi tiết)
         if (rawTodayTasks.isNotEmpty) ...[
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
           SectionHeader(
             title:
-                'Việc Cần Làm Hôm Nay (${todayTasksList.where((t) => !t.isCompletedAt(now)).length})',
+                'Việc hôm nay (${todayTasksList.where((t) => !t.isCompletedAt(now)).length})',
           ),
           const SizedBox(height: 8),
           Row(
@@ -2106,19 +2057,19 @@ class _TodayScreenState extends State<TodayScreen> {
             Text(
               'Đang lọc công việc giao cho ${state.actingDisplayName}',
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: AppTheme.muted(context),
               ),
             ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           if (todayTasksList.isEmpty)
             SoftSurfaceCard(
               padding: const EdgeInsets.all(16),
               child: Text(
                 'Hôm nay không có công việc nào được giao riêng cho ${state.actingDisplayName}.',
-                style: TextStyle(fontSize: 13.5, color: AppTheme.muted(context)),
+                style: TextStyle(fontSize: 14, color: AppTheme.muted(context)),
               ),
             )
           else
@@ -2170,7 +2121,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                     Text(
                                       task.title,
                                       style: TextStyle(
-                                        fontSize: 15,
+                                        fontSize: 16,
                                         fontWeight: FontWeight.w700,
                                         height: 1.3,
                                         decoration: doneNow
@@ -2191,7 +2142,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                           backgroundColor:
                                               spColor.withValues(alpha: 0.14),
                                           textColor: spColor,
-                                          fontSize: 10.5,
+                                          fontSize: 12,
                                         ),
                                         Text(
                                           '$assigneeLabel • ${task.scheduleSummary}',
@@ -2219,16 +2170,16 @@ class _TodayScreenState extends State<TodayScreen> {
         ],
 
         if (upcomingSchedule.isNotEmpty) ...[
-          const SizedBox(height: 18),
+          const SizedBox(height: 24),
           SectionHeader(
-            title: 'Sắp Tới Trong 7 Ngày (${upcomingSchedule.length})',
+            title: '7 ngày tới (${upcomingSchedule.length})',
             actionLabel: 'Xem tất cả',
             onAction: () => state.openCalendarWithIntent(
               scrollToWeekSummary: true,
               spaceFilter: _spaceFilter,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           SoftSurfaceCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
@@ -2253,17 +2204,17 @@ class _TodayScreenState extends State<TodayScreen> {
 
         // 5. CỮ THUỐC HÔM NAY (All spaces or filtered)
         if (filteredMeds.isNotEmpty) ...[
-          const SizedBox(height: 22),
+          const SizedBox(height: 24),
           SectionHeader(
             title: 'Nhắc Uống Thuốc Hôm Nay',
             trailing: StatusPill(
               label: '$takenMeds/$totalMeds đã uống',
               backgroundColor: AppTheme.tintEmerald(context),
               textColor: AppTheme.onTintEmerald(context),
-              fontSize: 11,
+              fontSize: 12,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           SoftSurfaceCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
@@ -2294,13 +2245,13 @@ class _TodayScreenState extends State<TodayScreen> {
         // 6. TONIGHT'S DINNER & SHARED SHOPPING LIST (visible in All or Family)
         if ((_spaceFilter == null || _spaceFilter == AppSpace.family) &&
             state.isModuleEnabled(OptionalModule.mealPlan, AppSpace.family)) ...[
-          const SizedBox(height: 22),
+          const SizedBox(height: 24),
           SectionHeader(
             title: 'Bếp Nhà & Đi Chợ',
             actionLabel: 'Đổi thực đơn',
             onAction: () => _showEditDinnerDialog(context, state),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           SoftSurfaceCard(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -2308,7 +2259,7 @@ class _TodayScreenState extends State<TodayScreen> {
               children: [
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: AppTheme.tintEmerald(context),
                     borderRadius: HubRadius.smAll,
@@ -2329,17 +2280,17 @@ class _TodayScreenState extends State<TodayScreen> {
                             Text(
                               state.dinnerPlanner.toUpperCase(),
                               style: TextStyle(
-                                fontSize: 10.5,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.6,
                                 color: AppTheme.onTintEmerald(context),
                               ),
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: 4),
                             Text(
                               state.tonightDinner,
                               style: TextStyle(
-                                fontSize: 14.5,
+                                fontSize: 16,
                                 fontWeight: FontWeight.w700,
                                 color: AppTheme.ink(context),
                               ),
@@ -2350,7 +2301,7 @@ class _TodayScreenState extends State<TodayScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -2358,7 +2309,7 @@ class _TodayScreenState extends State<TodayScreen> {
                       'Đi chợ cùng nhau (${state.shoppingList.where((s) => s.bought).length}/${state.shoppingList.length})',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        fontSize: 13.5,
+                        fontSize: 14,
                         color: AppTheme.inkSecondaryOf(context),
                       ),
                     ),
@@ -2472,7 +2423,7 @@ class _MedicineRow extends StatelessWidget {
     return InkWell(
       onTap: onTapDetail,
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -2492,12 +2443,12 @@ class _MedicineRow extends StatelessWidget {
                     '${dose.title} • ${dose.timeLabel}',
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 15,
+                      fontSize: 16,
                       height: 1.3,
                       color: AppTheme.ink(context),
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
@@ -2506,14 +2457,14 @@ class _MedicineRow extends StatelessWidget {
                               ? 'Đã uống lúc ${dose.takenAtLabel ?? ""} • Đã tắt chuông'
                               : '${dose.memberName} • ${dose.dosage}',
                           style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 12,
                             color: dose.taken
                                 ? AppTheme.onTintEmerald(context)
                                 : AppTheme.muted(context),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       GestureDetector(
                         onTap: onToggle,
                         child: AnimatedContainer(

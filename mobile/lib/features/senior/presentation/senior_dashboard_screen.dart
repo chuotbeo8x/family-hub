@@ -69,23 +69,25 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             });
           }
           final locText = resolvedLoc != null
-              ? 'Đã định vị GPS: ${resolvedLoc!.lat.toStringAsFixed(4)}, ${resolvedLoc!.lng.toStringAsFixed(4)} (sẽ đính kèm link bản đồ trong SMS)'
-              : 'Đang lấy tọa độ GPS để đính kèm vào tin nhắn khẩn cấp...';
+              ? 'Đã có vị trí, sẽ gửi kèm tin nhắn.'
+              : 'Đang tìm vị trí để gửi kèm tin nhắn…';
 
+          // Actions stacked full-width, most urgent first, so a shaking hand
+          // cannot miss and the order reads top to bottom.
           return AlertDialog(
             backgroundColor: const Color(0xFFFFF5F5),
             title: const Row(
               children: [
                 Icon(Icons.warning_amber_rounded,
-                    color: Color(0xFFDC2626), size: 34),
-                SizedBox(width: 8),
+                    color: Color(0xFFDC2626), size: 32),
+                SizedBox(width: HubSpacing.xs),
                 Expanded(
                   child: Text(
-                    'Báo Động Khẩn Cấp (SOS)',
+                    'Báo động khẩn cấp',
                     style: TextStyle(
                       color: Color(0xFF991B1B),
                       fontWeight: FontWeight.w700,
-                      fontSize: 20,
+                      fontSize: 22,
                     ),
                   ),
                 ),
@@ -93,95 +95,98 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             ),
             content: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-                  'Chọn hành động khẩn cấp ngay lập tức:\n'
-                  '• Gọi Cấp Cứu 115 trực tiếp.\n'
-                  '• Hoặc gửi SMS kèm vị trí GPS cho con cháu.',
+                  'Gọi cấp cứu, hoặc nhắn con cháu kèm vị trí của bạn.',
                   style: TextStyle(
-                      fontSize: 17, color: Color(0xFF7F1D1D), height: 1.5),
+                      fontSize: 18, color: Color(0xFF7F1D1D), height: 1.5),
                 ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: resolvedLoc != null
-                          ? AppTheme.primaryEmerald
-                          : const Color(0xFFFECACA),
-                    ),
+                HubGap.md,
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFB91C1C),
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(double.infinity, 60),
+                    textStyle: const TextStyle(
+                        fontSize: 20, fontWeight: FontWeight.w700),
                   ),
-                  child: Row(
+                  icon: const Icon(Icons.phone_in_talk_rounded, size: 26),
+                  onPressed: () async {
+                    Navigator.pop(ctx);
+                    await _dial('Cấp cứu 115', '115');
+                  },
+                  label: const Text('Gọi 115'),
+                ),
+                if (sosPhone.isNotEmpty) ...[
+                  HubGap.sm,
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF991B1B),
+                      minimumSize: const Size(double.infinity, 56),
+                      side: const BorderSide(
+                          color: Color(0xFFDC2626), width: 1.5),
+                      textStyle: const TextStyle(
+                          fontSize: 18, fontWeight: FontWeight.w700),
+                    ),
+                    icon: const Icon(Icons.sms_rounded),
+                    label: Text(
+                      'Nhắn tin cho $sosName',
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                    ),
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      final loc = resolvedLoc ??
+                          await LocationWeatherService.getCurrentPositionSafe(
+                            requestPermissionIfNeeded: true,
+                            timeout: const Duration(seconds: 3),
+                          );
+                      final locLine = loc != null
+                          ? '\nVị trí hiện tại (Google Maps): ${loc.googleMapsUrl}'
+                          : '';
+                      await NativeActionsService.sendSms(
+                        sosPhone,
+                        'KHẨN CẤP (SOS) từ Family Hub: Bố/Mẹ đang cần giúp đỡ ngay lập tức! Hãy gọi lại hoặc về nhà ngay!$locLine',
+                      );
+                    },
+                  ),
+                  HubGap.xs,
+                  Row(
                     children: [
                       Icon(
                         resolvedLoc != null
                             ? Icons.my_location_rounded
                             : Icons.location_searching_rounded,
-                        size: 20,
+                        size: 18,
                         color: resolvedLoc != null
                             ? AppTheme.primaryEmeraldDark
-                            : const Color(0xFFDC2626),
+                            : const Color(0xFF991B1B),
                       ),
-                      const SizedBox(width: 8),
+                      HubGap.xs,
                       Expanded(
                         child: Text(
                           locText,
                           style: const TextStyle(
-                            fontSize: 13.5,
-                            color: AppTheme.inkPrimary,
-                            height: 1.35,
+                            fontSize: 14,
+                            color: AppTheme.inkBody,
                           ),
                         ),
                       ),
                     ],
                   ),
+                ],
+                HubGap.sm,
+                TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 52),
+                    textStyle: const TextStyle(fontSize: 18),
+                  ),
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Đóng, tôi bấm nhầm'),
                 ),
               ],
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child:
-                    const Text('Bấm Nhầm / Hủy', style: TextStyle(fontSize: 16)),
-              ),
-              if (sosPhone.isNotEmpty)
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.sms_rounded),
-                  label: Text('SMS $sosName'),
-                  onPressed: () async {
-                    Navigator.pop(ctx);
-                    final loc = resolvedLoc ??
-                        await LocationWeatherService.getCurrentPositionSafe(
-                          requestPermissionIfNeeded: true,
-                          timeout: const Duration(seconds: 3),
-                        );
-                    final locLine = loc != null
-                        ? '\nVị trí hiện tại (Google Maps): ${loc.googleMapsUrl}'
-                        : '';
-                    await NativeActionsService.sendSms(
-                      sosPhone,
-                      'KHẨN CẤP (SOS) từ Family Hub: Bố/Mẹ đang cần giúp đỡ ngay lập tức! Hãy gọi lại hoặc về nhà ngay!$locLine',
-                    );
-                  },
-                ),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFDC2626),
-                ),
-                icon: const Icon(Icons.phone_in_talk_rounded),
-                onPressed: () async {
-                  Navigator.pop(ctx);
-                  await _dial('Cấp cứu 115', '115');
-                },
-                label: const Text(
-                  'GỌI 115 NGAY',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ],
           );
         },
       ),
@@ -835,11 +840,15 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 0.92,
+              // Height follows the text size so names never get cut off when
+              // text is enlarged; width is capped so tablets show more tiles
+              // instead of stretching two huge ones.
+              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 260,
+                crossAxisSpacing: HubSpacing.sm,
+                mainAxisSpacing: HubSpacing.sm,
+                mainAxisExtent:
+                    120 + 90 * MediaQuery.textScalerOf(context).scale(16) / 16,
               ),
               itemCount: state.seniorContacts.length,
               itemBuilder: (ctx, idx) {
@@ -896,20 +905,26 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
     Color end,
   ) {
     return SoftSurfaceCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(HubSpacing.md),
       onTap: () => _dial(contact.name, contact.phone),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          Align(
-            alignment: Alignment.topRight,
-            child: GestureDetector(
-              onTap: () =>
+          Positioned(
+            top: -HubSpacing.sm,
+            right: -HubSpacing.sm,
+            child: IconButton(
+              tooltip: 'Sửa ${contact.name}',
+              icon: const Icon(Icons.edit_outlined,
+                  size: 20, color: AppTheme.inkMuted),
+              onPressed: () =>
                   _showContactEditorDialog(context, state, existing: contact),
-              child: const Icon(Icons.edit_outlined,
-                  size: 16, color: AppTheme.inkMuted),
             ),
           ),
+          Center(
+            child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
           PersonMonogramAvatar(
             name: contact.name,
             size: 52,
@@ -922,15 +937,18 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
           ),
-          const SizedBox(height: 6),
+          HubGap.xs,
           const StatusPill(
             label: 'Bấm để gọi',
             icon: Icons.call_rounded,
             backgroundColor: Color(0xFFD1FAE5),
             textColor: AppTheme.primaryEmeraldDark,
-            fontSize: 13.5,
+            fontSize: 14,
+          ),
+        ],
+      ),
           ),
         ],
       ),

@@ -304,11 +304,11 @@ void main() {
       // Tab 1: Hôm Nay shows icon-only all-spaces filter & Nhịp cầu yêu thương
       expect(find.byTooltip('Tất cả hôm nay'), findsOneWidget);
       expect(find.text('Tất cả hôm nay'), findsNothing);
-      expect(find.text('NHỊP CẦU YÊU THƯƠNG'), findsOneWidget);
-      expect(find.text('Hôm Nay'), findsOneWidget);
+      expect(find.text('Nhịp cầu yêu thương'), findsOneWidget);
+      expect(find.text('Hôm nay'), findsOneWidget);
       expect(find.text('Lịch'), findsOneWidget);
-      expect(find.text('Sổ Tay'), findsOneWidget);
-      expect(find.text('Gia Đình'), findsOneWidget);
+      expect(find.text('Sổ tay'), findsOneWidget);
+      expect(find.text('Gia đình'), findsWidgets);
 
       // Tab 2: Lịch defaults to Week View with icon-only All Space filter
       await tester.tap(find.text('Lịch'));
@@ -318,7 +318,7 @@ void main() {
       expect(find.byTooltip('Tất cả không gian'), findsOneWidget);
 
       // Tab 3: Sổ Tay opens as 2-Tier Functional Group Grid WITHOUT redundant Tùy chỉnh button
-      await tester.tap(find.text('Sổ Tay'));
+      await tester.tap(find.text('Sổ tay'));
       await tester.pumpAndSettle();
       expect(find.text('Sổ Tay Gia Đình'), findsOneWidget);
       expect(find.text('Tài Chính'), findsOneWidget);
@@ -353,7 +353,7 @@ void main() {
 
       // Settings auto-closes into Senior Mode
       expect(find.text('BÁO ĐỘNG KHẨN CẤP (SOS)'), findsOneWidget);
-      expect(find.text('Về Chế Độ Thường'), findsOneWidget);
+      expect(find.text('Về giao diện thường'), findsOneWidget);
     });
 
     testWidgets(
@@ -518,7 +518,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Switch to Sổ Tay tab
-      await tester.tap(find.text('Sổ Tay'));
+      await tester.tap(find.text('Sổ tay'));
       await tester.pumpAndSettle();
 
       // Bring Nếp Nhà & Ghi Chép card into viewport and open it
@@ -564,7 +564,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Go to Sổ Tay -> Nếp Nhà & Ghi Chép -> Ghi Chú Nhanh
-      await tester.tap(find.text('Sổ Tay'));
+      await tester.tap(find.text('Sổ tay'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Nếp Nhà & Ghi Chép'));
       await tester.pumpAndSettle();
@@ -859,7 +859,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Tab 1: Today
-      expect(find.text('NHỊP CẦU YÊU THƯƠNG'), findsOneWidget);
+      expect(find.text('Nhịp cầu yêu thương'), findsOneWidget);
 
       // Tab 2: Calendar
       await tester.tap(find.text('Lịch'));
@@ -867,12 +867,12 @@ void main() {
       expect(find.text('Tuần'), findsOneWidget);
 
       // Tab 3: Notebook
-      await tester.tap(find.text('Sổ Tay'));
+      await tester.tap(find.text('Sổ tay'));
       await tester.pumpAndSettle();
       expect(find.text('Sổ Tay Gia Đình'), findsOneWidget);
 
       // Tab 4: Space Hub (Family -> Clan Genealogy)
-      await tester.tap(find.text('Gia Đình'));
+      await tester.tap(find.text('Gia đình').last);
       await tester.pumpAndSettle();
       state.setSpace(AppSpace.clan);
       await tester.pumpAndSettle();
@@ -1387,16 +1387,16 @@ void main() {
 
       // Scroll to Care Circle Carousel
       await tester.scrollUntilVisible(
-        find.text('NHỊP CẦU YÊU THƯƠNG'),
+        find.text('Nhịp cầu yêu thương'),
         250,
         scrollable: verticalScroll.first,
       );
       await tester.pumpAndSettle();
-      expect(find.text('NHỊP CẦU YÊU THƯƠNG'), findsOneWidget);
+      expect(find.text('Nhịp cầu yêu thương'), findsOneWidget);
 
       // Clear Task Filter chips with explicit counts (Tất cả vs Của tôi)
       await tester.scrollUntilVisible(
-        find.textContaining('Việc Cần Làm Hôm Nay'),
+        find.textContaining('Việc hôm nay'),
         250,
         scrollable: verticalScroll.first,
       );
@@ -1406,7 +1406,7 @@ void main() {
 
       // Scroll to Sắp Tới Trong 7 Ngày -> tap Xem tất cả -> switches to Calendar tab
       await tester.scrollUntilVisible(
-        find.textContaining('Sắp Tới Trong 7 Ngày'),
+        find.textContaining('7 ngày tới'),
         250,
         scrollable: verticalScroll.first,
       );
@@ -1440,7 +1440,7 @@ void main() {
       );
 
       // Switch to Sổ Tay tab -> open Tài Chính card
-      await tester.tap(find.text('Sổ Tay'));
+      await tester.tap(find.text('Sổ tay'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('Tài Chính'),

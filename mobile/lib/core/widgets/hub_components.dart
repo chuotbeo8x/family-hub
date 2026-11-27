@@ -220,110 +220,60 @@ class HubSpaceFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final allSelected = selectedSpace == null;
-    final dark = AppTheme.isDark(context);
+    // One compact "Tất cả ▾" button instead of a row of four chips: same
+    // filter, a quarter of the visual weight. The tooltip keeps the screen's
+    // own wording ("Tất cả hôm nay", "Tất cả không gian").
+    final selected = selectedSpace;
+    final accent = selected == null
+        ? AppTheme.onTintEmerald(context)
+        : AppTheme.accentText(context, state.spaceSettings(selected).accentColor);
+    final label = selected == null ? 'Tất cả' : selected.shortLabel;
 
-    return Row(
-      children: [
-        Tooltip(
-          message: allTooltip,
-          child: Material(
-            color: allSelected
-                ? (dark ? AppTheme.primaryEmerald : AppTheme.inkPrimary)
-                : AppTheme.cardColor(context),
-            borderRadius: HubRadius.smAll,
-            child: InkWell(
-              onTap: () {
-                if (!allSelected) {
-                  HubHaptics.selection();
-                  onChanged(null);
-                }
-              },
-              borderRadius: HubRadius.smAll,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                curve: Curves.easeOutCubic,
-                width: 40,
-                height: 36,
-                decoration: BoxDecoration(
-                  borderRadius: HubRadius.smAll,
-                  border: Border.all(
-                    color: allSelected
-                        ? (dark ? AppTheme.primaryEmerald : AppTheme.inkPrimary)
-                        : AppTheme.border(context),
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Tooltip(
+        message: allTooltip,
+        child: PopupMenuButton<AppSpace?>(
+          tooltip: '',
+          position: PopupMenuPosition.under,
+          initialValue: selected,
+          onSelected: (sp) {
+            HubHaptics.selection();
+            onChanged(sp);
+          },
+          itemBuilder: (_) => [
+            const PopupMenuItem<AppSpace?>(value: null, child: Text('Tất cả')),
+            for (final sp in AppSpace.values)
+              PopupMenuItem<AppSpace?>(value: sp, child: Text(sp.shortLabel)),
+          ],
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
+            decoration: BoxDecoration(
+              color: AppTheme.cardColor(context),
+              borderRadius: HubRadius.pillAll,
+              border: Border.all(color: AppTheme.border(context)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.filter_list_rounded, size: 20, color: accent),
+                HubGap.xs,
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: accent,
                   ),
                 ),
-                child: Icon(
-                  Icons.apps_rounded,
-                  size: 18,
-                  color: allSelected ? Colors.white : AppTheme.muted(context),
+                HubGap.xxs,
+                Icon(
+                  Icons.arrow_drop_down_rounded,
+                  size: 20,
+                  color: AppTheme.muted(context),
                 ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        for (final sp in AppSpace.values) ...[
-          Expanded(
-            child: _SpaceFilterChip(
-              label: sp.shortLabel,
-              accent: state.spaceSettings(sp).accentColor,
-              selected: selectedSpace == sp,
-              onTap: () {
-                HubHaptics.selection();
-                onChanged(selectedSpace == sp ? null : sp);
-              },
-            ),
-          ),
-          if (sp != AppSpace.clan) const SizedBox(width: 6),
-        ],
-      ],
-    );
-  }
-}
-
-class _SpaceFilterChip extends StatelessWidget {
-  final String label;
-  final Color accent;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _SpaceFilterChip({
-    required this.label,
-    required this.accent,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      borderRadius: HubRadius.smAll,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: HubRadius.smAll,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOutCubic,
-          height: 36,
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          decoration: BoxDecoration(
-            color: selected ? accent : AppTheme.cardColor(context),
-            borderRadius: HubRadius.smAll,
-            border: Border.all(
-              color: selected ? accent : AppTheme.border(context),
-            ),
-          ),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: selected ? Colors.white : AppTheme.inkSecondaryOf(context),
+              ],
             ),
           ),
         ),

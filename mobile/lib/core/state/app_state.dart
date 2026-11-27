@@ -2909,11 +2909,11 @@ class FamilyHubState extends ChangeNotifier {
   String get spaceHubNavLabel {
     switch (_activeSpace) {
       case AppSpace.personal:
-        return 'Cá Nhân';
+        return 'Cá nhân';
       case AppSpace.family:
-        return 'Gia Đình';
+        return 'Gia đình';
       case AppSpace.clan:
-        return 'Dòng Họ';
+        return 'Dòng họ';
     }
   }
 
