@@ -165,7 +165,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 25,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w800,
                     height: 1.2,
                     letterSpacing: -0.4,
                   ),
@@ -187,7 +187,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             'Bạn muốn bắt đầu theo cách nào?',
             style: TextStyle(
               fontSize: 16,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               color: AppTheme.ink(context),
             ),
           ),
@@ -346,7 +346,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 const SizedBox(height: 20),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.primaryEmerald,
+                    backgroundColor: AppTheme.primaryEmeraldDark,
                     minimumSize: const Size(double.infinity, 52),
                   ),
                   icon: const Icon(Icons.arrow_forward_rounded),
@@ -482,13 +482,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 const SizedBox(height: 22),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.primaryEmerald,
+                    backgroundColor: AppTheme.primaryEmeraldDark,
                     minimumSize: const Size(double.infinity, 54),
                   ),
                   icon: const Icon(Icons.check_circle_rounded),
                   label: const Text(
                     'Hoàn tất & Vào Tổ Ấm',
-                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
                   ),
                   onPressed: () => _finishCreateNew(state),
                 ),
@@ -524,7 +524,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   draft.relation,
                   style: const TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppTheme.primaryEmerald,
                   ),
                 ),
@@ -589,7 +589,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   'Bước $stepIndex / 2',
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppTheme.primaryEmerald,
                   ),
                 ),
@@ -605,7 +605,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   title,
                   style: TextStyle(
                     fontSize: 22,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w800,
                     color: AppTheme.ink(context),
                   ),
                 ),
@@ -678,7 +678,7 @@ class _OnboardingChoiceCard extends StatelessWidget {
                         title,
                         style: TextStyle(
                           fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: AppTheme.ink(context),
                         ),
                       ),
@@ -695,7 +695,7 @@ class _OnboardingChoiceCard extends StatelessWidget {
                           badge!,
                           style: TextStyle(
                             fontSize: 11,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: color,
                           ),
                         ),

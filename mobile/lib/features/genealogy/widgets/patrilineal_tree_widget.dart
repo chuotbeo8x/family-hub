@@ -200,7 +200,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
                           'ĐỜI ${member.generation} • ${member.branch.toUpperCase()}',
                           style: TextStyle(
                             fontSize: largeText ? 10.5 : 9.5,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             letterSpacing: 0.4,
                             color: isRoot
                                 ? const Color(0xFFA7F3D0)
@@ -214,7 +214,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
                           member.name,
                           style: TextStyle(
                             fontSize: largeText ? 15.5 : 13.5,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: isRoot ? Colors.white : AppTheme.ink(context),
                             letterSpacing: -0.2,
                           ),

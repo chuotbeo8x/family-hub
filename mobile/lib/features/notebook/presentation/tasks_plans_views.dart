@@ -206,7 +206,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                 _formatDdMmYyyy(pickedDate),
                 style: const TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               trailing: TextButton(
@@ -239,7 +239,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight:
-                      dueTime != null ? FontWeight.w800 : FontWeight.w500,
+                      dueTime != null ? FontWeight.w700 : FontWeight.w500,
                   color: dueTime != null
                       ? AppTheme.ink(pageCtx)
                       : AppTheme.muted(pageCtx),
@@ -344,7 +344,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                         dayText,
                         style: TextStyle(
                           fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: selected
                               ? Colors.white
                               : AppTheme.ink(pageCtx),
@@ -555,7 +555,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                             Text(
                               task.title,
                               style: TextStyle(
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 fontSize: 15.5,
                                 height: 1.35,
                                 decoration: doneNow
@@ -888,7 +888,7 @@ class PlansModuleView extends StatelessWidget {
                         plan.title,
                         style: TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           height: 1.35,
                           color: AppTheme.ink(context),
                         ),
@@ -929,7 +929,7 @@ class PlansModuleView extends StatelessWidget {
                             '$pct%',
                             style: const TextStyle(
                               fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppTheme.accentViolet,
                             ),
                           ),
@@ -1116,7 +1116,7 @@ class _PlanDetailPage extends StatelessWidget {
                       plan.title,
                       style: TextStyle(
                         fontSize: 19,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         height: 1.35,
                         color: AppTheme.ink(context),
                       ),
@@ -1161,7 +1161,7 @@ class _PlanDetailPage extends StatelessWidget {
                         Text(
                           '$pct%',
                           style: const TextStyle(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: AppTheme.accentViolet,
                           ),
                         ),
@@ -1190,7 +1190,7 @@ class _PlanDetailPage extends StatelessWidget {
                           Text(
                             'Đã chi: ${state.maskMoney('${_fmtVnd(plan.spentVnd)} đ')}',
                             style: const TextStyle(
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppTheme.primaryEmeraldDark,
                             ),
                           ),

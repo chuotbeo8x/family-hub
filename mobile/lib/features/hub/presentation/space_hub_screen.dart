@@ -69,7 +69,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                 profile.fullName,
                 style: TextStyle(
                   fontSize: 20,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: -0.3,
                   color: AppTheme.ink(context),
                 ),
@@ -310,7 +310,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                                 Text(
                                   m.name,
                                   style: TextStyle(
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     fontSize: 15,
                                     color: AppTheme.ink(context),
                                   ),
@@ -423,7 +423,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                         state.spaceTitleFor(AppSpace.clan),
                         style: const TextStyle(
                           fontSize: 20,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: Colors.white,
                           letterSpacing: -0.3,
                         ),
@@ -488,7 +488,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                       Text(
                         state.spaceTitleFor(AppSpace.clan),
                         style: TextStyle(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           fontSize: 15.5,
                           color: AppTheme.ink(context),
                         ),

@@ -43,6 +43,8 @@ class AppTheme {
   static const Color accentSky = Color(0xFF0284C7);
   static const Color accentViolet = Color(0xFF7C3AED);
   static const Color accentTeal = Color(0xFF0D9488);
+  // Darker teal for white button text (5.5:1); accentTeal alone is only 3.7:1.
+  static const Color accentTealDark = Color(0xFF0F766E);
   static const Color primaryAmber = Color(0xFFD97706);
   static const Color primaryAmberDark = Color(0xFFB45309);
   static const Color loveRose = Color(0xFFE11D48);
@@ -54,9 +56,13 @@ class AppTheme {
   static const Color surfaceSubtle = Color(0xFFE2E8F0);
   static const Color borderNeutral = Color(0xFFCBD5E1);
 
-  static const Color inkPrimary = Color(0xFF0F172A);
-  static const Color inkSecondary = Color(0xFF334155);
-  static const Color inkMuted = Color(0xFF64748B);
+  // Text inks: one step lighter than near-black so screens feel calmer.
+  // Every ink keeps WCAG AA (4.5:1) on white, the canvas (#F1F5F9), the senior
+  // canvas (#EEF2F6) and the subtle surface (#E2E8F0).
+  static const Color inkPrimary = Color(0xFF1E293B); // titles & headings, 13.4:1 on canvas
+  static const Color inkBody = Color(0xFF334155); // main reading text, 9.5:1 on canvas
+  static const Color inkSecondary = Color(0xFF475569); // supporting text, 6.9:1 on canvas
+  static const Color inkMuted = Color(0xFF586579); // captions & hints, 5.4:1 on canvas
 
   // Dark neutral palette
   static const Color darkCanvas = Color(0xFF0B1220);
@@ -214,7 +220,7 @@ class AppTheme {
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
           fontSize: 24,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
           letterSpacing: -0.5,
           color: inkPrimary,
         ),
@@ -232,7 +238,7 @@ class AppTheme {
         ),
         bodyLarge: TextStyle(
           fontSize: 15.5,
-          color: inkPrimary,
+          color: inkBody,
           height: 1.45,
         ),
         bodyMedium: TextStyle(
@@ -268,6 +274,9 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
+          // White text on primaryEmerald is only 3.8:1, so standard buttons
+          // use the darker emerald (5.5:1). Seasonal primaries are already dark.
+          backgroundColor: season.isActive ? primary : primaryEmeraldDark,
           minimumSize: const Size(48, 48),
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -356,7 +365,7 @@ class AppTheme {
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
           fontSize: 26,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
           letterSpacing: -0.4,
           color: inkPrimary,
         ),
@@ -379,7 +388,7 @@ class AppTheme {
         bodyMedium: TextStyle(
           fontSize: 16.5,
           fontWeight: FontWeight.w500,
-          color: inkSecondary,
+          color: inkBody,
           height: 1.5,
         ),
         labelLarge: TextStyle(
@@ -396,7 +405,7 @@ class AppTheme {
         titleTextStyle: TextStyle(
           color: inkPrimary,
           fontSize: 20,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
         ),
       ),
@@ -479,7 +488,7 @@ class AppTheme {
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
           fontSize: 24,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
           letterSpacing: -0.5,
           color: darkInkPrimary,
         ),

@@ -293,7 +293,7 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
                     widget.title,
                     style: const TextStyle(
                       fontSize: 17,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -334,7 +334,7 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
                         entry.key,
                         style: TextStyle(
                           fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: AppTheme.muted(context),
                         ),
                       ),
@@ -396,7 +396,7 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
                   o.label,
                   style: TextStyle(
                     fontSize: 15,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w700,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w700,
                     color: AppTheme.ink(context),
                   ),
                 ),

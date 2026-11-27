@@ -139,7 +139,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 indicatorColor: group.color,
                 labelColor: group.color,
                 labelStyle: const TextStyle(
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   fontSize: 13.5,
                 ),
                 tabs: group.children
@@ -459,7 +459,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               _notebookTitle(space),
               style: TextStyle(
                 fontSize: 21,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 letterSpacing: -0.4,
                 color: AppTheme.ink(context),
               ),
@@ -565,7 +565,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     group.title,
                     style: TextStyle(
                       fontSize: 15,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       height: 1.25,
                       color: AppTheme.ink(context),
                       letterSpacing: -0.2,
@@ -576,7 +576,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     group.primaryMetric,
                     style: TextStyle(
                       fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: group.color,
                     ),
                   ),
@@ -618,7 +618,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             value,
             style: const TextStyle(
               fontSize: 16.5,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               color: Colors.white,
             ),
           ),
@@ -704,7 +704,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                           state.maskMoney('${_fmt(total)} đ'),
                           style: const TextStyle(
                             fontSize: 22,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                             color: AppTheme.primaryAmberDark,
                           ),
                         ),
@@ -746,7 +746,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       Text(
                         award.studentName,
                         style: TextStyle(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           fontSize: 16,
                           color: AppTheme.ink(context),
                         ),
@@ -812,7 +812,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 state.spaceTitleFor(AppSpace.clan),
                 style: TextStyle(
                   fontSize: 19,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppTheme.ink(context),
                 ),
               ),
@@ -867,7 +867,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   title: Text(
                     members[i].name,
                     style: const TextStyle(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       fontSize: 15,
                     ),
                   ),
@@ -909,7 +909,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             children: [
               Text(
                 loan.title,
-                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 4),
               StatusPill(
@@ -922,7 +922,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 'Dư nợ hiện tại: ${state.maskMoney('${_fmt(loan.remainingAmount)} đ')}',
                 style: const TextStyle(
                   fontSize: 20,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w800,
                   color: AppTheme.loveRoseDark,
                 ),
               ),
@@ -1158,7 +1158,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     Text(
                       loan.title,
                       style: TextStyle(
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         fontSize: 16,
                         height: 1.3,
                         color: AppTheme.ink(context),
@@ -1175,7 +1175,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       'Dư nợ: ${state.maskMoney('${_fmt(loan.remainingAmount)} đ')}',
                       style: const TextStyle(
                         fontSize: 20,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                         color: AppTheme.loveRoseDark,
                         fontFeatures: [FontFeature.tabularFigures()],
                       ),
@@ -1569,7 +1569,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                         Text(
                           'Sổ Tiêm Chủng (${state.activeSpace.shortLabel})',
                           style: const TextStyle(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             fontSize: 16,
                           ),
                         ),
@@ -2012,7 +2012,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                           Text(
                             ex.title,
                             style: const TextStyle(
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               fontSize: 14.5,
                             ),
                           ),
@@ -2067,7 +2067,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                           Text(
                             award.studentName,
                             style: TextStyle(
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               fontSize: 14.5,
                               color: AppTheme.ink(context),
                             ),
@@ -2134,7 +2134,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 '${v.name} (${v.plate})',
                 style: TextStyle(
                   fontSize: 19,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppTheme.ink(ctx),
                 ),
               ),
@@ -2404,7 +2404,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                                 Text(
                                   v.name,
                                   style: TextStyle(
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     fontSize: 16,
                                     height: 1.3,
                                     color: AppTheme.ink(context),
@@ -2428,7 +2428,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                                       child: Text(
                                         v.plate,
                                         style: const TextStyle(
-                                          fontWeight: FontWeight.w800,
+                                          fontWeight: FontWeight.w700,
                                           fontSize: 12,
                                           letterSpacing: 0.4,
                                         ),
@@ -2531,7 +2531,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       note.title,
                       style: const TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -2807,7 +2807,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                               child: Text(
                                 note.title,
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   fontSize: 15.5,
                                   height: 1.3,
                                   color: AppTheme.ink(context),
@@ -2971,7 +2971,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                             .replaceFirst('Thứ ', 'T')
                             .replaceFirst('Chủ Nhật', 'CN'),
                         style: const TextStyle(
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           fontSize: 12,
                           color: AppTheme.accentTeal,
                         ),

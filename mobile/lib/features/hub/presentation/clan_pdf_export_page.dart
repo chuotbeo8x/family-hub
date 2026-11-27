@@ -168,7 +168,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                     state.spaceTitleFor(AppSpace.clan),
                     style: const TextStyle(
                       fontSize: 17,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -203,7 +203,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                       members[i].name,
                       style: const TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -262,7 +262,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                             'Giỗ ${anniversaryPreview[i].member.relation} — ${anniversaryPreview[i].member.name}',
                             style: const TextStyle(
                               fontSize: 15.5,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -348,7 +348,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
               title,
               style: TextStyle(
                 fontSize: 15,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 color: selected ? color : AppTheme.ink(context),
               ),
             ),

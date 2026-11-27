@@ -257,7 +257,7 @@ Future<void> showAccountAuthSheet(
                             'Tài Khoản & Đồng Bộ',
                             style: TextStyle(
                               fontSize: 18,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppTheme.ink(ctx),
                             ),
                           ),
@@ -356,7 +356,7 @@ Future<void> showAccountAuthSheet(
                   const SizedBox(height: 14),
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.primaryEmerald,
+                      backgroundColor: AppTheme.primaryEmeraldDark,
                       minimumSize: const Size(double.infinity, 50),
                     ),
                     icon: Icon(
@@ -563,7 +563,7 @@ Future<void> showCreateInviteSheet(
                           : 'Mời Thành Viên Vào ${state.spaceTitleFor(space)}',
                   style: TextStyle(
                     fontSize: 18,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppTheme.ink(ctx),
                   ),
                 ),
@@ -709,7 +709,7 @@ Future<void> showCreateInviteSheet(
                           generated!.code,
                           style: TextStyle(
                             fontSize: 26,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                             letterSpacing: 3,
                             color: AppTheme.ink(ctx),
                           ),
@@ -780,7 +780,7 @@ Future<void> showCreateInviteSheet(
                     'Mã mời đang hoạt động (${activeInvites.length})',
                     style: TextStyle(
                       fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: AppTheme.muted(ctx),
                     ),
                   ),
@@ -810,7 +810,7 @@ Future<void> showCreateInviteSheet(
                                     inv.code,
                                     style: TextStyle(
                                       fontSize: 15,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w700,
                                       letterSpacing: 1.2,
                                       color: AppTheme.ink(ctx),
                                     ),
@@ -907,7 +907,7 @@ Future<bool> showRedeemInviteSheet(
                       : 'Nhập Mã Mời / Quét QR Gia Nhập',
                   style: TextStyle(
                     fontSize: 18,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppTheme.ink(ctx),
                   ),
                 ),
@@ -929,7 +929,7 @@ Future<bool> showRedeemInviteSheet(
                   onChanged: (_) => setSheetState(() {}),
                   style: const TextStyle(
                     fontSize: 18,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: 2,
                   ),
                   decoration: InputDecoration(
@@ -1166,7 +1166,7 @@ Future<void> showClaimAndMergeSheet(
                   'Quản Trị Hồ Sơ & Duyệt Liên Kết',
                   style: TextStyle(
                     fontSize: 18,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppTheme.ink(ctx),
                   ),
                 ),
@@ -1182,7 +1182,7 @@ Future<void> showClaimAndMergeSheet(
                   '1. Yêu cầu nhận hồ sơ chờ duyệt (${pendingClaims.length})',
                   style: TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppTheme.ink(ctx),
                   ),
                 ),
@@ -1236,7 +1236,7 @@ Future<void> showClaimAndMergeSheet(
                                 Expanded(
                                   child: FilledButton(
                                     style: FilledButton.styleFrom(
-                                      backgroundColor: AppTheme.primaryEmerald,
+                                      backgroundColor: AppTheme.primaryEmeraldDark,
                                     ),
                                     onPressed: () {
                                       state.approveClaimRequest(req.id);
@@ -1264,7 +1264,7 @@ Future<void> showClaimAndMergeSheet(
                   '2. Gộp hồ sơ trùng lặp (Bảo toàn Gia phả & Lịch sử)',
                   style: TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppTheme.ink(ctx),
                   ),
                 ),
@@ -1341,7 +1341,7 @@ Future<void> showClaimAndMergeSheet(
                   '3. Chuyển quyền ${space == AppSpace.clan ? 'Trưởng Họ' : 'Quản Trị Chính'}',
                   style: TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppTheme.ink(ctx),
                   ),
                 ),
