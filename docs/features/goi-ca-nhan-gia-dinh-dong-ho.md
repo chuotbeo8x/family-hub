@@ -1,6 +1,6 @@
 # Đặc tả: Gói Cá nhân · Gia đình · Dòng họ
 
-- Trạng thái: **chờ duyệt**
+- Trạng thái: **đã duyệt** (27/11/2026, cả 5 giả định ở mục 13 được đồng ý)
 - Ngày: 27/11/2026
 - Hướng đã chọn: **Cách A** — mô-đun gia đình mở hết ở mọi gói; chỉ giới hạn số lượng; mô-đun dòng họ chỉ mở ở gói Dòng họ (DEC-026).
 - Liên quan: DEC-010 (Freemium, không quảng cáo, Google Play Billing), DEC-001 (dòng họ là tuỳ chọn).
@@ -184,7 +184,7 @@ App **hiện lưu dữ liệu riêng trên từng máy**; phần máy chủ (`ba
 - Toàn bộ (gồm giai đoạn 0): **Lớn**.
 - Riêng gói + giới hạn + màn hình (giai đoạn 1), khi đã có đồng bộ: **Vừa**.
 
-## 13. Giả định cần bạn xác nhận
+## 13. Giả định (đã xác nhận 27/11/2026)
 
 1. **Họ chưa mua gói Dòng họ** vẫn dùng miễn phí ở mức cơ bản (cây 5 đời, 30 người), thay vì phải mua mới tạo được dòng họ.
 2. **Sơ đồ họ hàng trong nhà** giới hạn 3 đời (gói Cá nhân) / 5 đời (gói Gia đình); cây **trong Dòng họ** giới hạn 5 đời khi chưa mua gói.

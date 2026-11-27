@@ -294,7 +294,7 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
 ---
 
 ## DEC-026: Gói Cá nhân · Gia đình · Dòng họ — mở hết mô-đun gia đình, giới hạn theo số lượng
-- **Trạng thái:** Đã chọn hướng (27/11/2026); đặc tả chờ duyệt tại `docs/features/goi-ca-nhan-gia-dinh-dong-ho.md`.
+- **Trạng thái:** Đã chốt (27/11/2026); đặc tả đã duyệt tại `docs/features/goi-ca-nhan-gia-dinh-dong-ho.md` (cả 5 giả định: họ chưa mua gói dùng cây 5 đời/30 người; sơ đồ nhà 3/5 đời; dung lượng 500 MB/10 GB/1 GB/50 GB; gói Dòng họ tặng gói Gia đình cho 1 nhà; chỉ quản trị được mua).
 - **Quyết định:**
   - 3 gói đặt tên theo 3 loại không gian: **gói Cá nhân** (miễn phí), **gói Gia đình** (một nhà, một người mua cả nhà dùng), **gói Dòng họ** (một họ, giá theo nấc 100 / 300 / không giới hạn người dùng). Không dùng tên Lite / Plus / Ex.
   - **Mô-đun gia đình mở hết ở mọi gói**; gói Cá nhân chỉ giới hạn số lượng (6 người trong nhà, 5 giấy tờ két, dung lượng ảnh, sơ đồ 3 đời).
