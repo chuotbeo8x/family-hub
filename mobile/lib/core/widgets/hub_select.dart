@@ -443,7 +443,6 @@ class HubChoiceChips<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = AppTheme.isDark(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -458,18 +457,40 @@ class HubChoiceChips<T> extends StatelessWidget {
           ),
           const SizedBox(height: HubSpacing.xs),
         ],
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: options.map((o) {
+        // Up to 3 options share one row in equal widths (never wrap to a
+        // lonely second line); more options wrap.
+        if (options.length <= 3)
+          Row(
+            children: [
+              for (var i = 0; i < options.length; i++) ...[
+                if (i > 0) const SizedBox(width: HubSpacing.xs),
+                Expanded(child: chip(options[i], expand: true)),
+              ],
+            ],
+          )
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: options.map((o) => chip(o)).toList(),
+          ),
+      ],
+    );
+  }
+
+  Widget chip(HubSelectOption<T> o, {bool expand = false}) => Builder(builder: (context) {
+            final dark = AppTheme.isDark(context);
             final selected = o.value == value;
             final c = o.color ?? accentColor ?? AppTheme.primaryEmerald;
             return GestureDetector(
               onTap: () => onChanged(o.value),
               child: AnimatedContainer(
                 duration: HubMotion.fast,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.xs),
+                alignment: expand ? Alignment.center : null,
+                // Equal-width row: tighter padding and no icon so labels fit.
+                padding: EdgeInsets.symmetric(
+                    horizontal: expand ? HubSpacing.xxs : HubSpacing.sm,
+                    vertical: HubSpacing.xs),
                 decoration: BoxDecoration(
                   color: selected
                       ? AppTheme.tintSurface(context, c)
@@ -486,7 +507,7 @@ class HubChoiceChips<T> extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (o.icon != null) ...[
+                    if (o.icon != null && !expand) ...[
                       Icon(
                         o.icon,
                         size: 16,
@@ -494,25 +515,25 @@ class HubChoiceChips<T> extends StatelessWidget {
                       ),
                       const SizedBox(width: HubSpacing.xs),
                     ],
-                    Text(
-                      o.label,
-                      style: TextStyle(
-                        fontSize: HubFontSize.small,
-                        fontWeight: FontWeight.w700,
-                        color: selected
-                            ? AppTheme.accentText(context, c)
-                            : AppTheme.ink(context),
+                    Flexible(
+                      child: Text(
+                        o.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: HubFontSize.small,
+                          fontWeight: FontWeight.w700,
+                          color: selected
+                              ? AppTheme.accentText(context, c)
+                              : AppTheme.ink(context),
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
             );
-          }).toList(),
-        ),
-      ],
-    );
-  }
+      });
 }
 
 /// Reusable searchable Vietnam Province/City picker (63 provinces grouped by region).

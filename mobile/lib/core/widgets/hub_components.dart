@@ -1078,8 +1078,10 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    // The save button is the screen's primary action: same theme colour on
+    // every form (follows seasons), not the module's accent.
     final color = AppTheme.readableOnWhiteText(
-      widget.accentColor ?? AppTheme.primaryEmeraldDark,
+      Theme.of(context).colorScheme.primary,
     );
     final extras = widget.extraBottomActions?.call(context, setState) ?? const [];
 
@@ -1330,3 +1332,10 @@ class HubMemberRow extends StatelessWidget {
     );
   }
 }
+
+/// "Hôm nay" / "Ngày mai" / "Còn 5 ngày" — never "Còn 0 ngày".
+String daysLeftLabel(int days) => switch (days) {
+      <= 0 => 'Hôm nay',
+      1 => 'Ngày mai',
+      _ => 'Còn $days ngày',
+    };

@@ -216,7 +216,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                 color: AppTheme.accentIndigo,
               ),
               title: const Text(
-                'Giờ thực hiện (tùy chọn)',
+                'Giờ (tùy chọn)',
                 style: TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w600),
               ),
               subtitle: Text(

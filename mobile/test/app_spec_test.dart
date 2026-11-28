@@ -373,7 +373,7 @@ void main() {
 
       // Must NOT open a cramped AlertDialog — must open a full-screen Scaffold form
       expect(find.byType(AlertDialog), findsNothing);
-      expect(find.text('Thêm Sự Kiện Mới'), findsOneWidget);
+      expect(find.text('Thêm lịch'), findsOneWidget);
       expect(find.text('Lưu'), findsWidgets);
 
       // Enter an event title and save
@@ -381,8 +381,8 @@ void main() {
       await tester.tap(find.text('Lưu').first);
       await tester.pumpAndSettle();
 
-      // Returned to CalendarScreen and event is visible in Day & Week Summary
-      expect(find.text('Thêm Sự Kiện Mới'), findsNothing);
+      // Returned to CalendarScreen (form closed) and event is visible in Day & Week Summary
+      expect(find.text('Tên sự kiện'), findsNothing);
       await tester.scrollUntilVisible(
         find.text('Họp mặt cuối tuần').first,
         200,

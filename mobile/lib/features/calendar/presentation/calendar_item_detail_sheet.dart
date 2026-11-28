@@ -255,7 +255,7 @@ void showUnifiedCalendarItemDetailSheet(
                   const SizedBox(height: HubSpacing.xs),
                   FilledButton.tonalIcon(
                     icon: const Icon(Icons.auto_stories_rounded, size: 19),
-                    label: Text('Đọc ${matchedHeritage.title}'),
+                    label: const Text('Đọc văn khấn'),
                     onPressed: () {
                       Navigator.pop(ctx);
                       HeritageModuleView.openArticleReader(

@@ -139,12 +139,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
       spaceFilter: _spaceFilter,
       typeFilter: _typeFilter,
     );
-    final weekItems = state.unifiedEventsInRange(
-      weekStart,
-      weekEnd,
-      spaceFilter: _spaceFilter,
-      typeFilter: _typeFilter,
-    );
+    // A task that repeats every day would fill the week summary with the same
+    // line seven times: list each repeating task once (its first day).
+    final seenTasks = <String>{};
+    final weekItems = state
+        .unifiedEventsInRange(
+          weekStart,
+          weekEnd,
+          spaceFilter: _spaceFilter,
+          typeFilter: _typeFilter,
+        )
+        .where((i) =>
+            i.sourceType != CalendarSourceType.task || seenTasks.add(i.title))
+        .toList();
 
     final nextAnniv = state.getNextAnniversary(DateTime.now());
 
@@ -429,7 +436,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       ? nextAnniv.member.biography
                       : '${nextAnniv.member.branch}',
                   lunarLabel:
-                      '${nextAnniv.member.deathAnniversaryLunar} • Còn ${nextAnniv.daysUntil} ngày',
+                      '${nextAnniv.member.deathAnniversaryLunar} • ${daysLeftLabel(nextAnniv.daysUntil)}',
                   heritageKeyword: 'Giỗ',
                   burialMemberId: nextAnniv.member.id,
                 );
@@ -484,7 +491,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           ),
                         ),
                         Text(
-                          '${nextAnniv.solarDate.formatted} (Âm ${nextAnniv.member.deathAnniversaryLunar}) • Còn ${nextAnniv.daysUntil} ngày',
+                          '${nextAnniv.solarDate.formatted} (Âm ${nextAnniv.member.deathAnniversaryLunar}) • ${daysLeftLabel(nextAnniv.daysUntil)}',
                           style: TextStyle(
                             fontSize: HubFontSize.caption,
                             color: AppTheme.muted(context),
@@ -921,7 +928,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
     openFullScreenForm(
       context: context,
-      title: existing == null ? 'Thêm Sự Kiện Mới' : 'Chỉnh Sửa Sự Kiện',
+      title: existing == null ? 'Thêm lịch' : 'Sửa lịch',
       deleteLabel: existing != null ? 'Xóa sự kiện này' : null,
       onDelete: existing != null
           ? () => state.removeCustomEvent(existing.id)
