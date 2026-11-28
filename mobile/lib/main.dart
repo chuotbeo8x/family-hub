@@ -551,6 +551,9 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
       appBar: AppBar(
         toolbarHeight: 64,
         titleSpacing: 16,
+        // Let the pills' soft shadows spill below the bar instead of being
+        // cut on a hard line.
+        clipBehavior: Clip.none,
         title: GestureDetector(
           onTap: () => _showSpacePicker(context, state),
           child: Container(
