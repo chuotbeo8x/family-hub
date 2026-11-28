@@ -119,18 +119,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Brand: Gia Ký · Sổ tay gia đình.
-          Center(
-            child: Semantics(
-              label: 'Gia Ký, sổ tay gia đình',
-              child: Image.asset(
-                'assets/brand/giaky_wordmark.png',
-                height: 70,
-                excludeFromSemantics: true,
-              ),
-            ),
-          ),
-          const SizedBox(height: HubSpacing.md),
           Container(
             padding: const EdgeInsets.all(HubSpacing.lg),
             decoration: BoxDecoration(
@@ -145,6 +133,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Brand (white on the green card): Gia Ký · Sổ tay gia đình.
+                Semantics(
+                  label: 'Gia Ký, sổ tay gia đình',
+                  child: ExcludeSemantics(
+                    child: Row(
+                      children: [
+                        Image.asset('assets/brand/giaky_mark_white.png',
+                            height: 30),
+                        const SizedBox(width: HubSpacing.xs),
+                        Image.asset('assets/brand/giaky_wordmark_white.png',
+                            height: 34),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: HubSpacing.md),
                 const Text(
                   'Gìn giữ nếp nhà,\nkết nối nhiều thế hệ',
                   style: TextStyle(

@@ -380,6 +380,6 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
 - **Trạng thái:** Đã chốt (28/11/2026). Logo chủ dự án đưa lên `main`: `docs/logo-giaky-v2.svg` (biểu tượng sổ + ngòi bút), `docs/logo-giaky-wordmark-tagline.svg` (chữ "Gia Ký · Sổ tay gia đình").
 - **Quyết định:**
   - Tên app trên máy và trong app: **Gia Ký** (thay "Family Hub" ở tên app, tin nhắn mời, chia sẻ, sao lưu, giới thiệu).
-  - Icon app: biểu tượng sổ trên nền trắng (icon thích ứng Android + icon thường). Màn khởi động: nền trắng, biểu tượng ở giữa. Màn bắt đầu: chữ "Gia Ký · Sổ tay gia đình" trên cùng.
+  - Icon app: biểu tượng sổ trên nền trắng (icon thích ứng Android + icon thường). Màn khởi động: nền trắng, biểu tượng ở giữa. Màn bắt đầu: logo màu trắng, nhỏ, đặt trong thẻ xanh lục phía trên câu "Gìn giữ nếp nhà…" (chủ dự án chọn kiểu B, nền xanh như cũ).
   - **Giữ màu chính xanh lục** của app (DEC-025); màu hồng đỏ – cam của logo chỉ dùng cho logo.
 - **Ghi chú kỹ thuật:** ảnh logo xuất từ SVG ra PNG (`assets/brand/`, `android/.../mipmap-*`, `drawable-*/splash_logo.png`); mã nội bộ (tên gói, kênh thông báo `family_hub_*`, tên lớp) giữ nguyên để không mất dữ liệu và cài đè được bản cũ.
