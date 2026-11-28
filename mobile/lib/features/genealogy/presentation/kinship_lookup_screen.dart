@@ -1,0 +1,236 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/state/app_state.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/kinship_resolver.dart';
+import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/hub_select.dart';
+import '../../members/presentation/member_profile_screen.dart';
+import '../data/genealogy_state.dart';
+
+// DEC-016: how two people in the family tree address each other, and how
+// they are connected through their nearest common ancestor.
+
+Future<void> openKinshipLookup(BuildContext context, {String? otherId}) {
+  return Navigator.of(context).push(
+    HubPageRoute<void>(builder: (_) => KinshipLookupScreen(initialOther: otherId)),
+  );
+}
+
+/// Path from [a] up to the nearest common ancestor and down to [b];
+/// null when they share no ancestor on the tree (in-laws).
+({List<ClanMember> up, ClanMember ancestor, List<ClanMember> down})?
+    commonAncestorPath(GenealogyState g, String a, String b) {
+  final byId = {for (final m in g.members) m.id: m};
+  List<String> chain(String id) {
+    final out = <String>[];
+    String? cur = id;
+    while (cur != null && byId.containsKey(cur) && !out.contains(cur)) {
+      out.add(cur);
+      cur = byId[cur]!.parentId;
+    }
+    return out;
+  }
+
+  final ca = chain(a);
+  final cb = chain(b);
+  for (var j = 0; j < cb.length; j++) {
+    final i = ca.indexOf(cb[j]);
+    if (i != -1) {
+      return (
+        up: [for (final id in ca.sublist(0, i)) byId[id]!],
+        ancestor: byId[ca[i]]!,
+        down: [for (final id in cb.sublist(0, j).reversed) byId[id]!],
+      );
+    }
+  }
+  return null;
+}
+
+/// What [from] calls [to] ('Bác', 'Em họ'…).
+String kinshipCall(FamilyHubState state, String from, String to) =>
+    RelativeKinshipResolver.resolve(
+      egoId: from,
+      targetId: to,
+      members: state.genealogy.members,
+      edges: state.genealogy.edges,
+      persons: {for (final p in state.allPersons) p.id: p},
+      fallbackRelation: 'Họ hàng',
+    );
+
+class KinshipLookupScreen extends StatefulWidget {
+  final String? initialOther;
+  const KinshipLookupScreen({super.key, this.initialOther});
+
+  @override
+  State<KinshipLookupScreen> createState() => _KinshipLookupScreenState();
+}
+
+class _KinshipLookupScreenState extends State<KinshipLookupScreen> {
+  String? _a;
+  late String? _b = widget.initialOther;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = FamilyHubScope.of(context);
+    final g = state.genealogy;
+    _a ??= g.egoMember?.id;
+    final options = [
+      for (final m in g.members)
+        HubSelectOption<String>(
+          value: m.id,
+          label: m.name,
+          subtitle: 'Đời ${m.generation}${m.branch.isEmpty ? '' : ' · ${m.branch}'}',
+          group: 'Đời ${m.generation}',
+          icon: Icons.person_outline_rounded,
+        ),
+    ];
+    final a = _a == null ? null : g.findMember(_a!);
+    final b = _b == null ? null : g.findMember(_b!);
+    final ready = a != null && b != null && a.id != b.id;
+    final path = ready ? commonAncestorPath(g, a.id, b.id) : null;
+    final primary = Theme.of(context).colorScheme.primary;
+
+    return Scaffold(
+      backgroundColor: AppTheme.canvasColor(context),
+      appBar: AppBar(title: const Text('Tra cứu xưng hô')),
+      body: ListView(
+        physics: AppTheme.scrollPhysics,
+        padding: const EdgeInsets.fromLTRB(
+            HubSpacing.md, HubSpacing.xs, HubSpacing.md, HubSpacing.xl),
+        children: [
+          HubSelectField<String>(
+            label: 'Người thứ nhất',
+            sheetTitle: 'Chọn người thứ nhất',
+            value: _a,
+            options: options,
+            enableSearch: true,
+            searchHint: 'Tìm tên',
+            onChanged: (v) => setState(() => _a = v),
+          ),
+          HubGap.sm,
+          HubSelectField<String>(
+            label: 'Người thứ hai',
+            sheetTitle: 'Chọn người thứ hai',
+            value: _b,
+            options: options,
+            enableSearch: true,
+            searchHint: 'Tìm tên',
+            onChanged: (v) => setState(() => _b = v),
+          ),
+          HubGap.md,
+          if (!ready)
+            Text(
+              'Chọn hai người khác nhau trên gia phả.',
+              style: HubText.bodySmall(context)
+                  .copyWith(color: AppTheme.muted(context)),
+            )
+          else ...[
+            for (final (from, to) in [(a, b), (b, a)]) ...[
+              SoftSurfaceCard(
+                padding: const EdgeInsets.all(HubSpacing.md),
+                color: AppTheme.tintSurface(context, primary),
+                boxShadow: const [],
+                child: Text.rich(
+                  TextSpan(
+                    style: HubText.title(context),
+                    children: [
+                      TextSpan(text: '${from.name} gọi ${to.name} là '),
+                      TextSpan(
+                        text: kinshipCall(state, from.id, to.id).toLowerCase(),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.accentText(context, primary),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              HubGap.xs,
+            ],
+            HubGap.sm,
+            Text('Đường nối', style: HubText.heading(context)),
+            HubGap.xs,
+            if (path == null)
+              Text(
+                'Hai người không cùng dòng máu trên cây; có thể là họ hàng '
+                'bên vợ hoặc bên chồng.',
+                style: HubText.bodySmall(context)
+                    .copyWith(color: AppTheme.muted(context)),
+              )
+            else
+              _PathView(path: path),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PathView extends StatelessWidget {
+  final ({List<ClanMember> up, ClanMember ancestor, List<ClanMember> down})
+      path;
+  const _PathView({required this.path});
+
+  @override
+  Widget build(BuildContext context) {
+    final steps = [...path.up, path.ancestor, ...path.down];
+    return SoftSurfaceCard(
+      padding: const EdgeInsets.all(HubSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < steps.length; i++) ...[
+            if (i > 0)
+              Padding(
+                padding: const EdgeInsets.only(left: 17),
+                child: Icon(
+                  i <= path.up.length
+                      ? Icons.arrow_upward_rounded
+                      : Icons.arrow_downward_rounded,
+                  size: 16,
+                  color: AppTheme.muted(context),
+                ),
+              ),
+            InkWell(
+              borderRadius: HubRadius.smAll,
+              onTap: () => openMemberProfile(context, steps[i].id),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
+                child: Row(
+                  children: [
+                    PersonMonogramAvatar(
+                      name: steps[i].name,
+                      size: 36,
+                      ringColor: steps[i].id == path.ancestor.id
+                          ? AppTheme.primaryAmber
+                          : null,
+                    ),
+                    HubGap.sm,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(steps[i].name,
+                              style: HubText.title(context)
+                                  .copyWith(fontWeight: FontWeight.w600)),
+                          Text(
+                            steps[i].id == path.ancestor.id
+                                ? 'Tổ chung gần nhất · Đời ${steps[i].generation}'
+                                : 'Đời ${steps[i].generation}',
+                            style: HubText.caption(context),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

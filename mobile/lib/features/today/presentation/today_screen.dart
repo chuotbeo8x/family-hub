@@ -10,6 +10,7 @@ import '../../../core/widgets/hub_components.dart';
 import '../../calendar/presentation/calendar_item_detail_sheet.dart';
 import '../../notebook/presentation/heritage_module_view.dart';
 import '../../events/presentation/invitation_screens.dart';
+import '../../genealogy/presentation/tomb_journey_screen.dart';
 import '../../members/presentation/member_profile_screen.dart';
 import '../../notebook/presentation/item_detail_sheets.dart';
 
@@ -1288,12 +1289,9 @@ class _TodayScreenState extends State<TodayScreen> {
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 8),
                                       ),
-                                      onPressed: () {
-                                        state.setSpace(AppSpace.clan);
-                                        state.setTabIndex(3);
-                                      },
+                                      onPressed: () => openTombJourney(context),
                                       child: const Text(
-                                        'Mộ phần',
+                                        'Tảo mộ',
                                         style: TextStyle(
                                             fontWeight: FontWeight.w700),
                                       ),

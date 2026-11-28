@@ -11,6 +11,7 @@ import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../genealogy/data/genealogy_state.dart' show clanTraditionalTitles;
+import '../../genealogy/presentation/branch_merge_screen.dart' show RecentMergesSection;
 import '../../hub/presentation/clan_start.dart';
 import '../../members/presentation/member_profile_screen.dart';
 import '../../onboarding/presentation/account_identity_sheets.dart';
@@ -1536,6 +1537,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onChanged: (v) => state.updateSpaceSettings(
                           cfg.copyWith(hideFormerSpouses: v)),
                     ),
+                    const RecentMergesSection(),
                     const SizedBox(height: HubSpacing.xs),
                     Text(
                       'Lời tựa Sách gia phả:',

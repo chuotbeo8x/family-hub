@@ -49,6 +49,7 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   3. **Sáp nhập 2 bản Đại tộc song song:** Chọn Cụ Thủy tổ làm Nút Neo → đối chiếu đệ quy từ đời trên xuống dưới, gom *Nếp nhà / Lịch giỗ / Quỹ họ* vào hàng đợi chờ Ban biên tập duyệt gộp.
 
 
+- **Đã làm (28/11/2026, v15 nấc 1c), bản trên máy:** quản trị nhánh phụ "Gửi nhánh để ghép" (mã chữ qua Zalo/SMS); cây chính dán mã → chọn người neo (gợi ý theo tên không dấu + năm sinh) → xem trước Xanh (thêm mới) / Vàng (gộp, thông tin khác đưa vào tiểu sử "Theo nhánh ghép") / Đỏ (bắt buộc chọn cùng người hay khác người) → ghép; người gửi thành Biên tập viên chi; hoàn tác trong 30 ngày ở Cài đặt dòng họ. Mã ghép trực tiếp qua máy chủ làm ở Đợt 5; sáp nhập 2 đại tộc song song (kịch bản 3) chưa làm.
 ---
 
 ## DEC-005: Mô hình 2 bên Nội – Ngoại & Phân tầng nhắc lịch giỗ theo từng Dòng họ
@@ -187,6 +188,7 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
 - **Nguyên tắc chống phình app:** Mọi module phụ vẫn giữ cơ chế **Bật/Tắt độc lập theo từng Không gian** (`OptionalModule`) để giao diện luôn gọn gàng theo đúng nhu cầu từng nhà.
 
 
+- **Đã làm phần 1 (28/11/2026, v15 nấc 1c):** Tra cứu xưng hô giữa 2 người bất kỳ (hai chiều + đường nối qua tổ chung gần nhất); Hành trình tảo mộ (nhóm theo nghĩa trang, chỉ đường từng mộ, "Đi lần lượt" qua mọi mộ có vị trí, đánh dấu đã viếng, tình trạng mộ và ghi chú tu sửa). Mở từ nút ⋯ trên cây gia phả, nút "Xưng hô với tôi" ở thẻ người, nút "Tảo mộ" dịp Thanh minh ở Hôm nay. Sổ Vàng Khuyến Học (phần 2) làm ở Đợt 2.
 ---
 
 ## DEC-017: Nâng cấp Chế Độ Người Cao Tuổi (Senior Mode) — Chăm sóc từ xa & Chống bấm nhầm

@@ -95,6 +95,11 @@ class ClanMember {
   /// The person (or an admin for an elder without the app) lets the whole
   /// clan see the phone number; otherwise only close family (DEC-006).
   final bool shareContactWithClan;
+
+  /// Grave condition for the tomb-sweeping list (DEC-016):
+  /// '' | 'good' | 'needsRepair' | 'repaired', with a short note.
+  final String graveStatus;
+  final String graveStatusNote;
   final String? parentId;
   final String? spouseId;
   final String side; // 'PATERNAL' | 'MATERNAL' | 'SELF' | 'SPOUSE'
@@ -124,6 +129,8 @@ class ClanMember {
     this.burialPhotoPath,
     this.traditionalTitle = '',
     this.shareContactWithClan = false,
+    this.graveStatus = '',
+    this.graveStatusNote = '',
     this.parentId,
     this.spouseId,
     this.side = 'PATERNAL',
@@ -168,6 +175,8 @@ class ClanMember {
         'burialPhotoPath': burialPhotoPath,
         if (traditionalTitle.isNotEmpty) 'traditionalTitle': traditionalTitle,
         if (shareContactWithClan) 'shareContactWithClan': true,
+        if (graveStatus.isNotEmpty) 'graveStatus': graveStatus,
+        if (graveStatusNote.isNotEmpty) 'graveStatusNote': graveStatusNote,
         'parentId': parentId,
         'spouseId': spouseId,
         'side': side,
@@ -198,6 +207,8 @@ class ClanMember {
         burialPhotoPath: json['burialPhotoPath'] as String?,
         traditionalTitle: json['traditionalTitle'] as String? ?? '',
         shareContactWithClan: json['shareContactWithClan'] as bool? ?? false,
+        graveStatus: json['graveStatus'] as String? ?? '',
+        graveStatusNote: json['graveStatusNote'] as String? ?? '',
         parentId: json['parentId'] as String?,
         spouseId: json['spouseId'] as String?,
         side: json['side'] as String? ?? 'PATERNAL',
@@ -206,6 +217,10 @@ class ClanMember {
                 .toList() ??
             const [],
       );
+
+  /// Same person data under a new id (used when grafting a branch).
+  ClanMember cloneWithId(String newId) =>
+      ClanMember.fromJson({...toJson(), 'id': newId});
 
   ClanMember copyWith({
     String? name,
@@ -235,6 +250,8 @@ class ClanMember {
     bool clearBurialPhoto = false,
     String? traditionalTitle,
     bool? shareContactWithClan,
+    String? graveStatus,
+    String? graveStatusNote,
     String? parentId,
     bool clearParent = false,
     String? spouseId,
@@ -278,6 +295,8 @@ class ClanMember {
           : (burialPhotoPath ?? this.burialPhotoPath),
       traditionalTitle: traditionalTitle ?? this.traditionalTitle,
       shareContactWithClan: shareContactWithClan ?? this.shareContactWithClan,
+      graveStatus: graveStatus ?? this.graveStatus,
+      graveStatusNote: graveStatusNote ?? this.graveStatusNote,
       parentId: clearParent ? null : (parentId ?? this.parentId),
       spouseId: clearSpouse ? null : (spouseId ?? this.spouseId),
       side: side ?? this.side,
@@ -825,3 +844,10 @@ class GenealogyState extends ChangeNotifier {
 
 /// Traditional clan titles (DEC-002), separate from app roles.
 const clanTraditionalTitles = ['Trưởng họ', 'Trưởng chi', 'Hội đồng gia tộc'];
+
+/// Labels for [ClanMember.graveStatus] (DEC-016).
+const graveStatusLabels = <String, String>{
+  'good': 'Mộ tốt',
+  'needsRepair': 'Cần tu sửa',
+  'repaired': 'Đã tu sửa',
+};

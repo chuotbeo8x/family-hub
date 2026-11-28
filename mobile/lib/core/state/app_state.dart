@@ -9,6 +9,7 @@ import '../theme/seasonal_theme.dart';
 import '../utils/kinship_resolver.dart';
 import '../utils/lunar_calendar.dart';
 import '../utils/vietnamese_utils.dart';
+import '../../features/genealogy/data/branch_merge.dart';
 import '../../features/genealogy/data/genealogy_state.dart';
 import 'extra_module_models.dart';
 import 'identity_models.dart';
@@ -2974,6 +2975,92 @@ class FamilyHubState extends ChangeNotifier {
     if (m == null || m.parentId != me) return false;
     final year = m.birthYear;
     return year == null || DateTime.now().year - year < 16;
+  }
+
+  // ---- Branch merge (DEC-004) ----
+  /// Tree snapshots taken before each merge, kept 30 days for "Hoàn tác".
+  final List<Map<String, dynamic>> _mergeSnapshots = [];
+
+  List<({String id, DateTime at, String summary})> get recentMerges {
+    _pruneMergeSnapshots();
+    return [
+      for (final m in _mergeSnapshots)
+        (
+          id: m['id'] as String,
+          at: DateTime.parse(m['atIso'] as String),
+          summary: m['summary'] as String,
+        ),
+    ];
+  }
+
+  void _pruneMergeSnapshots([DateTime? now]) {
+    final cutoff = (now ?? DateTime.now()).subtract(const Duration(days: 30));
+    _mergeSnapshots.removeWhere(
+        (m) => DateTime.parse(m['atIso'] as String).isBefore(cutoff));
+  }
+
+  /// Grafts the branch; null while a conflict is unanswered. The sender
+  /// becomes a branch editor of the clan when they are in the branch.
+  String? applyBranchMerge(MergePlan plan, Map<String, bool> sameAsMatch) {
+    final before = genealogy.toJson();
+    _suppressGenealogyListener = true;
+    final mapped = applyMerge(plan, genealogy, sameAsMatch);
+    _suppressGenealogyListener = false;
+    if (mapped == null) return null;
+    final added = mapped.values.where((v) => v.startsWith('mg_')).length;
+    final merged = mapped.length - added;
+    final summary = 'Ghép nhánh ${plan.package.clanName.isEmpty ? plan.package.senderName : plan.package.clanName}: '
+        'thêm $added, gộp $merged';
+    final now = DateTime.now();
+    _mergeSnapshots.insert(0, {
+      'id': 'merge_${now.microsecondsSinceEpoch}',
+      'atIso': now.toIso8601String(),
+      'summary': summary,
+      'tree': before,
+    });
+    _pruneMergeSnapshots(now);
+    final senderMine = mapped[plan.package.senderId];
+    if (senderMine != null) {
+      final clan = spaceSettings(AppSpace.clan);
+      final idx =
+          clan.members.indexWhere((m) => m.effectivePersonId == senderMine);
+      if (idx == -1) {
+        addSpaceMember(
+          AppSpace.clan,
+          SpaceMember(
+            id: 'mem_merge_${now.microsecondsSinceEpoch}',
+            personId: senderMine,
+            name: genealogy.findMember(senderMine)?.name ??
+                plan.package.senderName,
+            relation: 'Thành viên',
+            role: 'Biên tập viên chi',
+            accessLevel: SpaceAccessLevel.manager,
+          ),
+        );
+      } else if (clan.members[idx].accessLevel == SpaceAccessLevel.member ||
+          clan.members[idx].accessLevel == SpaceAccessLevel.viewer) {
+        updateSpaceMember(
+          AppSpace.clan,
+          clan.members[idx].copyWith(accessLevel: SpaceAccessLevel.manager),
+        );
+      }
+    }
+    logVaultAudit(summary);
+    _commit();
+    return summary;
+  }
+
+  /// Puts the tree back as it was before merge [id] (later edits are lost).
+  bool undoBranchMerge(String id) {
+    final idx = _mergeSnapshots.indexWhere((m) => m['id'] == id);
+    if (idx == -1) return false;
+    final tree = _mergeSnapshots[idx]['tree'] as Map<String, dynamic>;
+    _suppressGenealogyListener = true;
+    genealogy.loadFromJson(tree);
+    _suppressGenealogyListener = false;
+    _mergeSnapshots.removeRange(0, idx + 1);
+    _commit();
+    return true;
   }
 
   final List<TreeChangeRequest> _treeChanges = [];
@@ -7611,6 +7698,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       'eventRsvps': _eventRsvps.map((e) => e.toJson()).toList(),
       'eventInvitations': _invitations.map((e) => e.toJson()).toList(),
       'treeChanges': _treeChanges.map((e) => e.toJson()).toList(),
+      'mergeSnapshots': _mergeSnapshots,
       'appSettings': _appSettings.toJson(),
       'userProfile': _userProfile.toJson(),
       'spaceSettings': {
@@ -7771,6 +7859,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     loadList('eventRsvps', _eventRsvps, EventRsvp.fromJson);
     loadList('eventInvitations', _invitations, EventInvitation.fromJson);
     loadList('treeChanges', _treeChanges, TreeChangeRequest.fromJson);
+    if (j['mergeSnapshots'] is List<dynamic>) {
+      _mergeSnapshots
+        ..clear()
+        ..addAll((j['mergeSnapshots'] as List<dynamic>)
+            .map((e) => Map<String, dynamic>.from(e as Map)));
+    }
 
     if (j['careLastContactedIso'] is Map<String, dynamic>) {
       _careLastContactedIso

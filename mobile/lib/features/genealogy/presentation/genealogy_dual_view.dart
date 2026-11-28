@@ -13,6 +13,9 @@ import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../data/genealogy_state.dart';
 import '../widgets/ego_network_graph_widget.dart';
+import 'branch_merge_screen.dart';
+import 'kinship_lookup_screen.dart';
+import 'tomb_journey_screen.dart';
 import '../widgets/patrilineal_tree_widget.dart';
 
 enum GenealogyViewMode {
@@ -135,6 +138,34 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
       state.removeMarriage(member.id, otherId);
     } else {
       state.setMarriage(member.id, otherId, status == 'married' ? '' : status);
+    }
+  }
+
+  /// Tools on the tree: kinship lookup, tomb journey, branch merge.
+  Future<void> _showTreeMenu(GenealogyState state) async {
+    final canEdit = FamilyHubScope.maybeOf(context)?.canEditGenealogy ?? true;
+    final act = await showHubActionSheet<String>(
+      context: context,
+      title: 'Gia phả',
+      actions: [
+        const HubSheetAction('kin', 'Tra cứu xưng hô', Icons.record_voice_over_outlined),
+        const HubSheetAction('tomb', 'Hành trình tảo mộ', Icons.local_florist_outlined),
+        if (canEdit) ...[
+          const HubSheetAction('send', 'Gửi nhánh để ghép', Icons.ios_share_rounded),
+          const HubSheetAction('merge', 'Ghép nhánh vào cây', Icons.call_merge_rounded),
+        ],
+      ],
+    );
+    if (act == null || !mounted) return;
+    switch (act) {
+      case 'kin':
+        await openKinshipLookup(context);
+      case 'tomb':
+        await openTombJourney(context);
+      case 'send':
+        await shareBranchForMerge(context);
+      case 'merge':
+        await openBranchMerge(context);
     }
   }
 
@@ -606,6 +637,20 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                     ),
                   ),
                   const SizedBox(height: HubSpacing.sm),
+                ],
+                if (member.id != state.egoMemberId) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.record_voice_over_outlined, size: 18),
+                      label: _fitLabel('Xưng hô với tôi'),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        openKinshipLookup(context, otherId: member.id);
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: HubSpacing.xs),
                 ],
                 if (appState?.canEditGenealogy ?? true) ...[
                   SizedBox(
@@ -1328,6 +1373,12 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                         ),
                       ],
                     ),
+                  ),
+                  const SizedBox(width: HubSpacing.xs),
+                  IconButton.filledTonal(
+                    tooltip: 'Thêm lựa chọn',
+                    icon: const Icon(Icons.more_horiz_rounded),
+                    onPressed: () => _showTreeMenu(state),
                   ),
                   if (FamilyHubScope.maybeOf(context)?.canEditGenealogy ??
                       true) ...[
