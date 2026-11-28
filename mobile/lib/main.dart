@@ -92,7 +92,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
           final textScale = _state.appSettings.textScale;
           final season = _state.activeSeasonalTheme;
           return MaterialApp(
-            title: 'Family Hub',
+            title: 'Gia Ký',
             debugShowCheckedModeBanner: false,
             themeAnimationDuration: Duration.zero,
             theme: _state.isSeniorMode

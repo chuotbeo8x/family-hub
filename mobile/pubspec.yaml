@@ -30,6 +30,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/brand/
     - assets/fonts/google_sans_flex/OFL.txt
   # Google Sans Flex (SIL OFL 1.1, see assets/fonts/google_sans_flex/OFL.txt).
   # Static weights cut from the variable font, Latin + Vietnamese only.

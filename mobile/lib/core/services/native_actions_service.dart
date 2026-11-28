@@ -107,7 +107,7 @@ class NativeActionsService {
   }) async {
     final pdf = pw.Document(
       title: 'Gia Pha $clanName',
-      author: 'Family Hub',
+      author: 'Gia Ký',
     );
 
     final currentYear = DateTime.now().year;
@@ -313,7 +313,7 @@ class NativeActionsService {
         ShareParams(
           files: [XFile(filePath)],
           subject: 'Sách Gia Phả $clanName ($currentYear)',
-          text: 'Sách Gia Phả xuất từ Family Hub',
+          text: 'Sách Gia Phả xuất từ Gia Ký',
         ),
       );
     }
@@ -332,7 +332,7 @@ class NativeActionsService {
   }) async {
     final pdf = pw.Document(
       title: 'Lich Gio Chap $clanName Nam $year',
-      author: 'Family Hub',
+      author: 'Gia Ký',
     );
     String asciiSafe(String input) => _stripVietnameseDiacritics(input);
 
@@ -487,7 +487,7 @@ class NativeActionsService {
         ShareParams(
           files: [XFile(filePath)],
           subject: 'Lịch Giỗ Chạp $clanName năm $year',
-          text: 'Lịch giỗ năm $year từ Family Hub',
+          text: 'Lịch giỗ năm $year từ Gia Ký',
         ),
       );
     }
@@ -506,8 +506,8 @@ class NativeActionsService {
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(filePath)],
-        subject: 'Bản sao lưu dữ liệu Family Hub ($stamp)',
-        text: 'Bản sao lưu Family Hub.',
+        subject: 'Bản sao lưu dữ liệu Gia Ký ($stamp)',
+        text: 'Bản sao lưu Gia Ký.',
       ),
     );
     return filePath;

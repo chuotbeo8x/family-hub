@@ -711,7 +711,7 @@ Future<bool> verifySensitiveAccess(
   FamilyHubState state, {
   String title = 'Mở nội dung riêng tư',
   String subtitle =
-      'Nhập mã PIN của Family Hub:',
+      'Nhập mã PIN của Gia Ký:',
   bool forcePrompt = false,
 }) async {
   if (!forcePrompt && state.isSecuritySessionUnlocked) {

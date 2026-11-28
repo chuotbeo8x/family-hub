@@ -351,12 +351,12 @@ class SpaceInvite {
 
   String get shareMessage {
     if (isSeniorPairing) {
-      return 'Mã ghép máy cho ${targetPersonName ?? "ông bà"} vào $spaceName trên Family Hub: $code. Mở Family Hub, chọn "Máy của ông bà" rồi nhập mã.';
+      return 'Mã ghép máy cho ${targetPersonName ?? "ông bà"} vào $spaceName trên Gia Ký: $code. Mở Gia Ký, chọn "Máy của ông bà" rồi nhập mã.';
     }
     if (isDirectInvite) {
-      return '$createdByName mời $targetPersonName tham gia "$spaceName" trên Family Hub. Tải app và nhập mã mời: $code ($deepLink)';
+      return '$createdByName mời $targetPersonName tham gia "$spaceName" trên Gia Ký. Tải app và nhập mã mời: $code ($deepLink)';
     }
-    return '$createdByName mời bạn tham gia "$spaceName" trên Family Hub. Mở app và nhập mã mời: $code ($deepLink)';
+    return '$createdByName mời bạn tham gia "$spaceName" trên Gia Ký. Mở app và nhập mã mời: $code ($deepLink)';
   }
 
   SpaceInvite copyWith({

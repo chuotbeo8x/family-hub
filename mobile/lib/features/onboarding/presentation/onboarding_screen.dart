@@ -119,6 +119,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Brand: Gia Ký · Sổ tay gia đình.
+          Center(
+            child: Semantics(
+              label: 'Gia Ký, sổ tay gia đình',
+              child: Image.asset(
+                'assets/brand/giaky_wordmark.png',
+                height: 70,
+                excludeFromSemantics: true,
+              ),
+            ),
+          ),
+          const SizedBox(height: HubSpacing.md),
           Container(
             padding: const EdgeInsets.all(HubSpacing.lg),
             decoration: BoxDecoration(
@@ -133,30 +145,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.xxs),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.18),
-                    borderRadius: HubRadius.pillAll,
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.family_restroom_rounded,
-                          color: Colors.white, size: 15),
-                      SizedBox(width: HubSpacing.xs),
-                      Text(
-                        'Family Hub • Nếp Nhà Việt',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: HubFontSize.caption,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: HubSpacing.sm),
                 const Text(
                   'Gìn giữ nếp nhà,\nkết nối nhiều thế hệ',
                   style: TextStyle(

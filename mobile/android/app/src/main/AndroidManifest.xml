@@ -36,7 +36,7 @@
     </queries>
 
     <application
-        android:label="Family Hub"
+        android:label="Gia Ký"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

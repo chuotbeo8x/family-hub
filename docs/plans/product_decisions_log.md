@@ -375,3 +375,11 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - Hiện ở: Hôm nay ("Lời mời cần trả lời"), Lịch, tin nhắn, thông báo, Hộp thư → Cần duyệt. Bỏ 2 sự kiện viết cứng; thông báo giỗ trỏ đúng lời mời của ngày giỗ đó.
 - **Ngày âm lịch:** bộ chọn ngày có hai tab Dương lịch / Âm lịch, luôn hiện ngày tương ứng. Sự kiện chọn theo âm lịch có thể **lặp hằng năm theo âm lịch**; bật "Ngày giỗ" (cả ở Gia đình) thì mặc định âm lịch và lặp hằng năm. Ngày 30 rơi vào tháng thiếu thì lấy ngày 29. Form người đã mất trong Gia phả chọn ngày giỗ bằng bộ chọn này, bỏ giá trị điền sẵn.
 - **Mã người:** thuốc, tiêm chủng, lịch thi, khuyến học lưu `memberIds` theo người được chọn; hồ sơ tìm theo mã, dữ liệu cũ mới dò theo tên. Thẻ người còn sống trong Gia phả có nút "Xem hồ sơ".
+
+## DEC-033: Tên và logo "Gia Ký · Sổ tay gia đình"
+- **Trạng thái:** Đã chốt (28/11/2026). Logo chủ dự án đưa lên `main`: `docs/logo-giaky-v2.svg` (biểu tượng sổ + ngòi bút), `docs/logo-giaky-wordmark-tagline.svg` (chữ "Gia Ký · Sổ tay gia đình").
+- **Quyết định:**
+  - Tên app trên máy và trong app: **Gia Ký** (thay "Family Hub" ở tên app, tin nhắn mời, chia sẻ, sao lưu, giới thiệu).
+  - Icon app: biểu tượng sổ trên nền trắng (icon thích ứng Android + icon thường). Màn khởi động: nền trắng, biểu tượng ở giữa. Màn bắt đầu: chữ "Gia Ký · Sổ tay gia đình" trên cùng.
+  - **Giữ màu chính xanh lục** của app (DEC-025); màu hồng đỏ – cam của logo chỉ dùng cho logo.
+- **Ghi chú kỹ thuật:** ảnh logo xuất từ SVG ra PNG (`assets/brand/`, `android/.../mipmap-*`, `drawable-*/splash_logo.png`); mã nội bộ (tên gói, kênh thông báo `family_hub_*`, tên lớp) giữ nguyên để không mất dữ liệu và cài đè được bản cũ.

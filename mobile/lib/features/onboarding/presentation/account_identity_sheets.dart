@@ -750,8 +750,8 @@ Future<void> showCreateInviteSheet(
                                 onPressed: () {
                                   final inv = generated!;
                                   final msg = inv.isSeniorPairing
-                                      ? 'Mã ghép nối Family Hub cho ${inv.targetPersonName ?? 'Ông/Bà'}: ${inv.code}, dùng trong 30 phút. Mở Family Hub, chọn "Máy của ông bà" rồi nhập mã.'
-                                      : 'Mời bạn tham gia "${inv.spaceName}" trên Family Hub!\nMã mời: ${inv.code}\nMở Family Hub, chọn "Nhập mã mời" rồi gõ mã.';
+                                      ? 'Mã ghép nối Gia Ký cho ${inv.targetPersonName ?? 'Ông/Bà'}: ${inv.code}, dùng trong 30 phút. Mở Gia Ký, chọn "Máy của ông bà" rồi nhập mã.'
+                                      : 'Mời bạn tham gia "${inv.spaceName}" trên Gia Ký!\nMã mời: ${inv.code}\nMở Gia Ký, chọn "Nhập mã mời" rồi gõ mã.';
                                   NativeActionsService.shareTextContent(
                                     subject: 'Lời mời tham gia ${inv.spaceName}',
                                     text: msg,

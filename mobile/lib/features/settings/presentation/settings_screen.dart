@@ -683,7 +683,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     const Divider(height: 22),
                     Text(
-                      'Family Hub 1.0 · Lịch âm theo cách tính của Hồ Ngọc Đức',
+                      'Gia Ký 1.0 · Lịch âm theo cách tính của Hồ Ngọc Đức',
                       style: TextStyle(
                         fontSize: HubFontSize.caption,
                         color: AppTheme.muted(context),

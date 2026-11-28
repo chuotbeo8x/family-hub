@@ -5008,7 +5008,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         space: _activeSpace,
         priority: NotificationPriority.p1Action,
         category: NotificationCategory.message,
-        title: 'Thử nghiệm thông báo Family Hub',
+        title: 'Thử nghiệm thông báo Gia Ký',
         body:
             'Kênh thông báo đang hoạt động tốt lúc $hh:$mm! Bản tin sáng: ${_appSettings.dailyDigestEnabled ? _appSettings.dailyDigestTime : "Đang tắt"}.',
         createdAtIso: now.toIso8601String(),
