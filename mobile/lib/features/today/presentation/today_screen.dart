@@ -974,7 +974,7 @@ class _TodayScreenState extends State<TodayScreen> {
     final primaryMarker =
         culturalMarkers.isNotEmpty ? culturalMarkers.first : null;
     final matchingHeritage = primaryMarker?.heritageKeyword != null
-        ? state.findHeritageArticleForKeyword(primaryMarker!.heritageKeyword!)
+        ? state.prayerForOccasion(primaryMarker!.heritageKeyword!)
         : null;
 
     final filteredCare = _spaceFilter == null

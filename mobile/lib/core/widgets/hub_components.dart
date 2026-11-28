@@ -164,6 +164,20 @@ class HubEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Given a whole screen (Scaffold body, Expanded), sit near the top at
+    // content height instead of stretching into a tall empty card.
+    return LayoutBuilder(builder: (context, c) {
+      final card = _card(context);
+      if (!c.hasBoundedHeight) return card;
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+            HubSpacing.md, HubSpacing.xl, HubSpacing.md, HubSpacing.md),
+        child: SizedBox(width: double.infinity, child: card),
+      );
+    });
+  }
+
+  Widget _card(BuildContext context) {
     return SoftSurfaceCard(
       padding: const EdgeInsets.symmetric(
         horizontal: HubSpacing.md,

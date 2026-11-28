@@ -394,6 +394,11 @@ class HeritageArticle {
   final String? imagePath;
   final AppSpace spaceOwner;
 
+  /// Occasions this prayer is assigned to (văn khấn only): a kind such as
+  /// 'Giỗ' or 'Rằm' (see [prayerOccasionLabels]), or one event:
+  /// 'anniv:<memberId>' for one person's giỗ, 'event:<eventId>'.
+  final List<String> occasions;
+
   const HeritageArticle({
     required this.id,
     required this.title,
@@ -406,6 +411,7 @@ class HeritageArticle {
     this.pinned = false,
     this.imagePath,
     this.spaceOwner = AppSpace.clan,
+    this.occasions = const [],
   });
 
   HeritageArticle copyWith({
@@ -420,6 +426,7 @@ class HeritageArticle {
     String? imagePath,
     bool clearImage = false,
     AppSpace? spaceOwner,
+    List<String>? occasions,
   }) =>
       HeritageArticle(
         id: id,
@@ -433,12 +440,14 @@ class HeritageArticle {
         pinned: pinned ?? this.pinned,
         imagePath: clearImage ? null : (imagePath ?? this.imagePath),
         spaceOwner: spaceOwner ?? this.spaceOwner,
+        occasions: occasions ?? this.occasions,
       );
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'title': title,
         'category': category,
+        'occasions': occasions,
         'author': author,
         'authorId': authorId,
         'summary': summary,
@@ -461,5 +470,18 @@ class HeritageArticle {
         pinned: j['pinned'] as bool? ?? false,
         imagePath: j['imagePath'] as String?,
         spaceOwner: _parseSpaceSafe(j['spaceOwner'], AppSpace.clan),
+        occasions: [
+          for (final o in (j['occasions'] as List? ?? const [])) o.toString()
+        ],
       );
 }
+
+/// Kinds of occasion a văn khấn can be assigned to. The calendar's
+/// markers carry the same keys.
+const prayerOccasionLabels = <String, String>{
+  'Giỗ': 'Ngày giỗ, tảo mộ',
+  'Rằm': 'Rằm, Mùng 1 và lễ trong năm',
+  'Tết': 'Tết Nguyên Đán',
+  'Giao Thừa': 'Giao thừa',
+  'Ông Táo': 'Ông Công Ông Táo',
+};

@@ -183,6 +183,7 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - **Tự động điền ngữ cảnh sống vào bài khấn mẫu:** `{Ngày Âm lịch hôm nay}`, `{Năm Can Chi}`, `{Họ tên gia chủ}`, `{Địa chỉ nhà}`.
 
 - **Đã làm (28/11/2026, v16 nấc 2a):** bài văn cúng giữ màn hình sáng khi đang đọc, thanh cỡ chữ ở đáy (14–34), tự điền {Ngày Âm lịch hôm nay}, {Năm Can Chi}, {Họ tên gia chủ}, {Địa chỉ nhà} (ô thiếu dữ liệu tô vàng để đọc miệng); form viết bài có nút chèn các ô tự điền.
+- **Sửa (28/11/2026):** văn khấn được gán vào dịp, sự kiện không tự đoán bài. Trong bài văn cúng có mục "Dùng cho dịp": chọn loại (ngày giỗ, Rằm & Mùng 1, Tết, Giao thừa, Ông Táo) hoặc gán riêng cho giỗ một người hay một sự kiện. Mỗi dịp chỉ một bài. Dịp chưa gán thì không hiện nút "Đọc văn khấn"; trong chi tiết sự kiện có nút "Gán văn khấn cho dịp này".
 ---
 
 ## DEC-016: Cụm Cội Nguồn & Khuyến Học — Hành trình Tảo Mộ, Tra cứu Xưng Hô & Sổ Vàng

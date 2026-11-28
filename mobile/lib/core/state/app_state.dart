@@ -3756,6 +3756,7 @@ class FamilyHubState extends ChangeNotifier {
       updatedAt: '20/11/2026',
       pinned: true,
       spaceOwner: AppSpace.clan,
+      occasions: ['Giỗ'],
       content: '''Nam mô A Di Đà Phật! (3 lần)
 
 Con lạy chín phương Trời, mười phương Chư Phật, Chư Phật mười phương.
@@ -3821,6 +3822,7 @@ Mỗi dịp Thanh minh và Giỗ Tổ tháng Chạp, sân gạch trước nhà t
       updatedAt: '18/11/2026',
       pinned: true,
       spaceOwner: AppSpace.family,
+      occasions: ['Rằm'],
       content: '''Nam mô A Di Đà Phật! (3 lần)
 
 Con kính lạy chín phương Trời, mười phương Chư Phật, Chư Phật mười phương.
@@ -3876,20 +3878,74 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return list;
   }
 
-  /// Finds the best matching Nếp Nhà article (preferring Văn cúng) for a calendar keyword.
-  HeritageArticle? findHeritageArticleForKeyword(String keyword) {
-    final prayers = allPrayerArticles();
-    for (final a in prayers) {
-      if (matchesVietnameseQuery('${a.title} ${a.summary}', keyword)) {
-        return a;
+  /// The văn khấn assigned to [occasionKey] (a kind like 'Giỗ' or one
+  /// event like 'anniv:m2'). Nothing is guessed: unassigned means none.
+  HeritageArticle? prayerForOccasion(String occasionKey) {
+    for (final a in allPrayerArticles()) {
+      if (a.occasions.contains(occasionKey)) return a;
+    }
+    return null;
+  }
+
+  /// The specific occasion key of a calendar item, if it is one event.
+  static String? specificOccasionKey(UnifiedCalendarItem item) {
+    if (item.id.startsWith('u_anniv_')) return 'anniv:${item.sourceId}';
+    if (item.id.startsWith('u_ev_')) return 'event:${item.sourceId}';
+    return null;
+  }
+
+  /// Prayer for a calendar item: one assigned to this exact event first,
+  /// then one assigned to its kind of occasion.
+  HeritageArticle? prayerForCalendarItem(UnifiedCalendarItem item) {
+    final specific = specificOccasionKey(item);
+    if (specific != null) {
+      final p = prayerForOccasion(specific);
+      if (p != null) return p;
+    }
+    final kind = item.heritageKeyword ??
+        (item.sourceType == CalendarSourceType.anniversary ? 'Giỗ' : null);
+    return kind == null ? null : prayerForOccasion(kind);
+  }
+
+  /// Assigns a prayer to an occasion; one prayer per occasion, so it is
+  /// taken off any other prayer first.
+  void assignPrayer(String articleId, String occasionKey) {
+    for (var i = 0; i < _heritageArticles.length; i++) {
+      final a = _heritageArticles[i];
+      final has = a.occasions.contains(occasionKey);
+      if (a.id == articleId && !has) {
+        _heritageArticles[i] = a.copyWith(occasions: [...a.occasions, occasionKey]);
+      } else if (a.id != articleId && has) {
+        _heritageArticles[i] =
+            a.copyWith(occasions: a.occasions.where((o) => o != occasionKey).toList());
       }
     }
-    for (final a in _heritageArticles) {
-      if (matchesVietnameseQuery('${a.title} ${a.summary}', keyword)) {
-        return a;
-      }
+    _commit();
+  }
+
+  void unassignPrayer(String articleId, String occasionKey) {
+    final i = _heritageArticles.indexWhere((a) => a.id == articleId);
+    if (i == -1) return;
+    final a = _heritageArticles[i];
+    _heritageArticles[i] =
+        a.copyWith(occasions: a.occasions.where((o) => o != occasionKey).toList());
+    _commit();
+  }
+
+  /// Readable name of an occasion key.
+  String occasionLabel(String key) {
+    if (key.startsWith('anniv:')) {
+      final m = genealogy.findMember(key.substring(6));
+      return m == null ? 'Giỗ (người đã xoá)' : 'Giỗ ${m.name}';
     }
-    return prayers.isNotEmpty ? prayers.first : null;
+    if (key.startsWith('event:')) {
+      final id = key.substring(6);
+      for (final e in _customEvents) {
+        if (e.id == id) return e.title;
+      }
+      return 'Sự kiện đã xoá';
+    }
+    return prayerOccasionLabels[key] ?? key;
   }
 
   void addHeritageArticle(HeritageArticle article) {

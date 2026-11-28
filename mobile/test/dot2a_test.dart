@@ -105,4 +105,39 @@ void main() {
       expect(back.lunarDays, [1, 15]);
     });
   });
+
+  group('Văn khấn gán vào dịp', () {
+    test('only assigned occasions get a prayer, nothing guessed', () {
+      final s = FamilyHubState();
+      expect(s.prayerForOccasion('Giỗ'), isNotNull);
+      expect(s.prayerForOccasion('Rằm'), isNotNull);
+      expect(s.prayerForOccasion('Tết'), isNull);
+    });
+
+    test('one event first, then its kind; one prayer per occasion', () {
+      final s = FamilyHubState();
+      final gio = s.prayerForOccasion('Giỗ')!;
+      final ram = s.prayerForOccasion('Rằm')!;
+      final item = UnifiedCalendarItem(
+        id: 'u_anniv_m2_2026',
+        sourceId: 'm2',
+        sourceType: CalendarSourceType.anniversary,
+        space: AppSpace.clan,
+        date: DateTime(2026, 12, 1),
+        title: 'Giỗ',
+        subtitle: '',
+        heritageKeyword: 'Giỗ',
+      );
+      expect(s.prayerForCalendarItem(item)!.id, gio.id);
+      s.assignPrayer(ram.id, 'anniv:m2');
+      expect(s.prayerForCalendarItem(item)!.id, ram.id);
+      s.assignPrayer(ram.id, 'Giỗ');
+      expect(s.heritageArticles.firstWhere((a) => a.id == gio.id).occasions, isNot(contains('Giỗ')));
+      s.unassignPrayer(ram.id, 'anniv:m2');
+      s.unassignPrayer(ram.id, 'Giỗ');
+      expect(s.prayerForCalendarItem(item), isNull);
+      final back = FamilyHubState()..importBackupJson(s.exportBackupJson());
+      expect(back.prayerForOccasion('Rằm')!.id, ram.id);
+    });
+  });
 }

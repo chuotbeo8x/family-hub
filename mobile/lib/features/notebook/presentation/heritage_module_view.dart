@@ -64,6 +64,8 @@ class HeritageModuleView extends StatefulWidget {
     final contentCtrl = TextEditingController(text: existing?.content ?? '');
     String category = existing?.category ?? 'Văn cúng';
     String? imagePath = existing?.imagePath;
+    // Which occasions this văn khấn is read at (assigned here, never guessed).
+    final occasions = <String>[...?existing?.occasions];
 
     openFullScreenForm(
       context: context,
@@ -93,9 +95,12 @@ class HeritageModuleView extends StatefulWidget {
             ? state.resolveMemberName(chosenAuthorId, authorText)
             : authorText.trim();
 
+        final articleId = existing?.id ?? 'her_${now.millisecondsSinceEpoch}';
+        final keep = category == 'Văn cúng' ? occasions : const <String>[];
         if (existing == null) {
           state.addHeritageArticle(HeritageArticle(
-            id: 'her_${now.millisecondsSinceEpoch}',
+            id: articleId,
+            occasions: keep,
             title: titleCtrl.text.trim(),
             category: category,
             author: resolvedAuthor,
@@ -118,7 +123,12 @@ class HeritageModuleView extends StatefulWidget {
             imagePath: imagePath,
             clearImage: imagePath == null,
             spaceOwner: spaceOwner,
+            occasions: keep,
           ));
+        }
+        // One văn khấn per occasion: take it off any other.
+        for (final o in keep) {
+          state.assignPrayer(articleId, o);
         }
         return true;
       },
@@ -201,6 +211,80 @@ class HeritageModuleView extends StatefulWidget {
             ),
           ],
         ),
+        if (category == 'Văn cúng') ...[
+          const SizedBox(height: HubSpacing.md),
+          HubFormSection(
+            title: 'Dùng cho dịp',
+            children: [
+              Text(
+                'Chọn dịp đọc bài này. Lịch và Hôm nay chỉ hiện nút "Đọc văn khấn" ở các dịp đã gán.',
+                style: HubText.caption(pageCtx),
+              ),
+              const SizedBox(height: HubSpacing.xs),
+              Wrap(
+                spacing: HubSpacing.xs,
+                runSpacing: HubSpacing.xs,
+                children: [
+                  for (final e in prayerOccasionLabels.entries)
+                    FilterChip(
+                      label: Text(e.value),
+                      selected: occasions.contains(e.key),
+                      onSelected: (on) => setFormState(() =>
+                          on ? occasions.add(e.key) : occasions.remove(e.key)),
+                    ),
+                ],
+              ),
+              for (final o in occasions.where((o) => o.contains(':')))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.event_note_outlined),
+                  title: Text(state.occasionLabel(o)),
+                  subtitle: const Text('Chỉ dịp này'),
+                  trailing: IconButton(
+                    tooltip: 'Bỏ',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => setFormState(() => occasions.remove(o)),
+                  ),
+                ),
+              const SizedBox(height: HubSpacing.xs),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Gán cho một ngày giỗ hoặc sự kiện'),
+                onPressed: () async {
+                  final pick = await showHubSelectSheet<String>(
+                    context: pageCtx,
+                    title: 'Gán cho dịp nào',
+                    selectedValue: null,
+                    searchable: true,
+                    options: [
+                      for (final m in state.genealogy.members)
+                        if (!m.isAlive && m.deathLunarDay != null)
+                          HubSelectOption(
+                            value: 'anniv:${m.id}',
+                            label: 'Giỗ ${m.name}',
+                            subtitle: m.deathAnniversaryLunar,
+                            group: 'Ngày giỗ',
+                            icon: Icons.local_florist_outlined,
+                          ),
+                      for (final e in state.customEvents)
+                        HubSelectOption(
+                          value: 'event:${e.id}',
+                          label: e.title,
+                          subtitle: e.lunarLabel,
+                          group: 'Sự kiện',
+                          icon: Icons.event_outlined,
+                        ),
+                    ],
+                  );
+                  final v = pick?.value;
+                  if (v != null && !occasions.contains(v)) {
+                    setFormState(() => occasions.add(v));
+                  }
+                },
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
           title: 'Nội dung',

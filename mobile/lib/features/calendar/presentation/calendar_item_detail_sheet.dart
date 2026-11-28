@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../events/presentation/invitation_screens.dart';
 import '../../notebook/presentation/heritage_module_view.dart';
+import '../../../core/widgets/hub_select.dart';
 import '../../../core/utils/money_format.dart';
 
 
@@ -23,19 +24,12 @@ void showUnifiedCalendarItemDetailSheet(
   final isVaccine = item.id.startsWith('u_vac_');
   final isVehicleInsp = item.id.startsWith('u_veh_insp_');
   final isTask = item.id.startsWith('u_task_');
-  final isAnnivOrMoon = item.sourceType == CalendarSourceType.anniversary;
-  final prayers =
-      isAnnivOrMoon ? state.allPrayerArticles() : const <HeritageArticle>[];
-  final matchedHeritage = item.heritageKeyword != null
-      ? state.findHeritageArticleForKeyword(item.heritageKeyword!)
-      : (isAnnivOrMoon && prayers.isNotEmpty
-          ? (item.id.startsWith('u_moon_')
-              ? prayers.firstWhere(
-                  (p) => p.title.toLowerCase().contains('rằm'),
-                  orElse: () => prayers.first,
-                )
-              : prayers.first)
-          : null);
+  // Where a văn khấn could be assigned from here: this exact event, else
+  // its kind of occasion.
+  final occasionKey = FamilyHubState.specificOccasionKey(item) ??
+      item.heritageKeyword ??
+      (item.sourceType == CalendarSourceType.anniversary ? 'Giỗ' : null);
+  final matchedHeritage = state.prayerForCalendarItem(item);
   final burialMember = item.burialMemberId != null
       ? state.genealogy.findMember(item.burialMemberId!)
       : null;
@@ -257,6 +251,41 @@ void showUnifiedCalendarItemDetailSheet(
                         lng: burialMember.burialLng,
                         queryLabel: burialMember.burialPlace,
                       );
+                    },
+                  ),
+                ],
+                if (matchedHeritage == null &&
+                    occasionKey != null &&
+                    state.allPrayerArticles().isNotEmpty) ...[
+                  const SizedBox(height: HubSpacing.xs),
+                  TextButton.icon(
+                    icon: const Icon(Icons.auto_stories_outlined, size: 19),
+                    label: const Text('Gán văn khấn cho dịp này'),
+                    onPressed: () async {
+                      final pick = await showHubSelectSheet<String>(
+                        context: ctx,
+                        title: 'Chọn bài văn khấn',
+                        selectedValue: null,
+                        options: [
+                          for (final a in state.allPrayerArticles())
+                            HubSelectOption(
+                              value: a.id,
+                              label: a.title,
+                              subtitle: a.occasions.isEmpty
+                                  ? null
+                                  : 'Đang dùng cho: ${a.occasions.map(state.occasionLabel).join(', ')}',
+                            ),
+                        ],
+                      );
+                      final id = pick?.value;
+                      if (id == null) return;
+                      state.assignPrayer(id, occasionKey);
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (context.mounted) {
+                        showHubSnackBar(context,
+                            'Đã gán văn khấn cho ${state.occasionLabel(occasionKey)}.',
+                            icon: Icons.check_rounded);
+                      }
                     },
                   ),
                 ],
