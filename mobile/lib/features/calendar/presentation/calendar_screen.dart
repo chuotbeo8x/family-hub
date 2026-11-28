@@ -26,6 +26,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   bool _isWeekView = true; // Default: Week view as requested
   AppSpace? _spaceFilter; // null = Tất cả không gian
   CalendarSourceType? _typeFilter; // null = Tất cả loại
+  String? _sideFilter; // giỗ: 'noi' | 'ngoai' | null = cả hai (DEC-005)
   final GlobalKey _weekSummaryKey = GlobalKey();
   int _lastAppliedIntentNonce = 0;
 
@@ -136,11 +137,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final weekStart = _startOfWeek(_selectedDate);
     final weekEnd = weekStart.add(const Duration(days: 6));
 
-    final dayItems = state.unifiedEventsForDate(
-      _selectedDate,
-      spaceFilter: _spaceFilter,
-      typeFilter: _typeFilter,
-    );
+    bool sideOk(UnifiedCalendarItem i) =>
+        _sideFilter == null ||
+        _typeFilter != CalendarSourceType.anniversary ||
+        i.familySide == _sideFilter;
+    final dayItems = state
+        .unifiedEventsForDate(
+          _selectedDate,
+          spaceFilter: _spaceFilter,
+          typeFilter: _typeFilter,
+        )
+        .where(sideOk)
+        .toList();
     // A task that repeats every day would fill the week summary with the same
     // line seven times: list each repeating task once (its first day).
     final seenTasks = <String>{};
@@ -153,6 +161,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         )
         .where((i) =>
             i.sourceType != CalendarSourceType.task || seenTasks.add(i.title))
+        .where(sideOk)
         .toList();
 
     final nextAnniv = state.getNextAnniversary(DateTime.now());
@@ -329,6 +338,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
             ),
           ),
 
+          if (_typeFilter == CalendarSourceType.anniversary) ...[
+            const SizedBox(height: HubSpacing.xs),
+            HubSegmentedBar<String>(
+              value: _sideFilter ?? '',
+              items: const [
+                (value: '', label: 'Tất cả', icon: null),
+                (value: 'noi', label: 'Bên Nội', icon: null),
+                (value: 'ngoai', label: 'Bên Ngoại', icon: null),
+              ],
+              onChanged: (v) =>
+                  setState(() => _sideFilter = v.isEmpty ? null : v),
+            ),
+          ],
           const SizedBox(height: HubSpacing.sm),
 
           // 4. Selected Day Agenda
@@ -846,6 +868,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         textColor: typeColor,
                         fontSize: HubFontSize.caption,
                       ),
+                      if (item.familySide != null) ...[
+                        const SizedBox(width: HubSpacing.xs),
+                        Flexible(
+                          child: StatusPill(
+                            label: clanSideLabels[item.familySide] ?? '',
+                            backgroundColor: AppTheme.subtleBg(context),
+                            textColor: AppTheme.inkSecondaryOf(context),
+                            fontSize: HubFontSize.caption,
+                          ),
+                        ),
+                      ],
                       if (item.isCompleted) ...[
                         const SizedBox(width: HubSpacing.xs),
                         const Icon(Icons.check_circle_rounded,

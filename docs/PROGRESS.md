@@ -11,6 +11,7 @@
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
+- 28/11/2026 — v15 nấc 1b (DEC-005/006): Bên Nội/Ngoại + lọc giỗ theo bên, nhắc giỗ 3 mức, số điện thoại theo vòng gần/xa, nhiều cuộc hôn nhân (ly hôn nét đứt), con nuôi nét chấm, tự sửa hồ sơ, đề nghị sửa cây chờ duyệt. 6 test mới.
 - 28/11/2026 — v15 nấc 1a (DEC-001/002/003): dòng họ là tuỳ chọn (màn "Dòng họ" với Tham gia bằng mã / Khởi tạo mới), tách vai trò quản trị khỏi chức danh Trưởng họ / Trưởng chi, vào họ bằng mã giữ đúng hồ sơ của mình. 6 test mới.
 - 28/11/2026 — Màn Người cao tuổi: thẻ "Mời đi dự" với hai nút lớn CÓ, TÔI ĐI / KHÔNG ĐI ĐƯỢC (một chạm), đã trả lời thì hiện "Đã báo: …" và nút Đổi; sửa nhãn năm/tiết ở thẻ lịch bị tràn khi chữ to.
 - 28/11/2026 — Lời mời dự (DEC-032): mời từ sự kiện Lịch hoặc ngày giỗ, trả lời Đi / Chưa chắc / Không đi kèm số người, người mời thấy ai chưa trả lời, nhắc, chốt số, gửi số cho bếp; bộ chọn ngày âm lịch + sự kiện lặp hằng năm theo âm; thuốc/tiêm/thi/khuyến học lưu mã người; Gia phả → Xem hồ sơ. 13 test mới.

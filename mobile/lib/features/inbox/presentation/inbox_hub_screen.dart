@@ -37,7 +37,8 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     final unreadNotifs = state.unreadNotificationCount;
     final unreadMsgs = state.unreadMessagesCount();
     final pendingApprovals = state.pendingClaimRequests.length +
-        (state.emergencyGrant.isValidAt(DateTime.now()) ? 1 : 0);
+        (state.emergencyGrant.isValidAt(DateTime.now()) ? 1 : 0) +
+        (state.canEditGenealogy ? state.pendingTreeChanges.length : 0);
 
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
@@ -672,6 +673,69 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
             const SizedBox(height: HubSpacing.xs),
           ],
 
+        if (state.canEditGenealogy && state.pendingTreeChanges.isNotEmpty) ...[
+          const SizedBox(height: HubSpacing.md),
+          SectionHeader(
+            title: 'Đề nghị sửa gia phả (${state.pendingTreeChanges.length})',
+          ),
+          const SizedBox(height: HubSpacing.xs),
+          for (final r in state.pendingTreeChanges) ...[
+            SoftSurfaceCard(
+              padding: const EdgeInsets.all(HubSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${r.requesterName}: ${r.kindLabel} "${r.personName}"',
+                    style: TextStyle(
+                      fontSize: HubFontSize.small,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.ink(context),
+                    ),
+                  ),
+                  if (r.note.isNotEmpty) ...[
+                    const SizedBox(height: HubSpacing.xxs),
+                    Text(
+                      r.note,
+                      style: TextStyle(
+                          fontSize: HubFontSize.small,
+                          color: AppTheme.inkSecondaryOf(context)),
+                    ),
+                  ],
+                  const SizedBox(height: HubSpacing.xs),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () =>
+                              state.resolveTreeChange(r.id, approve: false),
+                          child: const Text('Từ chối'),
+                        ),
+                      ),
+                      const SizedBox(width: HubSpacing.xs),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: () {
+                            state.resolveTreeChange(r.id, approve: true);
+                            showHubSnackBar(
+                              context,
+                              r.kind == 'remove'
+                                  ? 'Đã xoá "${r.personName}" khỏi gia phả.'
+                                  : 'Đã đánh dấu xong. Sửa trên cây nếu cần.',
+                              icon: Icons.check_rounded,
+                            );
+                          },
+                          child: Text(r.kind == 'remove' ? 'Duyệt xoá' : 'Đã sửa'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: HubSpacing.xs),
+          ],
+        ],
         const SizedBox(height: HubSpacing.md),
         // Section 2: invitations I host or am invited to
         SectionHeader(title: 'Lời mời (${myInvitations.length})'),

@@ -77,6 +77,168 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
     return FamilyHubScope.maybeOf(context)?.genealogy ?? _fallbackState;
   }
 
+  /// Marriages of one person (DEC-006): each with its status, add another,
+  /// or unlink.
+  Future<void> _showMarriagesSheet(
+      GenealogyState state, ClanMember member) async {
+    final marriages = state.marriagesOf(member.id);
+    final picked = await showHubActionSheet<String>(
+      context: context,
+      title: 'Hôn nhân của ${member.name}',
+      actions: [
+        for (final m in marriages)
+          HubSheetAction(
+            'edit:${m.person.id}',
+            '${m.person.name} · ${marriageStatusLabels[m.status]}',
+            m.status.isEmpty
+                ? Icons.favorite_rounded
+                : (m.status == 'divorced'
+                    ? Icons.link_off_rounded
+                    : Icons.favorite_border_rounded),
+          ),
+        const HubSheetAction('add', 'Thêm vợ/chồng', Icons.add_rounded),
+      ],
+    );
+    if (picked == null || !mounted) return;
+    String? otherId;
+    if (picked == 'add') {
+      final candidates = state.members
+          .where((m) =>
+              m.id != member.id && !marriages.any((x) => x.person.id == m.id))
+          .toList();
+      otherId = await showHubActionSheet<String>(
+        context: context,
+        title: 'Chọn vợ/chồng',
+        actions: [
+          for (final c in candidates)
+            HubSheetAction(c.id, c.name, Icons.person_outline_rounded),
+        ],
+      );
+    } else {
+      otherId = picked.substring(5);
+    }
+    if (otherId == null || !mounted) return;
+    final status = await showHubActionSheet<String>(
+      context: context,
+      title: 'Tình trạng',
+      actions: [
+        for (final e in marriageStatusLabels.entries)
+          HubSheetAction(e.key.isEmpty ? 'married' : e.key, e.value,
+              Icons.circle_outlined),
+        if (picked != 'add')
+          const HubSheetAction('remove', 'Bỏ liên kết', Icons.delete_outline_rounded,
+              danger: true),
+      ],
+    );
+    if (status == null) return;
+    if (status == 'remove') {
+      state.removeMarriage(member.id, otherId);
+    } else {
+      state.setMarriage(member.id, otherId, status == 'married' ? '' : status);
+    }
+  }
+
+  /// Own details only: phone, who sees it, life story (DEC-006).
+  void _showSelfEditForm(GenealogyState state, ClanMember member) {
+    final phoneCtrl = TextEditingController(text: member.phone);
+    final bioCtrl = TextEditingController(text: member.biography);
+    bool share = member.shareContactWithClan;
+    openFullScreenForm(
+      context: context,
+      title: 'Sửa thông tin',
+      saveLabel: 'Lưu',
+      onSave: (pageCtx, setFormState) {
+        state.updateMember(member.copyWith(
+          phone: phoneCtrl.text.trim(),
+          biography: bioCtrl.text.trim(),
+          shareContactWithClan: share,
+        ));
+        return true;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: member.name,
+          children: [
+            TextField(
+              controller: phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'Số điện thoại'),
+            ),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Cho cả họ thấy số điện thoại'),
+              subtitle: const Text('Tắt thì chỉ người nhà gần thấy'),
+              value: share,
+              onChanged: (v) => setFormState(() => share = v),
+            ),
+            const SizedBox(height: HubSpacing.sm),
+            TextField(
+              controller: bioCtrl,
+              minLines: 3,
+              maxLines: 6,
+              decoration: const InputDecoration(
+                labelText: 'Tiểu sử',
+                alignLabelWithHint: true,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// Ask the admins to fix the tree (parent, generation, remove).
+  void _showChangeRequestForm(FamilyHubState appState, ClanMember member) {
+    String kind = 'structure';
+    final noteCtrl = TextEditingController();
+    openFullScreenForm(
+      context: context,
+      title: 'Đề nghị sửa gia phả',
+      saveLabel: 'Gửi đề nghị',
+      onSave: (pageCtx, setFormState) {
+        if (kind != 'remove' && noteCtrl.text.trim().isEmpty) {
+          showHubSnackBar(pageCtx, 'Ghi rõ cần sửa gì.');
+          return false;
+        }
+        appState.requestTreeChange(
+          personId: member.id,
+          kind: kind,
+          note: noteCtrl.text,
+        );
+        showHubSnackBar(context, 'Đã gửi đề nghị cho quản trị.',
+            icon: Icons.check_rounded);
+        return true;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: member.name,
+          children: [
+            HubChoiceChips<String>(
+              label: 'Cần sửa',
+              value: kind,
+              options: const [
+                HubSelectOption(value: 'structure', label: 'Cha/mẹ, vai vế'),
+                HubSelectOption(value: 'remove', label: 'Xoá người này'),
+                HubSelectOption(value: 'other', label: 'Khác'),
+              ],
+              onChanged: (v) => setFormState(() => kind = v),
+            ),
+            const SizedBox(height: HubSpacing.sm),
+            TextField(
+              controller: noteCtrl,
+              minLines: 3,
+              maxLines: 6,
+              decoration: const InputDecoration(
+                labelText: 'Nội dung',
+                alignLabelWithHint: true,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   void _showMemberDetails(GenealogyState state, ClanMember member) {
     final appState = FamilyHubScope.maybeOf(context);
     final currentYear = DateTime.now().year;
@@ -175,7 +337,10 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                   ),
                   const SizedBox(height: HubSpacing.sm),
                 ],
-                if (parent != null || spouse != null || children.isNotEmpty) ...[
+                if (parent != null ||
+                    spouse != null ||
+                    children.isNotEmpty ||
+                    state.marriagesOf(member.id).isNotEmpty) ...[
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -186,11 +351,23 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                           backgroundColor: AppTheme.tintSky(ctx),
                           textColor: AppTheme.onTintSky(ctx),
                         ),
-                      if (spouse != null)
+                      for (final mar in state.marriagesOf(member.id))
                         StatusPill(
-                          label: 'Vợ/Chồng: ${spouse.name}',
-                          backgroundColor: AppTheme.tintRose(ctx),
-                          textColor: AppTheme.onTintRose(ctx),
+                          label: mar.status.isEmpty
+                              ? 'Vợ/Chồng: ${mar.person.name}'
+                              : '${mar.person.name} (${marriageStatusLabels[mar.status]})',
+                          backgroundColor: mar.status.isEmpty
+                              ? AppTheme.tintRose(ctx)
+                              : AppTheme.subtleBg(ctx),
+                          textColor: mar.status.isEmpty
+                              ? AppTheme.onTintRose(ctx)
+                              : AppTheme.muted(ctx),
+                        ),
+                      if (state.isAdopted(member.id) && parent != null)
+                        StatusPill(
+                          label: 'Con nuôi',
+                          backgroundColor: AppTheme.subtleBg(ctx),
+                          textColor: AppTheme.inkSecondaryOf(ctx),
                         ),
                       if (children.isNotEmpty)
                         StatusPill(
@@ -380,7 +557,20 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                   ),
                   const SizedBox(height: HubSpacing.sm),
                 ],
-                if (member.isAlive && member.phone.isNotEmpty) ...[
+                if (member.isAlive &&
+                    member.phone.isNotEmpty &&
+                    !(appState?.canSeeContactOf(member.id) ?? true)) ...[
+                  Text(
+                    'Số điện thoại chỉ người nhà gần thấy.',
+                    style: TextStyle(
+                        fontSize: HubFontSize.caption,
+                        color: AppTheme.muted(ctx)),
+                  ),
+                  const SizedBox(height: HubSpacing.sm),
+                ],
+                if (member.isAlive &&
+                    member.phone.isNotEmpty &&
+                    (appState?.canSeeContactOf(member.id) ?? true)) ...[
                   SoftSurfaceCard(
                     padding: const EdgeInsets.all(HubSpacing.md),
                     color: AppTheme.subtleBg(ctx),
@@ -417,6 +607,20 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                   ),
                   const SizedBox(height: HubSpacing.sm),
                 ],
+                if (appState?.canEditGenealogy ?? true) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.favorite_border_rounded, size: 18),
+                      label: _fitLabel('Hôn nhân'),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _showMarriagesSheet(state, member);
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: HubSpacing.xs),
+                ],
                 if (member.isAlive && appState != null) ...[
                   SizedBox(
                     width: double.infinity,
@@ -443,6 +647,38 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                     },
                   ),
                 ),
+                // Not an admin: edit my own (and young children's) details,
+                // or ask the admins for a structure change (DEC-006).
+                if (appState != null && !appState.canEditGenealogy) ...[
+                  const SizedBox(height: HubSpacing.xs),
+                  Row(
+                    children: [
+                      if (appState.canSelfEditTreePerson(member.id)) ...[
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            label: _fitLabel('Sửa thông tin'),
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              _showSelfEditForm(state, member);
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: HubSpacing.xs),
+                      ],
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.rate_review_outlined, size: 18),
+                          label: _fitLabel('Đề nghị sửa'),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _showChangeRequestForm(appState, member);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 if (FamilyHubScope.maybeOf(context)?.canEditGenealogy ??
                     true) ...[
                   const SizedBox(height: HubSpacing.xs),
@@ -499,6 +735,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
     String relation = existing?.relation ?? RelationPresets.clan.first;
     final branchCtrl = TextEditingController(text: existing?.branch ?? '');
     String clanTitle = existing?.traditionalTitle ?? '';
+    bool shareContact = existing?.shareContactWithClan ?? false;
     final birthYearCtrl = TextEditingController(
       text: existing?.birthYear != null ? '${existing!.birthYear}' : '',
     );
@@ -535,6 +772,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
     final candidateParents = state.patrilinealMembers
         .where((m) => existing == null || m.id != existing.id)
         .toList();
+    bool adopted = existing != null && state.isAdopted(existing.id);
     String? selectedParentId = existing != null
         ? (candidateParents.any((m) => m.id == existing.parentId)
             ? existing.parentId
@@ -593,7 +831,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 relation.trim().isNotEmpty ? relation.trim() : 'Thành viên',
             branch: branchCtrl.text.trim().isNotEmpty
                 ? branchCtrl.text.trim()
-                : 'Chi 2 (Thứ)',
+                : (parent?.branch ?? ''),
             generation: nextGen,
             birthYear: int.tryParse(birthYearCtrl.text.trim()),
             birthDate: birthDateCtrl.text.trim().isEmpty
@@ -612,6 +850,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             burialLng: finalBurialLng,
             burialPhotoPath: !isAlive ? burialPhotoPath : null,
             phone: phoneCtrl.text.trim(),
+            shareContactWithClan: shareContact,
             biography: bioCtrl.text.trim(),
             parentId: (selectedSide == 'PATERNAL' || selectedSide == 'SELF')
                 ? selectedParentId
@@ -651,6 +890,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             burialPhotoPath: !isAlive ? burialPhotoPath : null,
             clearBurialPhoto: isAlive || burialPhotoPath == null,
             phone: phoneCtrl.text.trim(),
+            shareContactWithClan: shareContact,
             biography: bioCtrl.text.trim(),
             parentId: selectedParentId,
             clearParent: selectedParentId == null,
@@ -659,6 +899,14 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             side: selectedSide,
           );
           result = state.updateMember(updated);
+        }
+        if (result.valid) {
+          final id = existing?.id ??
+              state.members.lastWhere((m) => m.name == nameCtrl.text.trim()).id;
+          if (state.findMember(id)?.parentId != null &&
+              state.isAdopted(id) != adopted) {
+            state.setAdopted(id, adopted);
+          }
         }
 
         ScaffoldMessenger.of(context).showSnackBar(
@@ -750,6 +998,13 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(labelText: 'Số điện thoại'),
             ),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Cho cả họ thấy số điện thoại'),
+              subtitle: const Text('Tắt thì chỉ người nhà gần thấy'),
+              value: shareContact,
+              onChanged: (v) => setFormState(() => shareContact = v),
+            ),
             const SizedBox(height: HubSpacing.sm),
             HubProvincePicker(
               value: province,
@@ -820,6 +1075,13 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                     .toList(),
                 onChanged: (v) => setFormState(() => selectedParentId = v),
               ),
+              if (selectedParentId != null)
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Con nuôi'),
+                  value: adopted,
+                  onChanged: (v) => setFormState(() => adopted = v),
+                ),
             ],
             const SizedBox(height: HubSpacing.sm),
             HubSelectField<String>(
@@ -1213,6 +1475,12 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                               child: _mode == GenealogyViewMode.patrilineal
                                 ? PatrilinealTreeWidget(
                                     members: state.members,
+                                    marriagesOf: state.marriagesOf,
+                                    isAdopted: state.isAdopted,
+                                    hideDivorced: FamilyHubScope.maybeOf(context)
+                                            ?.spaceSettings(AppSpace.clan)
+                                            .hideFormerSpouses ??
+                                        false,
                                     highlightedIds: highlightIds,
                                     largeText: widget.largeText,
                                     onSelectMember: (m) =>

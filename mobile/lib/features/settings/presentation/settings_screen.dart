@@ -1424,7 +1424,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             name: m.name,
                             relation: [
                               '$relLabel${m.note.isNotEmpty ? " · ${m.note}" : ""}',
-                              if (m.phone.isNotEmpty) state.maskPhone(m.phone),
+                              if (m.phone.isNotEmpty &&
+                                  state.canSeeContactOf(m.effectivePersonId))
+                                state.maskPhone(m.phone),
                             ].join(' · '),
                             accessLabel: levelLabel,
                             accessColor: lvl.color,
@@ -1494,6 +1496,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _kvRow('Quê quán / Nhà thờ', cfg.clanHometown),
                     _kvRow('Nhắc trước ngày giỗ',
                         '${cfg.anniversaryRemindDaysBefore} ngày'),
+                    const SizedBox(height: HubSpacing.sm),
+                    // DEC-005: which side this clan is, and which giỗ to remind.
+                    HubChoiceChips<String>(
+                      label: 'Với bạn, dòng họ này là',
+                      value: cfg.clanSide,
+                      options: [
+                        for (final e in clanSideLabels.entries)
+                          HubSelectOption(value: e.key, label: e.value),
+                      ],
+                      onChanged: (v) =>
+                          state.updateSpaceSettings(cfg.copyWith(clanSide: v)),
+                    ),
+                    const SizedBox(height: HubSpacing.sm),
+                    HubSelectField<int>(
+                      label: 'Nhắc giỗ của',
+                      sheetTitle: 'Nhắc giỗ của ai',
+                      value: cfg.anniversaryScope,
+                      options: [
+                        for (final e in anniversaryScopeLabels.entries)
+                          HubSelectOption(value: e.key, label: e.value),
+                      ],
+                      onChanged: (v) {
+                        if (v == null) return;
+                        state.updateSpaceSettings(
+                            cfg.copyWith(anniversaryScope: v));
+                      },
+                    ),
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'Ẩn vợ/chồng đã ly hôn trên cây',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: HubFontSize.small),
+                      ),
+                      value: cfg.hideFormerSpouses,
+                      activeTrackColor: cfg.accentColor,
+                      onChanged: (v) => state.updateSpaceSettings(
+                          cfg.copyWith(hideFormerSpouses: v)),
+                    ),
                     const SizedBox(height: HubSpacing.xs),
                     Text(
                       'Lời tựa Sách gia phả:',

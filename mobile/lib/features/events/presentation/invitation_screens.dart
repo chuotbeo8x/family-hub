@@ -744,10 +744,21 @@ void showInvitationForm(
 }) {
   final state = FamilyHubScope.of(context);
   final candidates = state.inviteCandidates(space);
-  final selected = <String>{
-    ...(existing?.inviteeIds ??
-        candidates.map((m) => m.effectivePersonId)),
-  };
+  // Default invitees: for a clan, follow the giỗ scope (DEC-005): my branch
+  // unless the clan reminds the whole clan; otherwise everyone.
+  Iterable<String> defaults = candidates.map((m) => m.effectivePersonId);
+  if (space == AppSpace.clan &&
+      state.spaceSettings(AppSpace.clan).anniversaryScope < 3) {
+    final myBranch = state.genealogy.egoMember?.branch;
+    final sameBranch = candidates
+        .where((m) =>
+            state.genealogy.findMember(m.effectivePersonId)?.branch ==
+            myBranch)
+        .map((m) => m.effectivePersonId)
+        .toList();
+    if (sameBranch.isNotEmpty) defaults = sameBranch;
+  }
+  final selected = <String>{...(existing?.inviteeIds ?? defaults)};
   String deadline = existing?.deadline == null
       ? ''
       : _ddmmyyyy(existing!.deadline!);

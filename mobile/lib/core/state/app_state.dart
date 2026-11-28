@@ -2965,6 +2965,58 @@ class FamilyHubState extends ChangeNotifier {
     return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
   }
 
+  /// A claimed member edits their own photo, phone and story, and those of
+  /// their young children, without an admin (DEC-006).
+  bool canSelfEditTreePerson(String personId) {
+    final me = currentActorPersonId;
+    if (personId == me) return true;
+    final m = genealogy.findMember(personId);
+    if (m == null || m.parentId != me) return false;
+    final year = m.birthYear;
+    return year == null || DateTime.now().year - year < 16;
+  }
+
+  final List<TreeChangeRequest> _treeChanges = [];
+
+  List<TreeChangeRequest> get pendingTreeChanges =>
+      _treeChanges.where((r) => r.status == 'pending').toList();
+
+  /// Structure changes from non-admins wait for approval (DEC-006).
+  TreeChangeRequest requestTreeChange({
+    required String personId,
+    required String kind,
+    String note = '',
+  }) {
+    final now = DateTime.now();
+    final req = TreeChangeRequest(
+      id: 'tcr_${now.microsecondsSinceEpoch}',
+      personId: personId,
+      personName: genealogy.findMember(personId)?.name ?? '',
+      requesterId: currentActorPersonId,
+      requesterName: actingDisplayName,
+      kind: kind,
+      note: note.trim(),
+      createdAtIso: now.toIso8601String(),
+    );
+    _treeChanges.insert(0, req);
+    _commit();
+    return req;
+  }
+
+  /// Approving a removal removes the person; other kinds are marked done
+  /// after the admin has edited the tree.
+  void resolveTreeChange(String id, {required bool approve}) {
+    final idx = _treeChanges.indexWhere((r) => r.id == id);
+    if (idx == -1) return;
+    final req = _treeChanges[idx];
+    if (approve && req.kind == 'remove') {
+      genealogy.removeMember(req.personId);
+    }
+    _treeChanges[idx] =
+        req.copyWith(status: approve ? 'approved' : 'rejected');
+    _commit();
+  }
+
   bool canEditHeritage([AppSpace? space]) {
     final lvl = currentAccessLevel(space);
     return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
@@ -7001,9 +7053,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       return true;
     }
 
-    // 1. Genealogy Death Anniversaries (Clan)
+    // 1. Genealogy Death Anniversaries (Clan), within the chosen scope
     if (matches(AppSpace.clan, CalendarSourceType.anniversary)) {
       for (final m in genealogy.members) {
+        if (!isAnniversaryInScope(m)) continue;
         if (!m.isAlive &&
             m.deathLunarDay != null &&
             m.deathLunarMonth != null) {
@@ -7028,6 +7081,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
                   '${m.deathLunarDay}/${m.deathLunarMonth}${m.deathLunarLeap ? " nhuận" : ""} Âm lịch',
               heritageKeyword: 'Giỗ',
               burialMemberId: m.id,
+              familySide: familySideOf(m),
             ));
           }
         }
@@ -7079,6 +7133,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             title: ev.title,
             subtitle: ev.note.isNotEmpty ? ev.note : ev.branch,
             lunarLabel: ev.lunarLabelOn(solar),
+            familySide: ev.isClanAnniversary && ev.spaceOwner == AppSpace.clan
+                ? (spaceSettings(AppSpace.clan).clanSide.isEmpty
+                    ? null
+                    : spaceSettings(AppSpace.clan).clanSide)
+                : null,
           ));
         }
       }
@@ -7347,6 +7406,125 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return results;
   }
 
+  /// Bên Nội / Bên Ngoại / Nhà thông gia of a family-tree person, seen
+  /// from me (DEC-005).
+  String familySideOf(ClanMember m) {
+    switch (m.side) {
+      case 'MATERNAL':
+        return 'ngoai';
+      case 'SPOUSE':
+        return 'thongGia';
+      default:
+        final clanSide = spaceSettings(AppSpace.clan).clanSide;
+        return clanSide.isEmpty ? 'noi' : clanSide;
+    }
+  }
+
+  /// My direct line: ancestors, their brothers and sisters (cô dì chú bác),
+  /// plus the clan founder (Giỗ Tổ).
+  Set<String>? _directLineCache;
+  int _directLineRev = -1;
+
+  Set<String> _directLineIds() {
+    if (_directLineCache != null && _directLineRev == _stateRevision) {
+      return _directLineCache!;
+    }
+    _directLineRev = _stateRevision;
+    return _directLineCache = _computeDirectLineIds();
+  }
+
+  Set<String> _computeDirectLineIds() {
+    final ego = genealogy.egoMember;
+    if (ego == null) return const {};
+    final byId = {for (final m in genealogy.members) m.id: m};
+    final ancestors = <String>[];
+    var cur = ego.parentId;
+    while (cur != null && byId.containsKey(cur) && !ancestors.contains(cur)) {
+      ancestors.add(cur);
+      cur = byId[cur]!.parentId;
+    }
+    final out = <String>{...ancestors};
+    // Siblings of each ancestor (children of the ancestor's parent).
+    for (final a in ancestors) {
+      final p = byId[a]!.parentId;
+      if (p == null) continue;
+      for (final m in genealogy.members) {
+        if (m.parentId == p) out.add(m.id);
+      }
+    }
+    // Founder: the earliest generation in the tree.
+    if (genealogy.members.isNotEmpty) {
+      final minGen = genealogy.members
+          .map((m) => m.generation)
+          .reduce((a, b) => a < b ? a : b);
+      for (final m in genealogy.members) {
+        if (m.generation == minGen) out.add(m.id);
+      }
+    }
+    return out;
+  }
+
+  /// Close family on the tree (DEC-006): my parents and grandparents and
+  /// everyone descending from my grandparents (siblings, cô dì chú bác,
+  /// cousins…), plus my own descendants.
+  Set<String> closeFamilyIds() {
+    final ego = genealogy.egoMember;
+    if (ego == null) return const {};
+    final byId = {for (final m in genealogy.members) m.id: m};
+    final roots = <String>{ego.id};
+    var cur = ego.parentId;
+    for (var depth = 0; depth < 2 && cur != null; depth++) {
+      roots.add(cur);
+      cur = byId[cur]?.parentId;
+    }
+    final children = <String, List<String>>{};
+    for (final m in genealogy.members) {
+      if (m.parentId != null) {
+        children.putIfAbsent(m.parentId!, () => []).add(m.id);
+      }
+    }
+    final out = <String>{...roots};
+    final stack = [...roots];
+    while (stack.isNotEmpty) {
+      final id = stack.removeLast();
+      for (final c in children[id] ?? const <String>[]) {
+        if (out.add(c)) stack.add(c);
+      }
+    }
+    // Spouses of close family are close too.
+    for (final m in genealogy.members) {
+      if (m.spouseId != null && out.contains(m.spouseId)) out.add(m.id);
+    }
+    return out;
+  }
+
+  /// Whether I may see this person's phone and address (DEC-006): myself,
+  /// my own family space, close family on the tree, or they share it with
+  /// the whole clan.
+  bool canSeeContactOf(String personId) {
+    if (personId == currentActorPersonId) return true;
+    final inMyFamily = spaceSettings(AppSpace.family)
+        .members
+        .any((m) => m.effectivePersonId == personId);
+    if (inMyFamily) return true;
+    final tree = genealogy.findMember(personId);
+    if (tree == null) return true; // not a clan record: family data
+    if (tree.shareContactWithClan) return true;
+    return closeFamilyIds().contains(personId);
+  }
+
+  /// Whether a giỗ is reminded under the clan's scope setting (DEC-005).
+  bool isAnniversaryInScope(ClanMember m) {
+    final scope = spaceSettings(AppSpace.clan).anniversaryScope;
+    if (scope >= 3) return true;
+    if (_directLineIds().contains(m.id)) return true;
+    if (scope == 2) {
+      final ego = genealogy.egoMember;
+      return ego != null && m.branch == ego.branch;
+    }
+    return false;
+  }
+
   ({ClanMember member, SolarDate solarDate, int daysUntil})? getNextAnniversary(
     DateTime referenceDate,
   ) {
@@ -7355,6 +7533,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     ({ClanMember member, SolarDate solarDate, int daysUntil})? best;
 
     for (final m in genealogy.members) {
+      if (!isAnniversaryInScope(m)) continue;
       if (!m.isAlive && m.deathLunarDay != null && m.deathLunarMonth != null) {
         final upcoming = VietnameseLunarCalendar.getUpcomingAnniversarySolar(
           m.deathLunarDay!,
@@ -7431,6 +7610,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       'familyMessages': _familyMessages.map((e) => e.toJson()).toList(),
       'eventRsvps': _eventRsvps.map((e) => e.toJson()).toList(),
       'eventInvitations': _invitations.map((e) => e.toJson()).toList(),
+      'treeChanges': _treeChanges.map((e) => e.toJson()).toList(),
       'appSettings': _appSettings.toJson(),
       'userProfile': _userProfile.toJson(),
       'spaceSettings': {
@@ -7590,6 +7770,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     loadList('familyMessages', _familyMessages, FamilyMessage.fromJson);
     loadList('eventRsvps', _eventRsvps, EventRsvp.fromJson);
     loadList('eventInvitations', _invitations, EventInvitation.fromJson);
+    loadList('treeChanges', _treeChanges, TreeChangeRequest.fromJson);
 
     if (j['careLastContactedIso'] is Map<String, dynamic>) {
       _careLastContactedIso

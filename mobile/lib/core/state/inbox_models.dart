@@ -694,3 +694,74 @@ class EventInvitation {
         createdAtIso: j['createdAtIso'] as String? ?? '',
       );
 }
+
+/// A member's request to change the family tree structure (wrong parent,
+/// wrong generation, remove someone). Admins approve it (DEC-006).
+class TreeChangeRequest {
+  final String id;
+  final String personId;
+  final String personName;
+  final String requesterId;
+  final String requesterName;
+
+  /// 'structure' (cha/mẹ, vai vế) | 'remove' | 'other'
+  final String kind;
+  final String note;
+  final String status; // 'pending' | 'approved' | 'rejected'
+  final String createdAtIso;
+
+  const TreeChangeRequest({
+    required this.id,
+    required this.personId,
+    required this.personName,
+    required this.requesterId,
+    required this.requesterName,
+    required this.kind,
+    this.note = '',
+    this.status = 'pending',
+    required this.createdAtIso,
+  });
+
+  String get kindLabel => switch (kind) {
+        'structure' => 'Sửa cha/mẹ hoặc vai vế',
+        'remove' => 'Xoá khỏi gia phả',
+        _ => 'Sửa thông tin khác',
+      };
+
+  TreeChangeRequest copyWith({String? status}) => TreeChangeRequest(
+        id: id,
+        personId: personId,
+        personName: personName,
+        requesterId: requesterId,
+        requesterName: requesterName,
+        kind: kind,
+        note: note,
+        status: status ?? this.status,
+        createdAtIso: createdAtIso,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'personId': personId,
+        'personName': personName,
+        'requesterId': requesterId,
+        'requesterName': requesterName,
+        'kind': kind,
+        'note': note,
+        'status': status,
+        'createdAtIso': createdAtIso,
+      };
+
+  factory TreeChangeRequest.fromJson(Map<String, dynamic> j) =>
+      TreeChangeRequest(
+        id: j['id'] as String,
+        personId: j['personId'] as String? ?? '',
+        personName: j['personName'] as String? ?? '',
+        requesterId: j['requesterId'] as String? ?? '',
+        requesterName: j['requesterName'] as String? ?? '',
+        kind: j['kind'] as String? ?? 'other',
+        note: j['note'] as String? ?? '',
+        status: j['status'] as String? ?? 'pending',
+        createdAtIso: j['createdAtIso'] as String? ?? '',
+      );
+}

@@ -11,12 +11,25 @@ class PatrilinealTreeWidget extends StatelessWidget {
   final void Function(ClanMember member)? onSelectMember;
   final bool largeText;
 
+  /// Every marriage of a person (DEC-006); null = only `spouseId`.
+  final List<({ClanMember person, String status})> Function(String id)?
+      marriagesOf;
+
+  /// Adopted children get a dotted line (DEC-006).
+  final bool Function(String childId)? isAdopted;
+
+  /// Hide divorced spouses in this compact view (still in the profile).
+  final bool hideDivorced;
+
   const PatrilinealTreeWidget({
     super.key,
     this.members = const [],
     this.highlightedIds,
     this.onSelectMember,
     this.largeText = false,
+    this.marriagesOf,
+    this.isAdopted,
+    this.hideDivorced = false,
   });
 
   @override
@@ -97,6 +110,9 @@ class PatrilinealTreeWidget extends StatelessWidget {
             child: CustomPaint(
               painter: _TreeBranchPainter(
                 childCount: children.length,
+                adopted: [
+                  for (final c in children) isAdopted?.call(c.id) ?? false,
+                ],
                 color: AppTheme.isDark(context)
                     ? AppTheme.inkSecondary
                     : AppTheme.darkInkMuted,
@@ -122,6 +138,13 @@ class PatrilinealTreeWidget extends StatelessWidget {
     final isRoot = member.generation == 1;
     final isSelf = member.side == 'SELF';
     final spouse = _findSpouse(member);
+    final marriages = marriagesOf != null
+        ? marriagesOf!(member.id)
+            .where((m) => !(hideDivorced && m.status == 'divorced'))
+            .toList()
+        : [
+            if (spouse != null) (person: spouse, status: ''),
+          ];
     final isHighlighted =
         highlightedIds == null || highlightedIds!.contains(member.id);
 
@@ -261,41 +284,13 @@ class PatrilinealTreeWidget extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
               ),
-              if (spouse != null) ...[
+              for (final mar in marriages.take(3)) ...[
                 const SizedBox(height: HubSpacing.xs),
                 GestureDetector(
                   onTap: onSelectMember == null
                       ? null
-                      : () => onSelectMember!(spouse),
-                  child: Container(
-                    width: double.infinity,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: HubSpacing.xs, vertical: HubSpacing.xxs),
-                    decoration: BoxDecoration(
-                      color: AppTheme.tintRose(context),
-                      borderRadius: HubRadius.xsAll,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.favorite_rounded,
-                            size: 12, color: AppTheme.loveRose),
-                        const SizedBox(width: HubSpacing.xxs),
-                        Flexible(
-                          child: Text(
-                            spouse.name,
-                            style: TextStyle(
-                              fontSize: HubFontSize.caption,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.onTintRose(context),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                      : () => onSelectMember!(mar.person),
+                  child: _SpousePill(name: mar.person.name, status: mar.status),
                 ),
               ],
             ],
@@ -310,11 +305,25 @@ class PatrilinealTreeWidget extends StatelessWidget {
 class _TreeBranchPainter extends CustomPainter {
   final int childCount;
   final Color color;
+  final List<bool> adopted;
 
   const _TreeBranchPainter({
     required this.childCount,
     required this.color,
+    this.adopted = const [],
   });
+
+  /// Draws [path] dotted (adopted child).
+  void _drawDotted(Canvas canvas, Path path, Paint paint) {
+    for (final metric in path.computeMetrics()) {
+      var d = 0.0;
+      while (d < metric.length) {
+        final seg = metric.extractPath(d, (d + 2).clamp(0, metric.length));
+        canvas.drawPath(seg, paint);
+        d += 6;
+      }
+    }
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -325,8 +334,14 @@ class _TreeBranchPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
 
     final topCenter = Offset(size.width / 2, 0);
+    bool isAdopted(int i) => i < adopted.length && adopted[i];
     if (childCount == 1) {
-      canvas.drawLine(topCenter, Offset(size.width / 2, size.height), paint);
+      final line = Path()
+        ..moveTo(topCenter.dx, 0)
+        ..lineTo(size.width / 2, size.height);
+      isAdopted(0)
+          ? _drawDotted(canvas, line, paint)
+          : canvas.drawPath(line, paint);
       return;
     }
 
@@ -343,11 +358,102 @@ class _TreeBranchPainter extends CustomPainter {
           childX,
           size.height,
         );
-      canvas.drawPath(path, paint);
+      isAdopted(i)
+          ? _drawDotted(canvas, path, paint)
+          : canvas.drawPath(path, paint);
     }
   }
 
   @override
   bool shouldRepaint(covariant _TreeBranchPainter oldDelegate) =>
-      oldDelegate.childCount != childCount || oldDelegate.color != color;
+      oldDelegate.childCount != childCount ||
+      oldDelegate.color != color ||
+      oldDelegate.adopted.toString() != adopted.toString();
+}
+
+
+/// Spouse under a person: solid for the current marriage, muted for a
+/// spouse who has died, dashed outline for a divorce (DEC-006).
+class _SpousePill extends StatelessWidget {
+  final String name;
+  final String status;
+  const _SpousePill({required this.name, required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final divorced = status == 'divorced';
+    final widowed = status == 'widowed';
+    final fg = divorced || widowed
+        ? AppTheme.muted(context)
+        : AppTheme.onTintRose(context);
+    final pill = Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+          horizontal: HubSpacing.xs, vertical: HubSpacing.xxs),
+      decoration: BoxDecoration(
+        color: divorced
+            ? Colors.transparent
+            : (widowed ? AppTheme.subtleBg(context) : AppTheme.tintRose(context)),
+        borderRadius: HubRadius.xsAll,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            divorced
+                ? Icons.link_off_rounded
+                : (widowed
+                    ? Icons.favorite_border_rounded
+                    : Icons.favorite_rounded),
+            size: 12,
+            color: divorced || widowed ? fg : AppTheme.loveRose,
+          ),
+          const SizedBox(width: HubSpacing.xxs),
+          Flexible(
+            child: Text(
+              name,
+              style: TextStyle(
+                fontSize: HubFontSize.caption,
+                fontWeight: FontWeight.w700,
+                color: fg,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!divorced) return pill;
+    return CustomPaint(
+      foregroundPainter: _DashedBorderPainter(color: AppTheme.muted(context)),
+      child: pill,
+    );
+  }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  final Color color;
+  const _DashedBorderPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+          Offset.zero & size, const Radius.circular(6)));
+    for (final metric in path.computeMetrics()) {
+      var d = 0.0;
+      while (d < metric.length) {
+        canvas.drawPath(metric.extractPath(d, d + 4), paint);
+        d += 7;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedBorderPainter old) => old.color != color;
 }

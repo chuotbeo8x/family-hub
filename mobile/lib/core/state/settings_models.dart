@@ -722,6 +722,13 @@ class SpaceSettings {
   final String clanHometown;
   final String genealogyBookPreface;
   final int anniversaryRemindDaysBefore;
+
+  /// Which giỗ of this clan to remind (DEC-005): 1 = direct line + the
+  /// clan founder, 2 = my whole branch, 3 = the whole clan.
+  final int anniversaryScope;
+
+  /// Hide divorced spouses on the clan tree (still listed in profiles).
+  final bool hideFormerSpouses;
   final bool requireApprovalForGenealogy;
   final List<SpaceMember> members;
 
@@ -741,6 +748,8 @@ class SpaceSettings {
     this.genealogyBookPreface =
         'Cây có cội, nước có nguồn. Cuốn gia phả ghi lại công đức tổ tiên để con cháu đời sau biết cội rễ và gắn kết yêu thương.',
     this.anniversaryRemindDaysBefore = 3,
+    this.anniversaryScope = 1,
+    this.hideFormerSpouses = false,
     this.requireApprovalForGenealogy = false,
     this.members = const [],
   });
@@ -763,6 +772,8 @@ class SpaceSettings {
     String? clanHometown,
     String? genealogyBookPreface,
     int? anniversaryRemindDaysBefore,
+    int? anniversaryScope,
+    bool? hideFormerSpouses,
     bool? requireApprovalForGenealogy,
     List<SpaceMember>? members,
   }) {
@@ -782,6 +793,8 @@ class SpaceSettings {
       genealogyBookPreface: genealogyBookPreface ?? this.genealogyBookPreface,
       anniversaryRemindDaysBefore:
           anniversaryRemindDaysBefore ?? this.anniversaryRemindDaysBefore,
+      anniversaryScope: anniversaryScope ?? this.anniversaryScope,
+      hideFormerSpouses: hideFormerSpouses ?? this.hideFormerSpouses,
       requireApprovalForGenealogy:
           requireApprovalForGenealogy ?? this.requireApprovalForGenealogy,
       members: members ?? List.from(this.members),
@@ -805,6 +818,8 @@ class SpaceSettings {
         'clanHometown': clanHometown,
         'genealogyBookPreface': genealogyBookPreface,
         'anniversaryRemindDaysBefore': anniversaryRemindDaysBefore,
+        'anniversaryScope': anniversaryScope,
+        'hideFormerSpouses': hideFormerSpouses,
         'requireApprovalForGenealogy': requireApprovalForGenealogy,
         'members': members.map((m) => m.toJson()).toList(),
       };
@@ -850,6 +865,10 @@ class SpaceSettings {
       anniversaryRemindDaysBefore:
           (json['anniversaryRemindDaysBefore'] as num?)?.toInt() ??
               fallback.anniversaryRemindDaysBefore,
+      anniversaryScope: (json['anniversaryScope'] as num?)?.toInt() ??
+          fallback.anniversaryScope,
+      hideFormerSpouses: json['hideFormerSpouses'] as bool? ??
+          fallback.hideFormerSpouses,
       requireApprovalForGenealogy:
           json['requireApprovalForGenealogy'] as bool? ??
               fallback.requireApprovalForGenealogy,
@@ -1151,6 +1170,9 @@ class UnifiedCalendarItem {
   final bool isTombSweepingOccasion;
   final String? burialMemberId;
 
+  /// 'noi' | 'ngoai' | 'thongGia' for a giỗ (DEC-005).
+  final String? familySide;
+
   const UnifiedCalendarItem({
     required this.id,
     required this.sourceId,
@@ -1165,6 +1187,7 @@ class UnifiedCalendarItem {
     this.heritageKeyword,
     this.isTombSweepingOccasion = false,
     this.burialMemberId,
+    this.familySide,
   });
 }
 
@@ -1174,4 +1197,11 @@ const clanSideLabels = <String, String>{
   'ngoai': 'Bên Ngoại',
   'thongGia': 'Nhà thông gia',
   'khac': 'Khác',
+};
+
+/// Labels for [SpaceSettings.anniversaryScope] (DEC-005).
+const anniversaryScopeLabels = <int, String>{
+  1: 'Nhánh trực hệ và Giỗ Tổ',
+  2: 'Cả chi của mình',
+  3: 'Cả dòng họ',
 };

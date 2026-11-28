@@ -7,20 +7,55 @@ class RelationEdge {
   final String to;
   final String type; // 'PARENT_CHILD' | 'SPOUSE'
 
+  /// SPOUSE only (DEC-006): '' = married (đang chung sống),
+  /// 'divorced' (đã ly hôn), 'widowed' (vợ/chồng đã mất).
+  final String status;
+
+  /// PARENT_CHILD only: adopted child (con nuôi), drawn with a dotted line.
+  final bool adopted;
+
   const RelationEdge({
     required this.from,
     required this.to,
     required this.type,
+    this.status = '',
+    this.adopted = false,
   });
 
-  Map<String, dynamic> toJson() => {'from': from, 'to': to, 'type': type};
+  bool links(String a, String b) =>
+      (from == a && to == b) || (from == b && to == a);
+
+  RelationEdge copyWith({String? status, bool? adopted}) => RelationEdge(
+        from: from,
+        to: to,
+        type: type,
+        status: status ?? this.status,
+        adopted: adopted ?? this.adopted,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'from': from,
+        'to': to,
+        'type': type,
+        if (status.isNotEmpty) 'status': status,
+        if (adopted) 'adopted': true,
+      };
 
   factory RelationEdge.fromJson(Map<String, dynamic> json) => RelationEdge(
         from: json['from'] as String,
         to: json['to'] as String,
         type: json['type'] as String,
+        status: json['status'] as String? ?? '',
+        adopted: json['adopted'] as bool? ?? false,
       );
 }
+
+/// Labels for a marriage status (DEC-006).
+const marriageStatusLabels = <String, String>{
+  '': 'Đang chung sống',
+  'divorced': 'Đã ly hôn',
+  'widowed': 'Vợ/chồng đã mất',
+};
 
 class GraphValidationResult {
   final bool valid;
@@ -56,6 +91,10 @@ class ClanMember {
   /// 'Hội đồng gia tộc' or ''. An honour of the real person, unrelated to
   /// who administers the app.
   final String traditionalTitle;
+
+  /// The person (or an admin for an elder without the app) lets the whole
+  /// clan see the phone number; otherwise only close family (DEC-006).
+  final bool shareContactWithClan;
   final String? parentId;
   final String? spouseId;
   final String side; // 'PATERNAL' | 'MATERNAL' | 'SELF' | 'SPOUSE'
@@ -84,6 +123,7 @@ class ClanMember {
     this.burialLng,
     this.burialPhotoPath,
     this.traditionalTitle = '',
+    this.shareContactWithClan = false,
     this.parentId,
     this.spouseId,
     this.side = 'PATERNAL',
@@ -127,6 +167,7 @@ class ClanMember {
         'burialLng': burialLng,
         'burialPhotoPath': burialPhotoPath,
         if (traditionalTitle.isNotEmpty) 'traditionalTitle': traditionalTitle,
+        if (shareContactWithClan) 'shareContactWithClan': true,
         'parentId': parentId,
         'spouseId': spouseId,
         'side': side,
@@ -156,6 +197,7 @@ class ClanMember {
         burialLng: (json['burialLng'] as num?)?.toDouble(),
         burialPhotoPath: json['burialPhotoPath'] as String?,
         traditionalTitle: json['traditionalTitle'] as String? ?? '',
+        shareContactWithClan: json['shareContactWithClan'] as bool? ?? false,
         parentId: json['parentId'] as String?,
         spouseId: json['spouseId'] as String?,
         side: json['side'] as String? ?? 'PATERNAL',
@@ -192,6 +234,7 @@ class ClanMember {
     String? burialPhotoPath,
     bool clearBurialPhoto = false,
     String? traditionalTitle,
+    bool? shareContactWithClan,
     String? parentId,
     bool clearParent = false,
     String? spouseId,
@@ -234,6 +277,7 @@ class ClanMember {
           ? null
           : (burialPhotoPath ?? this.burialPhotoPath),
       traditionalTitle: traditionalTitle ?? this.traditionalTitle,
+      shareContactWithClan: shareContactWithClan ?? this.shareContactWithClan,
       parentId: clearParent ? null : (parentId ?? this.parentId),
       spouseId: clearSpouse ? null : (spouseId ?? this.spouseId),
       side: side ?? this.side,
@@ -577,10 +621,14 @@ class GenealogyState extends ChangeNotifier {
 
     // Update spouse link if changed
     if (old.spouseId != updated.spouseId) {
-      _edges.removeWhere(
-        (e) =>
-            e.type == 'SPOUSE' && (e.from == updated.id || e.to == updated.id),
-      );
+      // Only the link to the previous current spouse changes; earlier
+      // marriages (divorced / widowed) stay on record (DEC-006).
+      if (old.spouseId != null) {
+        _edges.removeWhere((e) =>
+            e.type == 'SPOUSE' &&
+            e.status.isEmpty &&
+            e.links(updated.id, old.spouseId!));
+      }
       if (old.spouseId != null) {
         final oldS = _members.indexWhere((m) => m.id == old.spouseId);
         if (oldS != -1) {
@@ -641,6 +689,85 @@ class GenealogyState extends ChangeNotifier {
     }
     if (_egoMemberId == id && _members.isNotEmpty) {
       _egoMemberId = _members.first.id;
+    }
+    notifyListeners();
+  }
+
+  /// Every marriage of [id], current one first (DEC-006).
+  List<({ClanMember person, String status})> marriagesOf(String id) {
+    final out = <({ClanMember person, String status})>[];
+    final seen = <String>{};
+    final me = findMember(id);
+    for (final e in _edges) {
+      if (e.type != 'SPOUSE' || (e.from != id && e.to != id)) continue;
+      final otherId = e.from == id ? e.to : e.from;
+      final other = findMember(otherId);
+      if (other == null || !seen.add(otherId)) continue;
+      out.add((person: other, status: e.status));
+    }
+    if (me?.spouseId != null && !seen.contains(me!.spouseId)) {
+      final other = findMember(me.spouseId!);
+      if (other != null) out.add((person: other, status: ''));
+    }
+    out.sort((a, b) => a.status.isEmpty == b.status.isEmpty
+        ? 0
+        : (a.status.isEmpty ? -1 : 1));
+    return out;
+  }
+
+  /// Adds or changes the marriage between [a] and [b]. Married becomes the
+  /// current spouse of both; divorced / widowed keeps the record only.
+  void setMarriage(String a, String b, String status) {
+    if (a == b || findMember(a) == null || findMember(b) == null) return;
+    final idx = _edges.indexWhere((e) => e.type == 'SPOUSE' && e.links(a, b));
+    if (idx == -1) {
+      _edges.add(RelationEdge(from: a, to: b, type: 'SPOUSE', status: status));
+    } else {
+      _edges[idx] = _edges[idx].copyWith(status: status);
+    }
+    void setSpouse(String who, String? spouse) {
+      final i = _members.indexWhere((m) => m.id == who);
+      if (i == -1) return;
+      _members[i] = spouse == null
+          ? _members[i].copyWith(clearSpouse: true)
+          : _members[i].copyWith(spouseId: spouse);
+    }
+
+    if (status.isEmpty) {
+      setSpouse(a, b);
+      setSpouse(b, a);
+    } else {
+      if (findMember(a)?.spouseId == b) setSpouse(a, null);
+      if (findMember(b)?.spouseId == a) setSpouse(b, null);
+    }
+    notifyListeners();
+  }
+
+  void removeMarriage(String a, String b) {
+    _edges.removeWhere((e) => e.type == 'SPOUSE' && e.links(a, b));
+    for (final pair in [(a, b), (b, a)]) {
+      final i = _members.indexWhere((m) => m.id == pair.$1);
+      if (i != -1 && _members[i].spouseId == pair.$2) {
+        _members[i] = _members[i].copyWith(clearSpouse: true);
+      }
+    }
+    notifyListeners();
+  }
+
+  /// Whether [childId] is an adopted child of their parent (con nuôi).
+  bool isAdopted(String childId) => _edges.any(
+      (e) => e.type == 'PARENT_CHILD' && e.to == childId && e.adopted);
+
+  void setAdopted(String childId, bool adopted) {
+    final m = findMember(childId);
+    if (m?.parentId == null) return;
+    final idx = _edges.indexWhere((e) =>
+        e.type == 'PARENT_CHILD' && e.to == childId && e.from == m!.parentId);
+    if (idx == -1) {
+      _edges.add(RelationEdge(
+          from: m!.parentId!, to: childId, type: 'PARENT_CHILD', adopted: adopted));
+    } else {
+      _edges[idx] = _edges[idx].copyWith(adopted: adopted);
     }
     notifyListeners();
   }

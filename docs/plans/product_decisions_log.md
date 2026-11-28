@@ -62,6 +62,7 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
     3. **Toàn bộ Đại tộc** *(dành cho Ban biên tập / Hội đồng gia tộc)*.
   - **Quỹ họ, Gia phả, Bảng tin:** Luôn tách biệt 100% theo từng Dòng họ, không trộn lẫn.
 
+- **Đã làm (28/11/2026, v15 nấc 1b):** mỗi dòng họ chọn Bên Nội / Bên Ngoại / Nhà thông gia / Khác; giỗ trên Hôm nay và Lịch có nhãn bên, Lịch có lọc nhanh Tất cả / Bên Nội / Bên Ngoại khi xem Giỗ chạp; nhắc giỗ 3 mức (mặc định nhánh trực hệ + Giỗ Tổ) áp cho Lịch, Hôm nay, thông báo và người mời mặc định của lời mời giỗ. **Còn lại:** gia phả, bảng tin của 2 dòng họ trên cùng máy vẫn dùng chung một cây và một bảng tin; tách hẳn làm cùng đồng bộ máy chủ.
 ---
 
 ## DEC-006: Quyền riêng tư 3 vòng tròn & Các quan hệ thực tế nhạy cảm trên Gia phả
@@ -78,6 +79,7 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
     - Hỗ trợ gắn nhãn tinh tế cho **Con nuôi** (đường nối nét chấm) và con theo cặp cha/mẹ sinh học hoặc đơn thân.
   - **Quyền tự cập nhật hồ sơ:** Thành viên đã nhận hồ sơ (`Claim`) được tự sửa ảnh, SĐT, tiểu sử của chính mình & con nhỏ; các thay đổi cấu trúc cây (cha/mẹ/vai vế) hoặc xóa người đi qua bước duyệt của Quản trị viên số.
 
+- **Đã làm (28/11/2026, v15 nấc 1b):** số điện thoại chỉ người nhà gần (con cháu chung ông bà, gia đình mình) thấy, trừ khi chính chủ bật "Cho cả họ thấy"; nhiều cuộc hôn nhân với trạng thái (đang chung sống / đã ly hôn / vợ chồng đã mất), ly hôn vẽ viền nét đứt, có tuỳ chọn ẩn trên cây; con nuôi vẽ nét chấm; người đã nhận hồ sơ tự sửa số điện thoại, tiểu sử của mình và con nhỏ; đề nghị sửa cha/mẹ, vai vế, xoá người đi vào Cần duyệt cho quản trị.
 ---
 
 ## DEC-007: Kiến trúc Offline-First ↔ Cloud Sync theo Từng Thực Thể (Entity-Level Sync)

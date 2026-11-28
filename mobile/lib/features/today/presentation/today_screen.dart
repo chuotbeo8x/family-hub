@@ -844,12 +844,18 @@ class _TodayScreenState extends State<TodayScreen> {
                           ),
                         )
                       else
-                        Text(
-                          item.sourceType.label,
-                          style: TextStyle(
-                            fontSize: HubFontSize.caption,
-                            fontWeight: FontWeight.w700,
-                            color: typeColor,
+                        Flexible(
+                          child: Text(
+                            item.familySide == null
+                                ? item.sourceType.label
+                                : '${item.sourceType.label} · ${clanSideLabels[item.familySide] ?? ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: HubFontSize.caption,
+                              fontWeight: FontWeight.w700,
+                              color: typeColor,
+                            ),
                           ),
                         ),
                     ],
