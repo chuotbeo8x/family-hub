@@ -3496,6 +3496,18 @@ class FamilyHubState extends ChangeNotifier {
         spaceSettings(target).isModuleEnabled(module);
   }
 
+  /// Title and subtitle of a module as worded for [space].
+  static ({String title, String subtitle}) moduleWording(ModuleMeta m, AppSpace space) {
+    if (m.id == OptionalModule.tasks) {
+      return switch (space) {
+        AppSpace.personal => (title: 'Việc Cần Làm', subtitle: 'Việc của riêng mình, lặp định kỳ hoặc trong ngày'),
+        AppSpace.family => (title: 'Việc Nhà', subtitle: 'Phân công việc nhà lặp định kỳ và đầu việc trong ngày'),
+        AppSpace.clan => (title: 'Việc Họ', subtitle: 'Phân công việc chung của dòng họ: dọn từ đường, sắm lễ…'),
+      };
+    }
+    return (title: m.title, subtitle: m.subtitle);
+  }
+
   /// Modules that can be switched in [space], in settings order.
   static List<ModuleMeta> modulesFor(AppSpace space) => [
         for (final m in optionalModulesMeta)

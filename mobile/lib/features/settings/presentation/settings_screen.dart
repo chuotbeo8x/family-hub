@@ -1451,14 +1451,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   size: 38,
                                 ),
                                 title: Text(
-                                  meta.title,
+                                  FamilyHubState.moduleWording(meta, _editingSpace).title,
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w700,
                                     fontSize: HubFontSize.small,
                                   ),
                                 ),
                                 subtitle: Text(
-                                  meta.subtitle,
+                                  FamilyHubState.moduleWording(meta, _editingSpace).subtitle,
                                   style: const TextStyle(fontSize: HubFontSize.caption),
                                 ),
                                 value: enabled,
