@@ -6,13 +6,13 @@ import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/lunar_calendar.dart';
-import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../calendar/presentation/calendar_item_detail_sheet.dart';
 import '../../notebook/presentation/heritage_module_view.dart';
 import '../../events/presentation/invitation_screens.dart';
 import '../../genealogy/presentation/tomb_journey_screen.dart';
 import '../../members/presentation/member_profile_screen.dart';
+import '../../kitchen/presentation/kitchen_screens.dart';
 import '../../notebook/presentation/item_detail_sheets.dart';
 
 /// Tab 1: Hôm Nay — Xem tổng hợp tất cả không gian trong ngày (có bộ lọc nhanh).
@@ -722,135 +722,6 @@ class _TodayScreenState extends State<TodayScreen> {
           );
         },
       ),
-    );
-  }
-
-  /// One expense for everything bought (DEC-012).
-  void _showShoppingCheckout(BuildContext context, FamilyHubState state) {
-    final bought = state.boughtShoppingItems;
-    final totalCtrl = TextEditingController();
-    final noteCtrl = TextEditingController();
-    openFullScreenForm(
-      context: context,
-      title: 'Chốt đơn đi chợ',
-      saveLabel: 'Ghi vào Thu chi',
-      accentColor: AppTheme.primaryEmerald,
-      onSave: (pageCtx, setFormState) {
-        final total =
-            int.tryParse(totalCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-        if (total <= 0) {
-          showHubSnackBar(pageCtx, 'Nhập tổng tiền đã trả.');
-          return false;
-        }
-        state.checkoutShopping(total: total, note: noteCtrl.text);
-        showHubSnackBar(context,
-            'Đã ghi ${formatVndDigits(total)} đ vào Thu chi.',
-            icon: Icons.check_rounded);
-        return true;
-      },
-      builder: (pageCtx, setFormState) => [
-        HubFormSection(
-          title: 'Đã mua (${bought.length} món)',
-          children: [
-            for (final b in bought)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
-                child: Row(
-                  children: [
-                    const Icon(Icons.check_circle_rounded,
-                        size: 18, color: AppTheme.primaryEmerald),
-                    const SizedBox(width: HubSpacing.xs),
-                    Expanded(child: Text(b.name)),
-                    if (b.boughtBy != null)
-                      Text(b.boughtBy!, style: HubText.caption(pageCtx)),
-                  ],
-                ),
-              ),
-            const SizedBox(height: HubSpacing.sm),
-            TextField(
-              controller: totalCtrl,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Tổng tiền đã trả',
-                suffixText: 'đ',
-              ),
-            ),
-            const SizedBox(height: HubSpacing.sm),
-            TextField(
-              controller: noteCtrl,
-              decoration: const InputDecoration(labelText: 'Ghi chú'),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  void _showAddShoppingDialog(BuildContext context, FamilyHubState state) {
-    final ctrl = TextEditingController();
-    openFullScreenForm(
-      context: context,
-      title: 'Thêm món cần mua',
-      saveLabel: 'Thêm',
-      accentColor: AppTheme.primaryEmerald,
-      onSave: (pageCtx, setFormState) {
-        if (ctrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Nhập tên món cần mua.');
-          return false;
-        }
-        state.addShoppingItem(ctrl.text);
-        return true;
-      },
-      builder: (pageCtx, setFormState) => [
-        HubFormSection(
-          title: 'Món đồ cần mua',
-          children: [
-            TextField(
-              controller: ctrl,
-              autofocus: true,
-              minLines: 2,
-              maxLines: 4,
-              decoration: const InputDecoration(
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  void _showEditDinnerDialog(BuildContext context, FamilyHubState state) {
-    final ctrl = TextEditingController(text: state.tonightDinner);
-    openFullScreenForm(
-      context: context,
-      title: 'Thực đơn bữa tối nay',
-      saveLabel: 'Lưu',
-      accentColor: AppTheme.primaryAmber,
-      onSave: (pageCtx, setFormState) {
-        if (ctrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Nhập món ăn tối nay.');
-          return false;
-        }
-        state.updateTonightDinner(ctrl.text, planner: 'Vừa cập nhật');
-        return true;
-      },
-      builder: (pageCtx, setFormState) => [
-        HubFormSection(
-          title: 'Các món ăn dự kiến',
-          children: [
-            TextField(
-              controller: ctrl,
-              autofocus: true,
-              minLines: 4,
-              maxLines: 8,
-              decoration: const InputDecoration(
-                alignLabelWithHint: true,
-              ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 
@@ -2139,167 +2010,12 @@ class _TodayScreenState extends State<TodayScreen> {
             state.isModuleEnabled(OptionalModule.mealPlan, AppSpace.family)) ...[
           const SizedBox(height: HubSpacing.lg),
           SectionHeader(
-            title: 'Bếp nhà & đi chợ',
-            actionLabel: 'Đổi thực đơn',
-            onAction: () => _showEditDinnerDialog(context, state),
+            title: 'Bếp nhà',
+            actionLabel: 'Thực đơn tuần',
+            onAction: () => openKitchenPage(context),
           ),
           const SizedBox(height: HubSpacing.xs),
-          SoftSurfaceCard(
-            padding: const EdgeInsets.all(HubSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(HubSpacing.md),
-                  decoration: BoxDecoration(
-                    color: AppTheme.tintEmerald(context),
-                    borderRadius: HubRadius.smAll,
-                  ),
-                  child: Row(
-                    children: [
-                      SoftIconBadge(
-                        icon: Icons.restaurant_menu_rounded,
-                        color: AppTheme.primaryEmerald,
-                        backgroundColor: AppTheme.cardColor(context),
-                        size: 40,
-                      ),
-                      const SizedBox(width: HubSpacing.sm),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              state.dinnerPlanner.toUpperCase(),
-                              style: TextStyle(
-                                fontSize: HubFontSize.caption,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.6,
-                                color: AppTheme.onTintEmerald(context),
-                              ),
-                            ),
-                            const SizedBox(height: HubSpacing.xxs),
-                            Text(
-                              state.tonightDinner,
-                              style: TextStyle(
-                                fontSize: HubFontSize.body,
-                                fontWeight: FontWeight.w700,
-                                color: AppTheme.ink(context),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: HubSpacing.sm),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Đi chợ cùng nhau (${state.shoppingList.where((s) => s.bought).length}/${state.shoppingList.length})',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: HubFontSize.small,
-                        color: AppTheme.inkSecondaryOf(context),
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: () => _showAddShoppingDialog(context, state),
-                      child: StatusPill(
-                        label: 'Thêm món',
-                        icon: Icons.add_rounded,
-                        backgroundColor: AppTheme.surfaceSecondary(context),
-                        textColor: AppTheme.ink(context),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: HubSpacing.xs),
-                ...state.shoppingList.map((item) => InkWell(
-                      onTap: () {
-                        HubHaptics.light();
-                        state.toggleShoppingItem(item.id);
-                      },
-                      borderRadius: HubRadius.xsAll,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: HubSpacing.xs),
-                        child: Row(
-                          children: [
-                            AnimatedContainer(
-                              duration: HubMotion.normal,
-                              width: 22,
-                              height: 22,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: item.bought
-                                    ? AppTheme.primaryEmerald
-                                    : Colors.transparent,
-                                border: Border.all(
-                                  color: item.bought
-                                      ? AppTheme.primaryEmerald
-                                      : AppTheme.border(context),
-                                  width: 1.8,
-                                ),
-                              ),
-                              child: item.bought
-                                  ? const Icon(
-                                      Icons.check_rounded,
-                                      size: 14,
-                                      color: Colors.white,
-                                    )
-                                  : null,
-                            ),
-                            const SizedBox(width: HubSpacing.sm),
-                            Expanded(
-                              child: Text(
-                                item.bought && item.boughtBy != null
-                                    ? '${item.name} • ${item.boughtBy}'
-                                    : item.name,
-                                style: TextStyle(
-                                  fontSize: HubFontSize.small,
-                                  fontWeight: item.bought
-                                      ? FontWeight.w400
-                                      : FontWeight.w600,
-                                  decoration: item.bought
-                                      ? TextDecoration.lineThrough
-                                      : null,
-                                  color: item.bought
-                                      ? AppTheme.muted(context)
-                                      : AppTheme.ink(context),
-                                ),
-                              ),
-                            ),
-                            IconButton(tooltip: 'Xoá món cần mua', 
-                              visualDensity: VisualDensity.compact,
-                              icon: Icon(Icons.close_rounded,
-                                  size: 17, color: AppTheme.muted(context)),
-                              onPressed: () async {
-                                deleteWithUndo(
-                                  context,
-                                  state: state,
-                                  message: 'Đã xoá món cần mua.',
-                                  delete: () => state.removeShoppingItem(item.id),
-                                );
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                    )),
-                if (state.boughtShoppingItems.isNotEmpty) ...[
-                  const SizedBox(height: HubSpacing.xs),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.receipt_long_rounded, size: 18),
-                    label: hubButtonLabel(
-                        'Chốt đơn & ghi vào Thu chi (${state.boughtShoppingItems.length} món)'),
-                    onPressed: () => _showShoppingCheckout(context, state),
-                  ),
-                ],
-              ],
-            ),
-          ),
+          const TodayKitchenCard(),
         ],
       ],
       ),

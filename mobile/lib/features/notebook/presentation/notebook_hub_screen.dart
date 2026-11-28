@@ -4,7 +4,6 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
-import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../finances/presentation/finances_screen.dart';
@@ -16,6 +15,7 @@ import 'item_detail_sheets.dart';
 import 'heritage_module_view.dart';
 import 'tasks_plans_views.dart';
 import '../../care/presentation/care_screens.dart';
+import '../../kitchen/presentation/kitchen_screens.dart';
 import '../../../core/utils/money_format.dart';
 
 /// Opens Space Settings (Tab 2) for configuring the active space's features.
@@ -316,6 +316,12 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           label: 'Thực đơn',
           icon: Icons.restaurant_menu_rounded,
         ),
+      if (space == AppSpace.family)
+        const _SubModuleEntry(
+          id: 'shopping',
+          label: 'Đi chợ',
+          icon: Icons.shopping_cart_rounded,
+        ),
       if (state.isModuleEnabled(OptionalModule.education, space))
         const _SubModuleEntry(
           id: 'education',
@@ -337,7 +343,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             : (single?.id == 'health'
                 ? '${spaceVaccines.length} mũi tiêm chủng'
                 : (single?.id == 'meals'
-                    ? state.tonightDinner
+                    ? (state.tonightDinner.isEmpty ? 'Chưa lên thực đơn tối nay' : state.tonightDinner)
                     : 'Lịch thi & ôn tập')),
         icon: single?.icon ?? Icons.favorite_rounded,
         color: AppTheme.loveRose,
@@ -707,6 +713,8 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         return _buildNotesView(context, state);
       case 'meals':
         return _buildMealsView(context, state);
+      case 'shopping':
+        return const ShoppingListView();
       case 'scholarship':
         return _buildScholarshipOnlyView(context, state);
       case 'appliances':
@@ -2376,135 +2384,8 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
   }
 
   // ==================== 6. WEEKLY MEALS (TAP ANY DAY TO EDIT) ====================
-  void _showEditDayMealDialog(
-    BuildContext context,
-    FamilyHubState state,
-    String dayKey,
-    String currentMenu,
-  ) {
-    final ctrl = TextEditingController(text: currentMenu);
-    openFullScreenForm(
-      context: context,
-      title: 'Thực đơn $dayKey',
-      saveLabel: 'Lưu',
-      accentColor: AppTheme.accentTeal,
-      extraBottomActions: (pageCtx, setFormState) => [
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(double.infinity, 48),
-          ),
-          icon: const Icon(Icons.restaurant_rounded, size: 18),
-          label: const Text('Lưu & Đặt làm bữa tối nay'),
-          onPressed: () {
-            if (ctrl.text.trim().isEmpty) return;
-            state.updateWeeklyMeal(dayKey, ctrl.text);
-            state.updateTonightDinner(ctrl.text, planner: 'Chọn từ $dayKey');
-            Navigator.of(pageCtx).pop();
-          },
-        ),
-      ],
-      onSave: (pageCtx, setFormState) {
-        if (ctrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Nhập món ăn cho ngày này.');
-          return false;
-        }
-        state.updateWeeklyMeal(dayKey, ctrl.text);
-        return true;
-      },
-      builder: (pageCtx, setFormState) => [
-        HubFormSection(
-          title: 'Các món ăn trong $dayKey',
-          children: [
-            TextField(
-              controller: ctrl,
-              autofocus: true,
-              minLines: 4,
-              maxLines: 8,
-              decoration: const InputDecoration(
-                alignLabelWithHint: true,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
+  Widget _buildMealsView(BuildContext context, FamilyHubState state) =>
+      const MealPlanView();
 
-  Widget _buildMealsView(BuildContext context, FamilyHubState state) {
-    return ListView(
-      padding: hubPagePadding(context, top: 8, bottom: 28),
-      children: [
-        const MealExtrasSection(),
-        const SectionHeader(title: 'Thực đơn tuần'),
-        const SizedBox(height: HubSpacing.sm),
-        SoftSurfaceCard(
-          padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
-          child: Column(
-            children: [
-              for (var i = 0; i < state.weeklyMeals.entries.length; i++) ...[
-                if (i > 0)
-                  const Divider(
-                    height: 1,
-                    indent: 68,
-                    endIndent: 16,
-                    color: AppTheme.borderNeutral,
-                  ),
-                Builder(builder: (_) {
-                  final entry = state.weeklyMeals.entries.elementAt(i);
-                  return ListTile(
-                    onTap: () => showHubDetailSheet(
-                      context,
-                      icon: Icons.restaurant_menu_rounded,
-                      accent: AppTheme.accentTeal,
-                      title: 'Thực đơn ${entry.key}',
-                      note: entry.value,
-                      primaryLabel: 'Đặt làm bữa tối nay',
-                      primaryIcon: Icons.dinner_dining_rounded,
-                      onPrimary: () => state.updateTonightDinner(
-                        entry.value,
-                        planner: 'Chọn từ ${entry.key}',
-                      ),
-                      onEdit: () => _showEditDayMealDialog(
-                        context,
-                        state,
-                        entry.key,
-                        entry.value,
-                      ),
-                    ),
-                    leading: CircleAvatar(
-                      backgroundColor: const Color(0xFFCCFBF1),
-                      child: Text(
-                        entry.key
-                            .replaceFirst('Thứ ', 'T')
-                            .replaceFirst('Chủ Nhật', 'CN'),
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: HubFontSize.caption,
-                          color: AppTheme.accentTeal,
-                        ),
-                      ),
-                    ),
-                    title: Text(
-                      entry.key,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: HubFontSize.small,
-                      ),
-                    ),
-                    subtitle: Text(
-                      entry.value,
-                      style: const TextStyle(fontSize: HubFontSize.caption),
-                    ),
-                    trailing: Icon(Icons.chevron_right_rounded,
-                        size: 20, color: AppTheme.muted(context)),
-                  );
-                }),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 
 }

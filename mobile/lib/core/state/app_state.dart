@@ -16,6 +16,7 @@ import 'care_models.dart';
 import 'clan_fund_models.dart';
 import 'extra_module_models.dart';
 import 'identity_models.dart';
+import 'kitchen_models.dart';
 import 'inbox_models.dart';
 import 'settings_models.dart';
 
@@ -23,6 +24,7 @@ export 'care_models.dart';
 export 'clan_fund_models.dart';
 export 'extra_module_models.dart';
 export 'identity_models.dart';
+export 'kitchen_models.dart';
 export 'inbox_models.dart';
 export 'plan_templates.dart';
 export 'settings_models.dart';
@@ -344,25 +346,52 @@ class ShoppingItem {
   final bool bought;
   final AppSpace spaceOwner;
 
+  /// "1 kg", "2 bó" (free text).
+  final String quantity;
+
+  /// Group on the list, see [shoppingCategories].
+  final String category;
+  final String addedBy;
+  final String note;
+
+  /// Price paid, 0 when not recorded.
+  final int price;
+
   const ShoppingItem({
     required this.id,
     required this.name,
     this.boughtBy,
     this.bought = false,
     this.spaceOwner = AppSpace.family,
+    this.quantity = '',
+    this.category = '',
+    this.addedBy = '',
+    this.note = '',
+    this.price = 0,
   });
 
   ShoppingItem copyWith({
+    String? name,
     bool? bought,
     String? boughtBy,
+    bool clearBoughtBy = false,
     AppSpace? spaceOwner,
+    String? quantity,
+    String? category,
+    String? note,
+    int? price,
   }) =>
       ShoppingItem(
         id: id,
-        name: name,
-        boughtBy: boughtBy ?? this.boughtBy,
+        name: name ?? this.name,
+        boughtBy: clearBoughtBy ? null : (boughtBy ?? this.boughtBy),
         bought: bought ?? this.bought,
         spaceOwner: spaceOwner ?? this.spaceOwner,
+        quantity: quantity ?? this.quantity,
+        category: category ?? this.category,
+        addedBy: addedBy,
+        note: note ?? this.note,
+        price: price ?? this.price,
       );
 
   Map<String, dynamic> toJson() => {
@@ -371,6 +400,11 @@ class ShoppingItem {
         'boughtBy': boughtBy,
         'bought': bought,
         'spaceOwner': spaceOwner.name,
+        'quantity': quantity,
+        'category': category,
+        'addedBy': addedBy,
+        'note': note,
+        'price': price,
       };
 
   factory ShoppingItem.fromJson(Map<String, dynamic> j) => ShoppingItem(
@@ -379,6 +413,11 @@ class ShoppingItem {
         boughtBy: j['boughtBy'] as String?,
         bought: j['bought'] as bool? ?? false,
         spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
+        quantity: j['quantity'] as String? ?? '',
+        category: j['category'] as String? ?? '',
+        addedBy: j['addedBy'] as String? ?? '',
+        note: j['note'] as String? ?? '',
+        price: (j['price'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -1902,8 +1941,7 @@ class FamilyHubState extends ChangeNotifier {
     _invitations.clear();
     _actingMemberId = null;
     _isSeniorMode = false;
-    _tonightDinner = 'Chưa lên thực đơn hôm nay';
-    _dinnerPlanner = 'Bữa tối gia đình';
+    _menu.clear();
 
     // Create fresh Person + Genealogy + SpaceMembers
     _persons.clear();
@@ -6221,43 +6259,220 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _commit();
   }
 
-  // ==================== MEAL PLAN & SHOPPING LIST ====================
-  String _tonightDinner = 'Thịt bò xào ớt chuông + Canh cua mồng tơi';
-  String _dinnerPlanner = 'Mẹ Mai lên thực đơn';
+  // ==================== BẾP NHÀ: MENU, DISHES, SHOPPING ====================
+  /// Dishes the family cooks, each with its ingredients.
+  final List<KitchenDish> _dishes = [
+    const KitchenDish(id: 'd_cakho', name: 'Cá kho tộ', ingredients: ['Cá basa', 'Nước màu', 'Hành khô', 'Ớt']),
+    const KitchenDish(id: 'd_raumuong', name: 'Rau muống luộc', ingredients: ['Rau muống', 'Chanh']),
+    const KitchenDish(id: 'd_canhchua', name: 'Canh chua', ingredients: ['Cá', 'Cà chua', 'Dứa', 'Dọc mùng', 'Me']),
+    const KitchenDish(id: 'd_garang', name: 'Gà rang gừng', ingredients: ['Thịt gà', 'Gừng', 'Hành khô']),
+    const KitchenDish(id: 'd_dauphu', name: 'Đậu phụ sốt cà chua', ingredients: ['Đậu phụ', 'Cà chua', 'Hành lá']),
+    const KitchenDish(id: 'd_suon', name: 'Sườn xào chua ngọt', ingredients: ['Sườn non', 'Cà chua', 'Dứa']),
+    const KitchenDish(id: 'd_canhbi', name: 'Canh bí xanh tôm', ingredients: ['Bí xanh', 'Tôm']),
+    const KitchenDish(id: 'd_bo', name: 'Thịt bò xào ớt chuông', ingredients: ['Thịt bò', 'Ớt chuông', 'Tỏi']),
+    const KitchenDish(id: 'd_canhcua', name: 'Canh cua mồng tơi', ingredients: ['Cua đồng xay', 'Rau mồng tơi']),
+    const KitchenDish(id: 'd_tomrim', name: 'Tôm rim thịt', ingredients: ['Tôm', 'Thịt ba chỉ']),
+    const KitchenDish(id: 'd_caichip', name: 'Cải chíp xào nấm', ingredients: ['Cải chíp', 'Nấm hương']),
+    const KitchenDish(id: 'd_lauga', name: 'Lẩu gà lá é', ingredients: ['Gà ta', 'Lá é', 'Bún', 'Nấm']),
+  ];
 
-  final Map<String, String> _weeklyMeals = {
-    'Thứ 2': 'Cá kho tộ + Rau muống luộc + Canh chua',
-    'Thứ 3': 'Gà rang gừng + Đậu phụ sốt cà chua',
-    'Thứ 4': 'Sườn xào chua ngọt + Canh bí xanh tôm',
-    'Thứ 5': 'Thịt bò xào ớt chuông + Canh cua mồng tơi',
-    'Thứ 6': 'Tôm rim thịt + Cải chip xào nấm',
-    'Thứ 7': 'Lẩu gà lá é sum vầy cuối tuần',
-    'Chủ Nhật': 'Mâm cỗ Giỗ Cụ tại Nhà thờ Họ',
-  };
+  /// Menu by day ('yyyy-mm-dd') then meal ('sang' | 'trua' | 'toi').
+  late final Map<String, Map<String, List<String>>> _menu = () {
+    final monday = weekStartOf(DateTime.now());
+    const week = [
+      ['Cá kho tộ', 'Rau muống luộc', 'Canh chua'],
+      ['Gà rang gừng', 'Đậu phụ sốt cà chua'],
+      ['Sườn xào chua ngọt', 'Canh bí xanh tôm'],
+      ['Thịt bò xào ớt chuông', 'Canh cua mồng tơi'],
+      ['Tôm rim thịt', 'Cải chíp xào nấm'],
+      ['Lẩu gà lá é'],
+      <String>[],
+    ];
+    return {
+      for (var i = 0; i < 7; i++)
+        if (week[i].isNotEmpty)
+          menuDayKey(monday.add(Duration(days: i))): {'toi': [...week[i]]},
+    };
+  }();
+
+  /// Meals shown in the menu; dinner by default.
+  final List<String> _mealSlots = ['toi'];
 
   final List<ShoppingItem> _shoppingList = [
     const ShoppingItem(
       id: 'sh_1',
-      name: '1 vỉ trứng gà ta',
-      boughtBy: 'Bố Hùng đã mua',
+      name: 'Trứng gà ta',
+      quantity: '1 vỉ',
+      category: 'Thịt cá trứng',
+      boughtBy: 'Bố Hùng',
       bought: true,
+      addedBy: 'Trần Thị Mai',
     ),
     const ShoppingItem(
       id: 'sh_2',
-      name: 'Rau mồng tơi & cua đồng xay',
-      bought: false,
+      name: 'Cua đồng xay',
+      quantity: '500g',
+      category: 'Thịt cá trứng',
+      addedBy: 'Trần Thị Mai',
     ),
     const ShoppingItem(
       id: 'sh_3',
-      name: '300g thịt bò thăn & ớt chuông',
-      bought: false,
+      name: 'Thịt bò thăn',
+      quantity: '300g',
+      category: 'Thịt cá trứng',
+      addedBy: 'Trần Thị Mai',
+    ),
+    const ShoppingItem(
+      id: 'sh_4',
+      name: 'Rau mồng tơi',
+      quantity: '2 bó',
+      category: 'Rau củ quả',
+      addedBy: 'Nguyễn Hùng',
     ),
   ];
 
-  String get tonightDinner => _tonightDinner;
-  String get dinnerPlanner => _dinnerPlanner;
-  Map<String, String> get weeklyMeals => Map.unmodifiable(_weeklyMeals);
+  // --- Món của nhà
+  List<KitchenDish> get dishes {
+    final list = [..._dishes]..sort((a, b) => a.name.compareTo(b.name));
+    return list;
+  }
+
+  KitchenDish? dishByName(String name) {
+    for (final d in _dishes) {
+      if (sameShoppingName(d.name, name)) return d;
+    }
+    return null;
+  }
+
+  KitchenDish saveDish(KitchenDish d) {
+    final i = _dishes.indexWhere((x) => x.id == d.id);
+    if (i == -1) {
+      _dishes.add(d);
+    } else {
+      final old = _dishes[i];
+      _dishes[i] = d;
+      // Renaming a dish renames it in the menu too.
+      if (old.name != d.name) {
+        for (final day in _menu.values) {
+          for (final slot in day.values) {
+            for (var k = 0; k < slot.length; k++) {
+              if (sameShoppingName(slot[k], old.name)) slot[k] = d.name;
+            }
+          }
+        }
+      }
+    }
+    _commit();
+    return d;
+  }
+
+  void removeDish(String id) {
+    _dishes.removeWhere((d) => d.id == id);
+    _commit();
+  }
+
+  // --- Thực đơn theo ngày
+  List<String> get mealSlots => [
+        for (final k in mealSlotLabels.keys)
+          if (_mealSlots.contains(k)) k,
+      ];
+
+  void setMealSlots(List<String> slots) {
+    if (slots.isEmpty) return;
+    _mealSlots
+      ..clear()
+      ..addAll(slots);
+    _commit();
+  }
+
+  List<String> dishesFor(DateTime day, String slot) =>
+      List.unmodifiable(_menu[menuDayKey(day)]?[slot] ?? const <String>[]);
+
+  /// All dishes of a day, every meal.
+  List<String> dishesOfDay(DateTime day) => [
+        for (final slot in mealSlotLabels.keys) ...dishesFor(day, slot),
+      ];
+
+  void setDishes(DateTime day, String slot, List<String> names) {
+    final key = menuDayKey(day);
+    final clean = [for (final n in names) if (n.trim().isNotEmpty) n.trim()];
+    final dayMap = _menu.putIfAbsent(key, () => {});
+    if (clean.isEmpty) {
+      dayMap.remove(slot);
+      if (dayMap.isEmpty) _menu.remove(key);
+    } else {
+      dayMap[slot] = clean;
+    }
+    // A new dish joins the family dishes so its ingredients can be added.
+    for (final n in clean) {
+      if (dishByName(n) == null) {
+        _dishes.add(KitchenDish(id: 'd_${DateTime.now().microsecondsSinceEpoch}_${_dishes.length}', name: n));
+      }
+    }
+    _commit();
+  }
+
+  /// Copies last week's menu into the week starting [monday]; days that
+  /// already have a menu are kept. Returns how many days were filled.
+  int copyLastWeekMenu(DateTime monday) {
+    var filled = 0;
+    for (var i = 0; i < 7; i++) {
+      final day = monday.add(Duration(days: i));
+      final from = _menu[menuDayKey(day.subtract(const Duration(days: 7)))];
+      final key = menuDayKey(day);
+      if (from == null || (_menu[key]?.isNotEmpty ?? false)) continue;
+      _menu[key] = {for (final e in from.entries) e.key: [...e.value]};
+      filled++;
+    }
+    if (filled > 0) _commit();
+    return filled;
+  }
+
+  /// Dinner of today, from the menu ('' when not planned).
+  String get tonightDinner => dishesFor(DateTime.now(), 'toi').join(', ');
+
+  // --- Kiêng ăn: warnings from dish names and their ingredients
+  List<String> dietConflictsForDishes(List<String> dishNames) {
+    final words = <String>[
+      for (final n in dishNames) ...[
+        n,
+        ...?dishByName(n)?.ingredients,
+      ],
+    ];
+    final text = normalizeVietnamese(words.join(' | ')).toLowerCase();
+    final out = <String>[];
+    for (final e in _dietTags.entries) {
+      for (final tag in e.value) {
+        final m = RegExp(r'^(?:dị ứng|kiêng)\s+(.+)$', caseSensitive: false)
+            .firstMatch(tag.trim());
+        if (m == null) continue;
+        final word = normalizeVietnamese(m.group(1)!).toLowerCase();
+        if (word.isNotEmpty && text.contains(word)) {
+          out.add('${spaceMemberNameById(e.key)}: $tag');
+        }
+      }
+    }
+    return out;
+  }
+
+  // --- Đi chợ
   List<ShoppingItem> get shoppingList => List.unmodifiable(_shoppingList);
+
+  List<ShoppingItem> get pendingShopping =>
+      _shoppingList.where((s) => !s.bought).toList();
+
+  /// Not-yet-bought items grouped in shop order.
+  List<({String category, List<ShoppingItem> items})> get shoppingByCategory {
+    final order = [...shoppingCategories.keys, shoppingOtherCategory];
+    final out = <({String category, List<ShoppingItem> items})>[];
+    for (final c in order) {
+      final items = pendingShopping
+          .where((s) => (s.category.isEmpty ? shoppingCategoryFor(s.name) : s.category) == c)
+          .toList();
+      if (items.isNotEmpty) out.add((category: c, items: items));
+    }
+    return out;
+  }
 
   void toggleShoppingItem(String id) {
     final idx = _shoppingList.indexWhere((s) => s.id == id);
@@ -6267,23 +6482,104 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         bought: !item.bought,
         // Who bought it, so the family sees it (DEC-012).
         boughtBy: !item.bought ? actingDisplayName : null,
+        clearBoughtBy: item.bought,
       );
       _commit();
     }
   }
 
-  void addShoppingItem(String name) {
-    if (name.trim().isEmpty) return;
+  /// Adds one item; the same name still to buy is merged (quantities
+  /// joined). Returns false when it was merged.
+  bool _addShopping(String name, {String quantity = '', String note = ''}) {
+    final n = name.trim();
+    if (n.isEmpty) return false;
+    final i = _shoppingList.indexWhere((s) => !s.bought && sameShoppingName(s.name, n));
+    if (i != -1) {
+      final old = _shoppingList[i];
+      final q = quantity.trim();
+      if (q.isNotEmpty && q != old.quantity) {
+        _shoppingList[i] = old.copyWith(
+            quantity: old.quantity.isEmpty ? q : '${old.quantity} + $q');
+      }
+      return false;
+    }
     _shoppingList.add(ShoppingItem(
-      id: 'sh_${DateTime.now().millisecondsSinceEpoch}',
-      name: name.trim(),
+      id: 'sh_${DateTime.now().microsecondsSinceEpoch}_${_shoppingList.length}',
+      name: n[0].toUpperCase() + n.substring(1),
+      quantity: quantity.trim(),
+      category: shoppingCategoryFor(n),
+      addedBy: actingDisplayName,
+      note: note.trim(),
     ));
+    return true;
+  }
+
+  /// "cà chua 1kg, hành, 10 quả trứng": one or many items. Returns how
+  /// many new lines were added (the rest merged into existing ones).
+  int addShoppingText(String raw) {
+    var added = 0;
+    for (final p in parseShoppingInput(raw)) {
+      if (_addShopping(p.name, quantity: p.quantity)) added++;
+    }
+    _commit();
+    return added;
+  }
+
+  void addShoppingItem(String name) => addShoppingText(name);
+
+  void updateShoppingItem(ShoppingItem item) {
+    final i = _shoppingList.indexWhere((s) => s.id == item.id);
+    if (i == -1) return;
+    _shoppingList[i] = item;
     _commit();
   }
 
   void removeShoppingItem(String id) {
     _shoppingList.removeWhere((s) => s.id == id);
     _commit();
+  }
+
+  /// Drops bought items without logging an expense.
+  void clearBoughtShopping() {
+    _shoppingList.removeWhere((s) => s.bought);
+    _commit();
+  }
+
+  /// What the dishes of [days] need: ingredients not already on the list,
+  /// and dishes that have no ingredients yet.
+  ({List<String> toBuy, List<String> alreadyOnList, List<String> dishesWithout})
+      shoppingNeedsFor(List<DateTime> days) {
+    final toBuy = <String>[];
+    final onList = <String>[];
+    final without = <String>[];
+    for (final d in days) {
+      for (final name in dishesOfDay(d)) {
+        final dish = dishByName(name);
+        if (dish == null || dish.ingredients.isEmpty) {
+          if (!without.any((w) => sameShoppingName(w, name))) without.add(name);
+          continue;
+        }
+        for (final ing in dish.ingredients) {
+          if (toBuy.any((x) => sameShoppingName(x, ing)) ||
+              onList.any((x) => sameShoppingName(x, ing))) {
+            continue;
+          }
+          final pending = _shoppingList.any((s) => !s.bought && sameShoppingName(s.name, ing));
+          (pending ? onList : toBuy).add(ing);
+        }
+      }
+    }
+    return (toBuy: toBuy, alreadyOnList: onList, dishesWithout: without);
+  }
+
+  /// Adds the chosen ingredients; returns how many were new.
+  int addShoppingFromMenu(List<String> ingredients) {
+    var added = 0;
+    for (final i in ingredients) {
+      if (_addShopping(i, note: 'Theo thực đơn')) added++;
+    }
+    _commit();
+    return added;
   }
 
   /// Bought items, ready to be checked out.
@@ -6324,19 +6620,6 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _shoppingList.removeWhere((s) => s.bought);
     addExpense(record);
     return record;
-  }
-
-  void updateTonightDinner(String menu, {String? planner}) {
-    if (menu.trim().isEmpty) return;
-    _tonightDinner = menu.trim();
-    if (planner != null) _dinnerPlanner = planner;
-    _commit();
-  }
-
-  void updateWeeklyMeal(String dayKey, String menu) {
-    if (menu.trim().isEmpty) return;
-    _weeklyMeals[dayKey] = menu.trim();
-    _commit();
   }
 
   // ==================== FINANCES & RECURRING BILLS ====================
@@ -7083,30 +7366,6 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _commit();
   }
 
-  /// Ingredient words of a dish line ("Cá kho tộ + Rau muống luộc").
-  static List<String> mealIngredients(String meal) => [
-        for (final part in meal.split(RegExp(r'\s*(?:\+|,|;| và )\s*')))
-          if (part.trim().isNotEmpty) part.trim(),
-      ];
-
-  /// People whose tags clash with a dish: "Dị ứng tôm" → "tôm".
-  List<String> dietConflicts(String meal) {
-    final text = normalizeVietnamese(meal).toLowerCase();
-    final out = <String>[];
-    for (final e in _dietTags.entries) {
-      for (final tag in e.value) {
-        final m = RegExp(r'^(?:dị ứng|kiêng)\s+(.+)$', caseSensitive: false)
-            .firstMatch(tag.trim());
-        if (m == null) continue;
-        final word = normalizeVietnamese(m.group(1)!).toLowerCase();
-        if (word.isNotEmpty && text.contains(word)) {
-          out.add('${spaceMemberNameById(e.key)}: $tag');
-        }
-      }
-    }
-    return out;
-  }
-
   static String formatKm(int km) {
     final d = km.abs().toString();
     final b = StringBuffer();
@@ -7120,26 +7379,6 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   String spaceMemberNameById(String id) {
     final m = _findSpaceMemberById(id);
     return m?.name ?? id;
-  }
-
-  /// Puts a day's dishes on the shopping list; returns how many were new.
-  int pushMealToShopping(String day) {
-    final meal = _weeklyMeals[day];
-    if (meal == null) return 0;
-    var added = 0;
-    for (final item in mealIngredients(meal)) {
-      final exists = _shoppingList.any((s) =>
-          !s.bought && normalizeVietnamese(s.name) == normalizeVietnamese(item));
-      if (exists) continue;
-      _shoppingList.add(ShoppingItem(
-        id: 'shop_${DateTime.now().microsecondsSinceEpoch}_$added',
-        name: item,
-        spaceOwner: AppSpace.family,
-      ));
-      added++;
-    }
-    _commit();
-    return added;
   }
 
   // --- Lịch học thêm / đưa đón
@@ -8916,9 +9155,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       'careMutedPersonIds': _careMutedPersonIds.toList(),
       'loveMessages': _loveMessages.map((e) => e.toJson()).toList(),
       'medicineDoses': _medicineDoses.map((e) => e.toJson()).toList(),
-      'tonightDinner': _tonightDinner,
-      'dinnerPlanner': _dinnerPlanner,
-      'weeklyMeals': _weeklyMeals,
+      'menu': _menu,
+      'mealSlots': _mealSlots,
+      'dishes': _dishes.map((e) => e.toJson()).toList(),
       'shoppingList': _shoppingList.map((e) => e.toJson()).toList(),
       'expenses': _expenses.map((e) => e.toJson()).toList(),
       'recurringBills': _recurringBills.map((e) => e.toJson()).toList(),
@@ -9104,17 +9343,35 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
     loadList('loveMessages', _loveMessages, LoveMessage.fromJson);
     loadList('medicineDoses', _medicineDoses, MedicineDose.fromJson);
-    if (j['tonightDinner'] is String) {
-      _tonightDinner = j['tonightDinner'] as String;
-    }
-    if (j['dinnerPlanner'] is String) {
-      _dinnerPlanner = j['dinnerPlanner'] as String;
-    }
-    if (j['weeklyMeals'] is Map<String, dynamic>) {
-      _weeklyMeals
+    loadList('dishes', _dishes, KitchenDish.fromJson);
+    if (j['mealSlots'] is List && (j['mealSlots'] as List).isNotEmpty) {
+      _mealSlots
         ..clear()
-        ..addAll((j['weeklyMeals'] as Map<String, dynamic>)
-            .map((k, v) => MapEntry(k, v.toString())));
+        ..addAll([for (final x in j['mealSlots'] as List) x.toString()]);
+    }
+    if (j['menu'] is Map) {
+      _menu
+        ..clear()
+        ..addAll((j['menu'] as Map).map((day, meals) => MapEntry(
+            day.toString(),
+            (meals as Map).map((slot, list) => MapEntry(slot.toString(),
+                [for (final n in list as List) n.toString()])))));
+    } else if (j['weeklyMeals'] is Map) {
+      // Older saves: 7 lines "Thứ 2…Chủ Nhật" become this week's dinners.
+      final monday = weekStartOf(DateTime.now());
+      const order = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ Nhật'];
+      final old = j['weeklyMeals'] as Map;
+      _menu.clear();
+      for (var i = 0; i < 7; i++) {
+        final line = old[order[i]]?.toString() ?? '';
+        final names = [
+          for (final p in line.split(RegExp(r'\s*(?:\+|,|;)\s*')))
+            if (p.trim().isNotEmpty) p.trim()
+        ];
+        if (names.isNotEmpty) {
+          _menu[menuDayKey(monday.add(Duration(days: i)))] = {'toi': names};
+        }
+      }
     }
     loadList('shoppingList', _shoppingList, ShoppingItem.fromJson);
     loadList('expenses', _expenses, ExpenseRecord.fromJson);

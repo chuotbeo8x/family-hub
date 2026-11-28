@@ -52,16 +52,13 @@ void main() {
   });
 
   group('DEC-013 meals and classes', () {
-    test('allergy tags flag dishes; a day goes to the shopping list', () {
+    test('allergy tags flag dishes through their ingredients', () {
       final s = FamilyHubState();
-      final c = s.dietConflicts('Sườn xào chua ngọt + Canh bí xanh tôm');
+      final c = s.dietConflictsForDishes(['Sườn xào chua ngọt', 'Canh bí xanh tôm']);
       expect(c.single, contains('Dị ứng tôm'));
-      expect(s.dietConflicts('Gà rang gừng'), isEmpty);
-      expect(FamilyHubState.mealIngredients('Cá kho tộ + Rau muống luộc + Canh chua'),
-          ['Cá kho tộ', 'Rau muống luộc', 'Canh chua']);
-      final n = s.pushMealToShopping('Thứ 2');
-      expect(n, 3);
-      expect(s.pushMealToShopping('Thứ 2'), 0);
+      // Tôm rim thịt: the name and the ingredient both say tôm.
+      expect(s.dietConflictsForDishes(['Tôm rim thịt']), isNotEmpty);
+      expect(s.dietConflictsForDishes(['Gà rang gừng']), isEmpty);
     });
 
     test('extra classes repeat on their weekdays and show in the calendar', () {
