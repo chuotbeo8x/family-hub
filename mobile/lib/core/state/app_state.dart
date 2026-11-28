@@ -17,6 +17,7 @@ import 'clan_fund_models.dart';
 import 'extra_module_models.dart';
 import 'identity_models.dart';
 import 'kitchen_models.dart';
+import 'tools_models.dart';
 import 'inbox_models.dart';
 import 'settings_models.dart';
 
@@ -25,6 +26,7 @@ export 'clan_fund_models.dart';
 export 'extra_module_models.dart';
 export 'identity_models.dart';
 export 'kitchen_models.dart';
+export 'tools_models.dart';
 export 'inbox_models.dart';
 export 'plan_templates.dart';
 export 'settings_models.dart';
@@ -1992,6 +1994,9 @@ class FamilyHubState extends ChangeNotifier {
     _mergeSnapshots.clear();
     _treeChanges.clear();
     _loveMessages.clear();
+    _splits.clear();
+    _countdowns.clear();
+    _wheelOptions.clear();
 
     // Create fresh Person + Genealogy + SpaceMembers
     _persons.clear();
@@ -7714,6 +7719,108 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return true;
   }
 
+  // ==================== TIỆN ÍCH (Today mini apps) ====================
+  final List<SplitRecord> _splits = [];
+  final List<CountdownItem> _countdowns = [];
+  final List<String> _wheelOptions = [];
+
+  List<SplitRecord> get splits {
+    final list = [..._splits]..sort((a, b) => b.atIso.compareTo(a.atIso));
+    return list;
+  }
+
+  SplitRecord addSplit({
+    required String title,
+    required int total,
+    required List<({String name, double weight})> people,
+    String payer = '',
+    DateTime? at,
+  }) {
+    final amounts = splitAmounts(total, [for (final p in people) p.weight]);
+    final r = SplitRecord(
+      id: 'split_${DateTime.now().microsecondsSinceEpoch}',
+      title: title.trim().isEmpty ? 'Chia tiền' : title.trim(),
+      total: total,
+      payer: payer.trim(),
+      atIso: (at ?? DateTime.now()).toIso8601String(),
+      shares: [
+        for (var i = 0; i < people.length; i++)
+          SplitShare(
+            name: people[i].name,
+            weight: people[i].weight,
+            amount: amounts[i],
+            // The one who paid for everyone owes nothing back.
+            paid: payer.trim().isNotEmpty && people[i].name == payer.trim(),
+          ),
+      ],
+    );
+    _splits.add(r);
+    _commit();
+    return r;
+  }
+
+  void toggleSplitPaid(String splitId, int index) {
+    final i = _splits.indexWhere((x) => x.id == splitId);
+    if (i == -1 || index < 0 || index >= _splits[i].shares.length) return;
+    final shares = [..._splits[i].shares];
+    shares[index] = shares[index].copyWith(paid: !shares[index].paid);
+    _splits[i] = _splits[i].withShares(shares);
+    _commit();
+  }
+
+  void removeSplit(String id) {
+    _splits.removeWhere((x) => x.id == id);
+    _commit();
+  }
+
+  /// Fixed dates (next Tết, my birthday) followed by the ones added.
+  List<CountdownItem> countdowns([DateTime? now]) {
+    final t = now ?? DateTime.now();
+    final today = DateTime(t.year, t.month, t.day);
+    final out = <CountdownItem>[];
+    // Next Tết Nguyên Đán.
+    for (final y in [t.year, t.year + 1]) {
+      final tet = lunarToSolarSafe(LunarDate(day: 1, month: 1, year: y)).toDateTime();
+      if (!tet.isBefore(today)) {
+        out.add(CountdownItem(id: 'auto_tet', title: 'Tết Nguyên Đán', date: menuDayKey(tet)));
+        break;
+      }
+    }
+    // My next birthday.
+    final b = parseDdMmYyyy(_userProfile.birthDate);
+    if (b != null) {
+      var next = DateTime(t.year, b.month, b.day);
+      if (next.isBefore(today)) next = DateTime(t.year + 1, b.month, b.day);
+      out.add(CountdownItem(id: 'auto_bday', title: 'Sinh nhật của tôi', date: menuDayKey(next)));
+    }
+    final mine = [..._countdowns]..sort((a, b) => a.date.compareTo(b.date));
+    out.addAll(mine);
+    return out;
+  }
+
+  void addCountdown(String title, DateTime date) {
+    _countdowns.add(CountdownItem(
+      id: 'cd_${DateTime.now().microsecondsSinceEpoch}',
+      title: title.trim(),
+      date: menuDayKey(date),
+    ));
+    _commit();
+  }
+
+  void removeCountdown(String id) {
+    _countdowns.removeWhere((c) => c.id == id);
+    _commit();
+  }
+
+  List<String> get wheelOptions => List.unmodifiable(_wheelOptions);
+
+  void setWheelOptions(List<String> options) {
+    _wheelOptions
+      ..clear()
+      ..addAll([for (final o in options) if (o.trim().isNotEmpty) o.trim()]);
+    _commit();
+  }
+
   // ==================== CLAN FUND BY CAMPAIGN (DEC-008) ====================
   final List<FundCampaign> _fundCampaigns = [
     const FundCampaign(
@@ -9346,6 +9453,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       'fundCampaigns': _fundCampaigns.map((e) => e.toJson()).toList(),
       'fundEntries': _fundEntries.map((e) => e.toJson()).toList(),
       'fundAccount': _fundAccount.toJson(),
+      'splits': _splits.map((e) => e.toJson()).toList(),
+      'countdowns': _countdowns.map((e) => e.toJson()).toList(),
+      'wheelOptions': _wheelOptions,
       'medicalVisits': _medicalVisits.map((e) => e.toJson()).toList(),
       'medicineStocks': _medicineStocks.map((e) => e.toJson()).toList(),
       'vitals': _vitals.map((e) => e.toJson()).toList(),
@@ -9558,6 +9668,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     loadList('recurringBills', _recurringBills, RecurringBill.fromJson);
     loadList('loans', _loans, LoanRecord.fromJson);
     loadList('fundCampaigns', _fundCampaigns, FundCampaign.fromJson);
+    loadList('splits', _splits, SplitRecord.fromJson);
+    loadList('countdowns', _countdowns, CountdownItem.fromJson);
+    if (j['wheelOptions'] is List) {
+      _wheelOptions
+        ..clear()
+        ..addAll([for (final o in j['wheelOptions'] as List) o.toString()]);
+    }
     loadList('medicalVisits', _medicalVisits, MedicalVisit.fromJson);
     loadList('medicineStocks', _medicineStocks, MedicineStock.fromJson);
     loadList('vitals', _vitals, VitalReading.fromJson);

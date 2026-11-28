@@ -13,6 +13,7 @@ import '../../events/presentation/invitation_screens.dart';
 import '../../genealogy/presentation/tomb_journey_screen.dart';
 import '../../members/presentation/member_profile_screen.dart';
 import '../../kitchen/presentation/kitchen_screens.dart';
+import '../../tools/presentation/tools_screens.dart';
 import '../../notebook/presentation/item_detail_sheets.dart';
 
 /// Tab 1: Hôm Nay — Xem tổng hợp tất cả không gian trong ngày (có bộ lọc nhanh).
@@ -2009,6 +2010,12 @@ class _TodayScreenState extends State<TodayScreen> {
           const SizedBox(height: HubSpacing.xs),
           const TodayKitchenCard(),
         ],
+
+        // TIỆN ÍCH: mini apps, the same whatever the space filter.
+        const SizedBox(height: HubSpacing.lg),
+        const SectionHeader(title: 'Tiện ích'),
+        const SizedBox(height: HubSpacing.xs),
+        const ToolsSection(),
       ],
       ),
     );
