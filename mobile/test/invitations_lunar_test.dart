@@ -6,6 +6,7 @@ import 'package:family_hub/core/theme/app_theme.dart';
 import 'package:family_hub/core/utils/lunar_calendar.dart';
 import 'package:family_hub/core/widgets/hub_lunar_date_picker.dart';
 import 'package:family_hub/features/events/presentation/invitation_screens.dart';
+import 'package:family_hub/main.dart';
 
 Future<void> pumpIn(WidgetTester t, FamilyHubState s, Widget child) async {
   await t.binding.setSurfaceSize(const Size(420, 1400));
@@ -155,6 +156,28 @@ void main() {
       expect(r.status, RsvpStatus.going);
       expect(r.adultsCount, 2);
       expect(find.text('Nhà bạn: Tham dự'), findsOneWidget);
+    });
+  });
+
+  group('Senior mode', () {
+    testWidgets('grandma answers an invitation with one big tap', (t) async {
+      final s = FamilyHubState();
+      s.updateInvitation(
+          s.invitationById('inv_2')!.copyWith(clearDeadline: true));
+      s.setActingMember('fm5'); // Bà Hoa, invited to inv_2
+      s.toggleSeniorMode(true);
+      // Test glyphs are much wider than the real font: use a wide surface.
+      await t.binding.setSurfaceSize(const Size(1400, 3000));
+      await t.pumpWidget(FamilyHubApp(initialState: s));
+      await t.pumpAndSettle();
+      expect(find.text('CÓ, TÔI ĐI'), findsOneWidget);
+      await t.tap(find.text('CÓ, TÔI ĐI'));
+      await t.pumpAndSettle();
+      final r = s.myRsvpForEvent('inv_2')!;
+      expect(r.status, RsvpStatus.going);
+      expect(r.adultsCount, 1);
+      expect(find.text('CÓ, TÔI ĐI'), findsNothing);
+      expect(find.text('Đã báo: Tham dự'), findsOneWidget);
     });
   });
 

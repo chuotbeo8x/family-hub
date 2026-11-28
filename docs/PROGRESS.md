@@ -11,6 +11,7 @@
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
+- 28/11/2026 — Màn Người cao tuổi: thẻ "Mời đi dự" với hai nút lớn CÓ, TÔI ĐI / KHÔNG ĐI ĐƯỢC (một chạm), đã trả lời thì hiện "Đã báo: …" và nút Đổi; sửa nhãn năm/tiết ở thẻ lịch bị tràn khi chữ to.
 - 28/11/2026 — Lời mời dự (DEC-032): mời từ sự kiện Lịch hoặc ngày giỗ, trả lời Đi / Chưa chắc / Không đi kèm số người, người mời thấy ai chưa trả lời, nhắc, chốt số, gửi số cho bếp; bộ chọn ngày âm lịch + sự kiện lặp hằng năm theo âm; thuốc/tiêm/thi/khuyến học lưu mã người; Gia phả → Xem hồ sơ. 13 test mới.
 - 28/11/2026 — Đúng luồng xem / sửa / nhắn (DEC-031): bấm mục mở màn chi tiết (Sửa, Xoá bên trong) cho thuốc, tiêm, thi, khuyến học, việc, thực đơn; hồ sơ thành viên (Gọi, Nhắn, Sửa; sức khoẻ, việc, học tập của người đó); tin nhắn thành danh sách trò chuyện + nhắn riêng + chuỗi trả lời. 10 test mới.
 - 28/11/2026 — Hiệu ứng mùa lễ trên thẻ chào nhanh và mượt hơn (DEC-030): thời gian liên tục thay vòng 14 giây (hết cú nhảy chung), hạt rơi hết thẻ trong 6–10 giây, mờ dần ở mép, lớp hiệu ứng và hoa văn có RepaintBoundary riêng, Paint tạo sẵn. 5 test mới.

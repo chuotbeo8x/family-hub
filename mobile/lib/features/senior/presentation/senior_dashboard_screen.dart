@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/member_picker.dart';
+import '../../events/presentation/invitation_screens.dart';
 import '../../genealogy/presentation/genealogy_dual_view.dart';
 
 /// Chế Độ Người Cao Tuổi — Real 115 & Speed-Dial calls, Emergency SMS, Love Inbox History, Contact CRUD.
@@ -373,12 +374,20 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                             color: AppTheme.primaryEmeraldDark,
                           ),
                         ),
-                        StatusPill(
-                          label:
-                              'Năm $canChi • Tiết ${VietnameseLunarCalendar.getSolarTerm(todaySolar)}',
-                          backgroundColor: const Color(0xFFFEF3C7),
-                          textColor: AppTheme.primaryAmberDark,
-                          fontSize: HubFontSize.caption,
+                        const SizedBox(width: HubSpacing.xs),
+                        // Long solar-term names must shrink, never overflow.
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: StatusPill(
+                              label:
+                                  'Năm $canChi • Tiết ${VietnameseLunarCalendar.getSolarTerm(todaySolar)}',
+                              backgroundColor: const Color(0xFFFEF3C7),
+                              textColor: AppTheme.primaryAmberDark,
+                              fontSize: HubFontSize.caption,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -461,6 +470,9 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             ),
 
             const SizedBox(height: HubSpacing.md),
+
+            // Invitations: answer with one big tap.
+            const _SeniorInvitations(),
 
             // 3. CRISP LOVE LETTER INBOX (Tap to view full history)
             if (latestLove != null)
@@ -848,4 +860,197 @@ Widget _oneLine(String text, TextStyle style, {bool center = false}) {
     alignment: center ? Alignment.center : Alignment.centerLeft,
     child: Text(text, maxLines: 1, softWrap: false, style: style),
   );
+}
+
+/// Pending invitations as big cards with two one-tap answers; answered
+/// upcoming ones as a short line with "Đổi".
+class _SeniorInvitations extends StatelessWidget {
+  const _SeniorInvitations();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = FamilyHubScope.of(context);
+    final me = state.currentActorPersonId;
+    final pending = state.pendingInvitationsForMe();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final answered = state.invitationsForMe().where((i) {
+      final d = i.eventDate;
+      return i.inviteeIds.contains(me) &&
+          i.hostPersonId != me &&
+          state.myRsvpForEvent(i.id) != null &&
+          d != null &&
+          !DateTime(d.year, d.month, d.day).isBefore(today);
+    }).toList();
+    if (pending.isEmpty && answered.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final inv in pending) ...[
+          _PendingCard(invitation: inv),
+          const SizedBox(height: HubSpacing.md),
+        ],
+        for (final inv in answered) ...[
+          SoftSurfaceCard(
+            padding: const EdgeInsets.fromLTRB(
+                HubSpacing.md, HubSpacing.sm, HubSpacing.xs, HubSpacing.sm),
+            onTap: () => openInvitation(context, inv.id),
+            child: Row(
+              children: [
+                Icon(Icons.event_available_rounded,
+                    size: 30, color: invitationAccent(inv.space)),
+                const SizedBox(width: HubSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        inv.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: HubText.title(context)
+                            .copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        'Đã báo: ${state.myRsvpForEvent(inv.id)!.status.label}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: HubText.body(context)
+                            .copyWith(color: AppTheme.muted(context)),
+                      ),
+                    ],
+                  ),
+                ),
+                if (state.canAnswerInvitation(inv))
+                  TextButton(
+                    onPressed: () => openInvitation(context, inv.id),
+                    child: const Text('Đổi'),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: HubSpacing.md),
+        ],
+      ],
+    );
+  }
+}
+
+class _PendingCard extends StatelessWidget {
+  final EventInvitation invitation;
+  const _PendingCard({required this.invitation});
+
+  void _answer(BuildContext context, RsvpStatus status) {
+    final state = FamilyHubScope.of(context);
+    state.submitEventRsvp(
+      eventId: invitation.id,
+      eventTitle: invitation.title,
+      space: invitation.space,
+      status: status,
+      adultsCount: 1,
+      childrenCount: 0,
+    );
+    HubHaptics.medium();
+    showHubSnackBar(context, 'Đã báo con cháu.',
+        icon: Icons.check_circle_rounded);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final inv = invitation;
+    final accent = invitationAccent(inv.space);
+    return SoftSurfaceCard(
+      padding: const EdgeInsets.all(20),
+      border: Border.all(color: accent.withValues(alpha: 0.6), width: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.celebration_rounded, size: 30, color: accent),
+              const SizedBox(width: HubSpacing.xs),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'MỜI ĐI DỰ',
+                    style: HubText.title(context).copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.accentText(context, accent),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: HubSpacing.sm),
+          Text(
+            inv.title,
+            style: HubText.heading(context)
+                .copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: HubSpacing.xxs),
+          Text(
+            inv.dateLabel,
+            style: HubText.body(context).copyWith(
+              fontWeight: FontWeight.w600,
+              color: AppTheme.accentText(context, accent),
+            ),
+          ),
+          Text(
+            'Người mời: ${inv.hostName}',
+            style: HubText.body(context)
+                .copyWith(color: AppTheme.muted(context)),
+          ),
+          const SizedBox(height: HubSpacing.md),
+          SizedBox(
+            height: 64,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTheme.primaryEmerald,
+                foregroundColor: Colors.white,
+              ),
+              icon: const Icon(Icons.check_circle_rounded, size: 28),
+              label: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'CÓ, TÔI ĐI',
+                  style: TextStyle(
+                      fontSize: HubFontSize.title, fontWeight: FontWeight.w800),
+                ),
+              ),
+              onPressed: () => _answer(context, RsvpStatus.going),
+            ),
+          ),
+          const SizedBox(height: HubSpacing.xs),
+          SizedBox(
+            height: 64,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.cancel_outlined, size: 28),
+              label: const FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'KHÔNG ĐI ĐƯỢC',
+                  style: TextStyle(
+                      fontSize: HubFontSize.title, fontWeight: FontWeight.w800),
+                ),
+              ),
+              onPressed: () => _answer(context, RsvpStatus.declined),
+            ),
+          ),
+          const SizedBox(height: HubSpacing.xxs),
+          TextButton(
+            onPressed: () => showRsvpSheet(context, inv,
+                initial: RsvpStatus.going),
+            child: const FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('Đi cùng nhiều người? Bấm để ghi số'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
