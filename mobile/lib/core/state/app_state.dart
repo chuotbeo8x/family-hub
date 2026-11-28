@@ -10,6 +10,7 @@ import '../utils/kinship_resolver.dart';
 import '../utils/lunar_calendar.dart';
 import '../utils/vietnamese_utils.dart';
 import '../../features/genealogy/data/branch_merge.dart';
+import 'plan_templates.dart';
 import '../../features/genealogy/data/genealogy_state.dart';
 import 'extra_module_models.dart';
 import 'identity_models.dart';
@@ -19,6 +20,7 @@ import 'settings_models.dart';
 export 'extra_module_models.dart';
 export 'identity_models.dart';
 export 'inbox_models.dart';
+export 'plan_templates.dart';
 export 'settings_models.dart';
 export '../services/location_weather_service.dart';
 export '../theme/seasonal_theme.dart';
@@ -3653,6 +3655,41 @@ class FamilyHubState extends ChangeNotifier {
     _commit();
   }
 
+  /// Plan from a ready-made checklist (DEC-012). The giỗ checklist ends on
+  /// the next giỗ in my scope when there is one.
+  FamilyPlan createPlanFromTemplate(PlanTemplate t, {DateTime? from}) {
+    final now = from ?? DateTime.now();
+    var start = DateTime(now.year, now.month, now.day);
+    var end = start.add(Duration(days: t.days));
+    var title = t.title;
+    if (t.id == 'gio') {
+      final next = getNextAnniversary(now);
+      if (next != null) {
+        end = next.solarDate.toDateTime();
+        final s0 = end.subtract(Duration(days: t.days));
+        start = s0.isBefore(start) ? start : s0;
+        title = 'Chuẩn bị giỗ ${next.member.relation} (${next.member.name})';
+      }
+    }
+    String fmt(DateTime d) =>
+        '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final plan = FamilyPlan(
+      id: 'plan_${t.id}_$stamp',
+      title: title,
+      startDate: fmt(start),
+      endDate: fmt(end),
+      leader: actingDisplayName,
+      steps: [
+        for (var i = 0; i < t.steps.length; i++)
+          PlanStep(id: 'st_${stamp}_$i', title: t.steps[i], assignee: ''),
+      ],
+      spaceOwner: _activeSpace == AppSpace.personal ? AppSpace.family : _activeSpace,
+    );
+    addPlan(plan);
+    return plan;
+  }
+
   void updatePlan(FamilyPlan updated) {
     final idx = _plans.indexWhere((p) => p.id == updated.id);
     if (idx != -1) {
@@ -3715,8 +3752,8 @@ Con kính lạy ngài Đông Trù Tư mệnh Táo phủ Thần quân.
 Con kính lạy các ngài Thần linh, Thổ địa cai quản trong xứ này.
 Con kính lạy Tổ tiên nội ngoại họ Nguyễn Văn chư vị chân linh.
 
-Hôm nay là ngày ... tháng ... năm ... (Âm lịch), nhằm ngày Chính kỵ của ... (húy danh cụ/ông/bà).
-Tín chủ (chúng) con là: ... cùng toàn thể con cháu trong gia tộc, cư ngụ tại: ...
+Hôm nay là {Ngày Âm lịch hôm nay}, năm {Năm Can Chi}, nhằm ngày Chính kỵ của ... (húy danh cụ/ông/bà).
+Tín chủ (chúng) con là: {Họ tên gia chủ} cùng toàn thể con cháu trong gia tộc, cư ngụ tại: {Địa chỉ nhà}.
 
 Nhân ngày húy nhật, nhớ ơn sâu nghĩa nặng công đức sinh thành dưỡng dục, chúng con thành tâm sắm sửa lễ vật, hương hoa trà quả, thắp nén tâm hương dâng lên trước án.
 
@@ -3778,8 +3815,8 @@ Con kính lạy chín phương Trời, mười phương Chư Phật, Chư Phật
 Con kính lạy ngài Bản cảnh Thành hoàng, ngài Bản xứ Thổ địa, ngài Bản gia Táo quân cùng chư vị Tôn thần.
 Con kính lạy Tổ tiên, Ông Bà nội ngoại hai bên gia tộc.
 
-Hôm nay là ngày Mùng 1 (hoặc ngày Rằm) tháng ... năm ... (Âm lịch).
-Tín chủ con là: ... cùng gia đình, ngụ tại: ...
+Hôm nay là {Ngày Âm lịch hôm nay}, năm {Năm Can Chi}.
+Tín chủ con là: {Họ tên gia chủ} cùng gia đình, ngụ tại: {Địa chỉ nhà}.
 
 Thành tâm sửa biện hương hoa, lễ vật, trà quả, đốt nén hương thơm dâng lên trước án. Cúi xin chư vị Tôn thần và Gia tiên chứng giám lòng thành, thụ hưởng lễ vật, phù hộ độ trì cho toàn gia chúng con luôn mạnh khỏe, bình an, công việc thuận lợi, con cái chăm ngoan học giỏi, gia đình hòa thuận ấm êm.
 
@@ -6082,7 +6119,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final item = _shoppingList[idx];
       _shoppingList[idx] = item.copyWith(
         bought: !item.bought,
-        boughtBy: !item.bought ? 'Đã mua' : null,
+        // Who bought it, so the family sees it (DEC-012).
+        boughtBy: !item.bought ? actingDisplayName : null,
       );
       _commit();
     }
@@ -6100,6 +6138,46 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   void removeShoppingItem(String id) {
     _shoppingList.removeWhere((s) => s.id == id);
     _commit();
+  }
+
+  /// Bought items, ready to be checked out.
+  List<ShoppingItem> get boughtShoppingItems =>
+      _shoppingList.where((s) => s.bought).toList();
+
+  /// "Chốt đơn & ghi vào Thu chi" (DEC-012): one expense for everything
+  /// bought, then those items leave the list. Null when nothing is bought
+  /// or the total is not positive.
+  ExpenseRecord? checkoutShopping({required int total, String? note}) {
+    final bought = boughtShoppingItems;
+    if (bought.isEmpty || total <= 0) return null;
+    final names = bought.map((b) => b.name).toList();
+    final title = names.length <= 3
+        ? 'Đi chợ: ${names.join(', ')}'
+        : 'Đi chợ: ${names.take(3).join(', ')} và ${names.length - 3} món khác';
+    final buyers = bought
+        .map((b) => b.boughtBy)
+        .whereType<String>()
+        .toSet()
+        .join(', ');
+    final now = DateTime.now();
+    final record = ExpenseRecord(
+      id: 'exp_shop_${now.microsecondsSinceEpoch}',
+      title: title,
+      amount: total,
+      category: 'Sinh hoạt',
+      isShared: true,
+      date: '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}',
+      note: [
+        names.join(', '),
+        if (buyers.isNotEmpty) 'Người mua: $buyers',
+        if (note != null && note.trim().isNotEmpty) note.trim(),
+      ].join('\n'),
+      familyId: 'fam-100',
+      spaceOwner: AppSpace.family,
+    );
+    _shoppingList.removeWhere((s) => s.bought);
+    addExpense(record);
+    return record;
   }
 
   void updateTonightDinner(String menu, {String? planner}) {

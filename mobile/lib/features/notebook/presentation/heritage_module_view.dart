@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../../core/utils/prayer_fill.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/services/native_actions_service.dart';
@@ -211,6 +212,33 @@ class HeritageModuleView extends StatefulWidget {
               decoration: const InputDecoration(
                 alignLabelWithHint: true,
               ),
+            ),
+            const SizedBox(height: HubSpacing.xs),
+            // Spots the reader fills in by itself (DEC-015).
+            Text('Chèn chỗ tự điền khi đọc',
+                style: HubText.caption(pageCtx)),
+            const SizedBox(height: HubSpacing.xxs),
+            Wrap(
+              spacing: HubSpacing.xs,
+              runSpacing: HubSpacing.xs,
+              children: [
+                for (final ph in prayerPlaceholders)
+                  ActionChip(
+                    label: Text(ph),
+                    onPressed: () {
+                      final sel = contentCtrl.selection;
+                      final text = contentCtrl.text;
+                      final at = sel.isValid ? sel.start : text.length;
+                      final insert = '{$ph}';
+                      contentCtrl.value = TextEditingValue(
+                        text: text.replaceRange(
+                            at, sel.isValid ? sel.end : at, insert),
+                        selection: TextSelection.collapsed(
+                            offset: at + insert.length),
+                      );
+                    },
+                  ),
+              ],
             ),
           ],
         ),
@@ -490,10 +518,26 @@ class HeritageArticleReaderPage extends StatefulWidget {
 class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
   late double _fontSize;
 
+  bool _isPrayer = false;
+
   @override
   void initState() {
     super.initState();
     _fontSize = widget.initialFontSize;
+    final found = widget.state.heritageArticles
+        .where((a) => a.id == widget.articleId)
+        .toList();
+    // Prayer mode (DEC-015): the screen stays on while reading aloud.
+    _isPrayer = found.isNotEmpty &&
+        (found.first.category == 'Văn cúng' ||
+            hasPrayerPlaceholders(found.first.content));
+    if (_isPrayer) NativeActionsService.keepScreenOn(true);
+  }
+
+  @override
+  void dispose() {
+    if (_isPrayer) NativeActionsService.keepScreenOn(false);
+    super.dispose();
   }
 
   @override
@@ -517,6 +561,31 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
         final canDelete = widget.state.canDeleteRecords(article.spaceOwner);
 
         return Scaffold(
+          bottomNavigationBar: !_isPrayer
+              ? null
+              : SafeArea(
+                  top: false,
+                  child: Container(
+                    height: 56,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: HubSpacing.md),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.text_decrease_rounded, size: 20),
+                        Expanded(
+                          child: Slider(
+                            value: _fontSize,
+                            min: 14,
+                            max: 34,
+                            label: 'Cỡ chữ',
+                            onChanged: (v) => setState(() => _fontSize = v),
+                          ),
+                        ),
+                        const Icon(Icons.text_increase_rounded, size: 26),
+                      ],
+                    ),
+                  ),
+                ),
           appBar: AppBar(
             title: Text(article.category),
             actions: [
@@ -526,7 +595,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                     style:
                         TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.body)),
                 onPressed: () => setState(
-                    () => _fontSize = (_fontSize - 1.5).clamp(14.0, 28.0)),
+                    () => _fontSize = (_fontSize - 1.5).clamp(14.0, 34.0)),
               ),
               IconButton(
                 tooltip: 'Tăng cỡ chữ',
@@ -534,7 +603,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                     style:
                         TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.body)),
                 onPressed: () => setState(
-                    () => _fontSize = (_fontSize + 1.5).clamp(14.0, 28.0)),
+                    () => _fontSize = (_fontSize + 1.5).clamp(14.0, 34.0)),
               ),
               if (canEdit)
                 IconButton(
@@ -602,12 +671,37 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                   ),
                 ],
                 const Divider(height: 28),
-                SelectableText(
-                  article.content,
-                  style: TextStyle(
-                    fontSize: _fontSize,
-                    height: 1.75,
-                    color: AppTheme.ink(context),
+                SelectableText.rich(
+                  TextSpan(
+                    style: TextStyle(
+                      fontSize: _fontSize,
+                      height: 1.75,
+                      color: AppTheme.ink(context),
+                    ),
+                    children: [
+                      // Placeholders filled with today's context (DEC-015).
+                      for (final part in fillPrayer(
+                        article.content,
+                        prayerValues(
+                          now: DateTime.now(),
+                          householder: widget.state.userProfile.fullName,
+                          address: widget.state.userProfile.homeAddress,
+                        ),
+                      ))
+                        TextSpan(
+                          text: part.text,
+                          style: part.filled
+                              ? const TextStyle(fontWeight: FontWeight.w700)
+                              : (part.missing
+                                  ? TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: AppTheme.onTintAmber(context),
+                                      backgroundColor:
+                                          AppTheme.tintAmber(context),
+                                    )
+                                  : null),
+                        ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 28),

@@ -542,8 +542,12 @@ void main() {
       // Delete removes the article at once and offers "Hoàn tác"
       // (no "are you sure?" dialog); Hoàn tác brings it back.
       final before = state.heritageArticles.length;
-      await tester.drag(find.byType(ListView).first, const Offset(0, -1000));
-      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Xóa bài viết này'), 300,
+          scrollable: find
+              .descendant(
+                  of: find.byType(ListView).first,
+                  matching: find.byType(Scrollable))
+              .first);
       await tester.ensureVisible(find.text('Xóa bài viết này'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Xóa bài viết này'));

@@ -6,6 +6,7 @@ import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/lunar_calendar.dart';
+import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../calendar/presentation/calendar_item_detail_sheet.dart';
 import '../../notebook/presentation/heritage_module_view.dart';
@@ -721,6 +722,68 @@ class _TodayScreenState extends State<TodayScreen> {
           );
         },
       ),
+    );
+  }
+
+  /// One expense for everything bought (DEC-012).
+  void _showShoppingCheckout(BuildContext context, FamilyHubState state) {
+    final bought = state.boughtShoppingItems;
+    final totalCtrl = TextEditingController();
+    final noteCtrl = TextEditingController();
+    openFullScreenForm(
+      context: context,
+      title: 'Chốt đơn đi chợ',
+      saveLabel: 'Ghi vào Thu chi',
+      accentColor: AppTheme.primaryEmerald,
+      onSave: (pageCtx, setFormState) {
+        final total =
+            int.tryParse(totalCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+        if (total <= 0) {
+          showHubSnackBar(pageCtx, 'Nhập tổng tiền đã trả.');
+          return false;
+        }
+        state.checkoutShopping(total: total, note: noteCtrl.text);
+        showHubSnackBar(context,
+            'Đã ghi ${formatVndDigits(total)} đ vào Thu chi.',
+            icon: Icons.check_rounded);
+        return true;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Đã mua (${bought.length} món)',
+          children: [
+            for (final b in bought)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
+                child: Row(
+                  children: [
+                    const Icon(Icons.check_circle_rounded,
+                        size: 18, color: AppTheme.primaryEmerald),
+                    const SizedBox(width: HubSpacing.xs),
+                    Expanded(child: Text(b.name)),
+                    if (b.boughtBy != null)
+                      Text(b.boughtBy!, style: HubText.caption(pageCtx)),
+                  ],
+                ),
+              ),
+            const SizedBox(height: HubSpacing.sm),
+            TextField(
+              controller: totalCtrl,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Tổng tiền đã trả',
+                suffixText: 'đ',
+              ),
+            ),
+            const SizedBox(height: HubSpacing.sm),
+            TextField(
+              controller: noteCtrl,
+              decoration: const InputDecoration(labelText: 'Ghi chú'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -2225,6 +2288,15 @@ class _TodayScreenState extends State<TodayScreen> {
                         ),
                       ),
                     )),
+                if (state.boughtShoppingItems.isNotEmpty) ...[
+                  const SizedBox(height: HubSpacing.xs),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.receipt_long_rounded, size: 18),
+                    label: hubButtonLabel(
+                        'Chốt đơn & ghi vào Thu chi (${state.boughtShoppingItems.length} món)'),
+                    onPressed: () => _showShoppingCheckout(context, state),
+                  ),
+                ],
               ],
             ),
           ),

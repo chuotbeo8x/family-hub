@@ -48,6 +48,16 @@ class MainActivity : FlutterFragmentActivity() {
                             )
                         }
                     }
+                    // Keep the screen on while reading a prayer (DEC-015).
+                    "keepScreenOn" -> {
+                        val on = call.argument<Boolean>("on") ?: false
+                        if (on) {
+                            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        } else {
+                            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        }
+                        result.success(true)
+                    }
                     "batteryLevel" -> {
                         val bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
                         result.success(bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY))

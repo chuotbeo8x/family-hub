@@ -1,3 +1,4 @@
+import '../utils/lunar_calendar.dart';
 import 'settings_models.dart';
 
 AppSpace _parseSpaceSafe(dynamic raw, AppSpace fallback) {
@@ -22,6 +23,10 @@ class HouseholdTask {
   final String recurrence;
   /// Danh sách thứ trong tuần (1 = Thứ 2 ... 7 = Chủ nhật) khi recurrence == 'Theo thứ'.
   final List<int> repeatWeekdays;
+
+  /// Lunar days of the month when recurrence == 'Theo ngày âm'
+  /// (e.g. [1, 15] = Mùng 1 và Rằm) (DEC-012).
+  final List<int> lunarDays;
   /// Khoảng lặp theo giờ (1, 2, 3, 4, 6, 8) khi recurrence == 'Theo giờ'.
   final int? repeatIntervalHours;
   final int activeStartHour; // Mặc định 07:00
@@ -41,6 +46,7 @@ class HouseholdTask {
     this.dueTime,
     this.recurrence = 'Một lần',
     this.repeatWeekdays = const [],
+    this.lunarDays = const [],
     this.repeatIntervalHours,
     this.activeStartHour = 7,
     this.activeEndHour = 21,
@@ -82,6 +88,14 @@ class HouseholdTask {
       final end = activeEndHour.toString().padLeft(2, '0');
       return 'Mỗi ${h}h (${start}h–${end}h)';
     }
+    if (recurrence == 'Theo ngày âm') {
+      final days = (lunarDays.isEmpty ? const [1, 15] : lunarDays).toList()
+        ..sort();
+      final label = days
+          .map((d) => d == 1 ? 'Mùng 1' : (d == 15 ? 'Rằm' : '$d'))
+          .join(', ');
+      return '$label âm lịch$timeSuffix';
+    }
     if (recurrence == 'Theo thứ' && repeatWeekdays.isNotEmpty) {
       final sorted = List<int>.from(repeatWeekdays)..sort();
       final daysLabel = sorted.map(weekdayShortLabel).join(', ');
@@ -93,6 +107,18 @@ class HouseholdTask {
   /// Checks whether this task occurs on [date] given its recurrence rule.
   bool occursOnDate(DateTime date, DateTime? parsedDueDate) {
     if (recurrence == 'Hằng ngày' || recurrence == 'Theo giờ') return true;
+    if (recurrence == 'Theo ngày âm') {
+      final l = VietnameseLunarCalendar.solarToLunar(SolarDate.fromDateTime(date));
+      final days = lunarDays.isEmpty ? const [1, 15] : lunarDays;
+      // Day 30 in a 29-day month falls on the 29th.
+      if (days.contains(l.day)) return true;
+      if (days.contains(30) && l.day == 29) {
+        final next = VietnameseLunarCalendar.solarToLunar(
+            SolarDate.fromDateTime(date.add(const Duration(days: 1))));
+        return next.day == 1;
+      }
+      return false;
+    }
     if (recurrence == 'Theo thứ') {
       if (repeatWeekdays.isNotEmpty) {
         return repeatWeekdays.contains(date.weekday);
@@ -133,6 +159,7 @@ class HouseholdTask {
     bool clearDueTime = false,
     String? recurrence,
     List<int>? repeatWeekdays,
+    List<int>? lunarDays,
     int? repeatIntervalHours,
     bool clearRepeatInterval = false,
     int? activeStartHour,
@@ -154,6 +181,7 @@ class HouseholdTask {
         recurrence: recurrence ?? this.recurrence,
         repeatWeekdays:
             repeatWeekdays ?? List<int>.from(this.repeatWeekdays),
+        lunarDays: lunarDays ?? List<int>.from(this.lunarDays),
         repeatIntervalHours: clearRepeatInterval
             ? null
             : (repeatIntervalHours ?? this.repeatIntervalHours),
@@ -177,6 +205,7 @@ class HouseholdTask {
         'dueTime': dueTime,
         'recurrence': recurrence,
         'repeatWeekdays': repeatWeekdays,
+        if (lunarDays.isNotEmpty) 'lunarDays': lunarDays,
         'repeatIntervalHours': repeatIntervalHours,
         'activeStartHour': activeStartHour,
         'activeEndHour': activeEndHour,
@@ -198,6 +227,9 @@ class HouseholdTask {
         dueTime: j['dueTime'] as String?,
         recurrence: j['recurrence'] as String? ?? 'Một lần',
         repeatWeekdays: (j['repeatWeekdays'] as List<dynamic>? ?? const [])
+            .map((e) => (e as num).toInt())
+            .toList(),
+        lunarDays: (j['lunarDays'] as List<dynamic>? ?? const [])
             .map((e) => (e as num).toInt())
             .toList(),
         repeatIntervalHours: (j['repeatIntervalHours'] as num?)?.toInt(),

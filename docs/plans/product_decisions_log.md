@@ -152,6 +152,7 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - Bổ sung **Mẫu Checklist Việt Nam (Templates)**: *Chuẩn bị cỗ Giỗ*, *Sắm Tết*, *Du lịch có trẻ nhỏ*, *Đưa người nhà đi khám bệnh*.
   - Hỗ trợ **việc lặp theo ngày Âm lịch** (vd: Rằm & Mùng 1 hàng tháng).
 
+- **Đã làm (28/11/2026, v16 nấc 2a):** đi chợ chung ghi tên người mua, nút "Chốt đơn & ghi vào Thu chi" gộp các món đã mua thành một khoản chi; 4 checklist mẫu (cỗ giỗ — tự kết thúc đúng ngày giỗ sắp tới, Sắm Tết, Du lịch có trẻ nhỏ, Đưa người nhà đi khám) tạo thành Kế hoạch một chạm; việc nhà lặp "Theo ngày âm" (Mùng 1, Rằm hoặc ngày khác; ngày 30 rơi vào 29 khi tháng thiếu).
 ---
 
 ## DEC-013: Cụm Chăm Sóc & Đời Sống — Sổ khám bệnh, Tồn kho thuốc, Chỉ số Ông/Bà & Thực đơn
@@ -177,6 +178,7 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - Bổ sung **Chế độ Đọc Văn Khấn**: giữ màn hình luôn sáng (`Keep Screen On`) + thanh chỉnh nhanh cỡ chữ lớn khi đứng đọc trước ban thờ.
   - **Tự động điền ngữ cảnh sống vào bài khấn mẫu:** `{Ngày Âm lịch hôm nay}`, `{Năm Can Chi}`, `{Họ tên gia chủ}`, `{Địa chỉ nhà}`.
 
+- **Đã làm (28/11/2026, v16 nấc 2a):** bài văn cúng giữ màn hình sáng khi đang đọc, thanh cỡ chữ ở đáy (14–34), tự điền {Ngày Âm lịch hôm nay}, {Năm Can Chi}, {Họ tên gia chủ}, {Địa chỉ nhà} (ô thiếu dữ liệu tô vàng để đọc miệng); form viết bài có nút chèn các ô tự điền.
 ---
 
 ## DEC-016: Cụm Cội Nguồn & Khuyến Học — Hành trình Tảo Mộ, Tra cứu Xưng Hô & Sổ Vàng

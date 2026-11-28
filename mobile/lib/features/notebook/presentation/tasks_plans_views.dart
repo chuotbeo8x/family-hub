@@ -46,6 +46,9 @@ void openTaskForm(
   String? dueTime = existing?.dueTime;
   String recurrence = existing?.recurrence ?? 'Một lần';
   if (recurrence == 'Hằng tuần') recurrence = 'Theo thứ';
+  List<int> lunarDays = existing != null && existing.lunarDays.isNotEmpty
+      ? List<int>.from(existing.lunarDays)
+      : [1, 15];
   List<int> repeatWeekdays = existing != null && existing.repeatWeekdays.isNotEmpty
       ? List<int>.from(existing.repeatWeekdays)
       : <int>[pickedDate.weekday];
@@ -91,6 +94,7 @@ void openTaskForm(
           dueTime: dueTime,
           recurrence: recurrence,
           repeatWeekdays: normalizedWeekdays,
+          lunarDays: recurrence == 'Theo ngày âm' ? lunarDays : const [],
           repeatIntervalHours:
               recurrence == 'Theo giờ' ? repeatIntervalHours : null,
           activeStartHour: activeStartHour,
@@ -109,6 +113,7 @@ void openTaskForm(
           clearDueTime: dueTime == null,
           recurrence: recurrence,
           repeatWeekdays: normalizedWeekdays,
+          lunarDays: recurrence == 'Theo ngày âm' ? lunarDays : const [],
           repeatIntervalHours:
               recurrence == 'Theo giờ' ? repeatIntervalHours : null,
           clearRepeatInterval: recurrence != 'Theo giờ',
@@ -266,9 +271,35 @@ void openTaskForm(
               HubSelectOption(value: 'Hằng ngày', label: 'Hằng ngày'),
               HubSelectOption(value: 'Theo thứ', label: 'Theo thứ'),
               HubSelectOption(value: 'Hằng tháng', label: 'Hằng tháng'),
+              HubSelectOption(value: 'Theo ngày âm', label: 'Theo ngày âm'),
             ],
             onChanged: (v) => setFormState(() => recurrence = v),
           ),
+          if (recurrence == 'Theo ngày âm') ...[
+            const SizedBox(height: HubSpacing.sm),
+            Text('Ngày âm trong tháng', style: HubText.label(pageCtx)),
+            const SizedBox(height: HubSpacing.xs),
+            Wrap(
+              spacing: HubSpacing.xs,
+              runSpacing: HubSpacing.xs,
+              children: [
+                for (final d in const [1, 8, 14, 15, 23, 30])
+                  FilterChip(
+                    label: Text(d == 1
+                        ? 'Mùng 1'
+                        : (d == 15 ? 'Rằm' : (d == 30 ? 'Cuối tháng' : 'Ngày $d'))),
+                    selected: lunarDays.contains(d),
+                    onSelected: (on) => setFormState(() {
+                      if (on) {
+                        lunarDays.add(d);
+                      } else if (lunarDays.length > 1) {
+                        lunarDays.remove(d);
+                      }
+                    }),
+                  ),
+              ],
+            ),
+          ],
           if (recurrence == 'Theo thứ') ...[
             const SizedBox(height: HubSpacing.sm),
             Text(
@@ -840,6 +871,33 @@ class PlansModuleView extends StatelessWidget {
       body: ListView(
         padding: hubPagePadding(context, top: 12, bottom: HubSpacing.fabSafe),
         children: [
+          // Ready-made checklists (DEC-012).
+          Text('Dùng mẫu có sẵn', style: HubText.label(context)),
+          const SizedBox(height: HubSpacing.xs),
+          Wrap(
+            spacing: HubSpacing.xs,
+            runSpacing: HubSpacing.xs,
+            children: [
+              for (final t in planTemplates)
+                ActionChip(
+                  avatar: Icon(
+                    switch (t.id) {
+                      'gio' => Icons.local_fire_department_outlined,
+                      'tet' => Icons.celebration_outlined,
+                      'dulich' => Icons.luggage_outlined,
+                      _ => Icons.local_hospital_outlined,
+                    },
+                    size: 18,
+                  ),
+                  label: Text(t.title),
+                  onPressed: () {
+                    final plan = state.createPlanFromTemplate(t);
+                    _openPlanDetail(context, plan);
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: HubSpacing.md),
           if (plans.isEmpty)
             SoftSurfaceCard(
               padding: const EdgeInsets.all(20),

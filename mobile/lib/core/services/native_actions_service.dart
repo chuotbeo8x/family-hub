@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
@@ -11,6 +13,15 @@ import '../utils/lunar_calendar.dart';
 /// Native OS bridge for Phone Calls (`tel:`), Emergency SMS (`sms:`),
 /// and printable Genealogy Book / Anniversary Calendar PDF generation + native Android share sheet.
 class NativeActionsService {
+  /// Keeps the screen on while reading a prayer (Android only).
+  static Future<void> keepScreenOn(bool on) async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await const MethodChannel('familyhub/sos')
+          .invokeMethod('keepScreenOn', {'on': on});
+    } catch (_) {}
+  }
+
   static Future<bool> dialPhone(String rawPhone) async {
     final cleaned = rawPhone.replaceAll(RegExp(r'[^0-9+]'), '');
     if (cleaned.isEmpty) return false;
