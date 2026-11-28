@@ -1552,7 +1552,9 @@ void main() {
       expect(find.textContaining('Chào buổi'), findsOneWidget);
       expect(find.textContaining('ÂL • Năm'), findsOneWidget);
       expect(find.textContaining('Giờ Hoàng đạo:'), findsOneWidget);
-      expect(find.text('Tết Cổ Truyền'), findsOneWidget);
+      // The season name label was removed from the card (the colours and
+      // greeting already show the season).
+      expect(find.text('Tết Cổ Truyền'), findsNothing);
     });
   });
 }

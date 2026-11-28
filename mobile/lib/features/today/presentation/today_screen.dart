@@ -23,7 +23,9 @@ class _TodayScreenState extends State<TodayScreen> {
   AppSpace? _spaceFilter; // null = Tất cả không gian cho ngày hôm nay
   bool _onlyMyTasks = false;
   bool _refreshingCare = false;
-  final PageController _carePageCtrl = PageController(viewportFraction: 0.96);
+  // Rebuilt when the width changes so the current card lines up with the
+  // page margins and both neighbours peek in (see _carePager).
+  PageController _carePageCtrl = PageController(viewportFraction: 0.96);
   int _carePageIdx = 0;
   final GlobalKey _todayScheduleKey = GlobalKey();
 
@@ -1277,40 +1279,6 @@ class _TodayScreenState extends State<TodayScreen> {
                                   ),
                                 ),
                               ),
-                              if (season.isActive)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.16),
-                                    borderRadius: HubRadius.pillAll,
-                                    border: Border.all(
-                                      color: const Color(0xFFFDE68A)
-                                          .withValues(alpha: 0.45),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        season.icon,
-                                        size: 12,
-                                        color: const Color(0xFFFDE68A),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        season.shortBadge,
-                                        style: const TextStyle(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: Color(0xFFFEF08A),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
                             ],
                           ),
                           const SizedBox(height: 4),
@@ -1609,9 +1577,28 @@ class _TodayScreenState extends State<TodayScreen> {
             ),
           )
         else ...[
-          SizedBox(
+          // Full-bleed carousel: breaks out of the page padding so cards slide
+          // edge to edge; the current card keeps the page margins and the
+          // neighbours peek in on both sides.
+          LayoutBuilder(builder: (context, box) {
+          const bleed = HubSpacing.md;
+          const gap = HubSpacing.xs;
+          final viewport = box.maxWidth + bleed * 2;
+          final fraction = (box.maxWidth + gap) / viewport;
+          if ((_carePageCtrl.viewportFraction - fraction).abs() > 0.001) {
+            final old = _carePageCtrl;
+            _carePageCtrl = PageController(
+              viewportFraction: fraction,
+              initialPage: _carePageIdx,
+            );
+            WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+          }
+          return SizedBox(
             height: 248,
-            child: PageView.builder(
+            child: OverflowBox(
+              minWidth: viewport,
+              maxWidth: viewport,
+              child: PageView.builder(
               controller: _carePageCtrl,
               itemCount: careCards.length,
               onPageChanged: (idx) => setState(() => _carePageIdx = idx),
@@ -1619,7 +1606,8 @@ class _TodayScreenState extends State<TodayScreen> {
                 final c = careCards[idx];
                 final tagColor = _careTagColor(c.contextTag);
                 return Padding(
-                  padding: const EdgeInsets.only(right: HubSpacing.sm, bottom: HubSpacing.xxs),
+                  padding: const EdgeInsets.only(
+                      left: gap / 2, right: gap / 2, bottom: HubSpacing.xxs),
                   child: SoftSurfaceCard(
                     padding: const EdgeInsets.all(HubSpacing.md),
                     onTap: () => _showCareManagerSheet(context, state),
@@ -1670,11 +1658,22 @@ class _TodayScreenState extends State<TodayScreen> {
                                 ],
                               ),
                             ),
-                            PopupMenuButton<int>(
+                            IconButton(
                               tooltip: 'Thêm lựa chọn',
                               icon: Icon(Icons.more_vert_rounded,
                                   color: AppTheme.muted(context)),
-                              onSelected: (v) {
+                              onPressed: () async {
+                                final v = await showHubActionSheet<int>(
+                                  context: context,
+                                  title: c.personName,
+                                  actions: const [
+                                    HubSheetAction(0, 'Đã thăm hoặc gọi',
+                                        Icons.check_circle_outline_rounded),
+                                    HubSheetAction(1, 'Nhắc lại sau 3 ngày',
+                                        Icons.snooze_rounded),
+                                  ],
+                                );
+                                if (v == null || !context.mounted) return;
                                 if (v == 0) {
                                   HubHaptics.light();
                                   state.markCareContacted(c.personId);
@@ -1690,12 +1689,6 @@ class _TodayScreenState extends State<TodayScreen> {
                                       state.unsnoozeCarePerson(c.personId),
                                 );
                               },
-                              itemBuilder: (_) => const [
-                                PopupMenuItem(
-                                    value: 0, child: Text('Đã thăm hoặc gọi')),
-                                PopupMenuItem(
-                                    value: 1, child: Text('Nhắc lại sau 3 ngày')),
-                              ],
                             ),
                           ],
                         ),
@@ -1758,7 +1751,9 @@ class _TodayScreenState extends State<TodayScreen> {
                 );
               },
             ),
-          ),
+            ),
+          );
+          }),
           if (careCards.length > 1) ...[
             const SizedBox(height: HubSpacing.xs),
             Row(

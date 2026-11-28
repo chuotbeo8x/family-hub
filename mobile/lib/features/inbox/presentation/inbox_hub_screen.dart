@@ -320,10 +320,19 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
               onPressed: () => _executeNotificationAction(context, state, item),
               child: Text(action),
             ),
-          PopupMenuButton<String>(
+          IconButton(
             tooltip: 'Thêm lựa chọn',
             icon: Icon(Icons.more_vert_rounded, color: AppTheme.muted(context)),
-            onSelected: (choice) {
+            onPressed: () async {
+              final choice = await showHubActionSheet<String>(
+                context: context,
+                title: shortNotificationTitle(item),
+                actions: const [
+                  HubSheetAction('snooze', 'Nhắc lại sau 30 phút', Icons.snooze_rounded),
+                  HubSheetAction('hide', 'Ẩn thông báo', Icons.visibility_off_outlined),
+                ],
+              );
+              if (choice == null || !context.mounted) return;
               if (choice == 'snooze') {
                 state.snoozeNotification(item.id, const Duration(minutes: 30));
                 showHubSnackBar(
@@ -340,10 +349,6 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                 delete: () => state.archiveNotification(item.id),
               );
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'snooze', child: Text('Nhắc lại sau 30 phút')),
-              PopupMenuItem(value: 'hide', child: Text('Ẩn thông báo')),
-            ],
           ),
         ],
       ),
@@ -697,10 +702,24 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   ],
                 ),
               ),
-              PopupMenuButton<String>(
+              IconButton(
+                tooltip: 'Thêm lựa chọn',
                 icon: Icon(Icons.more_horiz_rounded,
                     size: 20, color: AppTheme.muted(context)),
-                onSelected: (act) async {
+                onPressed: () async {
+                  final act = await showHubActionSheet<String>(
+                    context: context,
+                    title: msg.senderName,
+                    actions: [
+                      const HubSheetAction('reply', 'Trả lời trích dẫn', Icons.reply_rounded),
+                      HubSheetAction('pin', msg.isPinned ? 'Bỏ ghim tin' : 'Ghim tin', Icons.push_pin_outlined),
+                      if (!msg.convertedToTask)
+                        const HubSheetAction('task', 'Tạo việc nhà từ tin này', Icons.task_alt_rounded),
+                      const HubSheetAction('share', 'Chuyển tiếp sang Zalo / SMS', Icons.share_rounded),
+                      const HubSheetAction('delete', 'Xoá tin nhắn', Icons.delete_outline_rounded, danger: true),
+                    ],
+                  );
+                  if (act == null || !context.mounted) return;
                   if (act == 'reply') {
                     setState(() => _replyingTo = msg);
                   } else if (act == 'pin') {
@@ -728,30 +747,6 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                     );
                   }
                 },
-                itemBuilder: (_) => [
-                  const PopupMenuItem(
-                    value: 'reply',
-                    child: Text('Trả lời trích dẫn'),
-                  ),
-                  PopupMenuItem(
-                    value: 'pin',
-                    child: Text(msg.isPinned ? 'Bỏ ghim tin' : 'Ghim tin quan trọng'),
-                  ),
-                  if (!msg.convertedToTask)
-                    const PopupMenuItem(
-                      value: 'task',
-                      child: Text('Tạo Việc nhà từ tin này'),
-                    ),
-                  const PopupMenuItem(
-                    value: 'share',
-                    child: Text('Chuyển tiếp sang Zalo / SMS'),
-                  ),
-                  const PopupMenuItem(
-                    value: 'delete',
-                    child: Text('Xóa tin nhắn',
-                        style: TextStyle(color: AppTheme.loveRose)),
-                  ),
-                ],
               ),
             ],
           ),

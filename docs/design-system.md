@@ -83,6 +83,7 @@ Chỉ thêm `.copyWith(color: …)` khi cần đổi màu. Code cũ dùng `fontS
 | `HubTextField` | Ô nhập | Nhãn luôn hiện; `optional: true` → "(tùy chọn)"; lỗi dưới ô, kiểm khi rời ô |
 | `openFullScreenForm` | Form thêm/sửa | Một nút Lưu ghim đáy; xoá có Hoàn tác |
 | `showHubSheet` | Bảng trượt | Tay kéo, tiêu đề, nút chính ghim đáy |
+| `showHubActionSheet` | Menu "⋮ / …" | Bảng trượt dưới lên với các dòng to (`HubSheetAction`, `danger:` cho Xoá); không dùng menu thả xuống |
 | `showHubDialog` | Hỏi một câu | Chỉ khi không hoàn tác được; nút ghi rõ việc |
 | `confirmDeleteDialog` | Xoá không khôi phục | "Xoá vĩnh viễn" / "Giữ lại" |
 | `deleteWithUndo` | Xoá khôi phục được | "Đã xoá · Hoàn tác" |

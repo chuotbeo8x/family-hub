@@ -657,3 +657,74 @@ typedef HubCard = SoftSurfaceCard;
 typedef HubPill = StatusPill;
 typedef HubAvatar = PersonMonogramAvatar;
 typedef HubIconBadge = SoftIconBadge;
+
+/// One choice in [showHubActionSheet].
+class HubSheetAction<T> {
+  final T value;
+  final String label;
+  final IconData icon;
+  final bool danger;
+  const HubSheetAction(this.value, this.label, this.icon, {this.danger = false});
+}
+
+/// The "⋮ / …" menu: a bottom sheet with large rows (easier to reach and
+/// read than a small drop-down). Returns the chosen value, or null.
+Future<T?> showHubActionSheet<T>({
+  required BuildContext context,
+  String? title,
+  required List<HubSheetAction<T>> actions,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    useSafeArea: true,
+    showDragHandle: false,
+    builder: (sheetCtx) => SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: HubSpacing.sm),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            HubGap.sm,
+            const HubSheetHandle(),
+            if (title != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    HubSpacing.md, HubSpacing.md, HubSpacing.md, HubSpacing.xs),
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: HubText.title(sheetCtx),
+                ),
+              )
+            else
+              HubGap.xs,
+            for (final a in actions)
+              ListTile(
+                minTileHeight: 52,
+                leading: Icon(
+                  a.icon,
+                  color: a.danger
+                      ? AppTheme.accentText(sheetCtx, AppTheme.loveRose)
+                      : AppTheme.muted(sheetCtx),
+                ),
+                title: Text(
+                  a.label,
+                  style: TextStyle(
+                    fontSize: HubFontSize.body,
+                    fontWeight: FontWeight.w600,
+                    color: a.danger
+                        ? AppTheme.accentText(sheetCtx, AppTheme.loveRose)
+                        : AppTheme.ink(sheetCtx),
+                  ),
+                ),
+                onTap: () => Navigator.of(sheetCtx).pop(a.value),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
