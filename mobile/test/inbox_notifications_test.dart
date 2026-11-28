@@ -50,6 +50,10 @@ void main() {
     final bill = find.text('Internet Cáp Quang & Truyền Hình');
     await tester.scrollUntilVisible(bill, 200,
         scrollable: find.byType(Scrollable).last);
+    // Bring the row fully on screen: scrollUntilVisible can stop with it
+    // just past the bottom edge.
+    await tester.ensureVisible(bill);
+    await tester.pumpAndSettle();
     await tester.tap(bill);
     await tester.pumpAndSettle();
 

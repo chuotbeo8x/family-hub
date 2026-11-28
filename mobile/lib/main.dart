@@ -277,8 +277,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
           ? AppTheme.tintSurface(ctx, color)
           : AppTheme.cardColor(ctx),
       border: Border.all(
-        color: selected ? color : AppTheme.border(ctx),
-        width: selected ? 1.8 : 1,
+        color: selected ? Colors.transparent : AppTheme.border(ctx),
       ),
       boxShadow: selected && !AppTheme.isDark(ctx) ? AppTheme.softShadow : const [],
       onTap: () {

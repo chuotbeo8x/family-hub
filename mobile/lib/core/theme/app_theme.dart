@@ -381,6 +381,59 @@ class AppTheme {
   /// Background for a button with white text. Bright accents such as
   /// primaryEmerald (3.8:1 with white) are darkened step by step until white
   /// text reaches 4.5:1, so callers can pass any module colour safely.
+  // Selection rule for chips and segmented buttons: unselected = thin light
+  // border on the card colour; selected = light tint + coloured text, no
+  // border. One look for every "selected" state (heavy outlines read as noise).
+  static Color _selectedTint(Color accent, {required bool dark}) =>
+      Color.alphaBlend(accent.withValues(alpha: dark ? 0.24 : 0.14),
+          dark ? darkCard : surfaceCard);
+
+  static Color _selectedText(Color accent, {required bool dark}) => dark
+      ? Color.lerp(accent, Colors.white, 0.35)!
+      : darkenToRead(accent, _selectedTint(accent, dark: false));
+
+  static ChipThemeData _selectionChips(Color accent, {required bool dark}) {
+    final border = dark ? darkBorder : const Color(0xFFE2E8F0);
+    final text = _selectedText(accent, dark: dark);
+    final idle = dark ? darkInkMuted : inkSecondary;
+    return ChipThemeData(
+      backgroundColor: dark ? darkCard : surfaceCard,
+      selectedColor: _selectedTint(accent, dark: dark),
+      showCheckmark: false,
+      side: WidgetStateBorderSide.resolveWith((states) =>
+          states.contains(WidgetState.selected)
+              ? BorderSide.none
+              : BorderSide(color: border)),
+      shape: const StadiumBorder(),
+      labelStyle: TextStyle(
+        fontFamily: fontFamily,
+        fontWeight: FontWeight.w600,
+        color: WidgetStateColor.resolveWith((states) =>
+            states.contains(WidgetState.selected) ? text : idle),
+      ),
+      iconTheme: IconThemeData(color: text, size: 16),
+    );
+  }
+
+  static SegmentedButtonThemeData _selectionSegments(Color accent,
+      {required bool dark}) {
+    final border = dark ? darkBorder : const Color(0xFFE2E8F0);
+    final text = _selectedText(accent, dark: dark);
+    return SegmentedButtonThemeData(
+      style: ButtonStyle(
+        side: WidgetStatePropertyAll(BorderSide(color: border)),
+        backgroundColor: WidgetStateColor.resolveWith((states) =>
+            states.contains(WidgetState.selected)
+                ? _selectedTint(accent, dark: dark)
+                : Colors.transparent),
+        foregroundColor: WidgetStateColor.resolveWith((states) =>
+            states.contains(WidgetState.selected)
+                ? text
+                : (dark ? darkInkMuted : inkSecondary)),
+      ),
+    );
+  }
+
   static double _contrastOf(Color a, Color b) {
     final la = a.computeLuminance();
     final lb = b.computeLuminance();
@@ -482,6 +535,8 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       fontFamily: fontFamily,
+      chipTheme: _selectionChips(colorScheme.primary, dark: false),
+      segmentedButtonTheme: _selectionSegments(colorScheme.primary, dark: false),
       colorScheme: colorScheme,
       scaffoldBackgroundColor: canvas,
       materialTapTargetSize: MaterialTapTargetSize.padded,
@@ -669,6 +724,8 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       fontFamily: fontFamily,
+      chipTheme: _selectionChips(primary, dark: false),
+      segmentedButtonTheme: _selectionSegments(primary, dark: false),
       // Every colour role needs its "on" colour set explicitly: ColorScheme.light
       // otherwise reuses the strong colour as the container and black as the
       // text, which made tonal buttons black-on-indigo.
@@ -822,6 +879,8 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       fontFamily: fontFamily,
+      chipTheme: _selectionChips(colorScheme.primary, dark: true),
+      segmentedButtonTheme: _selectionSegments(colorScheme.primary, dark: true),
       colorScheme: colorScheme,
       scaffoldBackgroundColor: canvas,
       materialTapTargetSize: MaterialTapTargetSize.padded,

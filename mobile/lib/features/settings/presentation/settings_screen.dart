@@ -169,30 +169,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: HubSpacing.xs),
-              SegmentedButton<AppThemePreference>(
-                segments: const [
-                  ButtonSegment(
-                    value: AppThemePreference.light,
-                    label: Text('Sáng'),
-                    icon: Icon(Icons.light_mode_rounded, size: 16),
-                  ),
-                  ButtonSegment(
-                    value: AppThemePreference.dark,
-                    label: Text('Tối'),
-                    icon: Icon(Icons.dark_mode_rounded, size: 16),
-                  ),
-                  ButtonSegment(
-                    value: AppThemePreference.system,
-                    label: Text('Tự động'),
-                    icon: Icon(Icons.brightness_auto_rounded, size: 16),
-                  ),
+              HubSegmentedBar<AppThemePreference>(
+                items: const [
+                  (value: AppThemePreference.light, label: 'Sáng', icon: Icons.light_mode_rounded),
+                  (value: AppThemePreference.dark, label: 'Tối', icon: Icons.dark_mode_rounded),
+                  (value: AppThemePreference.system, label: 'Tự động', icon: Icons.brightness_auto_rounded),
                 ],
-                selected: {cfg.themePreference},
-                onSelectionChanged: (s) {
-                  state.updateAppSettings(
-                    cfg.copyWith(themePreference: s.first),
-                  );
-                },
+                value: cfg.themePreference,
+                onChanged: (v) => state.updateAppSettings(
+                  cfg.copyWith(themePreference: v),
+                ),
               ),
               const SizedBox(height: HubSpacing.md),
               Text(
@@ -204,16 +190,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: HubSpacing.xs),
-              SegmentedButton<double>(
-                segments: const [
-                  ButtonSegment(value: 0.92, label: Text('Gọn')),
-                  ButtonSegment(value: 1.0, label: Text('Vừa')),
-                  ButtonSegment(value: 1.12, label: Text('Lớn')),
+              HubSegmentedBar<double>(
+                items: const [
+                  (value: 0.92, label: 'Gọn', icon: null),
+                  (value: 1.0, label: 'Vừa', icon: null),
+                  (value: 1.12, label: 'Lớn', icon: null),
                 ],
-                selected: {cfg.textScale},
-                onSelectionChanged: (s) {
-                  state.updateAppSettings(cfg.copyWith(textScale: s.first));
-                },
+                value: cfg.textScale,
+                onChanged: (v) =>
+                    state.updateAppSettings(cfg.copyWith(textScale: v)),
               ),
               const Divider(height: 24),
               SwitchListTile.adaptive(

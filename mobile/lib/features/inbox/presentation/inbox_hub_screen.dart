@@ -882,11 +882,6 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                               ? AppTheme.tintSurface(context, accent)
                               : AppTheme.subtleBg(context),
                           borderRadius: HubRadius.pillAll,
-                          border: Border.all(
-                            color: active
-                                ? accent.withValues(alpha: 0.45)
-                                : Colors.transparent,
-                          ),
                         ),
                         child: Semantics(
                           label: voters.isEmpty

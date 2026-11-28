@@ -334,8 +334,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
               : AppTheme.cardColor(context),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: selected ? color : AppTheme.borderNeutral,
-            width: selected ? 2 : 1,
+            color: selected ? Colors.transparent : AppTheme.border(context),
           ),
         ),
         child: Column(

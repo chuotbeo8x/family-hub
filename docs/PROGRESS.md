@@ -11,6 +11,7 @@
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
+- 28/11/2026 — Ô chọn nhẹ hơn, một kiểu cho cả app: chưa chọn viền mảnh nhạt, đang chọn nền nhạt không viền (`chipTheme` cho ~25 chip, sửa ~8 ô tự làm); Tuần/Tháng, Sáng/Tối, Cỡ chữ, Khoản chi/thu dùng `HubSegmentedBar`. Ảnh: `docs/ui-audit/chips-before-after-calendar.png`.
 - 27/11/2026 — Rà soát chữ toàn app: bỏ từ kỹ thuật (OTP, GPS, Offline, Break-Glass, Ego, mô-đun, mặc định…), bỏ ~60 câu giải thích thừa, bỏ toàn bộ ví dụ "VD:" trong ô nhập (~40), bỏ giá trị điền sẵn (Hà Nội, tên tổ ấm/dòng họ tự điền, năm học và 500.000đ ở Khuyến học); "Vui lòng nhập…" → "Nhập…"; công cụ máy chủ và "Xem như thành viên" chỉ còn ở bản debug. Quy tắc ở `docs/design-system.md` mục 4.
 - 27/11/2026 — Ô "Tất cả" của bộ lọc đổi theo màu mùa lễ (Tết, Valentine, Trung thu…) ở cả sáng và tối; không có mùa lễ thì giữ như cũ.
 - 27/11/2026 — Giãn khoảng giữa thanh trên cùng và hàng bộ lọc (mặc định +12); đường viền màu mùa lễ có khoảng riêng, không còn dính vào bộ lọc. Bảng hồ sơ gia phả: nhãn nút một dòng khi chữ lớn, bỏ chữ "(Ego)".

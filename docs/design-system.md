@@ -79,7 +79,7 @@ Chỉ thêm `.copyWith(color: …)` khi cần đổi màu. Code cũ dùng `fontS
 | `SectionHeader` / `HubSection` | Tiêu đề mục + "Xem tất cả" | Nút phụ ≥ 44pt |
 | `StatusPill.role` / `HubPill` | Nhãn trạng thái nhỏ | Tối đa 2 nhãn mỗi thẻ |
 | `HubSpaceFilterBar` | Lọc Cá nhân / Gia đình / Dòng họ | **Giữ kiểu ô "Tất cả" + 3 ô** (DEC-025) |
-| `HubSegmentedBar` | Chọn 2–4 chế độ trên một hàng | |
+| `HubSegmentedBar` | Chọn 2–4 chế độ trên một hàng | Dùng thay `SegmentedButton` (Tuần/Tháng, Sáng/Tối, Khoản chi/thu) |
 | `HubTextField` | Ô nhập | Nhãn luôn hiện; `optional: true` → "(tùy chọn)"; lỗi dưới ô, kiểm khi rời ô |
 | `openFullScreenForm` | Form thêm/sửa | Một nút Lưu ghim đáy; xoá có Hoàn tác |
 | `showHubSheet` | Bảng trượt | Tay kéo, tiêu đề, nút chính ghim đáy |
@@ -112,6 +112,11 @@ Tên mới có tiền tố `Hub`; tên cũ (`SoftSurfaceCard`, `StatusPill`…) 
 | Icon Material (`Icons.favorite_rounded`) | Emoji trong chữ ("❤️ Đã đọc") |
 
 ---
+
+### Ô chọn (chip, bộ lọc, lựa chọn trong bảng)
+- Chưa chọn: viền mảnh 1 nét màu nhạt, nền thẻ.
+- Đang chọn: nền nhạt theo màu chính/màu mùa lễ, chữ đậm cùng màu, **không viền**. Chip của Flutter tự theo `chipTheme`; ô tự làm dùng `AppTheme.tintSurface` + `AppTheme.accentText`, viền `Colors.transparent`.
+- Nền đặc chỉ cho lựa chọn chính của màn: ô lưới "Tất cả", bộ lọc 4 ô không gian, ngày đang chọn trên lịch.
 
 ## 4. Câu chữ
 

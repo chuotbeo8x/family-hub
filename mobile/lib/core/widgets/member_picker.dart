@@ -621,13 +621,15 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
 
     return SoftSurfaceCard(
       padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.sm),
+      color: isSelected
+          ? AppTheme.tintSurface(context, AppTheme.primaryEmerald)
+          : null,
       border: Border.all(
         color: isSelected
-            ? AppTheme.primaryEmerald
+            ? Colors.transparent
             : (AppTheme.isDark(context)
                 ? AppTheme.inkBody
                 : AppTheme.borderNeutral),
-        width: isSelected ? 1.6 : 1,
       ),
       onTap: () {
         if (widget.multiSelect) {

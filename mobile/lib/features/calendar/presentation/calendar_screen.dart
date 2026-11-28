@@ -236,20 +236,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
                               fontSize: HubFontSize.caption, fontWeight: FontWeight.w700)),
                       onPressed: _jumpToToday,
                     ),
-                    SegmentedButton<bool>(
-                      style: ButtonStyle(
-                        visualDensity: VisualDensity.compact,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    SizedBox(
+                      width: 168,
+                      child: HubSegmentedBar<bool>(
+                        items: const [
+                          (value: true, label: 'Tuần', icon: null),
+                          (value: false, label: 'Tháng', icon: null),
+                        ],
+                        value: _isWeekView,
+                        onChanged: (v) => setState(() => _isWeekView = v),
                       ),
-                      segments: const [
-                        ButtonSegment(value: true, label: Text('Tuần')),
-                        ButtonSegment(value: false, label: Text('Tháng')),
-                      ],
-                      selected: {_isWeekView},
-                      onSelectionChanged: (s) {
-                        HubHaptics.selection();
-                        setState(() => _isWeekView = s.first);
-                      },
                     ),
                   ],
                 ),
@@ -730,8 +726,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Widget _typeChip(CalendarSourceType? type, String label) {
     final selected = _typeFilter == type;
     final dark = AppTheme.isDark(context);
-    final color = type?.color ??
-        (dark ? const Color(0xFF34D399) : AppTheme.primaryDeepPine);
+    // Selected = light tint + coloured text, no border (one selection look
+    // across the app).
+    final color = type?.color ?? Theme.of(context).colorScheme.primary;
     return GestureDetector(
       onTap: () {
         HubHaptics.selection();
@@ -747,7 +744,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               : AppTheme.cardColor(context),
           borderRadius: HubRadius.pillAll,
           border: Border.all(
-            color: selected ? color : AppTheme.border(context),
+            color: selected ? Colors.transparent : AppTheme.border(context),
           ),
         ),
         child: Text(
@@ -755,7 +752,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
           style: TextStyle(
             fontSize: HubFontSize.caption,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-            color: selected ? color : AppTheme.muted(context),
+            color: selected
+                ? AppTheme.accentText(context, color)
+                : AppTheme.muted(context),
           ),
         ),
       ),

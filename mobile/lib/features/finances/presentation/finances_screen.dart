@@ -384,14 +384,13 @@ class _FinancesScreenState extends State<FinancesScreen> {
         HubFormSection(
           title: 'Loại & Số tiền',
           children: [
-            SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('Khoản chi')),
-                ButtonSegment(value: true, label: Text('Khoản thu')),
+            HubSegmentedBar<bool>(
+              items: const [
+                (value: false, label: 'Khoản chi', icon: null),
+                (value: true, label: 'Khoản thu', icon: null),
               ],
-              selected: {isIncome},
-              onSelectionChanged: (s) =>
-                  setFormState(() => isIncome = s.first),
+              value: isIncome,
+              onChanged: (v) => setFormState(() => isIncome = v),
             ),
             const SizedBox(height: HubSpacing.sm),
             TextField(

@@ -370,11 +370,11 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
 
     return SoftSurfaceCard(
       padding: const EdgeInsets.symmetric(horizontal: HubSpacing.md, vertical: HubSpacing.sm),
+      color: isSelected ? AppTheme.tintSurface(context, accent) : null,
       border: Border.all(
         color: isSelected
-            ? accent
+            ? Colors.transparent
             : (dark ? AppTheme.inkBody : AppTheme.borderNeutral),
-        width: isSelected ? 1.7 : 1,
       ),
       onTap: () => Navigator.of(context).pop(HubSelectPickResult<T>(o.value)),
       child: Row(
@@ -472,12 +472,12 @@ class HubChoiceChips<T> extends StatelessWidget {
                     const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.xs),
                 decoration: BoxDecoration(
                   color: selected
-                      ? c
+                      ? AppTheme.tintSurface(context, c)
                       : (dark ? AppTheme.primaryDeepPine : AppTheme.warmIvoryBg),
                   borderRadius: BorderRadius.circular(100),
                   border: Border.all(
                     color: selected
-                        ? c
+                        ? Colors.transparent
                         : (dark
                             ? AppTheme.inkBody
                             : AppTheme.borderNeutral),
@@ -490,7 +490,7 @@ class HubChoiceChips<T> extends StatelessWidget {
                       Icon(
                         o.icon,
                         size: 16,
-                        color: selected ? Colors.white : c,
+                        color: AppTheme.accentText(context, c),
                       ),
                       const SizedBox(width: HubSpacing.xs),
                     ],
@@ -499,7 +499,9 @@ class HubChoiceChips<T> extends StatelessWidget {
                       style: TextStyle(
                         fontSize: HubFontSize.small,
                         fontWeight: FontWeight.w700,
-                        color: selected ? Colors.white : AppTheme.ink(context),
+                        color: selected
+                            ? AppTheme.accentText(context, c)
+                            : AppTheme.ink(context),
                       ),
                     ),
                   ],
