@@ -142,8 +142,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         Image.asset('assets/brand/giaky_mark_white.png',
                             height: 30),
                         const SizedBox(width: HubSpacing.xs),
+                        // Wordmark stays a bit lower than the mark.
                         Image.asset('assets/brand/giaky_wordmark_white.png',
-                            height: 34),
+                            height: 26),
                       ],
                     ),
                   ),
