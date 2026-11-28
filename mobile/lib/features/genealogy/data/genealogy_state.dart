@@ -51,6 +51,11 @@ class ClanMember {
   final double? burialLat;
   final double? burialLng;
   final String? burialPhotoPath;
+
+  /// Traditional title in the clan (DEC-002): 'Trưởng họ', 'Trưởng chi',
+  /// 'Hội đồng gia tộc' or ''. An honour of the real person, unrelated to
+  /// who administers the app.
+  final String traditionalTitle;
   final String? parentId;
   final String? spouseId;
   final String side; // 'PATERNAL' | 'MATERNAL' | 'SELF' | 'SPOUSE'
@@ -78,6 +83,7 @@ class ClanMember {
     this.burialLat,
     this.burialLng,
     this.burialPhotoPath,
+    this.traditionalTitle = '',
     this.parentId,
     this.spouseId,
     this.side = 'PATERNAL',
@@ -120,6 +126,7 @@ class ClanMember {
         'burialLat': burialLat,
         'burialLng': burialLng,
         'burialPhotoPath': burialPhotoPath,
+        if (traditionalTitle.isNotEmpty) 'traditionalTitle': traditionalTitle,
         'parentId': parentId,
         'spouseId': spouseId,
         'side': side,
@@ -148,6 +155,7 @@ class ClanMember {
         burialLat: (json['burialLat'] as num?)?.toDouble(),
         burialLng: (json['burialLng'] as num?)?.toDouble(),
         burialPhotoPath: json['burialPhotoPath'] as String?,
+        traditionalTitle: json['traditionalTitle'] as String? ?? '',
         parentId: json['parentId'] as String?,
         spouseId: json['spouseId'] as String?,
         side: json['side'] as String? ?? 'PATERNAL',
@@ -183,6 +191,7 @@ class ClanMember {
     bool clearBurialCoords = false,
     String? burialPhotoPath,
     bool clearBurialPhoto = false,
+    String? traditionalTitle,
     String? parentId,
     bool clearParent = false,
     String? spouseId,
@@ -224,6 +233,7 @@ class ClanMember {
       burialPhotoPath: (clearDeathInfo || clearBurialPhoto)
           ? null
           : (burialPhotoPath ?? this.burialPhotoPath),
+      traditionalTitle: traditionalTitle ?? this.traditionalTitle,
       parentId: clearParent ? null : (parentId ?? this.parentId),
       spouseId: clearSpouse ? null : (spouseId ?? this.spouseId),
       side: side ?? this.side,
@@ -319,6 +329,7 @@ class GenealogyState extends ChangeNotifier {
       id: 'm4',
       name: 'Nguyễn Khắc Cường',
       relation: 'Bác Cả Trưởng Họ',
+      traditionalTitle: 'Trưởng họ',
       branch: 'Chi 1 (Trưởng)',
       generation: 3,
       birthYear: 1962,
@@ -684,3 +695,6 @@ class GenealogyState extends ChangeNotifier {
     notifyListeners();
   }
 }
+
+/// Traditional clan titles (DEC-002), separate from app roles.
+const clanTraditionalTitles = ['Trưởng họ', 'Trưởng chi', 'Hội đồng gia tộc'];

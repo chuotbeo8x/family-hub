@@ -28,7 +28,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _phoneCtrl = TextEditingController();
   final _provinceCtrl = TextEditingController();
   final _familyNameCtrl = TextEditingController();
-  final _clanNameCtrl = TextEditingController();
 
   PersonGender _gender = PersonGender.male;
   final List<_QuickRelativeDraft> _relatives = [];
@@ -41,7 +40,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _phoneCtrl.dispose();
     _provinceCtrl.dispose();
     _familyNameCtrl.dispose();
-    _clanNameCtrl.dispose();
     for (final r in _relatives) {
       r.dispose();
     }
@@ -82,7 +80,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ? 'Hà Nội'
           : _provinceCtrl.text.trim(),
       familyName: familyName,
-      clanName: _clanNameCtrl.text.trim(),
       quickRelatives: _relatives
           .where((r) => r.nameCtrl.text.trim().isNotEmpty)
           .map((r) => (
@@ -387,21 +384,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 HubFormSection(
-                  title: 'Tên không gian của bạn',
+                  title: 'Tên gia đình',
                   children: [
                     TextField(
                       controller: _familyNameCtrl,
                       decoration: const InputDecoration(
                         labelText: 'Tên gia đình / tổ ấm',
                         prefixIcon: Icon(Icons.home_rounded),
-                      ),
-                    ),
-                    const SizedBox(height: HubSpacing.sm),
-                    TextField(
-                      controller: _clanNameCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Tên dòng họ (tùy chọn)',
-                        prefixIcon: Icon(Icons.account_tree_rounded),
                       ),
                     ),
                   ],

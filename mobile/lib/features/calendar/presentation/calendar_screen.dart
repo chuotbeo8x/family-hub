@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../hub/presentation/clan_start.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/lunar_calendar.dart';
@@ -181,6 +182,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
             allTooltip: 'Tất cả không gian',
             onChanged: (sp) => setState(() => _spaceFilter = sp),
           ),
+          if (_spaceFilter == AppSpace.clan && !state.hasClan) ...[
+            const SizedBox(height: HubSpacing.sm),
+            const ClanStartPanel(),
+          ],
           const SizedBox(height: HubSpacing.xs),
 
           // 2. Week / Month Calendar Card (with horizontal swipe)

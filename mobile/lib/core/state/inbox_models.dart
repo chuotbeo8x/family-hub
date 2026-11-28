@@ -214,7 +214,7 @@ extension MessageChannelTypeX on MessageChannelType {
       case MessageChannelType.familyChat:
         return 'Trao đổi trong tổ ấm • Gợi ý ghi Thu Chi & Việc nhà 1 chạm';
       case MessageChannelType.clanBroadcast:
-        return 'Thông báo chính thức từ Trưởng họ & Ban Trị sự • Không loãng tin';
+        return 'Thông báo chính thức từ ban quản trị dòng họ';
       case MessageChannelType.seniorMailbox:
         return 'Lời chúc & hỏi thăm 2 chiều hiển thị chữ lớn trên máy Ông/Bà';
       case MessageChannelType.direct:

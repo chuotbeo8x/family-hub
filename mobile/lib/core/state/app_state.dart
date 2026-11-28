@@ -1445,12 +1445,66 @@ class FamilyHubState extends ChangeNotifier {
         type: AppSpace.family,
         settings: _spaceSettings[AppSpace.family]!,
       ),
-      SpaceInstance(
-        id: 'clan_default',
-        type: AppSpace.clan,
-        settings: _spaceSettings[AppSpace.clan]!,
-      ),
+      // A clan is opt-in (DEC-001): only when the user joined or made one.
+      if (_clanEnabled)
+        SpaceInstance(
+          id: 'clan_default',
+          type: AppSpace.clan,
+          settings: _spaceSettings[AppSpace.clan]!,
+        ),
     ]);
+  }
+
+  /// Traditional clan title of a person ('Trưởng họ'…) or '' (DEC-002).
+  String traditionalTitleOf(String personId) =>
+      genealogy.findMember(personId)?.traditionalTitle ?? '';
+
+  void setTraditionalTitle(String personId, String title) {
+    final m = genealogy.findMember(personId);
+    if (m == null) return;
+    // Only one Trưởng họ at a time.
+    if (title == 'Trưởng họ') {
+      for (final other in genealogy.members) {
+        if (other.id != personId && other.traditionalTitle == 'Trưởng họ') {
+          genealogy.updateMember(other.copyWith(traditionalTitle: ''));
+        }
+      }
+    }
+    genealogy.updateMember(m.copyWith(traditionalTitle: title));
+  }
+
+  /// The clan head by title; falls back to the name typed in clan settings.
+  String get clanHeadDisplayName {
+    for (final m in genealogy.members) {
+      if (m.traditionalTitle == 'Trưởng họ') return m.name;
+    }
+    return spaceSettings(AppSpace.clan).clanHeadName;
+  }
+
+  /// False after a real onboarding until the user joins or starts a clan.
+  bool _clanEnabled = true;
+
+  /// Whether the user belongs to at least one clan (DEC-001).
+  bool get hasClan => spacesOfType(AppSpace.clan).isNotEmpty;
+
+  /// Starts a new clan; the creator is its digital admin, never
+  /// automatically "Trưởng họ" (DEC-002).
+  SpaceInstance createClan({
+    required String name,
+    String templePlace = '',
+    String side = '',
+  }) {
+    _clanEnabled = true;
+    final inst = createAdditionalSpace(
+      type: AppSpace.clan,
+      name: name,
+      subtitle: templePlace,
+    );
+    if (side.isNotEmpty) {
+      updateSpaceSettings(
+          spaceSettings(AppSpace.clan).copyWith(clanSide: side));
+    }
+    return inst;
   }
 
   void _syncActiveSpaceInstance() {
@@ -1482,6 +1536,7 @@ class FamilyHubState extends ChangeNotifier {
     String clanBranch = '',
   }) {
     _initDefaultSpaceInstances();
+    if (type == AppSpace.clan) _clanEnabled = true;
     final defaults = SpaceSettings.createDefaults()[type]!;
     final selfPersonId =
         _authAccount.claimedPersonId ?? _userProfile.linkedGenealogyMemberId;
@@ -1491,7 +1546,7 @@ class FamilyHubState extends ChangeNotifier {
       name: _userProfile.fullName,
       relation: 'Bản thân',
       note: type == AppSpace.clan ? clanBranch : 'Quản trị',
-      role: type == AppSpace.clan ? 'Trưởng họ' : 'Quản trị',
+      role: type == AppSpace.clan ? 'Người khởi tạo' : 'Quản trị',
       accessLevel: SpaceAccessLevel.admin,
       phone: _userProfile.phone,
       birthDate: _userProfile.birthDate,
@@ -1501,7 +1556,8 @@ class FamilyHubState extends ChangeNotifier {
       subtitle: subtitle.trim().isNotEmpty ? subtitle.trim() : defaults.subtitle,
       accentColorValue: accentColorValue ?? type.defaultColor.toARGB32(),
       clanBranch: clanBranch.trim(),
-      clanHeadName: type == AppSpace.clan ? _userProfile.fullName : defaults.clanHeadName,
+      // The clan head is a traditional title, set later by the clan.
+      clanHeadName: type == AppSpace.clan ? '' : defaults.clanHeadName,
       members: type == AppSpace.personal ? const [] : [selfMember],
     );
     final instance = SpaceInstance(
@@ -1974,26 +2030,14 @@ class FamilyHubState extends ChangeNotifier {
       name: cleanFam,
       members: familyMembers,
     );
+    // No clan at onboarding (DEC-001); joining or starting one is opt-in.
     final clanSettings = defaults[AppSpace.clan]!.copyWith(
-      name: clanName.trim().isNotEmpty
-          ? clanName.trim()
-          : 'Dòng họ ${cleanName.split(' ').first}',
-      clanHeadName: cleanName,
-      clanBranch: 'Chi chính',
-      members: [
-        SpaceMember(
-          id: 'cm_self',
-          personId: selfPersonId,
-          name: cleanName,
-          relation: 'Bản thân',
-          note: 'Chi chính',
-          role: 'Trưởng họ',
-          accessLevel: SpaceAccessLevel.admin,
-          phone: phone.trim(),
-          province: province.trim(),
-        ),
-      ],
+      name: '',
+      clanHeadName: '',
+      clanBranch: '',
+      members: const [],
     );
+    _clanEnabled = false;
 
     _spaceSettings[AppSpace.personal] = personalSettings;
     _spaceSettings[AppSpace.family] = familySettings;
@@ -2009,8 +2053,6 @@ class FamilyHubState extends ChangeNotifier {
             id: 'family_default',
             type: AppSpace.family,
             settings: familySettings),
-        SpaceInstance(
-            id: 'clan_default', type: AppSpace.clan, settings: clanSettings),
       ]);
     _activeSpaceInstanceIds[AppSpace.personal] = 'personal_default';
     _activeSpaceInstanceIds[AppSpace.family] = 'family_default';
@@ -2227,6 +2269,8 @@ class FamilyHubState extends ChangeNotifier {
 
     final idx = _spaceInvites.indexWhere((i) => i.id == invite.id);
     void consumeInvite() {
+      // Joining a clan by code is how a clan becomes visible (DEC-001/003).
+      if (invite.spaceType == AppSpace.clan) _clanEnabled = true;
       if (idx != -1) {
         _spaceInvites[idx] =
             _spaceInvites[idx].copyWith(usedCount: invite.usedCount + 1);
@@ -2407,12 +2451,40 @@ class FamilyHubState extends ChangeNotifier {
         linkedPersonId: shadowCandidate.id,
         claimRequestId: req.id,
         message:
-            'Đã gửi yêu cầu nhận hồ sơ "${shadowCandidate.fullName}". Quản trị / Trưởng họ sẽ xác nhận để liên kết.',
+            'Đã gửi yêu cầu nhận hồ sơ "${shadowCandidate.fullName}". Quản trị sẽ xác nhận để liên kết.',
       );
     }
 
-    // 5. No shadow match -> create brand new claimed person & join space
+    // 5. No shadow match. If I already have my own profile (my own family),
+    // keep it and link that same person into the new space (DEC-003).
     consumeInvite();
+    final mine = _authAccount.claimedPersonId;
+    if (mine != null && _persons.containsKey(mine)) {
+      final me = _persons[mine]!;
+      final already = spaceSettings(invite.spaceType)
+          .members
+          .any((m) => m.effectivePersonId == mine);
+      if (!already) {
+        addSpaceMember(
+          invite.spaceType,
+          SpaceMember(
+            id: 'mem_join_${DateTime.now().millisecondsSinceEpoch}',
+            personId: mine,
+            name: me.fullName,
+            relation: 'Thành viên',
+            role: invite.presetAccessLevel.shortLabelFor(invite.spaceType),
+            accessLevel: invite.presetAccessLevel,
+            phone: me.phone,
+          ),
+        );
+      }
+      selectSpaceInstance(invite.spaceInstanceId);
+      return InviteRedemptionResult(
+        success: true,
+        linkedPersonId: mine,
+        message: 'Đã gia nhập ${invite.spaceName} bằng hồ sơ của bạn.',
+      );
+    }
     final newPid = 'p_join_${DateTime.now().millisecondsSinceEpoch}';
     final cleanName = requesterName.trim().isNotEmpty
         ? requesterName.trim()
@@ -2625,7 +2697,7 @@ class FamilyHubState extends ChangeNotifier {
         newHeadName = m.name;
         return m.copyWith(
           accessLevel: SpaceAccessLevel.admin,
-          role: space == AppSpace.clan ? 'Trưởng họ' : 'Quản trị',
+          role: space == AppSpace.clan ? 'Quản trị viên số' : 'Quản trị',
         );
       }
       if (m.id == fromMemberId) {
@@ -2647,7 +2719,7 @@ class FamilyHubState extends ChangeNotifier {
     );
     _syncActiveSpaceInstance();
     logVaultAudit(
-      'Chuyển quyền ${space == AppSpace.clan ? "Trưởng họ" : "Quản trị"} cho ${newHeadName ?? toMemberId}',
+      'Chuyển quyền quản trị cho ${newHeadName ?? toMemberId}',
     );
     _commit();
     return true;
@@ -3030,7 +3102,8 @@ class FamilyHubState extends ChangeNotifier {
   int _currentTabIndex = 0;
   String _backendUrl = 'http://10.0.2.2:3000';
 
-  AppSpace get activeSpace => _activeSpace;
+  AppSpace get activeSpace =>
+      _activeSpace == AppSpace.clan && !_clanEnabled ? AppSpace.family : _activeSpace;
   bool get isSeniorMode => _isSeniorMode;
   int get currentTabIndex => _currentTabIndex;
   String get backendUrl => _backendUrl;
@@ -5076,10 +5149,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
 
     final channels = [
-      for (final ch in const [
+      for (final ch in [
         MessageChannelType.familyChat,
         MessageChannelType.seniorMailbox,
-        MessageChannelType.clanBroadcast,
+        if (hasClan) MessageChannelType.clanBroadcast,
       ])
         build(ch.name, ch),
     ];
@@ -7344,6 +7417,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       'authAccount': _authAccount.toJson(),
       'persons': _persons.values.map((e) => e.toJson()).toList(),
       'spaceInstances': _spaceInstances.map((e) => e.toJson()).toList(),
+      'clanEnabled': _clanEnabled,
       'activeSpaceInstanceIds': {
         for (final entry in _activeSpaceInstanceIds.entries)
           entry.key.name: entry.value,
@@ -7442,6 +7516,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           currentFam.copyWith(enabledModules: nextMap);
     }
 
+    _clanEnabled = j['clanEnabled'] as bool? ?? true;
     if (j['spaceInstances'] is List<dynamic>) {
       final rawInstances = j['spaceInstances'] as List<dynamic>;
       if (rawInstances.isNotEmpty) {

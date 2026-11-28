@@ -150,6 +150,15 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                     ),
                   ],
                 ),
+                if (member.traditionalTitle.isNotEmpty) ...[
+                  const SizedBox(height: HubSpacing.xs),
+                  StatusPill(
+                    label: member.traditionalTitle,
+                    icon: Icons.workspace_premium_rounded,
+                    backgroundColor: AppTheme.tintAmber(ctx),
+                    textColor: AppTheme.onTintAmber(ctx),
+                  ),
+                ],
                 const Divider(height: 26, color: AppTheme.borderNeutral),
                 if (member.biography.isNotEmpty) ...[
                   Container(
@@ -488,8 +497,8 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
   }) {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     String relation = existing?.relation ?? RelationPresets.clan.first;
-    final branchCtrl =
-        TextEditingController(text: existing?.branch ?? 'Chi 2 (Thứ)');
+    final branchCtrl = TextEditingController(text: existing?.branch ?? '');
+    String clanTitle = existing?.traditionalTitle ?? '';
     final birthYearCtrl = TextEditingController(
       text: existing?.birthYear != null ? '${existing!.birthYear}' : '',
     );
@@ -595,6 +604,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             deathLunarDay: dDay,
             deathLunarMonth: dMonth,
             deathLunarLeap: isLeapMonth,
+            traditionalTitle: clanTitle,
             deathAnniversaryLunar: deathStr,
             burialPlace: !isAlive ? burialPlaceCtrl.text.trim() : '',
             burialNote: !isAlive ? burialNoteCtrl.text.trim() : '',
@@ -630,6 +640,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             deathLunarDay: dDay,
             deathLunarMonth: dMonth,
             deathLunarLeap: isLeapMonth,
+            traditionalTitle: clanTitle,
             deathAnniversaryLunar: deathStr,
             clearDeathInfo: isAlive,
             burialPlace: !isAlive ? burialPlaceCtrl.text.trim() : '',
@@ -834,6 +845,17 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             TextField(
               controller: branchCtrl,
               decoration: const InputDecoration(labelText: 'Chi / Cành họ'),
+            ),
+            const SizedBox(height: HubSpacing.sm),
+            HubChoiceChips<String>(
+              label: 'Chức danh trong họ',
+              value: clanTitle,
+              options: [
+                const HubSelectOption(value: '', label: 'Không có'),
+                for (final t in clanTraditionalTitles)
+                  HubSelectOption(value: t, label: t),
+              ],
+              onChanged: (v) => setFormState(() => clanTitle = v),
             ),
           ],
         ),

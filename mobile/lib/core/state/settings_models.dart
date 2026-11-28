@@ -422,7 +422,7 @@ class UserProfileSettings {
 
 /// Cấp quyền quản trị thành viên theo từng Không gian.
 /// - Gia đình (3 cấp hiển thị): Quản trị (admin), Thành viên (member), Cần chăm sóc / Chỉ xem (viewer).
-/// - Dòng họ (4 cấp hiển thị): Trưởng họ / Quản trị (admin), Ban quản trị (manager), Thành viên họ (member), Chỉ xem (viewer).
+/// - Dòng họ (4 cấp): Quản trị viên số (admin), Biên tập viên chi (manager), Thành viên họ (member), Chỉ xem (viewer).
 enum SpaceAccessLevel {
   admin,
   manager,
@@ -431,12 +431,14 @@ enum SpaceAccessLevel {
 }
 
 extension SpaceAccessLevelX on SpaceAccessLevel {
+  /// App roles only (DEC-002). Traditional titles such as "Trưởng họ"
+  /// live on the family-tree person (`ClanMember.traditionalTitle`).
   String labelFor(AppSpace space) {
     switch (this) {
       case SpaceAccessLevel.admin:
-        return space == AppSpace.clan ? 'Trưởng họ (Quản trị)' : 'Quản trị';
+        return space == AppSpace.clan ? 'Quản trị viên số' : 'Quản trị';
       case SpaceAccessLevel.manager:
-        return space == AppSpace.clan ? 'Ban quản trị' : 'Đồng quản trị';
+        return space == AppSpace.clan ? 'Biên tập viên chi' : 'Đồng quản trị';
       case SpaceAccessLevel.member:
         return space == AppSpace.clan ? 'Thành viên họ' : 'Thành viên';
       case SpaceAccessLevel.viewer:
@@ -447,9 +449,9 @@ extension SpaceAccessLevelX on SpaceAccessLevel {
   String shortLabelFor(AppSpace space) {
     switch (this) {
       case SpaceAccessLevel.admin:
-        return space == AppSpace.clan ? 'Trưởng họ' : 'Quản trị';
+        return 'Quản trị';
       case SpaceAccessLevel.manager:
-        return space == AppSpace.clan ? 'Ban quản trị' : 'Đồng quản trị';
+        return space == AppSpace.clan ? 'Biên tập' : 'Đồng quản trị';
       case SpaceAccessLevel.member:
         return 'Thành viên';
       case SpaceAccessLevel.viewer:
@@ -712,6 +714,10 @@ class SpaceSettings {
   final int billingCutoffDay;
   final int careCycleDays;
   final String clanBranch;
+
+  /// Which side of the family this clan is for the user (DEC-005):
+  /// 'noi' | 'ngoai' | 'thongGia' | 'khac' | '' (not set).
+  final String clanSide;
   final String clanHeadName;
   final String clanHometown;
   final String genealogyBookPreface;
@@ -729,6 +735,7 @@ class SpaceSettings {
     this.billingCutoffDay = 1,
     this.careCycleDays = 5,
     this.clanBranch = 'Chi 2',
+    this.clanSide = '',
     this.clanHeadName = 'Bác Cả Nguyễn Khắc Cường',
     this.clanHometown = 'Xã Đông Sơn, Huyện Chương Mỹ, Hà Nội',
     this.genealogyBookPreface =
@@ -751,6 +758,7 @@ class SpaceSettings {
     int? billingCutoffDay,
     int? careCycleDays,
     String? clanBranch,
+    String? clanSide,
     String? clanHeadName,
     String? clanHometown,
     String? genealogyBookPreface,
@@ -768,6 +776,7 @@ class SpaceSettings {
       billingCutoffDay: billingCutoffDay ?? this.billingCutoffDay,
       careCycleDays: careCycleDays ?? this.careCycleDays,
       clanBranch: clanBranch ?? this.clanBranch,
+      clanSide: clanSide ?? this.clanSide,
       clanHeadName: clanHeadName ?? this.clanHeadName,
       clanHometown: clanHometown ?? this.clanHometown,
       genealogyBookPreface: genealogyBookPreface ?? this.genealogyBookPreface,
@@ -791,6 +800,7 @@ class SpaceSettings {
         'billingCutoffDay': billingCutoffDay,
         'careCycleDays': careCycleDays,
         'clanBranch': clanBranch,
+        'clanSide': clanSide,
         'clanHeadName': clanHeadName,
         'clanHometown': clanHometown,
         'genealogyBookPreface': genealogyBookPreface,
@@ -832,6 +842,7 @@ class SpaceSettings {
       careCycleDays:
           (json['careCycleDays'] as num?)?.toInt() ?? fallback.careCycleDays,
       clanBranch: json['clanBranch'] as String? ?? fallback.clanBranch,
+      clanSide: json['clanSide'] as String? ?? fallback.clanSide,
       clanHeadName: json['clanHeadName'] as String? ?? fallback.clanHeadName,
       clanHometown: json['clanHometown'] as String? ?? fallback.clanHometown,
       genealogyBookPreface: json['genealogyBookPreface'] as String? ??
@@ -961,6 +972,7 @@ class SpaceSettings {
           billingCutoffDay: 1,
           careCycleDays: 14,
           clanBranch: 'Chi 2',
+          clanSide: 'noi',
           clanHeadName: 'Bác Cả Nguyễn Khắc Cường',
           clanHometown: 'Xã Đông Sơn, Huyện Chương Mỹ, Hà Nội',
           genealogyBookPreface:
@@ -987,7 +999,7 @@ class SpaceSettings {
               name: 'Nguyễn Khắc Cường',
               relation: 'Bác Cả',
               note: 'Chi 1',
-              role: 'Trưởng họ',
+              role: 'Quản trị viên số',
               accessLevel: SpaceAccessLevel.admin,
               phone: '0912.345.678',
               province: 'Hải Dương',
@@ -1155,3 +1167,11 @@ class UnifiedCalendarItem {
     this.burialMemberId,
   });
 }
+
+/// Labels for [SpaceSettings.clanSide] (DEC-005).
+const clanSideLabels = <String, String>{
+  'noi': 'Bên Nội',
+  'ngoai': 'Bên Ngoại',
+  'thongGia': 'Nhà thông gia',
+  'khac': 'Khác',
+};

@@ -13,6 +13,7 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
     1. **Tham gia Dòng họ đã có** *(bằng Mã mời / Quét QR)*.
     2. **Khởi tạo Dòng họ mới** *(dành cho người tiên phong dựng phả hệ cho họ mình)*.
 
+- **Đã làm (28/11/2026, v15 nấc 1a):** màn bắt đầu chỉ tạo Cá nhân + Gia đình; chưa có dòng họ thì Chọn sổ, tab Gia đình, bộ lọc Dòng họ, Cài đặt hiện 2 lựa chọn (Tham gia bằng mã mời / Khởi tạo mới); Bảng tin họ ẩn khỏi Tin nhắn. Bản xem thử vẫn có dòng họ mẫu.
 ---
 
 ## DEC-002: Tách bạch "Quản trị viên số" khỏi chức danh truyền thống "Trưởng họ"
@@ -22,6 +23,7 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - **Chức danh truyền thống trong dòng họ:** *Trưởng họ (Tộc trưởng) / Trưởng chi / Hội đồng gia tộc* — là thuộc tính danh dự gắn đúng cho cá nhân ngoài đời thực (có thể gắn ngay cả khi cụ đó chưa dùng app hoặc chỉ dùng Chế độ Người cao tuổi).
   - Người tự khởi tạo Dòng họ mới được gán vai trò **Quản trị viên số (Người khởi tạo)**, không tự động gắn danh xưng "Trưởng họ".
 
+- **Đã làm (28/11/2026, v15 nấc 1a):** vai trò trên app: Quản trị viên số / Biên tập viên chi / Thành viên họ / Chỉ xem. Chức danh Trưởng họ / Trưởng chi / Hội đồng gia tộc gắn trên người trong gia phả (`ClanMember.traditionalTitle`), chỉ một Trưởng họ; sửa ở form gia phả và form thành viên dòng họ. Người khởi tạo dòng họ không tự thành Trưởng họ.
 ---
 
 ## DEC-003: Tham gia Dòng họ chỉ qua Mã mời / QR (Không làm Tìm kiếm toàn cục)
@@ -31,6 +33,7 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - Luồng tham gia Dòng họ duy nhất là qua **Mã mời / Liên kết / Quét QR** do Quản trị viên số hoặc thành viên được ủy quyền cấp.
   - Nếu thành viên mới đã tự tạo Gia đình riêng trước đó, khi quét mã mời vào Dòng họ sẽ sử dụng cơ chế khớp & liên kết `Person` toàn cục (giữ nguyên dữ liệu Gia đình riêng, chỉ nối hồ sơ vào cây Dòng họ).
 
+- **Đã làm (28/11/2026, v15 nấc 1a):** vào họ chỉ bằng mã mời/QR; người đã có hồ sơ riêng (Gia đình riêng) vào họ thì dùng lại đúng hồ sơ đó, không tạo người mới; khớp số điện thoại / tên vẫn như trước.
 ---
 
 ## DEC-004: Cơ chế Sáp nhập / Ghép nhánh Dòng họ khi nhiều người lỡ tự lập riêng

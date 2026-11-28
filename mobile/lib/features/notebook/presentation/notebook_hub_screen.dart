@@ -843,7 +843,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               ),
               const SizedBox(height: HubSpacing.xs),
               Text(
-                'Trưởng họ: ${clanCfg.clanHeadName}\nQuê quán: ${clanCfg.clanHometown}',
+                '${state.clanHeadDisplayName.isEmpty ? '' : 'Trưởng họ: ${state.clanHeadDisplayName}\n'}Quê quán: ${clanCfg.clanHometown}',
                 style: TextStyle(
                   fontSize: HubFontSize.small,
                   color: AppTheme.muted(context),

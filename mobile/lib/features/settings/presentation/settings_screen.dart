@@ -10,6 +10,8 @@ import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
+import '../../genealogy/data/genealogy_state.dart' show clanTraditionalTitles;
+import '../../hub/presentation/clan_start.dart';
 import '../../members/presentation/member_profile_screen.dart';
 import '../../onboarding/presentation/account_identity_sheets.dart';
 import '../../senior/presentation/sos_screen.dart';
@@ -1159,6 +1161,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: HubSpacing.sm),
         ],
 
+        // No clan yet: only the two ways in (DEC-001).
+        if (_editingSpace == AppSpace.clan && !state.hasClan) ...[
+          const ClanStartPanel(),
+        ] else ...[
         // 1. Space identity card
         const SectionHeader(title: 'Thông tin không gian'),
         const SizedBox(height: HubSpacing.xs),
@@ -1423,6 +1429,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             accessLabel: levelLabel,
                             accessColor: lvl.color,
                             extraStatus: [
+                              if (state.traditionalTitleOf(
+                                      m.effectivePersonId)
+                                  .isNotEmpty)
+                                state.traditionalTitleOf(m.effectivePersonId),
                               status.label,
                               // Skip a role that only repeats the access level
                               // ("Cần chăm sóc" next to "Chăm sóc").
@@ -1480,7 +1490,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _kvRow('Chi / Cành', cfg.clanBranch),
-                    _kvRow('Trưởng họ', cfg.clanHeadName),
+                    _kvRow('Trưởng họ', state.clanHeadDisplayName),
                     _kvRow('Quê quán / Nhà thờ', cfg.clanHometown),
                     _kvRow('Nhắc trước ngày giỗ',
                         '${cfg.anniversaryRemindDaysBefore} ngày'),
@@ -1506,7 +1516,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
                       title: const Text(
-                        'Yêu cầu Trưởng họ duyệt khi thêm thành viên',
+                        'Yêu cầu quản trị duyệt khi thêm thành viên',
                         style: TextStyle(
                             fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                       ),
@@ -1552,6 +1562,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
         ),
+        ],
       ],
     );
   }
@@ -2303,6 +2314,10 @@ void showSpaceMemberEditor(
   String province = existing?.province ?? '';
   final birthDateCtrl = TextEditingController(text: existing?.birthDate ?? '');
   final options = SpaceAccessLevelX.optionsFor(space);
+  // Traditional title lives on the family-tree person (DEC-002).
+  String clanTitle = existing == null
+      ? ''
+      : state.traditionalTitleOf(existing.effectivePersonId);
   SpaceAccessLevel accessLevel = existing != null &&
           options.contains(existing.accessLevel)
       ? existing.accessLevel
@@ -2382,6 +2397,10 @@ void showSpaceMemberEditor(
             clearBirthDate: bDate == null,
           ),
         );
+      }
+      if (space == AppSpace.clan) {
+        final pid = linkedPersonId ?? existing?.effectivePersonId;
+        if (pid != null) state.setTraditionalTitle(pid, clanTitle);
       }
       return true;
     },
@@ -2564,9 +2583,22 @@ void showSpaceMemberEditor(
             TextField(
               controller: roleCtrl,
               decoration: const InputDecoration(
-                labelText: 'Chức danh',
+                labelText: 'Việc phụ trách',
               ),
             ),
+            if (space == AppSpace.clan) ...[
+              const SizedBox(height: HubSpacing.sm),
+              HubChoiceChips<String>(
+                label: 'Chức danh trong họ',
+                value: clanTitle,
+                options: [
+                  const HubSelectOption(value: '', label: 'Không có'),
+                  for (final t in clanTraditionalTitles)
+                    HubSelectOption(value: t, label: t),
+                ],
+                onChanged: (v) => setFormState(() => clanTitle = v),
+              ),
+            ],
             if (existing != null && !canRemove) ...[
               const SizedBox(height: HubSpacing.sm),
               Text(

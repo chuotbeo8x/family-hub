@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
+import '../../hub/presentation/clan_start.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -992,6 +993,10 @@ class _TodayScreenState extends State<TodayScreen> {
             allTooltip: 'Tất cả hôm nay',
             onChanged: (sp) => setState(() => _spaceFilter = sp),
           ),
+          if (_spaceFilter == AppSpace.clan && !state.hasClan) ...[
+            const SizedBox(height: HubSpacing.sm),
+            const ClanStartPanel(),
+          ],
           const SizedBox(height: HubSpacing.sm),
 
           // 1. DYNAMIC LIVING HERO BANNER — OPTION A LAYOUT + SEASONAL AMBIENT LAYER

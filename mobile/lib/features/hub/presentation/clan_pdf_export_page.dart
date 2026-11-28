@@ -172,7 +172,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                   ),
                   const SizedBox(height: HubSpacing.xxs),
                   Text(
-                    'Trưởng họ: ${clanCfg.clanHeadName}\nQuê quán: ${clanCfg.clanHometown}',
+                    '${state.clanHeadDisplayName.isEmpty ? '' : 'Trưởng họ: ${state.clanHeadDisplayName}\n'}Quê quán: ${clanCfg.clanHometown}',
                     style: TextStyle(
                       fontSize: HubFontSize.small,
                       height: 1.45,

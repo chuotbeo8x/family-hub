@@ -103,13 +103,21 @@ class MemberProfileScreen extends StatelessWidget {
                   style: HubText.bodySmall(context)
                       .copyWith(color: AppTheme.muted(context)),
                 ),
-                if (memberships.isNotEmpty) ...[
+                if (memberships.isNotEmpty ||
+                    (treeMember?.traditionalTitle ?? '').isNotEmpty) ...[
                   HubGap.xs,
                   Wrap(
                     alignment: WrapAlignment.center,
                     spacing: HubSpacing.xs,
                     runSpacing: HubSpacing.xs,
                     children: [
+                      if ((treeMember?.traditionalTitle ?? '').isNotEmpty)
+                        StatusPill(
+                          label: treeMember!.traditionalTitle,
+                          icon: Icons.workspace_premium_rounded,
+                          backgroundColor: AppTheme.tintAmber(context),
+                          textColor: AppTheme.onTintAmber(context),
+                        ),
                       for (final (space, m) in memberships)
                         StatusPill(
                           label:

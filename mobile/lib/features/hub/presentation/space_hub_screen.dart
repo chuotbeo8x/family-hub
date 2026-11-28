@@ -8,6 +8,7 @@ import '../../members/presentation/member_profile_screen.dart';
 import '../../onboarding/presentation/account_identity_sheets.dart';
 import '../../settings/presentation/settings_screen.dart';
 import 'clan_pdf_export_page.dart';
+import 'clan_start.dart';
 
 /// Tab 4: Cá Nhân / Gia Đình / Dòng Họ — Dữ liệu động từ Settings 3 tầng + Gia Phả.
 class SpaceHubScreen extends StatefulWidget {
@@ -325,77 +326,80 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
           ),
         ),
         const SizedBox(height: HubSpacing.md),
+        if (!state.hasClan)
+          const ClanStartPanel()
+        else
         RepaintBoundary(
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: HubRadius.lgAll,
-              gradient: LinearGradient(
-                colors: [
-                  Color.lerp(clanCfg.accentColor, const Color(0xFF451A03), 0.45)!,
-                  clanCfg.accentColor,
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: HubRadius.lgAll,
+                gradient: LinearGradient(
+                  colors: [
+                    Color.lerp(clanCfg.accentColor, const Color(0xFF451A03), 0.45)!,
+                    clanCfg.accentColor,
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                boxShadow: AppTheme.coloredShadow(clanCfg.accentColor),
               ),
-              boxShadow: AppTheme.coloredShadow(clanCfg.accentColor),
-            ),
-            child: ClipRRect(
-              borderRadius: HubRadius.lgAll,
-              child: CustomPaint(
-                painter: const HeritagePatternPainter(),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const StatusPill(
-                        label: 'GIA PHẢ DÒNG HỌ',
-                        backgroundColor: Color(0x33FFFFFF),
-                        textColor: Colors.white,
-                        fontSize: HubFontSize.caption,
-                      ),
-                      const SizedBox(height: HubSpacing.sm),
-                      Text(
-                        state.spaceTitleFor(AppSpace.clan),
-                        style: const TextStyle(
-                          fontSize: HubFontSize.heading,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                          letterSpacing: -0.3,
+              child: ClipRRect(
+                borderRadius: HubRadius.lgAll,
+                child: CustomPaint(
+                  painter: const HeritagePatternPainter(),
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const StatusPill(
+                          label: 'GIA PHẢ DÒNG HỌ',
+                          backgroundColor: Color(0x33FFFFFF),
+                          textColor: Colors.white,
+                          fontSize: HubFontSize.caption,
                         ),
-                      ),
-                      const SizedBox(height: HubSpacing.xs),
-                      Text(
-                        '${state.genealogy.members.length} người, nhiều thế hệ',
-                        style: TextStyle(
-                          fontSize: HubFontSize.small,
-                          color: Colors.white.withValues(alpha: 0.88),
-                          height: 1.45,
-                        ),
-                      ),
-                      const SizedBox(height: HubSpacing.md),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: AppTheme.primaryAmberDark,
+                        const SizedBox(height: HubSpacing.sm),
+                        Text(
+                          state.spaceTitleFor(AppSpace.clan),
+                          style: const TextStyle(
+                            fontSize: HubFontSize.heading,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                            letterSpacing: -0.3,
                           ),
-                          icon: const Icon(Icons.account_tree_rounded),
-                          label: const Text('Mở cây gia phả'),
-                          onPressed: () {
-                            HubHaptics.selection();
-                            state.setSpace(AppSpace.clan);
-                          },
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: HubSpacing.xs),
+                        Text(
+                          '${state.genealogy.members.length} người, nhiều thế hệ',
+                          style: TextStyle(
+                            fontSize: HubFontSize.small,
+                            color: Colors.white.withValues(alpha: 0.88),
+                            height: 1.45,
+                          ),
+                        ),
+                        const SizedBox(height: HubSpacing.md),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: AppTheme.primaryAmberDark,
+                            ),
+                            icon: const Icon(Icons.account_tree_rounded),
+                            label: const Text('Mở cây gia phả'),
+                            onPressed: () {
+                              HubHaptics.selection();
+                              state.setSpace(AppSpace.clan);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -430,7 +434,11 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                         ),
                       ),
                       Text(
-                        'Trưởng họ: ${clanCfg.clanHeadName} • ${state.genealogy.members.length} hồ sơ',
+                        [
+                          if (state.clanHeadDisplayName.isNotEmpty)
+                            'Trưởng họ: ${state.clanHeadDisplayName}',
+                          '${state.genealogy.members.length} hồ sơ',
+                        ].join(' • '),
                         style: TextStyle(
                           fontSize: HubFontSize.caption,
                           color: AppTheme.onTintAmber(context),

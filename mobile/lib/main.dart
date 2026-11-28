@@ -8,6 +8,7 @@ import 'core/storage/local_database.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/hub_components.dart';
 import 'features/calendar/presentation/calendar_screen.dart';
+import 'features/hub/presentation/clan_start.dart';
 import 'features/hub/presentation/space_hub_screen.dart';
 import 'features/inbox/presentation/inbox_hub_screen.dart';
 import 'features/notebook/presentation/notebook_hub_screen.dart';
@@ -225,6 +226,34 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                   ),
                   const SizedBox(height: HubSpacing.xs),
                 ],
+              ],
+              if (!state.hasClan) ...[
+                SoftSurfaceCard(
+                  padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.sm, HubSpacing.xs, HubSpacing.sm),
+                  border: Border.all(color: AppTheme.border(ctx)),
+                  boxShadow: const [],
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    showClanStartSheet(context);
+                  },
+                  child: Row(
+                    children: [
+                      SoftIconBadge(icon: AppSpace.clan.icon, color: AppSpace.clan.defaultColor, size: 44),
+                      const SizedBox(width: HubSpacing.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Dòng họ', style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.body, color: AppTheme.ink(ctx))),
+                            Text('Chưa tham gia. Nhập mã mời hoặc khởi tạo.', style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(ctx))),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.chevron_right_rounded, color: AppTheme.muted(ctx)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: HubSpacing.xs),
               ],
               const SizedBox(height: HubSpacing.xs),
               Row(
