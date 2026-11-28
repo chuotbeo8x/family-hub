@@ -8,6 +8,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../features/genealogy/data/genealogy_state.dart';
+import '../state/clan_fund_models.dart';
 import '../utils/lunar_calendar.dart';
 
 /// Native OS bridge for Phone Calls (`tel:`), Emergency SMS (`sms:`),
@@ -503,6 +504,135 @@ class NativeActionsService {
       );
     }
 
+    return filePath;
+  }
+
+  /// Thu – Chi report of one fund campaign, to print at the ancestral hall
+  /// (DEC-008). Voided entries stay listed and are marked.
+  static Future<String> generateAndShareFundReportPdf({
+    required String clanName,
+    required FundCampaign campaign,
+    required List<FundEntry> entries,
+    required FundTotals totals,
+    required Set<String> voidedIds,
+    bool showAmounts = true,
+    bool shareImmediately = true,
+  }) async {
+    String a(String s) => _stripVietnameseDiacritics(s);
+    String money(int v) {
+      final d = v.abs().toString();
+      final b = StringBuffer();
+      for (var i = 0; i < d.length; i++) {
+        if (i > 0 && (d.length - i) % 3 == 0) b.write('.');
+        b.write(d[i]);
+      }
+      return '${v < 0 ? '-' : ''}$b d';
+    }
+
+    String day(FundEntry e) =>
+        '${e.at.day.toString().padLeft(2, '0')}/${e.at.month.toString().padLeft(2, '0')}/${e.at.year}';
+    final now = DateTime.now();
+    final pdf = pw.Document(title: 'Bao cao quy ${a(campaign.title)}', author: 'Gia Ký');
+    final rows = entries.where((e) => !e.isVoid).toList()
+      ..sort((x, y) => x.atIso.compareTo(y.atIso));
+    final voids = entries.where((e) => e.isVoid).toList();
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(32),
+        build: (ctx) => [
+          pw.Text(a(clanName).toUpperCase(),
+              style: pw.TextStyle(fontSize: 12, color: PdfColors.grey700)),
+          pw.SizedBox(height: 4),
+          pw.Text('BAO CAO THU - CHI: ${a(campaign.title).toUpperCase()}',
+              style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
+          pw.SizedBox(height: 4),
+          pw.Text(
+            'Cach dong: ${a(campaign.modeLabel)}'
+            '${campaign.goal > 0 ? '  -  Muc tieu: ${money(campaign.goal)}' : ''}'
+            '${campaign.deadline.isEmpty ? '' : '  -  Han: ${campaign.deadline}'}',
+            style: const pw.TextStyle(fontSize: 10),
+          ),
+          pw.SizedBox(height: 12),
+          pw.Row(children: [
+            for (final (label, v) in [
+              ('Da thu', totals.collected),
+              ('Da chi', totals.spent),
+              ('Con lai', totals.balance),
+            ])
+              pw.Expanded(
+                child: pw.Container(
+                  margin: const pw.EdgeInsets.only(right: 8),
+                  padding: const pw.EdgeInsets.all(10),
+                  decoration: pw.BoxDecoration(
+                    border: pw.Border.all(color: PdfColors.grey400),
+                    borderRadius: pw.BorderRadius.circular(6),
+                  ),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text(label, style: const pw.TextStyle(fontSize: 9)),
+                      pw.Text(money(v),
+                          style: pw.TextStyle(
+                              fontSize: 13, fontWeight: pw.FontWeight.bold)),
+                    ],
+                  ),
+                ),
+              ),
+          ]),
+          pw.SizedBox(height: 14),
+          pw.TableHelper.fromTextArray(
+            headerStyle: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
+            cellStyle: const pw.TextStyle(fontSize: 9),
+            headers: ['Ngay', 'Thu / Chi', 'Ten / Noi dung', 'So tien', 'Ghi chu'],
+            data: [
+              for (final e in rows)
+                [
+                  day(e),
+                  e.isIn ? 'Thu' : 'Chi',
+                  a(e.isIn ? e.personName : e.note),
+                  e.isIn && !showAmounts ? 'Da dong' : money(e.amount),
+                  voidedIds.contains(e.id)
+                      ? 'DA HUY'
+                      : (e.isIn && !e.confirmed ? 'Cho xac nhan' : ''),
+                ],
+            ],
+          ),
+          if (voids.isNotEmpty) ...[
+            pw.SizedBox(height: 12),
+            pw.Text('But toan dieu chinh',
+                style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 4),
+            for (final v in voids)
+              pw.Text(
+                '${day(v)}: huy ${money(v.amount)} - ${a(v.note)} (${a(v.personName)})',
+                style: const pw.TextStyle(fontSize: 9),
+              ),
+          ],
+          pw.SizedBox(height: 16),
+          pw.Text(
+            'Lap ngay ${now.day}/${now.month}/${now.year}. So cai khong xoa: ghi nham duoc huy bang but toan dieu chinh.',
+            style: pw.TextStyle(
+                fontSize: 8.5, color: PdfColors.grey700, fontStyle: pw.FontStyle.italic),
+          ),
+        ],
+      ),
+    );
+
+    final bytes = await pdf.save();
+    final dir = await getApplicationDocumentsDirectory();
+    final filePath = p.join(dir.path, 'bao_cao_quy_${campaign.id}.pdf');
+    await File(filePath).writeAsBytes(bytes, flush: true);
+    if (shareImmediately) {
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(filePath)],
+          subject: 'Báo cáo thu chi ${campaign.title}',
+          text: 'Báo cáo thu chi ${campaign.title} từ Gia Ký',
+        ),
+      );
+    }
     return filePath;
   }
 

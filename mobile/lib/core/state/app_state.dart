@@ -12,11 +12,13 @@ import '../utils/vietnamese_utils.dart';
 import '../../features/genealogy/data/branch_merge.dart';
 import 'plan_templates.dart';
 import '../../features/genealogy/data/genealogy_state.dart';
+import 'clan_fund_models.dart';
 import 'extra_module_models.dart';
 import 'identity_models.dart';
 import 'inbox_models.dart';
 import 'settings_models.dart';
 
+export 'clan_fund_models.dart';
 export 'extra_module_models.dart';
 export 'identity_models.dart';
 export 'inbox_models.dart';
@@ -5604,7 +5606,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       amount: msg.detectedExpenseAmount!.round(),
       category: 'Mua sắm',
       isShared: true,
-      date: 'Hôm nay',
+      date: expenseDateStamp(),
       note: 'Tạo tự động từ tin nhắn của ${msg.senderName}',
       familyId: 'fam-100',
       spaceOwner: msg.channel.space,
@@ -6271,6 +6273,37 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       note: 'Bác Cả và chú Tuấn nghiệm thu',
       spaceOwner: AppSpace.clan,
     ),
+    const ExpenseRecord(
+      id: 'exp_oct_1',
+      title: 'Đi chợ cả tháng 10',
+      amount: 6400000,
+      category: 'Sinh hoạt',
+      isShared: true,
+      date: '20/10',
+      familyId: 'fam-100',
+      spaceOwner: AppSpace.family,
+    ),
+    const ExpenseRecord(
+      id: 'exp_oct_2',
+      title: 'Điện, nước, internet tháng 10',
+      amount: 3100000,
+      category: 'Hóa đơn',
+      isShared: true,
+      date: '15/10',
+      familyId: 'fam-100',
+      spaceOwner: AppSpace.family,
+    ),
+    const ExpenseRecord(
+      id: 'inc_oct_1',
+      title: 'Đóng góp Quỹ sinh hoạt tháng 10',
+      amount: 24000000,
+      category: 'Ngân sách',
+      isShared: true,
+      isIncome: true,
+      date: '01/10',
+      familyId: 'fam-100',
+      spaceOwner: AppSpace.family,
+    ),
   ];
 
   final List<RecurringBill> _recurringBills = [
@@ -6328,6 +6361,81 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   int expenseTotalForSpace([AppSpace? space]) => expensesForSpace(space)
       .where((e) => !e.isIncome)
       .fold(0, (sum, e) => sum + e.amount);
+
+  /// Date stored on new records: dd/mm/yyyy.
+  static String expenseDateStamp([DateTime? at]) {
+    final d = at ?? DateTime.now();
+    return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+  }
+
+  /// Reads the loose dates on records: 'Hôm nay', 'Hôm qua', 'dd/mm' or
+  /// 'dd/mm/yyyy'. A 'dd/mm' later than next month is taken as last year.
+  static DateTime parseExpenseDate(String raw, [DateTime? now]) {
+    final today = now ?? DateTime.now();
+    final base = DateTime(today.year, today.month, today.day);
+    final t = raw.trim().toLowerCase();
+    if (t.isEmpty || t == 'hôm nay') return base;
+    if (t == 'hôm qua') return base.subtract(const Duration(days: 1));
+    final m = RegExp(r'(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?').firstMatch(t);
+    if (m == null) return base;
+    final day = int.parse(m.group(1)!);
+    final month = int.parse(m.group(2)!);
+    if (m.group(3) != null) {
+      var y = int.parse(m.group(3)!);
+      if (y < 100) y += 2000;
+      return DateTime(y, month, day);
+    }
+    final guess = DateTime(today.year, month, day);
+    return guess.isAfter(base.add(const Duration(days: 31)))
+        ? DateTime(today.year - 1, month, day)
+        : guess;
+  }
+
+  /// Records of [year]/[month] in a space (DEC-011 month view).
+  List<ExpenseRecord> expensesInMonth(int year, int month,
+      {AppSpace? space, DateTime? now}) {
+    return expensesForSpace(space).where((e) {
+      final d = parseExpenseDate(e.date, now);
+      return d.year == year && d.month == month;
+    }).toList();
+  }
+
+  ({int income, int spent, Map<String, int> byCategory}) monthSummary(
+      int year, int month,
+      {AppSpace? space, DateTime? now}) {
+    var income = 0;
+    var spent = 0;
+    final byCat = <String, int>{};
+    for (final e in expensesInMonth(year, month, space: space, now: now)) {
+      if (e.isIncome) {
+        income += e.amount;
+      } else {
+        spent += e.amount;
+        byCat[e.category] = (byCat[e.category] ?? 0) + e.amount;
+      }
+    }
+    return (income: income, spent: spent, byCategory: byCat);
+  }
+
+  /// Per-category monthly budgets, by space (DEC-011).
+  final Map<String, Map<String, int>> _categoryBudgets = {
+    AppSpace.family.name: {'Sinh hoạt': 8000000, 'Hóa đơn': 3500000},
+  };
+
+  Map<String, int> categoryBudgetsFor([AppSpace? space]) =>
+      Map.unmodifiable(_categoryBudgets[(space ?? _activeSpace).name] ?? const {});
+
+  /// Sets one category's budget; 0 removes it.
+  void setCategoryBudget(String category, int amount, {AppSpace? space}) {
+    final key = (space ?? _activeSpace).name;
+    final map = _categoryBudgets.putIfAbsent(key, () => {});
+    if (amount <= 0) {
+      map.remove(category);
+    } else {
+      map[category] = amount;
+    }
+    _commit();
+  }
 
   int balanceForSpace([AppSpace? space]) =>
       incomeTotalForSpace(space) - expenseTotalForSpace(space);
@@ -6405,7 +6513,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           amount: bill.estimatedAmount,
           category: 'Hóa đơn',
           isShared: bill.spaceOwner == AppSpace.family,
-          date: 'Hôm nay',
+          date: expenseDateStamp(),
           note: 'Thanh toán hóa đơn định kỳ ngày ${bill.dueDayOfMonth} hàng tháng',
           familyId: bill.spaceOwner == AppSpace.family ? 'fam-100' : null,
           spaceOwner: bill.spaceOwner,
@@ -6527,20 +6635,331 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _commit();
   }
 
-  void toggleLoanPaid(String id) {
+  /// "Đóng kỳ tháng này" (DEC-011): one installment off the balance and one
+  /// expense in Thu chi. Tapping again undoes both.
+  void toggleLoanPaid(String id, {DateTime? now}) {
     final idx = _loans.indexWhere((l) => l.id == id);
-    if (idx != -1) {
-      final current = _loans[idx];
-      final nextPaid = !current.paidThisMonth;
+    if (idx == -1) return;
+    final current = _loans[idx];
+    final at = now ?? DateTime.now();
+    final expenseId =
+        'loan_exp_${current.id}_${at.year}${at.month.toString().padLeft(2, '0')}';
+    final nextPaid = !current.paidThisMonth;
+    final pay = current.monthlyPayment < current.remainingAmount
+        ? current.monthlyPayment
+        : current.remainingAmount;
+    if (nextPaid) {
       _loans[idx] = current.copyWith(
-        paidThisMonth: nextPaid,
-        remainingAmount: nextPaid
-            ? (current.remainingAmount - current.monthlyPayment)
-                .clamp(0, 1 << 60)
-            : current.remainingAmount + current.monthlyPayment,
+        paidThisMonth: true,
+        remainingAmount: current.remainingAmount - pay,
       );
-      _commit();
+      _expenses.removeWhere((e) => e.id == expenseId);
+      _expenses.insert(
+        0,
+        ExpenseRecord(
+          id: expenseId,
+          title: 'Trả kỳ: ${current.title}',
+          amount: pay,
+          category: 'Trả nợ',
+          isShared: current.spaceOwner == AppSpace.family,
+          date: expenseDateStamp(at),
+          note: 'Đóng kỳ tháng ${at.month}/${at.year} cho ${current.lender}',
+          spaceOwner: current.spaceOwner,
+        ),
+      );
+    } else {
+      final logged = _expenses.where((e) => e.id == expenseId).toList();
+      final back = logged.isEmpty ? current.monthlyPayment : logged.first.amount;
+      _loans[idx] = current.copyWith(
+        paidThisMonth: false,
+        remainingAmount: current.remainingAmount + back,
+      );
+      _expenses.removeWhere((e) => e.id == expenseId);
     }
+    _commit();
+  }
+
+  // ==================== CLAN FUND BY CAMPAIGN (DEC-008) ====================
+  final List<FundCampaign> _fundCampaigns = [
+    const FundCampaign(
+      id: 'fund_gioto',
+      title: 'Giỗ Tổ 2027',
+      goal: 20000000,
+      deadline: '10/03/2027',
+      mode: 'household',
+      perUnit: 500000,
+      createdAt: '2026-11-01T08:00:00.000',
+    ),
+    const FundCampaign(
+      id: 'fund_khuyenhoc',
+      title: 'Khuyến học 2026',
+      goal: 10000000,
+      deadline: '31/12/2026',
+      mode: 'free',
+      createdAt: '2026-10-15T08:00:00.000',
+    ),
+  ];
+  final List<FundEntry> _fundEntries = [
+    const FundEntry(
+      id: 'fe_1',
+      campaignId: 'fund_gioto',
+      kind: 'in',
+      personName: 'Bác Cả Nguyễn Khắc Cường',
+      amount: 1000000,
+      units: 2,
+      atIso: '2026-11-05T09:00:00.000',
+      confirmedBy: 'Thủ quỹ',
+    ),
+    const FundEntry(
+      id: 'fe_2',
+      campaignId: 'fund_gioto',
+      kind: 'in',
+      personName: 'Chú Tuấn',
+      amount: 500000,
+      units: 1,
+      atIso: '2026-11-12T19:30:00.000',
+      confirmedBy: 'Thủ quỹ',
+    ),
+    const FundEntry(
+      id: 'fe_3',
+      campaignId: 'fund_gioto',
+      kind: 'in',
+      personName: 'Cô Lan',
+      amount: 500000,
+      units: 1,
+      atIso: '2026-11-26T21:10:00.000',
+      confirmed: false,
+      note: 'Chuyển khoản qua mã QR',
+    ),
+    const FundEntry(
+      id: 'fe_4',
+      campaignId: 'fund_gioto',
+      kind: 'out',
+      personName: 'Thủ quỹ',
+      amount: 300000,
+      note: 'Đặt cọc mâm lễ',
+      atIso: '2026-11-20T10:00:00.000',
+    ),
+    const FundEntry(
+      id: 'fe_5',
+      campaignId: 'fund_khuyenhoc',
+      kind: 'in',
+      personName: 'Anh Nguyễn Văn Nam',
+      amount: 2000000,
+      atIso: '2026-10-20T08:00:00.000',
+      confirmedBy: 'Thủ quỹ',
+    ),
+  ];
+  FundAccount _fundAccount = const FundAccount(
+    bankBin: '970436',
+    accountNo: '0011004567890',
+    accountName: 'NGUYEN KHAC CUONG',
+  );
+
+  FundAccount get fundAccount => _fundAccount;
+
+  /// Treasurer and the control board: clan admins and editors.
+  bool get canManageFund => canEditFinance(AppSpace.clan);
+
+  /// Open campaigns first, newest first.
+  List<FundCampaign> get fundCampaigns {
+    final list = [..._fundCampaigns];
+    list.sort((a, b) {
+      if (a.closed != b.closed) return a.closed ? 1 : -1;
+      return b.createdAt.compareTo(a.createdAt);
+    });
+    return list;
+  }
+
+  FundCampaign? fundCampaignById(String id) {
+    for (final c in _fundCampaigns) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
+  /// Ledger of a campaign, newest first. Nothing is ever removed.
+  List<FundEntry> fundEntriesFor(String campaignId) {
+    final list = _fundEntries.where((e) => e.campaignId == campaignId).toList()
+      ..sort((a, b) => b.atIso.compareTo(a.atIso));
+    return list;
+  }
+
+  FundEntry? fundEntryById(String id) {
+    for (final e in _fundEntries) {
+      if (e.id == id) return e;
+    }
+    return null;
+  }
+
+  /// The void entry that cancels [id], if any.
+  FundEntry? voidOfFundEntry(String id) {
+    for (final e in _fundEntries) {
+      if (e.isVoid && e.voidOf == id) return e;
+    }
+    return null;
+  }
+
+  bool isFundEntryVoided(String id) => voidOfFundEntry(id) != null;
+
+  FundTotals fundTotals(String campaignId) {
+    var collected = 0, spent = 0, pending = 0;
+    final people = <String>{};
+    for (final e in _fundEntries) {
+      if (e.campaignId != campaignId || e.isVoid) continue;
+      if (isFundEntryVoided(e.id)) continue;
+      if (e.isIn && !e.confirmed) {
+        pending += e.amount;
+      } else if (e.isIn) {
+        collected += e.amount;
+        people.add(e.personId ?? e.personName);
+      } else if (e.isOut) {
+        spent += e.amount;
+      }
+    }
+    return FundTotals(
+        collected: collected,
+        spent: spent,
+        pending: pending,
+        contributors: people.length);
+  }
+
+  /// Transfers waiting for the treasurer, across campaigns.
+  List<FundEntry> get pendingFundEntries => _fundEntries
+      .where((e) => e.isIn && !e.confirmed && !isFundEntryVoided(e.id))
+      .toList();
+
+  /// Outsiders see "Tên – Đã đóng"; the treasurer, the board and the
+  /// contributor see the amount.
+  bool canSeeFundAmount(FundCampaign c, [FundEntry? e]) {
+    if (!c.hideAmounts || canManageFund) return true;
+    if (e == null) return false;
+    return e.personId != null && e.personId == currentActorPersonId;
+  }
+
+  String fundTransferMessage(FundCampaign c, String name) =>
+      '$name ${c.title}';
+
+  FundCampaign createFundCampaign({
+    required String title,
+    int goal = 0,
+    String deadline = '',
+    String mode = 'free',
+    int perUnit = 0,
+    bool hideAmounts = true,
+  }) {
+    final c = FundCampaign(
+      id: 'fund_${DateTime.now().microsecondsSinceEpoch}',
+      title: title.trim(),
+      goal: goal,
+      deadline: deadline,
+      mode: mode,
+      perUnit: mode == 'free' ? 0 : perUnit,
+      hideAmounts: hideAmounts,
+      createdAt: DateTime.now().toIso8601String(),
+    );
+    _fundCampaigns.add(c);
+    _commit();
+    return c;
+  }
+
+  void updateFundCampaign(FundCampaign c) {
+    final i = _fundCampaigns.indexWhere((x) => x.id == c.id);
+    if (i == -1) return;
+    _fundCampaigns[i] = c;
+    _commit();
+  }
+
+  void setFundAccount(FundAccount a) {
+    _fundAccount = a;
+    _commit();
+  }
+
+  /// A contribution. Recorded by the treasurer it counts at once; sent by
+  /// a relative after a transfer it waits for confirmation.
+  FundEntry recordFundContribution({
+    required String campaignId,
+    required String personName,
+    String? personId,
+    required int amount,
+    int units = 0,
+    String note = '',
+    bool byTransfer = false,
+    DateTime? at,
+  }) {
+    final confirmed = canManageFund && !byTransfer;
+    final e = FundEntry(
+      id: 'fe_${DateTime.now().microsecondsSinceEpoch}',
+      campaignId: campaignId,
+      kind: 'in',
+      personName: personName.trim(),
+      personId: personId,
+      amount: amount,
+      units: units,
+      note: note.trim(),
+      atIso: (at ?? DateTime.now()).toIso8601String(),
+      confirmed: confirmed,
+      confirmedBy: confirmed ? actingDisplayName : '',
+      recordedBy: actingDisplayName,
+    );
+    _fundEntries.add(e);
+    _commit();
+    return e;
+  }
+
+  /// An expense paid from the campaign (treasurer only).
+  FundEntry? recordFundExpense({
+    required String campaignId,
+    required String title,
+    required int amount,
+    String? receiptPath,
+    DateTime? at,
+  }) {
+    if (!canManageFund || amount <= 0) return null;
+    final e = FundEntry(
+      id: 'fe_${DateTime.now().microsecondsSinceEpoch}',
+      campaignId: campaignId,
+      kind: 'out',
+      personName: actingDisplayName,
+      amount: amount,
+      note: title.trim(),
+      atIso: (at ?? DateTime.now()).toIso8601String(),
+      receiptPath: receiptPath,
+      recordedBy: actingDisplayName,
+    );
+    _fundEntries.add(e);
+    _commit();
+    return e;
+  }
+
+  bool confirmFundEntry(String id) {
+    if (!canManageFund) return false;
+    final i = _fundEntries.indexWhere((e) => e.id == id);
+    if (i == -1 || _fundEntries[i].confirmed) return false;
+    _fundEntries[i] = _fundEntries[i].confirm(actingDisplayName);
+    _commit();
+    return true;
+  }
+
+  /// Cancels an entry with a void entry kept forever (no delete).
+  FundEntry? voidFundEntry(String id, {required String reason}) {
+    if (!canManageFund) return null;
+    final target = fundEntryById(id);
+    if (target == null || target.isVoid || isFundEntryVoided(id)) return null;
+    final e = FundEntry(
+      id: 'fe_${DateTime.now().microsecondsSinceEpoch}',
+      campaignId: target.campaignId,
+      kind: 'void',
+      personName: actingDisplayName,
+      amount: target.amount,
+      note: reason.trim(),
+      atIso: DateTime.now().toIso8601String(),
+      voidOf: id,
+      recordedBy: actingDisplayName,
+    );
+    _fundEntries.add(e);
+    _commit();
+    return e;
   }
 
   // ==================== VAULT & EMERGENCY ACCESS ====================
@@ -7795,6 +8214,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       'expenses': _expenses.map((e) => e.toJson()).toList(),
       'recurringBills': _recurringBills.map((e) => e.toJson()).toList(),
       'loans': _loans.map((e) => e.toJson()).toList(),
+      'categoryBudgets': _categoryBudgets,
+      'fundCampaigns': _fundCampaigns.map((e) => e.toJson()).toList(),
+      'fundEntries': _fundEntries.map((e) => e.toJson()).toList(),
+      'fundAccount': _fundAccount.toJson(),
       'vaultDocs': _vaultDocs.map((e) => e.toJson()).toList(),
       'vaultAuditLogs': _vaultAuditLogs.map((e) => e.toJson()).toList(),
       'emergencyGrant': _emergencyGrant.toJson(),
@@ -7980,6 +8403,20 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     loadList('expenses', _expenses, ExpenseRecord.fromJson);
     loadList('recurringBills', _recurringBills, RecurringBill.fromJson);
     loadList('loans', _loans, LoanRecord.fromJson);
+    loadList('fundCampaigns', _fundCampaigns, FundCampaign.fromJson);
+    loadList('fundEntries', _fundEntries, FundEntry.fromJson);
+    if (j['fundAccount'] is Map) {
+      _fundAccount = FundAccount.fromJson(
+          Map<String, dynamic>.from(j['fundAccount'] as Map));
+    }
+    if (j['categoryBudgets'] is Map) {
+      _categoryBudgets
+        ..clear()
+        ..addAll((j['categoryBudgets'] as Map).map((k, v) => MapEntry(
+            k.toString(),
+            (v as Map).map((c, a) =>
+                MapEntry(c.toString(), (a as num).toInt())))));
+    }
     loadList('vaultDocs', _vaultDocs, VaultDocument.fromJson);
     loadList('vaultAuditLogs', _vaultAuditLogs, VaultAuditEntry.fromJson);
     if (j['emergencyGrant'] is Map<String, dynamic>) {

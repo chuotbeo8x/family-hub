@@ -21,6 +21,7 @@ dependencies:
   local_auth: ^3.0.2
   flutter_local_notifications: ^23.0.4
   geolocator: ^14.0.2
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:

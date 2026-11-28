@@ -105,6 +105,7 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - Hỗ trợ đóng theo **Hộ gia đình / Đinh / Tùy tâm**, có tùy chọn **ẩn số tiền công khai** (người ngoài chỉ thấy *Tên + Đã đóng góp*, Thủ quỹ & Ban kiểm soát thấy đủ số tiền).
   - **Không xóa trắng giao dịch quỹ:** Mọi khoản chi cho phép đính kèm ảnh hóa đơn; ghi nhầm chỉ được tạo **bút toán điều chỉnh (Void/Hoàn)** lưu vĩnh viễn trong lịch sử; hỗ trợ xuất **Báo cáo Thu–Chi PDF** 1 chạm để in dán tại Từ đường.
 
+- **Đã làm (28/11/2026, v16 nấc 2b):** Quỹ họ theo đợt (mục tiêu, hạn chót, đóng theo hộ / đinh / tuỳ tâm). Nút "Đóng góp" tạo mã VietQR động chuẩn Napas (EMVCo, có mã kiểm tra CRC) với số tài khoản thủ quỹ, số tiền và nội dung "Tên + Đợt" không dấu. Người chuyển bấm "Tôi đã chuyển khoản", khoản vào mục chờ để thủ quỹ xác nhận (cả trong Hộp thư > Cần duyệt). Mặc định ẩn số tiền với người ngoài. Sổ cái không xoá: ghi nhầm thì huỷ bằng bút toán điều chỉnh có lý do, khoản gốc vẫn còn và bị gạch. Khoản chi đính kèm ảnh hoá đơn. Xuất báo cáo Thu–Chi PDF để in. Mở từ thẻ "Quỹ họ theo đợt" ở Thu chi của Dòng họ. Dữ liệu chỉ nằm trên máy cho tới khi nối máy chủ.
 ---
 
 ## DEC-009: Tính kế thừa tài khoản (Digital Legacy) & Chống khóa chết dữ liệu
@@ -143,6 +144,7 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - Thêm nút **1 chạm "Đóng kỳ tháng này"** trên Khoản vay → tự trừ dư nợ còn lại + tự ghi 1 giao dịch vào Thu Chi.
   - Quỹ Họ triển khai theo `DEC-008` (VietQR + sổ cái không xóa dấu + PDF báo cáo).
 
+- **Đã làm (28/11/2026, v16 nấc 2b):** Thu chi theo tháng (chuyển tháng trước/sau, dòng "Chi nhiều/ít hơn tháng trước"), ngân sách theo danh mục với thanh xanh → vàng từ 80% → đỏ khi vượt (nút "Ngân sách"). Nút "Đóng kỳ tháng này" trên khoản vay trừ dư nợ đúng một kỳ và tự ghi khoản chi "Trả nợ"; bấm lại thì trả cả hai về như cũ. Khoản thu chi mới lưu ngày đầy đủ dd/mm/yyyy.
 ---
 
 ## DEC-012: Cụm Công Việc & Kế Hoạch — Đi chợ chung, Checklist mẫu & Việc lặp ngày Âm

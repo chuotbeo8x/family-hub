@@ -5,6 +5,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../events/presentation/invitation_screens.dart';
 import 'conversation_screens.dart';
+import '../../clan_fund/presentation/clan_fund_screen.dart';
+import '../../../core/utils/money_format.dart';
 import 'notification_grouping.dart';
 
 /// Unified Notification Center, Structured 3-Channel Messaging, and Action/RSVP Inbox (v12).
@@ -38,7 +40,8 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     final unreadMsgs = state.unreadMessagesCount();
     final pendingApprovals = state.pendingClaimRequests.length +
         (state.emergencyGrant.isValidAt(DateTime.now()) ? 1 : 0) +
-        (state.canEditGenealogy ? state.pendingTreeChanges.length : 0);
+        (state.canEditGenealogy ? state.pendingTreeChanges.length : 0) +
+        (state.canManageFund ? state.pendingFundEntries.length : 0);
 
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
@@ -673,6 +676,32 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
             const SizedBox(height: HubSpacing.xs),
           ],
 
+        if (state.canManageFund && state.pendingFundEntries.isNotEmpty) ...[
+          const SizedBox(height: HubSpacing.md),
+          SectionHeader(
+            title: 'Quỹ họ chờ xác nhận (${state.pendingFundEntries.length})',
+            actionLabel: 'Mở quỹ',
+            onAction: () => openClanFund(context),
+          ),
+          const SizedBox(height: HubSpacing.xs),
+          HubListGroup(children: [
+            for (final e in state.pendingFundEntries)
+              HubListRow(
+                icon: Icons.hourglass_top_rounded,
+                iconColor: HubColors.warning(context).fg,
+                title: '${e.personName} · ${state.maskMoney('${formatVndDigits(e.amount)} đ')}',
+                subtitle: state.fundCampaignById(e.campaignId)?.title,
+                trailing: FilledButton(
+                  onPressed: () {
+                    state.confirmFundEntry(e.id);
+                    showHubSnackBar(context, 'Đã xác nhận khoản của ${e.personName}.',
+                        icon: Icons.check_rounded);
+                  },
+                  child: const Text('Xác nhận'),
+                ),
+              ),
+          ]),
+        ],
         if (state.canEditGenealogy && state.pendingTreeChanges.isNotEmpty) ...[
           const SizedBox(height: HubSpacing.md),
           SectionHeader(

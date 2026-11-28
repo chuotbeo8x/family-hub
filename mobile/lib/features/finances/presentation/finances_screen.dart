@@ -4,6 +4,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/utils/money_format.dart';
+import '../../clan_fund/presentation/clan_fund_screen.dart';
 
 /// Backwards-compatible Expense model used by unit tests.
 class Expense {
@@ -36,6 +37,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
   String _filter = 'ALL'; // 'ALL', 'SHARED', 'PERSONAL'
   int _visibleCount = 20;
   String _searchQuery = '';
+  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   final TextEditingController _quickLogCtrl = TextEditingController();
   late final FamilyHubState _fallbackState = FamilyHubState();
 
@@ -77,7 +79,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
           ? 'Quỹ họ'
           : (targetSpace == AppSpace.family ? 'Sinh hoạt' : 'Cá nhân'),
       isShared: targetSpace == AppSpace.family,
-      date: 'Vừa xong',
+      date: FamilyHubState.expenseDateStamp(),
       note: 'Ghi chi nhanh (${targetSpace.shortLabel})',
       familyId: targetSpace == AppSpace.family ? 'fam-100' : null,
       spaceOwner: targetSpace,
@@ -360,7 +362,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
             category: category,
             isShared: targetSpace == AppSpace.family,
             isIncome: isIncome,
-            date: 'Hôm nay',
+            date: FamilyHubState.expenseDateStamp(),
             note: noteCtrl.text.trim(),
             familyId: targetSpace == AppSpace.family ? 'fam-100' : null,
             spaceOwner: targetSpace,
@@ -531,20 +533,30 @@ class _FinancesScreenState extends State<FinancesScreen> {
       animation: state,
       builder: (context, _) {
         final space = state.activeSpace;
-        final spaceExpenses = state.expensesForSpace(space);
+        final spaceExpenses =
+            state.expensesInMonth(_month.year, _month.month, space: space);
         final spaceBills = state.billsForSpace(space);
+        final summary =
+            state.monthSummary(_month.year, _month.month, space: space);
+        final prevMonth = DateTime(_month.year, _month.month - 1);
+        final prev =
+            state.monthSummary(prevMonth.year, prevMonth.month, space: space);
+        final now = DateTime.now();
+        final isThisMonth =
+            _month.year == now.year && _month.month == now.month;
+        final catBudgets = state.categoryBudgetsFor(space);
         final filtered = spaceExpenses.where((e) {
           if (_filter == 'SHARED') return e.isIncome;
           if (_filter == 'PERSONAL') return !e.isIncome;
           return true;
         }).toList();
 
-        final incomeTotal = state.incomeTotalForSpace(space);
+        final incomeTotal = summary.income;
         final budget = incomeTotal > 0
             ? incomeTotal
             : state.spaceSettings(space).monthlyBudget.round();
-        final spent = state.expenseTotalForSpace(space);
-        final balance = state.balanceForSpace(space);
+        final spent = summary.spent;
+        final balance = incomeTotal - spent;
         final spentRatio = budget <= 0 ? 0.0 : (spent / budget).clamp(0.0, 1.0);
         final spentPercent = (spentRatio * 100).round();
         final cardHeader = space == AppSpace.clan
@@ -553,7 +565,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 ? 'QUỸ CHUNG GIA ĐÌNH'
                 : 'SỔ THU CHI CÁ NHÂN');
 
-        final categoryMap = state.expenseByCategoryForSpace(space);
+        final categoryMap = {
+          for (final c in catBudgets.keys) c: 0,
+          ...summary.byCategory,
+        };
         final totalAllSpent =
             categoryMap.values.fold<int>(0, (sum, v) => sum + v);
         final sortedCategories = categoryMap.entries.toList()
@@ -605,6 +620,40 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 ),
                 const SizedBox(height: HubSpacing.sm),
               ],
+              if (space == AppSpace.clan) ...[
+                Builder(builder: (_) {
+                  final open = state.fundCampaigns.where((c) => !c.closed).toList();
+                  final waiting = state.canManageFund ? state.pendingFundEntries.length : 0;
+                  return HubListGroup(children: [
+                    HubListRow(
+                      icon: Icons.volunteer_activism_outlined,
+                      iconColor: AppTheme.primaryEmerald,
+                      title: 'Quỹ họ theo đợt',
+                      subtitle: open.isEmpty
+                          ? 'Chưa có đợt nào đang thu'
+                          : '${open.length} đợt đang thu: ${open.map((c) => c.title).join(', ')}',
+                      meta: waiting > 0 ? '$waiting khoản chờ xác nhận' : null,
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => openClanFund(context),
+                    ),
+                  ]);
+                }),
+                const SizedBox(height: HubSpacing.sm),
+              ],
+              _MonthBar(
+                month: _month,
+                canGoNext: !isThisMonth,
+                compare: _compareLine(state, spent, prev.spent, prevMonth),
+                onPrev: () => setState(() {
+                  _month = DateTime(_month.year, _month.month - 1);
+                  _visibleCount = 20;
+                }),
+                onNext: () => setState(() {
+                  _month = DateTime(_month.year, _month.month + 1);
+                  _visibleCount = 20;
+                }),
+              ),
+              const SizedBox(height: HubSpacing.sm),
               // 1. PREMIUM BANKING-STYLE JADE BALANCE CARD
               RepaintBoundary(
                 child: Container(
@@ -709,7 +758,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                 const SizedBox(width: HubSpacing.sm),
                                 Expanded(
                                   child: _BalanceStat(
-                                    label: 'Đã chi tháng này',
+                                    label: isThisMonth
+                                        ? 'Đã chi tháng này'
+                                        : 'Đã chi tháng ${_month.month}',
                                     value: state.maskMoney(
                                       '-${formatVndDigits(spent)} đ',
                                     ),
@@ -774,7 +825,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                   category: 'Sinh hoạt',
                                   isShared: parsed.isFamily ||
                                       state.activeSpace == AppSpace.family,
-                                  date: 'Hôm nay',
+                                  date: FamilyHubState.expenseDateStamp(),
                                   spaceOwner: state.activeSpace,
                                 ),
                         );
@@ -795,73 +846,38 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 ),
               ),
 
-              // 3. CATEGORY SPENDING BREAKDOWN BAR
-              if (sortedCategories.isNotEmpty) ...[
-                const SizedBox(height: HubSpacing.sm),
-                SoftSurfaceCard(
-                  padding: const EdgeInsets.all(HubSpacing.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Phân bổ chi tiêu theo danh mục',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: HubFontSize.small,
-                          color: AppTheme.ink(context),
-                        ),
+              // 3. CATEGORY SPENDING + BUDGETS (DEC-011)
+              const SizedBox(height: HubSpacing.md),
+              SectionHeader(
+                title: 'Chi theo danh mục',
+                actionLabel: canEditFinance ? 'Ngân sách' : null,
+                onAction: canEditFinance
+                    ? () => _showCategoryBudgets(state, space)
+                    : null,
+              ),
+              const SizedBox(height: HubSpacing.xs),
+              SoftSurfaceCard(
+                padding: const EdgeInsets.all(HubSpacing.md),
+                child: sortedCategories.isEmpty
+                    ? Text(
+                        'Tháng ${_month.month} chưa có khoản chi.',
+                        style: HubText.bodySmall(context),
+                      )
+                    : Column(
+                        children: [
+                          for (final entry in sortedCategories.take(6))
+                            _CategoryBar(
+                              name: entry.key,
+                              spent: entry.value,
+                              budget: catBudgets[entry.key],
+                              share: totalAllSpent == 0
+                                  ? 0
+                                  : entry.value / totalAllSpent,
+                              mask: state.maskMoney,
+                            ),
+                        ],
                       ),
-                      const SizedBox(height: HubSpacing.sm),
-                      ...sortedCategories.take(4).map((entry) {
-                        final pct = totalAllSpent == 0
-                            ? 0.0
-                            : entry.value / totalAllSpent;
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: HubSpacing.sm),
-                          child: Column(
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    entry.key,
-                                    style: TextStyle(
-                                      fontSize: HubFontSize.small,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppTheme.ink(context),
-                                    ),
-                                  ),
-                                  Text(
-                                    '${state.maskMoney('${formatVndDigits(entry.value)} đ')} (${(pct * 100).round()}%)',
-                                    style: TextStyle(
-                                      fontSize: HubFontSize.caption,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppTheme.inkSecondaryOf(context),
-                                      fontFeatures: const [FontFeature.tabularFigures()],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: HubSpacing.xxs),
-                              ClipRRect(
-                                borderRadius: HubRadius.pillAll,
-                                child: LinearProgressIndicator(
-                                  value: pct,
-                                  minHeight: 6,
-                                  backgroundColor: AppTheme.surfaceSecondary(context),
-                                  valueColor: const AlwaysStoppedAnimation(
-                                    AppTheme.accentSky,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
-                ),
-              ],
+              ),
 
               // 4. RECURRING BILLS SECTION
               const SizedBox(height: HubSpacing.md),
@@ -986,7 +1002,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
 
               // 5. CUSTOM PILL SEGMENT SWITCHER + SEARCH + WINDOWED PAGINATION (20/page)
               SectionHeader(
-                title: 'Lịch sử thu chi (${filtered.length})',
+                title: 'Thu chi tháng ${_month.month} (${filtered.length})',
               ),
               const SizedBox(height: HubSpacing.xs),
               HubSegmentedBar<String>(
@@ -1033,7 +1049,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   return const HubEmptyState(
                     icon: Icons.receipt_long_outlined,
                     title: 'Không có giao dịch phù hợp',
-                    subtitle: 'Thử đổi bộ lọc.',
+                    subtitle: 'Thử đổi bộ lọc hoặc xem tháng khác.',
                   );
                 }
                 return Column(
@@ -1094,6 +1110,221 @@ class _FinancesScreenState extends State<FinancesScreen> {
     );
   }
 
+  String? _compareLine(
+      FamilyHubState state, int spent, int prevSpent, DateTime prevMonth) {
+    if (prevSpent == 0) return null;
+    final diff = spent - prevSpent;
+    if (diff == 0) return 'Chi bằng tháng ${prevMonth.month}';
+    final amount = state.maskMoney('${formatVndDigits(diff.abs())} đ');
+    return diff > 0
+        ? 'Chi nhiều hơn tháng ${prevMonth.month}: $amount'
+        : 'Chi ít hơn tháng ${prevMonth.month}: $amount';
+  }
+
+  void _showCategoryBudgets(FamilyHubState state, AppSpace space) {
+    const categories = [
+      'Sinh hoạt',
+      'Hóa đơn',
+      'Y tế',
+      'Học tập',
+      'Mua sắm',
+      'Trả nợ',
+      'Cá nhân',
+    ];
+    final current = state.categoryBudgetsFor(space);
+    final ctrls = {
+      for (final c in {...categories, ...current.keys})
+        c: TextEditingController(
+            text: current[c] == null ? '' : '${current[c]}'),
+    };
+    openFullScreenForm(
+      context: context,
+      title: 'Ngân sách theo danh mục',
+      saveLabel: 'Lưu',
+      onSave: (pageCtx, _) {
+        for (final e in ctrls.entries) {
+          final v = int.tryParse(e.value.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+          if (v != (current[e.key] ?? 0)) {
+            state.setCategoryBudget(e.key, v, space: space);
+          }
+        }
+        return true;
+      },
+      builder: (ctx, setForm) => [
+        HubFormSection(
+          title: 'Mỗi tháng chi tối đa',
+          children: [
+            Text(
+              'Để trống nếu không cần giới hạn. Thanh chuyển vàng khi tiêu tới 80%, đỏ khi vượt.',
+              style: HubText.caption(ctx),
+            ),
+            HubGap.sm,
+            for (final e in ctrls.entries) ...[
+              TextField(
+                controller: e.value,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: e.key,
+                  suffixText: 'đ',
+                ),
+              ),
+              HubGap.sm,
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Spent vs budget: green, amber from 80%, red when over (DEC-011).
+enum BudgetLevel { ok, near, over }
+
+BudgetLevel budgetLevel(int spent, int budget) {
+  if (budget <= 0) return BudgetLevel.ok;
+  if (spent > budget) return BudgetLevel.over;
+  if (spent >= budget * 0.8) return BudgetLevel.near;
+  return BudgetLevel.ok;
+}
+
+class _MonthBar extends StatelessWidget {
+  final DateTime month;
+  final bool canGoNext;
+  final String? compare;
+  final VoidCallback onPrev;
+  final VoidCallback onNext;
+
+  const _MonthBar({
+    required this.month,
+    required this.canGoNext,
+    required this.compare,
+    required this.onPrev,
+    required this.onNext,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        IconButton(
+          tooltip: 'Tháng trước',
+          icon: const Icon(Icons.chevron_left_rounded),
+          onPressed: onPrev,
+        ),
+        Expanded(
+          child: Column(
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('Tháng ${month.month}/${month.year}',
+                    style: HubText.heading(context)),
+              ),
+              if (compare != null)
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(compare!, style: HubText.caption(context)),
+                ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: 'Tháng sau',
+          icon: const Icon(Icons.chevron_right_rounded),
+          onPressed: canGoNext ? onNext : null,
+        ),
+      ],
+    );
+  }
+}
+
+class _CategoryBar extends StatelessWidget {
+  final String name;
+  final int spent;
+  final int? budget;
+  final double share;
+  final String Function(String) mask;
+
+  const _CategoryBar({
+    required this.name,
+    required this.spent,
+    required this.budget,
+    required this.share,
+    required this.mask,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final b = budget;
+    final level = b == null ? null : budgetLevel(spent, b);
+    final role = switch (level) {
+      BudgetLevel.over => HubColors.danger(context),
+      BudgetLevel.near => HubColors.warning(context),
+      BudgetLevel.ok => HubColors.success(context),
+      null => null,
+    };
+    final value = b == null || b == 0 ? share : (spent / b).clamp(0.0, 1.0);
+    final right = b == null
+        ? '${mask('${formatVndDigits(spent)} đ')} (${(share * 100).round()}%)'
+        : '${mask(formatVndDigits(spent))} / ${mask('${formatVndDigits(b)} đ')}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: HubSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: HubFontSize.small,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.ink(context),
+                  ),
+                ),
+              ),
+              Flexible(
+                flex: 2,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    right,
+                    style: TextStyle(
+                      fontSize: HubFontSize.caption,
+                      fontWeight: FontWeight.w700,
+                      color: role?.fg ?? AppTheme.inkSecondaryOf(context),
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: HubSpacing.xxs),
+          ClipRRect(
+            borderRadius: HubRadius.pillAll,
+            child: LinearProgressIndicator(
+              value: value,
+              minHeight: 6,
+              backgroundColor: AppTheme.surfaceSecondary(context),
+              valueColor: AlwaysStoppedAnimation(role?.fg ?? AppTheme.accentSky),
+            ),
+          ),
+          if (level == BudgetLevel.over)
+            Padding(
+              padding: const EdgeInsets.only(top: HubSpacing.xxs),
+              child: Text(
+                'Vượt ${mask('${formatVndDigits(spent - b!)} đ')}',
+                style: HubText.caption(context).copyWith(color: role!.fg),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _BalanceStat extends StatelessWidget {

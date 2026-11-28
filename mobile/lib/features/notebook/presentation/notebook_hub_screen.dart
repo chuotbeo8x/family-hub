@@ -1225,10 +1225,20 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                         ),
                         label: Text(
                           loan.paidThisMonth
-                              ? 'Đã thanh toán kỳ này'
-                              : 'Đã trả tháng này',
+                              ? 'Đã đóng kỳ tháng này'
+                              : 'Đóng kỳ tháng này',
                         ),
-                        onPressed: () => state.toggleLoanPaid(loan.id),
+                        onPressed: () {
+                          final wasPaid = loan.paidThisMonth;
+                          state.toggleLoanPaid(loan.id);
+                          showHubSnackBar(
+                            context,
+                            wasPaid
+                                ? 'Đã bỏ kỳ này, dư nợ và Thu chi trả lại như cũ.'
+                                : 'Đã trừ dư nợ và ghi khoản chi vào Thu chi.',
+                            icon: Icons.payments_rounded,
+                          );
+                        },
                       ),
                     ),
                   ],
