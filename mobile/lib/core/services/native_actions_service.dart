@@ -40,6 +40,28 @@ class NativeActionsService {
     }
   }
 
+  /// Opens the SMS app with the message filled in for several people at
+  /// once (one tap on Send reaches everyone). Android separates numbers with
+  /// ';', iOS with ','.
+  static Future<bool> sendSmsToMany(List<String> phones, String message) async {
+    final cleaned = phones
+        .map((p) => p.replaceAll(RegExp(r'[^0-9+]'), ''))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (cleaned.isEmpty) return false;
+    final sep = Platform.isIOS ? ',' : ';';
+    final uri = Uri(
+      scheme: 'sms',
+      path: cleaned.join(sep),
+      queryParameters: {'body': message},
+    );
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<bool> openGoogleMapsNavigation({
     double? lat,
     double? lng,

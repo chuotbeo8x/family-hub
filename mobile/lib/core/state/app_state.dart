@@ -56,6 +56,27 @@ AppSpace ownerCodeToSpace(String code) {
   }
 }
 
+/// One SOS press, kept on the senior's phone so family can review what
+/// happened (DEC-029).
+class SosLogEntry {
+  final String atIso;
+  final String summary;
+  final bool isTest;
+  const SosLogEntry({
+    required this.atIso,
+    required this.summary,
+    this.isTest = false,
+  });
+
+  Map<String, dynamic> toJson() =>
+      {'atIso': atIso, 'summary': summary, 'isTest': isTest};
+  factory SosLogEntry.fromJson(Map<String, dynamic> j) => SosLogEntry(
+        atIso: j['atIso'] as String? ?? DateTime.now().toIso8601String(),
+        summary: j['summary'] as String? ?? '',
+        isTest: j['isTest'] as bool? ?? false,
+      );
+}
+
 class LoveMessage {
   final String id;
   final String sender;
@@ -1697,6 +1718,7 @@ class FamilyHubState extends ChangeNotifier {
     _examSchedules.clear();
     _scholarshipAwards.clear();
     _seniorContacts.clear();
+    _sosLog.clear();
     _customEvents.clear();
     _tasks.clear();
     _plans.clear();
@@ -4355,6 +4377,27 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         list.add(n.copyWith(isRead: isRead));
       }
 
+      // 0. SOS presses on this phone (latest 5): what happened and when.
+      for (final e in _sosLog.take(5)) {
+        final at = DateTime.tryParse(e.atIso) ?? now;
+        final recent = now.difference(at).inHours < 24;
+        final hhmm =
+            '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+        addItem(HubNotification(
+          id: 'sos_${e.atIso}',
+          space: AppSpace.family,
+          priority: (!e.isTest && recent)
+              ? NotificationPriority.p0Emergency
+              : NotificationPriority.p2Reminder,
+          category: NotificationCategory.security,
+          title: e.isTest ? 'Thử SOS lúc $hhmm' : 'Đã bấm SOS lúc $hhmm',
+          body: e.summary,
+          createdAtIso: e.atIso,
+          timeLabel: '${at.day}/${at.month} $hhmm',
+          isRead: e.isTest,
+        ));
+      }
+
       // 1. P0 Emergency: Active Break-Glass 48h Vault Unlock Alert
       if (_emergencyGrant.isValidAt(now)) {
         addItem(HubNotification(
@@ -5924,6 +5967,89 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   List<SeniorContact> get seniorContacts => List.unmodifiable(_seniorContacts);
 
+  // ==================== SOS (DEC-029) ====================
+  final List<SosLogEntry> _sosLog = [];
+  List<SosLogEntry> get sosLog => List.unmodifiable(_sosLog);
+
+  /// People SOS calls (in order) and texts: the configured list, else the
+  /// emergency contact, else the first quick-call contact. Max 3.
+  List<SosContact> get sosContacts {
+    final configured =
+        _userProfile.sosContacts.where((c) => c.phone.trim().isNotEmpty).toList();
+    if (configured.isNotEmpty) return configured.take(3).toList();
+    if (_userProfile.emergencyContactPhone.trim().isNotEmpty) {
+      return [
+        SosContact(
+          name: _userProfile.emergencyContactName,
+          phone: _userProfile.emergencyContactPhone,
+        ),
+      ];
+    }
+    final quick = _seniorContacts.where((c) => c.phone.trim().isNotEmpty);
+    return quick.isEmpty
+        ? const []
+        : [SosContact(name: quick.first.name, phone: quick.first.phone)];
+  }
+
+  /// Whom the countdown calls: the first family contact (default) or 115.
+  /// Falls back to 115 when nobody is set up.
+  ({String name, String phone}) get sosFirstCall {
+    final list = sosContacts;
+    if (_userProfile.sosCallFirst == '115' || list.isEmpty) {
+      return (name: 'Cấp cứu 115', phone: '115');
+    }
+    return (name: list.first.name, phone: list.first.phone);
+  }
+
+  /// Name family will recognise in the SOS text.
+  String get sosSenderName {
+    final nick = _userProfile.nickname.trim();
+    return nick.isNotEmpty ? nick : _userProfile.fullName.trim();
+  }
+
+  /// SOS text: who, when, where (with accuracy), home address, battery.
+  /// Short and in this order so the most useful facts survive truncation.
+  String buildSosMessage({
+    required DateTime at,
+    double? lat,
+    double? lng,
+    double? accuracyM,
+    int? batteryPercent,
+    bool isTest = false,
+  }) {
+    final hh = at.hour.toString().padLeft(2, '0');
+    final mm = at.minute.toString().padLeft(2, '0');
+    final b = StringBuffer();
+    if (isTest) b.write('[THỬ - KHÔNG PHẢI THẬT] ');
+    b.write('${sosSenderName.toUpperCase()} CẦN GIÚP NGAY ($hh:$mm).');
+    if (lat != null && lng != null) {
+      b.write(' Vị trí: https://maps.google.com/?q='
+          '${lat.toStringAsFixed(6)},${lng.toStringAsFixed(6)}');
+      if (accuracyM != null) b.write(' (sai số ~${accuracyM.round()}m)');
+      b.write('.');
+    } else {
+      b.write(' Chưa lấy được vị trí.');
+    }
+    final home = _userProfile.homeAddress.trim();
+    if (home.isNotEmpty) b.write(' Nhà: $home.');
+    if (batteryPercent != null) b.write(' Pin $batteryPercent%.');
+    b.write(' Gọi lại ngay.');
+    return b.toString();
+  }
+
+  void recordSos(String summary, {bool isTest = false, DateTime? at}) {
+    _sosLog.insert(
+      0,
+      SosLogEntry(
+        atIso: (at ?? DateTime.now()).toIso8601String(),
+        summary: summary,
+        isTest: isTest,
+      ),
+    );
+    if (_sosLog.length > 20) _sosLog.removeRange(20, _sosLog.length);
+    _commit();
+  }
+
   void addSeniorContact(SeniorContact c) {
     _seniorContacts.add(c);
     _commit();
@@ -6494,6 +6620,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       'examSchedules': _examSchedules.map((e) => e.toJson()).toList(),
       'scholarshipAwards': _scholarshipAwards.map((e) => e.toJson()).toList(),
       'seniorContacts': _seniorContacts.map((e) => e.toJson()).toList(),
+      'sosLog': _sosLog.map((e) => e.toJson()).toList(),
       'customEvents': _customEvents.map((e) => e.toJson()).toList(),
       'tasks': _tasks.map((e) => e.toJson()).toList(),
       'plans': _plans.map((e) => e.toJson()).toList(),
@@ -6672,6 +6799,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     loadList('examSchedules', _examSchedules, ExamSchedule.fromJson);
     loadList('scholarshipAwards', _scholarshipAwards, ScholarshipAward.fromJson);
     loadList('seniorContacts', _seniorContacts, SeniorContact.fromJson);
+    loadList('sosLog', _sosLog, SosLogEntry.fromJson);
     loadList('customEvents', _customEvents, CustomCalendarEvent.fromJson);
     loadList('tasks', _tasks, HouseholdTask.fromJson);
     loadList('plans', _plans, FamilyPlan.fromJson);

@@ -39,10 +39,14 @@ class DeviceLocationResult {
   final double lng;
   final bool isCachedLastKnown;
 
+  /// Horizontal accuracy in metres, when known (shown in the SOS message).
+  final double? accuracyM;
+
   const DeviceLocationResult({
     required this.lat,
     required this.lng,
     this.isCachedLastKnown = false,
+    this.accuracyM,
   });
 
   String get googleMapsUrl =>
@@ -88,7 +92,8 @@ class LocationWeatherService {
             timeLimit: timeout,
           ),
         );
-        final res = DeviceLocationResult(lat: pos.latitude, lng: pos.longitude);
+        final res = DeviceLocationResult(
+            lat: pos.latitude, lng: pos.longitude, accuracyM: pos.accuracy);
         _lastMemoryLocation = res;
         return res;
       } catch (_) {
@@ -98,6 +103,7 @@ class LocationWeatherService {
             lat: last.latitude,
             lng: last.longitude,
             isCachedLastKnown: true,
+            accuracyM: last.accuracy,
           );
           _lastMemoryLocation = res;
           return res;

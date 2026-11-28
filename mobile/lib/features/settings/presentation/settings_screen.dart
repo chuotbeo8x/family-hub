@@ -11,6 +11,8 @@ import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../onboarding/presentation/account_identity_sheets.dart';
+import '../../senior/presentation/sos_screen.dart';
+import '../../../core/services/sos_service.dart';
 
 /// Unified 3-Tier Settings Center:
 /// Tab 0: Cài đặt Ứng dụng (Device / App)
@@ -935,11 +937,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   size: 42,
                 ),
                 title: const Text(
-                  'Người nhận tin SOS khẩn cấp',
+                  'SOS',
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 subtitle: Text(
-                  '${profile.emergencyContactName} • ${profile.emergencyContactPhone}',
+                  state.sosContacts.isEmpty
+                      ? 'Chưa có người nhận · sẽ gọi 115'
+                      : '${state.sosContacts.map((c) => c.name.split(' (').first).join(', ')} · gọi ${state.sosFirstCall.name.split(' (').first} trước',
                   style: const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 trailing: const Icon(Icons.edit_rounded, size: 18),
@@ -1918,13 +1922,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _showEditEmergencyDialog(BuildContext context, FamilyHubState state) {
     final p = state.userProfile;
-    List<String> sosIds = HubMemberPicker.resolveInitialIds(
-      state,
-      AppSpace.family,
-      legacyName: p.emergencyContactName,
-    );
-    String sosName = p.emergencyContactName;
-    final sosPhoneCtrl = TextEditingController(text: p.emergencyContactPhone);
+    // Ordered SOS list (DEC-029): first is called by the countdown, all get
+    // the text. Starts from what SOS uses today.
+    final sosList = [
+      for (final c in state.sosContacts)
+        (name: c.name, phone: TextEditingController(text: c.phone)),
+    ];
+    String callFirst = p.sosCallFirst;
+    final homeCtrl = TextEditingController(text: p.homeAddress);
 
     List<String> delegateIds = HubMemberPicker.resolveInitialIds(
       state,
@@ -1940,44 +1945,127 @@ class _SettingsScreenState extends State<SettingsScreen> {
       saveLabel: 'Lưu',
       accentColor: AppTheme.loveRose,
       onSave: (pageCtx, setFormState) {
+        final contacts = [
+          for (final c in sosList)
+            if (c.phone.text.trim().isNotEmpty)
+              SosContact(name: c.name, phone: c.phone.text.trim()),
+        ];
         state.updateUserProfile(p.copyWith(
-          emergencyContactName: sosName.trim(),
-          emergencyContactPhone: sosPhoneCtrl.text.trim(),
+          sosContacts: contacts,
+          sosCallFirst: callFirst,
+          homeAddress: homeCtrl.text.trim(),
+          // Kept in step for older screens that show one contact.
+          emergencyContactName:
+              contacts.isNotEmpty ? contacts.first.name : p.emergencyContactName,
+          emergencyContactPhone: contacts.isNotEmpty
+              ? contacts.first.phone
+              : p.emergencyContactPhone,
           breakGlassDelegateName: delegateName.trim(),
           breakGlassWaitHours: waitHours,
         ));
+        // Ask now, with family next to the phone — never during an
+        // emergency: direct calling and location for the SOS text.
+        SosService.requestCallPermission();
+        LocationWeatherService.getCurrentPositionSafe(
+            requestPermissionIfNeeded: true);
         return true;
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Liên hệ khẩn cấp (SOS)',
+          title: 'SOS',
           children: [
-            HubMemberPicker(
-              state: state,
-              space: AppSpace.family,
-              label: 'Người nhận tin SOS',
-              selectedIds: sosIds,
-              fallbackSelectedText: sosName,
-              onSelected: (picked) {
-                setFormState(() {
-                  sosIds = picked.map((c) => c.id).toList();
-                  if (picked.isNotEmpty) {
-                    final c = picked.first;
-                    sosName = c.relation.isNotEmpty
-                        ? '${c.name} (${c.relation.split(' • ').first})'
-                        : c.name;
-                    if (c.phone.isNotEmpty) {
-                      sosPhoneCtrl.text = c.phone;
-                    }
-                  }
-                });
-              },
+            for (var i = 0; i < sosList.length; i++) ...[
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 14,
+                    backgroundColor: AppTheme.tintRose(pageCtx),
+                    child: Text(
+                      '${i + 1}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.onTintRose(pageCtx),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: HubSpacing.sm),
+                  Expanded(
+                    child: TextField(
+                      controller: sosList[i].phone,
+                      keyboardType: TextInputType.phone,
+                      decoration: InputDecoration(
+                        labelText: sosList[i].name.split(' (').first,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Lên trước',
+                    onPressed: i == 0
+                        ? null
+                        : () => setFormState(() {
+                              final x = sosList.removeAt(i);
+                              sosList.insert(i - 1, x);
+                            }),
+                    icon: const Icon(Icons.arrow_upward_rounded),
+                  ),
+                  IconButton(
+                    tooltip: 'Bỏ',
+                    onPressed: () =>
+                        setFormState(() => sosList.removeAt(i)),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: HubSpacing.xs),
+            ],
+            if (sosList.length < 3)
+              HubMemberPicker(
+                state: state,
+                space: AppSpace.family,
+                label: sosList.isEmpty ? 'Người nhận SOS' : 'Thêm người',
+                selectedIds: const [],
+                onSelected: (picked) {
+                  if (picked.isEmpty) return;
+                  final c = picked.first;
+                  setFormState(() => sosList.add((
+                        name: c.relation.isNotEmpty
+                            ? '${c.name} (${c.relation.split(' • ').first})'
+                            : c.name,
+                        phone: TextEditingController(text: c.phone),
+                      )));
+                },
+              ),
+            const SizedBox(height: HubSpacing.sm),
+            HubChoiceChips<String>(
+              label: 'Đếm ngược xong thì gọi',
+              value: callFirst,
+              options: const [
+                HubSelectOption(value: 'family', label: 'Người số 1'),
+                HubSelectOption(value: '115', label: 'Cấp cứu 115'),
+              ],
+              onChanged: (v) => setFormState(() => callFirst = v),
             ),
             const SizedBox(height: HubSpacing.sm),
             TextField(
-              controller: sosPhoneCtrl,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'SĐT khẩn cấp'),
+              controller: homeCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Địa chỉ nhà (đọc cho 115)',
+              ),
+            ),
+            const SizedBox(height: HubSpacing.sm),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.play_circle_outline_rounded),
+              label: const Text('Thử SOS (không gọi ai)'),
+              onPressed: () => SosScreen.open(pageCtx, isTest: true),
+            ),
+            const SizedBox(height: HubSpacing.xs),
+            Text(
+              'Nên bật thêm SOS của điện thoại: bấm nút nguồn 5 lần (Cài đặt điện thoại > An toàn và khẩn cấp).',
+              style: TextStyle(
+                fontSize: HubFontSize.caption,
+                color: AppTheme.muted(pageCtx),
+              ),
             ),
           ],
         ),

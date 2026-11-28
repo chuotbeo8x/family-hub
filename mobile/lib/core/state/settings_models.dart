@@ -258,6 +258,19 @@ class AppSettings {
       );
 }
 
+/// One person called / texted by SOS, in order (DEC-029).
+class SosContact {
+  final String name;
+  final String phone;
+  const SosContact({required this.name, required this.phone});
+
+  Map<String, dynamic> toJson() => {'name': name, 'phone': phone};
+  factory SosContact.fromJson(Map<String, dynamic> j) => SosContact(
+        name: j['name'] as String? ?? '',
+        phone: j['phone'] as String? ?? '',
+      );
+}
+
 /// Tier 2: Personal Profile, Privacy & Emergency Settings.
 class UserProfileSettings {
   final String fullName;
@@ -276,6 +289,16 @@ class UserProfileSettings {
   final String breakGlassDelegateName;
   final int breakGlassWaitHours;
 
+  /// SOS (DEC-029): up to 3 people, called in this order; the SOS text goes
+  /// to all of them. Empty = fall back to the emergency contact above.
+  final List<SosContact> sosContacts;
+
+  /// Who the SOS countdown calls: 'family' (first person, default) or '115'.
+  final String sosCallFirst;
+
+  /// Home address shown in big type on the SOS screen to read to 115.
+  final String homeAddress;
+
   const UserProfileSettings({
     this.fullName = 'Nguyễn Hùng',
     this.nickname = 'Anh Hùng',
@@ -292,6 +315,9 @@ class UserProfileSettings {
     this.emergencyContactPhone = '0988.222.333',
     this.breakGlassDelegateName = 'Trần Thị Mai (Vợ)',
     this.breakGlassWaitHours = 48,
+    this.sosContacts = const [],
+    this.sosCallFirst = 'family',
+    this.homeAddress = '',
   });
 
   UserProfileSettings copyWith({
@@ -310,6 +336,9 @@ class UserProfileSettings {
     String? emergencyContactPhone,
     String? breakGlassDelegateName,
     int? breakGlassWaitHours,
+    List<SosContact>? sosContacts,
+    String? sosCallFirst,
+    String? homeAddress,
   }) {
     return UserProfileSettings(
       fullName: fullName ?? this.fullName,
@@ -331,6 +360,9 @@ class UserProfileSettings {
       breakGlassDelegateName:
           breakGlassDelegateName ?? this.breakGlassDelegateName,
       breakGlassWaitHours: breakGlassWaitHours ?? this.breakGlassWaitHours,
+      sosContacts: sosContacts ?? this.sosContacts,
+      sosCallFirst: sosCallFirst ?? this.sosCallFirst,
+      homeAddress: homeAddress ?? this.homeAddress,
     );
   }
 
@@ -350,6 +382,9 @@ class UserProfileSettings {
         'emergencyContactPhone': emergencyContactPhone,
         'breakGlassDelegateName': breakGlassDelegateName,
         'breakGlassWaitHours': breakGlassWaitHours,
+        'sosContacts': sosContacts.map((c) => c.toJson()).toList(),
+        'sosCallFirst': sosCallFirst,
+        'homeAddress': homeAddress,
       };
 
   factory UserProfileSettings.fromJson(Map<String, dynamic> json) =>
@@ -375,6 +410,13 @@ class UserProfileSettings {
             json['breakGlassDelegateName'] as String? ?? 'Trần Thị Mai (Vợ)',
         breakGlassWaitHours:
             (json['breakGlassWaitHours'] as num?)?.toInt() ?? 48,
+        sosContacts: (json['sosContacts'] as List?)
+                ?.whereType<Map<String, dynamic>>()
+                .map(SosContact.fromJson)
+                .toList() ??
+            const [],
+        sosCallFirst: json['sosCallFirst'] as String? ?? 'family',
+        homeAddress: json['homeAddress'] as String? ?? '',
       );
 }
 

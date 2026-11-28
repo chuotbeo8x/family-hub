@@ -1,5 +1,95 @@
 package com.familyhub.app
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.BatteryManager
+import android.content.Context
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterFragmentActivity()
+/**
+ * SOS support (DEC-029):
+ * - `call`: places the call directly when CALL_PHONE is granted (one tap in
+ *   an emergency), otherwise opens the dialer with the number filled in.
+ * - `requestCallPermission`: asked while family sets up the senior's phone,
+ *   never during an emergency.
+ * - `batteryLevel`: included in the SOS message so family knows if the phone
+ *   is about to die.
+ */
+class MainActivity : FlutterFragmentActivity() {
+    private val channelName = "familyhub/sos"
+    private val callPermissionRequest = 7301
+    private var pendingPermissionResult: MethodChannel.Result? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "call" -> {
+                        val number = call.argument<String>("number") ?: ""
+                        result.success(placeCall(number))
+                    }
+                    "hasCallPermission" -> result.success(hasCallPermission())
+                    "requestCallPermission" -> {
+                        if (hasCallPermission()) {
+                            result.success(true)
+                        } else {
+                            pendingPermissionResult = result
+                            ActivityCompat.requestPermissions(
+                                this,
+                                arrayOf(Manifest.permission.CALL_PHONE),
+                                callPermissionRequest,
+                            )
+                        }
+                    }
+                    "batteryLevel" -> {
+                        val bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+                        result.success(bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY))
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun hasCallPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) ==
+            PackageManager.PERMISSION_GRANTED
+
+    /** Returns "called", "dialer" or "failed". */
+    private fun placeCall(number: String): String {
+        val cleaned = number.filter { it.isDigit() || it == '+' }
+        if (cleaned.isEmpty()) return "failed"
+        val uri = Uri.parse("tel:$cleaned")
+        return try {
+            if (hasCallPermission()) {
+                startActivity(Intent(Intent.ACTION_CALL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                "called"
+            } else {
+                startActivity(Intent(Intent.ACTION_DIAL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                "dialer"
+            }
+        } catch (e: Exception) {
+            "failed"
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == callPermissionRequest) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingPermissionResult?.success(granted)
+            pendingPermissionResult = null
+        }
+    }
+}

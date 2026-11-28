@@ -11,6 +11,7 @@
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
+- 28/11/2026 — SOS làm lại (DEC-029): màn đỏ đếm ngược 5 giây, tự gọi người nhà số 1, sau đó nhắn vị trí cho cả nhà / gọi tiếp / 115, địa chỉ chữ to đọc cho 115, pin; 3 người nhận có thứ tự, Thử SOS, nhật ký trong Hộp thư; quyền gọi & vị trí xin lúc thiết lập. Kênh native Android `familyhub/sos`. 8 test mới.
 - 28/11/2026 — Vị trí & thời tiết (DEC-028): hỏi quyền một lần ở Hôm nay, công tắc "Dùng vị trí" trong Cài đặt, tự cập nhật khi quay lại app (>30 phút), thời tiết theo nơi đang đứng (tỉnh gần nhất), kéo xuống để làm mới; bỏ 2 nút cập nhật ở Nhịp cầu yêu thương. 7 test mới.
 - 28/11/2026 — Thẻ chào bỏ nhãn tên theme mùa lễ (DEC-025 điều chỉnh theo yêu cầu chủ dự án); băng trượt Nhịp cầu yêu thương tràn hết chiều ngang, thẻ đang xem thẳng lề, thẻ kế ló hai bên; menu "⋮ / …" (thẻ hỏi thăm, thông báo, tin nhắn) mở bảng trượt `showHubActionSheet` thay menu thả xuống.
 - 28/11/2026 — Rà giao diện theo từng màn (xem ảnh chụp từng màn rồi sửa), 6 đợt, khoảng 40 lỗi: màn chào, Hôm nay (không lặp việc, thẻ bằng nhau, "Hôm nay giỗ"), Lịch (tổng hợp tuần không lặp, form gọn), Sổ tay (lưới, thuốc, việc nhà), Thu chi/Vay/Két (icon xoá xám, dư nợ không đỏ), Gia phả (mở ra căn giữa), Hộp thư, Cài đặt, SOS. Báo cáo: `docs/ui-audit/2026-11-28-ra-soat-tung-man.md`.

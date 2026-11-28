@@ -328,3 +328,15 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - Cập nhật tay: kéo xuống ở Hôm nay. Bỏ nút ↻ ở "Nhịp cầu yêu thương" và nút định vị trong bảng hỏi thăm (sai ngữ cảnh).
   - SOS vẫn tự lấy vị trí mới nhất mỗi lần bấm.
 - **Lý do:** trước đây quyền chỉ được hỏi khi bấm nút ở mục hỏi thăm (nhiều người không bao giờ bấm), thời tiết luôn theo tỉnh trong hồ sơ nên đi xa vẫn hiện thời tiết nhà, và chỉ cập nhật lúc mở app.
+
+## DEC-029: SOS — một chạm là có người biết
+- **Trạng thái:** Đã chốt (28/11/2026). Chủ dự án chọn: **gọi người nhà trước**, **đếm ngược 5 giây**.
+- **Quyết định:**
+  - Bấm SOS → màn đỏ toàn màn, **đếm ngược 5 giây**, nút **HUỶ – TÔI BẤM NHẦM** rất to (nút Back cũng là huỷ), nút "Gọi ngay".
+  - Hết giờ: **tự gọi thẳng** người số 1 (mặc định) hoặc 115 nếu gia đình chọn — không qua bàn phím gọi (quyền CALL_PHONE, xin lúc thiết lập). Chưa có quyền thì mở bàn phím với số sẵn.
+  - Sau cuộc gọi: **Nhắn vị trí cho cả nhà** (một tin, tất cả người nhận), gọi người tiếp theo, gọi 115, và ô **"Đọc cho tổng đài 115"** in địa chỉ nhà chữ to, trạng thái vị trí, mức pin.
+  - Người nhận SOS: **tối đa 3 người có thứ tự** (Cài đặt → Cá nhân → SOS). Có ô **địa chỉ nhà**, chọn **gọi người số 1 hay 115**, nút **Thử SOS** (chạy đủ nhưng không gọi, tin nhắn ghi "[THỬ]") và gợi ý bật SOS của chính điện thoại.
+  - Tin nhắn: **tên người bấm, giờ, link vị trí kèm sai số, địa chỉ nhà, % pin**, "Gọi lại ngay"; không có vị trí thì nói rõ.
+  - **Quyền gọi và vị trí xin lúc lưu thiết lập SOS** (có con cháu bên cạnh); màn SOS không bao giờ hiện hộp xin quyền. Vị trí được lấy sẵn khi mở màn Người cao tuổi.
+  - **Nhật ký**: mỗi lần SOS (kể cả huỷ, thử) ghi vào Hộp thư của máy: giờ + đã làm gì.
+- **Giới hạn:** chưa báo thẳng vào máy con cháu (cần đăng nhập/đồng bộ — đặc tả `dang-nhap-dong-bo.md`); không tự gửi SMS (Google Play hạn chế quyền SEND_SMS) nên tin nhắn cần bấm Gửi một lần.

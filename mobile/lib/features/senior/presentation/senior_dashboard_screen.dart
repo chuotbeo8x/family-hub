@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'sos_screen.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -16,6 +19,16 @@ class SeniorDashboardScreen extends StatefulWidget {
 }
 
 class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Warm the location so SOS has coordinates the moment it is pressed
+    // (no permission prompt here; that is asked at setup).
+    unawaited(LocationWeatherService.getCurrentPositionSafe(
+      requestPermissionIfNeeded: false,
+    ));
+  }
+
   late final FamilyHubState _fallbackState = FamilyHubState();
 
   FamilyHubState _resolveState(BuildContext context) {
@@ -38,161 +51,10 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
     }
   }
 
-  Future<void> _triggerSos(FamilyHubState state) async {
-    final sosName = state.userProfile.emergencyContactName.isNotEmpty
-        ? state.userProfile.emergencyContactName
-        : (state.seniorContacts.isNotEmpty
-            ? state.seniorContacts.first.name
-            : '');
-    final sosPhone = state.userProfile.emergencyContactPhone.isNotEmpty
-        ? state.userProfile.emergencyContactPhone
-        : (state.seniorContacts.isNotEmpty
-            ? state.seniorContacts.first.phone
-            : '');
-    DeviceLocationResult? resolvedLoc;
-    bool fetchingLoc = true;
-
-    if (!mounted) return;
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          if (fetchingLoc) {
-            fetchingLoc = false;
-            LocationWeatherService.getCurrentPositionSafe(
-              requestPermissionIfNeeded: true,
-              timeout: const Duration(seconds: 3),
-            ).then((loc) {
-              if (ctx.mounted) {
-                setDialogState(() => resolvedLoc = loc);
-              }
-            });
-          }
-          final locText = resolvedLoc != null
-              ? 'Đã có vị trí, sẽ gửi kèm tin nhắn.'
-              : 'Đang tìm vị trí để gửi kèm tin nhắn…';
-
-          // Actions stacked full-width, most urgent first, so a shaking hand
-          // cannot miss and the order reads top to bottom.
-          return AlertDialog(
-            backgroundColor: const Color(0xFFFFF5F5),
-            title: const Row(
-              children: [
-                Icon(Icons.warning_amber_rounded,
-                    color: Color(0xFFDC2626), size: 32),
-                SizedBox(width: HubSpacing.xs),
-                Expanded(
-                  child: Text(
-                    'Báo động khẩn cấp',
-                    style: TextStyle(
-                      color: Color(0xFF991B1B),
-                      fontWeight: FontWeight.w700,
-                      fontSize: HubFontSize.display,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'Gọi cấp cứu, hoặc nhắn con cháu kèm vị trí của bạn.',
-                  style: TextStyle(
-                      fontSize: HubFontSize.title, color: Color(0xFF7F1D1D), height: 1.5),
-                ),
-                HubGap.md,
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFB91C1C),
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(double.infinity, 60),
-                    textStyle: const TextStyle(fontFamily: AppTheme.fontFamily,
-                        fontSize: HubFontSize.heading, fontWeight: FontWeight.w700),
-                  ),
-                  icon: const Icon(Icons.phone_in_talk_rounded, size: 26),
-                  onPressed: () async {
-                    Navigator.pop(ctx);
-                    await _dial('Cấp cứu 115', '115');
-                  },
-                  label: const Text('Gọi 115'),
-                ),
-                if (sosPhone.isNotEmpty) ...[
-                  HubGap.sm,
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF991B1B),
-                      minimumSize: const Size(double.infinity, 56),
-                      side: const BorderSide(
-                          color: Color(0xFFDC2626), width: 1.5),
-                      textStyle: const TextStyle(fontFamily: AppTheme.fontFamily,
-                          fontSize: HubFontSize.title, fontWeight: FontWeight.w700),
-                    ),
-                    icon: const Icon(Icons.sms_rounded),
-                    // One line: drop the "(Vợ)" note and shrink to fit.
-                    label: _oneLine(
-                      'Nhắn ${sosName.split(' (').first}',
-                      const TextStyle(
-                          fontSize: HubFontSize.title, fontWeight: FontWeight.w700),
-                    ),
-                    onPressed: () async {
-                      Navigator.pop(ctx);
-                      final loc = resolvedLoc ??
-                          await LocationWeatherService.getCurrentPositionSafe(
-                            requestPermissionIfNeeded: true,
-                            timeout: const Duration(seconds: 3),
-                          );
-                      final locLine = loc != null
-                          ? '\nVị trí hiện tại (Google Maps): ${loc.googleMapsUrl}'
-                          : '';
-                      await NativeActionsService.sendSms(
-                        sosPhone,
-                        'KHẨN CẤP (SOS) từ Family Hub: Bố/Mẹ đang cần giúp đỡ ngay lập tức! Hãy gọi lại hoặc về nhà ngay!$locLine',
-                      );
-                    },
-                  ),
-                  HubGap.xs,
-                  Row(
-                    children: [
-                      Icon(
-                        resolvedLoc != null
-                            ? Icons.my_location_rounded
-                            : Icons.location_searching_rounded,
-                        size: 18,
-                        color: resolvedLoc != null
-                            ? AppTheme.primaryEmeraldDark
-                            : const Color(0xFF991B1B),
-                      ),
-                      HubGap.xs,
-                      Expanded(
-                        child: Text(
-                          locText,
-                          style: const TextStyle(
-                            fontSize: HubFontSize.small,
-                            color: AppTheme.inkBody,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                HubGap.sm,
-                TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 52),
-                    textStyle: const TextStyle(fontFamily: AppTheme.fontFamily, fontSize: HubFontSize.title),
-                  ),
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Đóng, tôi bấm nhầm'),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
+  /// Full-screen SOS with a 5-second countdown that calls family first
+  /// (DEC-029).
+  Future<void> _triggerSos(FamilyHubState state) =>
+      SosScreen.open(context);
 
   void _showLoveHistorySheet(BuildContext context, FamilyHubState state) {
     showModalBottomSheet(

@@ -304,7 +304,7 @@ class HubMemberPicker extends StatelessWidget {
                           : Text(
                               multiSelect
                                   ? 'Chọn người'
-                                  : 'Chạm để chọn thành viên...',
+                                  : 'Chọn người',
                               style: TextStyle(
                                 fontSize: HubFontSize.small,
                                 color: AppTheme.muted(context),
