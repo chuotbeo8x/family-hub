@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show ValueListenable, visibleForTesting;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 import '../utils/lunar_calendar.dart';
 
 /// Seasonal / Festive theme identifiers supported offline via Solar & Lunar calendar.
@@ -402,8 +404,42 @@ class SeasonalThemeResolver {
   }
 }
 
-/// Lightweight 60fps ambient seasonal vector animation overlay clipped inside Hero cards.
-/// Automatically renders a clean static frame when Reduce Motion is enabled or in test bindings.
+// ---------------------------------------------------------------------------
+// Ambient motion maths (shared by the painter and tests).
+//
+// Time is continuous seconds since the layer started — never a 0→1 loop — so
+// particles never jump back together. Every particle has its own speed, sway
+// and spin derived from a stable hash of its index.
+// ---------------------------------------------------------------------------
+
+/// Stable pseudo-random 0..1 for particle [i] and channel [k].
+@visibleForTesting
+double ambientHash(int i, [int k = 0]) {
+  final v = math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
+  return v - v.floorToDouble();
+}
+
+/// Seconds a falling/rising particle needs to cross the card: 6–10 s, bigger
+/// (nearer) particles faster, small (far) ones slower — a sense of depth.
+@visibleForTesting
+double ambientCrossSeconds(int i) => 10.0 - 4.0 * ambientHash(i, 1);
+
+/// 0..1 position along the fall for particle [i] at time [t] (seconds).
+@visibleForTesting
+double ambientFallPhase(int i, double t) =>
+    (t / ambientCrossSeconds(i) + ambientHash(i, 2)) % 1.0;
+
+/// Fade in over the first 10 % and out over the last 10 % of the path.
+@visibleForTesting
+double ambientEdgeFade(double phase) {
+  const edge = 0.1;
+  if (phase < edge) return phase / edge;
+  if (phase > 1 - edge) return (1 - phase) / edge;
+  return 1;
+}
+
+/// Lightweight ambient seasonal animation drawn behind the hero text.
+/// Paints a still frame with "reduce motion" and in tests.
 class SeasonalAmbientLayer extends StatefulWidget {
   final HubSeasonalTheme theme;
 
@@ -412,60 +448,67 @@ class SeasonalAmbientLayer extends StatefulWidget {
     required this.theme,
   });
 
+  /// Lets screenshot tests render motion (frames chosen with [debugTime]).
+  static bool debugAnimateInTests = false;
+
+  /// When set, the layer paints this exact time (seconds) — for captures.
+  static double? debugTime;
+
   @override
   State<SeasonalAmbientLayer> createState() => _SeasonalAmbientLayerState();
 }
 
 class _SeasonalAmbientLayerState extends State<SeasonalAmbientLayer>
     with SingleTickerProviderStateMixin {
-  AnimationController? _controller;
+  Ticker? _ticker;
+  // Repaints the painter directly: no widget rebuild per frame.
+  final ValueNotifier<double> _time = ValueNotifier<double>(2.0);
+  double _base = 2.0;
 
   bool get _isTestBinding =>
+      !SeasonalAmbientLayer.debugAnimateInTests &&
       WidgetsBinding.instance.runtimeType.toString().contains('Test');
-
-  @override
-  void initState() {
-    super.initState();
-    _syncController();
-  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // With "reduce motion" on, build() paints a still frame; also stop the
-    // ticker so it does not keep running (and using battery) in the background.
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _controller?.stop();
-    } else {
-      _syncController();
-    }
+    _sync();
   }
 
   @override
   void didUpdateWidget(covariant SeasonalAmbientLayer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.theme.motif != widget.theme.motif) {
-      _syncController();
-    }
+    if (oldWidget.theme.motif != widget.theme.motif) _sync();
   }
 
-  void _syncController() {
-    if (widget.theme.motif == SeasonalAmbientMotif.none || _isTestBinding) {
-      _controller?.stop();
+  void _sync() {
+    final still = widget.theme.motif == SeasonalAmbientMotif.none ||
+        _isTestBinding ||
+        MediaQuery.disableAnimationsOf(context) ||
+        SeasonalAmbientLayer.debugTime != null;
+    if (still) {
+      if (_ticker?.isActive ?? false) {
+        _base = _time.value;
+        _ticker!.stop();
+      }
+      if (SeasonalAmbientLayer.debugTime != null) {
+        _time.value = SeasonalAmbientLayer.debugTime!;
+      }
       return;
     }
-    _controller ??= AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 14),
-    );
-    if (!_controller!.isAnimating) {
-      _controller!.repeat();
+    _ticker ??= createTicker((elapsed) {
+      _time.value = _base + elapsed.inMicroseconds / 1e6;
+    });
+    if (!_ticker!.isActive) {
+      _base = _time.value;
+      _ticker!.start();
     }
   }
 
   @override
   void dispose() {
-    _controller?.dispose();
+    _ticker?.dispose();
+    _time.dispose();
     super.dispose();
   }
 
@@ -474,24 +517,17 @@ class _SeasonalAmbientLayerState extends State<SeasonalAmbientLayer>
     if (widget.theme.motif == SeasonalAmbientMotif.none) {
       return const SizedBox.shrink();
     }
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    if (reduceMotion || _controller == null || _isTestBinding) {
-      return IgnorePointer(
+    if (SeasonalAmbientLayer.debugTime != null) {
+      _time.value = SeasonalAmbientLayer.debugTime!;
+    }
+    // Own layer: each frame repaints only the particles, not the card's
+    // gradient, pattern, shadow and text.
+    return RepaintBoundary(
+      child: IgnorePointer(
         child: CustomPaint(
           painter: _SeasonalAmbientPainter(
             motif: widget.theme.motif,
-            progress: 0.35,
-          ),
-        ),
-      );
-    }
-    return IgnorePointer(
-      child: AnimatedBuilder(
-        animation: _controller!,
-        builder: (_, __) => CustomPaint(
-          painter: _SeasonalAmbientPainter(
-            motif: widget.theme.motif,
-            progress: _controller!.value,
+            time: _time,
           ),
         ),
       ),
@@ -501,207 +537,209 @@ class _SeasonalAmbientLayerState extends State<SeasonalAmbientLayer>
 
 class _SeasonalAmbientPainter extends CustomPainter {
   final SeasonalAmbientMotif motif;
-  final double progress;
+  final ValueListenable<double> time;
 
-  const _SeasonalAmbientPainter({
-    required this.motif,
-    required this.progress,
-  });
+  _SeasonalAmbientPainter({required this.motif, required this.time})
+      : super(repaint: time);
+
+  // Reused every frame: no allocations while animating.
+  final Paint _fill = Paint();
+  final Paint _stroke = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round;
+  final Path _path = Path();
+
+  static const _tau = 2 * math.pi;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
+    final t = time.value;
     switch (motif) {
       case SeasonalAmbientMotif.none:
         return;
       case SeasonalAmbientMotif.blossoms:
-        _paintBlossoms(canvas, size);
+        _paintBlossoms(canvas, size, t);
       case SeasonalAmbientMotif.snowflakes:
-        _paintSnowflakes(canvas, size);
+        _paintSnowflakes(canvas, size, t);
       case SeasonalAmbientMotif.fireworks:
-        _paintFireworks(canvas, size);
+        _paintFireworks(canvas, size, t);
       case SeasonalAmbientMotif.hearts:
-        _paintHearts(canvas, size);
+        _paintHearts(canvas, size, t);
       case SeasonalAmbientMotif.petals:
-        _paintPetals(canvas, size);
+        _paintPetals(canvas, size, t);
       case SeasonalAmbientMotif.lanterns:
-        _paintLanterns(canvas, size);
+        _paintLanterns(canvas, size, t);
       case SeasonalAmbientMotif.lotus:
-        _paintLotus(canvas, size);
+        _paintLotus(canvas, size, t);
       case SeasonalAmbientMotif.heritage:
         _paintHeritage(canvas, size);
       case SeasonalAmbientMotif.confetti:
-        _paintConfetti(canvas, size);
+        _paintConfetti(canvas, size, t);
     }
   }
 
-  void _paintBlossoms(Canvas canvas, Size size) {
-    final goldPaint = Paint()..color = const Color(0xFFFDE68A).withValues(alpha: 0.24);
-    final pinkPaint = Paint()..color = const Color(0xFFFCA5A5).withValues(alpha: 0.22);
+  /// Shared falling particle placement: returns (x, y, alpha 0..1).
+  (double, double, double) _fall(int i, int count, double t, Size size,
+      {bool rising = false}) {
+    final phase = ambientFallPhase(i, t);
+    final along = rising ? 1 - phase : phase;
+    final y = (along * 1.16 - 0.08) * size.height;
+    final swayPeriod = 3.0 + ambientHash(i, 3);
+    final swayAmp = 8.0 + 4.0 * ambientHash(i, 4);
+    final x = ((i + 0.5) / count + (ambientHash(i, 5) - 0.5) * 0.08) *
+            size.width +
+        math.sin(_tau * t / swayPeriod + i) * swayAmp;
+    return (x, y, ambientEdgeFade(phase));
+  }
+
+  /// One spin every 6–8 s.
+  double _spin(int i, double t) =>
+      _tau * t / (6.0 + 2.0 * ambientHash(i, 6)) + i;
+
+  void _paintBlossoms(Canvas canvas, Size size, double t) {
     const count = 11;
     for (var i = 0; i < count; i++) {
-      final seed = i * 1.37;
-      final y = ((progress * (0.65 + (i % 3) * 0.2) + (i / count)) % 1.15 - 0.08) *
-          size.height;
-      final x = ((i * 0.13 + 0.08) % 0.94) * size.width +
-          math.sin(progress * math.pi * 2 + seed) * 10;
+      final (x, y, a) = _fall(i, count, t, size);
       final r = 3.2 + (i % 3) * 1.4;
-      final paint = i.isEven ? goldPaint : pinkPaint;
-      // 5-petal blossom
+      _fill.color = (i.isEven ? const Color(0xFFFDE68A) : const Color(0xFFFCA5A5))
+          .withValues(alpha: 0.24 * a);
+      final spin = _spin(i, t);
       for (var p = 0; p < 5; p++) {
-        final angle = p * (2 * math.pi / 5) + progress * 1.5 + seed;
-        final px = x + math.cos(angle) * r;
-        final py = y + math.sin(angle) * r;
-        canvas.drawCircle(Offset(px, py), r * 0.62, paint);
+        final angle = p * (_tau / 5) + spin;
+        canvas.drawCircle(
+            Offset(x + math.cos(angle) * r, y + math.sin(angle) * r),
+            r * 0.62,
+            _fill);
       }
-      canvas.drawCircle(
-        Offset(x, y),
-        r * 0.35,
-        Paint()..color = const Color(0xFFFEF08A).withValues(alpha: 0.35),
-      );
+      _fill.color = const Color(0xFFFEF08A).withValues(alpha: 0.35 * a);
+      canvas.drawCircle(Offset(x, y), r * 0.35, _fill);
     }
   }
 
-  void _paintSnowflakes(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.26)
-      ..strokeWidth = 1.1
-      ..strokeCap = StrokeCap.round;
+  void _paintSnowflakes(Canvas canvas, Size size, double t) {
     const count = 14;
+    _stroke.strokeWidth = 1.1;
     for (var i = 0; i < count; i++) {
-      final seed = i * 1.71;
-      final y = ((progress * (0.55 + (i % 4) * 0.16) + i / count) % 1.12 - 0.06) *
-          size.height;
-      final x = ((i * 0.17 + 0.05) % 0.95) * size.width +
-          math.sin(progress * math.pi * 2 + seed) * 12;
+      final (x, y, a) = _fall(i, count, t, size);
       final r = 2.6 + (i % 3) * 1.6;
-      if (i % 2 == 0) {
+      if (i.isEven) {
+        _stroke.color = Colors.white.withValues(alpha: 0.26 * a);
+        final spin = _spin(i, t) * 0.5;
         for (var k = 0; k < 3; k++) {
-          final a = k * (math.pi / 3) + progress * 0.8;
+          final ang = k * (math.pi / 3) + spin;
           canvas.drawLine(
-            Offset(x - math.cos(a) * r, y - math.sin(a) * r),
-            Offset(x + math.cos(a) * r, y + math.sin(a) * r),
-            paint,
+            Offset(x - math.cos(ang) * r, y - math.sin(ang) * r),
+            Offset(x + math.cos(ang) * r, y + math.sin(ang) * r),
+            _stroke,
           );
         }
       } else {
-        canvas.drawCircle(
-          Offset(x, y),
-          r * 0.55,
-          Paint()..color = Colors.white.withValues(alpha: 0.20),
-        );
+        _fill.color = Colors.white.withValues(alpha: 0.20 * a);
+        canvas.drawCircle(Offset(x, y), r * 0.55, _fill);
       }
     }
   }
 
-  void _paintFireworks(Canvas canvas, Size size) {
+  void _paintFireworks(Canvas canvas, Size size, double t) {
     final centers = [
       Offset(size.width * 0.82, size.height * 0.28),
       Offset(size.width * 0.64, size.height * 0.68),
       Offset(size.width * 0.22, size.height * 0.36),
     ];
+    _stroke.strokeWidth = 1.3;
     for (var c = 0; c < centers.length; c++) {
-      final phase = (progress * 1.5 + c * 0.33) % 1.0;
-      final radius = 10 + phase * 26;
-      final alpha = (1.0 - phase).clamp(0.0, 1.0) * 0.28;
-      final paint = Paint()
-        ..color = (c.isEven ? const Color(0xFFFDE68A) : const Color(0xFF93C5FD))
-            .withValues(alpha: alpha)
-        ..strokeWidth = 1.3
-        ..strokeCap = StrokeCap.round;
+      // One burst every 2.4 s, staggered; eased so it opens fast, then drifts.
+      final p = ((t + c * 0.8) / 2.4) % 1.0;
+      final eased = 1 - math.pow(1 - p, 3).toDouble();
+      final radius = 10 + eased * 26;
+      final alpha = (1.0 - p) * 0.3;
+      _stroke.color = (c.isEven ? const Color(0xFFFDE68A) : const Color(0xFF93C5FD))
+          .withValues(alpha: alpha);
       for (var k = 0; k < 10; k++) {
-        final a = k * (2 * math.pi / 10);
+        final ang = k * (_tau / 10);
         final inner = radius * 0.45;
         canvas.drawLine(
-          Offset(centers[c].dx + math.cos(a) * inner,
-              centers[c].dy + math.sin(a) * inner),
-          Offset(centers[c].dx + math.cos(a) * radius,
-              centers[c].dy + math.sin(a) * radius),
-          paint,
+          Offset(centers[c].dx + math.cos(ang) * inner,
+              centers[c].dy + math.sin(ang) * inner),
+          Offset(centers[c].dx + math.cos(ang) * radius,
+              centers[c].dy + math.sin(ang) * radius),
+          _stroke,
         );
       }
     }
   }
 
-  void _paintHearts(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFFFBCFE8).withValues(alpha: 0.22)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
+  void _paintHearts(Canvas canvas, Size size, double t) {
     const count = 9;
+    _stroke.strokeWidth = 1.2;
     for (var i = 0; i < count; i++) {
-      final y = ((1.0 - (progress * 0.6 + i / count) % 1.1) * size.height);
-      final x = ((i * 0.19 + 0.1) % 0.9) * size.width +
-          math.sin(progress * math.pi * 2 + i) * 8;
+      final (x, y, a) = _fall(i, count, t, size, rising: true);
       final s = 5.5 + (i % 3) * 2.2;
-      final path = Path()
+      _stroke.color = const Color(0xFFFBCFE8).withValues(alpha: 0.26 * a);
+      _path
+        ..reset()
         ..moveTo(x, y + s * 0.35)
         ..cubicTo(x - s, y - s * 0.4, x - s * 0.5, y - s, x, y - s * 0.3)
         ..cubicTo(x + s * 0.5, y - s, x + s, y - s * 0.4, x, y + s * 0.35);
-      canvas.drawPath(path, paint);
+      canvas.drawPath(_path, _stroke);
     }
   }
 
-  void _paintPetals(Canvas canvas, Size size) {
-    final p1 = Paint()..color = const Color(0xFFFBCFE8).withValues(alpha: 0.22);
-    final p2 = Paint()..color = const Color(0xFFDDD6FE).withValues(alpha: 0.20);
+  void _paintPetals(Canvas canvas, Size size, double t) {
     const count = 12;
     for (var i = 0; i < count; i++) {
-      final y = ((progress * 0.65 + i / count) % 1.15 - 0.08) * size.height;
-      final x = ((i * 0.15 + progress * 0.2) % 1.05 - 0.02) * size.width;
+      final (x, y, a) = _fall(i, count, t, size);
+      _fill.color = (i.isEven ? const Color(0xFFFBCFE8) : const Color(0xFFDDD6FE))
+          .withValues(alpha: 0.22 * a);
       canvas.save();
       canvas.translate(x, y);
-      canvas.rotate(progress * math.pi + i);
+      canvas.rotate(_spin(i, t));
       canvas.drawOval(
         Rect.fromCenter(center: Offset.zero, width: 9, height: 4.5),
-        i.isEven ? p1 : p2,
+        _fill,
       );
       canvas.restore();
     }
   }
 
-  void _paintLanterns(Canvas canvas, Size size) {
-    // Full moon glow on top right
+  void _paintLanterns(Canvas canvas, Size size, double t) {
+    // Full moon with a slow glow pulse.
     final moonCenter = Offset(size.width * 0.86, size.height * 0.26);
-    canvas.drawCircle(
-      moonCenter,
-      36,
-      Paint()..color = const Color(0xFFFDE68A).withValues(alpha: 0.12),
-    );
-    canvas.drawCircle(
-      moonCenter,
-      21,
-      Paint()..color = const Color(0xFFFEF08A).withValues(alpha: 0.22),
-    );
-    // Gentle floating stars/lantern dots
+    final pulse = 0.5 + 0.5 * math.sin(_tau * t / 5);
+    _fill.color = const Color(0xFFFDE68A).withValues(alpha: 0.10 + 0.04 * pulse);
+    canvas.drawCircle(moonCenter, 36, _fill);
+    _fill.color = const Color(0xFFFEF08A).withValues(alpha: 0.22);
+    canvas.drawCircle(moonCenter, 21, _fill);
+    // Lanterns bob gently (4 s), each on its own beat.
     for (var i = 0; i < 8; i++) {
       final x = ((i * 0.14 + 0.08) % 0.88) * size.width;
-      final y = ((0.18 + (i % 4) * 0.21) +
-              math.sin(progress * math.pi * 2 + i) * 0.03) *
-          size.height;
+      final y = (0.18 + (i % 4) * 0.21) * size.height +
+          math.sin(_tau * t / 4 + i * 0.9) * 5;
+      _fill.color = const Color(0xFFFBBF24).withValues(alpha: 0.20);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromCenter(center: Offset(x, y), width: 7, height: 10),
           const Radius.circular(4),
         ),
-        Paint()..color = const Color(0xFFFBBF24).withValues(alpha: 0.20),
+        _fill,
       );
     }
   }
 
-  void _paintLotus(Canvas canvas, Size size) {
+  void _paintLotus(Canvas canvas, Size size, double t) {
     final center = Offset(size.width * 0.84, size.height * 0.78);
-    final paint = Paint()
-      ..color = const Color(0xFFFBCFE8).withValues(alpha: 0.14)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
+    _stroke
+      ..strokeWidth = 1.2
+      ..color = const Color(0xFFFBCFE8).withValues(alpha: 0.14);
+    final sway = math.sin(_tau * t / 5) * 0.04;
     for (var k = -3; k <= 3; k++) {
       canvas.save();
       canvas.translate(center.dx, center.dy);
-      canvas.rotate(k * 0.32 + math.sin(progress * math.pi * 2) * 0.03);
+      canvas.rotate(k * 0.32 + sway);
       canvas.drawOval(
         Rect.fromCenter(center: const Offset(0, -20), width: 16, height: 40),
-        paint,
+        _stroke,
       );
       canvas.restore();
     }
@@ -709,16 +747,15 @@ class _SeasonalAmbientPainter extends CustomPainter {
 
   void _paintHeritage(Canvas canvas, Size size) {
     final center = Offset(size.width * 0.85, size.height * 0.32);
-    final stroke = Paint()
-      ..color = const Color(0xFFFDE68A).withValues(alpha: 0.14)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1;
+    _stroke
+      ..strokeWidth = 1.1
+      ..color = const Color(0xFFFDE68A).withValues(alpha: 0.14);
     for (var r = 24.0; r <= 78.0; r += 18) {
-      canvas.drawCircle(center, r, stroke);
+      canvas.drawCircle(center, r, _stroke);
     }
   }
 
-  void _paintConfetti(Canvas canvas, Size size) {
+  void _paintConfetti(Canvas canvas, Size size, double t) {
     const colors = [
       Color(0xFFFDE68A),
       Color(0xFF6EE7B7),
@@ -727,18 +764,18 @@ class _SeasonalAmbientPainter extends CustomPainter {
     ];
     const count = 14;
     for (var i = 0; i < count; i++) {
-      final y = ((progress * 0.7 + i / count) % 1.12 - 0.06) * size.height;
-      final x = ((i * 0.13 + 0.06) % 0.94) * size.width +
-          math.sin(progress * math.pi * 2 + i) * 8;
+      final (x, y, a) = _fall(i, count, t, size);
+      _fill.color = colors[i % colors.length].withValues(alpha: 0.28 * a);
       canvas.save();
       canvas.translate(x, y);
-      canvas.rotate(progress * math.pi * 2 + i * 0.7);
+      // Confetti tumbles faster than petals.
+      canvas.rotate(_spin(i, t) * 2.5);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromCenter(center: Offset.zero, width: 7, height: 3.2),
           const Radius.circular(1.5),
         ),
-        Paint()..color = colors[i % colors.length].withValues(alpha: 0.28),
+        _fill,
       );
       canvas.restore();
     }
@@ -746,5 +783,5 @@ class _SeasonalAmbientPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SeasonalAmbientPainter oldDelegate) =>
-      oldDelegate.motif != motif || oldDelegate.progress != progress;
+      oldDelegate.motif != motif || oldDelegate.time != time;
 }

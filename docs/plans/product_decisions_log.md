@@ -340,3 +340,12 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - **Quyền gọi và vị trí xin lúc lưu thiết lập SOS** (có con cháu bên cạnh); màn SOS không bao giờ hiện hộp xin quyền. Vị trí được lấy sẵn khi mở màn Người cao tuổi.
   - **Nhật ký**: mỗi lần SOS (kể cả huỷ, thử) ghi vào Hộp thư của máy: giờ + đã làm gì.
 - **Giới hạn:** chưa báo thẳng vào máy con cháu (cần đăng nhập/đồng bộ — đặc tả `dang-nhap-dong-bo.md`); không tự gửi SMS (Google Play hạn chế quyền SEND_SMS) nên tin nhắn cần bấm Gửi một lần.
+
+## DEC-030: Hiệu ứng mùa lễ trên thẻ chào — nhanh hơn, mượt hơn
+- **Trạng thái:** Đã chốt (28/11/2026).
+- **Quyết định:**
+  - Hiệu ứng chạy theo **thời gian liên tục** (Ticker), không còn vòng 14 giây quay về đầu, nên không có cú nhảy chung của mọi hạt.
+  - Mỗi hạt rơi hết thẻ trong **6–10 giây**, lắc ngang 8–12 px (chu kỳ 3–4 giây), xoay một vòng mỗi 6–8 giây. Pháo hoa nổ so le mỗi 2,4 giây, đèn lồng đung đưa chu kỳ 4 giây.
+  - Hạt **mờ dần ở 10% mép trên và dưới**, không bật ra hay tắt phụt.
+  - Lớp hiệu ứng và lớp hoa văn tĩnh có **RepaintBoundary riêng**: mỗi khung chỉ vẽ lại các hạt; Paint tạo sẵn một lần.
+  - Giữ nguyên: bố cục, chữ, màu của thẻ; tự dừng khi màn khác đè lên hoặc bật "Giảm chuyển động".

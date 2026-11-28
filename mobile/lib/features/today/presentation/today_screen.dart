@@ -1223,9 +1223,13 @@ class _TodayScreenState extends State<TodayScreen> {
                 borderRadius: HubRadius.lgAll,
                 child: Stack(
                   children: [
-                    Positioned.fill(
-                      child: CustomPaint(
-                        painter: const HeritagePatternPainter(),
+                    // Static pattern on its own layer: painted once, not on
+                    // every frame of the seasonal animation.
+                    const Positioned.fill(
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          painter: HeritagePatternPainter(),
+                        ),
                       ),
                     ),
                     if (season.isActive)

@@ -11,6 +11,7 @@
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
+- 28/11/2026 — Hiệu ứng mùa lễ trên thẻ chào nhanh và mượt hơn (DEC-030): thời gian liên tục thay vòng 14 giây (hết cú nhảy chung), hạt rơi hết thẻ trong 6–10 giây, mờ dần ở mép, lớp hiệu ứng và hoa văn có RepaintBoundary riêng, Paint tạo sẵn. 5 test mới.
 - 28/11/2026 — SOS làm lại (DEC-029): màn đỏ đếm ngược 5 giây, tự gọi người nhà số 1, sau đó nhắn vị trí cho cả nhà / gọi tiếp / 115, địa chỉ chữ to đọc cho 115, pin; 3 người nhận có thứ tự, Thử SOS, nhật ký trong Hộp thư; quyền gọi & vị trí xin lúc thiết lập. Kênh native Android `familyhub/sos`. 8 test mới.
 - 28/11/2026 — Vị trí & thời tiết (DEC-028): hỏi quyền một lần ở Hôm nay, công tắc "Dùng vị trí" trong Cài đặt, tự cập nhật khi quay lại app (>30 phút), thời tiết theo nơi đang đứng (tỉnh gần nhất), kéo xuống để làm mới; bỏ 2 nút cập nhật ở Nhịp cầu yêu thương. 7 test mới.
 - 28/11/2026 — Thẻ chào bỏ nhãn tên theme mùa lễ (DEC-025 điều chỉnh theo yêu cầu chủ dự án); băng trượt Nhịp cầu yêu thương tràn hết chiều ngang, thẻ đang xem thẳng lề, thẻ kế ló hai bên; menu "⋮ / …" (thẻ hỏi thăm, thông báo, tin nhắn) mở bảng trượt `showHubActionSheet` thay menu thả xuống.
