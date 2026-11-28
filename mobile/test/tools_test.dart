@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:family_hub/core/state/app_state.dart';
+import 'package:family_hub/core/utils/tu_vi.dart';
 
 void main() {
   test('split amounts round to 1.000 đ and add up to the total', () {
@@ -73,14 +74,43 @@ void main() {
     expect(r.transfers.single.from, 'Hùng');
   });
 
-  test('countdowns: next Tết first, then added ones', () {
-    final s = FamilyHubState();
-    final now = DateTime(2026, 11, 28);
-    s.addCountdown('Đi Đà Nẵng', DateTime(2027, 6, 1));
-    final list = s.countdowns(now);
-    expect(list.first.title, 'Tết Nguyên Đán');
-    expect(list.first.daysLeft(now), greaterThan(0));
-    expect(list.any((c) => c.title == 'Đi Đà Nẵng'), isTrue);
+  test('tử vi: element, star, limits by lunar year and gender', () {
+    expect(napAm(1984), 'Hải Trung Kim');
+    expect(napAm(1988), 'Đại Lâm Mộc');
+    expect(napAm(2026), 'Thiên Hà Thủy');
+    expect(elementOf(1988), 'Mộc');
+    final age = tuoiMu(1988, 2026);
+    expect(age, 39);
+    expect(starOf(age, male: true), 'Thủy Diệu');
+    expect(starOf(10, male: true), 'La Hầu');
+    expect(starOf(10, male: false), 'Kế Đô');
+    expect(kimLau(age), contains('Thê'));
+    expect(hoangOc(age).name, 'Lục Hoang Ốc');
+    expect(hoangOc(10).name, 'Nhất Cát');
+    expect(isTamTai(1988, 2022), isTrue); // Thìn → Dần, Mão, Thìn
+    expect(isTamTai(1988, 2026), isFalse);
+  });
+
+  test('hợp tuổi: tam hợp counts, khắc mệnh takes away', () {
+    final r = hopTuoi(1988, 1984); // Thìn – Tý, Mộc – Kim
+    expect(r.notes.any((n) => n.contains('Tam hợp')), isTrue);
+    expect(r.notes.any((n) => n.contains('khắc')), isTrue);
+    final x = hopTuoi(1984, 1990); // Tý – Ngọ: lục xung
+    expect(x.notes.any((n) => n.contains('Lục xung')), isTrue);
+  });
+
+  test('xem ngày: twelve gods in order, clash with an age', () {
+    final d = DateTime(2026, 11, 28);
+    final r = readDay(d);
+    expect(r.canChi.split(' ').length, 2);
+    expect(trucNotes.containsKey(r.truc), isTrue);
+    // Next day moves one god on.
+    final next = readDay(d.add(const Duration(days: 1)));
+    expect(next.god, isNot(r.god));
+    final chi = chiOfDay(d);
+    final clashYear = [for (var y = 1980; y < 1992; y++) y]
+        .firstWhere((y) => (chiOfYear(y) - chi).abs() == 6);
+    expect(dayClashes(d, clashYear), isTrue);
   });
 
   test('mini app list starts with Karaoke as a web app', () {

@@ -1995,7 +1995,6 @@ class FamilyHubState extends ChangeNotifier {
     _treeChanges.clear();
     _loveMessages.clear();
     _splits.clear();
-    _countdowns.clear();
     _wheelOptions.clear();
 
     // Create fresh Person + Genealogy + SpaceMembers
@@ -7721,7 +7720,6 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   // ==================== TIỆN ÍCH (Today mini apps) ====================
   final List<SplitRecord> _splits = [];
-  final List<CountdownItem> _countdowns = [];
   final List<String> _wheelOptions = [];
 
   List<SplitRecord> get splits {
@@ -7773,45 +7771,6 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   void removeSplit(String id) {
     _splits.removeWhere((x) => x.id == id);
-    _commit();
-  }
-
-  /// Fixed dates (next Tết, my birthday) followed by the ones added.
-  List<CountdownItem> countdowns([DateTime? now]) {
-    final t = now ?? DateTime.now();
-    final today = DateTime(t.year, t.month, t.day);
-    final out = <CountdownItem>[];
-    // Next Tết Nguyên Đán.
-    for (final y in [t.year, t.year + 1]) {
-      final tet = lunarToSolarSafe(LunarDate(day: 1, month: 1, year: y)).toDateTime();
-      if (!tet.isBefore(today)) {
-        out.add(CountdownItem(id: 'auto_tet', title: 'Tết Nguyên Đán', date: menuDayKey(tet)));
-        break;
-      }
-    }
-    // My next birthday.
-    final b = parseDdMmYyyy(_userProfile.birthDate);
-    if (b != null) {
-      var next = DateTime(t.year, b.month, b.day);
-      if (next.isBefore(today)) next = DateTime(t.year + 1, b.month, b.day);
-      out.add(CountdownItem(id: 'auto_bday', title: 'Sinh nhật của tôi', date: menuDayKey(next)));
-    }
-    final mine = [..._countdowns]..sort((a, b) => a.date.compareTo(b.date));
-    out.addAll(mine);
-    return out;
-  }
-
-  void addCountdown(String title, DateTime date) {
-    _countdowns.add(CountdownItem(
-      id: 'cd_${DateTime.now().microsecondsSinceEpoch}',
-      title: title.trim(),
-      date: menuDayKey(date),
-    ));
-    _commit();
-  }
-
-  void removeCountdown(String id) {
-    _countdowns.removeWhere((c) => c.id == id);
     _commit();
   }
 
@@ -9457,7 +9416,6 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       'fundEntries': _fundEntries.map((e) => e.toJson()).toList(),
       'fundAccount': _fundAccount.toJson(),
       'splits': _splits.map((e) => e.toJson()).toList(),
-      'countdowns': _countdowns.map((e) => e.toJson()).toList(),
       'wheelOptions': _wheelOptions,
       'medicalVisits': _medicalVisits.map((e) => e.toJson()).toList(),
       'medicineStocks': _medicineStocks.map((e) => e.toJson()).toList(),
@@ -9672,7 +9630,6 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     loadList('loans', _loans, LoanRecord.fromJson);
     loadList('fundCampaigns', _fundCampaigns, FundCampaign.fromJson);
     loadList('splits', _splits, SplitRecord.fromJson);
-    loadList('countdowns', _countdowns, CountdownItem.fromJson);
     if (j['wheelOptions'] is List) {
       _wheelOptions
         ..clear()

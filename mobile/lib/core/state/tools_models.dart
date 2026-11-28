@@ -17,7 +17,7 @@ const miniApps = <MiniApp>[
   MiniApp(id: 'karaoke', title: 'Karaoke', url: 'https://ktv.the18th.place'),
   MiniApp(id: 'split', title: 'Chia tiền'),
   MiniApp(id: 'wheel', title: 'Vòng quay'),
-  MiniApp(id: 'countdown', title: 'Đếm ngược'),
+  MiniApp(id: 'tuvi', title: 'Tử vi'),
 ];
 
 /// One person's part of a split bill.
@@ -176,28 +176,4 @@ List<String> parseNames(String raw) {
     out.add(n);
   }
   return out;
-}
-
-/// A date to count down to.
-class CountdownItem {
-  final String id;
-  final String title;
-
-  /// yyyy-mm-dd.
-  final String date;
-
-  const CountdownItem({required this.id, required this.title, required this.date});
-
-  DateTime get day => DateTime.tryParse(date) ?? DateTime(2100);
-
-  int daysLeft(DateTime now) =>
-      day.difference(DateTime(now.year, now.month, now.day)).inDays;
-
-  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'date': date};
-
-  factory CountdownItem.fromJson(Map<String, dynamic> j) => CountdownItem(
-        id: j['id'] as String,
-        title: j['title'] as String? ?? '',
-        date: j['date'] as String? ?? '',
-      );
 }

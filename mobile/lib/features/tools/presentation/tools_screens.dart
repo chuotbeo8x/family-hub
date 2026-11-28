@@ -7,7 +7,8 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/hub_components.dart';
-import '../../../core/widgets/hub_detail_sheet.dart';
+import '../../../core/utils/lunar_calendar.dart';
+import '../../../core/utils/tu_vi.dart';
 
 // Tiện ích on Today: a small grid of mini apps. Web ones open in an in-app
 // browser tab (Custom Tab), the rest are built in.
@@ -16,7 +17,7 @@ IconData _iconFor(String id) => switch (id) {
       'karaoke' => Icons.mic_external_on_rounded,
       'split' => Icons.call_split_rounded,
       'wheel' => Icons.casino_outlined,
-      'countdown' => Icons.hourglass_bottom_rounded,
+      'tuvi' => Icons.auto_awesome_rounded,
       _ => Icons.apps_rounded,
     };
 
@@ -24,7 +25,7 @@ Color _colorFor(String id) => switch (id) {
       'karaoke' => AppTheme.accentViolet,
       'split' => AppTheme.primaryEmerald,
       'wheel' => AppTheme.primaryAmber,
-      'countdown' => AppTheme.accentSky,
+      'tuvi' => AppTheme.accentIndigo,
       _ => AppTheme.accentIndigo,
     };
 
@@ -39,7 +40,7 @@ Future<void> openMiniApp(BuildContext context, MiniApp app) async {
   final page = switch (app.id) {
     'split' => const SplitScreen(),
     'wheel' => const WheelScreen(),
-    'countdown' => const CountdownScreen(),
+    'tuvi' => const TuViScreen(),
     _ => null,
   };
   if (page != null) {
@@ -703,121 +704,331 @@ class _WheelPainter extends CustomPainter {
 }
 
 // =========================================================================
-// ĐẾM NGƯỢC
+// TỬ VI & XEM NGÀY (tham khảo)
 // =========================================================================
 
-class CountdownScreen extends StatelessWidget {
-  const CountdownScreen({super.key});
+/// Someone to read: name, lunar birth year, gender.
+typedef TuViPerson = ({String name, int year, bool male});
+
+List<TuViPerson> tuViPeople(FamilyHubState state) {
+  final out = <TuViPerson>[];
+  for (final m in state.spaceSettings(AppSpace.family).members) {
+    final p = state.personForId(m.effectivePersonId);
+    final y = p?.birthYear ??
+        int.tryParse((m.birthDate ?? '').split('/').last) ??
+        int.tryParse((p?.birthDate ?? '').split('/').last);
+    if (y == null || y < 1900) continue;
+    out.add((name: m.name, year: y, male: p?.gender != PersonGender.female));
+  }
+  return out;
+}
+
+class TuViScreen extends StatefulWidget {
+  const TuViScreen({super.key});
+
+  @override
+  State<TuViScreen> createState() => _TuViScreenState();
+}
+
+class _TuViScreenState extends State<TuViScreen> {
+  int _tab = 0;
+  DateTime _day = DateTime.now();
+  final List<TuViPerson> _extra = [];
+  int? _a;
+  int? _b;
+
+  int get _lunarYear =>
+      VietnameseLunarCalendar.solarToLunar(SolarDate.fromDateTime(DateTime.now())).year;
 
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
-    final now = DateTime.now();
-    final list = state.countdowns(now);
+    final people = [...tuViPeople(state), ..._extra];
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
-      appBar: AppBar(title: const Text('Đếm ngược')),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Thêm mốc'),
-        onPressed: () => _add(context, state),
-      ),
+      appBar: AppBar(title: const Text('Tử vi & xem ngày')),
       body: ListView(
         physics: AppTheme.scrollPhysics,
-        padding: hubPagePadding(context, top: 8, bottom: HubSpacing.fabSafe),
+        padding: hubPagePadding(context, top: 8, bottom: HubSpacing.xl),
         children: [
-          for (final c in list) ...[
-            SoftSurfaceCard(
-              padding: const EdgeInsets.all(HubSpacing.md),
-              onTap: c.id.startsWith('auto_')
-                  ? null
-                  : () => showHubDetailSheet(
-                        context,
-                        icon: Icons.hourglass_bottom_rounded,
-                        accent: AppTheme.accentSky,
-                        title: c.title,
-                        subtitle: _dmy(c.day),
-                        deleteLabel: 'Xoá mốc',
-                        onDelete: () => deleteWithUndo(context,
-                            state: state, message: 'Đã xoá mốc.', delete: () => state.removeCountdown(c.id)),
-                      ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(c.title, style: HubText.title(context).copyWith(fontWeight: FontWeight.w700)),
-                        Text(_dmy(c.day), style: HubText.caption(context)),
-                      ],
-                    ),
-                  ),
-                  Builder(builder: (_) {
-                    final d = c.daysLeft(now);
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(d <= 0 ? (d == 0 ? 'Hôm nay' : 'Đã qua') : '$d',
-                            style: HubText.display(context).copyWith(color: AppTheme.accentSky)),
-                        if (d > 0) Text('ngày nữa', style: HubText.caption(context)),
-                      ],
-                    );
-                  }),
-                ],
-              ),
-            ),
-            HubGap.sm,
-          ],
-          if (list.isEmpty)
-            const HubEmptyState(
-              icon: Icons.hourglass_empty_rounded,
-              title: 'Chưa có mốc nào',
-              subtitle: 'Thêm ngày cưới, ngày con thi, chuyến đi… để đếm ngược.',
-            ),
+          HubSegmentedBar<int>(
+            value: _tab,
+            onChanged: (v) => setState(() => _tab = v),
+            items: const [
+              (value: 0, label: 'Năm nay', icon: null),
+              (value: 1, label: 'Hợp tuổi', icon: null),
+              (value: 2, label: 'Xem ngày', icon: null),
+            ],
+          ),
+          HubGap.md,
+          ...switch (_tab) {
+            0 => _yearTab(context, people),
+            1 => _matchTab(context, people),
+            _ => _dayTab(context, people),
+          },
+          HubGap.md,
+          Text('Chỉ để tham khảo theo cách tính dân gian.',
+              textAlign: TextAlign.center, style: HubText.caption(context)),
         ],
       ),
     );
   }
 
-  Future<void> _add(BuildContext context, FamilyHubState state) async {
-    final ctrl = TextEditingController();
-    DateTime? day;
+  Widget _addPersonButton(BuildContext context) => OutlinedButton.icon(
+        icon: const Icon(Icons.person_add_alt_rounded),
+        label: const Text('Xem tuổi người khác'),
+        onPressed: () => _addPerson(context),
+      );
+
+  List<Widget> _yearTab(BuildContext context, List<TuViPerson> people) {
+    final ly = _lunarYear;
+    return [
+      Text('Năm ${VietnameseLunarCalendar.getCanChiYear(ly)} ($ly)', style: HubText.heading(context)),
+      HubGap.sm,
+      if (people.isEmpty)
+        Text('Chưa có năm sinh của ai. Thêm năm sinh trong hồ sơ thành viên, hoặc xem tuổi người khác.',
+            style: HubText.bodySmall(context)),
+      for (final p in people) ...[
+        _personCard(context, p, ly),
+        HubGap.sm,
+      ],
+      _addPersonButton(context),
+    ];
+  }
+
+  Widget _personCard(BuildContext context, TuViPerson p, int ly) {
+    final age = tuoiMu(p.year, ly);
+    final star = starOf(age, male: p.male);
+    final sn = starNotes[star]!;
+    final kl = kimLau(age);
+    final ho = hoangOc(age);
+    final tamTai = isTamTai(p.year, ly);
+    final good = HubColors.success(context), bad = HubColors.danger(context), mid = HubColors.warning(context);
+    final starRole = sn.level == 'Tốt' ? good : (sn.level == 'Xấu' ? bad : mid);
+    Widget line(String label, String value, {HubColorRole? role}) => Padding(
+          padding: const EdgeInsets.only(top: HubSpacing.xxs),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: 96, child: Text(label, style: HubText.caption(context))),
+              Expanded(
+                child: Text(value,
+                    style: HubText.bodySmall(context).copyWith(
+                        fontWeight: FontWeight.w600, color: role?.fg)),
+              ),
+            ],
+          ),
+        );
+    return SoftSurfaceCard(
+      padding: const EdgeInsets.all(HubSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(p.name, style: HubText.title(context).copyWith(fontWeight: FontWeight.w700)),
+          Text(
+            '${VietnameseLunarCalendar.getCanChiYear(p.year)} (${p.year}) · tuổi ${tvGiap[chiOfYear(p.year)]} · ${p.male ? 'nam' : 'nữ'}, $age tuổi',
+            style: HubText.caption(context),
+          ),
+          HubGap.xs,
+          line('Mệnh', napAm(p.year)),
+          line('Sao chiếu', '$star (${sn.level.toLowerCase()}). ${sn.note}', role: starRole),
+          line('Tam tai', tamTai ? 'Năm nay phạm Tam tai, nên cẩn trọng.' : 'Không phạm',
+              role: tamTai ? bad : null),
+          // Weddings and building only make sense for grown-ups.
+          if (age >= 18) ...[
+            line('Kim lâu', kl == null ? 'Không phạm, hợp cưới hỏi' : '$kl, chưa nên cưới hỏi',
+                role: kl == null ? null : bad),
+            line('Làm nhà', ho.good ? '${ho.name}: hợp làm nhà' : '${ho.name}: chưa nên làm nhà',
+                role: ho.good ? null : bad),
+          ],
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _matchTab(BuildContext context, List<TuViPerson> people) {
+    if (people.length < 2) {
+      return [
+        Text('Cần ít nhất 2 người có năm sinh.', style: HubText.bodySmall(context)),
+        HubGap.sm,
+        _addPersonButton(context),
+      ];
+    }
+    final a = (_a ?? 0).clamp(0, people.length - 1);
+    final b = (_b ?? 1).clamp(0, people.length - 1);
+    Widget picker(int value, ValueChanged<int> onPick) => Wrap(
+          spacing: HubSpacing.xs,
+          runSpacing: HubSpacing.xs,
+          children: [
+            for (var i = 0; i < people.length; i++)
+              ChoiceChip(
+                label: Text('${people[i].name} (${people[i].year})'),
+                selected: value == i,
+                onSelected: (_) => setState(() => onPick(i)),
+              ),
+          ],
+        );
+    final r = hopTuoi(people[a].year, people[b].year);
+    final role = r.score > 0
+        ? HubColors.success(context)
+        : (r.score < 0 ? HubColors.danger(context) : HubColors.warning(context));
+    return [
+      Text('Người thứ nhất', style: HubText.caption(context)),
+      HubGap.xxs,
+      picker(a, (i) => _a = i),
+      HubGap.sm,
+      Text('Người thứ hai', style: HubText.caption(context)),
+      HubGap.xxs,
+      picker(b, (i) => _b = i),
+      HubGap.md,
+      SoftSurfaceCard(
+        role: role,
+        boxShadow: const [],
+        padding: const EdgeInsets.all(HubSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              r.score > 0 ? 'Hợp tuổi' : (r.score < 0 ? 'Không hợp lắm' : 'Bình thường'),
+              style: HubText.heading(context).copyWith(color: role.onTint),
+            ),
+            HubGap.xs,
+            for (final n in r.notes)
+              Padding(
+                padding: const EdgeInsets.only(top: HubSpacing.xxs),
+                child: Text('• $n', style: HubText.bodySmall(context).copyWith(color: role.onTint)),
+              ),
+          ],
+        ),
+      ),
+      HubGap.sm,
+      _addPersonButton(context),
+    ];
+  }
+
+  List<Widget> _dayTab(BuildContext context, List<TuViPerson> people) {
+    final d = readDay(_day);
+    final clash = [for (final p in people) if (dayClashes(_day, p.year)) p.name];
+    final good = HubColors.success(context), bad = HubColors.danger(context);
+    return [
+      Row(
+        children: [
+          IconButton(
+            tooltip: 'Ngày trước',
+            icon: const Icon(Icons.chevron_left_rounded),
+            onPressed: () => setState(() => _day = _day.subtract(const Duration(days: 1))),
+          ),
+          Expanded(
+            child: InkWell(
+              onTap: () async {
+                final p = await showDatePicker(
+                  context: context,
+                  firstDate: DateTime(1950),
+                  lastDate: DateTime(2100),
+                  initialDate: _day,
+                );
+                if (p != null) setState(() => _day = p);
+              },
+              child: Column(
+                children: [
+                  Text(
+                      '${VietnameseLunarCalendar.getWeekdayVietnamese(_day)}, ${_dmy(_day)}',
+                      style: HubText.heading(context)),
+                  Text('${d.lunar.day}/${d.lunar.month}${d.lunar.leap ? ' nhuận' : ''} âm lịch · ngày ${d.canChi}',
+                      style: HubText.caption(context)),
+                ],
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Ngày sau',
+            icon: const Icon(Icons.chevron_right_rounded),
+            onPressed: () => setState(() => _day = _day.add(const Duration(days: 1))),
+          ),
+        ],
+      ),
+      HubGap.sm,
+      SoftSurfaceCard(
+        role: d.hoangDao ? good : bad,
+        boxShadow: const [],
+        padding: const EdgeInsets.all(HubSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(d.hoangDao ? 'Ngày hoàng đạo (${d.god})' : 'Ngày hắc đạo (${d.god})',
+                style: HubText.heading(context).copyWith(color: (d.hoangDao ? good : bad).onTint)),
+            HubGap.xs,
+            Text('Trực ${d.truc}: ${d.trucNote}',
+                style: HubText.bodySmall(context).copyWith(color: (d.hoangDao ? good : bad).onTint)),
+          ],
+        ),
+      ),
+      HubGap.sm,
+      HubListGroup(children: [
+        HubListRow(
+          icon: Icons.schedule_rounded,
+          iconColor: AppTheme.primaryAmber,
+          title: 'Giờ hoàng đạo',
+          subtitle: d.hours,
+        ),
+        if (people.isNotEmpty)
+          HubListRow(
+            icon: clash.isEmpty ? Icons.check_circle_outline_rounded : Icons.warning_amber_rounded,
+            iconColor: clash.isEmpty ? good.fg : bad.fg,
+            title: clash.isEmpty ? 'Không xung tuổi ai trong nhà' : 'Xung tuổi: ${clash.join(', ')}',
+            subtitle: clash.isEmpty ? null : 'Người xung tuổi nên tránh việc lớn trong ngày này.',
+          ),
+      ]),
+    ];
+  }
+
+  Future<void> _addPerson(BuildContext context) async {
+    final nameCtrl = TextEditingController();
+    final yearCtrl = TextEditingController();
+    var male = true;
     await openFullScreenForm(
       context: context,
-      title: 'Thêm mốc',
+      title: 'Xem tuổi người khác',
+      saveLabel: 'Xem',
       onSave: (pageCtx, _) {
-        if (ctrl.text.trim().isEmpty || day == null) {
-          showHubSnackBar(pageCtx, 'Nhập tên mốc và chọn ngày.');
+        final y = int.tryParse(yearCtrl.text.trim());
+        if (y == null || y < 1900 || y > DateTime.now().year) {
+          showHubSnackBar(pageCtx, 'Nhập năm sinh âm lịch, ví dụ 1990.');
           return false;
         }
-        state.addCountdown(ctrl.text, day!);
+        setState(() => _extra.add((
+              name: nameCtrl.text.trim().isEmpty ? 'Năm $y' : nameCtrl.text.trim(),
+              year: y,
+              male: male,
+            )));
         return true;
       },
       builder: (ctx, setForm) => [
         HubFormSection(
-          title: 'Mốc',
+          title: 'Người cần xem',
           children: [
             TextField(
-              controller: ctrl,
-              autofocus: true,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Tên mốc'),
+              controller: nameCtrl,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Tên (không bắt buộc)'),
             ),
             HubGap.sm,
-            OutlinedButton.icon(
-              icon: const Icon(Icons.event_outlined),
-              label: Text(day == null ? 'Chọn ngày' : 'Ngày ${_dmy(day!)}'),
-              onPressed: () async {
-                final now = DateTime.now();
-                final d = await showDatePicker(
-                  context: ctx,
-                  firstDate: DateTime(now.year, now.month, now.day),
-                  lastDate: DateTime(now.year + 20),
-                  initialDate: day ?? now.add(const Duration(days: 30)),
-                );
-                if (d != null) setForm(() => day = d);
-              },
+            TextField(
+              controller: yearCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Năm sinh âm lịch'),
             ),
+            HubGap.sm,
+            HubSegmentedBar<bool>(
+              value: male,
+              onChanged: (v) => setForm(() => male = v),
+              items: const [
+                (value: true, label: 'Nam', icon: null),
+                (value: false, label: 'Nữ', icon: null),
+              ],
+            ),
+            HubGap.xs,
+            Text('Chỉ xem trong lúc này, không lưu lại.', style: HubText.caption(ctx)),
           ],
         ),
       ],
