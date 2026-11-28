@@ -7732,41 +7732,44 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   SplitRecord addSplit({
     required String title,
     required int total,
-    required List<({String name, double weight})> people,
-    String payer = '',
+    required List<String> names,
     DateTime? at,
   }) {
-    final amounts = splitAmounts(total, [for (final p in people) p.weight]);
     final r = SplitRecord(
       id: 'split_${DateTime.now().microsecondsSinceEpoch}',
       title: title.trim().isEmpty ? 'Chia tiền' : title.trim(),
       total: total,
-      payer: payer.trim(),
       atIso: (at ?? DateTime.now()).toIso8601String(),
-      shares: [
-        for (var i = 0; i < people.length; i++)
-          SplitShare(
-            name: people[i].name,
-            weight: people[i].weight,
-            amount: amounts[i],
-            // The one who paid for everyone owes nothing back.
-            paid: payer.trim().isNotEmpty && people[i].name == payer.trim(),
-          ),
-      ],
-    );
+      shares: [for (final n in names) SplitShare(name: n, amount: 0)],
+    ).recomputed();
     _splits.add(r);
     _commit();
     return r;
   }
 
-  void toggleSplitPaid(String splitId, int index) {
-    final i = _splits.indexWhere((x) => x.id == splitId);
-    if (i == -1 || index < 0 || index >= _splits[i].shares.length) return;
-    final shares = [..._splits[i].shares];
-    shares[index] = shares[index].copyWith(paid: !shares[index].paid);
-    _splits[i] = _splits[i].withShares(shares);
+  void _updateSplit(String id, SplitRecord Function(SplitRecord) f) {
+    final i = _splits.indexWhere((x) => x.id == id);
+    if (i == -1) return;
+    _splits[i] = f(_splits[i]);
     _commit();
   }
+
+  void setSplitAdvanced(String id, int index, int amount) => _updateSplit(id, (r) {
+        if (index < 0 || index >= r.shares.length) return r;
+        final shares = [...r.shares];
+        shares[index] = shares[index].copyWith(advanced: amount < 0 ? 0 : amount);
+        return r.copyWith(shares: shares);
+      });
+
+  void setSplitWeight(String id, int index, double weight) => _updateSplit(id, (r) {
+        if (index < 0 || index >= r.shares.length || weight <= 0) return r;
+        final shares = [...r.shares];
+        shares[index] = shares[index].copyWith(weight: weight);
+        return r.copyWith(shares: shares).recomputed();
+      });
+
+  void setSplitTotal(String id, int total) => _updateSplit(
+      id, (r) => total <= 0 ? r : r.copyWith(total: total).recomputed());
 
   void removeSplit(String id) {
     _splits.removeWhere((x) => x.id == id);

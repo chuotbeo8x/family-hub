@@ -104,6 +104,8 @@ String _dmy(DateTime d) =>
 // CHIA TIỀN
 // =========================================================================
 
+String _vnd(FamilyHubState state, int v) => state.maskMoney('${formatVndDigits(v)} đ');
+
 class SplitScreen extends StatelessWidget {
   const SplitScreen({super.key});
 
@@ -123,7 +125,7 @@ class SplitScreen extends StatelessWidget {
           ? const HubEmptyState(
               icon: Icons.call_split_rounded,
               title: 'Chưa chia khoản nào',
-              subtitle: 'Ăn uống, đi chơi chung: nhập tổng tiền, chọn người, app tính mỗi người bao nhiêu.',
+              subtitle: 'Nhập tổng tiền và những ai cùng chia, sau đó ghi ai đã ứng bao nhiêu.',
             )
           : ListView(
               physics: AppTheme.scrollPhysics,
@@ -136,13 +138,12 @@ class SplitScreen extends StatelessWidget {
                     HubListRow(
                       icon: r.settled ? Icons.check_circle_rounded : Icons.call_split_rounded,
                       iconColor: r.settled ? HubColors.success(context).fg : AppTheme.primaryEmerald,
-                      title: '${r.title} · ${state.maskMoney('${formatVndDigits(r.total)} đ')}',
+                      title: '${r.title} · ${_vnd(state, r.total)}',
                       subtitle: '${_dmy(r.at)} · ${r.shares.length} người',
                       meta: r.settled
-                          ? 'Đã trả đủ'
-                          : 'Còn ${state.maskMoney('${formatVndDigits(r.unpaid)} đ')} chưa trả',
-                      onTap: () => Navigator.of(context).push(
-                          HubPageRoute<void>(builder: (_) => SplitDetailScreen(splitId: r.id))),
+                          ? 'Đã đủ'
+                          : 'Đã ứng ${_vnd(state, r.advancedTotal)} / ${_vnd(state, r.total)}',
+                      onTap: () => openSplitDetail(context, r.id),
                     ),
                 ]),
               ],
@@ -150,6 +151,9 @@ class SplitScreen extends StatelessWidget {
     );
   }
 }
+
+Future<void> openSplitDetail(BuildContext context, String id) => Navigator.of(context)
+    .push(HubPageRoute<void>(builder: (_) => SplitDetailScreen(splitId: id)));
 
 class SplitDetailScreen extends StatelessWidget {
   final String splitId;
@@ -160,6 +164,9 @@ class SplitDetailScreen extends StatelessWidget {
     final state = FamilyHubScope.of(context);
     final r = state.splits.where((x) => x.id == splitId).firstOrNull;
     if (r == null) return Scaffold(appBar: AppBar());
+    final transfers = r.transfers;
+    final danger = HubColors.danger(context);
+    final ok = HubColors.success(context);
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
       appBar: AppBar(title: Text(r.title)),
@@ -169,41 +176,102 @@ class SplitDetailScreen extends StatelessWidget {
         children: [
           SoftSurfaceCard(
             padding: const EdgeInsets.all(HubSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            onTap: () => _editTotal(context, state, r),
+            child: Row(
               children: [
-                Text(state.maskMoney('${formatVndDigits(r.total)} đ'), style: HubText.display(context)),
-                Text(
-                  [_dmy(r.at), if (r.payer.isNotEmpty) '${r.payer} trả trước'].join(' · '),
-                  style: HubText.caption(context),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_vnd(state, r.total), style: HubText.display(context)),
+                      Text(
+                        '${_dmy(r.at)} · đã ứng ${_vnd(state, r.advancedTotal)}'
+                        '${r.missing > 0 ? ' · còn thiếu ${_vnd(state, r.missing)}' : ''}',
+                        style: HubText.caption(context),
+                      ),
+                    ],
+                  ),
                 ),
+                Icon(Icons.edit_outlined, size: 18, color: AppTheme.muted(context)),
               ],
             ),
           ),
           HubGap.md,
           const SectionHeader(title: 'Mỗi người'),
+          HubGap.xxs,
+          Text('Ai đã bỏ tiền ra trước thì điền vào ô Đã ứng.', style: HubText.caption(context)),
           HubGap.xs,
-          HubListGroup(children: [
-            for (var i = 0; i < r.shares.length; i++)
-              HubListRow(
-                leading: Checkbox(
-                  value: r.shares[i].paid,
-                  onChanged: (_) => state.toggleSplitPaid(r.id, i),
-                ),
-                title: r.shares[i].name,
-                subtitle: r.shares[i].weight == 1 ? null : '${_w(r.shares[i].weight)} phần',
-                trailing: Text(
-                  state.maskMoney('${formatVndDigits(r.shares[i].amount)} đ'),
-                  style: HubText.title(context).copyWith(
-                    fontWeight: FontWeight.w700,
-                    decoration: r.shares[i].paid ? TextDecoration.lineThrough : null,
+          for (var i = 0; i < r.shares.length; i++) ...[
+            SoftSurfaceCard(
+              padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.sm, HubSpacing.sm, HubSpacing.sm),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => _editWeight(context, state, r, i),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            r.shares[i].weight == 1
+                                ? r.shares[i].name
+                                : '${r.shares[i].name} · ${_w(r.shares[i].weight)} phần',
+                            style: HubText.title(context).copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          Text('Phải đóng ${_vnd(state, r.shares[i].amount)}', style: HubText.caption(context)),
+                          Builder(builder: (_) {
+                            final b = r.shares[i].balance;
+                            if (b == 0) {
+                              return Text(r.shares[i].advanced > 0 ? 'Đã đủ' : '',
+                                  style: HubText.caption(context).copyWith(color: ok.fg));
+                            }
+                            return Text(
+                              b > 0 ? 'Nhận lại ${_vnd(state, b)}' : 'Đóng thêm ${_vnd(state, -b)}',
+                              style: HubText.bodySmall(context).copyWith(
+                                  fontWeight: FontWeight.w700, color: b > 0 ? ok.fg : danger.fg),
+                            );
+                          }),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-                onTap: () => state.toggleSplitPaid(r.id, i),
+                  SizedBox(
+                    width: 130,
+                    child: _AdvancedField(
+                      key: ValueKey('${r.id}_$i'),
+                      initial: r.shares[i].advanced,
+                      onDone: (v) => state.setSplitAdvanced(r.id, i, v),
+                    ),
+                  ),
+                ],
               ),
-          ]),
+            ),
+            HubGap.xs,
+          ],
+          HubGap.sm,
+          const SectionHeader(title: 'Chuyển tiền'),
           HubGap.xs,
-          Text('Đánh dấu ô khi người đó đã trả.', style: HubText.caption(context)),
+          if (r.advancedTotal == 0)
+            Text('Nhập cột Đã ứng để biết ai chuyển cho ai.', style: HubText.bodySmall(context))
+          else if (transfers.isEmpty)
+            Text(r.missing > 0 ? 'Chưa ai phải chuyển cho ai.' : 'Đã đủ, không ai phải chuyển thêm.',
+                style: HubText.bodySmall(context))
+          else
+            HubListGroup(children: [
+              for (final t in transfers)
+                HubListRow(
+                  icon: Icons.east_rounded,
+                  iconColor: AppTheme.primaryEmerald,
+                  title: '${t.from} chuyển cho ${t.to}',
+                  trailing: Text(_vnd(state, t.amount),
+                      style: HubText.title(context).copyWith(fontWeight: FontWeight.w700)),
+                ),
+            ]),
+          if (r.missing > 0 && r.advancedTotal > 0) ...[
+            HubGap.xs,
+            Text('Còn thiếu ${_vnd(state, r.missing)} chưa ai ứng: ai trả thì điền vào cột Đã ứng.',
+                style: HubText.caption(context)),
+          ],
           HubGap.lg,
           OutlinedButton.icon(
             style: hubDangerOutlinedStyle(context).copyWith(
@@ -220,43 +288,156 @@ class SplitDetailScreen extends StatelessWidget {
       ),
     );
   }
+
+  Future<void> _editTotal(BuildContext context, FamilyHubState state, SplitRecord r) async {
+    final ctrl = TextEditingController(text: '${r.total}');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Tổng tiền'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(suffixText: 'đ'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Huỷ')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Lưu')),
+        ],
+      ),
+    );
+    if (ok == true) state.setSplitTotal(r.id, _digits(ctrl.text));
+  }
+
+  Future<void> _editWeight(BuildContext context, FamilyHubState state, SplitRecord r, int i) {
+    var w = r.shares[i].weight;
+    return showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(HubSpacing.md),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const HubSheetHandle(),
+                HubGap.sm,
+                Text('${r.shares[i].name} đóng mấy phần', style: HubText.heading(ctx)),
+                Text('Ví dụ người lớn 1 phần, trẻ con nửa phần.', style: HubText.caption(ctx)),
+                HubGap.md,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton.outlined(
+                      tooltip: 'Bớt nửa phần',
+                      onPressed: w > 0.5 ? () => setSheet(() => w -= 0.5) : null,
+                      icon: const Icon(Icons.remove_rounded),
+                    ),
+                    SizedBox(
+                      width: 90,
+                      child: Text('${_w(w)} phần', textAlign: TextAlign.center, style: HubText.heading(ctx)),
+                    ),
+                    IconButton.outlined(
+                      tooltip: 'Thêm nửa phần',
+                      onPressed: () => setSheet(() => w += 0.5),
+                      icon: const Icon(Icons.add_rounded),
+                    ),
+                  ],
+                ),
+                HubGap.md,
+                FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
+                  onPressed: () {
+                    state.setSplitWeight(r.id, i, w);
+                    Navigator.pop(ctx);
+                  },
+                  child: const Text('Lưu'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-String _w(double w) => w == w.roundToDouble() ? '${w.toInt()}' : w.toStringAsFixed(1);
+/// "Đã ứng" box: saves when the field loses focus or on Done.
+class _AdvancedField extends StatefulWidget {
+  final int initial;
+  final ValueChanged<int> onDone;
+  const _AdvancedField({super.key, required this.initial, required this.onDone});
+
+  @override
+  State<_AdvancedField> createState() => _AdvancedFieldState();
+}
+
+class _AdvancedFieldState extends State<_AdvancedField> {
+  late final _ctrl =
+      TextEditingController(text: widget.initial == 0 ? '' : '${widget.initial}');
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _save();
+    });
+  }
+
+  void _save() {
+    final v = _digits(_ctrl.text);
+    if (v != widget.initial) widget.onDone(v);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TextField(
+        controller: _ctrl,
+        focusNode: _focus,
+        keyboardType: TextInputType.number,
+        textAlign: TextAlign.end,
+        onSubmitted: (_) => _save(),
+        onTapOutside: (_) => _focus.unfocus(),
+        decoration: const InputDecoration(labelText: 'Đã ứng', isDense: true, suffixText: 'đ'),
+      );
+}
+
+String _w(double w) =>
+    w == w.roundToDouble() ? '${w.toInt()}' : w.toStringAsFixed(1).replaceAll('.', ',');
 
 Future<void> showSplitForm(BuildContext context) {
   final state = FamilyHubScope.of(context);
   final titleCtrl = TextEditingController();
   final totalCtrl = TextEditingController();
-  final addCtrl = TextEditingController();
-  final family = [
-    for (final m in state.spaceSettings(AppSpace.family).members) m.name,
-  ];
-  // Name → weight (0 = not in this split).
-  final weights = <String, double>{for (final n in family) n: 1};
-  var byShare = false;
-  var payer = '';
+  final namesCtrl = TextEditingController();
   return openFullScreenForm(
     context: context,
     title: 'Chia khoản mới',
-    saveLabel: 'Lưu vào lịch sử',
+    saveLabel: 'Tạo',
     onSave: (pageCtx, _) {
       final total = _digits(totalCtrl.text);
-      final people = [
-        for (final e in weights.entries)
-          if (e.value > 0) (name: e.key, weight: byShare ? e.value : 1.0),
-      ];
-      if (total <= 0 || people.isEmpty) {
-        showHubSnackBar(pageCtx, 'Nhập tổng tiền và chọn ít nhất một người.');
+      final names = parseNames(namesCtrl.text);
+      if (total <= 0 || names.isEmpty) {
+        showHubSnackBar(pageCtx, 'Nhập tổng tiền và tên những người cùng chia.');
         return false;
       }
-      state.addSplit(title: titleCtrl.text, total: total, people: people, payer: payer);
-      return true;
+      final r = state.addSplit(title: titleCtrl.text, total: total, names: names);
+      Navigator.pop(pageCtx);
+      openSplitDetail(context, r.id);
+      return false;
     },
     builder: (ctx, setForm) {
       final total = _digits(totalCtrl.text);
-      final chosen = [for (final e in weights.entries) if (e.value > 0) e];
-      final amounts = splitAmounts(total, [for (final e in chosen) byShare ? e.value : 1.0]);
+      final names = parseNames(namesCtrl.text);
       return [
         HubFormSection(
           title: 'Khoản chi',
@@ -273,92 +454,27 @@ Future<void> showSplitForm(BuildContext context) {
               onChanged: (_) => setForm(() {}),
               decoration: const InputDecoration(labelText: 'Tổng tiền', suffixText: 'đ'),
             ),
-          ],
-        ),
-        HubGap.md,
-        HubFormSection(
-          title: 'Ai cùng chia',
-          children: [
-            HubSegmentedBar<bool>(
-              value: byShare,
-              onChanged: (v) => setForm(() => byShare = v),
-              items: const [
-                (value: false, label: 'Chia đều', icon: null),
-                (value: true, label: 'Theo phần', icon: null),
-              ],
-            ),
-            if (byShare)
-              Padding(
-                padding: const EdgeInsets.only(top: HubSpacing.xs),
-                child: Text('Ví dụ người lớn 1 phần, trẻ con nửa phần.', style: HubText.caption(ctx)),
-              ),
-            HubGap.xs,
-            for (final name in weights.keys.toList())
-              Row(
-                children: [
-                  Checkbox(
-                    value: weights[name]! > 0,
-                    onChanged: (v) => setForm(() => weights[name] = v == true ? 1 : 0),
-                  ),
-                  Expanded(child: Text(name)),
-                  if (byShare && weights[name]! > 0) ...[
-                    IconButton(
-                      tooltip: 'Bớt nửa phần',
-                      onPressed: weights[name]! > 0.5
-                          ? () => setForm(() => weights[name] = weights[name]! - 0.5)
-                          : null,
-                      icon: const Icon(Icons.remove_circle_outline_rounded),
-                    ),
-                    Text(_w(weights[name]!), style: const TextStyle(fontWeight: FontWeight.w700)),
-                    IconButton(
-                      tooltip: 'Thêm nửa phần',
-                      onPressed: () => setForm(() => weights[name] = weights[name]! + 0.5),
-                      icon: const Icon(Icons.add_circle_outline_rounded),
-                    ),
-                  ],
-                  if (total > 0 && weights[name]! > 0)
-                    Text(
-                      formatVndDigits(amounts[chosen.indexWhere((e) => e.key == name)]),
-                      style: HubText.bodySmall(ctx).copyWith(fontWeight: FontWeight.w700),
-                    ),
-                ],
-              ),
+            HubGap.sm,
             TextField(
-              controller: addCtrl,
+              controller: namesCtrl,
+              minLines: 1,
+              maxLines: 3,
               textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
-                labelText: 'Thêm người khác',
-                suffixIcon: IconButton(
-                  tooltip: 'Thêm',
-                  icon: const Icon(Icons.person_add_alt_rounded),
-                  onPressed: () => setForm(() {
-                    final n = addCtrl.text.trim();
-                    if (n.isNotEmpty) weights[n] = 1;
-                    addCtrl.clear();
-                  }),
-                ),
+              onChanged: (_) => setForm(() {}),
+              decoration: const InputDecoration(labelText: 'Những ai, cách nhau bằng dấu phẩy'),
+            ),
+            if (names.isNotEmpty) ...[
+              HubGap.xs,
+              Text(
+                total > 0
+                    ? '${names.length} người · mỗi người khoảng ${formatVndDigits((total / names.length / 1000).round() * 1000)} đ'
+                    : '${names.length} người: ${names.join(', ')}',
+                style: HubText.caption(ctx),
               ),
-            ),
-          ],
-        ),
-        HubGap.md,
-        HubFormSection(
-          title: 'Ai trả trước (không bắt buộc)',
-          children: [
-            Wrap(
-              spacing: HubSpacing.xs,
-              runSpacing: HubSpacing.xs,
-              children: [
-                for (final e in chosen)
-                  ChoiceChip(
-                    label: Text(e.key),
-                    selected: payer == e.key,
-                    onSelected: (on) => setForm(() => payer = on ? e.key : ''),
-                  ),
-              ],
-            ),
-            HubGap.xxs,
-            Text('Người trả trước được đánh dấu đã trả phần của mình.', style: HubText.caption(ctx)),
+            ],
+            HubGap.xs,
+            Text('Tạo xong sẽ ghi ai đã ứng bao nhiêu, và đổi số phần nếu có người đóng ít hơn.',
+                style: HubText.caption(ctx)),
           ],
         ),
       ];
@@ -381,29 +497,42 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
   late final AnimationController _spin =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 3200));
   final _rnd = math.Random();
+  final _ctrl = TextEditingController();
   double _from = 0;
   double _to = 0;
   String? _result;
   List<String> _options = const [];
+  bool _loaded = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_options.isEmpty) {
-      final saved = FamilyHubScope.of(context).wheelOptions;
-      _options = saved.isNotEmpty ? saved : const ['Phở', 'Bún chả', 'Cơm nhà', 'Lẩu'];
+    if (!_loaded) {
+      _loaded = true;
+      _options = FamilyHubScope.of(context).wheelOptions;
+      _ctrl.text = _options.join(', ');
     }
   }
 
   @override
   void dispose() {
     _spin.dispose();
+    _ctrl.dispose();
     super.dispose();
   }
 
   double get _angle => _from + (_to - _from) * Curves.easeOutCubic.transform(_spin.value);
 
+  void _setText(String text) {
+    setState(() {
+      _options = parseNames(text).take(16).toList();
+      _result = null;
+    });
+    FamilyHubScope.of(context).setWheelOptions(_options);
+  }
+
   void _go() {
+    FocusScope.of(context).unfocus();
     if (_options.length < 2 || _spin.isAnimating) return;
     final n = _options.length;
     final pick = _rnd.nextInt(n);
@@ -424,79 +553,41 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
     });
   }
 
-  void _usePreset(List<String> opts) {
-    if (opts.length < 2) return;
-    setState(() {
-      _options = opts.take(12).toList();
-      _result = null;
-    });
-    FamilyHubScope.of(context).setWheelOptions(_options);
-  }
-
-  Future<void> _edit() async {
-    final ctrl = TextEditingController(text: _options.join('\n'));
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Các lựa chọn'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          minLines: 4,
-          maxLines: 10,
-          decoration: const InputDecoration(labelText: 'Mỗi dòng một lựa chọn'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Huỷ')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Lưu')),
-        ],
-      ),
-    );
-    if (ok == true) {
-      _usePreset([for (final l in ctrl.text.split('\n')) if (l.trim().isNotEmpty) l.trim()]);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final dishes = state.dishes.map((d) => d.name).toList();
-    final people = state.spaceSettings(AppSpace.family).members.map((m) => m.name).toList();
+    final ready = _options.length >= 2;
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
-      appBar: AppBar(
-        title: const Text('Vòng quay'),
-        actions: [
-          IconButton(tooltip: 'Sửa lựa chọn', icon: const Icon(Icons.edit_outlined), onPressed: _edit),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Vòng quay')),
       body: ListView(
         physics: AppTheme.scrollPhysics,
         padding: hubPagePadding(context, top: 8, bottom: HubSpacing.xl),
         children: [
-          Wrap(
-            spacing: HubSpacing.xs,
-            runSpacing: HubSpacing.xs,
-            children: [
-              if (dishes.length >= 2)
-                ActionChip(
-                  avatar: const Icon(Icons.restaurant_rounded, size: 18),
-                  label: const Text('Hôm nay ăn gì'),
-                  onPressed: () => _usePreset((dishes..shuffle()).take(8).toList()),
-                ),
-              if (people.length >= 2)
-                ActionChip(
-                  avatar: const Icon(Icons.people_outline_rounded, size: 18),
-                  label: const Text('Ai làm việc nhà'),
-                  onPressed: () => _usePreset(people),
-                ),
-              ActionChip(
-                avatar: const Icon(Icons.edit_note_rounded, size: 18),
-                label: const Text('Tự nhập'),
-                onPressed: _edit,
-              ),
-            ],
+          TextField(
+            controller: _ctrl,
+            minLines: 1,
+            maxLines: 3,
+            textCapitalization: TextCapitalization.sentences,
+            onChanged: _setText,
+            decoration: const InputDecoration(labelText: 'Các lựa chọn, cách nhau bằng dấu phẩy'),
           ),
+          if (dishes.length >= 2) ...[
+            HubGap.xs,
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ActionChip(
+                avatar: const Icon(Icons.restaurant_rounded, size: 18),
+                label: const Text('Hôm nay ăn gì'),
+                onPressed: () {
+                  final pick = ([...dishes]..shuffle()).take(8).join(', ');
+                  _ctrl.text = pick;
+                  _setText(pick);
+                },
+              ),
+            ),
+          ],
           HubGap.md,
           AspectRatio(
             aspectRatio: 1,
@@ -512,9 +603,10 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
                       builder: (ctx, _) => CustomPaint(
                         size: Size.infinite,
                         painter: _WheelPainter(
-                          options: _options,
+                          options: ready ? _options : const [],
                           angle: _angle,
                           textColor: Colors.white,
+                          empty: AppTheme.surfaceSecondary(context),
                         ),
                       ),
                     ),
@@ -527,7 +619,9 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
           HubGap.md,
           Center(
             child: Text(
-              _result == null ? 'Chạm vòng quay hoặc bấm Quay' : 'Kết quả: $_result',
+              !ready
+                  ? 'Nhập ít nhất 2 lựa chọn'
+                  : (_result == null ? 'Chạm vòng quay hoặc bấm Quay' : 'Kết quả: $_result'),
               style: _result == null ? HubText.bodySmall(context) : HubText.display(context),
               textAlign: TextAlign.center,
             ),
@@ -537,7 +631,7 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
             style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 52)),
             icon: const Icon(Icons.refresh_rounded),
             label: const Text('Quay'),
-            onPressed: _options.length < 2 ? null : _go,
+            onPressed: ready ? _go : null,
           ),
         ],
       ),
@@ -549,7 +643,8 @@ class _WheelPainter extends CustomPainter {
   final List<String> options;
   final double angle;
   final Color textColor;
-  _WheelPainter({required this.options, required this.angle, required this.textColor});
+  final Color empty;
+  _WheelPainter({required this.options, required this.angle, required this.textColor, required this.empty});
 
   static const _colors = [
     Color(0xFF059669),
@@ -562,10 +657,14 @@ class _WheelPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final n = options.length;
-    if (n == 0) return;
     final r = math.min(size.width, size.height) / 2;
     final c = Offset(size.width / 2, size.height / 2);
+    final n = options.length;
+    if (n == 0) {
+      canvas.drawCircle(c, r, Paint()..color = empty);
+      canvas.drawCircle(c, r * 0.12, Paint()..color = Colors.white);
+      return;
+    }
     final seg = 2 * math.pi / n;
     final paint = Paint();
     for (var i = 0; i < n; i++) {
@@ -584,7 +683,9 @@ class _WheelPainter extends CustomPainter {
           text: options[i],
           style: TextStyle(
               fontFamily: AppTheme.fontFamily,
-              color: textColor, fontSize: n > 8 ? 12 : 15, fontWeight: FontWeight.w700),
+              color: textColor,
+              fontSize: n > 8 ? 12 : 15,
+              fontWeight: FontWeight.w700),
         ),
         textDirection: TextDirection.ltr,
         maxLines: 1,
