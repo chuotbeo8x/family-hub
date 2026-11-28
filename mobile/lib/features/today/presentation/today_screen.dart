@@ -1615,6 +1615,8 @@ class _TodayScreenState extends State<TodayScreen> {
                 ),
               ),
             ),
+            // Giỗ tile only when there is a giỗ to show or a clan to look at.
+            if (nextAnniversary != null || state.hasClan) ...[
             const SizedBox(width: HubSpacing.sm),
             Expanded(
               child: SoftSurfaceCard(
@@ -1703,6 +1705,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 ),
               ),
             ),
+            ],
           ],
         ),
         ),
