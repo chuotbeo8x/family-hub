@@ -39,3 +39,13 @@ Cách làm: chụp từng màn bằng font thật (sáng, tối, trang dài, ch�
 | Form ghi chú | "Dùng chung Gia đình / Riêng tư Cá nhân" dài | "Gia đình / Cá nhân" |
 | Học tập | Còn dòng "Ngày thi sẽ hiện trong Lịch." | Bỏ |
 | Thực đơn, Nếp nhà, Ghi chú | Ổn | — |
+
+## Đợt 4 — Thu chi, Vay, Két, Xe, Khuyến học, In gia phả
+
+| Màn | Lỗi nhìn thấy | Đã sửa |
+|---|---|---|
+| Hoá đơn, Khuyến học, Kế hoạch | Thùng rác đỏ ở từng dòng, nặng mắt | Icon xoá màu xám; đỏ chỉ ở bước xác nhận |
+| Vay & trả góp | Số dư nợ đỏ to như báo lỗi | Màu chữ thường |
+| Form thu chi | "Ghi Thu / Chi Mới" | "Thêm thu / chi" |
+| Két | "Mở Khóa Két Giấy Tờ"; "Ủy quyền khẩn cấp cho người thân" rớt dòng | "Mở két"; "Mở két khẩn cấp" |
+| In gia phả, Xe (sáng, tối) | Ổn | — |

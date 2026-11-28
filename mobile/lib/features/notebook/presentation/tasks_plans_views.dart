@@ -1048,7 +1048,7 @@ class _PlanDetailPage extends StatelessWidget {
                 IconButton(
                   tooltip: 'Xóa kế hoạch',
                   icon: const Icon(Icons.delete_outline_rounded,
-                      color: AppTheme.loveRose),
+                      color: AppTheme.inkMuted),
                   onPressed: () async {
                     deleteWithUndo(
                       context,
@@ -1227,7 +1227,7 @@ class _PlanDetailPage extends StatelessWidget {
                           if (canDelete)
                             IconButton(tooltip: 'Xoá đầu việc', 
                               icon: const Icon(Icons.delete_outline_rounded,
-                                  size: 20, color: AppTheme.loveRose),
+                                  size: 20, color: AppTheme.inkMuted),
                               onPressed: () async {
                                 deleteWithUndo(
                                   context,

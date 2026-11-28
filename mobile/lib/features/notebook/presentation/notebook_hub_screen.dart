@@ -807,7 +807,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                           IconButton(tooltip: 'Xoá khen thưởng', 
                             visualDensity: VisualDensity.compact,
                             icon: const Icon(Icons.delete_outline_rounded,
-                                size: 20, color: AppTheme.loveRose),
+                                size: 20, color: AppTheme.inkMuted),
                             onPressed: () async {
                               deleteWithUndo(
                                 context,
@@ -1194,11 +1194,12 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     const SizedBox(height: HubSpacing.xs),
                     Text(
                       'Dư nợ: ${state.maskMoney('${formatVndDigits(loan.remainingAmount)} đ')}',
-                      style: const TextStyle(
+                      // Debt is information, not an error: ink, not red.
+                      style: TextStyle(
                         fontSize: HubFontSize.heading,
                         fontWeight: FontWeight.w800,
-                        color: AppTheme.loveRoseDark,
-                        fontFeatures: [FontFeature.tabularFigures()],
+                        color: AppTheme.ink(context),
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     const SizedBox(height: HubSpacing.xs),

@@ -334,7 +334,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
 
     openFullScreenForm(
       context: context,
-      title: existing == null ? 'Ghi Thu / Chi Mới' : 'Chỉnh Sửa Giao Dịch',
+      title: existing == null ? 'Thêm thu / chi' : 'Chỉnh Sửa Giao Dịch',
       accentColor: AppTheme.primaryEmeraldDark,
       deleteLabel: existing != null ? 'Xóa giao dịch này' : null,
       onDelete:
@@ -958,7 +958,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                                 icon: const Icon(
                                                     Icons.delete_outline_rounded,
                                                     size: 18,
-                                                    color: AppTheme.loveRose),
+                                                    color: AppTheme.inkMuted),
                                                 onPressed: () async {
                                                   deleteWithUndo(
                                                     context,

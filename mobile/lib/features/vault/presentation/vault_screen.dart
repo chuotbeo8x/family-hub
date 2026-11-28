@@ -706,7 +706,7 @@ class _VaultScreenState extends State<VaultScreen> {
                                 icon: const Icon(Icons.fingerprint_rounded,
                                     size: 26),
                                 label: Text(canAccessVault
-                                    ? 'Mở Khóa Két Giấy Tờ'
+                                    ? 'Mở két'
                                     : 'Cần quyền Quản trị để mở'),
                                 onPressed: canAccessVault
                                     ? () => _unlockVault(state)
@@ -738,7 +738,7 @@ class _VaultScreenState extends State<VaultScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Ủy quyền khẩn cấp cho người thân',
+                            'Mở két khẩn cấp',
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: HubFontSize.small,
@@ -833,7 +833,7 @@ class _VaultScreenState extends State<VaultScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Ủy quyền khẩn cấp cho người thân',
+                          'Mở két khẩn cấp',
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: HubFontSize.small,
