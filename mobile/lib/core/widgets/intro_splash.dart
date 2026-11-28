@@ -1,21 +1,21 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../theme/app_theme.dart';
-
-// Opening screen drawn over the app on a cold start. It picks up where the
-// system splash leaves off (flat coral, white mark in the middle), blooms
-// into the brand gradient, sends out a soft ring, lifts the mark and shows
-// the name, then fades away to reveal the app already built underneath.
+// Opening screen drawn over the app on a cold start. The system splash is a
+// plain brand colour; here the gradient blooms in while the stacked logo
+// (mark over "Gia Ký · Sổ tay gia đình") starts blown up to fill the
+// screen and settles down into the middle, then everything fades away to
+// the app already built underneath.
 
 const _rose = Color(0xFFE8365D);
 const _coral = Color(0xFFFF6F61);
 const _gold = Color(0xFFF5B700);
 
-/// Mark width on the system splash (80dp), so the hand-off does not jump.
-const _markWidth = 80.0;
+/// Logo width once settled.
+const _logoWidth = 168.0;
+
+/// How big the logo starts, relative to its settled size.
+const _startScale = 7.0;
 
 class IntroSplash extends StatefulWidget {
   final VoidCallback onDone;
@@ -29,16 +29,16 @@ class _IntroSplashState extends State<IntroSplash>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1900),
+    duration: const Duration(milliseconds: 2100),
   );
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_c.isAnimating || _c.isCompleted) return;
-    // Reduced motion: just a short fade.
+    // Reduced motion: logo already in place, short fade.
     if (MediaQuery.disableAnimationsOf(context)) {
-      _c.duration = const Duration(milliseconds: 400);
+      _c.duration = const Duration(milliseconds: 500);
       _c.value = 0.8;
     }
     _c.forward().whenComplete(widget.onDone);
@@ -63,110 +63,60 @@ class _IntroSplashState extends State<IntroSplash>
       ),
       child: AnimatedBuilder(
         animation: _c,
-        builder: (context, _) {
+        builder: (context, child) {
           final t = _c.value;
-          final bloom = _seg(t, 0, 0.3);
-          final pop = _seg(t, 0.02, 0.28, Curves.easeOutBack);
-          final lift = _seg(t, 0.28, 0.55);
-          final name = _seg(t, 0.38, 0.62);
-          final out = _seg(t, 0.82, 1, Curves.easeInCubic);
-          final ring = _seg(t, 0.08, 0.6, Curves.easeOut);
+          final bloom = _seg(t, 0, 0.35);
+          // Zoom from full screen down to the middle, with a long soft
+          // landing so it feels like settling rather than stopping.
+          final zoom = _seg(t, 0, 0.62, Curves.easeOutQuart);
+          final appear = _seg(t, 0, 0.22);
+          final out = _seg(t, 0.84, 1, Curves.easeInCubic);
+          final scale = _startScale + (1 - _startScale) * zoom;
 
-          final markScale = (1 + 0.1 * math.sin(pop * math.pi)) * (1 - 0.1 * lift);
           return IgnorePointer(
             ignoring: out > 0.5,
             child: Opacity(
               opacity: 1 - out,
-              child: Transform.scale(
-                scale: 1 + 0.04 * out,
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color.lerp(_coral, _rose, bloom)!,
-                        _coral,
-                        Color.lerp(_coral, _gold, bloom)!,
-                      ],
-                      stops: const [0, 0.55, 1],
-                    ),
-                  ),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      // Two soft lights drifting slowly behind.
-                      _Glow(
-                        dx: -0.55 + 0.15 * t,
-                        dy: -0.45 + 0.1 * t,
-                        size: 320,
-                        opacity: 0.14 * bloom,
-                      ),
-                      _Glow(
-                        dx: 0.6 - 0.12 * t,
-                        dy: 0.55 - 0.1 * t,
-                        size: 280,
-                        opacity: 0.12 * bloom,
-                      ),
-                      // Ripple ring from the mark.
-                      if (ring > 0 && ring < 1)
-                        Transform.translate(
-                          offset: Offset(0, -36 * lift),
-                          child: Container(
-                            width: _markWidth + 220 * ring,
-                            height: _markWidth + 220 * ring,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.45 * (1 - ring)),
-                                width: 2,
-                              ),
-                            ),
-                          ),
-                        ),
-                      Transform.translate(
-                        offset: Offset(0, -36 * lift),
-                        child: Transform.scale(
-                          scale: markScale,
-                          child: Image.asset(
-                            'assets/brand/giaky_intro_mark.png',
-                            width: _markWidth,
-                            filterQuality: FilterQuality.medium,
-                          ),
-                        ),
-                      ),
-                      Transform.translate(
-                        offset: Offset(0, 56 + 14 * (1 - name)),
-                        child: Opacity(
-                          opacity: name,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Image.asset('assets/brand/giaky_wordmark_white.png',
-                                  height: 42),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Gìn giữ nếp nhà',
-                                style: TextStyle(
-                                  fontFamily: AppTheme.fontFamily,
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w500,
-                                  letterSpacing: 0.3,
-                                  decoration: TextDecoration.none,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color.lerp(_coral, _rose, bloom)!,
+                      _coral,
+                      Color.lerp(_coral, _gold, bloom)!,
                     ],
+                    stops: const [0, 0.55, 1],
                   ),
+                ),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    _Glow(dx: -0.55 + 0.15 * t, dy: -0.45 + 0.1 * t, size: 320, opacity: 0.14 * bloom),
+                    _Glow(dx: 0.6 - 0.12 * t, dy: 0.55 - 0.1 * t, size: 280, opacity: 0.12 * bloom),
+                    Opacity(
+                      // Faint while it covers the screen, solid once small.
+                      opacity: 0.25 + 0.75 * appear,
+                      child: Transform.scale(
+                        scale: scale * (1 + 0.04 * out),
+                        child: child,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           );
         },
+        child: Semantics(
+          label: 'Gia Ký, sổ tay gia đình',
+          child: Image.asset(
+            'assets/brand/giaky_intro_lockup.png',
+            width: _logoWidth,
+            filterQuality: FilterQuality.medium,
+          ),
+        ),
       ),
     );
   }

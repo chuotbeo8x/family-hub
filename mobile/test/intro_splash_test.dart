@@ -7,7 +7,7 @@ void main() {
   testWidgets('opening screen plays once, then gets out of the way', (t) async {
     await t.pumpWidget(FamilyHubApp(initialState: FamilyHubState(), showIntro: true));
     expect(find.byType(IntroSplash), findsOneWidget);
-    await t.pump(const Duration(milliseconds: 2000));
+    await t.pump(const Duration(milliseconds: 2300));
     await t.pump();
     expect(find.byType(IntroSplash), findsNothing);
   });

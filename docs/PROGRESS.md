@@ -11,6 +11,7 @@
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
+- 28/11/2026 — Màn mở app làm lại: logo xếp dọc (biểu tượng trên, "Gia Ký · Sổ tay gia đình" dưới), không thêm chữ; bắt đầu phóng to kín màn rồi thu nhỏ dần về giữa (~2,1 giây) trên nền gradient. Màn chờ hệ thống chỉ còn nền màu, không biểu tượng, để không bị nhảy hình.
 - 28/11/2026 — Icon và màn mở app: icon nền gradient hồng-cam-vàng, biểu tượng trắng nhỏ lại (44dp/108dp thay ~57dp), có lớp monochrome cho Android 13. Màn chờ hệ thống nền màu thương hiệu + biểu tượng trắng; sau đó màn mở app động (~1,9 giây): nền nở thành gradient, vòng sóng lan, biểu tượng nảy rồi nâng lên, hiện chữ Gia Ký và "Gìn giữ nếp nhà", mờ dần vào app. Bật "giảm chuyển động" thì chỉ mờ nhanh. 2 test mới.
 - 28/11/2026 — Lời mời có loại: Ăn uống / Họp mặt / Đi chơi, việc khác. App đoán sẵn theo tên sự kiện (giỗ, cỗ, thọ, cưới… là Ăn uống; họp, tảo mộ là Họp mặt), người tạo đổi được. Chỉ Ăn uống mới hỏi số người một mâm và đếm mâm; loại khác hiện "Chưa trả lời" thay ô Mâm, tin gửi số không nhắc mâm. Lời mời cũ giữ là Ăn uống. 2 test mới.
 - 28/11/2026 — Tiện ích: bỏ Đếm ngược, thêm "Tử vi & xem ngày" (tham khảo): năm nay của từng người trong nhà (can chi, con giáp, mệnh nạp âm, sao chiếu mệnh, Tam tai, Kim lâu, Hoang ốc), hợp tuổi giữa 2 người (tam hợp, lục hợp, lục xung, mệnh sinh/khắc), xem ngày (hoàng đạo/hắc đạo, trực, giờ hoàng đạo, xung tuổi ai trong nhà); xem tuổi người ngoài không lưu. Tính bằng công thức, không cần mạng. 3 test mới.

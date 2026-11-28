@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Splash before Flutter draws: brand gradient with the white mark. -->
+<!-- Splash before Flutter draws: just the brand gradient; the Flutter
+     intro brings the logo in. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@drawable/launch_gradient" />
-    <item>
-        <bitmap android:gravity="center" android:src="@drawable/splash_logo" />
-    </item>
 </layer-list>
