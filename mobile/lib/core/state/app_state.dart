@@ -3889,7 +3889,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         score += 42;
         if (tag == 'Hỏi thăm') tag = 'Giỗ chạp';
         reasons.add(
-            'Còn ${nextAnniv.daysUntil} ngày tới Giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})');
+            nextAnniv.daysUntil == 0
+                ? 'Hôm nay giỗ ${nextAnniv.member.relation}'
+                : 'Còn ${nextAnniv.daysUntil} ngày tới giỗ ${nextAnniv.member.relation}');
         customMsg ??=
             '${pron.selfPronoun[0].toUpperCase()}${pron.selfPronoun.substring(1)} chào ${pron.targetCall} ạ, sắp tới lễ Giỗ ${nextAnniv.member.relation} (${nextAnniv.solarDate.formatted}), gia đình cần chuẩn bị gì để ${pron.selfPronoun} phụ giúp ạ!';
       }
@@ -3953,10 +3955,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         if (tag == 'Hỏi thăm' && isFar) tag = 'Ở xa';
         if (daysSince != null) {
           reasons.add(
-              'Đã $daysSince ngày chưa hỏi thăm${isFar ? " (cách ~${distKm.round()} km)" : ""}');
+              'Đã $daysSince ngày chưa hỏi thăm');
         } else {
           reasons.add(
-              'Đến chu kỳ hỏi thăm định kỳ${isFar ? " (cách ~${distKm.round()} km)" : ""}');
+              'Đến lúc hỏi thăm');
         }
       } else if (isNearRemoteHome) {
         score += 28;
@@ -3978,7 +3980,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       results.add(CareSuggestion(
         id: 'care_${p.id}',
         personId: p.id,
-        personName: p.note.isNotEmpty ? '${p.name} (${p.note})' : p.name,
+        personName: p.name,
         relation: p.relation,
         phone: p.phone,
         province: provObj?.name ?? p.province,

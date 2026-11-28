@@ -227,7 +227,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.add_home_work_rounded, size: 18),
-                      label: hubButtonLabel('Tạo thêm không gian'),
+                      label: hubButtonLabel('Tạo mới'),
                       onPressed: () {
                         Navigator.pop(ctx);
                         showCreateSpaceSheet(context, state);
@@ -236,7 +236,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                   ),
                   const SizedBox(width: HubSpacing.xs),
                   Expanded(
-                    child: FilledButton.tonalIcon(
+                    child: OutlinedButton.icon(
                       icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
                       label: hubButtonLabel('Nhập mã mời'),
                       onPressed: () {

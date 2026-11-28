@@ -195,7 +195,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           _OnboardingChoiceCard(
             icon: Icons.add_home_work_rounded,
             color: AppTheme.primaryEmerald,
-            title: 'Tạo mới Gia đình của tôi',
+            title: 'Tạo gia đình mới',
             subtitle:
                 'Đặt tên gia đình và thêm người thân.',
             badge: 'Khuyên dùng',
@@ -208,7 +208,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           _OnboardingChoiceCard(
             icon: Icons.qr_code_scanner_rounded,
             color: AppTheme.accentIndigo,
-            title: 'Tôi có Mã mời / Quét QR',
+            title: 'Tôi có mã mời',
             subtitle:
                 'Vào gia đình hoặc dòng họ người thân đã tạo.',
             onTap: () async {
@@ -220,7 +220,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           _OnboardingChoiceCard(
             icon: Icons.elderly_rounded,
             color: AppTheme.primaryAmber,
-            title: 'Thiết lập máy cho Ông/Bà',
+            title: 'Máy của ông bà',
             subtitle:
                 'Nhập mã là dùng được, chữ lớn dễ nhìn.',
             onTap: () async {
@@ -649,7 +649,7 @@ class _OnboardingChoiceCard extends StatelessWidget {
       onTap: onTap,
       padding: const EdgeInsets.all(HubSpacing.md),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           SoftIconBadge(icon: icon, color: color, size: 48),
           const SizedBox(width: HubSpacing.sm),
@@ -657,36 +657,33 @@ class _OnboardingChoiceCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: HubFontSize.body,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.ink(context),
-                        ),
+                // Badge sits above the title so the title keeps one line.
+                if (badge != null) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: HubSpacing.xs, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppTheme.tintSurface(context, color),
+                      borderRadius: HubRadius.pillAll,
+                    ),
+                    child: Text(
+                      badge!,
+                      style: TextStyle(
+                        fontSize: HubFontSize.caption,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.accentText(context, color),
                       ),
                     ),
-                    if (badge != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: HubSpacing.xs, vertical: HubSpacing.xxs),
-                        decoration: BoxDecoration(
-                          color: AppTheme.tintSurface(context, color),
-                          borderRadius: HubRadius.pillAll,
-                        ),
-                        child: Text(
-                          badge!,
-                          style: TextStyle(
-                            fontSize: HubFontSize.caption,
-                            fontWeight: FontWeight.w700,
-                            color: color,
-                          ),
-                        ),
-                      ),
-                  ],
+                  ),
+                  const SizedBox(height: HubSpacing.xxs),
+                ],
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: HubFontSize.body,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.ink(context),
+                  ),
                 ),
                 const SizedBox(height: HubSpacing.xxs),
                 Text(

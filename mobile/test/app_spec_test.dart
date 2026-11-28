@@ -1127,9 +1127,9 @@ void main() {
       await tester.pumpWidget(FamilyHubApp(initialState: state));
       await tester.pumpAndSettle();
 
-      expect(find.text('Tạo mới Gia đình của tôi'), findsOneWidget);
-      expect(find.text('Tôi có Mã mời / Quét QR'), findsOneWidget);
-      expect(find.text('Thiết lập máy cho Ông/Bà'), findsOneWidget);
+      expect(find.text('Tạo gia đình mới'), findsOneWidget);
+      expect(find.text('Tôi có mã mời'), findsOneWidget);
+      expect(find.text('Máy của ông bà'), findsOneWidget);
       expect(find.text('Xem thử trước với dữ liệu mẫu'), findsOneWidget);
 
       // Tap Explore mode -> enters main shell with Explore Mode banner

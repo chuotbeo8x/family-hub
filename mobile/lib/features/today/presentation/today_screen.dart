@@ -1071,7 +1071,12 @@ class _TodayScreenState extends State<TodayScreen> {
     final filteredMeds = _spaceFilter == null
         ? state.medicineDoses
         : state.medicinesForSpace(_spaceFilter);
-    final todaySchedule = state.todayUnifiedItems(spaceFilter: _spaceFilter);
+    final todayAll = state.todayUnifiedItems(spaceFilter: _spaceFilter);
+    // Tasks have their own "Việc hôm nay" section, so the schedule list
+    // shows everything else (events, bills, anniversaries, health…).
+    final todaySchedule = todayAll
+        .where((i) => i.sourceType != CalendarSourceType.task)
+        .toList();
     final rawTodayTasks = state.todayTasks(spaceFilter: _spaceFilter);
     final myTasksList = rawTodayTasks
         .where((t) => state.isTaskAssignedToActingMember(t))
@@ -1087,7 +1092,7 @@ class _TodayScreenState extends State<TodayScreen> {
     final takenMeds = filteredMeds.where((d) => d.taken).length;
     final pendingCare = filteredCare.where((c) => !c.contacted).length;
     final pendingCount =
-        (totalMeds - takenMeds) + pendingCare + todaySchedule.length;
+        (totalMeds - takenMeds) + pendingCare + todayAll.length;
 
     final careCards = filteredCare.take(5).toList();
     if (_carePageIdx >= careCards.length && careCards.isNotEmpty) {
@@ -1780,7 +1785,9 @@ class _TodayScreenState extends State<TodayScreen> {
         const SizedBox(height: HubSpacing.md),
 
         // 3. QUICK GLANCE 2-UP TILES (Direct Deep-Link into Today Medicines & Anniversary Detail!)
-        Row(
+        IntrinsicHeight(
+          child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
               child: SoftSurfaceCard(
@@ -1813,7 +1820,7 @@ class _TodayScreenState extends State<TodayScreen> {
                     ),
                     const SizedBox(height: HubSpacing.sm),
                     Text(
-                      'Uống thuốc hôm nay',
+                      'Uống thuốc',
                       style: TextStyle(
                         fontSize: HubFontSize.small,
                         fontWeight: FontWeight.w700,
@@ -1925,6 +1932,7 @@ class _TodayScreenState extends State<TodayScreen> {
               ),
             ),
           ],
+        ),
         ),
 
         // 4. LỊCH & VIỆC HÔM NAY TỪ TẤT CẢ KHÔNG GIAN
@@ -2102,25 +2110,27 @@ class _TodayScreenState extends State<TodayScreen> {
                                       ),
                                     ),
                                     const SizedBox(height: HubSpacing.xxs),
-                                    Wrap(
-                                      spacing: 6,
-                                      runSpacing: 4,
-                                      children: [
-                                        StatusPill(
-                                          label: task.spaceOwner.shortLabel,
-                                          backgroundColor:
-                                              spColor.withValues(alpha: 0.14),
-                                          textColor: spColor,
-                                          fontSize: HubFontSize.caption,
-                                        ),
-                                        Text(
-                                          '$assigneeLabel • ${task.scheduleSummary}',
+                                    Text.rich(
+                                      TextSpan(children: [
+                                        TextSpan(
+                                          text: task.spaceOwner.shortLabel,
                                           style: TextStyle(
-                                            fontSize: HubFontSize.caption,
-                                            color: AppTheme.muted(context),
+                                            color: AppTheme.accentText(
+                                                context, spColor),
+                                            fontWeight: FontWeight.w700,
                                           ),
                                         ),
-                                      ],
+                                        TextSpan(
+                                          text:
+                                              ' · $assigneeLabel · ${task.scheduleSummary}',
+                                        ),
+                                      ]),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: HubFontSize.caption,
+                                        color: AppTheme.muted(context),
+                                      ),
                                     ),
                                   ],
                                 ),

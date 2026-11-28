@@ -351,7 +351,7 @@ class SpaceInvite {
 
   String get shareMessage {
     if (isSeniorPairing) {
-      return 'Mã ghép máy cho ${targetPersonName ?? "ông bà"} vào $spaceName trên Family Hub: $code. Mở Family Hub, chọn "Thiết lập máy cho Ông/Bà" rồi nhập mã.';
+      return 'Mã ghép máy cho ${targetPersonName ?? "ông bà"} vào $spaceName trên Family Hub: $code. Mở Family Hub, chọn "Máy của ông bà" rồi nhập mã.';
     }
     if (isDirectInvite) {
       return '$createdByName mời $targetPersonName tham gia "$spaceName" trên Family Hub. Tải app và nhập mã mời: $code ($deepLink)';
