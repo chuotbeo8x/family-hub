@@ -151,7 +151,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
                     icon: Icons.event_note_rounded,
                     color: AppTheme.primaryAmberDark,
                     title: 'Lịch giỗ chạp',
-                    subtitle: '${deceased.length} ngày giỗ Âm → Dương',
+                    subtitle: '${deceased.length} ngày giỗ',
                     onTap: () => setState(
                         () => _selectedKind = _ClanPdfKind.anniversaryCalendar),
                   ),

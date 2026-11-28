@@ -140,9 +140,10 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               title: Text(group.title),
               actions: [_spacePill(state)],
               bottom: TabBar(
-                isScrollable: group.children.length > 2,
+                // Up to 3 tabs fill the width; more scroll.
+                isScrollable: group.children.length > 3,
                 tabAlignment:
-                    group.children.length > 2 ? TabAlignment.start : TabAlignment.fill,
+                    group.children.length > 3 ? TabAlignment.start : TabAlignment.fill,
                 indicatorColor: AppTheme.accentText(context, group.color),
                 labelColor: AppTheme.accentText(context, group.color),
                 labelStyle: const TextStyle(fontFamily: AppTheme.fontFamily,
@@ -551,7 +552,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             crossAxisSpacing: HubSpacing.sm,
             mainAxisSpacing: HubSpacing.sm,
             mainAxisExtent:
-                100 + 108 * MediaQuery.textScalerOf(context).scale(16) / 16,
+                92 + 108 * MediaQuery.textScalerOf(context).scale(16) / 16,
           ),
           itemBuilder: (ctx, idx) {
             final group = groups[idx];
@@ -588,9 +589,13 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                         ),
                     ],
                   ),
-                  const Spacer(),
+                  // Text sits right under the icon (no gap in the middle of
+                  // the card); spare height stays at the bottom.
+                  const SizedBox(height: HubSpacing.sm),
                   Text(
                     group.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: HubFontSize.body,
                       fontWeight: FontWeight.w700,
@@ -1680,8 +1685,12 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                               ? AppTheme.primaryEmerald
                               : AppTheme.loveRose,
                         ),
+                        // Time lives on the reminder line below, so the
+                        // name stays on one line.
                         title: Text(
-                          '${spaceMeds[i].title} (${spaceMeds[i].timeLabel})',
+                          spaceMeds[i].title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: HubFontSize.small,
@@ -1694,27 +1703,21 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${spaceMeds[i].memberName} • ${spaceMeds[i].dosage}',
+                              '${spaceMeds[i].memberName} · ${spaceMeds[i].dosage}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: HubFontSize.caption),
                             ),
                             const SizedBox(height: HubSpacing.xxs),
                             Row(
                               children: [
-                                Icon(
-                                  spaceMeds[i].alarmEnabled
-                                      ? Icons.notifications_active_rounded
-                                      : Icons.notifications_off_rounded,
-                                  size: 14,
-                                  color: spaceMeds[i].alarmEnabled
-                                      ? AppTheme.loveRose
-                                      : AppTheme.muted(context),
-                                ),
-                                const SizedBox(width: HubSpacing.xxs),
                                 Expanded(
                                   child: Text(
                                     spaceMeds[i].alarmEnabled
                                         ? spaceMeds[i].scheduleSummary
-                                        : 'Tạm tắt chuông • ${spaceMeds[i].mealTiming}',
+                                        : 'Tạm tắt chuông · ${spaceMeds[i].mealTiming}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: HubFontSize.caption,
                                       fontWeight: FontWeight.w600,
@@ -1978,11 +1981,6 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           title: 'Hồ sơ học tập & kỳ thi',
           actionLabel: '+ Kỳ thi',
           onAction: () => _showExamEditorDialog(context, state),
-        ),
-        const SizedBox(height: HubSpacing.xxs),
-        Text(
-          'Ngày thi sẽ hiện trong Lịch.',
-          style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
         ),
         const SizedBox(height: HubSpacing.xs),
         if (spaceExams.isEmpty)
@@ -2668,13 +2666,13 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               options: const [
                 HubSelectOption(
                   value: 'FAMILY',
-                  label: 'Dùng chung Gia đình',
+                  label: 'Gia đình',
                   icon: Icons.home_rounded,
                   color: AppTheme.primaryEmerald,
                 ),
                 HubSelectOption(
                   value: 'PERSONAL',
-                  label: 'Riêng tư Cá nhân',
+                  label: 'Cá nhân',
                   icon: Icons.person_rounded,
                   color: AppTheme.accentIndigo,
                 ),

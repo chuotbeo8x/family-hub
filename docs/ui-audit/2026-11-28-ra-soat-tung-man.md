@@ -25,3 +25,17 @@ Cách làm: chụp từng màn bằng font thật (sáng, tối, trang dài, ch�
 | Form thêm việc | "Giờ thực hiện (tùy chọn)" rớt dòng | "Giờ (tùy chọn)" |
 | Mọi form | Nút Lưu mỗi form một màu (xanh ngọc, hổ phách…) | Nút Lưu luôn màu chính của theme |
 | Lịch tuần, tháng, tối, mùa Tết | Ổn | — |
+
+## Đợt 3 — Sổ tay
+
+| Màn | Lỗi nhìn thấy | Đã sửa |
+|---|---|---|
+| Lưới Sổ tay | Khoảng trống lớn giữa icon và tên (chữ bị đẩy xuống đáy thẻ) | Chữ ngay dưới icon, thẻ thấp hơn, tên tối đa 2 dòng |
+| Tab trong mục (Y tế · Thực đơn · Học tập) | 3 tab dồn trái, bên phải trống | ≤ 3 tab chia đều cả chiều ngang |
+| Tủ thuốc | Tên kèm giờ rớt dòng; mô tả 3 dòng; dòng chuông rớt dòng | Tên một dòng (giờ nằm ở dòng nhắc), mô tả và dòng nhắc mỗi thứ một dòng |
+| Việc nhà | 3 nhãn (người, lặp, hạn) rớt 2 hàng | Một dòng chữ "Người · Lặp · Hạn" |
+| Kế hoạch | Khoảng ngày hiện ô vuông (mũi tên → không có trong font) | Dùng "–" |
+| Form kế hoạch | Nút "Đến 28/12/2026" rớt dòng | Nhãn ngày giữ một dòng |
+| Form ghi chú | "Dùng chung Gia đình / Riêng tư Cá nhân" dài | "Gia đình / Cá nhân" |
+| Học tập | Còn dòng "Ngày thi sẽ hiện trong Lịch." | Bỏ |
+| Thực đơn, Nếp nhà, Ghi chú | Ổn | — |

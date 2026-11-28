@@ -549,32 +549,28 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                                     : AppTheme.ink(context),
                               ),
                             ),
-                            const SizedBox(height: HubSpacing.xs),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                StatusPill(
-                                  label: assigneeLabel,
-                                  backgroundColor: HubColors.accent(context, AppTheme.accentTealDark).tint,
-                                  textColor: HubColors.accent(context, AppTheme.accentTealDark).onTint,
-                                  icon: Icons.person_rounded,
-                                  fontSize: HubFontSize.caption,
+                            const SizedBox(height: HubSpacing.xxs),
+                            // One info line instead of three pills that wrap.
+                            Text.rich(
+                              TextSpan(children: [
+                                TextSpan(
+                                  text: assigneeLabel,
+                                  style: TextStyle(
+                                    color: AppTheme.accentText(
+                                        context, AppTheme.accentTealDark),
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
-                                StatusPill(
-                                  label: task.scheduleSummary,
-                                  backgroundColor: AppTheme.subtleBg(context),
-                                  textColor: AppTheme.muted(context),
-                                  icon: Icons.repeat_rounded,
-                                  fontSize: HubFontSize.caption,
-                                ),
-                                StatusPill(
-                                  label: 'Hạn ${task.dueDate}',
-                                  backgroundColor: AppTheme.subtleBg(context),
-                                  textColor: AppTheme.muted(context),
-                                  fontSize: HubFontSize.caption,
-                                ),
-                              ],
+                                TextSpan(
+                                    text:
+                                        ' · ${task.scheduleSummary} · Hạn ${task.dueDate}'),
+                              ]),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: HubFontSize.caption,
+                                color: AppTheme.muted(context),
+                              ),
                             ),
                             if (task.note.isNotEmpty) ...[
                               const SizedBox(height: HubSpacing.xs),
@@ -747,7 +743,7 @@ class PlansModuleView extends StatelessWidget {
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.play_arrow_rounded, size: 17),
-                    label: Text('Từ ${_formatDdMmYyyy(startDate)}'),
+                    label: FittedBox(fit: BoxFit.scaleDown, child: Text('Từ ${_formatDdMmYyyy(startDate)}', maxLines: 1)),
                     onPressed: () async {
                       final p = await showDatePicker(
                         context: pageCtx,
@@ -763,7 +759,7 @@ class PlansModuleView extends StatelessWidget {
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.flag_rounded, size: 17),
-                    label: Text('Đến ${_formatDdMmYyyy(endDate)}'),
+                    label: FittedBox(fit: BoxFit.scaleDown, child: Text('Đến ${_formatDdMmYyyy(endDate)}', maxLines: 1)),
                     onPressed: () async {
                       final p = await showDatePicker(
                         context: pageCtx,
@@ -874,7 +870,7 @@ class PlansModuleView extends StatelessWidget {
                         runSpacing: 6,
                         children: [
                           StatusPill(
-                            label: '${plan.startDate} → ${plan.endDate}',
+                            label: '${plan.startDate} – ${plan.endDate}',
                             backgroundColor: HubColors.accent(context, HubColors.accent(context, AppTheme.accentViolet).onTint).tint,
                             textColor: HubColors.accent(context, AppTheme.accentViolet).onTint,
                             fontSize: HubFontSize.caption,
@@ -1093,7 +1089,7 @@ class _PlanDetailPage extends StatelessWidget {
                       runSpacing: 6,
                       children: [
                         StatusPill(
-                          label: '${plan.startDate} → ${plan.endDate}',
+                          label: '${plan.startDate} – ${plan.endDate}',
                           backgroundColor: HubColors.accent(context, HubColors.accent(context, AppTheme.accentViolet).onTint).tint,
                           textColor: HubColors.accent(context, AppTheme.accentViolet).onTint,
                         ),
