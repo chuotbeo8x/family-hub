@@ -164,6 +164,7 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - **Thực đơn tuần:** Gắn thẻ **Kiêng ăn / Dị ứng** của từng người trong nhà + đẩy nguyên liệu sang Danh sách đi chợ.
   - **Học tập:** Bổ sung **Lịch học thêm / Đưa đón con** lặp theo thứ trong tuần.
 
+- **Đã làm (28/11/2026, v16 nấc 2c):** Sổ khám bệnh theo từng người (ngày, nơi khám, chẩn đoán, lời dặn, hẹn tái khám, ảnh đơn thuốc). Đếm thuốc: nhập số viên còn và số viên mỗi ngày, app tự trừ theo ngày và nhắc mua thêm khi còn 5 ngày (thông báo trong Hộp thư). Chỉ số ông bà: huyết áp, đường huyết, cân nặng, có biểu đồ; vượt ngưỡng (huyết áp từ 140/90 hoặc dưới 90/60, đường huyết từ 7,0 hoặc dưới 3,9, cân nặng đổi từ 3 kg) thì báo vào nhóm gia đình và Hộp thư. Thực đơn: thẻ kiêng ăn / dị ứng theo người, cảnh báo món trùng ("Dị ứng tôm" gặp "canh bí xanh tôm"), nút đưa món một ngày sang Danh sách đi chợ. Học tập: lịch học thêm / đưa đón lặp theo thứ, hiện trên Lịch.
 ---
 
 ## DEC-014: Cụm Tài Sản & Giấy Tờ — Nhắc hạn Két sắt, Bảo dưỡng theo Km & Thợ ruột
@@ -172,6 +173,7 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - **Két Sắt Số:** Tự động nhắc **ngày hết hạn giấy tờ quan trọng** (Hộ chiếu, CCCD, Bằng lái, Hợp đồng bảo hiểm/thuê nhà) trước 30/90 ngày và đồng bộ lên Lịch.
   - **Phương tiện & Gia dụng:** Bổ sung **Nhật ký bảo dưỡng theo số Km (ODO)** cho xe, cùng mục nhỏ **Thiết bị gia dụng & Danh bạ thợ ruột gia đình** (bảo hành + gọi thợ 1 chạm).
 
+- **Đã làm (28/11/2026, v16 nấc 2c):** Giấy tờ trong Két có ngày hết hạn (thêm loại Hộ chiếu, Bằng lái, Bảo hiểm, Hợp đồng thuê nhà); nhắc trước 90 và 30 ngày trong Hộp thư, hiện trên Lịch ở mốc 90, 30 ngày và ngày hết hạn; mục "Giấy tờ sắp hết hạn" đầu Két. Xe: nhật ký bảo dưỡng theo km (thay dầu, lọc gió, lốp, má phanh…), tự đặt mốc lần tới, nhắc khi còn 300 km, ODO tự cập nhật. Mục mới "Gia dụng": thiết bị, hạn bảo hành, thợ ruột, gọi thợ một chạm.
 ---
 
 ## DEC-015: Cụm Nếp Nhà & Ghi Chép — Chế độ Đọc Văn Khấn thông minh (Prayer Mode)
@@ -193,6 +195,7 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
 
 
 - **Đã làm phần 1 (28/11/2026, v15 nấc 1c):** Tra cứu xưng hô giữa 2 người bất kỳ (hai chiều + đường nối qua tổ chung gần nhất); Hành trình tảo mộ (nhóm theo nghĩa trang, chỉ đường từng mộ, "Đi lần lượt" qua mọi mộ có vị trí, đánh dấu đã viếng, tình trạng mộ và ghi chú tu sửa). Mở từ nút ⋯ trên cây gia phả, nút "Xưng hô với tôi" ở thẻ người, nút "Tảo mộ" dịp Thanh minh ở Hôm nay. Sổ Vàng Khuyến Học (phần 2) làm ở Đợt 2.
+- **Đã làm phần 2 (28/11/2026, v16 nấc 2c):** Sổ Vàng Khuyến Học: phụ huynh nộp giấy khen (ảnh, thành tích, năm học) → ban khuyến học duyệt ở Khuyến học hoặc Hộp thư > Cần duyệt, có thể kèm phần thưởng → lên Bảng vàng; trả lại thì ghi lý do cho phụ huynh xem.
 ---
 
 ## DEC-017: Nâng cấp Chế Độ Người Cao Tuổi (Senior Mode) — Chăm sóc từ xa & Chống bấm nhầm

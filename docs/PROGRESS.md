@@ -11,6 +11,7 @@
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
+- 28/11/2026 — v16 nấc 2c (DEC-013, DEC-014, DEC-016 phần 2): sổ khám bệnh, đếm thuốc còn lại, chỉ số ông bà có ngưỡng báo, kiêng ăn & đưa món sang đi chợ, lịch học thêm, hạn giấy tờ trong Két (nhắc 90/30 ngày, có trên Lịch), bảo dưỡng xe theo km, gia dụng & thợ ruột, Sổ Vàng Khuyến Học có duyệt. Hết Đợt 2 (v16). 11 test mới.
 - 28/11/2026 — v16 nấc 2b (DEC-011, DEC-008): Thu chi theo tháng + so tháng trước, ngân sách theo danh mục 3 màu, "Đóng kỳ tháng này" cho khoản vay, Quỹ họ theo đợt (VietQR, thủ quỹ xác nhận, ẩn số tiền, bút toán điều chỉnh, ảnh hoá đơn, báo cáo PDF). Thêm thư viện qr_flutter. 12 test mới.
 - 28/11/2026 — v16 nấc 2a (DEC-015, DEC-012): chế độ đọc văn khấn (màn sáng, cỡ chữ, tự điền ngày âm/can chi/gia chủ/địa chỉ), chốt đơn đi chợ vào Thu chi, 4 checklist mẫu, việc lặp theo ngày âm. 8 test mới.
 - 28/11/2026 — Đổi tên và logo thành Gia Ký · Sổ tay gia đình (DEC-033): icon app, màn khởi động, màn bắt đầu, tên app và các tin nhắn chia sẻ; giữ màu xanh lục.

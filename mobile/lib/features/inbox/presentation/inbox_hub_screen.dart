@@ -7,6 +7,7 @@ import '../../events/presentation/invitation_screens.dart';
 import 'conversation_screens.dart';
 import '../../clan_fund/presentation/clan_fund_screen.dart';
 import '../../../core/utils/money_format.dart';
+import '../../care/presentation/care_screens.dart';
 import 'notification_grouping.dart';
 
 /// Unified Notification Center, Structured 3-Channel Messaging, and Action/RSVP Inbox (v12).
@@ -41,7 +42,8 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     final pendingApprovals = state.pendingClaimRequests.length +
         (state.emergencyGrant.isValidAt(DateTime.now()) ? 1 : 0) +
         (state.canEditGenealogy ? state.pendingTreeChanges.length : 0) +
-        (state.canManageFund ? state.pendingFundEntries.length : 0);
+        (state.canManageFund ? state.pendingFundEntries.length : 0) +
+        (state.canReviewScholarship ? state.pendingScholarships.length : 0);
 
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
@@ -676,6 +678,14 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
             const SizedBox(height: HubSpacing.xs),
           ],
 
+        if (state.canReviewScholarship && state.pendingScholarships.isNotEmpty) ...[
+          const SizedBox(height: HubSpacing.md),
+          SectionHeader(title: 'Khuyến học chờ duyệt (${state.pendingScholarships.length})'),
+          const SizedBox(height: HubSpacing.xs),
+          HubListGroup(children: [
+            for (final sub in state.pendingScholarships) ScholarshipReviewRow(submission: sub),
+          ]),
+        ],
         if (state.canManageFund && state.pendingFundEntries.isNotEmpty) ...[
           const SizedBox(height: HubSpacing.md),
           SectionHeader(

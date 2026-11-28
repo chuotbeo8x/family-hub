@@ -15,6 +15,7 @@ import 'health_study_forms.dart';
 import 'item_detail_sheets.dart';
 import 'heritage_module_view.dart';
 import 'tasks_plans_views.dart';
+import '../../care/presentation/care_screens.dart';
 import '../../../core/utils/money_format.dart';
 
 /// Opens Space Settings (Tab 2) for configuring the active space's features.
@@ -359,6 +360,12 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           label: 'Phương tiện',
           icon: Icons.directions_car_rounded,
         ),
+      if (space == AppSpace.family)
+        const _SubModuleEntry(
+          id: 'appliances',
+          label: 'Gia dụng',
+          icon: Icons.kitchen_rounded,
+        ),
     ];
     groups.add(_GroupModuleCardData(
       title: assetChildren.length == 1
@@ -702,6 +709,8 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         return _buildMealsView(context, state);
       case 'scholarship':
         return _buildScholarshipOnlyView(context, state);
+      case 'appliances':
+        return const AppliancesView();
       case 'genealogy_book':
         return _buildGenealogyBookView(context, state);
       default:
@@ -762,6 +771,9 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           ),
         ),
         const SizedBox(height: HubSpacing.md),
+        const ScholarshipSubmissionsSection(),
+        const SectionHeader(title: 'Bảng vàng'),
+        const SizedBox(height: HubSpacing.xs),
         if (awards.isEmpty)
           SoftSurfaceCard(
             padding: const EdgeInsets.all(HubSpacing.md),
@@ -1264,6 +1276,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     return ListView(
       padding: hubPagePadding(context, top: 8, bottom: 28),
       children: [
+        const HealthExtrasSection(),
         SoftSurfaceCard(
           padding: const EdgeInsets.all(HubSpacing.md),
           child: Column(
@@ -1493,6 +1506,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     return ListView(
       padding: hubPagePadding(context, top: 8, bottom: 28),
       children: [
+        const ClassScheduleSection(),
         SectionHeader(
           title: 'Hồ sơ học tập & kỳ thi',
           actionLabel: '+ Kỳ thi',
@@ -1673,6 +1687,16 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 ),
               ],
               const SizedBox(height: HubSpacing.md),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
+                icon: const Icon(Icons.build_outlined),
+                label: const Text('Nhật ký bảo dưỡng theo km'),
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  openMaintenance(context, v.id);
+                },
+              ),
+              const SizedBox(height: HubSpacing.xs),
               Row(
                 children: [
                   Expanded(
@@ -1859,6 +1883,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       body: ListView(
         padding: hubPagePadding(context, top: 8, bottom: HubSpacing.fabSafe),
         children: [
+          const VehicleServiceSection(),
           const SectionHeader(title: 'Phương tiện và bảo dưỡng'),
           const SizedBox(height: HubSpacing.sm),
           if (spaceVehicles.isEmpty)
@@ -2409,6 +2434,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     return ListView(
       padding: hubPagePadding(context, top: 8, bottom: 28),
       children: [
+        const MealExtrasSection(),
         const SectionHeader(title: 'Thực đơn tuần'),
         const SizedBox(height: HubSpacing.sm),
         SoftSurfaceCard(

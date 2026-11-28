@@ -5,6 +5,7 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_select.dart';
+import '../../care/presentation/care_screens.dart';
 import '../../../core/widgets/member_picker.dart';
 
 class VaultScreen extends StatefulWidget {
@@ -43,6 +44,12 @@ class _VaultScreenState extends State<VaultScreen> {
     String spaceOwner =
         existing?.spaceOwner ?? spaceToOwnerCode(state.activeSpace);
     String? pickedImagePath;
+    DateTime? expiry = existing == null
+        ? null
+        : FamilyHubState.parseDdMmYyyy(existing.expiryDate);
+    String expiryText() => expiry == null
+        ? ''
+        : '${expiry!.day.toString().padLeft(2, '0')}/${expiry!.month.toString().padLeft(2, '0')}/${expiry!.year}';
 
     await openFullScreenForm(
       context: context,
@@ -90,6 +97,7 @@ class _VaultScreenState extends State<VaultScreen> {
             note: noteCtrl.text.trim(),
             encryptedFilePath: encPath,
             ivBase64: ivBase64,
+            expiryDate: expiryText(),
           ));
         } else {
           state.updateVaultDocument(existing.copyWith(
@@ -101,6 +109,7 @@ class _VaultScreenState extends State<VaultScreen> {
             note: noteCtrl.text.trim(),
             encryptedFilePath: encPath,
             ivBase64: ivBase64,
+            expiryDate: expiryText(),
           ));
         }
         return true;
@@ -127,6 +136,30 @@ class _VaultScreenState extends State<VaultScreen> {
                   subtitle: 'Giấy tờ tùy thân, định danh',
                   icon: Icons.badge_outlined,
                   color: Color(0xFF2563EB),
+                ),
+                HubSelectOption(
+                  value: 'Hộ chiếu',
+                  label: 'Hộ chiếu',
+                  icon: Icons.flight_takeoff_rounded,
+                  color: Color(0xFF2563EB),
+                ),
+                HubSelectOption(
+                  value: 'Bằng lái',
+                  label: 'Bằng lái xe',
+                  icon: Icons.badge_outlined,
+                  color: AppTheme.primaryAmber,
+                ),
+                HubSelectOption(
+                  value: 'Bảo hiểm',
+                  label: 'Hợp đồng bảo hiểm',
+                  icon: Icons.health_and_safety_outlined,
+                  color: AppTheme.primaryEmerald,
+                ),
+                HubSelectOption(
+                  value: 'Hợp đồng thuê nhà',
+                  label: 'Hợp đồng thuê nhà',
+                  icon: Icons.key_outlined,
+                  color: AppTheme.loveRose,
                 ),
                 HubSelectOption(
                   value: 'Sổ Đỏ',
@@ -167,6 +200,41 @@ class _VaultScreenState extends State<VaultScreen> {
                 if (v != null) setFormState(() => docType = v);
               },
             ),
+            const SizedBox(height: HubSpacing.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.event_busy_outlined),
+                    label: Text(expiry == null
+                        ? 'Ngày hết hạn (nếu có)'
+                        : 'Hết hạn: ${expiryText()}'),
+                    onPressed: () async {
+                      final now = DateTime.now();
+                      final d = await showDatePicker(
+                        context: pageCtx,
+                        firstDate: DateTime(now.year - 5),
+                        lastDate: DateTime(now.year + 30),
+                        initialDate: expiry ?? now.add(const Duration(days: 365)),
+                      );
+                      if (d != null) setFormState(() => expiry = d);
+                    },
+                  ),
+                ),
+                if (expiry != null)
+                  IconButton(
+                    tooltip: 'Bỏ ngày hết hạn',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => setFormState(() => expiry = null),
+                  ),
+              ],
+            ),
+            if (expiry != null)
+              Padding(
+                padding: const EdgeInsets.only(top: HubSpacing.xxs),
+                child: Text('Nhắc trước 90 và 30 ngày, hiện trên Lịch.',
+                    style: HubText.caption(pageCtx)),
+              ),
             const SizedBox(height: HubSpacing.sm),
             HubChoiceChips<String>(
               label: 'Không gian lưu trữ',
@@ -774,6 +842,7 @@ class _VaultScreenState extends State<VaultScreen> {
           physics: AppTheme.scrollPhysics,
           padding: hubPagePadding(context, top: 12, bottom: 28),
           children: [
+            const ExpiringDocsSection(),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [

@@ -12,12 +12,14 @@ import '../utils/vietnamese_utils.dart';
 import '../../features/genealogy/data/branch_merge.dart';
 import 'plan_templates.dart';
 import '../../features/genealogy/data/genealogy_state.dart';
+import 'care_models.dart';
 import 'clan_fund_models.dart';
 import 'extra_module_models.dart';
 import 'identity_models.dart';
 import 'inbox_models.dart';
 import 'settings_models.dart';
 
+export 'care_models.dart';
 export 'clan_fund_models.dart';
 export 'extra_module_models.dart';
 export 'identity_models.dart';
@@ -633,6 +635,9 @@ class VaultDocument {
   final String? encryptedFilePath;
   final String? ivBase64;
 
+  /// dd/mm/yyyy when the paper expires (DEC-014), '' when it does not.
+  final String expiryDate;
+
   const VaultDocument({
     required this.id,
     required this.title,
@@ -643,6 +648,7 @@ class VaultDocument {
     this.note = '',
     this.encryptedFilePath,
     this.ivBase64,
+    this.expiryDate = '',
   });
 
   bool get hasEncryptedAttachment =>
@@ -660,6 +666,7 @@ class VaultDocument {
     String? note,
     String? encryptedFilePath,
     String? ivBase64,
+    String? expiryDate,
   }) =>
       VaultDocument(
         id: id,
@@ -671,12 +678,14 @@ class VaultDocument {
         note: note ?? this.note,
         encryptedFilePath: encryptedFilePath ?? this.encryptedFilePath,
         ivBase64: ivBase64 ?? this.ivBase64,
+        expiryDate: expiryDate ?? this.expiryDate,
       );
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'title': title,
         'type': type,
+        'expiryDate': expiryDate,
         'encryptedSize': encryptedSize,
         'updatedAt': updatedAt,
         'spaceOwner': spaceOwner,
@@ -695,6 +704,7 @@ class VaultDocument {
         note: j['note'] as String? ?? '',
         encryptedFilePath: j['encryptedFilePath'] as String?,
         ivBase64: j['ivBase64'] as String?,
+        expiryDate: j['expiryDate'] as String? ?? '',
       );
 }
 
@@ -4957,6 +4967,84 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         ));
       }
 
+      // 6b. Care and asset reminders (DEC-013, DEC-014, DEC-016)
+      if (_appSettings.notifyMedicine) {
+        for (final low in lowMedicines(now)) {
+          addItem(HubNotification(
+            id: 'live_stock_${low.dose.alarmId}',
+            space: low.dose.spaceOwner,
+            priority: low.daysLeft <= 2
+                ? NotificationPriority.p1Action
+                : NotificationPriority.p2Reminder,
+            category: NotificationCategory.medicine,
+            title: low.daysLeft == 0
+                ? 'Đã hết thuốc: ${low.dose.title}'
+                : 'Sắp hết thuốc: ${low.dose.title} (còn ${low.daysLeft} ngày)',
+            body: '${low.dose.memberName} • nhớ mua thêm',
+            createdAtIso: nowIso,
+            timeLabel: 'Còn ${low.daysLeft} ngày',
+          ));
+        }
+      }
+      for (final a in vitalAlerts(now)) {
+        addItem(HubNotification(
+          id: 'live_vital_${a.reading.id}',
+          space: AppSpace.family,
+          priority: NotificationPriority.p1Action,
+          category: NotificationCategory.care,
+          title: '${a.warning}: ${a.reading.personName}',
+          body: '${vitalKindLabels[a.reading.kind]} ${a.reading.display}. Gọi hỏi thăm.',
+          createdAtIso: a.reading.atIso,
+          timeLabel: '${a.reading.at.day}/${a.reading.at.month}',
+        ));
+      }
+      if (_appSettings.notifyBillsAndVehicles) {
+        for (final e in expiringDocs(now)) {
+          addItem(HubNotification(
+            id: 'live_docexp_${e.doc.id}_${e.daysLeft <= 30 ? 30 : 90}',
+            space: ownerCodeToSpace(e.doc.spaceOwner),
+            priority: e.daysLeft <= 30
+                ? NotificationPriority.p1Action
+                : NotificationPriority.p2Reminder,
+            category: NotificationCategory.security,
+            title: e.daysLeft < 0
+                ? 'Đã hết hạn: ${e.doc.title}'
+                : '${e.doc.type} hết hạn sau ${e.daysLeft} ngày',
+            body: '${e.doc.title} • hạn ${e.doc.expiryDate}',
+            createdAtIso: nowIso,
+            timeLabel: 'Hạn ${e.doc.expiryDate}',
+          ));
+        }
+        for (final d in servicesDue) {
+          addItem(HubNotification(
+            id: 'live_service_${d.log.id}',
+            space: d.vehicle.spaceOwner,
+            priority: NotificationPriority.p2Reminder,
+            category: NotificationCategory.task,
+            title: '${d.log.kind}: ${d.vehicle.name}',
+            body: d.kmLeft <= 0
+                ? 'Đã quá mốc ${formatKm(d.log.nextKm)} km'
+                : 'Còn ${formatKm(d.kmLeft)} km tới mốc ${formatKm(d.log.nextKm)} km',
+            createdAtIso: nowIso,
+            timeLabel: 'ODO ${formatKm(d.vehicle.odometerKm)} km',
+          ));
+        }
+      }
+      if (canReviewScholarship) {
+        for (final sub in pendingScholarships) {
+          addItem(HubNotification(
+            id: 'live_scholar_${sub.id}',
+            space: AppSpace.clan,
+            priority: NotificationPriority.p1Action,
+            category: NotificationCategory.approval,
+            title: 'Duyệt khuyến học: ${sub.studentName}',
+            body: '${sub.achievement} • ${sub.submittedBy} gửi',
+            createdAtIso: sub.submittedAtIso,
+            timeLabel: 'Chờ duyệt',
+          ));
+        }
+      }
+
       // 7. Saved / pushed notification history
       for (final saved in _savedNotifications) {
         addItem(saved);
@@ -6679,6 +6767,520 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _commit();
   }
 
+  // ==================== CARE, ASSETS, GOLDEN BOARD (Đợt 2 nấc 2c) ====================
+  final List<MedicalVisit> _medicalVisits = [
+    const MedicalVisit(
+      id: 'mv_1',
+      personId: 'fm5',
+      personName: 'Bà Nguyễn Thị Hoa',
+      date: '12/11/2026',
+      place: 'BV Bạch Mai, khoa Tim mạch',
+      diagnosis: 'Tăng huyết áp độ 1, ổn định',
+      note: 'Uống thuốc đều, ăn nhạt, tái khám sau 1 tháng',
+      nextVisit: '12/12/2026',
+    ),
+  ];
+  final List<MedicineStock> _medicineStocks = [
+    MedicineStock(
+      alarmId: 101,
+      pillsLeft: 30,
+      perDay: 1,
+      countedAtIso: DateTime(2026, 11, 1).toIso8601String(),
+    ),
+    MedicineStock(
+      alarmId: 102,
+      pillsLeft: 60,
+      perDay: 1,
+      countedAtIso: DateTime(2026, 11, 20).toIso8601String(),
+    ),
+  ];
+  final List<VitalReading> _vitals = [
+    const VitalReading(id: 'vt_1', personId: 'fm5', personName: 'Bà Nguyễn Thị Hoa', kind: 'bp', value: 132, value2: 84, atIso: '2026-11-22T07:00:00.000'),
+    const VitalReading(id: 'vt_2', personId: 'fm5', personName: 'Bà Nguyễn Thị Hoa', kind: 'bp', value: 128, value2: 80, atIso: '2026-11-25T07:00:00.000'),
+    const VitalReading(id: 'vt_3', personId: 'fm5', personName: 'Bà Nguyễn Thị Hoa', kind: 'bp', value: 146, value2: 92, atIso: '2026-11-28T07:00:00.000'),
+    const VitalReading(id: 'vt_4', personId: 'fm5', personName: 'Bà Nguyễn Thị Hoa', kind: 'sugar', value: 6.1, atIso: '2026-11-27T06:30:00.000'),
+    const VitalReading(id: 'vt_5', personId: 'fm5', personName: 'Bà Nguyễn Thị Hoa', kind: 'weight', value: 52, atIso: '2026-11-20T06:30:00.000'),
+  ];
+  final Map<String, List<String>> _dietTags = {
+    'fm5': ['Ăn nhạt', 'Kiêng mỡ'],
+    'fm4': ['Dị ứng tôm'],
+  };
+  final List<ClassSchedule> _classSchedules = [
+    const ClassSchedule(
+      id: 'cls_1',
+      personId: 'fm3',
+      personName: 'Nguyễn Minh An',
+      subject: 'Tiếng Anh',
+      weekdays: [2, 4],
+      time: '17:30',
+      place: 'Trung tâm Apollo Cầu Giấy',
+      driver: 'Mẹ Mai',
+    ),
+    const ClassSchedule(
+      id: 'cls_2',
+      personId: 'fm3',
+      personName: 'Nguyễn Minh An',
+      subject: 'Bơi',
+      weekdays: [7],
+      time: '08:00',
+      place: 'Bể bơi Thủ Lệ',
+      driver: 'Bố Hùng',
+    ),
+  ];
+  final List<MaintenanceLog> _maintenanceLogs = [
+    const MaintenanceLog(id: 'mt_1', vehicleId: 'veh_1', kind: 'Thay dầu', km: 31500, nextKm: 34500, date: '20/08/2026', cost: 1200000, note: 'Mazda Giải Phóng'),
+    const MaintenanceLog(id: 'mt_2', vehicleId: 'veh_2', kind: 'Thay dầu', km: 18500, nextKm: 21500, date: '02/11/2026', cost: 150000),
+  ];
+  final List<HomeAppliance> _appliances = [
+    const HomeAppliance(
+      id: 'ap_1',
+      name: 'Điều hoà phòng khách',
+      brand: 'Daikin 12000BTU',
+      boughtDate: '10/05/2025',
+      warrantyUntil: '10/05/2027',
+      repairerName: 'Anh Tuấn điện lạnh',
+      repairerPhone: '0912345678',
+    ),
+    const HomeAppliance(
+      id: 'ap_2',
+      name: 'Máy giặt',
+      brand: 'LG 9kg',
+      boughtDate: '01/03/2023',
+      warrantyUntil: '01/03/2025',
+      repairerName: 'Chú Bình sửa máy giặt',
+      repairerPhone: '0987654321',
+    ),
+  ];
+  final List<ScholarshipSubmission> _scholarshipSubmissions = [
+    const ScholarshipSubmission(
+      id: 'ss_1',
+      studentName: 'Nguyễn Minh An',
+      personId: 'm8',
+      achievement: 'Học sinh giỏi cấp quận môn Toán',
+      schoolYear: '2025-2026',
+      submittedBy: 'Trần Thị Mai',
+      submittedAtIso: '2026-11-24T20:00:00.000',
+    ),
+  ];
+
+  // --- Sổ khám bệnh
+  List<MedicalVisit> get medicalVisits {
+    final list = [..._medicalVisits];
+    list.sort((a, b) => (parseDdMmYyyy(b.date) ?? DateTime(2000))
+        .compareTo(parseDdMmYyyy(a.date) ?? DateTime(2000)));
+    return list;
+  }
+
+  List<MedicalVisit> medicalVisitsFor(String personId) =>
+      medicalVisits.where((v) => v.personId == personId).toList();
+
+  void saveMedicalVisit(MedicalVisit v) {
+    final i = _medicalVisits.indexWhere((x) => x.id == v.id);
+    if (i == -1) {
+      _medicalVisits.add(v);
+    } else {
+      _medicalVisits[i] = v;
+    }
+    _commit();
+  }
+
+  void removeMedicalVisit(String id) {
+    _medicalVisits.removeWhere((v) => v.id == id);
+    _commit();
+  }
+
+  // --- Tồn thuốc
+  MedicineStock? medicineStockFor(int alarmId) {
+    for (final st in _medicineStocks) {
+      if (st.alarmId == alarmId) return st;
+    }
+    return null;
+  }
+
+  void setMedicineStock(int alarmId, int pills, double perDay, {DateTime? at}) {
+    _medicineStocks.removeWhere((x) => x.alarmId == alarmId);
+    if (pills > 0 && perDay > 0) {
+      _medicineStocks.add(MedicineStock(
+        alarmId: alarmId,
+        pillsLeft: pills,
+        perDay: perDay,
+        countedAtIso: (at ?? DateTime.now()).toIso8601String(),
+      ));
+    }
+    _commit();
+  }
+
+  /// Medicines lasting [medicineLowDays] days or fewer.
+  List<({MedicineDose dose, int daysLeft})> lowMedicines([DateTime? now]) {
+    final at = now ?? DateTime.now();
+    final out = <({MedicineDose dose, int daysLeft})>[];
+    for (final d in _medicineDoses) {
+      final st = medicineStockFor(d.alarmId);
+      if (st == null) continue;
+      final left = st.daysLeft(at);
+      if (left <= medicineLowDays) out.add((dose: d, daysLeft: left));
+    }
+    out.sort((a, b) => a.daysLeft.compareTo(b.daysLeft));
+    return out;
+  }
+
+  // --- Chỉ số sức khoẻ
+  List<VitalReading> vitalsFor(String personId, {String? kind}) {
+    final list = _vitals
+        .where((v) => v.personId == personId && (kind == null || v.kind == kind))
+        .toList()
+      ..sort((a, b) => b.atIso.compareTo(a.atIso));
+    return list;
+  }
+
+  /// People with readings, newest first.
+  List<({String personId, String personName})> get vitalPeople {
+    final seen = <String>{};
+    final out = <({String personId, String personName})>[];
+    for (final v in [..._vitals]..sort((a, b) => b.atIso.compareTo(a.atIso))) {
+      if (seen.add(v.personId)) out.add((personId: v.personId, personName: v.personName));
+    }
+    return out;
+  }
+
+  String? warningFor(VitalReading r) {
+    final same = vitalsFor(r.personId, kind: r.kind);
+    final i = same.indexWhere((x) => x.id == r.id);
+    final prev = i >= 0 && i + 1 < same.length ? same[i + 1] : null;
+    return vitalWarning(r, previous: prev);
+  }
+
+  /// Latest reading of each kind that is out of range, within 3 days.
+  List<({VitalReading reading, String warning})> vitalAlerts([DateTime? now]) {
+    final at = now ?? DateTime.now();
+    final out = <({VitalReading reading, String warning})>[];
+    for (final p in vitalPeople) {
+      for (final kind in vitalKindLabels.keys) {
+        final list = vitalsFor(p.personId, kind: kind);
+        if (list.isEmpty) continue;
+        final r = list.first;
+        if (at.difference(r.at).inDays > 3) continue;
+        final w = warningFor(r);
+        if (w != null) out.add((reading: r, warning: w));
+      }
+    }
+    return out;
+  }
+
+  /// Records a reading; an out-of-range one is announced to the family.
+  VitalReading addVital({
+    required String personId,
+    required String personName,
+    required String kind,
+    required double value,
+    double? value2,
+    String note = '',
+    DateTime? at,
+  }) {
+    final r = VitalReading(
+      id: 'vt_${DateTime.now().microsecondsSinceEpoch}',
+      personId: personId,
+      personName: personName,
+      kind: kind,
+      value: value,
+      value2: value2,
+      atIso: (at ?? DateTime.now()).toIso8601String(),
+      note: note,
+    );
+    _vitals.add(r);
+    final w = warningFor(r);
+    if (w != null) {
+      _familyMessages.insert(
+        0,
+        FamilyMessage(
+          id: 'fmsg_vital_${r.id}',
+          senderPersonId: currentActorPersonId,
+          senderName: actingDisplayName,
+          content: '$w: $personName đo ${vitalKindLabels[kind]!.toLowerCase()} ${r.display}. Mọi người gọi hỏi thăm nhé.',
+          createdAtIso: r.atIso,
+          timeLabel: 'Vừa xong',
+          channel: MessageChannelType.familyChat,
+        ),
+      );
+    }
+    _commit();
+    return r;
+  }
+
+  void removeVital(String id) {
+    _vitals.removeWhere((v) => v.id == id);
+    _commit();
+  }
+
+  // --- Kiêng ăn / dị ứng
+  Map<String, List<String>> get dietTags => {
+        for (final e in _dietTags.entries) e.key: List.unmodifiable(e.value),
+      };
+
+  void setDietTags(String personId, List<String> tags) {
+    final clean = [for (final t in tags) if (t.trim().isNotEmpty) t.trim()];
+    if (clean.isEmpty) {
+      _dietTags.remove(personId);
+    } else {
+      _dietTags[personId] = clean;
+    }
+    _commit();
+  }
+
+  /// Ingredient words of a dish line ("Cá kho tộ + Rau muống luộc").
+  static List<String> mealIngredients(String meal) => [
+        for (final part in meal.split(RegExp(r'\s*(?:\+|,|;| và )\s*')))
+          if (part.trim().isNotEmpty) part.trim(),
+      ];
+
+  /// People whose tags clash with a dish: "Dị ứng tôm" → "tôm".
+  List<String> dietConflicts(String meal) {
+    final text = normalizeVietnamese(meal).toLowerCase();
+    final out = <String>[];
+    for (final e in _dietTags.entries) {
+      for (final tag in e.value) {
+        final m = RegExp(r'^(?:dị ứng|kiêng)\s+(.+)$', caseSensitive: false)
+            .firstMatch(tag.trim());
+        if (m == null) continue;
+        final word = normalizeVietnamese(m.group(1)!).toLowerCase();
+        if (word.isNotEmpty && text.contains(word)) {
+          out.add('${spaceMemberNameById(e.key)}: $tag');
+        }
+      }
+    }
+    return out;
+  }
+
+  static String formatKm(int km) {
+    final d = km.abs().toString();
+    final b = StringBuffer();
+    for (var i = 0; i < d.length; i++) {
+      if (i > 0 && (d.length - i) % 3 == 0) b.write('.');
+      b.write(d[i]);
+    }
+    return '${km < 0 ? '-' : ''}$b';
+  }
+
+  String spaceMemberNameById(String id) {
+    final m = _findSpaceMemberById(id);
+    return m?.name ?? id;
+  }
+
+  /// Puts a day's dishes on the shopping list; returns how many were new.
+  int pushMealToShopping(String day) {
+    final meal = _weeklyMeals[day];
+    if (meal == null) return 0;
+    var added = 0;
+    for (final item in mealIngredients(meal)) {
+      final exists = _shoppingList.any((s) =>
+          !s.bought && normalizeVietnamese(s.name) == normalizeVietnamese(item));
+      if (exists) continue;
+      _shoppingList.add(ShoppingItem(
+        id: 'shop_${DateTime.now().microsecondsSinceEpoch}_$added',
+        name: item,
+        spaceOwner: AppSpace.family,
+      ));
+      added++;
+    }
+    _commit();
+    return added;
+  }
+
+  // --- Lịch học thêm / đưa đón
+  List<ClassSchedule> get classSchedules => List.unmodifiable(_classSchedules);
+
+  List<ClassSchedule> classesOn(DateTime d) {
+    final list = _classSchedules.where((c) => c.occursOn(d)).toList()
+      ..sort((a, b) => a.time.compareTo(b.time));
+    return list;
+  }
+
+  void saveClassSchedule(ClassSchedule c) {
+    final i = _classSchedules.indexWhere((x) => x.id == c.id);
+    if (i == -1) {
+      _classSchedules.add(c);
+    } else {
+      _classSchedules[i] = c;
+    }
+    _commit();
+  }
+
+  void removeClassSchedule(String id) {
+    _classSchedules.removeWhere((c) => c.id == id);
+    _commit();
+  }
+
+  // --- Hạn giấy tờ
+  /// Papers expiring within 90 days (or already expired), soonest first.
+  List<({VaultDocument doc, int daysLeft})> expiringDocs([DateTime? now]) {
+    final at = now ?? DateTime.now();
+    final today = DateTime(at.year, at.month, at.day);
+    final out = <({VaultDocument doc, int daysLeft})>[];
+    for (final d in _vaultDocs) {
+      final exp = parseDdMmYyyy(d.expiryDate);
+      if (exp == null) continue;
+      final left = exp.difference(today).inDays;
+      if (left <= docExpiryRemindDays.first) out.add((doc: d, daysLeft: left));
+    }
+    out.sort((a, b) => a.daysLeft.compareTo(b.daysLeft));
+    return out;
+  }
+
+  // --- Bảo dưỡng xe
+  List<MaintenanceLog> maintenanceFor(String vehicleId) {
+    final list = _maintenanceLogs.where((m) => m.vehicleId == vehicleId).toList()
+      ..sort((a, b) => b.km.compareTo(a.km));
+    return list;
+  }
+
+  /// Next service of each kind for a vehicle (latest log of that kind).
+  List<({MaintenanceLog log, int kmLeft})> nextServices(String vehicleId) {
+    final v = _vehicles.where((x) => x.id == vehicleId).firstOrNull;
+    if (v == null) return const [];
+    final seen = <String>{};
+    final out = <({MaintenanceLog log, int kmLeft})>[];
+    for (final m in maintenanceFor(vehicleId)) {
+      if (!seen.add(m.kind) || m.nextKm <= 0) continue;
+      out.add((log: m, kmLeft: m.nextKm - v.odometerKm));
+    }
+    out.sort((a, b) => a.kmLeft.compareTo(b.kmLeft));
+    return out;
+  }
+
+  List<({VehicleRecord vehicle, MaintenanceLog log, int kmLeft})> get servicesDue {
+    final out = <({VehicleRecord vehicle, MaintenanceLog log, int kmLeft})>[];
+    for (final v in _vehicles) {
+      for (final n in nextServices(v.id)) {
+        if (n.kmLeft <= maintenanceSoonKm) {
+          out.add((vehicle: v, log: n.log, kmLeft: n.kmLeft));
+        }
+      }
+    }
+    return out;
+  }
+
+  /// Logs a service; the vehicle's ODO follows when the reading is higher.
+  MaintenanceLog addMaintenance({
+    required String vehicleId,
+    required String kind,
+    required int km,
+    int? nextKm,
+    int cost = 0,
+    String note = '',
+    DateTime? at,
+  }) {
+    final log = MaintenanceLog(
+      id: 'mt_${DateTime.now().microsecondsSinceEpoch}',
+      vehicleId: vehicleId,
+      kind: kind,
+      km: km,
+      nextKm: nextKm ?? (maintenanceKinds[kind] == null ? 0 : km + maintenanceKinds[kind]!),
+      date: expenseDateStamp(at),
+      cost: cost,
+      note: note,
+    );
+    _maintenanceLogs.add(log);
+    final i = _vehicles.indexWhere((v) => v.id == vehicleId);
+    if (i != -1 && km > _vehicles[i].odometerKm) {
+      _vehicles[i] = _vehicles[i].copyWith(odometerKm: km);
+    }
+    _commit();
+    return log;
+  }
+
+  void removeMaintenance(String id) {
+    _maintenanceLogs.removeWhere((m) => m.id == id);
+    _commit();
+  }
+
+  /// Updates the ODO only (e.g. read off the dashboard).
+  void setOdometer(String vehicleId, int km) {
+    final i = _vehicles.indexWhere((v) => v.id == vehicleId);
+    if (i == -1) return;
+    _vehicles[i] = _vehicles[i].copyWith(odometerKm: km);
+    _commit();
+  }
+
+  // --- Gia dụng & thợ
+  List<HomeAppliance> get appliances => List.unmodifiable(_appliances);
+
+  void saveAppliance(HomeAppliance a) {
+    final i = _appliances.indexWhere((x) => x.id == a.id);
+    if (i == -1) {
+      _appliances.add(a);
+    } else {
+      _appliances[i] = a;
+    }
+    _commit();
+  }
+
+  void removeAppliance(String id) {
+    _appliances.removeWhere((a) => a.id == id);
+    _commit();
+  }
+
+  // --- Sổ Vàng Khuyến Học
+  List<ScholarshipSubmission> get scholarshipSubmissions {
+    final list = [..._scholarshipSubmissions]
+      ..sort((a, b) => b.submittedAtIso.compareTo(a.submittedAtIso));
+    return list;
+  }
+
+  List<ScholarshipSubmission> get pendingScholarships =>
+      scholarshipSubmissions.where((s) => s.status == 'pending').toList();
+
+  /// The scholarship board: clan admins and editors.
+  bool get canReviewScholarship => canEditFinance(AppSpace.clan);
+
+  ScholarshipSubmission submitScholarship({
+    required String studentName,
+    String personId = '',
+    required String achievement,
+    required String schoolYear,
+    String? photoPath,
+  }) {
+    final sub = ScholarshipSubmission(
+      id: 'ss_${DateTime.now().microsecondsSinceEpoch}',
+      studentName: studentName.trim(),
+      personId: personId,
+      achievement: achievement.trim(),
+      schoolYear: schoolYear.trim(),
+      photoPath: photoPath,
+      submittedBy: actingDisplayName,
+      submittedAtIso: DateTime.now().toIso8601String(),
+    );
+    _scholarshipSubmissions.add(sub);
+    _commit();
+    return sub;
+  }
+
+  /// Approve puts the student on the golden board with [reward];
+  /// reject keeps the reason for the parent.
+  bool reviewScholarship(String id, {required bool approve, int reward = 0, String note = ''}) {
+    if (!canReviewScholarship) return false;
+    final i = _scholarshipSubmissions.indexWhere((x) => x.id == id);
+    if (i == -1 || _scholarshipSubmissions[i].status != 'pending') return false;
+    final sub = _scholarshipSubmissions[i];
+    _scholarshipSubmissions[i] = sub.withStatus(approve ? 'approved' : 'rejected', note.trim());
+    if (approve) {
+      _scholarshipAwards.insert(
+        0,
+        ScholarshipAward(
+          id: 'aw_${sub.id}',
+          studentName: sub.studentName,
+          achievement: sub.achievement,
+          schoolYear: sub.schoolYear,
+          rewardAmount: reward,
+          claimed: false,
+          spaceOwner: AppSpace.clan,
+          memberIds: sub.personId.isEmpty ? const [] : [sub.personId],
+        ),
+      );
+    }
+    _commit();
+    return true;
+  }
+
   // ==================== CLAN FUND BY CAMPAIGN (DEC-008) ====================
   final List<FundCampaign> _fundCampaigns = [
     const FundCampaign(
@@ -6972,6 +7574,17 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       updatedAt: '12/10/2026',
       spaceOwner: 'PERSONAL',
       note: 'Số CCCD: 03008800**** • Cấp tại Cục CSQLHC về TTXH',
+      expiryDate: '15/01/2027',
+    ),
+    const VaultDocument(
+      id: 'v6',
+      title: 'Hộ chiếu Trần Thị Mai',
+      type: 'Hộ chiếu',
+      encryptedSize: '900 KB · đã khoá',
+      updatedAt: '02/02/2020',
+      spaceOwner: 'FAMILY',
+      note: 'Cần làm lại trước chuyến đi Tết',
+      expiryDate: '20/12/2026',
     ),
     const VaultDocument(
       id: 'v2',
@@ -7893,6 +8506,46 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       }
     }
 
+    // 11. Paper expiry and the 90/30-day reminders (DEC-014)
+    for (final d in _vaultDocs) {
+      final exp = parseDdMmYyyy(d.expiryDate);
+      if (exp == null) continue;
+      final space = ownerCodeToSpace(d.spaceOwner);
+      if (!matches(space, CalendarSourceType.event)) continue;
+      final left = exp.difference(date).inDays;
+      if (left == 0 || docExpiryRemindDays.contains(left)) {
+        items.add(UnifiedCalendarItem(
+          id: 'u_docexp_${d.id}_$left',
+          sourceId: d.id,
+          sourceType: CalendarSourceType.event,
+          space: space,
+          date: date,
+          title: left == 0
+              ? 'Hết hạn: ${d.title}'
+              : 'Còn $left ngày: ${d.title} hết hạn',
+          subtitle: '${d.type} • hạn ${d.expiryDate}',
+        ));
+      }
+    }
+
+    // 12. Extra classes and school runs by weekday (DEC-013)
+    if (matches(AppSpace.family, CalendarSourceType.education)) {
+      for (final c in classesOn(date)) {
+        items.add(UnifiedCalendarItem(
+          id: 'u_class_${c.id}_${date.year}_${date.month}_${date.day}',
+          sourceId: c.id,
+          sourceType: CalendarSourceType.education,
+          space: AppSpace.family,
+          date: date,
+          title: '${c.time.isEmpty ? '' : '${c.time} '}${c.subject}: ${c.personName}',
+          subtitle: [
+            if (c.place.isNotEmpty) c.place,
+            if (c.driver.isNotEmpty) 'Đưa đón: ${c.driver}',
+          ].join(' • '),
+        ));
+      }
+    }
+
     final frozen = List<UnifiedCalendarItem>.unmodifiable(items);
     _calendarCache[cacheKey] = frozen;
     return frozen;
@@ -8218,6 +8871,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       'fundCampaigns': _fundCampaigns.map((e) => e.toJson()).toList(),
       'fundEntries': _fundEntries.map((e) => e.toJson()).toList(),
       'fundAccount': _fundAccount.toJson(),
+      'medicalVisits': _medicalVisits.map((e) => e.toJson()).toList(),
+      'medicineStocks': _medicineStocks.map((e) => e.toJson()).toList(),
+      'vitals': _vitals.map((e) => e.toJson()).toList(),
+      'dietTags': _dietTags,
+      'classSchedules': _classSchedules.map((e) => e.toJson()).toList(),
+      'maintenanceLogs': _maintenanceLogs.map((e) => e.toJson()).toList(),
+      'appliances': _appliances.map((e) => e.toJson()).toList(),
+      'scholarshipSubmissions': _scholarshipSubmissions.map((e) => e.toJson()).toList(),
       'vaultDocs': _vaultDocs.map((e) => e.toJson()).toList(),
       'vaultAuditLogs': _vaultAuditLogs.map((e) => e.toJson()).toList(),
       'emergencyGrant': _emergencyGrant.toJson(),
@@ -8404,6 +9065,19 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     loadList('recurringBills', _recurringBills, RecurringBill.fromJson);
     loadList('loans', _loans, LoanRecord.fromJson);
     loadList('fundCampaigns', _fundCampaigns, FundCampaign.fromJson);
+    loadList('medicalVisits', _medicalVisits, MedicalVisit.fromJson);
+    loadList('medicineStocks', _medicineStocks, MedicineStock.fromJson);
+    loadList('vitals', _vitals, VitalReading.fromJson);
+    loadList('classSchedules', _classSchedules, ClassSchedule.fromJson);
+    loadList('maintenanceLogs', _maintenanceLogs, MaintenanceLog.fromJson);
+    loadList('appliances', _appliances, HomeAppliance.fromJson);
+    loadList('scholarshipSubmissions', _scholarshipSubmissions, ScholarshipSubmission.fromJson);
+    if (j['dietTags'] is Map) {
+      _dietTags
+        ..clear()
+        ..addAll((j['dietTags'] as Map).map((k, v) => MapEntry(
+            k.toString(), [for (final t in v as List) t.toString()])));
+    }
     loadList('fundEntries', _fundEntries, FundEntry.fromJson);
     if (j['fundAccount'] is Map) {
       _fundAccount = FundAccount.fromJson(
