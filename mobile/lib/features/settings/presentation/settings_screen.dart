@@ -1262,87 +1262,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: HubSpacing.md),
 
-        // 2. Per-Space Module toggles (no technical CORE/OPTIONAL tags!)
-        SectionHeader(
-          title: 'Tính năng trên Sổ tay (${_editingSpace.shortLabel})',
-        ),
-        const SizedBox(height: HubSpacing.xxs),
-        Text(
-          'Thu chi và Két giấy tờ luôn bật.',
-          style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
-        ),
-        const SizedBox(height: HubSpacing.sm),
-        ...() {
-          final grouped = <String, List<ModuleMeta>>{};
-          for (final meta in FamilyHubState.optionalModulesMeta) {
-            grouped.putIfAbsent(meta.groupTitle, () => []).add(meta);
-          }
-          return grouped.entries.map((entry) => Padding(
-                padding: const EdgeInsets.only(bottom: HubSpacing.sm),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(left: HubSpacing.xxs, bottom: HubSpacing.xs),
-                      child: Text(
-                        entry.key.toUpperCase(),
-                        style: TextStyle(
-                          fontSize: HubFontSize.caption,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.4,
-                          color: AppTheme.muted(context),
-                        ),
-                      ),
-                    ),
-                    SoftSurfaceCard(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: HubSpacing.md, vertical: HubSpacing.xs),
-                      child: Column(
-                        children: [
-                          for (var i = 0; i < entry.value.length; i++) ...[
-                            if (i > 0) const Divider(height: 1),
-                            Builder(builder: (_) {
-                              final meta = entry.value[i];
-                              final enabled = cfg.isModuleEnabled(meta.id);
-                              return SwitchListTile.adaptive(
-                                contentPadding:
-                                    const EdgeInsets.symmetric(vertical: 2),
-                                secondary: SoftIconBadge(
-                                  icon: meta.icon,
-                                  color: enabled
-                                      ? cfg.accentColor
-                                      : AppTheme.inkMuted,
-                                  size: 38,
-                                ),
-                                title: Text(
-                                  meta.title,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: HubFontSize.small,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  meta.subtitle,
-                                  style: const TextStyle(fontSize: HubFontSize.caption),
-                                ),
-                                value: enabled,
-                                activeTrackColor: cfg.accentColor,
-                                onChanged: canManageSpace
-                                    ? (v) => state.toggleModule(
-                                        meta.id, v, _editingSpace)
-                                    : null,
-                              );
-                            }),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ));
-        }(),
-        const SizedBox(height: HubSpacing.md),
-
         // 3. Space Members & Access Hierarchy (for Family & Clan)
         if (_editingSpace != AppSpace.personal) ...[
           SectionHeader(
@@ -1478,6 +1397,87 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: HubSpacing.md),
         ],
+
+        // 2. Per-Space Module toggles (no technical CORE/OPTIONAL tags!)
+        SectionHeader(
+          title: 'Tính năng trên Sổ tay (${_editingSpace.shortLabel})',
+        ),
+        const SizedBox(height: HubSpacing.xxs),
+        Text(
+          'Thu chi và Két giấy tờ luôn bật.',
+          style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
+        ),
+        const SizedBox(height: HubSpacing.sm),
+        ...() {
+          final grouped = <String, List<ModuleMeta>>{};
+          for (final meta in FamilyHubState.modulesFor(_editingSpace)) {
+            grouped.putIfAbsent(meta.groupTitle, () => []).add(meta);
+          }
+          return grouped.entries.map((entry) => Padding(
+                padding: const EdgeInsets.only(bottom: HubSpacing.sm),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(left: HubSpacing.xxs, bottom: HubSpacing.xs),
+                      child: Text(
+                        entry.key.toUpperCase(),
+                        style: TextStyle(
+                          fontSize: HubFontSize.caption,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.4,
+                          color: AppTheme.muted(context),
+                        ),
+                      ),
+                    ),
+                    SoftSurfaceCard(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: HubSpacing.md, vertical: HubSpacing.xs),
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < entry.value.length; i++) ...[
+                            if (i > 0) const Divider(height: 1),
+                            Builder(builder: (_) {
+                              final meta = entry.value[i];
+                              final enabled = cfg.isModuleEnabled(meta.id);
+                              return SwitchListTile.adaptive(
+                                contentPadding:
+                                    const EdgeInsets.symmetric(vertical: 2),
+                                secondary: SoftIconBadge(
+                                  icon: meta.icon,
+                                  color: enabled
+                                      ? cfg.accentColor
+                                      : AppTheme.inkMuted,
+                                  size: 38,
+                                ),
+                                title: Text(
+                                  meta.title,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: HubFontSize.small,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  meta.subtitle,
+                                  style: const TextStyle(fontSize: HubFontSize.caption),
+                                ),
+                                value: enabled,
+                                activeTrackColor: cfg.accentColor,
+                                onChanged: canManageSpace
+                                    ? (v) => state.toggleModule(
+                                        meta.id, v, _editingSpace)
+                                    : null,
+                              );
+                            }),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ));
+        }(),
+        const SizedBox(height: HubSpacing.md),
 
         // 4. Space-specific operational preferences
         SectionHeader(

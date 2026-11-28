@@ -862,7 +862,10 @@ class TodayKitchenCard extends StatelessWidget {
     final dinner = state.dishesFor(today, 'toi');
     final pending = state.pendingShopping;
     final bought = state.boughtShoppingItems;
+    final showMenu = state.isModuleEnabled(OptionalModule.mealPlan, AppSpace.family);
+    final showShop = state.isModuleEnabled(OptionalModule.shopping, AppSpace.family);
     return HubListGroup(children: [
+      if (showMenu)
       HubListRow(
         icon: Icons.restaurant_menu_rounded,
         iconColor: AppTheme.primaryEmerald,
@@ -871,6 +874,7 @@ class TodayKitchenCard extends StatelessWidget {
         trailing: const Icon(Icons.chevron_right_rounded),
         onTap: () => showDayMenuSheet(context, today),
       ),
+      if (showShop)
       HubListRow(
         icon: Icons.shopping_cart_outlined,
         iconColor: AppTheme.primaryAmber,

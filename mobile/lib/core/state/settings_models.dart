@@ -53,7 +53,30 @@ enum OptionalModule {
   mealPlan,
   scholarship,
   genealogyBook,
+  shopping,
+  appliances,
 }
+
+/// Which modules belong in which space. A module outside its space is
+/// neither listed in settings nor shown in the notebook (its data stays).
+const moduleSpaces = <OptionalModule, Set<AppSpace>>{
+  OptionalModule.tasks: {AppSpace.personal, AppSpace.family, AppSpace.clan},
+  OptionalModule.plans: {AppSpace.personal, AppSpace.family, AppSpace.clan},
+  OptionalModule.loans: {AppSpace.personal, AppSpace.family},
+  OptionalModule.health: {AppSpace.personal, AppSpace.family},
+  OptionalModule.vehicles: {AppSpace.personal, AppSpace.family},
+  OptionalModule.notes: {AppSpace.personal, AppSpace.family},
+  OptionalModule.mealPlan: {AppSpace.family},
+  OptionalModule.shopping: {AppSpace.family},
+  OptionalModule.education: {AppSpace.family},
+  OptionalModule.appliances: {AppSpace.family},
+  OptionalModule.heritage: {AppSpace.family, AppSpace.clan},
+  OptionalModule.scholarship: {AppSpace.clan},
+  OptionalModule.genealogyBook: {AppSpace.clan},
+};
+
+bool moduleAvailableIn(OptionalModule m, AppSpace space) =>
+    moduleSpaces[m]?.contains(space) ?? false;
 
 class ModuleMeta {
   final OptionalModule id;
@@ -920,6 +943,8 @@ class SpaceSettings {
             OptionalModule.mealPlan: true,
             OptionalModule.scholarship: false,
             OptionalModule.genealogyBook: false,
+            OptionalModule.shopping: true,
+            OptionalModule.appliances: true,
           },
           members: [
             SpaceMember(

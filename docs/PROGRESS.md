@@ -11,6 +11,7 @@
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
+- 28/11/2026 — Mục Sổ tay theo từng không gian: Cá nhân (việc, kế hoạch, vay, y tế, xe, ghi chú), Gia đình (thêm thực đơn, đi chợ, học tập, gia dụng, nếp nhà), Dòng họ (việc họ, kế hoạch, nếp nhà, khuyến học, xuất PDF gia phả). Mục không hợp không hiện trong Cài đặt lẫn Sổ tay (dữ liệu giữ nguyên). Đi chợ và Gia dụng thành công tắc riêng. Cài đặt không gian: danh sách thành viên lên trên danh sách tính năng. 2 test mới.
 - 28/11/2026 — Làm lại Bếp nhà: thực đơn theo ngày thật (tuần trước/sau, chọn bữa sáng/trưa/tối, chép tuần trước), "Món của nhà" có nguyên liệu, bữa tối nay lấy từ thực đơn, "Đi chợ" thành mục riêng (số lượng, nhóm theo quầy, người thêm, gõ nhiều món một lần, gộp món trùng, bấm mở chi tiết, chỉ dọn hoặc chốt đơn), lên danh sách đi chợ từ nguyên liệu của thực đơn (xem trước, bỏ món đã có), cảnh báo dị ứng theo nguyên liệu. Dữ liệu thực đơn cũ tự chuyển sang tuần này. 11 test mới.
 - 28/11/2026 — Văn khấn gán vào dịp/sự kiện (bỏ tự đoán bài theo từ khoá); màn trống không còn kéo dài cả màn hình (tin nhắn riêng, sổ khám…). 2 test mới.
 - 28/11/2026 — v16 nấc 2c (DEC-013, DEC-014, DEC-016 phần 2): sổ khám bệnh, đếm thuốc còn lại, chỉ số ông bà có ngưỡng báo, kiêng ăn & đưa món sang đi chợ, lịch học thêm, hạn giấy tờ trong Két (nhắc 90/30 ngày, có trên Lịch), bảo dưỡng xe theo km, gia dụng & thợ ruột, Sổ Vàng Khuyến Học có duyệt. Hết Đợt 2 (v16). 11 test mới.

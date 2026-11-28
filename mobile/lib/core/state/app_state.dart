@@ -3427,8 +3427,8 @@ class FamilyHubState extends ChangeNotifier {
     ),
     ModuleMeta(
       id: OptionalModule.mealPlan,
-      title: 'Thực Đơn & Đi Chợ',
-      subtitle: 'Thực đơn trong tuần, bữa tối nay và danh sách mua sắm',
+      title: 'Thực Đơn',
+      subtitle: 'Thực đơn theo ngày, món của nhà, kiêng ăn & dị ứng',
       icon: Icons.restaurant_menu_rounded,
       groupTitle: 'Chăm sóc & Đời sống',
     ),
@@ -3440,10 +3440,24 @@ class FamilyHubState extends ChangeNotifier {
       groupTitle: 'Chăm sóc & Đời sống',
     ),
     ModuleMeta(
+      id: OptionalModule.shopping,
+      title: 'Đi Chợ',
+      subtitle: 'Danh sách mua chung, chốt đơn vào Thu chi',
+      icon: Icons.shopping_cart_rounded,
+      groupTitle: 'Chăm sóc & Đời sống',
+    ),
+    ModuleMeta(
       id: OptionalModule.vehicles,
       title: 'Phương Tiện & Bảo Dưỡng',
       subtitle: 'Hạn đăng kiểm, bảo hiểm và lịch thay dầu xe',
       icon: Icons.directions_car_rounded,
+      groupTitle: 'Tài sản & Giấy tờ',
+    ),
+    ModuleMeta(
+      id: OptionalModule.appliances,
+      title: 'Gia Dụng & Thợ',
+      subtitle: 'Hạn bảo hành, thợ ruột, gọi thợ một chạm',
+      icon: Icons.kitchen_rounded,
       groupTitle: 'Tài sản & Giấy tờ',
     ),
     ModuleMeta(
@@ -3476,8 +3490,17 @@ class FamilyHubState extends ChangeNotifier {
     ),
   ];
 
-  bool isModuleEnabled(OptionalModule module, [AppSpace? space]) =>
-      spaceSettings(space ?? _activeSpace).isModuleEnabled(module);
+  bool isModuleEnabled(OptionalModule module, [AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    return moduleAvailableIn(module, target) &&
+        spaceSettings(target).isModuleEnabled(module);
+  }
+
+  /// Modules that can be switched in [space], in settings order.
+  static List<ModuleMeta> modulesFor(AppSpace space) => [
+        for (final m in optionalModulesMeta)
+          if (moduleAvailableIn(m.id, space)) m,
+      ];
 
   void toggleModule(OptionalModule module, bool enabled, [AppSpace? space]) {
     final target = space ?? _activeSpace;

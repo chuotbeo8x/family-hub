@@ -316,7 +316,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           label: 'Thực đơn',
           icon: Icons.restaurant_menu_rounded,
         ),
-      if (space == AppSpace.family)
+      if (state.isModuleEnabled(OptionalModule.shopping, space))
         const _SubModuleEntry(
           id: 'shopping',
           label: 'Đi chợ',
@@ -366,7 +366,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           label: 'Phương tiện',
           icon: Icons.directions_car_rounded,
         ),
-      if (space == AppSpace.family)
+      if (state.isModuleEnabled(OptionalModule.appliances, space))
         const _SubModuleEntry(
           id: 'appliances',
           label: 'Gia dụng',

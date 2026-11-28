@@ -2007,7 +2007,8 @@ class _TodayScreenState extends State<TodayScreen> {
 
         // 6. TONIGHT'S DINNER & SHARED SHOPPING LIST (visible in All or Family)
         if ((_spaceFilter == null || _spaceFilter == AppSpace.family) &&
-            state.isModuleEnabled(OptionalModule.mealPlan, AppSpace.family)) ...[
+            (state.isModuleEnabled(OptionalModule.mealPlan, AppSpace.family) ||
+                state.isModuleEnabled(OptionalModule.shopping, AppSpace.family))) ...[
           const SizedBox(height: HubSpacing.lg),
           SectionHeader(
             title: 'Bếp nhà',
