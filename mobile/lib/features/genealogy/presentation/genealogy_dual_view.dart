@@ -289,7 +289,6 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                             Expanded(
                               child: FilledButton.icon(
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: AppTheme.primaryEmeraldDark,
                                   minimumSize: const Size(0, 42),
                                 ),
                                 icon: const Icon(Icons.directions_rounded,
@@ -405,10 +404,8 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                       if (member.generation > 1 && member.side != 'SELF') ...[
                         const SizedBox(width: HubSpacing.xs),
                         Expanded(
-                          child: FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: AppTheme.loveRose,
-                            ),
+                          child: OutlinedButton.icon(
+                            style: hubDangerOutlinedStyle(ctx),
                             icon: const Icon(Icons.delete_outline_rounded,
                                 size: 18),
                             label: _fitLabel('Xóa'),
@@ -896,7 +893,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.my_location_rounded, size: 18),
-                      label: const Text('Lấy vị trí hiện tại'),
+                      label: hubButtonLabel('Lấy vị trí hiện tại'),
                       onPressed: fetchingBurialGps
                           ? null
                           : () async {

@@ -1208,9 +1208,6 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                       const SizedBox(width: HubSpacing.xs),
                       Expanded(
                         child: FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppTheme.primaryEmeraldDark,
-                          ),
                           onPressed: () {
                             state.approveClaimRequest(req.id);
                             HubHaptics.medium();
@@ -1571,7 +1568,6 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                 const SizedBox(height: HubSpacing.md),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.primaryEmeraldDark,
                     minimumSize: const Size(double.infinity, 50),
                   ),
                   icon: const Icon(Icons.check_rounded),

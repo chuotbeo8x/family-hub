@@ -342,7 +342,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 const SizedBox(height: 20),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.primaryEmeraldDark,
                     minimumSize: const Size(double.infinity, 52),
                   ),
                   icon: const Icon(Icons.arrow_forward_rounded),
@@ -468,7 +467,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 const SizedBox(height: HubSpacing.lg),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.primaryEmeraldDark,
                     minimumSize: const Size(double.infinity, 54),
                   ),
                   icon: const Icon(Icons.check_circle_rounded),

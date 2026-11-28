@@ -222,7 +222,7 @@ class _VaultScreenState extends State<VaultScreen> {
                       minimumSize: const Size(0, 48),
                     ),
                     icon: const Icon(Icons.photo_library_outlined, size: 18),
-                    label: const Text('Chọn từ máy'),
+                    label: hubButtonLabel('Chọn từ máy'),
                     onPressed: () async {
                       try {
                         final xfile = await _picker.pickImage(
@@ -243,7 +243,7 @@ class _VaultScreenState extends State<VaultScreen> {
                       minimumSize: const Size(0, 48),
                     ),
                     icon: const Icon(Icons.camera_alt_outlined, size: 18),
-                    label: const Text('Chụp ảnh'),
+                    label: hubButtonLabel('Chụp ảnh'),
                     onPressed: () async {
                       try {
                         final xfile = await _picker.pickImage(
@@ -384,7 +384,7 @@ class _VaultScreenState extends State<VaultScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('Sửa / Đính kèm ảnh'),
+                      label: hubButtonLabel('Sửa / Đính kèm ảnh'),
                       onPressed: () {
                         Navigator.pop(ctx);
                         _showDocumentEditorDialog(state, existing: item);
@@ -393,12 +393,10 @@ class _VaultScreenState extends State<VaultScreen> {
                   ),
                   const SizedBox(width: HubSpacing.xs),
                   Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.loveRose,
-                      ),
+                    child: OutlinedButton.icon(
+                      style: hubDangerOutlinedStyle(ctx),
                       icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                      label: const Text('Xóa vĩnh viễn'),
+                      label: hubButtonLabel('Xóa vĩnh viễn'),
                       onPressed: () async {
                         final ok = await confirmDeleteDialog(
                           ctx,
@@ -701,8 +699,6 @@ class _VaultScreenState extends State<VaultScreen> {
                               height: 52,
                               child: FilledButton.icon(
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: AppTheme.primaryEmeraldDark,
-                                  foregroundColor: Colors.white,
                                   shape: RoundedRectangleBorder(
                                     borderRadius: HubRadius.smAll,
                                   ),

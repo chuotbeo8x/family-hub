@@ -182,7 +182,6 @@ class HubDatePickerField extends StatelessWidget {
                         flex: 2,
                         child: FilledButton(
                           style: FilledButton.styleFrom(
-                            backgroundColor: AppTheme.primaryEmeraldDark,
                             minimumSize: const Size(double.infinity, 48),
                           ),
                           onPressed: () {

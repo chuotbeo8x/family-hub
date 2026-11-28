@@ -175,9 +175,6 @@ void showUnifiedCalendarItemDetailSheet(
               children: [
                 if (isTask)
                   FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.accentTealDark,
-                    ),
                     icon: Icon(item.isCompleted
                         ? Icons.undo_rounded
                         : Icons.check_circle_rounded),
@@ -243,9 +240,6 @@ void showUnifiedCalendarItemDetailSheet(
                 if (hasBurialRoute) ...[
                   const SizedBox(height: HubSpacing.xs),
                   FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.primaryEmeraldDark,
-                    ),
                     icon: const Icon(Icons.directions_rounded, size: 19),
                     label: const Text('Chỉ đường tới mộ'),
                     onPressed: () async {
@@ -294,7 +288,7 @@ void showUnifiedCalendarItemDetailSheet(
                       Expanded(
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.edit_rounded, size: 18),
-                          label: const Text('Sửa'),
+                          label: hubButtonLabel('Sửa'),
                           onPressed: () {
                             final found = state.customEvents
                                 .where((e) => e.id == item.sourceId)
@@ -308,12 +302,10 @@ void showUnifiedCalendarItemDetailSheet(
                       ),
                       const SizedBox(width: HubSpacing.xs),
                       Expanded(
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppTheme.loveRose,
-                          ),
+                        child: OutlinedButton.icon(
+                          style: hubDangerOutlinedStyle(ctx),
                           icon: const Icon(Icons.delete_rounded, size: 18),
-                          label: const Text('Xóa'),
+                          label: hubButtonLabel('Xóa'),
                           onPressed: () async {
                             deleteWithUndo(
                               ctx,

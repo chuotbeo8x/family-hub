@@ -227,7 +227,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.add_home_work_rounded, size: 18),
-                      label: const Text('Tạo thêm không gian'),
+                      label: hubButtonLabel('Tạo thêm không gian'),
                       onPressed: () {
                         Navigator.pop(ctx);
                         showCreateSpaceSheet(context, state);
@@ -238,7 +238,7 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                   Expanded(
                     child: FilledButton.tonalIcon(
                       icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
-                      label: const Text('Nhập mã mời'),
+                      label: hubButtonLabel('Nhập mã mời'),
                       onPressed: () {
                         Navigator.pop(ctx);
                         showRedeemInviteSheet(context, state);
@@ -691,7 +691,6 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                   ),
                   FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.primaryEmeraldDark,
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
                       minimumSize: const Size(0, 28),

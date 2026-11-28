@@ -46,7 +46,6 @@ class PersonLifecycleBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppTheme.tintSurface(context, color),
         borderRadius: HubRadius.pillAll,
-        border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -355,7 +354,6 @@ Future<void> showAccountAuthSheet(
                   const SizedBox(height: HubSpacing.sm),
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.primaryEmeraldDark,
                       minimumSize: const Size(double.infinity, 50),
                     ),
                     icon: Icon(
@@ -424,7 +422,6 @@ Future<void> showAccountAuthSheet(
                   const SizedBox(height: HubSpacing.sm),
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.accentIndigo,
                       minimumSize: const Size(double.infinity, 50),
                     ),
                     icon: const Icon(Icons.login_rounded),
@@ -655,7 +652,6 @@ Future<void> showCreateInviteSheet(
                   const SizedBox(height: HubSpacing.sm),
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: accent,
                       minimumSize: const Size(double.infinity, 48),
                     ),
                     icon: const Icon(Icons.qr_code_2_rounded),
@@ -732,7 +728,7 @@ Future<void> showCreateInviteSheet(
                             Expanded(
                               child: OutlinedButton.icon(
                                 icon: const Icon(Icons.copy_rounded, size: 17),
-                                label: const Text('Sao chép mã'),
+                                label: hubButtonLabel('Sao chép mã'),
                                 onPressed: () {
                                   Clipboard.setData(
                                     ClipboardData(text: generated!.code),
@@ -749,11 +745,8 @@ Future<void> showCreateInviteSheet(
                             const SizedBox(width: HubSpacing.xs),
                             Expanded(
                               child: FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: accent,
-                                ),
                                 icon: const Icon(Icons.share_rounded, size: 17),
-                                label: const Text('Gửi Zalo / SMS'),
+                                label: hubButtonLabel('Gửi Zalo / SMS'),
                                 onPressed: () {
                                   final inv = generated!;
                                   final msg = inv.isSeniorPairing
@@ -1058,9 +1051,6 @@ Future<bool> showRedeemInviteSheet(
                 const SizedBox(height: HubSpacing.md),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: seniorModeOnly
-                        ? AppTheme.primaryAmber
-                        : AppTheme.primaryEmerald,
                     minimumSize: const Size(double.infinity, 50),
                   ),
                   icon: Icon(
@@ -1233,9 +1223,6 @@ Future<void> showClaimAndMergeSheet(
                                 const SizedBox(width: HubSpacing.xs),
                                 Expanded(
                                   child: FilledButton(
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: AppTheme.primaryEmeraldDark,
-                                    ),
                                     onPressed: () {
                                       state.approveClaimRequest(req.id);
                                       HubHaptics.medium();

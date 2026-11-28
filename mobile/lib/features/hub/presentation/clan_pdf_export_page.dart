@@ -287,9 +287,6 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
             const SizedBox(height: 20),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: _selectedKind == _ClanPdfKind.genealogyBook
-                    ? AppTheme.primaryEmeraldDark
-                    : AppTheme.primaryAmberDark,
                 minimumSize: const Size(double.infinity, 54),
               ),
               icon: _exporting

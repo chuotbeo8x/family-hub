@@ -538,7 +538,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Expanded(
                     child: FilledButton.tonalIcon(
                       icon: const Icon(Icons.upload_file_rounded, size: 18),
-                      label: const Text('Xuất sao lưu'),
+                      label: hubButtonLabel('Xuất sao lưu'),
                       onPressed: () => _exportBackup(context, state),
                     ),
                   ),
@@ -546,7 +546,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.restore_rounded, size: 18),
-                      label: const Text('Khôi phục'),
+                      label: hubButtonLabel('Khôi phục'),
                       onPressed: () => _showImportBackupDialog(context, state),
                     ),
                   ),

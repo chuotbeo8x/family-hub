@@ -223,7 +223,7 @@ class HeritageModuleView extends StatefulWidget {
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.photo_library_outlined, size: 18),
-                    label: const Text('Chọn ảnh'),
+                    label: hubButtonLabel('Chọn ảnh'),
                     onPressed: () async {
                       try {
                         final f = await picker.pickImage(
@@ -619,7 +619,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                           minimumSize: const Size(0, 48),
                         ),
                         icon: const Icon(Icons.copy_rounded, size: 18),
-                        label: const Text('Sao chép'),
+                        label: hubButtonLabel('Sao chép'),
                         onPressed: () async {
                           await Clipboard.setData(
                             ClipboardData(
@@ -635,11 +635,10 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                     Expanded(
                       child: FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppTheme.primaryAmberDark,
                           minimumSize: const Size(0, 48),
                         ),
                         icon: const Icon(Icons.share_rounded, size: 18),
-                        label: const Text('Chia sẻ'),
+                        label: hubButtonLabel('Chia sẻ'),
                         onPressed: () => NativeActionsService.shareTextContent(
                           subject: article.title,
                           text: '${article.title}\n\n${article.content}',

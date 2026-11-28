@@ -231,7 +231,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('Chỉnh sửa'),
+                      label: hubButtonLabel('Chỉnh sửa'),
                       onPressed: () {
                         Navigator.pop(ctx);
                         _showExpenseEditorDialog(state, existing: item);
@@ -240,12 +240,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   ),
                   const SizedBox(width: HubSpacing.xs),
                   Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.loveRose,
-                      ),
+                    child: OutlinedButton.icon(
+                      style: hubDangerOutlinedStyle(ctx),
                       icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                      label: const Text('Xóa'),
+                      label: hubButtonLabel('Xóa'),
                       onPressed: () async {
                         deleteWithUndo(
                           ctx,
@@ -784,7 +782,6 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     ),
                     FilledButton(
                       style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.primaryEmeraldDark,
                         minimumSize: const Size(56, 44),
                         padding: const EdgeInsets.symmetric(horizontal: HubSpacing.md),
                         shape: RoundedRectangleBorder(

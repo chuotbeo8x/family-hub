@@ -982,7 +982,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('Sửa'),
+                      label: hubButtonLabel('Sửa'),
                       onPressed: () {
                         Navigator.pop(ctx);
                         _showLoanEditorDialog(context, state, existing: loan);
@@ -991,12 +991,10 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   ),
                   const SizedBox(width: HubSpacing.xs),
                   Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.loveRose,
-                      ),
+                    child: OutlinedButton.icon(
+                      style: hubDangerOutlinedStyle(ctx),
                       icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                      label: const Text('Xóa'),
+                      label: hubButtonLabel('Xóa'),
                       onPressed: () async {
                         deleteWithUndo(
                           ctx,
@@ -1220,12 +1218,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     const SizedBox(height: HubSpacing.sm),
                     SizedBox(
                       width: double.infinity,
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: loan.paidThisMonth
-                              ? AppTheme.primaryEmerald
-                              : AppTheme.accentIndigo,
-                        ),
+                      child: FilledButton.tonalIcon(
                         icon: Icon(
                           loan.paidThisMonth
                               ? Icons.check_circle_rounded
@@ -1578,10 +1571,6 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                             fontWeight: FontWeight.w700,
                             fontSize: HubFontSize.body,
                           ),
-                        ),
-                        const Text(
-                          'Hiện trong Lịch',
-                          style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.inkMuted),
                         ),
                       ],
                     ),
@@ -2184,7 +2173,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('Cập nhật số km'),
+                      label: hubButtonLabel('Cập nhật số km'),
                       onPressed: () {
                         Navigator.pop(ctx);
                         _showVehicleEditorDialog(context, state, existing: v);
@@ -2193,12 +2182,10 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   ),
                   const SizedBox(width: HubSpacing.xs),
                   Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.loveRose,
-                      ),
+                    child: OutlinedButton.icon(
+                      style: hubDangerOutlinedStyle(ctx),
                       icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                      label: const Text('Xóa xe'),
+                      label: hubButtonLabel('Xóa xe'),
                       onPressed: () async {
                         deleteWithUndo(
                           ctx,
@@ -2367,12 +2354,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       body: ListView(
         padding: hubPagePadding(context, top: 8, bottom: HubSpacing.fabSafe),
         children: [
-          const SectionHeader(title: 'Phương Tiện & Bảo Dưỡng'),
-          const SizedBox(height: HubSpacing.xxs),
-          Text(
-            'Hiện trong Lịch.',
-            style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
-          ),
+          const SectionHeader(title: 'Phương tiện và bảo dưỡng'),
           const SizedBox(height: HubSpacing.sm),
           if (spaceVehicles.isEmpty)
             SoftSurfaceCard(
@@ -2393,8 +2375,11 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const SoftIconBadge(
-                            icon: Icons.directions_car_rounded,
+                          SoftIconBadge(
+                            // Motorbikes have no mandatory inspection in VN.
+                            icon: v.inspectionDue.contains('Không')
+                                ? Icons.two_wheeler_rounded
+                                : Icons.directions_car_rounded,
                             color: AppTheme.accentSky,
                             size: 44,
                           ),
@@ -2593,7 +2578,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('Sửa ghi chú'),
+                      label: hubButtonLabel('Sửa ghi chú'),
                       onPressed: () {
                         Navigator.pop(ctx);
                         _showNoteEditorDialog(context, state, existing: note);
@@ -2602,12 +2587,10 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                   ),
                   const SizedBox(width: HubSpacing.xs),
                   Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.loveRose,
-                      ),
+                    child: OutlinedButton.icon(
+                      style: hubDangerOutlinedStyle(ctx),
                       icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                      label: const Text('Xóa'),
+                      label: hubButtonLabel('Xóa'),
                       onPressed: () async {
                         deleteWithUndo(
                           ctx,

@@ -110,7 +110,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.edit_rounded, size: 17),
-                      label: const Text('Sửa Hồ sơ'),
+                      label: hubButtonLabel('Sửa Hồ sơ'),
                       onPressed: () => _openSettings(context, 1),
                     ),
                   ),

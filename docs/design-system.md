@@ -113,6 +113,12 @@ Tên mới có tiền tố `Hub`; tên cũ (`SoftSurfaceCard`, `StatusPill`…) 
 
 ---
 
+### Nút
+- Nút đặc dùng **màu chính của theme** (tự đổi theo mùa lễ); không tự đặt `backgroundColor` (trừ SOS và màn Người cao tuổi).
+- Hành động phụ trên thẻ (Đã trả tháng này, Đặt lịch): `FilledButton.tonal`.
+- Xoá trong bảng chi tiết: viền đỏ `hubDangerOutlinedStyle(context)`. Đỏ đặc chỉ ở hộp thoại xác nhận cuối.
+- Hai nút chung một hàng: nhãn `hubButtonLabel('…')` để không xuống dòng.
+
 ### Ô chọn (chip, bộ lọc, lựa chọn trong bảng)
 - Chưa chọn: viền mảnh 1 nét màu nhạt, nền thẻ.
 - Đang chọn: nền nhạt theo màu chính/màu mùa lễ, chữ đậm cùng màu, **không viền**. Chip của Flutter tự theo `chipTheme`; ô tự làm dùng `AppTheme.tintSurface` + `AppTheme.accentText`, viền `Colors.transparent`.

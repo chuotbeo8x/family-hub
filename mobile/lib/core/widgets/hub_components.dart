@@ -1221,3 +1221,18 @@ Future<bool> confirmDeleteDialog(
       cancelLabel: 'Giữ lại',
       danger: true,
     );
+
+/// Secondary "delete" button used in detail sheets: red text, light red
+/// outline. Filled red is kept for the final confirm dialog only.
+ButtonStyle hubDangerOutlinedStyle(BuildContext context) =>
+    OutlinedButton.styleFrom(
+      foregroundColor: AppTheme.accentText(context, AppTheme.loveRose),
+      side: BorderSide(color: AppTheme.loveRose.withValues(alpha: 0.45)),
+    );
+
+/// Button label that stays on one line: shrinks slightly instead of
+/// wrapping when two buttons share a row or text is large.
+Widget hubButtonLabel(String text) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(text, maxLines: 1, softWrap: false),
+    );

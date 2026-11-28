@@ -385,7 +385,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                     child: OutlinedButton.icon(
                                       icon: const Icon(Icons.call_rounded,
                                           size: 16),
-                                      label: const Text('Gọi'),
+                                      label: hubButtonLabel('Gọi'),
                                       onPressed: () {
                                         state.markCareContacted(c.personId);
                                         _dial(context, c.personName, c.phone);
@@ -398,7 +398,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                   child: FilledButton.tonalIcon(
                                     icon: const Icon(Icons.mail_outline_rounded,
                                         size: 16),
-                                    label: const Text('Gửi lời nhắn'),
+                                    label: hubButtonLabel('Gửi lời nhắn'),
                                     onPressed: () =>
                                         _showSendLoveMessageDialog(ctx, state, c),
                                   ),
@@ -861,7 +861,6 @@ class _TodayScreenState extends State<TodayScreen> {
                 width: double.infinity,
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.accentTealDark,
                     minimumSize: const Size(double.infinity, 48),
                   ),
                   icon: Icon(doneNow
@@ -1722,7 +1721,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                     ),
                                   ),
                                   icon: const Icon(Icons.call_rounded, size: 17),
-                                  label: const Text('Gọi'),
+                                  label: hubButtonLabel('Gọi'),
                                   onPressed: () {
                                     state.markCareContacted(c.personId);
                                     _dial(context, c.personName, c.phone);
@@ -1741,7 +1740,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                 ),
                                 icon: const Icon(Icons.mail_outline_rounded,
                                     size: 17),
-                                label: const Text('Nhắn tin'),
+                                label: hubButtonLabel('Nhắn tin'),
                                 onPressed: () =>
                                     _showSendLoveMessageDialog(context, state, c),
                               ),
