@@ -317,7 +317,7 @@ class _SosScreenState extends State<SosScreen> {
         if (hasContacts)
           _bigButton(
             icon: Icons.sms_rounded,
-            label: 'Nhắn vị trí cho cả nhà',
+            label: 'Nhắn vị trí cho người thân',
             filled: true,
             onTap: _textEveryone,
           ),
@@ -433,7 +433,7 @@ class _SosScreenState extends State<SosScreen> {
           ),
           const SizedBox(height: HubSpacing.xs),
           Text(
-            home.isNotEmpty ? home : 'Chưa có địa chỉ nhà (con cháu thêm trong Cài đặt)',
+            home.isNotEmpty ? home : 'Chưa có địa chỉ nhà (thêm ở Cài đặt > Cá nhân > Liên hệ khẩn cấp)',
             style: TextStyle(
               fontSize: home.isNotEmpty ? 26 : 18,
               fontWeight: FontWeight.w800,

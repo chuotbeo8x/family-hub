@@ -118,7 +118,7 @@ void main() {
       await t.pump();
       expect(calls, [mai.phone]);
       expect(find.text('Đã gọi Trần Thị Mai'), findsOneWidget);
-      expect(find.text('Nhắn vị trí cho cả nhà'), findsOneWidget);
+      expect(find.text('Nhắn vị trí cho người thân'), findsOneWidget);
       expect(find.text('Gọi Nguyễn Hùng'), findsOneWidget);
       expect(find.text('Gọi cấp cứu 115'), findsOneWidget);
       expect(find.text('Số 12 ngõ 5 Đông Sơn'), findsOneWidget);
