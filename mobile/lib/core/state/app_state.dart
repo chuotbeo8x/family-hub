@@ -4356,7 +4356,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         if (nextAnniv != null && nextAnniv.daysUntil <= (remindBefore + 14)) {
           final daysText = nextAnniv.daysUntil == 0
               ? 'Hôm nay'
-              : 'Còn ${nextAnniv.daysUntil} ngày';
+              : 'Còn ${nextAnniv.daysUntil} ngày tới';
           addItem(HubNotification(
             id: 'live_anniv_${nextAnniv.member.id}_${nextAnniv.solarDate.year}',
             space: AppSpace.clan,
@@ -4364,7 +4364,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
                 ? NotificationPriority.p1Action
                 : NotificationPriority.p2Reminder,
             category: NotificationCategory.anniversary,
-            title: '$daysText tới Giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})',
+            title: '$daysText giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})',
             body:
                 '${nextAnniv.member.deathAnniversaryLunar} • Dương lịch ${nextAnniv.solarDate.formatted}',
             createdAtIso: nowIso,
@@ -4387,9 +4387,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             category: NotificationCategory.finance,
             title: 'Hóa đơn chưa thanh toán: ${bill.title}',
             body:
-                'Hạn ngày ${bill.dueDayOfMonth} hàng tháng • Dự kiến ${(bill.estimatedAmount / 1000).round()}k đ',
+                'Dự kiến ${(bill.estimatedAmount / 1000).round()}k đ',
             createdAtIso: nowIso,
-            timeLabel: 'Ngày ${bill.dueDayOfMonth} hàng tháng',
+            timeLabel: 'Hạn ngày ${bill.dueDayOfMonth}',
             actionType: NotificationActionType.markBillPaid,
             actionTargetId: bill.id,
             actionLabel: 'Đánh dấu đã trả',

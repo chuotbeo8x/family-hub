@@ -589,11 +589,6 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   state.markChannelMessagesRead(ch);
                 },
               ),
-              const SizedBox(height: HubSpacing.xs),
-              Text(
-                _activeChannel.description,
-                style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
-              ),
             ],
           ),
         ),

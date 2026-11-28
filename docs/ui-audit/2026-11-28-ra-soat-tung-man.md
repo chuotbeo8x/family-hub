@@ -49,3 +49,16 @@ Cách làm: chụp từng màn bằng font thật (sáng, tối, trang dài, ch�
 | Form thu chi | "Ghi Thu / Chi Mới" | "Thêm thu / chi" |
 | Két | "Mở Khóa Két Giấy Tờ"; "Ủy quyền khẩn cấp cho người thân" rớt dòng | "Mở két"; "Mở két khẩn cấp" |
 | In gia phả, Xe (sáng, tối) | Ổn | — |
+
+## Đợt 5 — Gia đình, Gia phả, Hộp thư
+
+| Màn | Lỗi nhìn thấy | Đã sửa |
+|---|---|---|
+| Hồ sơ cá nhân | Chính mình mang nhãn "Quản lý hộ"; 3 nhãn rớt 2 hàng; "Sửa Hồ sơ" | Một dòng "Sinh … · Nhóm máu …"; bỏ nhãn quản lý hộ; "Sửa hồ sơ" |
+| Danh sách thành viên | (đã sửa trước: `HubMemberRow`) | — |
+| Hộp thư – thông báo giỗ | "Hôm nay tới Giỗ…" sai câu | "Hôm nay giỗ…" / "Còn N ngày tới giỗ…" |
+| Hộp thư – hoá đơn | "hàng tháng" lặp ở dòng phụ và dòng chú thích | Dòng phụ "Dự kiến …k đ", chú thích "Gia đình · Hạn ngày 28" |
+| Hộp thư – tin nhắn | Dòng giải thích dưới thanh kênh | Bỏ |
+| Gia phả – cây | Mở ra lệch phải, không thấy nhánh thứ hai | Mở ra căn giữa theo bề rộng cây |
+| Gia phả – 360° | "TÂM (EGO)"; nhãn "MẠNG LƯỚI 360° • TÂM: …" bị cắt; người ở giữa lệch phải | "TRUNG TÂM"; bỏ nhãn thừa; mở ra căn giữa |
+| Cần duyệt, hồ sơ người (chữ lớn), tối | Ổn | — |

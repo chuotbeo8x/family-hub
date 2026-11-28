@@ -37,6 +37,37 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
   String _selectedBranch = 'Tất cả';
   late final GenealogyState _fallbackState = GenealogyState();
   final ImagePicker _picker = ImagePicker();
+  // Pan/zoom of the graph; the 360° view opens centred on the middle person.
+  final TransformationController _viewer = TransformationController();
+  Object? _centeredFor;
+
+  @override
+  void dispose() {
+    _viewer.dispose();
+    super.dispose();
+  }
+
+  final GlobalKey _graphKey = GlobalKey();
+
+  /// Opens each view centred horizontally (360°: also vertically) in the
+  /// visible area, once per view/size, so the root or middle person is not
+  /// cut off at the right edge.
+  void _centerGraph(Size viewport) {
+    final key = (_mode, viewport, widget.largeText);
+    if (_centeredFor == key) return;
+    _centeredFor = key;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final box = _graphKey.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.hasSize) return;
+      final size = box.size;
+      final dx = (viewport.width - size.width) / 2;
+      final dy = _mode == GenealogyViewMode.egoCentric
+          ? (viewport.height - size.height) / 2
+          : 0.0;
+      _viewer.value = Matrix4.translationValues(dx, dy, 0);
+    });
+  }
 
   GenealogyState _resolveState(BuildContext context) {
     if (widget.state != null) return widget.state!;
@@ -1150,12 +1181,17 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                       ClipRRect(
                         borderRadius: HubRadius.mdAll,
                         child: RepaintBoundary(
-                          child: InteractiveViewer(
+                          child: LayoutBuilder(builder: (context, box) {
+                          _centerGraph(box.biggest);
+                          return InteractiveViewer(
+                            transformationController: _viewer,
                             boundaryMargin: const EdgeInsets.all(160),
                             minScale: 0.45,
                             maxScale: 2.8,
                             constrained: false,
-                            child: _mode == GenealogyViewMode.patrilineal
+                            child: KeyedSubtree(
+                              key: _graphKey,
+                              child: _mode == GenealogyViewMode.patrilineal
                                 ? PatrilinealTreeWidget(
                                     members: state.members,
                                     highlightedIds: highlightIds,
@@ -1170,7 +1206,9 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                     onSelectMember: (m) =>
                                         _showMemberDetails(state, m),
                                   ),
-                          ),
+                            ),
+                          );
+                          }),
                         ),
                       ),
                       Positioned(

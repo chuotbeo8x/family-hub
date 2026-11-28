@@ -76,33 +76,23 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
               ),
               const SizedBox(height: HubSpacing.xxs),
               Text(
-                '${profile.email} • ${state.maskPhone(profile.phone)}',
+                [
+                  if (profile.email.isNotEmpty) profile.email,
+                  if (profile.phone.isNotEmpty) state.maskPhone(profile.phone),
+                ].join(' · '),
+                textAlign: TextAlign.center,
                 style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context)),
               ),
               const SizedBox(height: HubSpacing.xs),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                alignment: WrapAlignment.center,
-                children: [
-                  PersonLifecycleBadge(
-                    status: state.authAccount.isCloudSignedIn
-                        ? PersonLifecycleStatus.claimed
-                        : PersonLifecycleStatus.managed,
-                  ),
-                  StatusPill(
-                    label: 'Sinh ${profile.birthDate}',
-                    backgroundColor: AppTheme.tintSky(context),
-                    textColor: AppTheme.onTintSky(context),
-                    fontSize: HubFontSize.caption,
-                  ),
-                  StatusPill(
-                    label: 'Nhóm máu ${profile.bloodType}',
-                    backgroundColor: AppTheme.tintRose(context),
-                    textColor: AppTheme.onTintRose(context),
-                    fontSize: HubFontSize.caption,
-                  ),
-                ],
+              // Plain info line instead of three pills; own profile needs no
+              // "managed" status (the Đăng nhập button already says it).
+              Text(
+                [
+                  if (profile.birthDate.isNotEmpty) 'Sinh ${profile.birthDate}',
+                  if (profile.bloodType.isNotEmpty) 'Nhóm máu ${profile.bloodType}',
+                ].join(' · '),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context)),
               ),
               const SizedBox(height: HubSpacing.sm),
               Row(
@@ -110,7 +100,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.edit_rounded, size: 17),
-                      label: hubButtonLabel('Sửa Hồ sơ'),
+                      label: hubButtonLabel('Sửa hồ sơ'),
                       onPressed: () => _openSettings(context, 1),
                     ),
                   ),

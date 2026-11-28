@@ -97,14 +97,6 @@ class EgoNetworkGraphWidget extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          StatusPill(
-            label:
-                'MẠNG LƯỚI 360° • TÂM: ${(ego?.name ?? "TÔI").toUpperCase()}',
-            backgroundColor: HubColors.warning(context).tint,
-            textColor: HubColors.warning(context).onTint,
-            fontSize: HubFontSize.caption,
-          ),
-          const SizedBox(height: HubSpacing.sm),
           SizedBox(
             width: canvasSize,
             height: canvasSize,
@@ -170,7 +162,7 @@ class EgoNetworkGraphWidget extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           const Text(
-                            'TÂM (EGO)',
+                            'TRUNG TÂM',
                             style: TextStyle(
                               fontSize: HubFontSize.caption,
                               fontWeight: FontWeight.w700,
