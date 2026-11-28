@@ -192,6 +192,7 @@ enum MessageChannelType {
   familyChat,    // Tổ ấm: nhắn nhanh + Smart Expense/Task Action Chips
   clanBroadcast, // Dòng họ: Thông báo chính thức của Trưởng họ + Xác nhận đã xem + RSVP
   seniorMailbox, // Ông/Bà: Hộp thư 2 chiều chữ lớn + nút phản hồi 1 chạm
+  direct, // Nhắn riêng giữa hai người (participantIds)
 }
 
 extension MessageChannelTypeX on MessageChannelType {
@@ -203,6 +204,8 @@ extension MessageChannelTypeX on MessageChannelType {
         return 'Bảng tin Họ';
       case MessageChannelType.seniorMailbox:
         return 'Thư Ông/Bà';
+      case MessageChannelType.direct:
+        return 'Nhắn riêng';
     }
   }
 
@@ -214,6 +217,8 @@ extension MessageChannelTypeX on MessageChannelType {
         return 'Thông báo chính thức từ Trưởng họ & Ban Trị sự • Không loãng tin';
       case MessageChannelType.seniorMailbox:
         return 'Lời chúc & hỏi thăm 2 chiều hiển thị chữ lớn trên máy Ông/Bà';
+      case MessageChannelType.direct:
+        return 'Tin nhắn riêng giữa hai người';
     }
   }
 
@@ -242,6 +247,12 @@ class FamilyMessage {
   final bool convertedToExpense;
   final bool convertedToTask;
 
+  /// First message of the thread this one replies in; null for a thread root.
+  final String? threadRootId;
+
+  /// The two people of a [MessageChannelType.direct] conversation.
+  final List<String> participantIds;
+
   const FamilyMessage({
     required this.id,
     required this.channel,
@@ -261,7 +272,17 @@ class FamilyMessage {
     this.detectedExpenseTitle,
     this.convertedToExpense = false,
     this.convertedToTask = false,
+    this.threadRootId,
+    this.participantIds = const [],
   });
+
+  bool get isThreadReply => threadRootId != null;
+
+  /// Conversation this message belongs to: the channel name, or
+  /// `dm:<personA>|<personB>` (sorted ids) for a direct conversation.
+  String get conversationKey => channel == MessageChannelType.direct
+      ? directConversationKey(participantIds.first, participantIds.last)
+      : channel.name;
 
   bool isReadBy(String personId) =>
       senderPersonId == personId || readByPersonIds.contains(personId);
@@ -272,6 +293,7 @@ class FamilyMessage {
     Map<String, List<String>>? reactions,
     bool? convertedToExpense,
     bool? convertedToTask,
+    String? threadRootId,
   }) =>
       FamilyMessage(
         id: id,
@@ -292,6 +314,8 @@ class FamilyMessage {
         detectedExpenseTitle: detectedExpenseTitle,
         convertedToExpense: convertedToExpense ?? this.convertedToExpense,
         convertedToTask: convertedToTask ?? this.convertedToTask,
+        threadRootId: threadRootId ?? this.threadRootId,
+        participantIds: participantIds,
       );
 
   Map<String, dynamic> toJson() => {
@@ -313,6 +337,8 @@ class FamilyMessage {
         'detectedExpenseTitle': detectedExpenseTitle,
         'convertedToExpense': convertedToExpense,
         'convertedToTask': convertedToTask,
+        if (threadRootId != null) 'threadRootId': threadRootId,
+        if (participantIds.isNotEmpty) 'participantIds': participantIds,
       };
 
   factory FamilyMessage.fromJson(Map<String, dynamic> j) {
@@ -350,8 +376,42 @@ class FamilyMessage {
       detectedExpenseTitle: j['detectedExpenseTitle'] as String?,
       convertedToExpense: j['convertedToExpense'] as bool? ?? false,
       convertedToTask: j['convertedToTask'] as bool? ?? false,
+      threadRootId: j['threadRootId'] as String?,
+      participantIds: (j['participantIds'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
     );
   }
+}
+
+/// Stable key of the direct conversation between two people.
+String directConversationKey(String a, String b) {
+  final ids = [a, b]..sort();
+  return 'dm:${ids.join('|')}';
+}
+
+/// One row of the conversation list: a family channel or a direct chat.
+class MessageConversation {
+  final String key;
+  final MessageChannelType channel;
+  final String title;
+
+  /// The other person of a direct conversation.
+  final String? peerPersonId;
+  final FamilyMessage? lastMessage;
+  final int unreadCount;
+
+  const MessageConversation({
+    required this.key,
+    required this.channel,
+    required this.title,
+    this.peerPersonId,
+    this.lastMessage,
+    this.unreadCount = 0,
+  });
+
+  bool get isDirect => channel == MessageChannelType.direct;
 }
 
 enum RsvpStatus {

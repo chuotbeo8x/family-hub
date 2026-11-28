@@ -10,6 +10,7 @@ import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
+import '../../members/presentation/member_profile_screen.dart';
 import '../../onboarding/presentation/account_identity_sheets.dart';
 import '../../senior/presentation/sos_screen.dart';
 import '../../../core/services/sos_service.dart';
@@ -1343,7 +1344,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 : 'Phân cấp Quản trị Dòng họ (${cfg.members.length})',
             actionLabel: canManageMembers ? '+ Thêm' : null,
             onAction: canManageMembers
-                ? () => _showSpaceMemberDialog(context, state, _editingSpace)
+                ? () => showSpaceMemberEditor(context, state, _editingSpace)
                 : null,
           ),
           if (canManageMembers) ...[
@@ -1432,14 +1433,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 m.role,
                             ],
                             isAdmin: lvl == SpaceAccessLevel.admin,
-                            onTap: canManageMembers
-                                ? () => _showSpaceMemberDialog(
-                                      context,
-                                      state,
-                                      _editingSpace,
-                                      existing: m,
-                                    )
-                                : null,
+                            onTap: () => openMemberProfile(
+                                  context,
+                                  m.effectivePersonId,
+                                ),
                             actions: [
                               canManageMembers &&
                                       (person?.canBeInvited ?? true)
@@ -2289,299 +2286,301 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _showSpaceMemberDialog(
-    BuildContext context,
-    FamilyHubState state,
-    AppSpace space, {
-    SpaceMember? existing,
-  }) {
-    String? linkedPersonId = existing?.personId;
-    final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    String relation =
-        existing?.relation ?? RelationPresets.forSpace(space).first;
-    final noteCtrl = TextEditingController(text: existing?.note ?? '');
-    String province = existing?.province ?? '';
-    final birthDateCtrl = TextEditingController(text: existing?.birthDate ?? '');
-    final options = SpaceAccessLevelX.optionsFor(space);
-    SpaceAccessLevel accessLevel = existing != null &&
-            options.contains(existing.accessLevel)
-        ? existing.accessLevel
-        : SpaceAccessLevel.member;
-    final roleCtrl = TextEditingController(
-      text: existing?.role ?? accessLevel.shortLabelFor(space),
-    );
-    final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
-    final canRemove = existing != null &&
-        state.canRemoveSpaceMember(space, existing.id);
-    final existingSpacePids = state
-        .spaceSettings(space)
-        .members
-        .map((m) => m.effectivePersonId)
-        .toSet();
-    final linkablePersons = state.allPersons
-        .where((p) => p.isAlive && !existingSpacePids.contains(p.id))
-        .toList();
+}
 
-    openFullScreenForm(
-      context: context,
-      title: existing == null ? 'Thêm thành viên' : 'Sửa thành viên',
-      saveLabel: 'Lưu',
-      accentColor: state.spaceSettings(space).accentColor,
-      deleteLabel: 'Xóa thành viên này',
-      onDelete: !canRemove
+/// Add or edit a member of [space] (full-screen form).
+void showSpaceMemberEditor(
+  BuildContext context,
+  FamilyHubState state,
+  AppSpace space, {
+  SpaceMember? existing,
+}) {
+  String? linkedPersonId = existing?.personId;
+  final nameCtrl = TextEditingController(text: existing?.name ?? '');
+  String relation =
+      existing?.relation ?? RelationPresets.forSpace(space).first;
+  final noteCtrl = TextEditingController(text: existing?.note ?? '');
+  String province = existing?.province ?? '';
+  final birthDateCtrl = TextEditingController(text: existing?.birthDate ?? '');
+  final options = SpaceAccessLevelX.optionsFor(space);
+  SpaceAccessLevel accessLevel = existing != null &&
+          options.contains(existing.accessLevel)
+      ? existing.accessLevel
+      : SpaceAccessLevel.member;
+  final roleCtrl = TextEditingController(
+    text: existing?.role ?? accessLevel.shortLabelFor(space),
+  );
+  final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
+  final canRemove = existing != null &&
+      state.canRemoveSpaceMember(space, existing.id);
+  final existingSpacePids = state
+      .spaceSettings(space)
+      .members
+      .map((m) => m.effectivePersonId)
+      .toSet();
+  final linkablePersons = state.allPersons
+      .where((p) => p.isAlive && !existingSpacePids.contains(p.id))
+      .toList();
+
+  openFullScreenForm(
+    context: context,
+    title: existing == null ? 'Thêm thành viên' : 'Sửa thành viên',
+    saveLabel: 'Lưu',
+    accentColor: state.spaceSettings(space).accentColor,
+    deleteLabel: 'Xóa thành viên này',
+    onDelete: !canRemove
+        ? null
+        : () => state.removeSpaceMember(space, existing.id),
+    onSave: (pageCtx, setFormState) {
+      if (nameCtrl.text.trim().isEmpty) {
+        showHubSnackBar(pageCtx, 'Nhập họ và tên thành viên.');
+        return false;
+      }
+      if (existing != null &&
+          !state.canChangeMemberAccessLevel(
+              space, existing.id, accessLevel)) {
+        showHubSnackBar(pageCtx, 'Cần một quản trị viên khác trước khi hạ quyền người này.');
+        return false;
+      }
+      final resolvedRelation =
+          relation.trim().isEmpty ? 'Thành viên' : relation.trim();
+      final resolvedRole = roleCtrl.text.trim().isEmpty
+          ? accessLevel.shortLabelFor(space)
+          : roleCtrl.text.trim();
+      final bDate = birthDateCtrl.text.trim().isEmpty
           ? null
-          : () => state.removeSpaceMember(space, existing.id),
-      onSave: (pageCtx, setFormState) {
-        if (nameCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Nhập họ và tên thành viên.');
-          return false;
-        }
-        if (existing != null &&
-            !state.canChangeMemberAccessLevel(
-                space, existing.id, accessLevel)) {
-          showHubSnackBar(pageCtx, 'Cần một quản trị viên khác trước khi hạ quyền người này.');
-          return false;
-        }
-        final resolvedRelation =
-            relation.trim().isEmpty ? 'Thành viên' : relation.trim();
-        final resolvedRole = roleCtrl.text.trim().isEmpty
-            ? accessLevel.shortLabelFor(space)
-            : roleCtrl.text.trim();
-        final bDate = birthDateCtrl.text.trim().isEmpty
-            ? null
-            : birthDateCtrl.text.trim();
-        if (existing == null) {
-          state.addSpaceMember(
-            space,
-            SpaceMember(
-              id: 'mem_${DateTime.now().millisecondsSinceEpoch}',
-              personId: linkedPersonId,
+          : birthDateCtrl.text.trim();
+      if (existing == null) {
+        state.addSpaceMember(
+          space,
+          SpaceMember(
+            id: 'mem_${DateTime.now().millisecondsSinceEpoch}',
+            personId: linkedPersonId,
+            name: nameCtrl.text.trim(),
+            relation: resolvedRelation,
+            note: noteCtrl.text.trim(),
+            role: resolvedRole,
+            accessLevel: accessLevel,
+            phone: phoneCtrl.text.trim(),
+            province: province,
+            birthDate: bDate,
+          ),
+        );
+      } else {
+        state.updateSpaceMember(
+          space,
+          existing.copyWith(
+            personId: linkedPersonId ?? existing.personId,
+            name: nameCtrl.text.trim(),
+            relation: resolvedRelation,
+            note: noteCtrl.text.trim(),
+            role: resolvedRole,
+            accessLevel: accessLevel,
+            phone: phoneCtrl.text.trim(),
+            province: province,
+            birthDate: bDate,
+            clearBirthDate: bDate == null,
+          ),
+        );
+      }
+      return true;
+    },
+    builder: (pageCtx, setFormState) {
+      final possibleDups = linkedPersonId != null
+          ? const <PersonRecord>[]
+          : state.findPotentialDuplicatePersons(
               name: nameCtrl.text.trim(),
-              relation: resolvedRelation,
-              note: noteCtrl.text.trim(),
-              role: resolvedRole,
-              accessLevel: accessLevel,
               phone: phoneCtrl.text.trim(),
-              province: province,
-              birthDate: bDate,
-            ),
-          );
-        } else {
-          state.updateSpaceMember(
-            space,
-            existing.copyWith(
-              personId: linkedPersonId ?? existing.personId,
-              name: nameCtrl.text.trim(),
-              relation: resolvedRelation,
-              note: noteCtrl.text.trim(),
-              role: resolvedRole,
-              accessLevel: accessLevel,
-              phone: phoneCtrl.text.trim(),
-              province: province,
-              birthDate: bDate,
-              clearBirthDate: bDate == null,
-            ),
-          );
-        }
-        return true;
-      },
-      builder: (pageCtx, setFormState) {
-        final possibleDups = linkedPersonId != null
-            ? const <PersonRecord>[]
-            : state.findPotentialDuplicatePersons(
-                name: nameCtrl.text.trim(),
-                phone: phoneCtrl.text.trim(),
-                excludePersonId: existing?.effectivePersonId,
-              );
-        return [
-          if (existing == null && linkablePersons.isNotEmpty) ...[
-            HubFormSection(
-              title: 'Người đã có trong gia phả',
-              children: [
-                HubSelectField<String>(
-                  label: 'Chọn người thân đã có',
-                  placeholder: 'Tạo người mới',
-                  value: linkedPersonId,
-                  allowClear: true,
-                  clearLabel: 'Người mới',
-                  leadingIcon: Icons.link_rounded,
-                  options: linkablePersons
-                      .map((p) => HubSelectOption<String>(
-                            value: p.id,
-                            label: p.fullName,
-                            subtitle: [
-                              state.relativeRelationFor(p.id, fallback: 'Người thân'),
-                              if (p.phone.isNotEmpty) p.phone,
-                              p.lifecycleStatus.label,
-                            ].join(' • '),
-                          ))
-                      .toList(),
-                  onChanged: (v) => setFormState(() {
-                    linkedPersonId = v;
-                    final picked = state.personForId(v);
-                    if (picked != null) {
-                      nameCtrl.text = picked.fullName;
-                      if (picked.phone.isNotEmpty) phoneCtrl.text = picked.phone;
-                      if (picked.province.isNotEmpty) province = picked.province;
-                      if (picked.birthDate != null) {
-                        birthDateCtrl.text = picked.birthDate!;
-                      }
-                    }
-                  }),
-                ),
-              ],
-            ),
-            const SizedBox(height: HubSpacing.md),
-          ],
+              excludePersonId: existing?.effectivePersonId,
+            );
+      return [
+        if (existing == null && linkablePersons.isNotEmpty) ...[
           HubFormSection(
-            title: 'Thông tin thành viên (${space.shortLabel})',
+            title: 'Người đã có trong gia phả',
             children: [
-              TextField(
-                controller: nameCtrl,
-                onChanged: (_) => setFormState(() {}),
-                decoration: const InputDecoration(labelText: 'Họ và tên'),
-              ),
-              if (possibleDups.isNotEmpty) ...[
-                const SizedBox(height: HubSpacing.xs),
-                Container(
-                  padding: const EdgeInsets.all(HubSpacing.sm),
-                  decoration: BoxDecoration(
-                    color: AppTheme.tintAmber(pageCtx),
-                    borderRadius: HubRadius.smAll,
-                    border: Border.all(
-                      color: AppTheme.primaryAmber.withValues(alpha: 0.4),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.warning_amber_rounded,
-                        size: 18,
-                        color: AppTheme.onTintAmber(pageCtx),
-                      ),
-                      const SizedBox(width: HubSpacing.xs),
-                      Expanded(
-                        child: Text(
-                          'Đã có "${possibleDups.first.fullName}". Có phải cùng một người?',
-                          style: TextStyle(
-                            fontSize: HubFontSize.caption,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.onTintAmber(pageCtx),
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          final dup = possibleDups.first;
-                          setFormState(() {
-                            linkedPersonId = dup.id;
-                            nameCtrl.text = dup.fullName;
-                            if (dup.phone.isNotEmpty) phoneCtrl.text = dup.phone;
-                          });
-                        },
-                        child: const Text('Liên kết'),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: HubSpacing.sm),
-              HubRelationPicker(
-                space: space,
-                initialValue: relation,
-                onChanged: (v) => relation = v,
-              ),
-              const SizedBox(height: HubSpacing.sm),
-              TextField(
-                controller: noteCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Tên gọi ở nhà (tùy chọn)',
-                ),
-              ),
-              const SizedBox(height: HubSpacing.sm),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: phoneCtrl,
-                      keyboardType: TextInputType.phone,
-                      onChanged: (_) => setFormState(() {}),
-                      decoration: const InputDecoration(
-                          labelText: 'Số điện thoại (tùy chọn)'),
-                    ),
-                  ),
-                  const SizedBox(width: HubSpacing.sm),
-                  Expanded(
-                    child: HubDatePickerField(
-                      label: 'Sinh nhật',
-                      value: birthDateCtrl.text,
-                      dayMonthOnly: true,
-                      allowClear: true,
-                      onChanged: (v) =>
-                          setFormState(() => birthDateCtrl.text = v),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: HubSpacing.sm),
-              HubProvincePicker(
-                value: province,
-                label: 'Tỉnh / Thành phố đang sống',
-                onChanged: (v) => setFormState(() => province = v),
+              HubSelectField<String>(
+                label: 'Chọn người thân đã có',
+                placeholder: 'Tạo người mới',
+                value: linkedPersonId,
+                allowClear: true,
+                clearLabel: 'Người mới',
+                leadingIcon: Icons.link_rounded,
+                options: linkablePersons
+                    .map((p) => HubSelectOption<String>(
+                          value: p.id,
+                          label: p.fullName,
+                          subtitle: [
+                            state.relativeRelationFor(p.id, fallback: 'Người thân'),
+                            if (p.phone.isNotEmpty) p.phone,
+                            p.lifecycleStatus.label,
+                          ].join(' • '),
+                        ))
+                    .toList(),
+                onChanged: (v) => setFormState(() {
+                  linkedPersonId = v;
+                  final picked = state.personForId(v);
+                  if (picked != null) {
+                    nameCtrl.text = picked.fullName;
+                    if (picked.phone.isNotEmpty) phoneCtrl.text = picked.phone;
+                    if (picked.province.isNotEmpty) province = picked.province;
+                    if (picked.birthDate != null) {
+                      birthDateCtrl.text = picked.birthDate!;
+                    }
+                  }
+                }),
               ),
             ],
           ),
           const SizedBox(height: HubSpacing.md),
-          HubFormSection(
-            title: 'Phân cấp quản trị & Vai trò',
-            children: [
-              HubSelectField<SpaceAccessLevel>(
-                label: 'Cấp quyền trong không gian',
-                sheetTitle: 'Chọn cấp quyền (${space.shortLabel})',
-                value: accessLevel,
-                options: options
-                    .map((lvl) => HubSelectOption<SpaceAccessLevel>(
-                          value: lvl,
-                          label: lvl.labelFor(space),
-                          subtitle: lvl.descriptionFor(space),
-                          icon: lvl.icon,
-                          color: lvl.color,
-                        ))
-                    .toList(),
-                onChanged: (v) {
-                  if (v == null) return;
-                  setFormState(() {
-                    final prevShort = accessLevel.shortLabelFor(space);
-                    accessLevel = v;
-                    if (roleCtrl.text.trim().isEmpty ||
-                        roleCtrl.text.trim() == prevShort) {
-                      roleCtrl.text = v.shortLabelFor(space);
-                    }
-                  });
-                },
-              ),
-              const SizedBox(height: HubSpacing.sm),
-              TextField(
-                controller: roleCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Chức danh',
+        ],
+        HubFormSection(
+          title: 'Thông tin thành viên (${space.shortLabel})',
+          children: [
+            TextField(
+              controller: nameCtrl,
+              onChanged: (_) => setFormState(() {}),
+              decoration: const InputDecoration(labelText: 'Họ và tên'),
+            ),
+            if (possibleDups.isNotEmpty) ...[
+              const SizedBox(height: HubSpacing.xs),
+              Container(
+                padding: const EdgeInsets.all(HubSpacing.sm),
+                decoration: BoxDecoration(
+                  color: AppTheme.tintAmber(pageCtx),
+                  borderRadius: HubRadius.smAll,
+                  border: Border.all(
+                    color: AppTheme.primaryAmber.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      size: 18,
+                      color: AppTheme.onTintAmber(pageCtx),
+                    ),
+                    const SizedBox(width: HubSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        'Đã có "${possibleDups.first.fullName}". Có phải cùng một người?',
+                        style: TextStyle(
+                          fontSize: HubFontSize.caption,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.onTintAmber(pageCtx),
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        final dup = possibleDups.first;
+                        setFormState(() {
+                          linkedPersonId = dup.id;
+                          nameCtrl.text = dup.fullName;
+                          if (dup.phone.isNotEmpty) phoneCtrl.text = dup.phone;
+                        });
+                      },
+                      child: const Text('Liên kết'),
+                    ),
+                  ],
                 ),
               ),
-              if (existing != null && !canRemove) ...[
-                const SizedBox(height: HubSpacing.sm),
-                Text(
-                  'Đây là quản trị viên duy nhất. Thêm quản trị viên khác trước khi xoá hoặc hạ quyền.',
-                  style: TextStyle(
-                    fontSize: HubFontSize.caption,
-                    color: AppTheme.primaryAmberDark,
-                    fontWeight: FontWeight.w600,
+            ],
+            const SizedBox(height: HubSpacing.sm),
+            HubRelationPicker(
+              space: space,
+              initialValue: relation,
+              onChanged: (v) => relation = v,
+            ),
+            const SizedBox(height: HubSpacing.sm),
+            TextField(
+              controller: noteCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Tên gọi ở nhà (tùy chọn)',
+              ),
+            ),
+            const SizedBox(height: HubSpacing.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    onChanged: (_) => setFormState(() {}),
+                    decoration: const InputDecoration(
+                        labelText: 'Số điện thoại (tùy chọn)'),
+                  ),
+                ),
+                const SizedBox(width: HubSpacing.sm),
+                Expanded(
+                  child: HubDatePickerField(
+                    label: 'Sinh nhật',
+                    value: birthDateCtrl.text,
+                    dayMonthOnly: true,
+                    allowClear: true,
+                    onChanged: (v) =>
+                        setFormState(() => birthDateCtrl.text = v),
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: HubSpacing.sm),
+            HubProvincePicker(
+              value: province,
+              label: 'Tỉnh / Thành phố đang sống',
+              onChanged: (v) => setFormState(() => province = v),
+            ),
+          ],
+        ),
+        const SizedBox(height: HubSpacing.md),
+        HubFormSection(
+          title: 'Phân cấp quản trị & Vai trò',
+          children: [
+            HubSelectField<SpaceAccessLevel>(
+              label: 'Cấp quyền trong không gian',
+              sheetTitle: 'Chọn cấp quyền (${space.shortLabel})',
+              value: accessLevel,
+              options: options
+                  .map((lvl) => HubSelectOption<SpaceAccessLevel>(
+                        value: lvl,
+                        label: lvl.labelFor(space),
+                        subtitle: lvl.descriptionFor(space),
+                        icon: lvl.icon,
+                        color: lvl.color,
+                      ))
+                  .toList(),
+              onChanged: (v) {
+                if (v == null) return;
+                setFormState(() {
+                  final prevShort = accessLevel.shortLabelFor(space);
+                  accessLevel = v;
+                  if (roleCtrl.text.trim().isEmpty ||
+                      roleCtrl.text.trim() == prevShort) {
+                    roleCtrl.text = v.shortLabelFor(space);
+                  }
+                });
+              },
+            ),
+            const SizedBox(height: HubSpacing.sm),
+            TextField(
+              controller: roleCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Chức danh',
+              ),
+            ),
+            if (existing != null && !canRemove) ...[
+              const SizedBox(height: HubSpacing.sm),
+              Text(
+                'Đây là quản trị viên duy nhất. Thêm quản trị viên khác trước khi xoá hoặc hạ quyền.',
+                style: TextStyle(
+                  fontSize: HubFontSize.caption,
+                  color: AppTheme.primaryAmberDark,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ],
-          ),
-        ];
-      },
-    );
-  }
+          ],
+        ),
+      ];
+    },
+  );
 }

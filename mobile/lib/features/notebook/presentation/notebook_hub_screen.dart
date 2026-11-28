@@ -4,12 +4,15 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
+import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../finances/presentation/finances_screen.dart';
 import '../../hub/presentation/clan_pdf_export_page.dart';
 import '../../settings/presentation/settings_screen.dart';
 import '../../vault/presentation/vault_screen.dart';
+import 'health_study_forms.dart';
+import 'item_detail_sheets.dart';
 import 'heritage_module_view.dart';
 import 'tasks_plans_views.dart';
 import '../../../core/utils/money_format.dart';
@@ -752,7 +755,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 child: FilledButton.icon(
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('Đề xuất khen thưởng mới'),
-                  onPressed: () => _showAddScholarshipDialog(context, state),
+                  onPressed: () => showScholarshipEditor(context, state),
                 ),
               ),
             ],
@@ -772,6 +775,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 padding: const EdgeInsets.only(bottom: HubSpacing.sm),
                 child: SoftSurfaceCard(
                   padding: const EdgeInsets.all(HubSpacing.md),
+                  onTap: () => showScholarshipDetail(context, state, award),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -804,19 +808,8 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                             textColor: HubColors.success(context).onTint,
                             fontSize: HubFontSize.caption,
                           ),
-                          IconButton(tooltip: 'Xoá khen thưởng', 
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.delete_outline_rounded,
-                                size: 20, color: AppTheme.inkMuted),
-                            onPressed: () async {
-                              deleteWithUndo(
-                                context,
-                                state: state,
-                                message: 'Đã xoá khen thưởng.',
-                                delete: () => state.removeScholarshipAward(award.id),
-                              );
-                            },
-                          ),
+                          Icon(Icons.chevron_right_rounded,
+                              size: 20, color: AppTheme.muted(context)),
                         ],
                       ),
                     ],
@@ -1249,305 +1242,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
   }
 
   // ==================== 2. HEALTH: VACCINES + MEDICINES (FULL CRUD) ====================
-  void _showVaccineDetailOrEditor(
-    BuildContext context,
-    FamilyHubState state, {
-    VaccineShot? existing,
-  }) {
-    final targetSpace = existing?.spaceOwner ?? state.activeSpace;
-    List<String> memberIds = HubMemberPicker.resolveInitialIds(
-      state,
-      targetSpace,
-      legacyName: existing?.memberName ?? 'Bé Bắp',
-    );
-    String memberName = existing?.memberName ?? 'Bé Bắp';
-    final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    final dateCtrl =
-        TextEditingController(text: existing?.scheduledDate ?? '15/12/2026');
-    final noteCtrl = TextEditingController(text: existing?.clinicNote ?? '');
 
-    openFullScreenForm(
-      context: context,
-      title: existing == null ? 'Thêm mũi tiêm chủng' : 'Chi tiết mũi tiêm',
-      saveLabel: 'Lưu',
-      accentColor: AppTheme.primaryEmerald,
-      deleteLabel: 'Xóa mũi tiêm này',
-      onDelete:
-          existing == null ? null : () => state.removeVaccine(existing.id),
-      onSave: (pageCtx, setFormState) {
-        if (nameCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Nhập tên vắc-xin.');
-          return false;
-        }
-        final resolvedMember = memberIds.isNotEmpty
-            ? state.resolveMemberName(memberIds.first, memberName)
-            : (memberName.trim().isEmpty
-                ? state.actingDisplayName
-                : memberName.trim());
-        if (existing == null) {
-          state.addVaccine(VaccineShot(
-            id: 'vac_${DateTime.now().millisecondsSinceEpoch}',
-            memberName: resolvedMember,
-            name: nameCtrl.text.trim(),
-            scheduledDate: dateCtrl.text.trim(),
-            clinicNote: noteCtrl.text.trim(),
-            spaceOwner: state.activeSpace,
-          ));
-        } else {
-          state.updateVaccine(existing.copyWith(
-            memberName: resolvedMember,
-            name: nameCtrl.text.trim(),
-            scheduledDate: dateCtrl.text.trim(),
-            clinicNote: noteCtrl.text.trim(),
-          ));
-        }
-        return true;
-      },
-      builder: (pageCtx, setFormState) => [
-        HubFormSection(
-          title: 'Thông tin mũi tiêm',
-          children: [
-            HubMemberPicker(
-              state: state,
-              space: targetSpace,
-              label: 'Thành viên tiêm chủng',
-              selectedIds: memberIds,
-              fallbackSelectedText: memberName,
-              onSelected: (picked) {
-                setFormState(() {
-                  memberIds = picked.map((c) => c.id).toList();
-                  memberName = picked.isEmpty ? '' : picked.first.name;
-                });
-              },
-            ),
-            const SizedBox(height: HubSpacing.sm),
-            TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'Tên vắc-xin'),
-            ),
-            const SizedBox(height: HubSpacing.sm),
-            HubDatePickerField(
-              label: 'Ngày tiêm / Dự kiến',
-              value: dateCtrl.text,
-              showQuickChips: true,
-              onChanged: (v) => setFormState(() => dateCtrl.text = v),
-            ),
-            const SizedBox(height: HubSpacing.sm),
-            TextField(
-              controller: noteCtrl,
-              minLines: 3,
-              maxLines: 6,
-              decoration: const InputDecoration(
-                labelText: 'Ghi chú',
-                alignLabelWithHint: true,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  void _showMedicineEditorDialog(
-    BuildContext context,
-    FamilyHubState state, {
-    MedicineDose? existing,
-  }) {
-    final targetSpace = existing?.spaceOwner ?? state.activeSpace;
-    final titleCtrl = TextEditingController(text: existing?.title ?? '');
-    String timeLabel = existing?.timeLabel ?? '08:00';
-    final dosageCtrl = TextEditingController(text: existing?.dosage ?? '');
-    String mealTiming = existing?.mealTiming ?? 'Sau ăn';
-    bool alarmEnabled = existing?.alarmEnabled ?? true;
-    List<int> repeatDays = List<int>.from(existing?.repeatDays ?? const []);
-    List<String> memberIds = HubMemberPicker.resolveInitialIds(
-      state,
-      targetSpace,
-      legacyName: existing?.memberName ?? 'Nguyễn Minh Tuấn',
-    );
-    String memberName = existing?.memberName ?? 'Ông Nội';
-
-    const dayLabels = <(int, String)>[
-      (1, 'T2'),
-      (2, 'T3'),
-      (3, 'T4'),
-      (4, 'T5'),
-      (5, 'T6'),
-      (6, 'T7'),
-      (7, 'CN'),
-    ];
-
-    openFullScreenForm(
-      context: context,
-      title: existing == null ? 'Thêm lịch uống thuốc' : 'Sửa lịch uống thuốc',
-      saveLabel: alarmEnabled ? 'Lưu & Đặt chuông' : 'Lưu lịch uống',
-      accentColor: AppTheme.loveRose,
-      deleteLabel: 'Xóa cữ thuốc này',
-      onDelete: existing == null
-          ? null
-          : () => state.removeMedicineDose(existing.alarmId),
-      onSave: (pageCtx, setFormState) async {
-        if (titleCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Nhập tên cữ thuốc.');
-          return false;
-        }
-        final resolvedMember = memberIds.isNotEmpty
-            ? state.resolveMemberName(memberIds.first, memberName)
-            : (memberName.trim().isEmpty
-                ? state.actingDisplayName
-                : memberName.trim());
-        final normalizedDays = repeatDays.length == 7
-            ? <int>[]
-            : (List<int>.from(repeatDays)..sort());
-        if (existing == null) {
-          await state.addMedicineDose(
-            title: titleCtrl.text,
-            timeLabel: timeLabel,
-            dosage: dosageCtrl.text,
-            memberName: resolvedMember,
-            alarmEnabled: alarmEnabled,
-            mealTiming: mealTiming,
-            repeatDays: normalizedDays,
-          );
-        } else {
-          await state.updateMedicineDose(existing.copyWith(
-            title: titleCtrl.text.trim(),
-            timeLabel: timeLabel.trim(),
-            dosage: dosageCtrl.text.trim(),
-            memberName: resolvedMember,
-            alarmEnabled: alarmEnabled,
-            mealTiming: mealTiming,
-            repeatDays: normalizedDays,
-          ));
-        }
-        return true;
-      },
-      builder: (pageCtx, setFormState) => [
-        HubFormSection(
-          title: 'Thông tin cữ thuốc',
-          children: [
-            TextField(
-              controller: titleCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Tên cữ thuốc',
-              ),
-            ),
-            const SizedBox(height: HubSpacing.sm),
-            HubTimePickerField(
-              label: 'Giờ nhắc uống thuốc',
-              value: timeLabel,
-              presets: const [
-                (label: 'Sáng 07:00', time: '07:00'),
-                (label: 'Sáng 08:00', time: '08:00'),
-                (label: 'Trưa 12:30', time: '12:30'),
-                (label: 'Chiều 18:00', time: '18:00'),
-                (label: 'Tối 21:00', time: '21:00'),
-              ],
-              onChanged: (v) => setFormState(() => timeLabel = v),
-            ),
-            const SizedBox(height: HubSpacing.sm),
-            HubMemberPicker(
-              state: state,
-              space: targetSpace,
-              label: 'Người uống thuốc',
-              selectedIds: memberIds,
-              fallbackSelectedText: memberName,
-              onSelected: (picked) {
-                setFormState(() {
-                  memberIds = picked.map((c) => c.id).toList();
-                  memberName = picked.isEmpty ? '' : picked.first.name;
-                });
-              },
-            ),
-            const SizedBox(height: HubSpacing.sm),
-            TextField(
-              controller: dosageCtrl,
-              minLines: 2,
-              maxLines: 5,
-              decoration: const InputDecoration(
-                labelText: 'Liều dùng',
-                alignLabelWithHint: true,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: HubSpacing.md),
-        HubFormSection(
-          title: 'Thời điểm & Lịch nhắc chuông',
-          children: [
-            HubChoiceChips<String>(
-              label: 'Thời điểm uống',
-              value: mealTiming,
-              accentColor: AppTheme.loveRose,
-              options: const [
-                HubSelectOption(value: 'Trước ăn', label: 'Trước ăn'),
-                HubSelectOption(value: 'Sau ăn', label: 'Sau ăn'),
-                HubSelectOption(value: 'Trước ngủ', label: 'Trước ngủ'),
-                HubSelectOption(value: 'Bất kỳ', label: 'Bất kỳ'),
-              ],
-              onChanged: (v) => setFormState(() => mealTiming = v),
-            ),
-            const SizedBox(height: HubSpacing.sm),
-            Text(
-              'Lặp lại các ngày trong tuần',
-              style: TextStyle(
-                fontSize: HubFontSize.caption,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.muted(pageCtx),
-              ),
-            ),
-            const SizedBox(height: HubSpacing.xs),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                FilterChip(
-                  label: const Text('Hằng ngày'),
-                  selected: repeatDays.isEmpty,
-                  selectedColor: AppTheme.loveRose.withValues(alpha: 0.16),
-                  onSelected: (_) => setFormState(() => repeatDays = []),
-                ),
-                for (final (dayNum, dayText) in dayLabels)
-                  FilterChip(
-                    label: Text(dayText),
-                    selected: repeatDays.contains(dayNum),
-                    selectedColor: AppTheme.loveRose.withValues(alpha: 0.16),
-                    onSelected: (sel) {
-                      setFormState(() {
-                        if (sel) {
-                          if (!repeatDays.contains(dayNum)) {
-                            repeatDays.add(dayNum);
-                          }
-                        } else {
-                          repeatDays.remove(dayNum);
-                        }
-                      });
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: HubSpacing.xs),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              activeTrackColor: AppTheme.loveRose,
-              title: const Text(
-                'Bật chuông nhắc uống thuốc',
-                style: TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(
-                alarmEnabled
-                    ? 'Chuông lúc $timeLabel, ${repeatDays.isEmpty ? 'hằng ngày' : 'theo ngày đã chọn'}'
-                    : 'Đang tắt chuông',
-                style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(pageCtx)),
-              ),
-              value: alarmEnabled,
-              onChanged: (v) => setFormState(() => alarmEnabled = v),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
 
   Widget _buildHealthView(BuildContext context, FamilyHubState state) {
     final spaceVaccines = state.vaccinesForSpace();
@@ -1628,10 +1323,9 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       '${shot.memberName} • ${shot.scheduledDate}${shot.clinicNote.isNotEmpty ? "\n${shot.clinicNote}" : ""}',
                       style: const TextStyle(fontSize: HubFontSize.caption),
                     ),
-                    trailing: const Icon(Icons.edit_outlined,
-                        size: 18, color: AppTheme.inkMuted),
-                    onTap: () =>
-                        _showVaccineDetailOrEditor(context, state, existing: shot),
+                    trailing: Icon(Icons.chevron_right_rounded,
+                        size: 20, color: AppTheme.muted(context)),
+                    onTap: () => showVaccineDetail(context, state, shot),
                   )),
               const SizedBox(height: HubSpacing.xs),
               SizedBox(
@@ -1639,7 +1333,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('Thêm mũi tiêm mới'),
-                  onPressed: () => _showVaccineDetailOrEditor(context, state),
+                  onPressed: () => showVaccineEditor(context, state),
                 ),
               ),
             ],
@@ -1649,7 +1343,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         SectionHeader(
           title: 'Tủ thuốc & chuông báo',
           actionLabel: '+ Thêm thuốc',
-          onAction: () => _showMedicineEditorDialog(context, state),
+          onAction: () => showMedicineEditor(context, state),
         ),
         const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
@@ -1673,11 +1367,8 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                           color: AppTheme.divider(context),
                         ),
                       ListTile(
-                        onTap: () => _showMedicineEditorDialog(
-                          context,
-                          state,
-                          existing: spaceMeds[i],
-                        ),
+                        onTap: () =>
+                            showMedicineDetail(context, state, spaceMeds[i]),
                         leading: SoftIconBadge(
                           icon: spaceMeds[i].taken
                               ? Icons.check_circle_rounded
@@ -1784,193 +1475,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
   }
 
   // ==================== 3. EDUCATION & SCHOLARSHIP (FULL CRUD) ====================
-  void _showExamEditorDialog(
-    BuildContext context,
-    FamilyHubState state, {
-    ExamSchedule? existing,
-  }) {
-    final targetSpace = existing?.spaceOwner ?? state.activeSpace;
-    List<String> studentIds = HubMemberPicker.resolveInitialIds(
-      state,
-      targetSpace,
-      legacyName: existing?.studentName ?? 'Nguyễn Minh An',
-    );
-    String studentName = existing?.studentName ?? 'Nguyễn Minh An';
-    final titleCtrl = TextEditingController(text: existing?.title ?? '');
-    final dateCtrl =
-        TextEditingController(text: existing?.examDate ?? '18/12/2026');
-    final notesCtrl = TextEditingController(text: existing?.notes ?? '');
 
-    openFullScreenForm(
-      context: context,
-      title: existing == null ? 'Thêm lịch thi / học tập' : 'Sửa lịch thi',
-      saveLabel: 'Lưu',
-      accentColor: AppTheme.primaryAmber,
-      deleteLabel: 'Xóa lịch thi này',
-      onDelete: existing == null
-          ? null
-          : () => state.removeExamSchedule(existing.id),
-      onSave: (pageCtx, setFormState) {
-        if (titleCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Nhập tên kỳ thi hoặc môn học.');
-          return false;
-        }
-        final resolvedStudent = studentIds.isNotEmpty
-            ? state.resolveMemberName(studentIds.first, studentName)
-            : (studentName.trim().isEmpty
-                ? state.actingDisplayName
-                : studentName.trim());
-        if (existing == null) {
-          state.addExamSchedule(ExamSchedule(
-            id: 'ex_${DateTime.now().millisecondsSinceEpoch}',
-            studentName: resolvedStudent,
-            title: titleCtrl.text.trim(),
-            examDate: dateCtrl.text.trim(),
-            notes: notesCtrl.text.trim(),
-            spaceOwner: state.activeSpace,
-          ));
-        } else {
-          state.updateExamSchedule(existing.copyWith(
-            studentName: resolvedStudent,
-            title: titleCtrl.text.trim(),
-            examDate: dateCtrl.text.trim(),
-            notes: notesCtrl.text.trim(),
-          ));
-        }
-        return true;
-      },
-      builder: (pageCtx, setFormState) => [
-        HubFormSection(
-          title: 'Thông tin kỳ thi',
-          children: [
-            HubMemberPicker(
-              state: state,
-              space: targetSpace,
-              label: 'Con / Thành viên học tập',
-              selectedIds: studentIds,
-              fallbackSelectedText: studentName,
-              onSelected: (picked) {
-                setFormState(() {
-                  studentIds = picked.map((c) => c.id).toList();
-                  studentName = picked.isEmpty ? '' : picked.first.name;
-                });
-              },
-            ),
-            const SizedBox(height: HubSpacing.sm),
-            TextField(
-              controller: titleCtrl,
-              decoration:
-                  const InputDecoration(labelText: 'Kỳ thi / Môn học'),
-            ),
-            const SizedBox(height: HubSpacing.sm),
-            HubDatePickerField(
-              label: 'Ngày thi',
-              value: dateCtrl.text,
-              showQuickChips: true,
-              onChanged: (v) => setFormState(() => dateCtrl.text = v),
-            ),
-            const SizedBox(height: HubSpacing.sm),
-            TextField(
-              controller: notesCtrl,
-              minLines: 4,
-              maxLines: 8,
-              decoration: const InputDecoration(
-                labelText: 'Nội dung ôn tập / dặn dò',
-                alignLabelWithHint: true,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  void _showAddScholarshipDialog(BuildContext context, FamilyHubState state) {
-    List<String> studentIds = [];
-    String studentName = '';
-    final achCtrl = TextEditingController();
-    final yearCtrl = TextEditingController();
-    final amtCtrl = TextEditingController();
-
-    openFullScreenForm(
-      context: context,
-      title: 'Đề xuất Quỹ Khuyến Học',
-      saveLabel: 'Lưu sổ vàng',
-      accentColor: AppTheme.primaryAmber,
-      onSave: (pageCtx, setFormState) {
-        final resolvedName = studentIds.isNotEmpty
-            ? state.resolveMemberName(studentIds.first, studentName)
-            : studentName.trim();
-        if (resolvedName.isEmpty || achCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Chọn thành viên và nhập thành tích đạt được.');
-          return false;
-        }
-        final amt = int.tryParse(
-              amtCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
-            ) ??
-            0;
-        state.addScholarshipAward(ScholarshipAward(
-          id: 'sch_${DateTime.now().millisecondsSinceEpoch}',
-          studentName: resolvedName,
-          achievement: achCtrl.text.trim(),
-          schoolYear: yearCtrl.text.trim(),
-          rewardAmount: amt,
-          spaceOwner: state.activeSpace,
-        ));
-        return true;
-      },
-      builder: (pageCtx, setFormState) => [
-        HubFormSection(
-          title: 'Thông tin vinh danh Sổ Vàng',
-          children: [
-            HubMemberPicker(
-              state: state,
-              space: state.activeSpace,
-              label: 'Cháu / Thành viên được vinh danh',
-              selectedIds: studentIds,
-              fallbackSelectedText: studentName,
-              onSelected: (picked) {
-                setFormState(() {
-                  studentIds = picked.map((c) => c.id).toList();
-                  studentName = picked.isEmpty ? '' : picked.first.name;
-                });
-              },
-            ),
-            const SizedBox(height: HubSpacing.sm),
-            TextField(
-              controller: achCtrl,
-              minLines: 2,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                labelText: 'Thành tích đạt được',
-                alignLabelWithHint: true,
-              ),
-            ),
-            const SizedBox(height: HubSpacing.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: yearCtrl,
-                    decoration: const InputDecoration(labelText: 'Năm học'),
-                  ),
-                ),
-                const SizedBox(width: HubSpacing.sm),
-                Expanded(
-                  child: TextField(
-                    controller: amtCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration:
-                        const InputDecoration(labelText: 'Mức thưởng (VNĐ)'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ],
-    );
-  }
 
   Widget _buildEducationView(BuildContext context, FamilyHubState state) {
     final spaceExams = state.examsForSpace();
@@ -1981,7 +1486,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         SectionHeader(
           title: 'Hồ sơ học tập & kỳ thi',
           actionLabel: '+ Kỳ thi',
-          onAction: () => _showExamEditorDialog(context, state),
+          onAction: () => showExamEditor(context, state),
         ),
         const SizedBox(height: HubSpacing.xs),
         if (spaceExams.isEmpty)
@@ -1996,7 +1501,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
               padding: const EdgeInsets.only(bottom: HubSpacing.sm),
               child: SoftSurfaceCard(
                 padding: const EdgeInsets.all(HubSpacing.md),
-                onTap: () => _showExamEditorDialog(context, state, existing: ex),
+                onTap: () => showExamDetail(context, state, ex),
                 child: Row(
                   children: [
                     const SoftIconBadge(
@@ -2045,13 +1550,14 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           SectionHeader(
             title: 'Khen thưởng học tập',
             actionLabel: '+ Khen thưởng',
-            onAction: () => _showAddScholarshipDialog(context, state),
+            onAction: () => showScholarshipEditor(context, state),
           ),
           const SizedBox(height: HubSpacing.xs),
           ...spaceAwards.map((award) => Padding(
               padding: const EdgeInsets.only(bottom: HubSpacing.sm),
               child: SoftSurfaceCard(
                 padding: const EdgeInsets.all(HubSpacing.md),
+                onTap: () => showScholarshipDetail(context, state, award),
                 child: Row(
                   children: [
                     const SoftIconBadge(
@@ -2091,18 +1597,8 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                         ],
                       ),
                     ),
-                    IconButton(tooltip: 'Xoá khen thưởng', 
-                      icon: Icon(Icons.delete_outline_rounded,
-                          size: 18, color: AppTheme.muted(context)),
-                      onPressed: () async {
-                        deleteWithUndo(
-                          context,
-                          state: state,
-                          message: 'Đã xoá khen thưởng.',
-                          delete: () => state.removeScholarshipAward(award.id),
-                        );
-                      },
-                    ),
+                    Icon(Icons.chevron_right_rounded,
+                        size: 20, color: AppTheme.muted(context)),
                   ],
                 ),
               ),
@@ -2920,11 +2416,24 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 Builder(builder: (_) {
                   final entry = state.weeklyMeals.entries.elementAt(i);
                   return ListTile(
-                    onTap: () => _showEditDayMealDialog(
+                    onTap: () => showHubDetailSheet(
                       context,
-                      state,
-                      entry.key,
-                      entry.value,
+                      icon: Icons.restaurant_menu_rounded,
+                      accent: AppTheme.accentTeal,
+                      title: 'Thực đơn ${entry.key}',
+                      note: entry.value,
+                      primaryLabel: 'Đặt làm bữa tối nay',
+                      primaryIcon: Icons.dinner_dining_rounded,
+                      onPrimary: () => state.updateTonightDinner(
+                        entry.value,
+                        planner: 'Chọn từ ${entry.key}',
+                      ),
+                      onEdit: () => _showEditDayMealDialog(
+                        context,
+                        state,
+                        entry.key,
+                        entry.value,
+                      ),
                     ),
                     leading: CircleAvatar(
                       backgroundColor: const Color(0xFFCCFBF1),
@@ -2950,8 +2459,8 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       entry.value,
                       style: const TextStyle(fontSize: HubFontSize.caption),
                     ),
-                    trailing: const Icon(Icons.edit_outlined,
-                        size: 18, color: AppTheme.inkMuted),
+                    trailing: Icon(Icons.chevron_right_rounded,
+                        size: 20, color: AppTheme.muted(context)),
                   );
                 }),
               ],

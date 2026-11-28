@@ -5,10 +5,437 @@ import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../../core/utils/money_format.dart';
+import 'item_detail_sheets.dart';
 
 
 String _formatDdMmYyyy(DateTime dt) =>
     '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
+
+const _taskWeekdayLabels = <(int, String)>[
+  (1, 'T2'),
+  (2, 'T3'),
+  (3, 'T4'),
+  (4, 'T5'),
+  (5, 'T6'),
+  (6, 'T7'),
+  (7, 'CN'),
+];
+
+/// Add or edit a household task (full-screen form).
+void openTaskForm(
+  BuildContext context,
+  FamilyHubState state, {
+  HouseholdTask? existing,
+}) {
+  final targetSpace = existing?.spaceOwner ?? state.activeSpace;
+  final titleCtrl = TextEditingController(text: existing?.title ?? '');
+  List<String> selectedAssigneeIds = HubMemberPicker.resolveInitialIds(
+    state,
+    targetSpace,
+    existingIds: existing?.assigneeIds ?? const [],
+    legacyName: existing?.assignee ?? state.actingDisplayName,
+  );
+  String assigneeText = existing != null
+      ? state.resolveMemberNames(existing.assigneeIds, existing.assignee)
+      : state.actingDisplayName;
+  final noteCtrl = TextEditingController(text: existing?.note ?? '');
+  DateTime pickedDate = (existing != null
+          ? FamilyHubState.parseDdMmYyyy(existing.dueDate)
+          : null) ??
+      DateTime.now();
+  String? dueTime = existing?.dueTime;
+  String recurrence = existing?.recurrence ?? 'Một lần';
+  if (recurrence == 'Hằng tuần') recurrence = 'Theo thứ';
+  List<int> repeatWeekdays = existing != null && existing.repeatWeekdays.isNotEmpty
+      ? List<int>.from(existing.repeatWeekdays)
+      : <int>[pickedDate.weekday];
+  int repeatIntervalHours = existing?.repeatIntervalHours ?? 2;
+  int activeStartHour = existing?.activeStartHour ?? 7;
+  int activeEndHour = existing?.activeEndHour ?? 21;
+
+  String category = existing?.category ??
+      (targetSpace == AppSpace.clan
+          ? 'Việc họ'
+          : (targetSpace == AppSpace.personal ? 'Cá nhân' : 'Việc nhà'));
+
+  openFullScreenForm(
+    context: context,
+    title: existing == null ? 'Thêm việc cần làm' : 'Chỉnh sửa công việc',
+    saveLabel: 'Lưu',
+    accentColor: AppTheme.accentTeal,
+    deleteLabel: 'Xóa công việc này',
+    onDelete: (existing == null || !state.canDeleteRecords(targetSpace))
+        ? null
+        : () => state.removeTask(existing.id),
+    onSave: (pageCtx, setFormState) {
+      if (titleCtrl.text.trim().isEmpty) {
+        showHubSnackBar(pageCtx, 'Nhập tên công việc.');
+        return false;
+      }
+      final normalizedWeekdays = recurrence == 'Theo thứ'
+          ? (repeatWeekdays.isEmpty
+              ? <int>[pickedDate.weekday]
+              : (List<int>.from(repeatWeekdays)..sort()))
+          : const <int>[];
+      final dueStr = _formatDdMmYyyy(pickedDate);
+      final resolvedAssignee = selectedAssigneeIds.isNotEmpty
+          ? state.resolveMemberNames(selectedAssigneeIds, assigneeText)
+          : (assigneeText.trim().isEmpty ? 'Chưa giao' : assigneeText.trim());
+      if (existing == null) {
+        state.addTask(HouseholdTask(
+          id: 'task_${DateTime.now().millisecondsSinceEpoch}',
+          title: titleCtrl.text.trim(),
+          assignee: resolvedAssignee,
+          assigneeIds: selectedAssigneeIds,
+          dueDate: dueStr,
+          dueTime: dueTime,
+          recurrence: recurrence,
+          repeatWeekdays: normalizedWeekdays,
+          repeatIntervalHours:
+              recurrence == 'Theo giờ' ? repeatIntervalHours : null,
+          activeStartHour: activeStartHour,
+          activeEndHour: activeEndHour,
+          category: category,
+          note: noteCtrl.text.trim(),
+          spaceOwner: state.activeSpace,
+        ));
+      } else {
+        state.updateTask(existing.copyWith(
+          title: titleCtrl.text.trim(),
+          assignee: resolvedAssignee,
+          assigneeIds: selectedAssigneeIds,
+          dueDate: dueStr,
+          dueTime: dueTime,
+          clearDueTime: dueTime == null,
+          recurrence: recurrence,
+          repeatWeekdays: normalizedWeekdays,
+          repeatIntervalHours:
+              recurrence == 'Theo giờ' ? repeatIntervalHours : null,
+          clearRepeatInterval: recurrence != 'Theo giờ',
+          activeStartHour: activeStartHour,
+          activeEndHour: activeEndHour,
+          category: category,
+          note: noteCtrl.text.trim(),
+        ));
+      }
+      return true;
+    },
+    builder: (pageCtx, setFormState) => [
+      HubFormSection(
+        title: 'Nội dung công việc',
+        children: [
+          TextField(
+            controller: titleCtrl,
+            minLines: 2,
+            maxLines: 4,
+            decoration: const InputDecoration(
+              labelText: 'Tên việc cần làm',
+              alignLabelWithHint: true,
+            ),
+          ),
+          const SizedBox(height: HubSpacing.sm),
+          HubMemberPicker(
+            state: state,
+            space: targetSpace,
+            label: 'Người phụ trách',
+            multiSelect: true,
+            allowClear: true,
+            selectedIds: selectedAssigneeIds,
+            fallbackSelectedText: assigneeText,
+            onSelected: (picked) {
+              setFormState(() {
+                selectedAssigneeIds = picked.map((c) => c.id).toList();
+                assigneeText = picked.map((c) => c.name).join(', ');
+              });
+            },
+          ),
+          const SizedBox(height: HubSpacing.sm),
+          HubChoiceChips<String>(
+            label: 'Nhóm việc',
+            value: category,
+            options: const [
+              HubSelectOption(value: 'Việc nhà', label: 'Việc nhà'),
+              HubSelectOption(value: 'Cá nhân', label: 'Cá nhân'),
+              HubSelectOption(value: 'Việc họ', label: 'Việc dòng họ'),
+              HubSelectOption(value: 'Sửa chữa', label: 'Sửa chữa / Bảo trì'),
+            ],
+            onChanged: (v) => setFormState(() => category = v),
+          ),
+        ],
+      ),
+      const SizedBox(height: HubSpacing.md),
+      HubFormSection(
+        title: 'Thời gian & Lặp lại',
+        children: [
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const SoftIconBadge(
+              icon: Icons.calendar_today_rounded,
+              color: AppTheme.accentTeal,
+            ),
+            title: const Text(
+              'Hạn',
+              style: TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              _formatDdMmYyyy(pickedDate),
+              style: const TextStyle(
+                fontSize: HubFontSize.body,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            trailing: TextButton(
+              onPressed: () async {
+                final picked = await showDatePicker(
+                  context: pageCtx,
+                  initialDate: pickedDate,
+                  firstDate: DateTime(2024),
+                  lastDate: DateTime(2035),
+                );
+                if (picked != null) {
+                  setFormState(() => pickedDate = picked);
+                }
+              },
+              child: const Text('Chọn ngày'),
+            ),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const SoftIconBadge(
+              icon: Icons.schedule_rounded,
+              color: AppTheme.accentIndigo,
+            ),
+            title: const Text(
+              'Giờ (tùy chọn)',
+              style: TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              dueTime ?? 'Chưa chọn',
+              style: TextStyle(
+                fontSize: HubFontSize.body,
+                fontWeight:
+                    dueTime != null ? FontWeight.w700 : FontWeight.w500,
+                color: dueTime != null
+                    ? AppTheme.ink(pageCtx)
+                    : AppTheme.muted(pageCtx),
+              ),
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (dueTime != null)
+                  IconButton(
+                    tooltip: 'Xóa giờ',
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    onPressed: () => setFormState(() => dueTime = null),
+                  ),
+                TextButton(
+                  onPressed: () async {
+                    TimeOfDay initial = const TimeOfDay(hour: 8, minute: 0);
+                    if (dueTime != null && dueTime!.contains(':')) {
+                      final parts = dueTime!.split(':');
+                      final h = int.tryParse(parts[0]);
+                      final m = int.tryParse(parts[1]);
+                      if (h != null && m != null) {
+                        initial = TimeOfDay(hour: h, minute: m);
+                      }
+                    }
+                    final picked = await showTimePicker(
+                      context: pageCtx,
+                      initialTime: initial,
+                    );
+                    if (picked != null) {
+                      setFormState(() {
+                        dueTime =
+                            '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+                      });
+                    }
+                  },
+                  child: const Text('Chọn giờ'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: HubSpacing.xs),
+          HubChoiceChips<String>(
+            label: 'Chế độ lặp lại',
+            value: recurrence,
+            options: const [
+              HubSelectOption(value: 'Một lần', label: 'Một lần'),
+              HubSelectOption(value: 'Theo giờ', label: 'Theo giờ'),
+              HubSelectOption(value: 'Hằng ngày', label: 'Hằng ngày'),
+              HubSelectOption(value: 'Theo thứ', label: 'Theo thứ'),
+              HubSelectOption(value: 'Hằng tháng', label: 'Hằng tháng'),
+            ],
+            onChanged: (v) => setFormState(() => recurrence = v),
+          ),
+          if (recurrence == 'Theo thứ') ...[
+            const SizedBox(height: HubSpacing.sm),
+            Text(
+              'Lặp vào',
+              style: TextStyle(
+                fontSize: HubFontSize.caption,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.muted(pageCtx),
+              ),
+            ),
+            const SizedBox(height: HubSpacing.xs),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _taskWeekdayLabels.map((entry) {
+                final dayVal = entry.$1;
+                final dayText = entry.$2;
+                final selected = repeatWeekdays.contains(dayVal);
+                return GestureDetector(
+                  onTap: () {
+                    setFormState(() {
+                      if (selected) {
+                        if (repeatWeekdays.length > 1) {
+                          repeatWeekdays.remove(dayVal);
+                        }
+                      } else {
+                        repeatWeekdays.add(dayVal);
+                      }
+                    });
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 140),
+                    width: 42,
+                    height: 42,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: selected
+                          ? AppTheme.accentTeal
+                          : AppTheme.subtleBg(pageCtx),
+                      border: Border.all(
+                        color: selected
+                            ? AppTheme.accentTeal
+                            : AppTheme.borderNeutral,
+                      ),
+                    ),
+                    child: Text(
+                      dayText,
+                      style: TextStyle(
+                        fontSize: HubFontSize.caption,
+                        fontWeight: FontWeight.w700,
+                        color: selected
+                            ? Colors.white
+                            : AppTheme.ink(pageCtx),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: HubSpacing.xs),
+            Wrap(
+              spacing: 6,
+              children: [
+                ActionChip(
+                  visualDensity: VisualDensity.compact,
+                  label: const Text('T2–T6', style: TextStyle(fontSize: HubFontSize.caption)),
+                  onPressed: () =>
+                      setFormState(() => repeatWeekdays = [1, 2, 3, 4, 5]),
+                ),
+                ActionChip(
+                  visualDensity: VisualDensity.compact,
+                  label:
+                      const Text('Cuối tuần', style: TextStyle(fontSize: HubFontSize.caption)),
+                  onPressed: () =>
+                      setFormState(() => repeatWeekdays = [6, 7]),
+                ),
+                ActionChip(
+                  visualDensity: VisualDensity.compact,
+                  label:
+                      const Text('T2, T4, T6', style: TextStyle(fontSize: HubFontSize.caption)),
+                  onPressed: () =>
+                      setFormState(() => repeatWeekdays = [1, 3, 5]),
+                ),
+              ],
+            ),
+          ],
+          if (recurrence == 'Theo giờ') ...[
+            const SizedBox(height: HubSpacing.sm),
+            HubChoiceChips<int>(
+              label: 'Khoảng cách lặp lại',
+              value: repeatIntervalHours,
+              options: const [
+                HubSelectOption(value: 1, label: 'Mỗi 1 giờ'),
+                HubSelectOption(value: 2, label: 'Mỗi 2 giờ'),
+                HubSelectOption(value: 3, label: 'Mỗi 3 giờ'),
+                HubSelectOption(value: 4, label: 'Mỗi 4 giờ'),
+                HubSelectOption(value: 6, label: 'Mỗi 6 giờ'),
+                HubSelectOption(value: 8, label: 'Mỗi 8 giờ'),
+              ],
+              onChanged: (v) => setFormState(() => repeatIntervalHours = v),
+            ),
+            const SizedBox(height: HubSpacing.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: HubSelectField<int>(
+                    label: 'Từ giờ',
+                    sheetTitle: 'Chọn giờ bắt đầu',
+                    value: activeStartHour,
+                    options: List.generate(
+                      24,
+                      (h) => HubSelectOption(
+                        value: h,
+                        label: '${h.toString().padLeft(2, '0')}:00',
+                      ),
+                    ),
+                    onChanged: (v) {
+                      if (v != null) {
+                        setFormState(() {
+                          activeStartHour = v;
+                          if (activeEndHour <= activeStartHour) {
+                            activeEndHour = (activeStartHour + 1).clamp(1, 23);
+                          }
+                        });
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: HubSpacing.xs),
+                Expanded(
+                  child: HubSelectField<int>(
+                    label: 'Đến giờ',
+                    sheetTitle: 'Chọn giờ kết thúc',
+                    value: activeEndHour,
+                    options: List.generate(
+                      24,
+                      (h) => HubSelectOption(
+                        value: h,
+                        label: '${h.toString().padLeft(2, '0')}:00',
+                      ),
+                    ),
+                    onChanged: (v) {
+                      if (v != null) {
+                        setFormState(() => activeEndHour = v);
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: HubSpacing.sm),
+          TextField(
+            controller: noteCtrl,
+            minLines: 3,
+            maxLines: 6,
+            decoration: const InputDecoration(
+              labelText: 'Ghi chú',
+              alignLabelWithHint: true,
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
+}
 
 // =============================================================================
 // 1. VIỆC NHÀ & VIỆC CẦN LÀM
@@ -25,427 +452,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
   String _filter = 'pending'; // 'pending' | 'done' | 'all'
   bool _onlyMine = false;
 
-  static const _weekdayLabels = <(int, String)>[
-    (1, 'T2'),
-    (2, 'T3'),
-    (3, 'T4'),
-    (4, 'T5'),
-    (5, 'T6'),
-    (6, 'T7'),
-    (7, 'CN'),
-  ];
 
-  void _openTaskForm(BuildContext context, {HouseholdTask? existing}) {
-    final state = widget.state;
-    final targetSpace = existing?.spaceOwner ?? state.activeSpace;
-    final titleCtrl = TextEditingController(text: existing?.title ?? '');
-    List<String> selectedAssigneeIds = HubMemberPicker.resolveInitialIds(
-      state,
-      targetSpace,
-      existingIds: existing?.assigneeIds ?? const [],
-      legacyName: existing?.assignee ?? state.actingDisplayName,
-    );
-    String assigneeText = existing != null
-        ? state.resolveMemberNames(existing.assigneeIds, existing.assignee)
-        : state.actingDisplayName;
-    final noteCtrl = TextEditingController(text: existing?.note ?? '');
-    DateTime pickedDate = (existing != null
-            ? FamilyHubState.parseDdMmYyyy(existing.dueDate)
-            : null) ??
-        DateTime.now();
-    String? dueTime = existing?.dueTime;
-    String recurrence = existing?.recurrence ?? 'Một lần';
-    if (recurrence == 'Hằng tuần') recurrence = 'Theo thứ';
-    List<int> repeatWeekdays = existing != null && existing.repeatWeekdays.isNotEmpty
-        ? List<int>.from(existing.repeatWeekdays)
-        : <int>[pickedDate.weekday];
-    int repeatIntervalHours = existing?.repeatIntervalHours ?? 2;
-    int activeStartHour = existing?.activeStartHour ?? 7;
-    int activeEndHour = existing?.activeEndHour ?? 21;
-
-    String category = existing?.category ??
-        (targetSpace == AppSpace.clan
-            ? 'Việc họ'
-            : (targetSpace == AppSpace.personal ? 'Cá nhân' : 'Việc nhà'));
-
-    openFullScreenForm(
-      context: context,
-      title: existing == null ? 'Thêm việc cần làm' : 'Chỉnh sửa công việc',
-      saveLabel: 'Lưu',
-      accentColor: AppTheme.accentTeal,
-      deleteLabel: 'Xóa công việc này',
-      onDelete: (existing == null || !state.canDeleteRecords(targetSpace))
-          ? null
-          : () => state.removeTask(existing.id),
-      onSave: (pageCtx, setFormState) {
-        if (titleCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Nhập tên công việc.');
-          return false;
-        }
-        final normalizedWeekdays = recurrence == 'Theo thứ'
-            ? (repeatWeekdays.isEmpty
-                ? <int>[pickedDate.weekday]
-                : (List<int>.from(repeatWeekdays)..sort()))
-            : const <int>[];
-        final dueStr = _formatDdMmYyyy(pickedDate);
-        final resolvedAssignee = selectedAssigneeIds.isNotEmpty
-            ? state.resolveMemberNames(selectedAssigneeIds, assigneeText)
-            : (assigneeText.trim().isEmpty ? 'Chưa giao' : assigneeText.trim());
-        if (existing == null) {
-          state.addTask(HouseholdTask(
-            id: 'task_${DateTime.now().millisecondsSinceEpoch}',
-            title: titleCtrl.text.trim(),
-            assignee: resolvedAssignee,
-            assigneeIds: selectedAssigneeIds,
-            dueDate: dueStr,
-            dueTime: dueTime,
-            recurrence: recurrence,
-            repeatWeekdays: normalizedWeekdays,
-            repeatIntervalHours:
-                recurrence == 'Theo giờ' ? repeatIntervalHours : null,
-            activeStartHour: activeStartHour,
-            activeEndHour: activeEndHour,
-            category: category,
-            note: noteCtrl.text.trim(),
-            spaceOwner: state.activeSpace,
-          ));
-        } else {
-          state.updateTask(existing.copyWith(
-            title: titleCtrl.text.trim(),
-            assignee: resolvedAssignee,
-            assigneeIds: selectedAssigneeIds,
-            dueDate: dueStr,
-            dueTime: dueTime,
-            clearDueTime: dueTime == null,
-            recurrence: recurrence,
-            repeatWeekdays: normalizedWeekdays,
-            repeatIntervalHours:
-                recurrence == 'Theo giờ' ? repeatIntervalHours : null,
-            clearRepeatInterval: recurrence != 'Theo giờ',
-            activeStartHour: activeStartHour,
-            activeEndHour: activeEndHour,
-            category: category,
-            note: noteCtrl.text.trim(),
-          ));
-        }
-        return true;
-      },
-      builder: (pageCtx, setFormState) => [
-        HubFormSection(
-          title: 'Nội dung công việc',
-          children: [
-            TextField(
-              controller: titleCtrl,
-              minLines: 2,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                labelText: 'Tên việc cần làm',
-                alignLabelWithHint: true,
-              ),
-            ),
-            const SizedBox(height: HubSpacing.sm),
-            HubMemberPicker(
-              state: state,
-              space: targetSpace,
-              label: 'Người phụ trách',
-              multiSelect: true,
-              allowClear: true,
-              selectedIds: selectedAssigneeIds,
-              fallbackSelectedText: assigneeText,
-              onSelected: (picked) {
-                setFormState(() {
-                  selectedAssigneeIds = picked.map((c) => c.id).toList();
-                  assigneeText = picked.map((c) => c.name).join(', ');
-                });
-              },
-            ),
-            const SizedBox(height: HubSpacing.sm),
-            HubChoiceChips<String>(
-              label: 'Nhóm việc',
-              value: category,
-              options: const [
-                HubSelectOption(value: 'Việc nhà', label: 'Việc nhà'),
-                HubSelectOption(value: 'Cá nhân', label: 'Cá nhân'),
-                HubSelectOption(value: 'Việc họ', label: 'Việc dòng họ'),
-                HubSelectOption(value: 'Sửa chữa', label: 'Sửa chữa / Bảo trì'),
-              ],
-              onChanged: (v) => setFormState(() => category = v),
-            ),
-          ],
-        ),
-        const SizedBox(height: HubSpacing.md),
-        HubFormSection(
-          title: 'Thời gian & Lặp lại',
-          children: [
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const SoftIconBadge(
-                icon: Icons.calendar_today_rounded,
-                color: AppTheme.accentTeal,
-              ),
-              title: const Text(
-                'Hạn',
-                style: TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                _formatDdMmYyyy(pickedDate),
-                style: const TextStyle(
-                  fontSize: HubFontSize.body,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              trailing: TextButton(
-                onPressed: () async {
-                  final picked = await showDatePicker(
-                    context: pageCtx,
-                    initialDate: pickedDate,
-                    firstDate: DateTime(2024),
-                    lastDate: DateTime(2035),
-                  );
-                  if (picked != null) {
-                    setFormState(() => pickedDate = picked);
-                  }
-                },
-                child: const Text('Chọn ngày'),
-              ),
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const SoftIconBadge(
-                icon: Icons.schedule_rounded,
-                color: AppTheme.accentIndigo,
-              ),
-              title: const Text(
-                'Giờ (tùy chọn)',
-                style: TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                dueTime ?? 'Chưa chọn',
-                style: TextStyle(
-                  fontSize: HubFontSize.body,
-                  fontWeight:
-                      dueTime != null ? FontWeight.w700 : FontWeight.w500,
-                  color: dueTime != null
-                      ? AppTheme.ink(pageCtx)
-                      : AppTheme.muted(pageCtx),
-                ),
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (dueTime != null)
-                    IconButton(
-                      tooltip: 'Xóa giờ',
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                      onPressed: () => setFormState(() => dueTime = null),
-                    ),
-                  TextButton(
-                    onPressed: () async {
-                      TimeOfDay initial = const TimeOfDay(hour: 8, minute: 0);
-                      if (dueTime != null && dueTime!.contains(':')) {
-                        final parts = dueTime!.split(':');
-                        final h = int.tryParse(parts[0]);
-                        final m = int.tryParse(parts[1]);
-                        if (h != null && m != null) {
-                          initial = TimeOfDay(hour: h, minute: m);
-                        }
-                      }
-                      final picked = await showTimePicker(
-                        context: pageCtx,
-                        initialTime: initial,
-                      );
-                      if (picked != null) {
-                        setFormState(() {
-                          dueTime =
-                              '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
-                        });
-                      }
-                    },
-                    child: const Text('Chọn giờ'),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: HubSpacing.xs),
-            HubChoiceChips<String>(
-              label: 'Chế độ lặp lại',
-              value: recurrence,
-              options: const [
-                HubSelectOption(value: 'Một lần', label: 'Một lần'),
-                HubSelectOption(value: 'Theo giờ', label: 'Theo giờ'),
-                HubSelectOption(value: 'Hằng ngày', label: 'Hằng ngày'),
-                HubSelectOption(value: 'Theo thứ', label: 'Theo thứ'),
-                HubSelectOption(value: 'Hằng tháng', label: 'Hằng tháng'),
-              ],
-              onChanged: (v) => setFormState(() => recurrence = v),
-            ),
-            if (recurrence == 'Theo thứ') ...[
-              const SizedBox(height: HubSpacing.sm),
-              Text(
-                'Lặp vào',
-                style: TextStyle(
-                  fontSize: HubFontSize.caption,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.muted(pageCtx),
-                ),
-              ),
-              const SizedBox(height: HubSpacing.xs),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _weekdayLabels.map((entry) {
-                  final dayVal = entry.$1;
-                  final dayText = entry.$2;
-                  final selected = repeatWeekdays.contains(dayVal);
-                  return GestureDetector(
-                    onTap: () {
-                      setFormState(() {
-                        if (selected) {
-                          if (repeatWeekdays.length > 1) {
-                            repeatWeekdays.remove(dayVal);
-                          }
-                        } else {
-                          repeatWeekdays.add(dayVal);
-                        }
-                      });
-                    },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 140),
-                      width: 42,
-                      height: 42,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: selected
-                            ? AppTheme.accentTeal
-                            : AppTheme.subtleBg(pageCtx),
-                        border: Border.all(
-                          color: selected
-                              ? AppTheme.accentTeal
-                              : AppTheme.borderNeutral,
-                        ),
-                      ),
-                      child: Text(
-                        dayText,
-                        style: TextStyle(
-                          fontSize: HubFontSize.caption,
-                          fontWeight: FontWeight.w700,
-                          color: selected
-                              ? Colors.white
-                              : AppTheme.ink(pageCtx),
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: HubSpacing.xs),
-              Wrap(
-                spacing: 6,
-                children: [
-                  ActionChip(
-                    visualDensity: VisualDensity.compact,
-                    label: const Text('T2–T6', style: TextStyle(fontSize: HubFontSize.caption)),
-                    onPressed: () =>
-                        setFormState(() => repeatWeekdays = [1, 2, 3, 4, 5]),
-                  ),
-                  ActionChip(
-                    visualDensity: VisualDensity.compact,
-                    label:
-                        const Text('Cuối tuần', style: TextStyle(fontSize: HubFontSize.caption)),
-                    onPressed: () =>
-                        setFormState(() => repeatWeekdays = [6, 7]),
-                  ),
-                  ActionChip(
-                    visualDensity: VisualDensity.compact,
-                    label:
-                        const Text('T2, T4, T6', style: TextStyle(fontSize: HubFontSize.caption)),
-                    onPressed: () =>
-                        setFormState(() => repeatWeekdays = [1, 3, 5]),
-                  ),
-                ],
-              ),
-            ],
-            if (recurrence == 'Theo giờ') ...[
-              const SizedBox(height: HubSpacing.sm),
-              HubChoiceChips<int>(
-                label: 'Khoảng cách lặp lại',
-                value: repeatIntervalHours,
-                options: const [
-                  HubSelectOption(value: 1, label: 'Mỗi 1 giờ'),
-                  HubSelectOption(value: 2, label: 'Mỗi 2 giờ'),
-                  HubSelectOption(value: 3, label: 'Mỗi 3 giờ'),
-                  HubSelectOption(value: 4, label: 'Mỗi 4 giờ'),
-                  HubSelectOption(value: 6, label: 'Mỗi 6 giờ'),
-                  HubSelectOption(value: 8, label: 'Mỗi 8 giờ'),
-                ],
-                onChanged: (v) => setFormState(() => repeatIntervalHours = v),
-              ),
-              const SizedBox(height: HubSpacing.sm),
-              Row(
-                children: [
-                  Expanded(
-                    child: HubSelectField<int>(
-                      label: 'Từ giờ',
-                      sheetTitle: 'Chọn giờ bắt đầu',
-                      value: activeStartHour,
-                      options: List.generate(
-                        24,
-                        (h) => HubSelectOption(
-                          value: h,
-                          label: '${h.toString().padLeft(2, '0')}:00',
-                        ),
-                      ),
-                      onChanged: (v) {
-                        if (v != null) {
-                          setFormState(() {
-                            activeStartHour = v;
-                            if (activeEndHour <= activeStartHour) {
-                              activeEndHour = (activeStartHour + 1).clamp(1, 23);
-                            }
-                          });
-                        }
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: HubSpacing.xs),
-                  Expanded(
-                    child: HubSelectField<int>(
-                      label: 'Đến giờ',
-                      sheetTitle: 'Chọn giờ kết thúc',
-                      value: activeEndHour,
-                      options: List.generate(
-                        24,
-                        (h) => HubSelectOption(
-                          value: h,
-                          label: '${h.toString().padLeft(2, '0')}:00',
-                        ),
-                      ),
-                      onChanged: (v) {
-                        if (v != null) {
-                          setFormState(() => activeEndHour = v);
-                        }
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ],
-            const SizedBox(height: HubSpacing.sm),
-            TextField(
-              controller: noteCtrl,
-              minLines: 3,
-              maxLines: 6,
-              decoration: const InputDecoration(
-                labelText: 'Ghi chú',
-                alignLabelWithHint: true,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -469,7 +476,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.add_task_rounded),
         label: const Text('Thêm việc'),
-        onPressed: () => _openTaskForm(context),
+        onPressed: () => openTaskForm(context, widget.state),
       ),
       body: ListView(
         padding: hubPagePadding(context, top: 12, bottom: HubSpacing.fabSafe),
@@ -515,7 +522,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                 padding: const EdgeInsets.only(bottom: HubSpacing.sm),
                 child: SoftSurfaceCard(
                   padding: const EdgeInsets.all(HubSpacing.md),
-                  onTap: () => _openTaskForm(context, existing: task),
+                  onTap: () => showTaskDetail(context, state, task),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

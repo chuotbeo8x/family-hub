@@ -4,6 +4,7 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../genealogy/presentation/genealogy_dual_view.dart';
+import '../../members/presentation/member_profile_screen.dart';
 import '../../onboarding/presentation/account_identity_sheets.dart';
 import '../../settings/presentation/settings_screen.dart';
 import 'clan_pdf_export_page.dart';
@@ -283,7 +284,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                     extraStatus: [status.label],
                     isAdmin: m.accessLevel == SpaceAccessLevel.admin,
                     onTap: () =>
-                        _openSettings(context, 2, space: AppSpace.family),
+                        openMemberProfile(context, m.effectivePersonId),
                     actions: [
                       canInvite
                           ? IconButton(

@@ -1285,7 +1285,19 @@ void main() {
       // Switch to Tin nhắn tab
       await tester.tap(find.textContaining('Tin nhắn'));
       await tester.pumpAndSettle();
+      // Conversation list → family chat → thread of replies.
+      expect(find.text('Thư ông bà'), findsOneWidget);
+      await tester.tap(find.text('Cả nhà'));
+      await tester.pumpAndSettle();
       expect(find.textContaining('Ghi Thu Chi (420k)'), findsOneWidget);
+      await tester.tap(find.text('2 trả lời'));
+      await tester.pumpAndSettle();
+      expect(find.text('Chuỗi trả lời'), findsOneWidget);
+      expect(find.textContaining('để em đặt gà'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
 
       // Switch to Duyệt & RSVP tab
       await tester.tap(find.textContaining('Cần duyệt'));

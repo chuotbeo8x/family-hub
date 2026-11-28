@@ -4291,6 +4291,54 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         '❤️': ['p_hoa'],
       },
     ),
+    const FamilyMessage(
+      id: 'smsg_1_r1',
+      channel: MessageChannelType.seniorMailbox,
+      senderPersonId: 'p_hoa',
+      senderName: 'Bà Nguyễn Thị Hoa',
+      recipientName: 'Nguyễn Hùng',
+      content: 'Mẹ uống rồi con ạ. Cuối tuần nhớ đưa cháu sang nhé.',
+      createdAtIso: '2026-11-26T07:45:00.000',
+      timeLabel: 'Hôm nay, 07:45',
+      readByPersonIds: ['p_hoa'],
+      threadRootId: 'smsg_1',
+    ),
+    const FamilyMessage(
+      id: 'fmsg_2_r1',
+      channel: MessageChannelType.familyChat,
+      senderPersonId: 'm6',
+      senderName: 'Trần Thị Mai',
+      recipientName: 'Nguyễn Hùng',
+      content: 'Dạ được anh, để em đặt gà ở chợ.',
+      createdAtIso: '2026-11-26T08:05:00.000',
+      timeLabel: 'Hôm nay, 08:05',
+      readByPersonIds: ['m6', 'm5'],
+      threadRootId: 'fmsg_2',
+    ),
+    const FamilyMessage(
+      id: 'fmsg_2_r2',
+      channel: MessageChannelType.familyChat,
+      senderPersonId: 'm8',
+      senderName: 'Nguyễn Minh An',
+      recipientName: 'Nguyễn Hùng',
+      content: 'Con về kịp ạ, con mua thêm rau.',
+      createdAtIso: '2026-11-26T08:30:00.000',
+      timeLabel: 'Hôm nay, 08:30',
+      readByPersonIds: ['m8'],
+      threadRootId: 'fmsg_2',
+    ),
+    const FamilyMessage(
+      id: 'dmsg_1',
+      channel: MessageChannelType.direct,
+      senderPersonId: 'm6',
+      senderName: 'Trần Thị Mai',
+      recipientName: 'Nguyễn Hùng',
+      content: 'Anh nhớ mang giấy tờ xe khi đi đăng kiểm nhé.',
+      createdAtIso: '2026-11-26T10:05:00.000',
+      timeLabel: 'Hôm nay, 10:05',
+      readByPersonIds: ['m6'],
+      participantIds: ['m5', 'm6'],
+    ),
   ];
 
   final List<EventRsvp> _eventRsvps = [
@@ -4557,6 +4605,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final actor = currentActorPersonId;
     return _familyMessages.where((m) {
       if (channel != null && m.channel != channel) return false;
+      if (!_visibleToActor(m)) return false;
       return !m.isReadBy(actor);
     }).length;
   }
@@ -4664,6 +4713,307 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return true;
   }
 
+  // ---- Conversations & threads ----
+  // Data stays local for now; every message carries its conversation key,
+  // thread root and participants so it can be synced as-is later.
+
+  /// The space member (any space) whose person is [personId].
+  SpaceMember? spaceMemberForPerson(String personId) {
+    for (final space in [AppSpace.family, AppSpace.clan, AppSpace.personal]) {
+      for (final m in spaceSettings(space).members) {
+        if (m.effectivePersonId == personId || m.id == personId) return m;
+      }
+    }
+    return null;
+  }
+
+  /// Display name of a person from members, profiles or the family tree.
+  String personDisplayName(String personId, {String fallback = 'Thành viên'}) {
+    final mem = spaceMemberForPerson(personId);
+    if (mem != null) return mem.name;
+    final person = personForId(personId);
+    if (person != null && person.fullName.isNotEmpty) return person.fullName;
+    final gm = genealogy.findMember(personId);
+    if (gm != null) return gm.name;
+    if (personId == currentActorPersonId) return actingDisplayName;
+    return fallback;
+  }
+
+  /// Every name a person goes by (member names in each space, profile,
+  /// family tree) — items store names, so this links them to the person.
+  Set<String> _namesOfPerson(String personId) {
+    final names = <String>{};
+    for (final space in AppSpace.values) {
+      for (final m in spaceSettings(space).members) {
+        if (m.effectivePersonId == personId || m.id == personId) {
+          names.add(m.name.trim().toLowerCase());
+        }
+      }
+    }
+    final person = personForId(personId);
+    if (person != null && person.fullName.isNotEmpty) {
+      names.add(person.fullName.trim().toLowerCase());
+    }
+    final gm = genealogy.findMember(personId);
+    if (gm != null) names.add(gm.name.trim().toLowerCase());
+    names.remove('');
+    // Items often say "Mẹ Hoa", "Bố Dũng": relation + given name.
+    final relation = relativeRelationFor(
+      personId,
+      fallback: spaceMemberForPerson(personId)?.relation ?? '',
+    ).toLowerCase();
+    if (relation.isNotEmpty && relation != 'bản thân') {
+      for (final n in names.toList()) {
+        final given = n.split(' ').last;
+        if (given.length > 1) names.add('$relation $given');
+      }
+    }
+    return names;
+  }
+
+  bool _storedNameIsPerson(String stored, Set<String> names) {
+    final s = stored.trim().toLowerCase();
+    if (s.isEmpty) return false;
+    return names.any((n) => s == n || s.contains(n));
+  }
+
+  /// Person behind a stored name ("Bé Bắp (18T)" → p_bap), if any.
+  String? personIdForName(String name) {
+    final s = name.trim().toLowerCase();
+    if (s.isEmpty) return null;
+    for (final space in [AppSpace.family, AppSpace.clan, AppSpace.personal]) {
+      for (final m in spaceSettings(space).members) {
+        final n = m.name.trim().toLowerCase();
+        if (n.isNotEmpty && (s == n || s.contains(n))) {
+          return m.effectivePersonId;
+        }
+      }
+    }
+    return null;
+  }
+
+  List<MedicineDose> medicinesForPerson(String personId) {
+    final names = _namesOfPerson(personId);
+    return _medicineDoses
+        .where((d) => _storedNameIsPerson(d.memberName, names))
+        .toList();
+  }
+
+  List<VaccineShot> vaccinesForPerson(String personId) {
+    final names = _namesOfPerson(personId);
+    return _vaccines
+        .where((v) => _storedNameIsPerson(v.memberName, names))
+        .toList();
+  }
+
+  List<ExamSchedule> examsForPerson(String personId) {
+    final names = _namesOfPerson(personId);
+    return _examSchedules
+        .where((e) => _storedNameIsPerson(e.studentName, names))
+        .toList();
+  }
+
+  List<ScholarshipAward> scholarshipsForPerson(String personId) {
+    final names = _namesOfPerson(personId);
+    return _scholarshipAwards
+        .where((a) => _storedNameIsPerson(a.studentName, names))
+        .toList();
+  }
+
+  /// Open tasks assigned to the person (by member id or stored name).
+  List<HouseholdTask> openTasksForPerson(String personId) {
+    final names = _namesOfPerson(personId);
+    final now = DateTime.now();
+    return _tasks.where((t) {
+      if (t.isCompletedAt(now)) return false;
+      final byId = t.assigneeIds.any((id) {
+        final m = _findSpaceMemberById(id);
+        return id == personId || m?.effectivePersonId == personId;
+      });
+      return byId || _storedNameIsPerson(t.assignee, names);
+    }).toList();
+  }
+
+  String directKeyWith(String peerPersonId) =>
+      directConversationKey(currentActorPersonId, peerPersonId);
+
+  bool _visibleToActor(FamilyMessage m) =>
+      m.channel != MessageChannelType.direct ||
+      m.participantIds.contains(currentActorPersonId);
+
+  FamilyMessage? messageById(String id) {
+    for (final m in _familyMessages) {
+      if (m.id == id) return m;
+    }
+    return null;
+  }
+
+  /// Channel of a conversation key ('familyChat', 'dm:a|b'…).
+  MessageChannelType channelForConversation(String key) => key.startsWith('dm:')
+      ? MessageChannelType.direct
+      : MessageChannelType.values.firstWhere(
+          (c) => c.name == key,
+          orElse: () => MessageChannelType.familyChat,
+        );
+
+  /// The other person of a direct conversation key, or null.
+  String? peerOfConversation(String key) {
+    if (!key.startsWith('dm:')) return null;
+    final ids = key.substring(3).split('|');
+    final me = currentActorPersonId;
+    return ids.firstWhere((id) => id != me, orElse: () => ids.last);
+  }
+
+  String conversationTitle(String key) {
+    final peer = peerOfConversation(key);
+    if (peer != null) return personDisplayName(peer);
+    return switch (channelForConversation(key)) {
+      MessageChannelType.familyChat => 'Cả nhà',
+      MessageChannelType.clanBroadcast => 'Bảng tin dòng họ',
+      MessageChannelType.seniorMailbox => 'Thư ông bà',
+      MessageChannelType.direct => 'Nhắn riêng',
+    };
+  }
+
+  List<FamilyMessage> _messagesInConversation(String key) => _familyMessages
+      .where((m) => m.conversationKey == key && _visibleToActor(m))
+      .toList();
+
+  /// Thread starters of a conversation, oldest first (chat order).
+  List<FamilyMessage> threadRoots(String key) {
+    final list =
+        _messagesInConversation(key).where((m) => !m.isThreadReply).toList();
+    list.sort((a, b) => a.createdAtIso.compareTo(b.createdAtIso));
+    return list;
+  }
+
+  /// Replies in the thread started by [rootId], oldest first.
+  List<FamilyMessage> threadReplies(String rootId) {
+    final list =
+        _familyMessages.where((m) => m.threadRootId == rootId).toList();
+    list.sort((a, b) => a.createdAtIso.compareTo(b.createdAtIso));
+    return list;
+  }
+
+  List<FamilyMessage> pinnedMessages(String key) =>
+      threadRoots(key).where((m) => m.isPinned).toList().reversed.toList();
+
+  int unreadInConversation(String key) {
+    final actor = currentActorPersonId;
+    return _messagesInConversation(key).where((m) => !m.isReadBy(actor)).length;
+  }
+
+  int unreadInThread(String rootId) {
+    final actor = currentActorPersonId;
+    return threadReplies(rootId).where((m) => !m.isReadBy(actor)).length;
+  }
+
+  /// Conversation list: the family channels, then direct chats; each
+  /// group ordered by latest activity.
+  List<MessageConversation> messageConversations() {
+    MessageConversation build(String key, MessageChannelType ch) {
+      final all = _messagesInConversation(key)
+        ..sort((a, b) => b.createdAtIso.compareTo(a.createdAtIso));
+      return MessageConversation(
+        key: key,
+        channel: ch,
+        title: conversationTitle(key),
+        peerPersonId: peerOfConversation(key),
+        lastMessage: all.isEmpty ? null : all.first,
+        unreadCount: unreadInConversation(key),
+      );
+    }
+
+    final channels = [
+      for (final ch in const [
+        MessageChannelType.familyChat,
+        MessageChannelType.seniorMailbox,
+        MessageChannelType.clanBroadcast,
+      ])
+        build(ch.name, ch),
+    ];
+    final dmKeys = <String>{
+      for (final m in _familyMessages)
+        if (m.channel == MessageChannelType.direct && _visibleToActor(m))
+          m.conversationKey,
+    };
+    final dms = [
+      for (final k in dmKeys) build(k, MessageChannelType.direct),
+    ]..sort((a, b) => (b.lastMessage?.createdAtIso ?? '')
+        .compareTo(a.lastMessage?.createdAtIso ?? ''));
+    return [...channels, ...dms];
+  }
+
+  /// People the actor can start a direct conversation with.
+  List<SpaceMember> directMessageCandidates() {
+    final me = currentActorPersonId;
+    final seen = <String>{};
+    final out = <SpaceMember>[];
+    for (final space in [AppSpace.family, AppSpace.clan]) {
+      for (final m in spaceSettings(space).members) {
+        final pid = m.effectivePersonId;
+        if (pid == me || !seen.add(pid)) continue;
+        out.add(m);
+      }
+    }
+    return out;
+  }
+
+  /// Only clan admins start posts on the clan board; anyone may reply.
+  bool canStartThreadIn(String key) =>
+      canPostToChannel(channelForConversation(key));
+
+  void markConversationRead(String key) {
+    final actor = currentActorPersonId;
+    var changed = false;
+    for (var i = 0; i < _familyMessages.length; i++) {
+      final m = _familyMessages[i];
+      // Replies are read when their thread is opened.
+      if (m.conversationKey == key &&
+          !m.isThreadReply &&
+          _visibleToActor(m) &&
+          !m.isReadBy(actor)) {
+        _familyMessages[i] =
+            m.copyWith(readByPersonIds: [...m.readByPersonIds, actor]);
+        changed = true;
+      }
+    }
+    if (changed) _commit();
+  }
+
+  void markThreadRead(String rootId) {
+    final actor = currentActorPersonId;
+    var changed = false;
+    for (var i = 0; i < _familyMessages.length; i++) {
+      final m = _familyMessages[i];
+      if ((m.id == rootId || m.threadRootId == rootId) && !m.isReadBy(actor)) {
+        _familyMessages[i] =
+            m.copyWith(readByPersonIds: [...m.readByPersonIds, actor]);
+        changed = true;
+      }
+    }
+    if (changed) _commit();
+  }
+
+  /// Sends into a conversation key; [threadRootId] posts a reply in that
+  /// thread instead of a new message.
+  FamilyMessage? sendToConversation(
+    String key, {
+    required String content,
+    String? threadRootId,
+    bool pinImmediately = false,
+  }) {
+    final peer = peerOfConversation(key);
+    return sendFamilyMessage(
+      channel: channelForConversation(key),
+      content: content,
+      directPeerId: peer,
+      recipientName: peer == null ? null : personDisplayName(peer),
+      threadRootId: threadRootId,
+      pinImmediately: pinImmediately,
+    );
+  }
+
   FamilyMessage? sendFamilyMessage({
     required MessageChannelType channel,
     required String content,
@@ -4672,6 +5022,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     String? replyPreviewText,
     String? linkedEventId,
     bool pinImmediately = false,
+    String? threadRootId,
+    String? directPeerId,
   }) {
     final clean = content.trim();
     if (clean.isEmpty) return null;
@@ -4686,9 +5038,27 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         ? parseQuickExpense(clean)
         : null;
 
+    // Replies always attach to the thread's first message.
+    String? rootId = threadRootId;
+    if (rootId == null && replyToMessageId != null) {
+      final target = messageById(replyToMessageId);
+      rootId = target?.threadRootId ?? target?.id;
+    } else if (rootId != null) {
+      rootId = messageById(rootId)?.threadRootId ?? rootId;
+    }
+    final participants = channel == MessageChannelType.direct &&
+            directPeerId != null
+        ? ([actorId, directPeerId]..sort())
+        : const <String>[];
+    if (channel == MessageChannelType.direct && participants.isEmpty) {
+      return null;
+    }
+
     final msg = FamilyMessage(
       id: 'fmsg_${now.microsecondsSinceEpoch}',
       channel: channel,
+      threadRootId: rootId,
+      participantIds: participants,
       senderPersonId: actorId,
       senderName: actorName,
       recipientName: recipientName ??
@@ -4711,7 +5081,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _familyMessages.insert(0, msg);
 
     // Keep Senior Mode LoveMessage synced
-    if (channel == MessageChannelType.seniorMailbox) {
+    if (channel == MessageChannelType.seniorMailbox && rootId == null) {
       _loveMessages.insert(
         0,
         LoveMessage(
@@ -5946,6 +6316,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   void removeScholarshipAward(String id) {
     _scholarshipAwards.removeWhere((a) => a.id == id);
+    _commit();
+  }
+
+  void updateScholarshipAward(ScholarshipAward updated) {
+    final idx = _scholarshipAwards.indexWhere((a) => a.id == updated.id);
+    if (idx == -1) return;
+    _scholarshipAwards[idx] = updated;
     _commit();
   }
 

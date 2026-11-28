@@ -6,11 +6,10 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/widgets/hub_components.dart';
-import '../../../core/widgets/hub_date_time_picker.dart';
-import '../../../core/widgets/hub_select.dart';
-import '../../../core/widgets/member_picker.dart';
 import '../../calendar/presentation/calendar_item_detail_sheet.dart';
 import '../../notebook/presentation/heritage_module_view.dart';
+import '../../members/presentation/member_profile_screen.dart';
+import '../../notebook/presentation/item_detail_sheets.dart';
 
 /// Tab 1: Hôm Nay — Xem tổng hợp tất cả không gian trong ngày (có bộ lọc nhanh).
 class TodayScreen extends StatefulWidget {
@@ -575,120 +574,6 @@ class _TodayScreenState extends State<TodayScreen> {
     );
   }
 
-  void _showMedicineDetailSheet(
-    BuildContext context,
-    FamilyHubState state,
-    MedicineDose dose,
-  ) {
-    final titleCtrl = TextEditingController(text: dose.title);
-    String timeLabel = dose.timeLabel;
-    String mealTiming = dose.mealTiming;
-    bool alarmEnabled = dose.alarmEnabled;
-    final dosageCtrl = TextEditingController(text: dose.dosage);
-    List<String> memberIds = HubMemberPicker.resolveInitialIds(
-      state,
-      dose.spaceOwner,
-      legacyName: dose.memberName,
-    );
-    String memberName = dose.memberName;
-
-    openFullScreenForm(
-      context: context,
-      title: 'Chi tiết lịch uống thuốc',
-      saveLabel: 'Cập nhật',
-      accentColor: AppTheme.primaryEmerald,
-      deleteLabel: 'Xóa lịch thuốc này',
-      onDelete: () => state.removeMedicineDose(dose.alarmId),
-      onSave: (pageCtx, setFormState) async {
-        if (titleCtrl.text.trim().isEmpty) {
-          showHubSnackBar(
-            pageCtx,
-            'Nhập tên cữ thuốc.',
-            icon: Icons.info_outline_rounded,
-            accentColor: AppTheme.primaryAmber,
-          );
-          return false;
-        }
-        final resolvedMember = memberIds.isNotEmpty
-            ? state.resolveMemberName(memberIds.first, memberName)
-            : memberName.trim();
-        await state.updateMedicineDose(dose.copyWith(
-          title: titleCtrl.text.trim(),
-          timeLabel: timeLabel,
-          mealTiming: mealTiming,
-          alarmEnabled: alarmEnabled,
-          dosage: dosageCtrl.text.trim(),
-          memberName: resolvedMember,
-        ));
-        return true;
-      },
-      builder: (pageCtx, setFormState) => [
-        HubFormSection(
-          title: 'Thông tin cữ thuốc & Chuông báo',
-          children: [
-            TextField(
-              controller: titleCtrl,
-              decoration: const InputDecoration(labelText: 'Tên cữ thuốc'),
-            ),
-            const SizedBox(height: HubSpacing.sm),
-            HubTimePickerField(
-              label: 'Giờ nhắc uống thuốc',
-              value: timeLabel,
-              onChanged: (v) => setFormState(() => timeLabel = v),
-            ),
-            const SizedBox(height: HubSpacing.sm),
-            HubChoiceChips<String>(
-              label: 'Thời điểm uống',
-              value: mealTiming,
-              options: const [
-                HubSelectOption(value: 'Trước ăn', label: 'Trước ăn'),
-                HubSelectOption(value: 'Sau ăn', label: 'Sau ăn'),
-                HubSelectOption(value: 'Trước khi ngủ', label: 'Trước ngủ'),
-                HubSelectOption(value: 'Bất kỳ', label: 'Bất kỳ'),
-              ],
-              onChanged: (v) => setFormState(() => mealTiming = v),
-            ),
-            const SizedBox(height: HubSpacing.xs),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Bật chuông nhắc tự động',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
-              ),
-              value: alarmEnabled,
-              activeTrackColor: AppTheme.primaryEmerald,
-              onChanged: (v) => setFormState(() => alarmEnabled = v),
-            ),
-            const SizedBox(height: HubSpacing.xs),
-            HubMemberPicker(
-              state: state,
-              space: dose.spaceOwner,
-              label: 'Người uống thuốc',
-              selectedIds: memberIds,
-              fallbackSelectedText: memberName,
-              onSelected: (picked) {
-                setFormState(() {
-                  memberIds = picked.map((c) => c.id).toList();
-                  memberName = picked.isEmpty ? '' : picked.first.name;
-                });
-              },
-            ),
-            const SizedBox(height: HubSpacing.sm),
-            TextField(
-              controller: dosageCtrl,
-              minLines: 3,
-              maxLines: 6,
-              decoration: const InputDecoration(
-                labelText: 'Liều lượng & Ghi chú cách uống',
-                alignLabelWithHint: true,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
   void _showTodayMedicinesSheet(
     BuildContext context,
     FamilyHubState state,
@@ -757,7 +642,7 @@ class _TodayScreenState extends State<TodayScreen> {
                         padding: const EdgeInsets.fromLTRB(HubSpacing.sm, HubSpacing.sm, HubSpacing.xs, HubSpacing.sm),
                         onTap: () {
                           Navigator.pop(ctx);
-                          _showMedicineDetailSheet(context, state, d);
+                          showMedicineDetail(context, state, d);
                         },
                         child: Row(
                           children: [
@@ -832,104 +717,6 @@ class _TodayScreenState extends State<TodayScreen> {
             ),
           );
         },
-      ),
-    );
-  }
-
-  void _showTodayTaskDetailSheet(
-    BuildContext context,
-    FamilyHubState state,
-    HouseholdTask task,
-  ) {
-    final now = DateTime.now();
-    final doneNow = task.isCompletedAt(now);
-    final assigneeLabel =
-        state.resolveMemberNames(task.assigneeIds, task.assignee);
-
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppTheme.cardColor(context),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, HubSpacing.md, 20, HubSpacing.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const HubSheetHandle(),
-              const SizedBox(height: HubSpacing.sm),
-              Wrap(
-                spacing: 6,
-                children: [
-                  StatusPill(
-                    label: task.spaceOwner.shortLabel,
-                    backgroundColor: state
-                        .spaceSettings(task.spaceOwner)
-                        .accentColor
-                        .withValues(alpha: 0.14),
-                    textColor: state.spaceSettings(task.spaceOwner).accentColor,
-                  ),
-                  StatusPill(
-                    label: task.scheduleSummary,
-                    backgroundColor: AppTheme.subtleBg(ctx),
-                    textColor: AppTheme.muted(ctx),
-                  ),
-                ],
-              ),
-              const SizedBox(height: HubSpacing.xs),
-              Text(
-                task.title,
-                style: TextStyle(
-                  fontSize: HubFontSize.title,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.ink(ctx),
-                ),
-              ),
-              const SizedBox(height: HubSpacing.xs),
-              Text(
-                'Người phụ trách: $assigneeLabel',
-                style: TextStyle(
-                  fontSize: HubFontSize.small,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.inkSecondaryOf(ctx),
-                ),
-              ),
-              if (task.note.isNotEmpty) ...[
-                const SizedBox(height: HubSpacing.xs),
-                Text(
-                  task.note,
-                  style: TextStyle(
-                    fontSize: HubFontSize.small,
-                    height: 1.45,
-                    color: AppTheme.muted(ctx),
-                  ),
-                ),
-              ],
-              const SizedBox(height: HubSpacing.md),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 48),
-                  ),
-                  icon: Icon(doneNow
-                      ? Icons.undo_rounded
-                      : Icons.check_circle_rounded),
-                  label: Text(
-                      doneNow ? 'Đánh dấu chưa xong' : 'Đánh dấu hoàn thành'),
-                  onPressed: () {
-                    HubHaptics.light();
-                    state.toggleTaskCompleted(task.id);
-                    Navigator.pop(ctx);
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -1653,7 +1440,9 @@ class _TodayScreenState extends State<TodayScreen> {
                       left: gap / 2, right: gap / 2, bottom: HubSpacing.xxs),
                   child: SoftSurfaceCard(
                     padding: const EdgeInsets.all(HubSpacing.md),
-                    onTap: () => _showCareManagerSheet(context, state),
+                    onTap: () => c.personId.isEmpty
+                        ? _showCareManagerSheet(context, state)
+                        : openMemberProfile(context, c.personId),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -2112,7 +1901,7 @@ class _TodayScreenState extends State<TodayScreen> {
                       return InkWell(
                         onTap: () {
                           HubHaptics.selection();
-                          _showTodayTaskDetailSheet(context, state, task);
+                          showTaskDetail(context, state, task);
                         },
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(HubSpacing.xs, HubSpacing.sm, HubSpacing.md, HubSpacing.sm),
@@ -2247,7 +2036,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   _MedicineRow(
                     dose: filteredMeds[i],
                     onTapDetail: () =>
-                        _showMedicineDetailSheet(context, state, filteredMeds[i]),
+                        showMedicineDetail(context, state, filteredMeds[i]),
                     onToggle: () {
                       HubHaptics.light();
                       state.toggleMedicineTaken(filteredMeds[i].alarmId);

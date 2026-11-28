@@ -4,18 +4,17 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_select.dart';
+import 'conversation_screens.dart';
 import 'notification_grouping.dart';
 
 /// Unified Notification Center, Structured 3-Channel Messaging, and Action/RSVP Inbox (v12).
 /// Opened from the AppBar Bell + Badge icon so Bottom Navigation stays clean at 4 tabs.
 class InboxHubScreen extends StatefulWidget {
   final int initialTab; // 0 = Thông báo, 1 = Tin nhắn, 2 = Cần duyệt & RSVP
-  final MessageChannelType initialChannel;
 
   const InboxHubScreen({
     super.key,
     this.initialTab = 0,
-    this.initialChannel = MessageChannelType.familyChat,
   });
 
   @override
@@ -24,7 +23,6 @@ class InboxHubScreen extends StatefulWidget {
 
 class _InboxHubScreenState extends State<InboxHubScreen> {
   late int _activeTab = widget.initialTab;
-  late MessageChannelType _activeChannel = widget.initialChannel;
 
   // Notification filters
   AppSpace? _notifSpaceFilter;
@@ -32,18 +30,6 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
   int _visibleNotifLimit = 20;
   bool _showReadNotifs = false;
   final Set<String> _expandedNotifGroups = {};
-  int _visibleMsgLimit = 20;
-
-  // Message composer state
-  final _msgCtrl = TextEditingController();
-  FamilyMessage? _replyingTo;
-  bool _pinOnSend = false;
-
-  @override
-  void dispose() {
-    _msgCtrl.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -73,15 +59,6 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   'Đã đọc hết.',
                   icon: Icons.done_all_rounded,
                 );
-              },
-            ),
-          if (_activeTab == 1 && unreadMsgs > 0)
-            TextButton.icon(
-              icon: const Icon(Icons.mark_chat_read_rounded, size: 18),
-              label: const Text('Đã xem'),
-              onPressed: () {
-                HubHaptics.light();
-                state.markChannelMessagesRead(_activeChannel);
               },
             ),
         ],
@@ -116,18 +93,13 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   icon: null,
                 ),
               ],
-              onChanged: (idx) {
-                setState(() => _activeTab = idx);
-                if (idx == 1) {
-                  state.markChannelMessagesRead(_activeChannel);
-                }
-              },
+              onChanged: (idx) => setState(() => _activeTab = idx),
             ),
           ),
           Expanded(
             child: switch (_activeTab) {
               0 => _buildNotificationsTab(context, state),
-              1 => _buildMessagesTab(context, state),
+              1 => const ConversationListView(),
               _ => _buildApprovalsAndRsvpTab(context, state),
             },
           ),
@@ -536,15 +508,12 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
       case NotificationActionType.openRsvp:
         setState(() => _activeTab = 2);
       case NotificationActionType.openMessages:
-        final ch = MessageChannelType.values.firstWhere(
-          (c) => c.name == item.actionTargetId,
-          orElse: () => MessageChannelType.familyChat,
+        await openConversation(
+          context,
+          (item.actionTargetId ?? '').isEmpty
+              ? MessageChannelType.familyChat.name
+              : item.actionTargetId!,
         );
-        setState(() {
-          _activeChannel = ch;
-          _activeTab = 1;
-        });
-        state.markChannelMessagesRead(ch);
       case NotificationActionType.callPerson:
         if (item.secondaryPayload != null && item.secondaryPayload!.isNotEmpty) {
           await NativeActionsService.dialPhone(item.secondaryPayload!);
@@ -557,512 +526,6 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
   // =========================================================================
   // TAB 1: STRUCTURED 3-CHANNEL MESSAGING
   // =========================================================================
-  Widget _buildMessagesTab(BuildContext context, FamilyHubState state) {
-    final messages = state.messagesForChannel(_activeChannel);
-    final canPost = state.canPostToChannel(_activeChannel);
-
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(HubSpacing.md, 0, HubSpacing.md, HubSpacing.xs),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              HubSegmentedBar<MessageChannelType>(
-                value: _activeChannel,
-                activeAccent: _activeChannel == MessageChannelType.clanBroadcast
-                    ? AppTheme.primaryAmber
-                    : (_activeChannel == MessageChannelType.seniorMailbox
-                        ? AppTheme.loveRose
-                        : AppTheme.primaryEmerald),
-                items: [
-                  for (final ch in MessageChannelType.values)
-                    (
-                      value: ch,
-                      label: state.unreadMessagesCount(ch) > 0
-                          ? '${ch.shortLabel} (${state.unreadMessagesCount(ch)})'
-                          : ch.shortLabel,
-                      icon: null,
-                    ),
-                ],
-                onChanged: (ch) {
-                  setState(() {
-                    _activeChannel = ch;
-                    _replyingTo = null;
-                    _visibleMsgLimit = 20;
-                  });
-                  state.markChannelMessagesRead(ch);
-                },
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: messages.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(HubSpacing.md),
-                  child: HubEmptyState(
-                    icon: Icons.chat_bubble_outline_rounded,
-                    title: 'Chưa có tin nhắn trong ${_activeChannel.shortLabel}',
-                    subtitle: _activeChannel == MessageChannelType.seniorMailbox
-                        ? 'Gửi lời chúc cho ông bà.'
-                        : 'Nhắn tin cho cả nhà.',
-                  ),
-                )
-              : Builder(builder: (_) {
-                  final visibleMsgs = messages.take(_visibleMsgLimit).toList();
-                  final hasMore = messages.length > visibleMsgs.length;
-                  return ListView.separated(
-                    physics: AppTheme.scrollPhysics,
-                    padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.xxs, HubSpacing.md, HubSpacing.md),
-                    itemCount: visibleMsgs.length + (hasMore ? 1 : 0),
-                    separatorBuilder: (_, __) => const SizedBox(height: HubSpacing.xs),
-                    itemBuilder: (ctx, i) {
-                      if (i == visibleMsgs.length) {
-                        return OutlinedButton.icon(
-                          icon: const Icon(Icons.expand_more_rounded),
-                          label: Text(
-                            'Xem thêm tin nhắn cũ (còn ${messages.length - visibleMsgs.length})',
-                          ),
-                          onPressed: () =>
-                              setState(() => _visibleMsgLimit += 20),
-                        );
-                      }
-                      return _buildMessageCard(ctx, state, visibleMsgs[i]);
-                    },
-                  );
-                }),
-        ),
-        _buildMessageComposer(context, state, canPost),
-      ],
-    );
-  }
-
-  Widget _buildMessageCard(
-    BuildContext context,
-    FamilyHubState state,
-    FamilyMessage msg,
-  ) {
-    final actor = state.currentActorPersonId;
-    final isClan = msg.channel == MessageChannelType.clanBroadcast;
-    final isSenior = msg.channel == MessageChannelType.seniorMailbox;
-    final accent = isClan
-        ? AppTheme.primaryAmber
-        : (isSenior ? AppTheme.loveRose : AppTheme.primaryEmerald);
-    final hasExpenseHint =
-        msg.detectedExpenseAmount != null && msg.detectedExpenseAmount! > 0;
-
-    return SoftSurfaceCard(
-      padding: const EdgeInsets.all(HubSpacing.md),
-      border: msg.isPinned
-          ? Border.all(color: accent.withValues(alpha: 0.55), width: 1.5)
-          : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              PersonMonogramAvatar(
-                name: msg.senderName,
-                size: 36,
-                startColor: accent,
-                endColor: accent.withValues(alpha: 0.72),
-              ),
-              const SizedBox(width: HubSpacing.xs),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            msg.senderName,
-                            style: TextStyle(
-                              fontSize: HubFontSize.small,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.ink(context),
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (msg.isPinned) ...[
-                          const SizedBox(width: HubSpacing.xs),
-                          Icon(Icons.push_pin_rounded, size: 14, color: accent),
-                        ],
-                      ],
-                    ),
-                    Text(
-                      'Tới ${msg.recipientName} • ${msg.timeLabel}',
-                      style: TextStyle(
-                        fontSize: HubFontSize.caption,
-                        color: AppTheme.muted(context),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: 'Thêm lựa chọn',
-                icon: Icon(Icons.more_horiz_rounded,
-                    size: 20, color: AppTheme.muted(context)),
-                onPressed: () async {
-                  final act = await showHubActionSheet<String>(
-                    context: context,
-                    title: msg.senderName,
-                    actions: [
-                      const HubSheetAction('reply', 'Trả lời trích dẫn', Icons.reply_rounded),
-                      HubSheetAction('pin', msg.isPinned ? 'Bỏ ghim tin' : 'Ghim tin', Icons.push_pin_outlined),
-                      if (!msg.convertedToTask)
-                        const HubSheetAction('task', 'Tạo việc nhà từ tin này', Icons.task_alt_rounded),
-                      const HubSheetAction('share', 'Chuyển tiếp sang Zalo / SMS', Icons.share_rounded),
-                      const HubSheetAction('delete', 'Xoá tin nhắn', Icons.delete_outline_rounded, danger: true),
-                    ],
-                  );
-                  if (act == null || !context.mounted) return;
-                  if (act == 'reply') {
-                    setState(() => _replyingTo = msg);
-                  } else if (act == 'pin') {
-                    state.togglePinFamilyMessage(msg.id);
-                  } else if (act == 'task') {
-                    if (state.convertMessageToTask(msg.id)) {
-                      showHubSnackBar(
-                        context,
-                        'Đã thêm vào Việc.',
-                        icon: Icons.task_alt_rounded,
-                      );
-                    }
-                  } else if (act == 'share') {
-                    await NativeActionsService.shareTextContent(
-                      subject: '${msg.channel.shortLabel} — ${msg.senderName}',
-                      text:
-                          '[Family Hub • ${msg.channel.shortLabel}]\n${msg.senderName}: ${msg.content}',
-                    );
-                  } else if (act == 'delete') {
-                    deleteWithUndo(
-                      context,
-                      state: state,
-                      message: 'Đã xoá tin nhắn.',
-                      delete: () => state.deleteFamilyMessage(msg.id),
-                    );
-                  }
-                },
-              ),
-            ],
-          ),
-          if (msg.replyPreviewText != null && msg.replyPreviewText!.isNotEmpty) ...[
-            const SizedBox(height: HubSpacing.xs),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.xs),
-              decoration: BoxDecoration(
-                color: AppTheme.subtleBg(context),
-                borderRadius: HubRadius.xsAll,
-                border: Border(left: BorderSide(color: accent, width: 3)),
-              ),
-              child: Text(
-                msg.replyPreviewText!,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: HubFontSize.caption,
-                  fontStyle: FontStyle.italic,
-                  color: AppTheme.muted(context),
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: HubSpacing.xs),
-          Text(
-            msg.content,
-            style: TextStyle(
-              fontSize: HubFontSize.small,
-              height: 1.45,
-              color: AppTheme.ink(context),
-            ),
-          ),
-
-          // Smart Action Chips (Expense Quick-Log / RSVP / Task)
-          if (hasExpenseHint || msg.linkedEventId != null || msg.convertedToTask) ...[
-            const SizedBox(height: HubSpacing.xs),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                if (hasExpenseHint)
-                  ActionChip(
-                    avatar: Icon(
-                      msg.convertedToExpense
-                          ? Icons.check_circle_rounded
-                          : Icons.account_balance_wallet_rounded,
-                      size: 16,
-                      color: AppTheme.primaryEmerald,
-                    ),
-                    label: Text(
-                      msg.convertedToExpense
-                          ? 'Đã ghi Thu Chi'
-                          : 'Ghi Thu Chi (${(msg.detectedExpenseAmount! / 1000).round()}k)',
-                      style: const TextStyle(
-                        fontSize: HubFontSize.caption,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    onPressed: msg.convertedToExpense
-                        ? null
-                        : () {
-                            if (state.convertMessageToExpense(msg.id)) {
-                              HubHaptics.medium();
-                              showHubSnackBar(
-                                context,
-                                'Đã ghi khoản "${msg.detectedExpenseTitle}" vào Thu Chi.',
-                                icon: Icons.check_circle_rounded,
-                              );
-                            }
-                          },
-                  ),
-                if (msg.linkedEventId != null)
-                  ActionChip(
-                    avatar: const Icon(
-                      Icons.event_available_rounded,
-                      size: 16,
-                      color: AppTheme.primaryAmber,
-                    ),
-                    label: const Text(
-                      'Xác nhận đi dự',
-                      style: TextStyle(fontSize: HubFontSize.caption, fontWeight: FontWeight.w700),
-                    ),
-                    onPressed: () => setState(() => _activeTab = 2),
-                  ),
-                if (msg.convertedToTask)
-                  StatusPill(
-                    label: 'Đã tạo Việc nhà',
-                    backgroundColor: HubColors.success(context).tint,
-                    textColor: HubColors.success(context).onTint,
-                    fontSize: HubFontSize.caption,
-                  ),
-              ],
-            ),
-          ],
-
-          const SizedBox(height: HubSpacing.xs),
-          // Reactions + Read Receipt Footer
-          Row(
-            children: [
-              // Reaction keys are stored data; they are shown as icons.
-              for (final (emoji, icon, label) in const [
-                ('❤️', Icons.favorite_rounded, 'Thương'),
-                ('👍', Icons.thumb_up_rounded, 'Thích'),
-                ('🙏', Icons.volunteer_activism_rounded, 'Cảm ơn'),
-              ]) ...[
-                Builder(builder: (_) {
-                  final voters = msg.reactions[emoji] ?? const [];
-                  final active = voters.contains(actor);
-                  return Padding(
-                    padding: const EdgeInsets.only(right: HubSpacing.xs),
-                    child: InkWell(
-                      borderRadius: HubRadius.pillAll,
-                      onTap: () {
-                        HubHaptics.selection();
-                        state.toggleReactionOnMessage(msg.id, emoji);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: HubSpacing.xs, vertical: HubSpacing.xxs),
-                        decoration: BoxDecoration(
-                          color: active
-                              ? AppTheme.tintSurface(context, accent)
-                              : AppTheme.subtleBg(context),
-                          borderRadius: HubRadius.pillAll,
-                        ),
-                        child: Semantics(
-                          label: voters.isEmpty
-                              ? label
-                              : '$label, ${voters.length} người',
-                          selected: active,
-                          excludeSemantics: true,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(icon,
-                                  size: 16,
-                                  color: active
-                                      ? AppTheme.accentText(context, accent)
-                                      : AppTheme.muted(context)),
-                              if (voters.isNotEmpty) ...[
-                                const SizedBox(width: HubSpacing.xxs),
-                                Text(
-                                  '${voters.length}',
-                                  style: const TextStyle(
-                                    fontSize: HubFontSize.caption,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-              ],
-              const Spacer(),
-              Icon(Icons.done_all_rounded,
-                  size: 14, color: AppTheme.muted(context)),
-              const SizedBox(width: HubSpacing.xxs),
-              Text(
-                '${msg.readByPersonIds.length} đã xem',
-                style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMessageComposer(
-    BuildContext context,
-    FamilyHubState state,
-    bool canPost,
-  ) {
-    if (!canPost) {
-      return SafeArea(
-        top: false,
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: HubSpacing.md, vertical: HubSpacing.sm),
-          decoration: BoxDecoration(
-            color: AppTheme.cardColor(context),
-            border: Border(top: BorderSide(color: AppTheme.divider(context))),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.campaign_rounded,
-                  size: 18, color: AppTheme.primaryAmber),
-              const SizedBox(width: HubSpacing.xs),
-              Expanded(
-                child: Text(
-                  'Chỉ trưởng họ và ban quản trị được đăng tin.',
-                  style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return SafeArea(
-      top: false,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.xs, HubSpacing.md, HubSpacing.sm),
-        decoration: BoxDecoration(
-          color: AppTheme.cardColor(context),
-          border: Border(top: BorderSide(color: AppTheme.divider(context))),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_replyingTo != null)
-              Container(
-                margin: const EdgeInsets.only(bottom: HubSpacing.xs),
-                padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.xs),
-                decoration: BoxDecoration(
-                  color: AppTheme.subtleBg(context),
-                  borderRadius: HubRadius.xsAll,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Đang trả lời ${_replyingTo!.senderName}: "${_replyingTo!.content}"',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: HubFontSize.caption,
-                          color: AppTheme.muted(context),
-                        ),
-                      ),
-                    ),
-                    IconButton(tooltip: 'Bỏ trích dẫn', 
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      icon: const Icon(Icons.close_rounded, size: 16),
-                      onPressed: () => setState(() => _replyingTo = null),
-                    ),
-                  ],
-                ),
-              ),
-            Row(
-              children: [
-                if (_activeChannel == MessageChannelType.clanBroadcast)
-                  IconButton(
-                    tooltip: 'Ghim thông báo',
-                    icon: Icon(
-                      _pinOnSend
-                          ? Icons.push_pin_rounded
-                          : Icons.push_pin_outlined,
-                      color: _pinOnSend
-                          ? AppTheme.primaryAmber
-                          : AppTheme.muted(context),
-                    ),
-                    onPressed: () => setState(() => _pinOnSend = !_pinOnSend),
-                  ),
-                Expanded(
-                  child: TextField(
-                    controller: _msgCtrl,
-                    minLines: 1,
-                    maxLines: 3,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: switch (_activeChannel) {
-                        MessageChannelType.familyChat =>
-                          'Nhắn cả nhà',
-                        MessageChannelType.clanBroadcast =>
-                          'Đăng tin cho dòng họ',
-                        MessageChannelType.seniorMailbox =>
-                          'Nhắn ông bà',
-                      },
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: HubSpacing.md, vertical: HubSpacing.sm),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: HubSpacing.xs),
-                IconButton.filled(tooltip: 'Gửi', 
-                  style: IconButton.styleFrom(
-                    backgroundColor: AppTheme.primaryEmerald,
-                    foregroundColor: Colors.white,
-                  ),
-                  icon: const Icon(Icons.send_rounded, size: 20),
-                  onPressed: () {
-                    final sent = state.sendFamilyMessage(
-                      channel: _activeChannel,
-                      content: _msgCtrl.text,
-                      replyToMessageId: _replyingTo?.id,
-                      replyPreviewText: _replyingTo != null
-                          ? '${_replyingTo!.senderName}: ${_replyingTo!.content}'
-                          : null,
-                      pinImmediately: _pinOnSend,
-                    );
-                    if (sent == null) return;
-                    HubHaptics.light();
-                    _msgCtrl.clear();
-                    setState(() {
-                      _replyingTo = null;
-                      _pinOnSend = false;
-                    });
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   // =========================================================================
   // TAB 2: ACTIONABLE APPROVALS, BREAK-GLASS & EVENT RSVP (BANQUET TABLES)
   // =========================================================================

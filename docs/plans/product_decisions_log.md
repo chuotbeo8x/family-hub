@@ -349,3 +349,11 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - Hạt **mờ dần ở 10% mép trên và dưới**, không bật ra hay tắt phụt.
   - Lớp hiệu ứng và lớp hoa văn tĩnh có **RepaintBoundary riêng**: mỗi khung chỉ vẽ lại các hạt; Paint tạo sẵn một lần.
   - Giữ nguyên: bố cục, chữ, màu của thẻ; tự dừng khi màn khác đè lên hoặc bật "Giảm chuyển động".
+
+## DEC-031: Xem trước khi sửa, hồ sơ thành viên, tin nhắn theo chuỗi
+- **Trạng thái:** Đã chốt (28/11/2026). Chủ dự án: "Chức năng đã có thì làm cho đúng luồng, mọi thứ giả định, nối máy chủ là chạy. Tin nhắn trả lời xếp theo thread."
+- **Quyết định:**
+  - **Bấm mục → xem chi tiết trước**, Sửa / Xoá nằm trong màn chi tiết (`showHubDetailSheet`). Áp cho thuốc, tiêm chủng, lịch thi, khuyến học, việc nhà, thực đơn ngày (ở cả Sổ tay và Hôm nay). Khuyến học sửa được (trước chỉ thêm/xoá).
+  - **Hồ sơ thành viên** (`MemberProfileScreen`): mở từ tab Gia đình, Cài đặt → Thành viên, tên người trong màn chi tiết, thẻ Nhịp cầu yêu thương, ảnh đại diện trong tin nhắn. Có Gọi, Nhắn, Sửa (chỉ quản trị); thông tin, sức khoẻ, việc đang làm, học tập của người đó. Ai trong nhà cũng xem được.
+  - **Tin nhắn:** tab Tin nhắn là danh sách trò chuyện: Cả nhà, Thư ông bà, Bảng tin dòng họ, và **nhắn riêng** từng người ("Tin nhắn mới"). Mỗi tin có **chuỗi trả lời** riêng (dòng "2 trả lời · 1 mới" mở màn chuỗi); trả lời một câu trả lời vẫn vào cùng chuỗi. Bảng tin họ: chỉ ban quản trị đăng tin mới, ai cũng trả lời trong chuỗi.
+  - Dữ liệu vẫn lưu trên máy; mỗi tin đã có mã cuộc trò chuyện, `threadRootId`, `participantIds` để đồng bộ nguyên dạng khi nối máy chủ (bảng `space_messages`).
