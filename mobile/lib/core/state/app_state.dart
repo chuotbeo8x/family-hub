@@ -6083,6 +6083,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     required List<String> inviteeIds,
     DateTime? deadline,
     int seatsPerTable = 6,
+    InvitationKind? kind,
     String note = '',
   }) {
     final now = DateTime.now();
@@ -6104,6 +6105,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       inviteeIds: inviteeIds,
       deadlineIso: deadlineIso,
       seatsPerTable: seatsPerTable,
+      kind: kind ?? invitationKindFor(title),
       note: note.trim(),
       createdAtIso: now.toIso8601String(),
     );
@@ -6184,8 +6186,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       ..writeln(inv.title)
       ..writeln(inv.dateLabel)
       ..writeln('Người lớn: ${sum.totalAdults}, trẻ em: ${sum.totalChildren}')
-      ..writeln('Tổng ${sum.totalPeople} người, ${sum.estimatedTables} mâm '
-          '(${inv.seatsPerTable} người/mâm)');
+      ..writeln(inv.countsTables
+          ? 'Tổng ${sum.totalPeople} người, ${sum.estimatedTables} mâm '
+              '(${inv.seatsPerTable} người/mâm)'
+          : 'Tổng ${sum.totalPeople} người');
     if (inv.note.isNotEmpty) b.writeln(inv.note);
     return b.toString().trim();
   }

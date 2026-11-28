@@ -121,9 +121,13 @@ class InvitationScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     SoftIconBadge(
-                      icon: inv.space == AppSpace.clan
-                          ? Icons.temple_buddhist_rounded
-                          : Icons.dinner_dining_rounded,
+                      icon: switch (inv.kind) {
+                        InvitationKind.meal => inv.space == AppSpace.clan
+                            ? Icons.temple_buddhist_rounded
+                            : Icons.dinner_dining_rounded,
+                        InvitationKind.meeting => Icons.groups_rounded,
+                        InvitationKind.other => Icons.event_rounded,
+                      },
                       color: accent,
                       size: 48,
                     ),
@@ -190,7 +194,9 @@ class InvitationScreen extends StatelessWidget {
                         textColor: AppTheme.accentText(context, accent),
                       ),
                     StatusPill(
-                      label: '${inv.seatsPerTable} người/mâm',
+                      label: inv.countsTables
+                          ? '${inv.seatsPerTable} người/mâm'
+                          : inv.kind.label,
                       backgroundColor: AppTheme.subtleBg(context),
                       textColor: AppTheme.muted(context),
                     ),
@@ -221,11 +227,18 @@ class InvitationScreen extends StatelessWidget {
                   value: '${summary.totalAdults} / ${summary.totalChildren}',
                   label: 'Lớn / Nhỏ',
                 ),
-                _Metric(
-                  value: '${summary.estimatedTables}',
-                  label: 'Mâm',
-                  accent: accent,
-                ),
+                if (inv.countsTables)
+                  _Metric(
+                    value: '${summary.estimatedTables}',
+                    label: 'Mâm',
+                    accent: accent,
+                  )
+                else
+                  _Metric(
+                    value: '${notAnswered.length}',
+                    label: 'Chưa trả lời',
+                    accent: accent,
+                  ),
               ],
             ),
           ),
@@ -298,7 +311,7 @@ class InvitationScreen extends StatelessWidget {
             ),
             HubGap.xs,
             HubButton(
-              label: 'Gửi số cho bếp / nhà hàng',
+              label: inv.countsTables ? 'Gửi số cho bếp / nhà hàng' : 'Gửi danh sách số người',
               icon: Icons.share_rounded,
               kind: HubButtonKind.secondary,
               expand: true,
@@ -764,6 +777,7 @@ void showInvitationForm(
       ? ''
       : _ddmmyyyy(existing!.deadline!);
   int seats = existing?.seatsPerTable ?? 6;
+  var kind = existing?.kind ?? invitationKindFor(title);
   final noteCtrl = TextEditingController(text: existing?.note ?? '');
 
   openFullScreenForm(
@@ -786,6 +800,7 @@ void showInvitationForm(
           inviteeIds: selected.toList(),
           deadline: dl,
           seatsPerTable: seats,
+          kind: kind,
           note: noteCtrl.text,
         );
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -797,6 +812,7 @@ void showInvitationForm(
           deadlineIso: dl?.toIso8601String(),
           clearDeadline: dl == null,
           seatsPerTable: seats,
+          kind: kind,
           note: noteCtrl.text.trim(),
         ));
       }
@@ -817,16 +833,28 @@ void showInvitationForm(
             onChanged: (v) => setFormState(() => deadline = v),
           ),
           HubGap.sm,
-          HubChoiceChips<int>(
-            label: 'Số người một mâm',
-            value: seats,
-            options: const [
-              HubSelectOption(value: 6, label: '6 người'),
-              HubSelectOption(value: 8, label: '8 người'),
-              HubSelectOption(value: 10, label: '10 người'),
+          HubChoiceChips<InvitationKind>(
+            label: 'Loại',
+            value: kind,
+            options: [
+              for (final k in InvitationKind.values)
+                HubSelectOption(value: k, label: k.label),
             ],
-            onChanged: (v) => setFormState(() => seats = v),
+            onChanged: (v) => setFormState(() => kind = v),
           ),
+          if (kind == InvitationKind.meal) ...[
+            HubGap.sm,
+            HubChoiceChips<int>(
+              label: 'Số người một mâm',
+              value: seats,
+              options: const [
+                HubSelectOption(value: 6, label: '6 người'),
+                HubSelectOption(value: 8, label: '8 người'),
+                HubSelectOption(value: 10, label: '10 người'),
+              ],
+              onChanged: (v) => setFormState(() => seats = v),
+            ),
+          ],
           HubGap.sm,
           TextField(
             controller: noteCtrl,

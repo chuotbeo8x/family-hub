@@ -558,6 +558,31 @@ class RsvpSummary {
   }
 }
 
+/// What the gathering is: only a meal counts tables (mâm).
+enum InvitationKind { meal, meeting, other }
+
+extension InvitationKindX on InvitationKind {
+  String get label => switch (this) {
+        InvitationKind.meal => 'Ăn uống',
+        InvitationKind.meeting => 'Họp mặt',
+        InvitationKind.other => 'Đi chơi, việc khác',
+      };
+}
+
+/// Best guess from the event name; the host can change it.
+InvitationKind invitationKindFor(String title) {
+  final t = ' ${title.toLowerCase()} ';
+  bool has(List<String> words) => words.any((w) =>
+      RegExp('(^|[^\\p{L}])${RegExp.escape(w)}(\$|[^\\p{L}])', unicode: true)
+          .hasMatch(t));
+  if (has(['họp', 'tảo mộ', 'thanh minh', 'hội nghị'])) return InvitationKind.meeting;
+  if (has(['giỗ', 'cỗ', 'tiệc', 'cưới', 'ăn hỏi', 'đầy tháng', 'thôi nôi', 'thọ',
+    'tết', 'liên hoan', 'cơm', 'tân gia', 'sinh nhật', 'nhậu', 'lẩu'])) {
+    return InvitationKind.meal;
+  }
+  return InvitationKind.other;
+}
+
 /// An invitation to an event (giỗ, cơm cuối tuần, mừng thọ…). Answers are
 /// [EventRsvp]s whose `eventId` is this invitation's [id].
 class EventInvitation {
@@ -575,6 +600,7 @@ class EventInvitation {
   final List<String> inviteeIds;
   final String? deadlineIso;
   final int seatsPerTable;
+  final InvitationKind kind;
   final String note;
   final bool locked;
   final bool cancelled;
@@ -593,6 +619,7 @@ class EventInvitation {
     required this.inviteeIds,
     this.deadlineIso,
     this.seatsPerTable = 6,
+    this.kind = InvitationKind.meal,
     this.note = '',
     this.locked = false,
     this.cancelled = false,
@@ -604,6 +631,8 @@ class EventInvitation {
       deadlineIso == null ? null : DateTime.tryParse(deadlineIso!);
 
   DateTime? get eventDate => DateTime.tryParse(eventDateIso);
+
+  bool get countsTables => kind == InvitationKind.meal;
 
   String get deadlineLabel {
     final d = deadline;
@@ -626,6 +655,7 @@ class EventInvitation {
     String? deadlineIso,
     bool clearDeadline = false,
     int? seatsPerTable,
+    InvitationKind? kind,
     String? note,
     bool? locked,
     bool? cancelled,
@@ -643,6 +673,7 @@ class EventInvitation {
         inviteeIds: inviteeIds ?? this.inviteeIds,
         deadlineIso: clearDeadline ? null : (deadlineIso ?? this.deadlineIso),
         seatsPerTable: seatsPerTable ?? this.seatsPerTable,
+        kind: kind ?? this.kind,
         note: note ?? this.note,
         locked: locked ?? this.locked,
         cancelled: cancelled ?? this.cancelled,
@@ -662,6 +693,7 @@ class EventInvitation {
         'inviteeIds': inviteeIds,
         'deadlineIso': deadlineIso,
         'seatsPerTable': seatsPerTable,
+        'kind': kind.name,
         'note': note,
         'locked': locked,
         'cancelled': cancelled,
@@ -687,6 +719,9 @@ class EventInvitation {
             const [],
         deadlineIso: j['deadlineIso'] as String?,
         seatsPerTable: (j['seatsPerTable'] as num?)?.toInt() ?? 6,
+        // Older invitations were all meals.
+        kind: InvitationKind.values.firstWhere((k) => k.name == j['kind'],
+            orElse: () => InvitationKind.meal),
         note: j['note'] as String? ?? '',
         locked: j['locked'] as bool? ?? false,
         cancelled: j['cancelled'] as bool? ?? false,
