@@ -11,6 +11,7 @@
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
+- 28/11/2026 — Rà giao diện theo từng màn (xem ảnh chụp từng màn rồi sửa), 6 đợt, khoảng 40 lỗi: màn chào, Hôm nay (không lặp việc, thẻ bằng nhau, "Hôm nay giỗ"), Lịch (tổng hợp tuần không lặp, form gọn), Sổ tay (lưới, thuốc, việc nhà), Thu chi/Vay/Két (icon xoá xám, dư nợ không đỏ), Gia phả (mở ra căn giữa), Hộp thư, Cài đặt, SOS. Báo cáo: `docs/ui-audit/2026-11-28-ra-soat-tung-man.md`.
 - 28/11/2026 — Danh sách thành viên (tab Gia đình, Cài đặt → Thành viên) dùng `HubMemberRow`: trạng thái thành dòng chữ "Quản trị · Đã liên kết" thay cho nhãn viên thuốc hay rớt dòng; icon mời / gọi thẳng cột ở mọi dòng.
 - 28/11/2026 — Rà nút toàn app: ~15 nút đặc bỏ màu tự đặt (chàm, xanh ngọc, hổ phách, vàng chữ trắng) để theo màu chính; nút Xoá trong 7 bảng chi tiết đổi đỏ đặc → viền đỏ; "Đã trả tháng này" → nút nhạt; ~30 nhãn nút đi đôi giữ một dòng; nhãn thành viên bỏ viền; xe máy có icon riêng; bỏ dòng "Hiện trong Lịch".
 - 28/11/2026 — Ô chọn nhẹ hơn, một kiểu cho cả app: chưa chọn viền mảnh nhạt, đang chọn nền nhạt không viền (`chipTheme` cho ~25 chip, sửa ~8 ô tự làm); Tuần/Tháng, Sáng/Tối, Cỡ chữ, Khoản chi/thu dùng `HubSegmentedBar`. Ảnh: `docs/ui-audit/chips-before-after-calendar.png`.

@@ -62,3 +62,16 @@ Cách làm: chụp từng màn bằng font thật (sáng, tối, trang dài, ch�
 | Gia phả – cây | Mở ra lệch phải, không thấy nhánh thứ hai | Mở ra căn giữa theo bề rộng cây |
 | Gia phả – 360° | "TÂM (EGO)"; nhãn "MẠNG LƯỚI 360° • TÂM: …" bị cắt; người ở giữa lệch phải | "TRUNG TÂM"; bỏ nhãn thừa; mở ra căn giữa |
 | Cần duyệt, hồ sơ người (chữ lớn), tối | Ổn | — |
+
+## Đợt 6 — Cài đặt, Người cao tuổi
+
+| Màn | Lỗi nhìn thấy | Đã sửa |
+|---|---|---|
+| Cài đặt – Cá nhân | Nút "Đăng nhập SĐT / Google" rớt 2 dòng; tài khoản mình mang nhãn "Quản lý hộ"; câu giải thích "Chọn vị trí của bạn để Sơ đồ Họ hàng…" | "Đăng nhập" một dòng; bỏ nhãn; ô chọn "Tôi trên cây gia phả" không kèm giải thích; mục đổi tên "Gia phả" |
+| Người cao tuổi – SOS | Nút "Nhắn tin cho Trần Thị Mai (Vợ)" rớt 2 dòng | "Nhắn Trần Thị Mai", một dòng |
+| Cài đặt – Ứng dụng, Không gian; Người cao tuổi màn chính | Ổn | — |
+
+## Kiểm tra cuối
+- Chụp lại 233 ảnh (sáng, tối, trang dài, chữ lớn, tablet, mùa lễ): không màn nào tràn chữ (quét tự động vạch báo tràn).
+- Bộ chụp chưa mở được form thêm ở Y tế và Két (hai màn này không có nút nổi) — lỗi của kịch bản chụp, không phải của app.
+- 96 test qua.

@@ -783,11 +783,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ],
                     ),
                   ),
-                  PersonLifecycleBadge(
-                    status: state.authAccount.isCloudSignedIn
-                        ? PersonLifecycleStatus.claimed
-                        : PersonLifecycleStatus.managed,
-                  ),
                 ],
               ),
               const SizedBox(height: HubSpacing.sm),
@@ -796,10 +791,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Expanded(
                     child: FilledButton.tonalIcon(
                       icon: const Icon(Icons.manage_accounts_rounded, size: 18),
-                      label: Text(
+                      label: hubButtonLabel(
                         state.authAccount.isCloudSignedIn
-                            ? 'Quản lý tài khoản'
-                            : 'Đăng nhập SĐT / Google',
+                            ? 'Tài khoản'
+                            : 'Đăng nhập',
                       ),
                       onPressed: () => showAccountAuthSheet(context, state),
                     ),
@@ -826,25 +821,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: HubSpacing.md),
-        const SectionHeader(title: 'Liên kết trên Gia Phả'),
+        const SectionHeader(title: 'Gia phả'),
         const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
           padding: const EdgeInsets.all(HubSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Tôi trên cây gia phả',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
-              ),
-              const SizedBox(height: HubSpacing.xxs),
-              Text(
-                'Chọn vị trí của bạn để Sơ đồ Họ hàng luôn lấy bạn làm trung tâm xưng hô.',
-                style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
-              ),
-              const SizedBox(height: HubSpacing.xs),
               HubSelectField<String>(
-                label: 'Hồ sơ trên Cây Gia Phả',
+                label: 'Tôi trên cây gia phả',
                 sheetTitle: 'Chọn bạn trên gia phả',
                 value: linkedExists
                     ? profile.linkedGenealogyMemberId

@@ -130,10 +130,11 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                           fontSize: HubFontSize.title, fontWeight: FontWeight.w700),
                     ),
                     icon: const Icon(Icons.sms_rounded),
-                    label: Text(
-                      'Nhắn tin cho $sosName',
-                      maxLines: 2,
-                      textAlign: TextAlign.center,
+                    // One line: drop the "(Vợ)" note and shrink to fit.
+                    label: _oneLine(
+                      'Nhắn ${sosName.split(' (').first}',
+                      const TextStyle(
+                          fontSize: HubFontSize.title, fontWeight: FontWeight.w700),
                     ),
                     onPressed: () async {
                       Navigator.pop(ctx);
