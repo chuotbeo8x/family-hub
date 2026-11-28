@@ -3562,11 +3562,61 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return 'Hà Nội';
   }
 
+  // Where the user is right now (GPS, when allowed) — separate from the
+  // profile province (home), which the family relies on and is never
+  // overwritten by travel.
+  WeatherSnapshot? _hereWeather;
+  String? _hereProvince;
+  DateTime? _lastLocationRefresh;
+
+  /// Place shown next to the weather: the province the phone is in (when
+  /// location is on), otherwise the profile province.
+  String get currentWeatherPlace => _hereProvince ?? currentUserProvince;
+
   WeatherSnapshot? get currentUserWeather {
-    final norm = normalizeVietnamese(currentUserProvince);
-    if (_provinceWeather.containsKey(norm)) return _provinceWeather[norm];
-    if (_provinceWeather.isNotEmpty) return _provinceWeather.values.first;
-    return null;
+    if (_hereWeather != null) return _hereWeather;
+    final prov = VietnamLocationCatalog.findByText(currentUserProvince);
+    // Only the user's own province — never another member's by accident.
+    return prov == null ? null : _provinceWeather[prov.name];
+  }
+
+  bool get locationEnabled => _appSettings.locationConsent == 'on';
+  bool get shouldAskLocation => _appSettings.locationConsent == 'ask';
+
+  /// Records the user's choice from the one-time location sheet or the
+  /// Settings switch, then refreshes (asking the OS only when turning on).
+  Future<void> setLocationConsent(bool on) async {
+    _appSettings = _appSettings.copyWith(locationConsent: on ? 'on' : 'off');
+    if (!on) {
+      _hereWeather = null;
+      _hereProvince = null;
+    }
+    _commit();
+    if (on) await refreshLocationAndWeather(requestPermissionIfNeeded: true);
+  }
+
+  /// Called when the app comes back to the foreground: refresh only if the
+  /// last update is older than [maxAge] (no background tracking).
+  Future<void> refreshLocationIfStale({
+    Duration maxAge = const Duration(minutes: 30),
+  }) async {
+    final last = _lastLocationRefresh;
+    if (last != null && DateTime.now().difference(last) < maxAge) return;
+    await refreshLocationAndWeather();
+  }
+
+  /// Nearest province centre to a GPS point (for the place name).
+  static VietnamProvince nearestProvince(double lat, double lng) {
+    VietnamProvince best = VietnamLocationCatalog.provinces.first;
+    var bestD = double.infinity;
+    for (final p in VietnamLocationCatalog.provinces) {
+      final d = (p.lat - lat) * (p.lat - lat) + (p.lng - lng) * (p.lng - lng);
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+    return best;
   }
 
   final List<LoveMessage> _loveMessages = [
@@ -3584,12 +3634,23 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   Future<void> refreshLocationAndWeather({
     bool requestPermissionIfNeeded = false,
   }) async {
-    final loc = await LocationWeatherService.getCurrentPositionSafe(
-      requestPermissionIfNeeded: requestPermissionIfNeeded,
-    );
+    _lastLocationRefresh = DateTime.now();
+    // Location is only read once the user said yes (DEC-028); the OS prompt
+    // is shown only from the one-time sheet or the Settings switch.
+    final loc = locationEnabled
+        ? await LocationWeatherService.getCurrentPositionSafe(
+            requestPermissionIfNeeded: requestPermissionIfNeeded,
+          )
+        : null;
     if (loc != null) {
       _lastUserLat = loc.lat;
       _lastUserLng = loc.lng;
+      // Weather for where the phone actually is; follows the user when they
+      // travel to another province.
+      _hereProvince = nearestProvince(loc.lat, loc.lng).name;
+      final here =
+          await LocationWeatherService.fetchWeatherForCoords(loc.lat, loc.lng);
+      if (here != null) _hereWeather = here;
     }
 
     final targetProvinces = <String>{};

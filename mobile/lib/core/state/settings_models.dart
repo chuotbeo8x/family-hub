@@ -100,6 +100,9 @@ class AppSettings {
   final bool showPrivacyButtonOnAppBar;
   final bool autoSeasonalTheme;
   final String seasonalThemeOverride; // 'auto' | SeasonalThemeId.name
+  /// Device location for weather and distances: 'ask' (not asked yet),
+  /// 'on', 'off'. Asked once on the Today screen (DEC-028).
+  final String locationConsent;
 
   const AppSettings({
     this.themePreference = AppThemePreference.light,
@@ -123,6 +126,7 @@ class AppSettings {
     this.showPrivacyButtonOnAppBar = true,
     this.autoSeasonalTheme = true,
     this.seasonalThemeOverride = 'auto',
+    this.locationConsent = 'ask',
   });
 
   ThemeMode get flutterThemeMode {
@@ -159,6 +163,7 @@ class AppSettings {
     bool? showPrivacyButtonOnAppBar,
     bool? autoSeasonalTheme,
     String? seasonalThemeOverride,
+    String? locationConsent,
   }) {
     return AppSettings(
       themePreference: themePreference ?? this.themePreference,
@@ -188,6 +193,7 @@ class AppSettings {
       autoSeasonalTheme: autoSeasonalTheme ?? this.autoSeasonalTheme,
       seasonalThemeOverride:
           seasonalThemeOverride ?? this.seasonalThemeOverride,
+      locationConsent: locationConsent ?? this.locationConsent,
     );
   }
 
@@ -213,6 +219,7 @@ class AppSettings {
         'showPrivacyButtonOnAppBar': showPrivacyButtonOnAppBar,
         'autoSeasonalTheme': autoSeasonalTheme,
         'seasonalThemeOverride': seasonalThemeOverride,
+        'locationConsent': locationConsent,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -247,6 +254,7 @@ class AppSettings {
         autoSeasonalTheme: json['autoSeasonalTheme'] as bool? ?? true,
         seasonalThemeOverride:
             json['seasonalThemeOverride'] as String? ?? 'auto',
+        locationConsent: json['locationConsent'] as String? ?? 'ask',
       );
 }
 

@@ -432,6 +432,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Device location (DEC-028): weather where you are and
+              // distances to relatives; asked once on the Today screen.
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Dùng vị trí',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
+                subtitle: const Text(
+                  'Thời tiết nơi đang ở, khoảng cách tới người thân',
+                  style: TextStyle(fontSize: HubFontSize.caption),
+                ),
+                value: state.locationEnabled,
+                activeTrackColor: AppTheme.primaryEmerald,
+                onChanged: (v) => state.setLocationConsent(v),
+              ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Hiện nút ẩn số tiền',

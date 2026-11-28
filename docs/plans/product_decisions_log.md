@@ -316,3 +316,15 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
 - **Phương án đã loại:** Google Sans gốc / Product Sans (độc quyền); tải font qua mạng bằng gói `google_fonts` (mất mạng thì hiện font khác, thêm phụ thuộc).
 - **Lưu ý:** thẻ chào màn Hôm nay chỉ đổi font theo cả app, không đổi bố cục (DEC-025). Ký hiệu ₫ không có trong font (app dùng chữ "đ"). `textStyle:` của nút và `labelStyle:` của thanh tab phải ghi `fontFamily: AppTheme.fontFamily` vì không tự thừa hưởng font của theme (có test).
 - **Kèm theo — dung lượng APK:** bản gộp 3 loại chip ~65 MB; build tách theo chip (`--split-per-abi`) mỗi file ~20 MB; lên Google Play dùng `.aab`. Lệnh trong `README.md`.
+
+## DEC-028: Vị trí & thời tiết — hỏi một lần, tự cập nhật, theo nơi đang đứng
+- **Trạng thái:** Đã chốt (28/11/2026).
+- **Quyết định:**
+  - Hỏi quyền vị trí **một lần**, lần đầu vào Hôm nay (chỉ trên điện thoại): bảng giải thích ngắn "Thời tiết nơi bạn đang ở" → Cho phép / Để sau, rồi mới tới hộp xin quyền của hệ điều hành. Chọn "Để sau" thì không hỏi lại; bật lại ở Cài đặt → Bảo mật và riêng tư → **Dùng vị trí**. Lựa chọn lưu trong `AppSettings.locationConsent` (`ask` / `on` / `off`).
+  - Chưa đồng ý thì app **không đọc** vị trí.
+  - Tự cập nhật khi mở app và khi quay lại app nếu lần trước quá 30 phút; không theo dõi vị trí khi chạy nền.
+  - Thời tiết ở thẻ chào lấy theo **toạ độ thật**, ghi tên tỉnh gần nhất; sang tỉnh khác thì đổi theo. Không có quyền thì dùng tỉnh trong hồ sơ. Không bao giờ lấy nhầm thời tiết tỉnh của người khác.
+  - Vị trí hiện tại **không ghi đè** tỉnh trong hồ sơ (nơi sống/quê, người thân dựa vào).
+  - Cập nhật tay: kéo xuống ở Hôm nay. Bỏ nút ↻ ở "Nhịp cầu yêu thương" và nút định vị trong bảng hỏi thăm (sai ngữ cảnh).
+  - SOS vẫn tự lấy vị trí mới nhất mỗi lần bấm.
+- **Lý do:** trước đây quyền chỉ được hỏi khi bấm nút ở mục hỏi thăm (nhiều người không bao giờ bấm), thời tiết luôn theo tỉnh trong hồ sơ nên đi xa vẫn hiện thời tiết nhà, và chỉ cập nhật lúc mở app.

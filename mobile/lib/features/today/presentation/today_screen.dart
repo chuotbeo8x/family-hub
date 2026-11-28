@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
@@ -23,6 +25,65 @@ class _TodayScreenState extends State<TodayScreen> {
   AppSpace? _spaceFilter; // null = Tất cả không gian cho ngày hôm nay
   bool _onlyMyTasks = false;
   bool _refreshingCare = false;
+  bool _locationSheetShown = false;
+
+  /// Asks once, in context, before the OS prompt (DEC-028). Only on phones:
+  /// there is no device location elsewhere.
+  void _maybeAskLocation(FamilyHubState state) {
+    if (_locationSheetShown || !state.shouldAskLocation) return;
+    if (!(Platform.isAndroid || Platform.isIOS)) return;
+    _locationSheetShown = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final allow = await showModalBottomSheet<bool>(
+        context: context,
+        useSafeArea: true,
+        isDismissible: false,
+        builder: (ctx) => SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+                HubSpacing.md, HubSpacing.sm, HubSpacing.md, HubSpacing.md),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const HubSheetHandle(),
+                HubGap.md,
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: SoftIconBadge(
+                    icon: Icons.location_on_rounded,
+                    color: AppTheme.accentSky,
+                    size: 48,
+                  ),
+                ),
+                HubGap.sm,
+                Text('Thời tiết nơi bạn đang ở', style: HubText.heading(ctx)),
+                HubGap.xs,
+                Text(
+                  'Cho phép vị trí để xem thời tiết đúng chỗ và khoảng cách tới người thân.',
+                  style: HubText.body(ctx)
+                      .copyWith(color: AppTheme.muted(ctx)),
+                ),
+                HubGap.lg,
+                FilledButton(
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: const Text('Cho phép'),
+                ),
+                HubGap.xs,
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: const Text('Để sau'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await state.setLocationConsent(allow ?? false);
+    });
+  }
   // Rebuilt when the width changes so the current card lines up with the
   // page margins and both neighbours peek in (see _carePager).
   PageController _carePageCtrl = PageController(viewportFraction: 0.96);
@@ -238,17 +299,6 @@ class _TodayScreenState extends State<TodayScreen> {
                           ),
                         ],
                       ),
-                    ),
-                    IconButton.filledTonal(
-                      tooltip: 'Cập nhật GPS & thời tiết',
-                      icon: _refreshingCare
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.my_location_rounded, size: 19),
-                      onPressed: () => _refreshCareSignals(ctx, state),
                     ),
                   ],
                 ),
@@ -1053,6 +1103,7 @@ class _TodayScreenState extends State<TodayScreen> {
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
+    _maybeAskLocation(state);
     final now = DateTime.now();
     final todaySolar = SolarDate.fromDateTime(now);
     final todayLunar = VietnameseLunarCalendar.solarToLunar(todaySolar);
@@ -1214,8 +1265,8 @@ class _TodayScreenState extends State<TodayScreen> {
                                         Flexible(
                                           child: Text(
                                             userWeather != null
-                                                ? '${userWeather.tempC.round()}°C • ${state.currentUserProvince}'
-                                                : state.currentUserProvince,
+                                                ? '${userWeather.tempC.round()}°C • ${state.currentWeatherPlace}'
+                                                : state.currentWeatherPlace,
                                             style: const TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w700,
@@ -1495,7 +1546,7 @@ class _TodayScreenState extends State<TodayScreen> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      'Thời tiết ${state.currentUserProvince} đang ${userWeather.conditionLabel} — nhớ giữ ấm & nhắc Ông Bà cẩn thận khi ra ngoài.',
+                                      'Thời tiết ${state.currentWeatherPlace} đang ${userWeather.conditionLabel} — nhớ giữ ấm & nhắc Ông Bà cẩn thận khi ra ngoài.',
                                       style: const TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
@@ -1524,18 +1575,6 @@ class _TodayScreenState extends State<TodayScreen> {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              IconButton(
-                tooltip: 'Gợi ý khác',
-                icon: _refreshingCare
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(Icons.refresh_rounded,
-                        size: 20, color: AppTheme.muted(context)),
-                onPressed: () => _refreshCareSignals(context, state),
-              ),
               TextButton(
                 style: TextButton.styleFrom(
                   foregroundColor: AppTheme.onTintEmerald(context),

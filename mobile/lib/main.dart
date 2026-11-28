@@ -60,6 +60,11 @@ class _FamilyHubAppState extends State<FamilyHubApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Back in the foreground: refresh location & weather if older than 30
+    // minutes (no background tracking, to save battery).
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_state.refreshLocationIfStale());
+    }
     if ((state == AppLifecycleState.paused ||
             state == AppLifecycleState.hidden) &&
         _state.appSettings.autoLockMinutes == 0) {
