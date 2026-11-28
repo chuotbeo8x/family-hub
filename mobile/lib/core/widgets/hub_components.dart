@@ -1236,3 +1236,97 @@ Widget hubButtonLabel(String text) => FittedBox(
       fit: BoxFit.scaleDown,
       child: Text(text, maxLines: 1, softWrap: false),
     );
+
+/// One line in a member list (Gia đình tab, Settings → Thành viên).
+/// Name · relation · one status line in plain text (no pills, so nothing
+/// wraps), and fixed-width action slots on the right so icons line up in a
+/// column whether or not a row has a phone number or can be invited.
+class HubMemberRow extends StatelessWidget {
+  final String name;
+  final String relation;
+  final String accessLabel;
+  final Color accessColor;
+  final List<String> extraStatus;
+  final bool isAdmin;
+
+  /// Right-hand actions; `null` keeps an empty slot so columns stay aligned.
+  final List<Widget?> actions;
+  final VoidCallback? onTap;
+
+  const HubMemberRow({
+    super.key,
+    required this.name,
+    required this.relation,
+    required this.accessLabel,
+    required this.accessColor,
+    this.extraStatus = const [],
+    this.isAdmin = false,
+    this.actions = const [],
+    this.onTap,
+  });
+
+  static const double slotWidth = 44;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = AppTheme.muted(context);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+            HubSpacing.md, HubSpacing.sm, HubSpacing.xs, HubSpacing.sm),
+        child: Row(
+          children: [
+            PersonMonogramAvatar(
+              name: name,
+              size: 44,
+              startColor: accessColor,
+              endColor: accessColor.withValues(alpha: 0.78),
+              badgeIcon: isAdmin ? Icons.workspace_premium_rounded : null,
+            ),
+            const SizedBox(width: HubSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: HubText.title(context),
+                  ),
+                  if (relation.isNotEmpty)
+                    Text(
+                      relation,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: HubText.caption(context),
+                    ),
+                  const SizedBox(height: 2),
+                  Text.rich(
+                    TextSpan(children: [
+                      TextSpan(
+                        text: accessLabel,
+                        style: TextStyle(
+                          color: AppTheme.accentText(context, accessColor),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      for (final s in extraStatus)
+                        TextSpan(text: ' · $s', style: TextStyle(color: muted)),
+                    ]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: HubFontSize.caption),
+                  ),
+                ],
+              ),
+            ),
+            for (final a in actions)
+              SizedBox(width: slotWidth, child: Center(child: a)),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -91,6 +91,7 @@ Chỉ thêm `.copyWith(color: …)` khi cần đổi màu. Code cũ dùng `fontS
 | `HubSkeleton`, `HubSkeleton.list` | Đang tải | Không dùng vòng xoay cả màn hình |
 | `HubOfflineBar` | Mất mạng | "Đang ngoại tuyến · sẽ cập nhật khi có mạng" |
 | `showHubUpgradeSheet` | Chạm giới hạn gói | Không chặn, chỉ mời |
+| `HubMemberRow` | Dòng trong danh sách thành viên | Tên · quan hệ · một dòng trạng thái bằng chữ (không viên thuốc); ô hành động bên phải cố định 44pt, truyền `null` để giữ chỗ cho thẳng cột |
 | `PersonMonogramAvatar` / `HubAvatar` | Ảnh đại diện chữ cái | `personInitials` bỏ phần trong ngoặc |
 | `SoftIconBadge` / `HubIconBadge` | Icon trong ô màu | |
 

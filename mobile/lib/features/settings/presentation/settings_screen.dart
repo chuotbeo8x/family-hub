@@ -1398,7 +1398,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 : Column(
                     children: [
                       for (var i = 0; i < cfg.members.length; i++) ...[
-                        if (i > 0) const Divider(height: 1, indent: 64),
+                        if (i > 0) const Divider(height: 1, indent: 72),
                         Builder(builder: (_) {
                           final m = cfg.members[i];
                           final lvl = m.accessLevel;
@@ -1409,7 +1409,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           );
                           final status = person?.lifecycleStatus ??
                               PersonLifecycleStatus.managed;
-                          return InkWell(
+                          final levelLabel = lvl.shortLabelFor(_editingSpace);
+                          return HubMemberRow(
+                            name: m.name,
+                            relation: [
+                              '$relLabel${m.note.isNotEmpty ? " · ${m.note}" : ""}',
+                              if (m.phone.isNotEmpty) state.maskPhone(m.phone),
+                            ].join(' · '),
+                            accessLabel: levelLabel,
+                            accessColor: lvl.color,
+                            extraStatus: [
+                              status.label,
+                              // Skip a role that only repeats the access level
+                              // ("Cần chăm sóc" next to "Chăm sóc").
+                              if (m.role.isNotEmpty &&
+                                  !m.role
+                                      .toLowerCase()
+                                      .contains(levelLabel.toLowerCase()))
+                                m.role,
+                            ],
+                            isAdmin: lvl == SpaceAccessLevel.admin,
                             onTap: canManageMembers
                                 ? () => _showSpaceMemberDialog(
                                       context,
@@ -1418,102 +1437,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       existing: m,
                                     )
                                 : null,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: HubSpacing.md, vertical: HubSpacing.sm),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  PersonMonogramAvatar(
-                                    name: m.name,
-                                    size: 40,
-                                    startColor: lvl.color,
-                                    endColor: lvl.color.withValues(alpha: 0.78),
-                                    badgeIcon: lvl == SpaceAccessLevel.admin
-                                        ? Icons.workspace_premium_rounded
-                                        : null,
-                                  ),
-                                  const SizedBox(width: HubSpacing.sm),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          m.name,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: HubFontSize.body,
-                                          ),
-                                        ),
-                                        const SizedBox(height: HubSpacing.xxs),
-                                        Text(
-                                          '$relLabel${m.note.isNotEmpty ? " (${m.note})" : ""}${m.phone.isNotEmpty ? " • ${state.maskPhone(m.phone)}" : ""}${m.province.isNotEmpty ? " • ${m.province}" : ""}',
-                                          style: TextStyle(
-                                            fontSize: HubFontSize.caption,
-                                            color: AppTheme.muted(context),
-                                          ),
-                                        ),
-                                        const SizedBox(height: HubSpacing.xs),
-                                        Wrap(
-                                          spacing: 6,
-                                          runSpacing: 4,
-                                          children: [
-                                            StatusPill(
-                                              label: lvl.shortLabelFor(
-                                                  _editingSpace),
-                                              icon: lvl.icon,
-                                              backgroundColor: lvl.color
-                                                  .withValues(alpha: 0.12),
-                                              textColor: lvl.color,
-                                              fontSize: HubFontSize.caption,
-                                            ),
-                                            PersonLifecycleBadge(status: status),
-                                            if (m.role.isNotEmpty &&
-                                                m.role.toLowerCase() !=
-                                                    lvl
-                                                        .shortLabelFor(
-                                                            _editingSpace)
-                                                        .toLowerCase())
-                                              StatusPill(
-                                                label: m.role,
-                                                backgroundColor:
-                                                    AppTheme.subtleBg(context),
-                                                textColor:
-                                                    AppTheme.muted(context),
-                                                fontSize: HubFontSize.caption,
-                                              ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (canManageMembers &&
-                                      (person?.canBeInvited ?? true))
-                                    IconButton(
+                            actions: [
+                              canManageMembers &&
+                                      (person?.canBeInvited ?? true)
+                                  ? IconButton(
                                       tooltip: 'Mời ${m.name} nhận hồ sơ',
-                                      visualDensity: VisualDensity.compact,
-                                      icon: const Icon(
-                                        Icons.send_rounded,
-                                        size: 18,
-                                        color: AppTheme.primaryEmerald,
-                                      ),
+                                      icon: const Icon(Icons.qr_code_2_rounded,
+                                          size: 20,
+                                          color: AppTheme.accentIndigo),
                                       onPressed: () => showCreateInviteSheet(
                                         context,
                                         state,
                                         space: _editingSpace,
                                         directMember: m,
                                       ),
-                                    ),
-                                  if (canManageMembers)
-                                    const Padding(
-                                      padding: EdgeInsets.only(top: HubSpacing.sm),
-                                      child: Icon(Icons.chevron_right_rounded,
-                                          size: 18, color: AppTheme.inkMuted),
-                                    ),
-                                ],
-                              ),
-                            ),
+                                    )
+                                  : null,
+                              if (canManageMembers)
+                                const Icon(Icons.chevron_right_rounded,
+                                    size: 20, color: AppTheme.inkMuted),
+                            ],
                           );
                         }),
                       ],

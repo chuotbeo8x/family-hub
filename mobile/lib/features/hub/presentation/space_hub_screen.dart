@@ -269,114 +269,59 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                 if (i > 0)
                   Divider(
                     height: 1,
-                    indent: 68,
+                    indent: 72,
                     endIndent: 16,
                     color: AppTheme.divider(context),
                   ),
-                InkWell(
-                  onTap: () =>
-                      _openSettings(context, 2, space: AppSpace.family),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: HubSpacing.md, vertical: HubSpacing.sm),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        PersonMonogramAvatar(
-                          name: famCfg.members[i].name,
-                          size: 42,
-                          startColor: famCfg.members[i].accessLevel.color,
-                          endColor: famCfg.members[i].accessLevel.color
-                              .withValues(alpha: 0.78),
-                          badgeIcon: famCfg.members[i].accessLevel ==
-                                  SpaceAccessLevel.admin
-                              ? Icons.workspace_premium_rounded
-                              : null,
-                        ),
-                        const SizedBox(width: HubSpacing.sm),
-                        Expanded(
-                          child: Builder(builder: (_) {
-                            final m = famCfg.members[i];
-                            final person = state.personForId(m.effectivePersonId);
-                            final relLabel = state.relativeRelationFor(
-                              m.effectivePersonId,
-                              fallback: m.relation,
-                            );
-                            final status = person?.lifecycleStatus ??
-                                PersonLifecycleStatus.managed;
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  m.name,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: HubFontSize.body,
-                                    color: AppTheme.ink(context),
-                                  ),
-                                ),
-                                const SizedBox(height: HubSpacing.xxs),
-                                Text(
-                                  '$relLabel${m.note.isNotEmpty ? " (${m.note})" : ""}',
-                                  style: TextStyle(
-                                    fontSize: HubFontSize.caption,
-                                    color: AppTheme.muted(context),
-                                  ),
-                                ),
-                                const SizedBox(height: HubSpacing.xxs),
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 4,
-                                  children: [
-                                    StatusPill(
-                                      label: m.accessLevel
-                                          .shortLabelFor(AppSpace.family),
-                                      icon: m.accessLevel.icon,
-                                      backgroundColor: m.accessLevel.color
-                                          .withValues(alpha: 0.14),
-                                      textColor: m.accessLevel.color,
-                                      fontSize: HubFontSize.caption,
-                                    ),
-                                    PersonLifecycleBadge(status: status),
-                                  ],
-                                ),
-                              ],
-                            );
-                          }),
-                        ),
-                        if (state.canManageMembers(AppSpace.family) &&
-                            (state
-                                    .personForId(
-                                        famCfg.members[i].effectivePersonId)
-                                    ?.canBeInvited ??
-                                true))
-                          IconButton(
-                            tooltip: 'Mời ${famCfg.members[i].name}',
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.qr_code_2_rounded,
-                                size: 18, color: AppTheme.accentIndigo),
-                            onPressed: () => showCreateInviteSheet(
-                              context,
-                              state,
-                              space: AppSpace.family,
-                              directMember: famCfg.members[i],
-                            ),
-                          ),
-                        if (famCfg.members[i].phone.isNotEmpty)
-                          IconButton(tooltip: 'Gọi điện', 
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(Icons.call_rounded,
-                                size: 18, color: AppTheme.primaryEmerald),
-                            onPressed: () {
-                              HubHaptics.light();
-                              NativeActionsService.dialPhone(
-                                  famCfg.members[i].phone);
-                            },
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
+                Builder(builder: (_) {
+                  final m = famCfg.members[i];
+                  final person = state.personForId(m.effectivePersonId);
+                  final relLabel = state.relativeRelationFor(
+                    m.effectivePersonId,
+                    fallback: m.relation,
+                  );
+                  final status =
+                      person?.lifecycleStatus ?? PersonLifecycleStatus.managed;
+                  final canInvite = state.canManageMembers(AppSpace.family) &&
+                      (person?.canBeInvited ?? true);
+                  return HubMemberRow(
+                    name: m.name,
+                    relation:
+                        '$relLabel${m.note.isNotEmpty ? " · ${m.note}" : ""}',
+                    accessLabel: m.accessLevel.shortLabelFor(AppSpace.family),
+                    accessColor: m.accessLevel.color,
+                    extraStatus: [status.label],
+                    isAdmin: m.accessLevel == SpaceAccessLevel.admin,
+                    onTap: () =>
+                        _openSettings(context, 2, space: AppSpace.family),
+                    actions: [
+                      canInvite
+                          ? IconButton(
+                              tooltip: 'Mời ${m.name}',
+                              icon: const Icon(Icons.qr_code_2_rounded,
+                                  size: 20, color: AppTheme.accentIndigo),
+                              onPressed: () => showCreateInviteSheet(
+                                context,
+                                state,
+                                space: AppSpace.family,
+                                directMember: m,
+                              ),
+                            )
+                          : null,
+                      m.phone.isNotEmpty
+                          ? IconButton(
+                              tooltip: 'Gọi ${m.name}',
+                              icon: const Icon(Icons.call_rounded,
+                                  size: 20, color: AppTheme.primaryEmerald),
+                              onPressed: () {
+                                HubHaptics.light();
+                                NativeActionsService.dialPhone(m.phone);
+                              },
+                            )
+                          : null,
+                    ],
+                  );
+                }),
               ],
               Divider(height: 1, color: AppTheme.divider(context)),
               TextButton.icon(
