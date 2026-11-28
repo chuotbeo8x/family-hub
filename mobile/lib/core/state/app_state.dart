@@ -1916,7 +1916,7 @@ class FamilyHubState extends ChangeNotifier {
     PersonGender gender = PersonGender.male,
     String birthDate = '',
     String phone = '',
-    String province = 'Hà Nội',
+    String province = '',
     required String familyName,
     String clanName = '',
     List<({String name, String relation, PersonGender gender, String phone})>
@@ -1971,6 +1971,27 @@ class FamilyHubState extends ChangeNotifier {
     _actingMemberId = null;
     _isSeniorMode = false;
     _menu.clear();
+    // Everything added after the first release starts empty too.
+    _dishes.clear();
+    _mealSlots
+      ..clear()
+      ..add('toi');
+    _heritageArticles.clear();
+    _medicalVisits.clear();
+    _medicineStocks.clear();
+    _vitals.clear();
+    _dietTags.clear();
+    _classSchedules.clear();
+    _maintenanceLogs.clear();
+    _appliances.clear();
+    _scholarshipSubmissions.clear();
+    _fundCampaigns.clear();
+    _fundEntries.clear();
+    _fundAccount = const FundAccount();
+    _categoryBudgets.clear();
+    _mergeSnapshots.clear();
+    _treeChanges.clear();
+    _loveMessages.clear();
 
     // Create fresh Person + Genealogy + SpaceMembers
     _persons.clear();
@@ -2084,11 +2105,11 @@ class FamilyHubState extends ChangeNotifier {
     });
     _suppressGenealogyListener = false;
 
-    _userProfile = _userProfile.copyWith(
+    _userProfile = blankProfile.copyWith(
       fullName: cleanName,
       nickname: cleanNick,
       phone: phone.trim(),
-      birthDate: birthDate.trim().isEmpty ? '01/01/1990' : birthDate.trim(),
+      birthDate: birthDate.trim(),
       linkedGenealogyMemberId: selfPersonId,
       emergencyContactName: quickRelatives.isNotEmpty
           ? '${quickRelatives.first.name} (${quickRelatives.first.relation})'
@@ -2328,6 +2349,26 @@ class FamilyHubState extends ChangeNotifier {
     return null;
   }
 
+  /// Someone who has not set up the app yet (first run or "xem thử").
+  bool get isNewUser =>
+      !_authAccount.onboardingCompleted || _authAccount.isExploreMode;
+
+  /// A profile with nothing filled in: a new user must not inherit the
+  /// sample person's email, blood type, contacts or address.
+  static const UserProfileSettings blankProfile = UserProfileSettings(
+    fullName: '',
+    nickname: '',
+    phone: '',
+    email: '',
+    birthDate: '',
+    bloodType: '',
+    medicalNotes: '',
+    linkedGenealogyMemberId: '',
+    emergencyContactName: '',
+    emergencyContactPhone: '',
+    breakGlassDelegateName: '',
+  );
+
   InviteRedemptionResult redeemInviteCode({
     required String code,
     required String requesterName,
@@ -2335,6 +2376,8 @@ class FamilyHubState extends ChangeNotifier {
     bool requesterPhoneVerified = false,
     String? selectedTargetPersonId,
   }) {
+    final newUser = isNewUser;
+    final baseProfile = newUser ? blankProfile : _userProfile;
     final invite = findInviteByCode(code);
     if (invite == null) {
       return const InviteRedemptionResult(
@@ -2381,7 +2424,7 @@ class FamilyHubState extends ChangeNotifier {
         isExploreMode: false,
         lastLoginAtIso: DateTime.now().toIso8601String(),
       );
-      _userProfile = _userProfile.copyWith(
+      _userProfile = baseProfile.copyWith(
         fullName: target.fullName,
         nickname: target.nickname.isNotEmpty ? target.nickname : target.fullName,
         phone: target.phone,
@@ -2425,7 +2468,7 @@ class FamilyHubState extends ChangeNotifier {
         isExploreMode: false,
         lastLoginAtIso: DateTime.now().toIso8601String(),
       );
-      _userProfile = _userProfile.copyWith(
+      _userProfile = baseProfile.copyWith(
         fullName: target.fullName,
         phone: requesterPhone.trim().isNotEmpty
             ? requesterPhone.trim()
@@ -2470,7 +2513,7 @@ class FamilyHubState extends ChangeNotifier {
           onboardingCompleted: true,
           isExploreMode: false,
         );
-        _userProfile = _userProfile.copyWith(
+        _userProfile = baseProfile.copyWith(
           fullName: target.fullName,
           phone: requesterPhone.trim(),
           linkedGenealogyMemberId: target.id,

@@ -736,21 +736,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     const SizedBox(height: HubSpacing.xxs),
-                    Text(
-                      '${profile.nickname} • ${profile.phone}',
-                      style: TextStyle(
-                        fontSize: HubFontSize.small,
-                        color: AppTheme.muted(context),
-                      ),
-                    ),
-                    const SizedBox(height: HubSpacing.xxs),
-                    Text(
-                      'Sinh: ${profile.birthDate} • Nhóm máu: ${profile.bloodType}',
-                      style: TextStyle(
-                        fontSize: HubFontSize.caption,
-                        color: AppTheme.muted(context),
-                      ),
-                    ),
+                    // Only what has been filled in; a new account shows a
+                    // nudge instead of empty labels.
+                    Builder(builder: (_) {
+                      final line1 = [
+                        if (profile.nickname.trim().isNotEmpty) profile.nickname.trim(),
+                        if (profile.phone.trim().isNotEmpty) profile.phone.trim(),
+                      ].join(' • ');
+                      final line2 = [
+                        if (profile.birthDate.trim().isNotEmpty) 'Sinh ${profile.birthDate.trim()}',
+                        if (profile.bloodType.trim().isNotEmpty) 'Nhóm máu ${profile.bloodType.trim()}',
+                      ].join(' • ');
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (line1.isNotEmpty)
+                            Text(line1,
+                                style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context))),
+                          const SizedBox(height: HubSpacing.xxs),
+                          Text(
+                            line2.isNotEmpty ? line2 : 'Bấm bút để thêm ngày sinh, số điện thoại',
+                            style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
+                          ),
+                        ],
+                      );
+                    }),
                   ],
                 ),
               ),

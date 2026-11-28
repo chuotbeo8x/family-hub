@@ -4,6 +4,8 @@ import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import '../../../core/widgets/qr_scan_screen.dart';
 import '../../../core/widgets/hub_select.dart';
 
 /// Compact semantic badge showing a Person's lifecycle state (Claimed / Invited / Managed / Deceased).
@@ -91,123 +93,34 @@ class VisualInviteQrBox extends StatelessWidget {
         border: Border.all(color: accentColor.withValues(alpha: 0.25), width: 1.5),
         boxShadow: AppTheme.softShadow,
       ),
-      child: CustomPaint(
-        size: Size.square(size),
-        painter: _DeterministicQrPainter(
-          payload: code,
-          moduleColor: AppTheme.primaryDeepPine,
-          accentColor: accentColor,
-        ),
+      // A real QR the other phone can scan ("Quét mã QR" in Nhập mã mời).
+      child: QrImageView(
+        data: inviteQrPayload(code),
+        size: size,
+        padding: EdgeInsets.zero,
+        backgroundColor: Colors.white,
+        eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: AppTheme.primaryDeepPine),
+        dataModuleStyle: const QrDataModuleStyle(
+            dataModuleShape: QrDataModuleShape.square, color: AppTheme.primaryDeepPine),
       ),
     );
   }
 }
 
-class _DeterministicQrPainter extends CustomPainter {
-  final String payload;
-  final Color moduleColor;
-  final Color accentColor;
-
-  _DeterministicQrPainter({
-    required this.payload,
-    required this.moduleColor,
-    required this.accentColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const grid = 21;
-    final cell = size.width / grid;
-    final darkPaint = Paint()..color = moduleColor;
-    final accentPaint = Paint()..color = accentColor;
-    final whitePaint = Paint()..color = Colors.white;
-
-    void drawFinder(int r, int c) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(c * cell, r * cell, 7 * cell, 7 * cell),
-          Radius.circular(cell * 0.9),
-        ),
-        darkPaint,
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH((c + 1) * cell, (r + 1) * cell, 5 * cell, 5 * cell),
-          Radius.circular(cell * 0.5),
-        ),
-        whitePaint,
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH((c + 2) * cell, (r + 2) * cell, 3 * cell, 3 * cell),
-          Radius.circular(cell * 0.4),
-        ),
-        accentPaint,
-      );
-    }
-
-    drawFinder(0, 0);
-    drawFinder(0, grid - 7);
-    drawFinder(grid - 7, 0);
-
-    bool inFinder(int r, int c) {
-      final topLeft = r < 8 && c < 8;
-      final topRight = r < 8 && c >= grid - 8;
-      final bottomLeft = r >= grid - 8 && c < 8;
-      return topLeft || topRight || bottomLeft;
-    }
-
-    var hash = 2166136261;
-    for (final unit in payload.codeUnits) {
-      hash ^= unit;
-      hash = (hash * 16777619) & 0x7fffffff;
-    }
-
-    for (var r = 0; r < grid; r++) {
-      for (var c = 0; c < grid; c++) {
-        if (inFinder(r, c)) continue;
-        // Center badge clearing
-        if (r >= 9 && r <= 11 && c >= 9 && c <= 11) continue;
-        final bit = ((hash ^ (r * 73856093) ^ (c * 19349663)) >> ((r + c) % 13)) & 1;
-        if (bit == 1) {
-          canvas.drawRRect(
-            RRect.fromRectAndRadius(
-              Rect.fromLTWH(
-                c * cell + cell * 0.1,
-                r * cell + cell * 0.1,
-                cell * 0.8,
-                cell * 0.8,
-              ),
-              Radius.circular(cell * 0.22),
-            ),
-            darkPaint,
-          );
-        }
-      }
-    }
-
-    // Center emblem dot
-    canvas.drawCircle(
-      Offset(size.width / 2, size.height / 2),
-      cell * 1.15,
-      accentPaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _DeterministicQrPainter oldDelegate) =>
-      oldDelegate.payload != payload || oldDelegate.accentColor != accentColor;
-}
 
 /// Progressive Authentication Sheet: Offline Local -> Phone OTP / Google Sign-In / Sign Out.
 Future<void> showAccountAuthSheet(
   BuildContext context,
   FamilyHubState state,
 ) async {
-  final phoneCtrl = TextEditingController(text: state.userProfile.phone);
+  final fresh = state.isNewUser;
+  final phoneCtrl =
+      TextEditingController(text: fresh ? '' : state.userProfile.phone);
   final otpCtrl = TextEditingController();
-  final emailCtrl = TextEditingController(text: state.userProfile.email);
-  final nameCtrl = TextEditingController(text: state.userProfile.fullName);
+  final emailCtrl =
+      TextEditingController(text: fresh ? '' : state.userProfile.email);
+  final nameCtrl =
+      TextEditingController(text: fresh ? '' : state.userProfile.fullName);
   var method = 'phone'; // 'phone' | 'google'
   var otpSent = false;
 
@@ -751,7 +664,7 @@ Future<void> showCreateInviteSheet(
                                   final inv = generated!;
                                   final msg = inv.isSeniorPairing
                                       ? 'Mã ghép nối Gia Ký cho ${inv.targetPersonName ?? 'Ông/Bà'}: ${inv.code}, dùng trong 30 phút. Mở Gia Ký, chọn "Máy của ông bà" rồi nhập mã.'
-                                      : 'Mời bạn tham gia "${inv.spaceName}" trên Gia Ký!\nMã mời: ${inv.code}\nMở Gia Ký, chọn "Nhập mã mời" rồi gõ mã.';
+                                      : 'Mời bạn tham gia "${inv.spaceName}" trên Gia Ký!\nMã mời: ${inv.code}\nMở Gia Ký, chọn "Nhập mã mời" rồi quét mã QR hoặc gõ mã.';
                                   NativeActionsService.shareTextContent(
                                     subject: 'Lời mời tham gia ${inv.spaceName}',
                                     text: msg,
@@ -850,8 +763,11 @@ Future<bool> showRedeemInviteSheet(
   bool seniorModeOnly = false,
 }) async {
   final codeCtrl = TextEditingController();
-  final nameCtrl = TextEditingController(text: state.userProfile.fullName);
-  final phoneCtrl = TextEditingController(text: state.userProfile.phone);
+  // A new user types their own details; nothing from the sample profile.
+  final nameCtrl = TextEditingController(
+      text: state.isNewUser ? '' : state.userProfile.fullName);
+  final phoneCtrl = TextEditingController(
+      text: state.isNewUser ? '' : state.userProfile.phone);
   String? selectedTargetPersonId;
   var succeeded = false;
 
@@ -905,8 +821,8 @@ Future<bool> showRedeemInviteSheet(
                 const SizedBox(height: HubSpacing.xxs),
                 Text(
                   seniorModeOnly
-                      ? 'Nhập mã con cháu gửi.'
-                      : 'Nhập mã người thân gửi.',
+                      ? 'Quét mã QR hoặc nhập mã con cháu gửi.'
+                      : 'Quét mã QR hoặc nhập mã người thân gửi.',
                   style: TextStyle(
                     fontSize: HubFontSize.small,
                     height: 1.4,
@@ -927,8 +843,20 @@ Future<bool> showRedeemInviteSheet(
                     labelText: seniorModeOnly
                         ? 'Mã ghép máy'
                         : 'Mã mời',
-                    prefixIcon: const Icon(Icons.qr_code_scanner_rounded),
+                    prefixIcon: const Icon(Icons.confirmation_number_outlined),
                   ),
+                ),
+                const SizedBox(height: HubSpacing.xs),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
+                  icon: const Icon(Icons.qr_code_scanner_rounded),
+                  label: const Text('Quét mã QR'),
+                  onPressed: () async {
+                    final code = await scanInviteQr(ctx);
+                    if (code == null) return;
+                    codeCtrl.text = code;
+                    setSheetState(() {});
+                  },
                 ),
                 if (activeLocalCodes.isNotEmpty) ...[
                   const SizedBox(height: HubSpacing.xs),

@@ -1,0 +1,124 @@
+import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+
+import '../theme/app_theme.dart';
+import 'hub_components.dart';
+
+/// What an invite QR carries: a link with the code, so any phone camera
+/// also shows something meaningful.
+String inviteQrPayload(String code) => 'giaky://join?code=$code';
+
+/// Reads an invite code out of a scanned QR (the link above, or a bare
+/// code typed into another QR maker). Null when it holds no code.
+String? inviteCodeFromQr(String raw) {
+  final t = raw.trim();
+  final fromLink = RegExp(r'[?&]code=([A-Za-z0-9-]+)').firstMatch(t);
+  if (fromLink != null) return fromLink.group(1)!.toUpperCase();
+  if (RegExp(r'^[A-Za-z]{2}-?[A-Za-z0-9]{4,8}$').hasMatch(t)) return t.toUpperCase();
+  return null;
+}
+
+/// Full-screen camera that returns the invite code it finds.
+Future<String?> scanInviteQr(BuildContext context) => Navigator.of(context)
+    .push<String>(HubPageRoute<String>(builder: (_) => const _QrScanScreen()));
+
+class _QrScanScreen extends StatefulWidget {
+  const _QrScanScreen();
+
+  @override
+  State<_QrScanScreen> createState() => _QrScanScreenState();
+}
+
+class _QrScanScreenState extends State<_QrScanScreen> {
+  final _controller = MobileScannerController(
+    detectionSpeed: DetectionSpeed.noDuplicates,
+    formats: const [BarcodeFormat.qrCode],
+  );
+  bool _done = false;
+  String? _wrong;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onDetect(BarcodeCapture capture) {
+    if (_done) return;
+    for (final b in capture.barcodes) {
+      final raw = b.rawValue;
+      if (raw == null) continue;
+      final code = inviteCodeFromQr(raw);
+      if (code != null) {
+        _done = true;
+        Navigator.of(context).pop(code);
+        return;
+      }
+      setState(() => _wrong = 'Mã QR này không phải mã mời Gia Ký.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: const Text('Quét mã mời'),
+        actions: [
+          IconButton(
+            tooltip: 'Bật đèn',
+            icon: const Icon(Icons.flashlight_on_rounded),
+            onPressed: () => _controller.toggleTorch(),
+          ),
+        ],
+      ),
+      body: Stack(
+        children: [
+          MobileScanner(
+            controller: _controller,
+            onDetect: _onDetect,
+            errorBuilder: (ctx, error) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(HubSpacing.lg),
+                child: Text(
+                  error.errorCode == MobileScannerErrorCode.permissionDenied
+                      ? 'Gia Ký cần quyền máy ảnh để quét mã. Mở Cài đặt điện thoại để cho phép, hoặc quay lại nhập mã bằng tay.'
+                      : 'Không mở được máy ảnh. Quay lại nhập mã bằng tay nhé.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontSize: HubFontSize.body),
+                ),
+              ),
+            ),
+          ),
+          Center(
+            child: Container(
+              width: 240,
+              height: 240,
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.white, width: 3),
+                borderRadius: HubRadius.lgAll,
+              ),
+            ),
+          ),
+          Positioned(
+            left: HubSpacing.lg,
+            right: HubSpacing.lg,
+            bottom: HubSpacing.xl,
+            child: Text(
+              _wrong ?? 'Đưa mã QR người thân gửi vào khung.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: _wrong == null ? Colors.white : const Color(0xFFFCA5A5),
+                fontSize: HubFontSize.body,
+                fontWeight: FontWeight.w600,
+                shadows: const [Shadow(blurRadius: 6)],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

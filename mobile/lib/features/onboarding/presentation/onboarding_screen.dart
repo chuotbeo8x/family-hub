@@ -76,9 +76,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       gender: _gender,
       birthDate: _birthCtrl.text.trim(),
       phone: _phoneCtrl.text.trim(),
-      province: _provinceCtrl.text.trim().isEmpty
-          ? 'Hà Nội'
-          : _provinceCtrl.text.trim(),
+      province: _provinceCtrl.text.trim(),
       familyName: familyName,
       quickRelatives: _relatives
           .where((r) => r.nameCtrl.text.trim().isNotEmpty)
