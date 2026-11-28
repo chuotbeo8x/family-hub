@@ -123,6 +123,8 @@ void main() {
       expect(find.text('Gọi cấp cứu 115'), findsOneWidget);
       expect(find.text('Số 12 ngõ 5 Đông Sơn'), findsOneWidget);
 
+      await t.ensureVisible(find.text('Xong', skipOffstage: false));
+      await t.pumpAndSettle();
       await t.tap(find.text('Xong'));
       await t.pumpAndSettle();
       expect(s.sosLog.first.summary, contains('Đã gọi Trần Thị Mai'));
@@ -151,6 +153,8 @@ void main() {
       await t.pump();
       expect(calls, isEmpty);
       expect(find.textContaining('Đây là thử'), findsOneWidget);
+      await t.ensureVisible(find.text('Xong', skipOffstage: false));
+      await t.pumpAndSettle();
       await t.tap(find.text('Xong'));
       await t.pumpAndSettle();
       expect(s.sosLog.first.isTest, isTrue);
@@ -161,6 +165,8 @@ void main() {
       await pumpSos(t, s);
       await t.tap(find.text('Gọi ngay'));
       await t.pump();
+      await t.ensureVisible(find.text('Xong', skipOffstage: false));
+      await t.pumpAndSettle();
       await t.tap(find.text('Xong'));
       await t.pumpAndSettle();
       final n = s.computeInboxNotifications()

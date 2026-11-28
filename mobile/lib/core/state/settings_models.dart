@@ -127,6 +127,14 @@ class AppSettings {
   /// 'on', 'off'. Asked once on the Today screen (DEC-028).
   final String locationConsent;
 
+  /// SOS button in the top bar in normal mode (opt-in).
+  final bool showSosButton;
+
+  /// What the emergency card shows to whoever helps (private: opt-out).
+  final bool cardShowMedical;
+  final bool cardShowMedicines;
+  final bool cardShowAddress;
+
   const AppSettings({
     this.themePreference = AppThemePreference.light,
     this.textScale = 1.0,
@@ -150,6 +158,10 @@ class AppSettings {
     this.autoSeasonalTheme = true,
     this.seasonalThemeOverride = 'auto',
     this.locationConsent = 'ask',
+    this.showSosButton = false,
+    this.cardShowMedical = true,
+    this.cardShowMedicines = true,
+    this.cardShowAddress = true,
   });
 
   ThemeMode get flutterThemeMode {
@@ -187,6 +199,10 @@ class AppSettings {
     bool? autoSeasonalTheme,
     String? seasonalThemeOverride,
     String? locationConsent,
+    bool? showSosButton,
+    bool? cardShowMedical,
+    bool? cardShowMedicines,
+    bool? cardShowAddress,
   }) {
     return AppSettings(
       themePreference: themePreference ?? this.themePreference,
@@ -217,6 +233,10 @@ class AppSettings {
       seasonalThemeOverride:
           seasonalThemeOverride ?? this.seasonalThemeOverride,
       locationConsent: locationConsent ?? this.locationConsent,
+      showSosButton: showSosButton ?? this.showSosButton,
+      cardShowMedical: cardShowMedical ?? this.cardShowMedical,
+      cardShowMedicines: cardShowMedicines ?? this.cardShowMedicines,
+      cardShowAddress: cardShowAddress ?? this.cardShowAddress,
     );
   }
 
@@ -243,6 +263,10 @@ class AppSettings {
         'autoSeasonalTheme': autoSeasonalTheme,
         'seasonalThemeOverride': seasonalThemeOverride,
         'locationConsent': locationConsent,
+        'showSosButton': showSosButton,
+        'cardShowMedical': cardShowMedical,
+        'cardShowMedicines': cardShowMedicines,
+        'cardShowAddress': cardShowAddress,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -278,6 +302,10 @@ class AppSettings {
         seasonalThemeOverride:
             json['seasonalThemeOverride'] as String? ?? 'auto',
         locationConsent: json['locationConsent'] as String? ?? 'ask',
+        showSosButton: json['showSosButton'] as bool? ?? false,
+        cardShowMedical: json['cardShowMedical'] as bool? ?? true,
+        cardShowMedicines: json['cardShowMedicines'] as bool? ?? true,
+        cardShowAddress: json['cardShowAddress'] as bool? ?? true,
       );
 }
 

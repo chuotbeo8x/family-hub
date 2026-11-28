@@ -16,6 +16,7 @@ import 'features/onboarding/presentation/account_identity_sheets.dart';
 import 'features/onboarding/presentation/onboarding_screen.dart';
 import 'features/senior/presentation/senior_dashboard_screen.dart';
 import 'features/settings/presentation/settings_screen.dart';
+import 'features/senior/presentation/emergency_card.dart';
 import 'features/today/presentation/today_screen.dart';
 
 Future<void> main() async {
@@ -582,6 +583,10 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
           ),
         ),
         actions: [
+          if (state.appSettings.showSosButton) ...[
+            const SosHeaderButton(),
+            const SizedBox(width: HubSpacing.xs),
+          ],
           if (showPrivacyBtn) ...[
             _HeaderIconPill(
               tooltip: privacyOn

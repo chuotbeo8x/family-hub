@@ -16,6 +16,7 @@ import '../../hub/presentation/clan_start.dart';
 import '../../members/presentation/member_profile_screen.dart';
 import '../../onboarding/presentation/account_identity_sheets.dart';
 import '../../senior/presentation/sos_screen.dart';
+import '../../senior/presentation/emergency_card.dart';
 import '../../../core/services/sos_service.dart';
 
 /// Unified 3-Tier Settings Center:
@@ -2007,6 +2008,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ];
     String callFirst = p.sosCallFirst;
     final homeCtrl = TextEditingController(text: p.homeAddress);
+    final bloodCtrl = TextEditingController(text: p.bloodType);
+    final medicalCtrl = TextEditingController(text: p.medicalNotes);
+    var cfg = state.appSettings;
 
     List<String> delegateIds = HubMemberPicker.resolveInitialIds(
       state,
@@ -2031,6 +2035,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           sosContacts: contacts,
           sosCallFirst: callFirst,
           homeAddress: homeCtrl.text.trim(),
+          bloodType: bloodCtrl.text.trim(),
+          medicalNotes: medicalCtrl.text.trim(),
           // Kept in step for older screens that show one contact.
           emergencyContactName:
               contacts.isNotEmpty ? contacts.first.name : p.emergencyContactName,
@@ -2039,6 +2045,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               : p.emergencyContactPhone,
           breakGlassDelegateName: delegateName.trim(),
           breakGlassWaitHours: waitHours,
+        ));
+        state.updateAppSettings(state.appSettings.copyWith(
+          showSosButton: cfg.showSosButton,
+          cardShowMedical: cfg.cardShowMedical,
+          cardShowMedicines: cfg.cardShowMedicines,
+          cardShowAddress: cfg.cardShowAddress,
         ));
         // Ask now, with family next to the phone — never during an
         // emergency: direct calling and location for the SOS text.
@@ -2130,6 +2142,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 labelText: 'Địa chỉ nhà (đọc cho 115)',
               ),
             ),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Hiện nút SOS trên thanh trên cùng'),
+              subtitle: const Text('Giữ nút khoảng 1 giây để gọi khẩn cấp. Chế độ Người cao tuổi luôn có nút SOS.'),
+              value: cfg.showSosButton,
+              onChanged: (v) => setFormState(() => cfg = cfg.copyWith(showSosButton: v)),
+            ),
             const SizedBox(height: HubSpacing.sm),
             OutlinedButton.icon(
               icon: const Icon(Icons.play_circle_outline_rounded),
@@ -2143,6 +2162,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 fontSize: HubFontSize.caption,
                 color: AppTheme.muted(pageCtx),
               ),
+            ),
+          ],
+        ),
+        const SizedBox(height: HubSpacing.md),
+        HubFormSection(
+          title: 'Thẻ khẩn cấp',
+          children: [
+            Text(
+              'Hiện trên màn SOS để người giúp và 115 biết cần lưu ý gì, báo cho ai.',
+              style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(pageCtx)),
+            ),
+            const SizedBox(height: HubSpacing.sm),
+            TextField(
+              controller: bloodCtrl,
+              decoration: const InputDecoration(labelText: 'Nhóm máu'),
+            ),
+            const SizedBox(height: HubSpacing.sm),
+            TextField(
+              controller: medicalCtrl,
+              maxLines: 2,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(labelText: 'Bệnh nền, dị ứng thuốc'),
+            ),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Hiện nhóm máu, bệnh, dị ứng'),
+              value: cfg.cardShowMedical,
+              onChanged: (v) => setFormState(() => cfg = cfg.copyWith(cardShowMedical: v)),
+            ),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Hiện thuốc đang dùng'),
+              value: cfg.cardShowMedicines,
+              onChanged: (v) => setFormState(() => cfg = cfg.copyWith(cardShowMedicines: v)),
+            ),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Hiện địa chỉ nhà'),
+              value: cfg.cardShowAddress,
+              onChanged: (v) => setFormState(() => cfg = cfg.copyWith(cardShowAddress: v)),
+            ),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.medical_information_outlined),
+              label: const Text('Xem thẻ khẩn cấp'),
+              onPressed: () => openEmergencyCard(pageCtx),
             ),
           ],
         ),

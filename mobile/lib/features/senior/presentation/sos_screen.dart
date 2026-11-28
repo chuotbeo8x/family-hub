@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/services/sos_service.dart';
 import '../../../core/state/app_state.dart';
+import 'emergency_card.dart';
 import '../../../core/theme/app_theme.dart';
 
 /// Full-screen SOS (DEC-029).
@@ -290,8 +291,11 @@ class _SosScreenState extends State<SosScreen> {
     final others = _state.sosContacts.where((c) => c.phone != first.phone).toList();
     final home = _state.userProfile.homeAddress.trim();
     final hasContacts = _state.sosContacts.isNotEmpty;
-    return ListView(
+    // Built all at once (short list) so "Xong" is always reachable.
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(HubSpacing.md),
+      child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.isTest) _testBadge(onRed: false),
         Text(
@@ -338,6 +342,9 @@ class _SosScreenState extends State<SosScreen> {
           ),
         const SizedBox(height: HubSpacing.sm),
         _addressCard(home),
+        const SizedBox(height: HubSpacing.sm),
+        // For whoever helps: blood type, illness, medicines, who to call.
+        const EmergencyCard(includeAddress: false),
         const SizedBox(height: HubSpacing.md),
         SizedBox(
           height: 56,
@@ -355,6 +362,7 @@ class _SosScreenState extends State<SosScreen> {
           ),
         ),
       ],
+      ),
     );
   }
 
