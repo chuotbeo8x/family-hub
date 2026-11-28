@@ -31,6 +31,9 @@ Future<void> showHubDetailSheet(
   String? primaryLabel,
   IconData? primaryIcon,
   VoidCallback? onPrimary,
+  String? secondaryLabel,
+  IconData? secondaryIcon,
+  VoidCallback? onSecondary,
   VoidCallback? onEdit,
   VoidCallback? onDelete,
   String deleteLabel = 'Xoá',
@@ -125,6 +128,19 @@ Future<void> showHubDetailSheet(
                       HubHaptics.light();
                       Navigator.pop(sheetCtx);
                       onPrimary();
+                    },
+                  ),
+                ],
+                if (secondaryLabel != null && onSecondary != null) ...[
+                  HubGap.sm,
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 48)),
+                    icon: Icon(secondaryIcon ?? Icons.arrow_forward_rounded, size: 18),
+                    label: hubButtonLabel(secondaryLabel),
+                    onPressed: () {
+                      Navigator.pop(sheetCtx);
+                      onSecondary();
                     },
                   ),
                 ],

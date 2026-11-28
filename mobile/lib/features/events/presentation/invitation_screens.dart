@@ -5,6 +5,7 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
+import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../inbox/presentation/conversation_screens.dart';
 import '../../members/presentation/member_profile_screen.dart';
@@ -866,3 +867,73 @@ void showInvitationForm(
 
 String _ddmmyyyy(DateTime d) =>
     '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+/// "Mời dự" from anywhere (tin nhắn, kế hoạch, việc): name and date of the
+/// event, then the usual invitation form. The event lands in the calendar.
+Future<void> startInvitation(
+  BuildContext context, {
+  required AppSpace space,
+  String title = '',
+  DateTime? date,
+  String note = '',
+}) {
+  final state = FamilyHubScope.of(context);
+  final titleCtrl = TextEditingController(text: title);
+  var day = date ?? DateTime.now().add(const Duration(days: 7));
+  return openFullScreenForm(
+    context: context,
+    title: 'Mời dự',
+    saveLabel: 'Tiếp: chọn người mời',
+    onSave: (pageCtx, _) {
+      if (titleCtrl.text.trim().isEmpty) {
+        showHubSnackBar(pageCtx, 'Nhập tên sự kiện.');
+        return false;
+      }
+      final solar = SolarDate.fromDateTime(day);
+      final ev = CustomCalendarEvent(
+        id: 'ev_inv_${DateTime.now().microsecondsSinceEpoch}',
+        title: titleCtrl.text.trim(),
+        solarDate: solar,
+        lunarLabel: VietnameseLunarCalendar.solarToLunar(solar).shortLabel,
+        branch: space.shortLabel,
+        note: note,
+        spaceOwner: space,
+      );
+      state.addCustomEvent(ev);
+      Navigator.pop(pageCtx);
+      showInvitationForm(context,
+          eventKey: ev.id, title: ev.title, eventDate: day, space: space);
+      return false;
+    },
+    builder: (ctx, setForm) => [
+      HubFormSection(
+        title: 'Sự kiện',
+        children: [
+          TextField(
+            controller: titleCtrl,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(labelText: 'Tên sự kiện'),
+          ),
+          HubGap.sm,
+          OutlinedButton.icon(
+            icon: const Icon(Icons.event_outlined),
+            label: Text('Ngày: ${FamilyHubState.invitationDateLabel(day)}'),
+            onPressed: () async {
+              final now = DateTime.now();
+              final d = await showDatePicker(
+                context: ctx,
+                firstDate: DateTime(now.year, now.month, now.day),
+                lastDate: DateTime(now.year + 3),
+                initialDate: day.isBefore(now) ? now : day,
+              );
+              if (d != null) setForm(() => day = d);
+            },
+          ),
+          HubGap.xs,
+          Text('Sự kiện được thêm vào Lịch (${space.shortLabel}).',
+              style: HubText.caption(ctx)),
+        ],
+      ),
+    ],
+  );
+}

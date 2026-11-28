@@ -1003,6 +1003,13 @@ class ExamSchedule {
       );
 }
 
+/// QR text a phone camera reads to join a Wi-Fi network.
+String wifiQrPayload(String ssid, String password, {String security = 'WPA'}) {
+  String esc(String v) => v.replaceAllMapped(RegExp(r'([\\;,:"])'), (m) => '\\${m[1]}');
+  final t = security == 'nopass' ? 'nopass' : security;
+  return 'WIFI:T:$t;S:${esc(ssid)};${t == 'nopass' ? '' : 'P:${esc(password)};'};';
+}
+
 class SharedNote {
   final String id;
   final String title;
@@ -1012,6 +1019,13 @@ class SharedNote {
   final bool pinned;
   final bool isSensitive;
 
+  /// A Wi-Fi network: name, password and 'WPA' | 'WEP' | 'nopass'.
+  final String wifiSsid;
+  final String wifiPassword;
+  final String wifiSecurity;
+
+  bool get isWifi => wifiSsid.trim().isNotEmpty;
+
   const SharedNote({
     required this.id,
     required this.title,
@@ -1020,6 +1034,9 @@ class SharedNote {
     this.spaceOwner = 'FAMILY',
     this.pinned = false,
     this.isSensitive = false,
+    this.wifiSsid = '',
+    this.wifiPassword = '',
+    this.wifiSecurity = 'WPA',
   });
 
   SharedNote copyWith({
@@ -1029,6 +1046,9 @@ class SharedNote {
     String? spaceOwner,
     bool? pinned,
     bool? isSensitive,
+    String? wifiSsid,
+    String? wifiPassword,
+    String? wifiSecurity,
   }) =>
       SharedNote(
         id: id,
@@ -1038,6 +1058,9 @@ class SharedNote {
         spaceOwner: spaceOwner ?? this.spaceOwner,
         pinned: pinned ?? this.pinned,
         isSensitive: isSensitive ?? this.isSensitive,
+        wifiSsid: wifiSsid ?? this.wifiSsid,
+        wifiPassword: wifiPassword ?? this.wifiPassword,
+        wifiSecurity: wifiSecurity ?? this.wifiSecurity,
       );
 
   Map<String, dynamic> toJson() => {
@@ -1048,6 +1071,9 @@ class SharedNote {
         'spaceOwner': spaceOwner,
         'pinned': pinned,
         'isSensitive': isSensitive,
+        'wifiSsid': wifiSsid,
+        'wifiPassword': wifiPassword,
+        'wifiSecurity': wifiSecurity,
       };
 
   factory SharedNote.fromJson(Map<String, dynamic> j) => SharedNote(
@@ -1058,6 +1084,9 @@ class SharedNote {
         spaceOwner: j['spaceOwner'] as String? ?? 'FAMILY',
         pinned: j['pinned'] as bool? ?? false,
         isSensitive: j['isSensitive'] as bool? ?? false,
+        wifiSsid: j['wifiSsid'] as String? ?? '',
+        wifiPassword: j['wifiPassword'] as String? ?? '',
+        wifiSecurity: j['wifiSecurity'] as String? ?? 'WPA',
       );
 }
 
@@ -8262,8 +8291,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     String content, {
     String? spaceOwner,
     bool isSensitive = false,
+    String wifiSsid = '',
+    String wifiPassword = '',
+    String wifiSecurity = 'WPA',
   }) {
-    if (title.trim().isEmpty || content.trim().isEmpty) return;
+    if (title.trim().isEmpty || (content.trim().isEmpty && wifiSsid.trim().isEmpty)) return;
     _sharedNotes.insert(
       0,
       SharedNote(
@@ -8273,6 +8305,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         updatedBy: actingDisplayName,
         spaceOwner: spaceOwner ?? spaceToOwnerCode(_activeSpace),
         isSensitive: isSensitive,
+        wifiSsid: wifiSsid.trim(),
+        wifiPassword: wifiPassword,
+        wifiSecurity: wifiSecurity,
       ),
     );
     _commit();

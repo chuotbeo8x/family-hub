@@ -7,6 +7,7 @@ import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../members/presentation/member_profile_screen.dart';
 import 'health_study_forms.dart';
+import '../../events/presentation/invitation_screens.dart';
 import 'tasks_plans_views.dart';
 
 // Tapping an item opens its detail first; Sửa / Xoá live inside.
@@ -193,6 +194,14 @@ void showTaskDetail(
     primaryLabel: doneNow ? 'Đánh dấu chưa xong' : 'Đánh dấu xong',
     primaryIcon: doneNow ? Icons.undo_rounded : Icons.check_circle_rounded,
     onPrimary: () => state.toggleTaskCompleted(task.id),
+    secondaryLabel: 'Mời tham gia',
+    secondaryIcon: Icons.group_add_rounded,
+    onSecondary: () => startInvitation(
+      context,
+      space: task.spaceOwner == AppSpace.clan ? AppSpace.clan : AppSpace.family,
+      title: task.title,
+      date: FamilyHubState.parseDdMmYyyy(task.dueDate),
+    ),
     onEdit: () => openTaskForm(context, state, existing: task),
     onDelete: () => deleteWithUndo(
       context,

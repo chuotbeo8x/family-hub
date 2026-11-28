@@ -573,7 +573,7 @@ class _SeasonalAmbientPainter extends CustomPainter {
       case SeasonalAmbientMotif.lotus:
         _paintLotus(canvas, size, t);
       case SeasonalAmbientMotif.heritage:
-        _paintHeritage(canvas, size);
+        _paintHeritage(canvas, size, t);
       case SeasonalAmbientMotif.confetti:
         _paintConfetti(canvas, size, t);
     }
@@ -727,34 +727,91 @@ class _SeasonalAmbientPainter extends CustomPainter {
     }
   }
 
+  /// Vu Lan: red and white rose petals drifting down slowly (red for those
+  /// whose mother is living, white in remembrance), a faint lotus below.
   void _paintLotus(Canvas canvas, Size size, double t) {
-    final center = Offset(size.width * 0.84, size.height * 0.78);
-    _stroke
-      ..strokeWidth = 1.2
-      ..color = const Color(0xFFFBCFE8).withValues(alpha: 0.14);
-    final sway = math.sin(_tau * t / 5) * 0.04;
-    for (var k = -3; k <= 3; k++) {
+    const count = 12;
+    for (var i = 0; i < count; i++) {
+      // Half speed of other falling motifs: calm, not festive.
+      final (x, y, a) = _fall(i, count, t * 0.6, size);
+      final red = i % 3 != 0;
+      _fill.color = (red ? const Color(0xFFF43F5E) : Colors.white)
+          .withValues(alpha: (red ? 0.26 : 0.30) * a);
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(_spin(i, t) * 0.6);
+      // A petal: rounded teardrop.
+      _path
+        ..reset()
+        ..moveTo(0, -5)
+        ..cubicTo(5, -4, 5, 3, 0, 5)
+        ..cubicTo(-5, 3, -5, -4, 0, -5);
+      canvas.drawPath(_path, _fill);
+      canvas.restore();
+    }
+    final center = Offset(size.width * 0.86, size.height * 0.86);
+    final sway = math.sin(_tau * t / 6) * 0.03;
+    _fill.color = const Color(0xFFFBCFE8).withValues(alpha: 0.10);
+    for (var k = -2; k <= 2; k++) {
       canvas.save();
       canvas.translate(center.dx, center.dy);
-      canvas.rotate(k * 0.32 + sway);
+      canvas.rotate(k * 0.42 + sway);
       canvas.drawOval(
-        Rect.fromCenter(center: const Offset(0, -20), width: 16, height: 40),
-        _stroke,
+        Rect.fromCenter(center: const Offset(0, -16), width: 14, height: 32),
+        _fill,
       );
       canvas.restore();
     }
   }
 
-  void _paintHeritage(Canvas canvas, Size size) {
-    final center = Offset(size.width * 0.85, size.height * 0.32);
+  /// Giỗ Tổ & Thanh minh: three thin incense smoke wisps rising and
+  /// curling, with a slowly turning bronze-drum ring behind.
+  void _paintHeritage(Canvas canvas, Size size, double t) {
+    final drum = Offset(size.width * 0.86, size.height * 0.30);
     _stroke
-      ..strokeWidth = 1.1
-      ..color = const Color(0xFFFDE68A).withValues(alpha: 0.14);
-    for (var r = 24.0; r <= 78.0; r += 18) {
-      canvas.drawCircle(center, r, _stroke);
+      ..strokeWidth = 1.0
+      ..color = const Color(0xFFFDE68A).withValues(alpha: 0.12);
+    for (var r = 22.0; r <= 66.0; r += 22) {
+      canvas.drawCircle(drum, r, _stroke);
+    }
+    // Sun rays of the drum, turning once a minute.
+    final turn = _tau * t / 60;
+    for (var k = 0; k < 14; k++) {
+      final ang = turn + k * (_tau / 14);
+      canvas.drawLine(
+        Offset(drum.dx + math.cos(ang) * 8, drum.dy + math.sin(ang) * 8),
+        Offset(drum.dx + math.cos(ang) * 18, drum.dy + math.sin(ang) * 18),
+        _stroke,
+      );
+    }
+    // Smoke: each wisp is a wavy line whose shape drifts upward.
+    _stroke.strokeWidth = 1.6;
+    for (var w = 0; w < 3; w++) {
+      final baseX = size.width * (0.70 + w * 0.06);
+      final baseY = size.height * 0.98;
+      final height = size.height * 0.75;
+      _path.reset();
+      const steps = 24;
+      for (var k = 0; k <= steps; k++) {
+        final f = k / steps;
+        final y = baseY - f * height;
+        final x = baseX +
+            math.sin(_tau * (f * 1.4 - t / (5 + w)) + w) * (2 + f * 14);
+        k == 0 ? _path.moveTo(x, y) : _path.lineTo(x, y);
+      }
+      _stroke.color = const Color(0xFFFFFBEB).withValues(alpha: 0.10 + 0.03 * w);
+      canvas.drawPath(_path, _stroke);
+    }
+    // Glowing incense tips.
+    for (var w = 0; w < 3; w++) {
+      final glow = 0.5 + 0.5 * math.sin(_tau * t / 2 + w);
+      _fill.color = const Color(0xFFF97316).withValues(alpha: 0.25 + 0.2 * glow);
+      canvas.drawCircle(
+          Offset(size.width * (0.70 + w * 0.06), size.height * 0.98), 1.8, _fill);
     }
   }
 
+  /// Birthday: balloons floating up on strings, confetti falling.
   void _paintConfetti(Canvas canvas, Size size, double t) {
     const colors = [
       Color(0xFFFDE68A),
@@ -762,13 +819,29 @@ class _SeasonalAmbientPainter extends CustomPainter {
       Color(0xFFFDA4AF),
       Color(0xFF93C5FD),
     ];
-    const count = 14;
+    const balloons = 5;
+    _stroke.strokeWidth = 0.9;
+    for (var i = 0; i < balloons; i++) {
+      final (x, y, a) = _fall(i, balloons, t * 0.7, size, rising: true);
+      final c = colors[(i + 2) % colors.length];
+      _fill.color = c.withValues(alpha: 0.30 * a);
+      canvas.drawOval(
+          Rect.fromCenter(center: Offset(x, y), width: 13, height: 16), _fill);
+      _fill.color = Colors.white.withValues(alpha: 0.30 * a);
+      canvas.drawCircle(Offset(x - 3, y - 4), 1.8, _fill);
+      _stroke.color = Colors.white.withValues(alpha: 0.20 * a);
+      _path
+        ..reset()
+        ..moveTo(x, y + 8)
+        ..quadraticBezierTo(x + 4, y + 16, x, y + 24);
+      canvas.drawPath(_path, _stroke);
+    }
+    const count = 12;
     for (var i = 0; i < count; i++) {
-      final (x, y, a) = _fall(i, count, t, size);
+      final (x, y, a) = _fall(i + balloons, count, t, size);
       _fill.color = colors[i % colors.length].withValues(alpha: 0.28 * a);
       canvas.save();
       canvas.translate(x, y);
-      // Confetti tumbles faster than petals.
       canvas.rotate(_spin(i, t) * 2.5);
       canvas.drawRRect(
         RRect.fromRectAndRadius(

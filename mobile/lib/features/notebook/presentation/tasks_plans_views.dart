@@ -5,6 +5,7 @@ import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../../core/utils/money_format.dart';
+import '../../events/presentation/invitation_screens.dart';
 import 'item_detail_sheets.dart';
 
 
@@ -1163,6 +1164,21 @@ class _PlanDetailPage extends StatelessWidget {
                           icon: Icons.person_rounded,
                         ),
                       ],
+                    ),
+                    const SizedBox(height: HubSpacing.sm),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.group_add_rounded, size: 18),
+                      label: hubButtonLabel('Mời mọi người dự'),
+                      onPressed: () => startInvitation(
+                        context,
+                        space: plan.spaceOwner == AppSpace.clan
+                            ? AppSpace.clan
+                            : AppSpace.family,
+                        title: plan.title,
+                        date: FamilyHubState.parseDdMmYyyy(plan.endDate) ??
+                            FamilyHubState.parseDdMmYyyy(plan.startDate),
+                        note: plan.note,
+                      ),
                     ),
                     if (plan.note.isNotEmpty) ...[
                       const SizedBox(height: HubSpacing.sm),

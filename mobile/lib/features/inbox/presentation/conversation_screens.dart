@@ -334,6 +334,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
               },
               accent: accent,
               allowPin: channel == MessageChannelType.clanBroadcast,
+              onInvite: () => startInvitation(context,
+                  space: channel == MessageChannelType.clanBroadcast
+                      ? AppSpace.clan
+                      : AppSpace.family),
               onSend: (text, pin) => state.sendToConversation(
                 key,
                 content: text,
@@ -1002,12 +1006,16 @@ class MessageComposer extends StatefulWidget {
   /// Returns the sent message, or null when nothing was sent.
   final FamilyMessage? Function(String text, bool pin) onSend;
 
+  /// Shows a "Mời dự" button that starts an invitation.
+  final VoidCallback? onInvite;
+
   const MessageComposer({
     super.key,
     required this.hint,
     required this.accent,
     required this.onSend,
     this.allowPin = false,
+    this.onInvite,
   });
 
   @override
@@ -1045,6 +1053,12 @@ class _MessageComposerState extends State<MessageComposer> {
         ),
         child: Row(
           children: [
+            if (widget.onInvite != null)
+              IconButton(
+                tooltip: 'Mời dự sự kiện',
+                icon: Icon(Icons.event_available_rounded, color: widget.accent),
+                onPressed: widget.onInvite,
+              ),
             if (widget.allowPin)
               IconButton(
                 tooltip: 'Ghim tin',

@@ -16,6 +16,8 @@ import 'heritage_module_view.dart';
 import 'tasks_plans_views.dart';
 import '../../care/presentation/care_screens.dart';
 import '../../kitchen/presentation/kitchen_screens.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import '../../../core/services/native_actions_service.dart';
 import '../../../core/utils/money_format.dart';
 
 /// Opens Space Settings (Tab 2) for configuring the active space's features.
@@ -2126,6 +2128,49 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 ],
               ),
               const Divider(height: 22, color: AppTheme.borderNeutral),
+              if (note.isWifi) ...[
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.all(HubSpacing.sm),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: HubRadius.mdAll),
+                    child: QrImageView(
+                      data: wifiQrPayload(note.wifiSsid, note.wifiPassword, security: note.wifiSecurity),
+                      size: 180,
+                      backgroundColor: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: HubSpacing.xs),
+                Center(
+                  child: Text('Mở máy ảnh, quét mã để vào mạng ${note.wifiSsid}',
+                      textAlign: TextAlign.center, style: HubText.caption(ctx)),
+                ),
+                const SizedBox(height: HubSpacing.xs),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        note.wifiSecurity == 'nopass'
+                            ? 'Mạng ${note.wifiSsid} · không mật khẩu'
+                            : 'Mạng ${note.wifiSsid} · mật khẩu ${note.wifiPassword}',
+                        style: const TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Chia sẻ thông tin Wi-Fi',
+                      icon: const Icon(Icons.share_rounded, size: 20),
+                      onPressed: () => NativeActionsService.shareTextContent(
+                        subject: 'Wi-Fi ${note.wifiSsid}',
+                        text: note.wifiSecurity == 'nopass'
+                            ? 'Wi-Fi: ${note.wifiSsid} (không mật khẩu)'
+                            : 'Wi-Fi: ${note.wifiSsid}\nMật khẩu: ${note.wifiPassword}',
+                      ),
+                    ),
+                  ],
+                ),
+                if (note.content.trim().isNotEmpty) const SizedBox(height: HubSpacing.sm),
+              ],
+              if (note.content.trim().isNotEmpty)
               SelectableText(
                 note.content,
                 style: const TextStyle(fontSize: HubFontSize.small, height: 1.55),
@@ -2179,6 +2224,10 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     String spaceOwner = existing?.spaceOwner ??
         (state.activeSpace == AppSpace.personal ? 'PERSONAL' : 'FAMILY');
     bool isSensitive = existing?.isSensitive ?? false;
+    bool isWifi = existing?.isWifi ?? false;
+    final ssidCtrl = TextEditingController(text: existing?.wifiSsid ?? '');
+    final passCtrl = TextEditingController(text: existing?.wifiPassword ?? '');
+    String wifiSecurity = existing?.wifiSecurity ?? 'WPA';
 
     openFullScreenForm(
       context: context,
@@ -2190,16 +2239,26 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           ? null
           : () => state.removeSharedNote(existing.id),
       onSave: (pageCtx, setFormState) {
-        if (titleCtrl.text.trim().isEmpty || bodyCtrl.text.trim().isEmpty) {
+        if (isWifi && ssidCtrl.text.trim().isEmpty) {
+          showHubSnackBar(pageCtx, 'Nhập tên mạng Wi-Fi.');
+          return false;
+        }
+        if (titleCtrl.text.trim().isEmpty ||
+            (!isWifi && bodyCtrl.text.trim().isEmpty)) {
           showHubSnackBar(pageCtx, 'Nhập đầy đủ tiêu đề và nội dung.');
           return false;
         }
+        final ssid = isWifi ? ssidCtrl.text.trim() : '';
+        final pass = isWifi ? passCtrl.text : '';
         if (existing == null) {
           state.addSharedNote(
             titleCtrl.text,
             bodyCtrl.text,
             spaceOwner: spaceOwner,
             isSensitive: isSensitive,
+            wifiSsid: ssid,
+            wifiPassword: pass,
+            wifiSecurity: wifiSecurity,
           );
         } else {
           state.updateSharedNote(existing.copyWith(
@@ -2207,6 +2266,9 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             content: bodyCtrl.text.trim(),
             spaceOwner: spaceOwner,
             isSensitive: isSensitive,
+            wifiSsid: ssid,
+            wifiPassword: pass,
+            wifiSecurity: wifiSecurity,
           ));
         }
         return true;
@@ -2266,7 +2328,47 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Nội dung ghi chú',
+          title: 'Mạng Wi-Fi',
+          children: [
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Đây là mạng Wi-Fi'),
+              subtitle: const Text('Hiện mã QR để khách quét là vào mạng.'),
+              value: isWifi,
+              onChanged: (v) => setFormState(() {
+                isWifi = v;
+                if (v && titleCtrl.text.trim().isEmpty) titleCtrl.text = 'Wi-Fi nhà';
+              }),
+            ),
+            if (isWifi) ...[
+              TextField(
+                controller: ssidCtrl,
+                decoration: const InputDecoration(labelText: 'Tên mạng (SSID)'),
+              ),
+              const SizedBox(height: HubSpacing.sm),
+              HubChoiceChips<String>(
+                label: 'Bảo mật',
+                value: wifiSecurity,
+                options: const [
+                  HubSelectOption(value: 'WPA', label: 'WPA/WPA2'),
+                  HubSelectOption(value: 'WEP', label: 'WEP'),
+                  HubSelectOption(value: 'nopass', label: 'Không mật khẩu'),
+                ],
+                onChanged: (v) => setFormState(() => wifiSecurity = v),
+              ),
+              if (wifiSecurity != 'nopass') ...[
+                const SizedBox(height: HubSpacing.sm),
+                TextField(
+                  controller: passCtrl,
+                  decoration: const InputDecoration(labelText: 'Mật khẩu'),
+                ),
+              ],
+            ],
+          ],
+        ),
+        const SizedBox(height: HubSpacing.md),
+        HubFormSection(
+          title: isWifi ? 'Ghi chú thêm (không bắt buộc)' : 'Nội dung ghi chú',
           children: [
             TextField(
               controller: bodyCtrl,
