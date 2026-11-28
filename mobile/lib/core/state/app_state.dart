@@ -229,6 +229,10 @@ class MedicineDose {
   final String timeLabel;
   final String dosage;
   final String memberName;
+
+  /// Who this is for, as member ids from the picker (names are a fallback
+  /// for items saved before ids were kept).
+  final List<String> memberIds;
   final bool taken;
   final String? takenAtLabel;
   final AppSpace spaceOwner;
@@ -248,6 +252,7 @@ class MedicineDose {
     this.alarmEnabled = true,
     this.mealTiming = 'Sau ăn',
     this.repeatDays = const [],
+    this.memberIds = const [],
   });
 
   String get repeatLabel {
@@ -271,8 +276,10 @@ class MedicineDose {
     bool? alarmEnabled,
     String? mealTiming,
     List<int>? repeatDays,
+    List<String>? memberIds,
   }) =>
       MedicineDose(
+        memberIds: memberIds ?? this.memberIds,
         alarmId: alarmId,
         title: title ?? this.title,
         timeLabel: timeLabel ?? this.timeLabel,
@@ -287,6 +294,7 @@ class MedicineDose {
       );
 
   Map<String, dynamic> toJson() => {
+        'memberIds': memberIds,
         'alarmId': alarmId,
         'title': title,
         'timeLabel': timeLabel,
@@ -301,6 +309,10 @@ class MedicineDose {
       };
 
   factory MedicineDose.fromJson(Map<String, dynamic> j) => MedicineDose(
+        memberIds: (j['memberIds'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
         alarmId: (j['alarmId'] as num).toInt(),
         title: j['title'] as String,
         timeLabel: j['timeLabel'] as String,
@@ -806,6 +818,10 @@ class VehicleRecord {
 class VaccineShot {
   final String id;
   final String memberName;
+
+  /// Who this is for, as member ids from the picker (names are a fallback
+  /// for items saved before ids were kept).
+  final List<String> memberIds;
   final String name;
   final String scheduledDate;
   final String clinicNote;
@@ -820,6 +836,7 @@ class VaccineShot {
     this.clinicNote = '',
     this.completed = false,
     this.spaceOwner = AppSpace.family,
+    this.memberIds = const [],
   });
 
   VaccineShot copyWith({
@@ -829,8 +846,10 @@ class VaccineShot {
     String? clinicNote,
     bool? completed,
     AppSpace? spaceOwner,
+    List<String>? memberIds,
   }) =>
       VaccineShot(
+        memberIds: memberIds ?? this.memberIds,
         id: id,
         memberName: memberName ?? this.memberName,
         name: name ?? this.name,
@@ -841,6 +860,7 @@ class VaccineShot {
       );
 
   Map<String, dynamic> toJson() => {
+        'memberIds': memberIds,
         'id': id,
         'memberName': memberName,
         'name': name,
@@ -851,6 +871,10 @@ class VaccineShot {
       };
 
   factory VaccineShot.fromJson(Map<String, dynamic> j) => VaccineShot(
+        memberIds: (j['memberIds'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
         id: j['id'] as String,
         memberName: j['memberName'] as String? ?? 'Bé Bắp (18T)',
         name: j['name'] as String,
@@ -864,6 +888,10 @@ class VaccineShot {
 class ExamSchedule {
   final String id;
   final String studentName;
+
+  /// Who this is for, as member ids from the picker (names are a fallback
+  /// for items saved before ids were kept).
+  final List<String> memberIds;
   final String title;
   final String examDate;
   final String notes;
@@ -876,6 +904,7 @@ class ExamSchedule {
     required this.examDate,
     this.notes = '',
     this.spaceOwner = AppSpace.family,
+    this.memberIds = const [],
   });
 
   ExamSchedule copyWith({
@@ -884,8 +913,10 @@ class ExamSchedule {
     String? examDate,
     String? notes,
     AppSpace? spaceOwner,
+    List<String>? memberIds,
   }) =>
       ExamSchedule(
+        memberIds: memberIds ?? this.memberIds,
         id: id,
         studentName: studentName ?? this.studentName,
         title: title ?? this.title,
@@ -895,6 +926,7 @@ class ExamSchedule {
       );
 
   Map<String, dynamic> toJson() => {
+        'memberIds': memberIds,
         'id': id,
         'studentName': studentName,
         'title': title,
@@ -904,6 +936,10 @@ class ExamSchedule {
       };
 
   factory ExamSchedule.fromJson(Map<String, dynamic> j) => ExamSchedule(
+        memberIds: (j['memberIds'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
         id: j['id'] as String,
         studentName: j['studentName'] as String,
         title: j['title'] as String,
@@ -982,6 +1018,14 @@ class CustomCalendarEvent {
   final bool isEditable;
   final AppSpace spaceOwner;
 
+  /// Picked on the lunar calendar (day/month kept as chosen).
+  final int? lunarDay;
+  final int? lunarMonth;
+  final bool lunarLeap;
+
+  /// Comes back every year on the same lunar day (giỗ, mừng thọ…).
+  final bool repeatYearlyLunar;
+
   const CustomCalendarEvent({
     required this.id,
     required this.title,
@@ -992,8 +1036,35 @@ class CustomCalendarEvent {
     this.note = '',
     this.isEditable = true,
     AppSpace? spaceOwner,
+    this.lunarDay,
+    this.lunarMonth,
+    this.lunarLeap = false,
+    this.repeatYearlyLunar = false,
   }) : spaceOwner =
             spaceOwner ?? (isClanAnniversary ? AppSpace.clan : AppSpace.family);
+
+  bool get isLunarYearly =>
+      repeatYearlyLunar && lunarDay != null && lunarMonth != null;
+
+  /// Whether the event falls on [date] (yearly lunar events every year
+  /// from their first year on).
+  bool occursOn(SolarDate date) {
+    if (!isLunarYearly) return solarDate == date;
+    if (date.toDateTime().isBefore(solarDate.toDateTime())) return false;
+    final lunarYear = VietnameseLunarCalendar.solarToLunar(date).year;
+    final s = lunarToSolarSafe(LunarDate(
+      day: lunarDay!,
+      month: lunarMonth!,
+      year: lunarYear,
+      leap: lunarLeap && lunarYearHasLeapMonth(lunarYear, lunarMonth!),
+    ));
+    return s == date;
+  }
+
+  /// Label for one occurrence: "10/10 âm lịch" for yearly lunar events.
+  String lunarLabelOn(SolarDate date) => isLunarYearly
+      ? '$lunarDay/$lunarMonth${lunarLeap ? ' nhuận' : ''} âm lịch'
+      : lunarLabel;
 
   CustomCalendarEvent copyWith({
     String? title,
@@ -1003,6 +1074,11 @@ class CustomCalendarEvent {
     String? branch,
     String? note,
     AppSpace? spaceOwner,
+    int? lunarDay,
+    int? lunarMonth,
+    bool? lunarLeap,
+    bool? repeatYearlyLunar,
+    bool clearLunar = false,
   }) =>
       CustomCalendarEvent(
         id: id,
@@ -1014,6 +1090,10 @@ class CustomCalendarEvent {
         note: note ?? this.note,
         isEditable: isEditable,
         spaceOwner: spaceOwner ?? this.spaceOwner,
+        lunarDay: clearLunar ? null : (lunarDay ?? this.lunarDay),
+        lunarMonth: clearLunar ? null : (lunarMonth ?? this.lunarMonth),
+        lunarLeap: clearLunar ? false : (lunarLeap ?? this.lunarLeap),
+        repeatYearlyLunar: repeatYearlyLunar ?? this.repeatYearlyLunar,
       );
 
   Map<String, dynamic> toJson() => {
@@ -1027,6 +1107,10 @@ class CustomCalendarEvent {
         'branch': branch,
         'note': note,
         'spaceOwner': spaceOwner.name,
+        if (lunarDay != null) 'lunarDay': lunarDay,
+        if (lunarMonth != null) 'lunarMonth': lunarMonth,
+        if (lunarLeap) 'lunarLeap': true,
+        if (repeatYearlyLunar) 'repeatYearlyLunar': true,
       };
 
   factory CustomCalendarEvent.fromJson(Map<String, dynamic> j) {
@@ -1047,6 +1131,10 @@ class CustomCalendarEvent {
         j['spaceOwner'],
         isClan ? AppSpace.clan : AppSpace.family,
       ),
+      lunarDay: (j['lunarDay'] as num?)?.toInt(),
+      lunarMonth: (j['lunarMonth'] as num?)?.toInt(),
+      lunarLeap: j['lunarLeap'] as bool? ?? false,
+      repeatYearlyLunar: j['repeatYearlyLunar'] as bool? ?? false,
     );
   }
 }
@@ -1054,6 +1142,10 @@ class CustomCalendarEvent {
 class ScholarshipAward {
   final String id;
   final String studentName;
+
+  /// Who this is for, as member ids from the picker (names are a fallback
+  /// for items saved before ids were kept).
+  final List<String> memberIds;
   final String achievement;
   final String schoolYear;
   final int rewardAmount;
@@ -1068,9 +1160,11 @@ class ScholarshipAward {
     required this.rewardAmount,
     this.claimed = true,
     this.spaceOwner = AppSpace.clan,
+    this.memberIds = const [],
   });
 
   Map<String, dynamic> toJson() => {
+        'memberIds': memberIds,
         'id': id,
         'studentName': studentName,
         'achievement': achievement,
@@ -1081,6 +1175,10 @@ class ScholarshipAward {
       };
 
   factory ScholarshipAward.fromJson(Map<String, dynamic> j) => ScholarshipAward(
+        memberIds: (j['memberIds'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
         id: j['id'] as String,
         studentName: j['studentName'] as String,
         achievement: j['achievement'] as String,
@@ -1730,6 +1828,7 @@ class FamilyHubState extends ChangeNotifier {
     _snoozedNotificationUntilIso.clear();
     _familyMessages.clear();
     _eventRsvps.clear();
+    _invitations.clear();
     _actingMemberId = null;
     _isSeniorMode = false;
     _tonightDinner = 'Chưa lên thực đơn hôm nay';
@@ -4206,8 +4305,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       createdAtIso: '2026-11-26T08:00:00.000',
       timeLabel: 'Hôm nay, 08:00',
       actionType: NotificationActionType.openRsvp,
-      actionTargetId: 'ev_1',
-      actionLabel: 'Xác nhận tham dự',
+      actionTargetId: 'inv_1',
+      actionLabel: 'Trả lời lời mời',
     ),
     const HubNotification(
       id: 'notif_seed_fam_1',
@@ -4258,7 +4357,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       reactions: {
         '👍': ['m6', 'm8'],
       },
-      linkedEventId: 'ev_2',
+      linkedEventId: 'inv_2',
     ),
     const FamilyMessage(
       id: 'cmsg_1',
@@ -4275,7 +4374,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       reactions: {
         '🙏': ['m5', 'p_tuan'],
       },
-      linkedEventId: 'ev_1',
+      linkedEventId: 'inv_1',
     ),
     const FamilyMessage(
       id: 'smsg_1',
@@ -4341,11 +4440,46 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     ),
   ];
 
+  final List<EventInvitation> _invitations = [
+    const EventInvitation(
+      id: 'inv_1',
+      eventKey: 'ev_4@2026',
+      title: 'Lễ Giỗ Tổ Đại Tộc',
+      eventDateIso: '2026-12-03T10:00:00.000',
+      dateLabel: 'Thứ Năm 03/12/2026 · 25/10 âm',
+      space: AppSpace.clan,
+      hostPersonId: 'm4',
+      hostName: 'Nguyễn Khắc Cường',
+      inviteeIds: ['p_tuan', 'm5'],
+      deadlineIso: '2026-12-02T00:00:00.000',
+      seatsPerTable: 6,
+      note: 'Tập trung tại Nhà thờ Tổ Đông Sơn lúc 10:00.',
+      messageId: 'cmsg_1',
+      createdAtIso: '2026-11-26T08:00:00.000',
+    ),
+    const EventInvitation(
+      id: 'inv_2',
+      eventKey: 'ev_2',
+      title: 'Bữa cơm cuối tuần mời Ông Bà sang chơi',
+      eventDateIso: '2026-11-29T11:30:00.000',
+      dateLabel: 'Chủ Nhật 29/11/2026 · 21/10 âm',
+      space: AppSpace.family,
+      hostPersonId: 'm5',
+      hostName: 'Nguyễn Hùng',
+      inviteeIds: ['m6', 'm8', 'p_hoa'],
+      deadlineIso: '2026-11-28T00:00:00.000',
+      seatsPerTable: 6,
+      note: 'Lẩu gà lá é, đón Ông Bà lúc 10:00.',
+      messageId: 'fmsg_2',
+      createdAtIso: '2026-11-26T07:40:00.000',
+    ),
+  ];
+
   final List<EventRsvp> _eventRsvps = [
     const EventRsvp(
       id: 'rsvp_1',
-      eventId: 'ev_1',
-      eventTitle: 'Họp trù bị & Lễ Giỗ Tổ Đại Tộc',
+      eventId: 'inv_1',
+      eventTitle: 'Lễ Giỗ Tổ Đại Tộc',
       space: AppSpace.clan,
       personId: 'm4',
       personName: 'Bác Cả Nguyễn Khắc Cường',
@@ -4357,8 +4491,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     ),
     const EventRsvp(
       id: 'rsvp_2',
-      eventId: 'ev_1',
-      eventTitle: 'Họp trù bị & Lễ Giỗ Tổ Đại Tộc',
+      eventId: 'inv_1',
+      eventTitle: 'Lễ Giỗ Tổ Đại Tộc',
       space: AppSpace.clan,
       personId: 'p_tuan',
       personName: 'Nguyễn Minh Tuấn',
@@ -4370,7 +4504,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     ),
     const EventRsvp(
       id: 'rsvp_3',
-      eventId: 'ev_2',
+      eventId: 'inv_2',
       eventTitle: 'Bữa cơm cuối tuần mời Ông Bà sang chơi',
       space: AppSpace.family,
       personId: 'm6',
@@ -4506,6 +4640,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         final nextAnniv = getNextAnniversary(now);
         final remindBefore = spaceSettings(AppSpace.clan).anniversaryRemindDaysBefore;
         if (nextAnniv != null && nextAnniv.daysUntil <= (remindBefore + 14)) {
+          final annivInvite = invitationForEventKey(
+              'u_anniv_${nextAnniv.member.id}_${nextAnniv.solarDate.year}');
           final daysText = nextAnniv.daysUntil == 0
               ? 'Hôm nay'
               : 'Còn ${nextAnniv.daysUntil} ngày tới';
@@ -4521,9 +4657,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
                 '${nextAnniv.member.deathAnniversaryLunar} • Dương lịch ${nextAnniv.solarDate.formatted}',
             createdAtIso: nowIso,
             timeLabel: daysText,
-            actionType: NotificationActionType.openRsvp,
-            actionTargetId: 'ev_1',
-            actionLabel: 'Xác nhận đi dự',
+            // Points at the invitation for this giỗ when someone sent one.
+            actionType: annivInvite == null
+                ? NotificationActionType.none
+                : NotificationActionType.openRsvp,
+            actionTargetId: annivInvite?.id,
+            actionLabel: annivInvite == null ? null : 'Trả lời lời mời',
           ));
         }
       }
@@ -4771,6 +4910,22 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return names;
   }
 
+  /// Whether a picker id (space member id, 'gen_<id>', 'self', person id)
+  /// points at [personId].
+  bool _idRefersToPerson(String id, String personId) {
+    if (id == personId) return true;
+    if (id == 'self') return personId == currentActorPersonId;
+    if (id.startsWith('gen_')) return id.substring(4) == personId;
+    return _findSpaceMemberById(id)?.effectivePersonId == personId;
+  }
+
+  /// Ids first; the stored name only when the item has no ids.
+  bool _itemIsFor(List<String> ids, String name, String personId,
+      Set<String> names) {
+    if (ids.isNotEmpty) return ids.any((id) => _idRefersToPerson(id, personId));
+    return _storedNameIsPerson(name, names);
+  }
+
   bool _storedNameIsPerson(String stored, Set<String> names) {
     final s = stored.trim().toLowerCase();
     if (s.isEmpty) return false;
@@ -4795,28 +4950,28 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   List<MedicineDose> medicinesForPerson(String personId) {
     final names = _namesOfPerson(personId);
     return _medicineDoses
-        .where((d) => _storedNameIsPerson(d.memberName, names))
+        .where((d) => _itemIsFor(d.memberIds, d.memberName, personId, names))
         .toList();
   }
 
   List<VaccineShot> vaccinesForPerson(String personId) {
     final names = _namesOfPerson(personId);
     return _vaccines
-        .where((v) => _storedNameIsPerson(v.memberName, names))
+        .where((v) => _itemIsFor(v.memberIds, v.memberName, personId, names))
         .toList();
   }
 
   List<ExamSchedule> examsForPerson(String personId) {
     final names = _namesOfPerson(personId);
     return _examSchedules
-        .where((e) => _storedNameIsPerson(e.studentName, names))
+        .where((e) => _itemIsFor(e.memberIds, e.studentName, personId, names))
         .toList();
   }
 
   List<ScholarshipAward> scholarshipsForPerson(String personId) {
     final names = _namesOfPerson(personId);
     return _scholarshipAwards
-        .where((a) => _storedNameIsPerson(a.studentName, names))
+        .where((a) => _itemIsFor(a.memberIds, a.studentName, personId, names))
         .toList();
   }
 
@@ -4826,11 +4981,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final now = DateTime.now();
     return _tasks.where((t) {
       if (t.isCompletedAt(now)) return false;
-      final byId = t.assigneeIds.any((id) {
-        final m = _findSpaceMemberById(id);
-        return id == personId || m?.effectivePersonId == personId;
-      });
-      return byId || _storedNameIsPerson(t.assignee, names);
+      return _itemIsFor(t.assigneeIds, t.assignee, personId, names);
     }).toList();
   }
 
@@ -5245,12 +5396,224 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   List<EventRsvp> rsvpsForEvent(String eventId) =>
       _eventRsvps.where((r) => r.eventId == eventId).toList();
 
-  RsvpSummary rsvpSummaryForEvent(String eventId, {int seatsPerTable = 6}) =>
+  RsvpSummary rsvpSummaryForEvent(String eventId, {int? seatsPerTable}) =>
       RsvpSummary.fromResponses(
         eventId,
         _eventRsvps,
-        seatsPerTable: seatsPerTable,
+        seatsPerTable:
+            seatsPerTable ?? invitationById(eventId)?.seatsPerTable ?? 6,
       );
+
+  // ---- Invitations (mời dự / ăn cỗ) ----
+  List<EventInvitation> get invitations =>
+      _invitations.where((i) => !i.cancelled).toList();
+
+  EventInvitation? invitationById(String? id) {
+    if (id == null) return null;
+    for (final i in _invitations) {
+      if (i.id == id) return i;
+    }
+    return null;
+  }
+
+  EventInvitation? invitationForEventKey(String key) {
+    for (final i in _invitations) {
+      if (i.eventKey == key && !i.cancelled) return i;
+    }
+    return null;
+  }
+
+  /// Key of one calendar occurrence an invitation can attach to.
+  String invitationKeyForItem(UnifiedCalendarItem item) {
+    if (item.sourceType == CalendarSourceType.event ||
+        (item.sourceType == CalendarSourceType.anniversary &&
+            item.id.startsWith('u_ev_'))) {
+      for (final ev in _customEvents) {
+        if (ev.id == item.sourceId) {
+          return ev.isLunarYearly ? '${ev.id}@${item.date.year}' : ev.id;
+        }
+      }
+    }
+    return item.id;
+  }
+
+  /// Clan invitations come from the clan board admins; anyone may invite
+  /// the family.
+  bool canInviteIn(AppSpace space) =>
+      space == AppSpace.clan ? canManageMembers(AppSpace.clan) : true;
+
+  /// People who can be invited from [space] (everyone but the host).
+  List<SpaceMember> inviteCandidates(AppSpace space) {
+    final me = currentActorPersonId;
+    final seen = <String>{};
+    return [
+      for (final m in spaceSettings(space).members)
+        if (m.effectivePersonId != me && seen.add(m.effectivePersonId)) m,
+    ];
+  }
+
+  bool isInvitationHost(EventInvitation inv) =>
+      inv.hostPersonId == currentActorPersonId;
+
+  bool canAnswerInvitation(EventInvitation inv, [DateTime? now]) =>
+      !inv.locked && !inv.cancelled && !inv.isPastDeadline(now ?? DateTime.now());
+
+  /// Invitations I host or am invited to, soonest first.
+  List<EventInvitation> invitationsForMe() {
+    final me = currentActorPersonId;
+    final list = invitations
+        .where((i) => i.hostPersonId == me || i.inviteeIds.contains(me))
+        .toList()
+      ..sort((a, b) => a.eventDateIso.compareTo(b.eventDateIso));
+    return list;
+  }
+
+  /// Invitations waiting for my answer.
+  List<EventInvitation> pendingInvitationsForMe([DateTime? now]) {
+    final me = currentActorPersonId;
+    return invitationsForMe()
+        .where((i) =>
+            i.inviteeIds.contains(me) &&
+            i.hostPersonId != me &&
+            canAnswerInvitation(i, now) &&
+            myRsvpForEvent(i.id) == null)
+        .toList();
+  }
+
+  List<String> notAnsweredIds(EventInvitation inv) {
+    final answered = rsvpsForEvent(inv.id).map((r) => r.personId).toSet();
+    return inv.inviteeIds.where((id) => !answered.contains(id)).toList();
+  }
+
+  static const _weekdayNames = [
+    'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'
+  ];
+
+  /// "Thứ Năm 03/12/2026 · 25/10 âm"
+  static String invitationDateLabel(DateTime d) {
+    final lunar =
+        VietnameseLunarCalendar.solarToLunar(SolarDate.fromDateTime(d));
+    final dd = d.day.toString().padLeft(2, '0');
+    final mm = d.month.toString().padLeft(2, '0');
+    return '${_weekdayNames[d.weekday - 1]} $dd/$mm/${d.year} · ${lunar.shortLabel} âm';
+  }
+
+  /// Sends the invitation: saves it, posts it in the family chat or clan
+  /// board (questions go in that message's thread) and notifies.
+  EventInvitation createInvitation({
+    required String eventKey,
+    required String title,
+    required DateTime eventDate,
+    required AppSpace space,
+    required List<String> inviteeIds,
+    DateTime? deadline,
+    int seatsPerTable = 6,
+    String note = '',
+  }) {
+    final now = DateTime.now();
+    final id = 'inv_${now.microsecondsSinceEpoch}';
+    final dateLabel = invitationDateLabel(eventDate);
+    final deadlineIso = deadline == null
+        ? null
+        : DateTime(deadline.year, deadline.month, deadline.day)
+            .toIso8601String();
+    var inv = EventInvitation(
+      id: id,
+      eventKey: eventKey,
+      title: title.trim(),
+      eventDateIso: eventDate.toIso8601String(),
+      dateLabel: dateLabel,
+      space: space,
+      hostPersonId: currentActorPersonId,
+      hostName: actingDisplayName,
+      inviteeIds: inviteeIds,
+      deadlineIso: deadlineIso,
+      seatsPerTable: seatsPerTable,
+      note: note.trim(),
+      createdAtIso: now.toIso8601String(),
+    );
+    final channel = space == AppSpace.clan
+        ? MessageChannelType.clanBroadcast
+        : MessageChannelType.familyChat;
+    final text = StringBuffer('Mời ${space == AppSpace.clan ? 'bà con' : 'cả nhà'} '
+        'dự ${inv.title}, $dateLabel.');
+    if (inv.note.isNotEmpty) text.write(' ${inv.note}');
+    if (inv.deadlineLabel.isNotEmpty) {
+      text.write(' Trả lời giúp trước ngày ${inv.deadlineLabel}.');
+    }
+    final msg = sendFamilyMessage(
+      channel: channel,
+      content: text.toString(),
+      linkedEventId: id,
+    );
+    inv = inv.copyWith(messageId: msg?.id);
+    _invitations.insert(0, inv);
+    final hh = now.hour.toString().padLeft(2, '0');
+    final mm = now.minute.toString().padLeft(2, '0');
+    _savedNotifications.insert(
+      0,
+      HubNotification(
+        id: 'notif_inv_$id',
+        space: space,
+        priority: NotificationPriority.p1Action,
+        category: NotificationCategory.message,
+        title: '${inv.hostName} mời dự ${inv.title}',
+        body: inv.deadlineLabel.isEmpty
+            ? dateLabel
+            : '$dateLabel • Trả lời trước ${inv.deadlineLabel}',
+        createdAtIso: now.toIso8601String(),
+        timeLabel: 'Hôm nay, $hh:$mm',
+        actionType: NotificationActionType.openRsvp,
+        actionTargetId: id,
+        actionLabel: 'Trả lời',
+      ),
+    );
+    _commit();
+    return inv;
+  }
+
+  void updateInvitation(EventInvitation updated) {
+    final idx = _invitations.indexWhere((i) => i.id == updated.id);
+    if (idx == -1) return;
+    _invitations[idx] = updated;
+    _commit();
+  }
+
+  void setInvitationLocked(String id, bool locked) {
+    final inv = invitationById(id);
+    if (inv == null) return;
+    updateInvitation(inv.copyWith(locked: locked));
+  }
+
+  void cancelInvitation(String id) {
+    final inv = invitationById(id);
+    if (inv == null) return;
+    updateInvitation(inv.copyWith(cancelled: true));
+  }
+
+  /// Private nudge to someone who has not answered yet.
+  FamilyMessage? remindInvitee(EventInvitation inv, String personId) {
+    final deadline =
+        inv.deadlineLabel.isEmpty ? '' : ' trước ngày ${inv.deadlineLabel}';
+    return sendToConversation(
+      directKeyWith(personId),
+      content: 'Nhắc lời mời: ${inv.title}, ${inv.dateLabel}. '
+          'Trả lời giúp$deadline nhé.',
+    );
+  }
+
+  /// Plain-text summary to send to the kitchen or restaurant.
+  String invitationSummaryText(EventInvitation inv) {
+    final sum = rsvpSummaryForEvent(inv.id);
+    final b = StringBuffer()
+      ..writeln(inv.title)
+      ..writeln(inv.dateLabel)
+      ..writeln('Người lớn: ${sum.totalAdults}, trẻ em: ${sum.totalChildren}')
+      ..writeln('Tổng ${sum.totalPeople} người, ${sum.estimatedTables} mâm '
+          '(${inv.seatsPerTable} người/mâm)');
+    if (inv.note.isNotEmpty) b.writeln(inv.note);
+    return b.toString().trim();
+  }
 
   EventRsvp? myRsvpForEvent(String eventId) {
     final actor = currentActorPersonId;
@@ -5269,6 +5632,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     int childrenCount = 0,
     String note = '',
   }) {
+    final inv = invitationById(eventId);
+    if (inv != null && !canAnswerInvitation(inv)) return;
     final actorId = currentActorPersonId;
     final actorName = actingDisplayName;
     final nowIso = DateTime.now().toIso8601String();
@@ -5314,6 +5679,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       timeLabel: '20:00',
       dosage: '1 viên Canxi & Vitamin D3 - Sau ăn tối',
       memberName: 'Mẹ Hoa / Bà Nội',
+      memberIds: ['fm5'],
       spaceOwner: AppSpace.family,
     ),
     const MedicineDose(
@@ -5322,6 +5688,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       timeLabel: '07:30',
       dosage: '1 viên sau bữa sáng',
       memberName: 'Nguyễn Hùng',
+      memberIds: ['fm1'],
       spaceOwner: AppSpace.personal,
     ),
   ];
@@ -5363,10 +5730,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     bool alarmEnabled = true,
     String mealTiming = 'Sau ăn',
     List<int> repeatDays = const [],
+    List<String> memberIds = const [],
   }) async {
     final newId = DateTime.now().millisecondsSinceEpoch % 100000 + 200;
     final dose = MedicineDose(
       alarmId: newId,
+      memberIds: memberIds,
       title: title.trim(),
       timeLabel: timeLabel.trim(),
       dosage: dosage.trim(),
@@ -6013,6 +6382,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     const VaccineShot(
       id: 'vac_1',
       memberName: 'Bé Bắp (18 tháng)',
+      memberIds: ['fm4'],
       name: '6 trong 1 (Mũi nhắc lại 18 tháng)',
       scheduledDate: '12/09/2026',
       clinicNote: 'VNVC Trường Chinh • Không sốt sau tiêm',
@@ -6022,6 +6392,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     const VaccineShot(
       id: 'vac_2',
       memberName: 'Bé Bắp (18 tháng)',
+      memberIds: ['fm4'],
       name: 'Viêm não Nhật Bản (Mũi 2)',
       scheduledDate: '20/10/2026',
       clinicNote: 'VNVC Trường Chinh',
@@ -6031,6 +6402,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     const VaccineShot(
       id: 'vac_3',
       memberName: 'Bé Bắp (18 tháng)',
+      memberIds: ['fm4'],
       name: 'Sởi - Quai bị - Rubella (MMR II)',
       scheduledDate: '10/12/2026',
       clinicNote: 'Dự kiến đặt lịch sáng Thứ 5',
@@ -6250,6 +6622,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     const ExamSchedule(
       id: 'ex_1',
       studentName: 'Nguyễn Minh An (Lớp 7)',
+      memberIds: ['fm3'],
       title: 'Kỳ thi Học kỳ I - Toán & Tiếng Anh',
       examDate: '18/12/2026',
       notes: 'Ôn tập chương Hình học tam giác & Unit 4-6',
@@ -6450,6 +6823,19 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   // Vehicles, Exams, Bills, Loans, Genealogy Anniversaries) aggregate live.
   final List<CustomCalendarEvent> _customEvents = [
     const CustomCalendarEvent(
+      id: 'ev_4',
+      title: 'Lễ Giỗ Tổ Đại Tộc',
+      solarDate: SolarDate(day: 3, month: 12, year: 2026),
+      lunarLabel: '25/10',
+      isClanAnniversary: true,
+      branch: 'Dòng họ',
+      note: 'Nhà thờ Tổ Đông Sơn, 10:00',
+      spaceOwner: AppSpace.clan,
+      lunarDay: 25,
+      lunarMonth: 10,
+      repeatYearlyLunar: true,
+    ),
+    const CustomCalendarEvent(
       id: 'ev_1',
       title: 'Họp trù bị Ban Trị Sự Dòng Họ',
       solarDate: SolarDate(day: 26, month: 11, year: 2026),
@@ -6606,7 +6992,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
     // 3. Standalone Custom Events
     for (final ev in _customEvents) {
-      if (ev.solarDate == solar) {
+      if (ev.occursOn(solar)) {
         final type = ev.isClanAnniversary
             ? CalendarSourceType.anniversary
             : CalendarSourceType.event;
@@ -6619,7 +7005,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             date: date,
             title: ev.title,
             subtitle: ev.note.isNotEmpty ? ev.note : ev.branch,
-            lunarLabel: ev.lunarLabel,
+            lunarLabel: ev.lunarLabelOn(solar),
           ));
         }
       }
@@ -6837,7 +7223,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   List<CustomCalendarEvent> eventsForDate(SolarDate date) {
     final results = <CustomCalendarEvent>[];
     for (final ev in _customEvents) {
-      if (ev.solarDate == date) results.add(ev);
+      if (ev.occursOn(date)) results.add(ev);
     }
 
     final lunar = VietnameseLunarCalendar.solarToLunar(date);
@@ -6970,6 +7356,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       'snoozedNotificationUntilIso': _snoozedNotificationUntilIso,
       'familyMessages': _familyMessages.map((e) => e.toJson()).toList(),
       'eventRsvps': _eventRsvps.map((e) => e.toJson()).toList(),
+      'eventInvitations': _invitations.map((e) => e.toJson()).toList(),
       'appSettings': _appSettings.toJson(),
       'userProfile': _userProfile.toJson(),
       'spaceSettings': {
@@ -7127,6 +7514,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
     loadList('familyMessages', _familyMessages, FamilyMessage.fromJson);
     loadList('eventRsvps', _eventRsvps, EventRsvp.fromJson);
+    loadList('eventInvitations', _invitations, EventInvitation.fromJson);
 
     if (j['careLastContactedIso'] is Map<String, dynamic>) {
       _careLastContactedIso

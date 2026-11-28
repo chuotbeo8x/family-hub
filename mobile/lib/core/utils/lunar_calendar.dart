@@ -737,3 +737,28 @@ class VietnameseCalendarMarker {
     this.careAudience,
   });
 }
+
+/// Lunar → solar that keeps day 30 inside its month: when the month has
+/// only 29 days, day 30 falls on day 29 (how families keep a giỗ).
+SolarDate lunarToSolarSafe(LunarDate lunar) {
+  final s = VietnameseLunarCalendar.lunarToSolar(lunar);
+  final back = VietnameseLunarCalendar.solarToLunar(s);
+  if (back.month == lunar.month && back.day == lunar.day) return s;
+  if (lunar.day == 30) {
+    return VietnameseLunarCalendar.lunarToSolar(LunarDate(
+      day: 29,
+      month: lunar.month,
+      year: lunar.year,
+      leap: lunar.leap,
+    ));
+  }
+  return s;
+}
+
+/// Whether lunar [year] has a leap [month].
+bool lunarYearHasLeapMonth(int year, int month) {
+  final s = VietnameseLunarCalendar.lunarToSolar(
+      LunarDate(day: 1, month: month, year: year, leap: true));
+  final back = VietnameseLunarCalendar.solarToLunar(s);
+  return back.leap && back.month == month;
+}

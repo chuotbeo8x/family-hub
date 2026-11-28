@@ -3,6 +3,7 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/hub_lunar_date_picker.dart';
 import '../../../core/widgets/hub_select.dart';
 import 'calendar_item_detail_sheet.dart';
 import '../../../core/utils/money_format.dart';
@@ -920,11 +921,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }) {
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final noteCtrl = TextEditingController(text: existing?.note ?? '');
-    DateTime pickedDate =
-        existing != null ? existing.solarDate.toDateTime() : _selectedDate;
+    HubDatePick pick = existing != null && existing.lunarDay != null
+        ? HubDatePick(
+            byLunar: true,
+            solar: existing.solarDate,
+            lunar: VietnameseLunarCalendar.solarToLunar(existing.solarDate),
+          )
+        : HubDatePick.fromSolar(
+            existing?.solarDate ?? SolarDate.fromDateTime(_selectedDate));
     AppSpace chosenSpace =
         existing?.spaceOwner ?? _spaceFilter ?? state.activeSpace;
     bool isAnniv = existing?.isClanAnniversary ?? false;
+    bool repeatYearly = existing?.repeatYearlyLunar ?? false;
 
     openFullScreenForm(
       context: context,
@@ -938,32 +946,40 @@ class _CalendarScreenState extends State<CalendarScreen> {
           showHubSnackBar(pageCtx, 'Nhập tên sự kiện.');
           return false;
         }
-        final solar = SolarDate(
-          day: pickedDate.day,
-          month: pickedDate.month,
-          year: pickedDate.year,
-        );
-        final lunar = VietnameseLunarCalendar.solarToLunar(solar);
+        final solar = pick.solar;
+        final lunar = pick.lunar;
+        final yearly = pick.byLunar && repeatYearly;
+        final annivFlag = isAnniv && chosenSpace != AppSpace.personal;
+        final pickedDate = solar.toDateTime();
         if (existing == null) {
           state.addCustomEvent(CustomCalendarEvent(
             id: 'ev_${DateTime.now().millisecondsSinceEpoch}',
             title: titleCtrl.text.trim(),
             solarDate: solar,
             lunarLabel: lunar.shortLabel,
-            isClanAnniversary: chosenSpace == AppSpace.clan && isAnniv,
+            isClanAnniversary: annivFlag,
             branch: chosenSpace.shortLabel,
             note: noteCtrl.text.trim(),
             spaceOwner: chosenSpace,
+            lunarDay: pick.byLunar ? lunar.day : null,
+            lunarMonth: pick.byLunar ? lunar.month : null,
+            lunarLeap: pick.byLunar && lunar.leap,
+            repeatYearlyLunar: yearly,
           ));
         } else {
           state.updateCustomEvent(existing.copyWith(
             title: titleCtrl.text.trim(),
             solarDate: solar,
             lunarLabel: lunar.shortLabel,
-            isClanAnniversary: chosenSpace == AppSpace.clan && isAnniv,
+            isClanAnniversary: annivFlag,
             branch: chosenSpace.shortLabel,
             note: noteCtrl.text.trim(),
             spaceOwner: chosenSpace,
+            clearLunar: !pick.byLunar,
+            lunarDay: pick.byLunar ? lunar.day : null,
+            lunarMonth: pick.byLunar ? lunar.month : null,
+            lunarLeap: pick.byLunar && lunar.leap,
+            repeatYearlyLunar: yearly,
           ));
         }
         setState(() {
@@ -973,13 +989,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
         return true;
       },
       builder: (pageCtx, setFormState) {
-        final previewLunar = VietnameseLunarCalendar.solarToLunar(
-          SolarDate(
-            day: pickedDate.day,
-            month: pickedDate.month,
-            year: pickedDate.year,
-          ),
-        );
         return [
           HubFormSection(
             title: 'Thông tin sự kiện',
@@ -1006,39 +1015,37 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 onChanged: (v) => setFormState(() => chosenSpace = v),
               ),
               const SizedBox(height: HubSpacing.xs),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const SoftIconBadge(
-                  icon: Icons.calendar_today_rounded,
-                  color: AppTheme.primaryEmerald,
-                  size: 40,
-                ),
-                title: Text(
-                  '${pickedDate.day}/${pickedDate.month}/${pickedDate.year}',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: Text(previewLunar.fullLabel),
-                trailing: StatusPill(
-                  label: 'Đổi ngày',
-                  backgroundColor: HubColors.success(context).tint,
-                  textColor: HubColors.success(context).onTint,
-                ),
-                onTap: () async {
-                  final d = await showDatePicker(
-                    context: pageCtx,
-                    initialDate: pickedDate,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime(2035),
-                  );
-                  if (d != null) setFormState(() => pickedDate = d);
-                },
-              ),
-              if (chosenSpace == AppSpace.clan)
+              if (chosenSpace != AppSpace.personal)
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Đánh dấu là ngày Giỗ chạp'),
+                  title: const Text('Ngày giỗ'),
                   value: isAnniv,
-                  onChanged: (v) => setFormState(() => isAnniv = v),
+                  onChanged: (v) => setFormState(() {
+                    isAnniv = v;
+                    // A giỗ is kept by the lunar date, every year.
+                    if (v) {
+                      repeatYearly = true;
+                      if (!pick.byLunar) {
+                        pick = HubDatePick(
+                          byLunar: true,
+                          solar: pick.solar,
+                          lunar: pick.lunar,
+                        );
+                      }
+                    }
+                  }),
+                ),
+              HubLunarDateField(
+                label: 'Ngày',
+                value: pick,
+                onChanged: (v) => setFormState(() => pick = v),
+              ),
+              if (pick.byLunar)
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Lặp lại hằng năm theo âm lịch'),
+                  value: repeatYearly,
+                  onChanged: (v) => setFormState(() => repeatYearly = v),
                 ),
             ],
           ),

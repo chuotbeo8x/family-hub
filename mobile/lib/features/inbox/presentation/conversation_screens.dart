@@ -5,7 +5,7 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../members/presentation/member_profile_screen.dart';
-import 'inbox_hub_screen.dart';
+import '../../events/presentation/invitation_screens.dart';
 
 // Conversations: list → conversation (thread starters) → thread (replies).
 // Everything is stored locally for now; each message already carries its
@@ -664,7 +664,7 @@ class MessageCard extends StatelessWidget {
             ),
           ),
           if (hasExpenseHint ||
-              msg.linkedEventId != null ||
+              state.invitationById(msg.linkedEventId) != null ||
               msg.convertedToTask) ...[
             HubGap.xs,
             Wrap(
@@ -702,25 +702,31 @@ class MessageCard extends StatelessWidget {
                             }
                           },
                   ),
-                if (msg.linkedEventId != null)
-                  ActionChip(
-                    avatar: const Icon(
-                      Icons.event_available_rounded,
-                      size: 16,
-                      color: AppTheme.primaryAmber,
-                    ),
-                    label: const Text(
-                      'Xác nhận đi dự',
-                      style: TextStyle(
-                          fontSize: HubFontSize.caption,
-                          fontWeight: FontWeight.w700),
-                    ),
-                    onPressed: () => Navigator.of(context).push(
-                      HubPageRoute<void>(
-                        builder: (_) => const InboxHubScreen(initialTab: 2),
+                if (state.invitationById(msg.linkedEventId) != null)
+                  Builder(builder: (_) {
+                    final inv = state.invitationById(msg.linkedEventId)!;
+                    final pending = state
+                        .pendingInvitationsForMe()
+                        .any((i) => i.id == inv.id);
+                    return ActionChip(
+                      avatar: Icon(
+                        pending
+                            ? Icons.event_available_rounded
+                            : Icons.groups_rounded,
+                        size: 16,
+                        color: AppTheme.primaryAmber,
                       ),
-                    ),
-                  ),
+                      label: Text(
+                        pending
+                            ? 'Trả lời lời mời'
+                            : 'Lời mời · ${invitationStatusLine(state, inv)}',
+                        style: const TextStyle(
+                            fontSize: HubFontSize.caption,
+                            fontWeight: FontWeight.w700),
+                      ),
+                      onPressed: () => openInvitation(context, inv.id),
+                    );
+                  }),
                 if (msg.convertedToTask)
                   StatusPill(
                     label: 'Đã tạo Việc nhà',

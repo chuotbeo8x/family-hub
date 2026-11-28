@@ -357,3 +357,14 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - **Hồ sơ thành viên** (`MemberProfileScreen`): mở từ tab Gia đình, Cài đặt → Thành viên, tên người trong màn chi tiết, thẻ Nhịp cầu yêu thương, ảnh đại diện trong tin nhắn. Có Gọi, Nhắn, Sửa (chỉ quản trị); thông tin, sức khoẻ, việc đang làm, học tập của người đó. Ai trong nhà cũng xem được.
   - **Tin nhắn:** tab Tin nhắn là danh sách trò chuyện: Cả nhà, Thư ông bà, Bảng tin dòng họ, và **nhắn riêng** từng người ("Tin nhắn mới"). Mỗi tin có **chuỗi trả lời** riêng (dòng "2 trả lời · 1 mới" mở màn chuỗi); trả lời một câu trả lời vẫn vào cùng chuỗi. Bảng tin họ: chỉ ban quản trị đăng tin mới, ai cũng trả lời trong chuỗi.
   - Dữ liệu vẫn lưu trên máy; mỗi tin đã có mã cuộc trò chuyện, `threadRootId`, `participantIds` để đồng bộ nguyên dạng khi nối máy chủ (bảng `space_messages`).
+
+## DEC-032: Lời mời dự (ăn cỗ, giỗ, cơm nhà) và ngày âm lịch
+- **Trạng thái:** Đã chốt (28/11/2026).
+- **Lời mời:**
+  - Tạo từ một sự kiện trong Lịch (sự kiện tự tạo hoặc ngày giỗ từ gia phả): nút **"Mời mọi người"**. Chọn người mời (mặc định cả sổ), hạn trả lời, 6/8/10 người một mâm, lời nhắn. Sổ Dòng họ chỉ ban quản trị mời; sổ Gia đình ai cũng mời được.
+  - Gửi đi: một tin có thẻ lời mời trong Cả nhà / Bảng tin dòng họ (hỏi đáp trong chuỗi trả lời của tin đó) + thông báo cho người được mời.
+  - Người được mời: màn lời mời có 3 nút lớn **Đi / Chưa chắc / Không đi**; chọn Đi thì nhập số người lớn, trẻ em; một người trả lời cho cả nhà mình. Sửa được tới hạn trả lời hoặc tới khi chốt.
+  - Người mời: tổng người, lớn/nhỏ, số mâm; nhóm Đi / Chưa chắc / Không đi / **Chưa trả lời** (nút Nhắc = tin nhắn riêng, nút Gọi); **Chốt số**; gửi bảng số cho bếp / nhà hàng; sửa, huỷ lời mời.
+  - Hiện ở: Hôm nay ("Lời mời cần trả lời"), Lịch, tin nhắn, thông báo, Hộp thư → Cần duyệt. Bỏ 2 sự kiện viết cứng; thông báo giỗ trỏ đúng lời mời của ngày giỗ đó.
+- **Ngày âm lịch:** bộ chọn ngày có hai tab Dương lịch / Âm lịch, luôn hiện ngày tương ứng. Sự kiện chọn theo âm lịch có thể **lặp hằng năm theo âm lịch**; bật "Ngày giỗ" (cả ở Gia đình) thì mặc định âm lịch và lặp hằng năm. Ngày 30 rơi vào tháng thiếu thì lấy ngày 29. Form người đã mất trong Gia phả chọn ngày giỗ bằng bộ chọn này, bỏ giá trị điền sẵn.
+- **Mã người:** thuốc, tiêm chủng, lịch thi, khuyến học lưu `memberIds` theo người được chọn; hồ sơ tìm theo mã, dữ liệu cũ mới dò theo tên. Thẻ người còn sống trong Gia phả có nút "Xem hồ sơ".

@@ -5,7 +5,10 @@ import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
+import '../../../core/widgets/hub_lunar_date_picker.dart';
+import '../../members/presentation/member_profile_screen.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../data/genealogy_state.dart';
@@ -405,6 +408,20 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                   ),
                   const SizedBox(height: HubSpacing.sm),
                 ],
+                if (member.isAlive && appState != null) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.person_outline_rounded, size: 18),
+                      label: _fitLabel('Xem hồ sơ'),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        openMemberProfile(context, member.id);
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: HubSpacing.xs),
+                ],
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.tonalIcon(
@@ -480,14 +497,18 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
     String province = existing?.province ?? '';
     final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
     final bioCtrl = TextEditingController(text: existing?.biography ?? '');
-    final lunarDayCtrl = TextEditingController(
-      text: existing?.deathLunarDay != null ? '${existing!.deathLunarDay}' : '15',
-    );
-    final lunarMonthCtrl = TextEditingController(
-      text: existing?.deathLunarMonth != null
-          ? '${existing!.deathLunarMonth}'
-          : '8',
-    );
+    // Giỗ is chosen on the lunar calendar; nothing pre-filled.
+    HubDatePick? deathPick = existing?.deathLunarDay != null &&
+            existing?.deathLunarMonth != null
+        ? HubDatePick.fromLunar(LunarDate(
+            day: existing!.deathLunarDay!,
+            month: existing.deathLunarMonth!,
+            year: VietnameseLunarCalendar.solarToLunar(
+                    SolarDate.fromDateTime(DateTime.now()))
+                .year,
+            leap: existing.deathLunarLeap,
+          ))
+        : null;
     final burialPlaceCtrl =
         TextEditingController(text: existing?.burialPlace ?? '');
     final burialNoteCtrl =
@@ -521,7 +542,6 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
 
     String selectedSide = existing?.side ?? 'PATERNAL';
     bool isAlive = existing?.isAlive ?? true;
-    bool isLeapMonth = existing?.deathLunarLeap ?? false;
     String? duplicateWarning;
 
     openFullScreenForm(
@@ -542,9 +562,9 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
         final nextGen = parent != null
             ? parent.generation + 1
             : (existing?.generation ?? 1);
-        final dDay = !isAlive ? int.tryParse(lunarDayCtrl.text.trim()) : null;
-        final dMonth =
-            !isAlive ? int.tryParse(lunarMonthCtrl.text.trim()) : null;
+        final dDay = !isAlive ? deathPick?.lunar.day : null;
+        final dMonth = !isAlive ? deathPick?.lunar.month : null;
+        final isLeapMonth = !isAlive && (deathPick?.lunar.leap ?? false);
         final deathStr = (!isAlive && dDay != null && dMonth != null)
             ? '${dDay.toString().padLeft(2, '0')}/${dMonth.toString().padLeft(2, '0')}${isLeapMonth ? " nhuận" : ""} Âm'
             : null;
@@ -842,34 +862,11 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             ),
             if (!isAlive) ...[
               const SizedBox(height: HubSpacing.xs),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: lunarDayCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration:
-                          const InputDecoration(labelText: 'Ngày giỗ Âm'),
-                    ),
-                  ),
-                  const SizedBox(width: HubSpacing.sm),
-                  Expanded(
-                    child: TextField(
-                      controller: lunarMonthCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration:
-                          const InputDecoration(labelText: 'Tháng giỗ Âm'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: HubSpacing.xs),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Tháng nhuận Âm lịch'),
-                value: isLeapMonth,
-                onChanged: (v) =>
-                    setFormState(() => isLeapMonth = v ?? false),
+              HubLunarDateField(
+                label: 'Ngày giỗ (âm lịch)',
+                value: deathPick,
+                lunarDayMonthOnly: true,
+                onChanged: (v) => setFormState(() => deathPick = v),
               ),
               const Divider(height: 22),
               const Text(

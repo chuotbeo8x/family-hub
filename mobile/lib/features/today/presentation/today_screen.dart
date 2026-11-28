@@ -8,6 +8,7 @@ import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../calendar/presentation/calendar_item_detail_sheet.dart';
 import '../../notebook/presentation/heritage_module_view.dart';
+import '../../events/presentation/invitation_screens.dart';
 import '../../members/presentation/member_profile_screen.dart';
 import '../../notebook/presentation/item_detail_sheets.dart';
 
@@ -1359,6 +1360,19 @@ class _TodayScreenState extends State<TodayScreen> {
           ),
 
         HubGap.lg,
+
+        // Invitations waiting for my answer (giỗ, cơm cuối tuần…).
+        if (state.pendingInvitationsForMe().isNotEmpty) ...[
+          const SectionHeader(title: 'Lời mời cần trả lời'),
+          HubGap.xs,
+          HubListGroup(
+            children: [
+              for (final inv in state.pendingInvitationsForMe())
+                InvitationRow(invitation: inv),
+            ],
+          ),
+          HubGap.lg,
+        ],
 
         // 2. NHỊP CẦU YÊU THƯƠNG
         SectionHeader(

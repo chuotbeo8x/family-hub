@@ -48,6 +48,7 @@ void showVaccineEditor(
         state.addVaccine(VaccineShot(
           id: 'vac_${DateTime.now().millisecondsSinceEpoch}',
           memberName: resolvedMember,
+          memberIds: memberIds,
           name: nameCtrl.text.trim(),
           scheduledDate: dateCtrl.text.trim(),
           clinicNote: noteCtrl.text.trim(),
@@ -56,6 +57,7 @@ void showVaccineEditor(
       } else {
         state.updateVaccine(existing.copyWith(
           memberName: resolvedMember,
+          memberIds: memberIds,
           name: nameCtrl.text.trim(),
           scheduledDate: dateCtrl.text.trim(),
           clinicNote: noteCtrl.text.trim(),
@@ -165,6 +167,7 @@ void showMedicineEditor(
           timeLabel: timeLabel,
           dosage: dosageCtrl.text,
           memberName: resolvedMember,
+          memberIds: memberIds,
           alarmEnabled: alarmEnabled,
           mealTiming: mealTiming,
           repeatDays: normalizedDays,
@@ -175,6 +178,7 @@ void showMedicineEditor(
           timeLabel: timeLabel.trim(),
           dosage: dosageCtrl.text.trim(),
           memberName: resolvedMember,
+          memberIds: memberIds,
           alarmEnabled: alarmEnabled,
           mealTiming: mealTiming,
           repeatDays: normalizedDays,
@@ -349,6 +353,7 @@ void showExamEditor(
         state.addExamSchedule(ExamSchedule(
           id: 'ex_${DateTime.now().millisecondsSinceEpoch}',
           studentName: resolvedStudent,
+          memberIds: studentIds,
           title: titleCtrl.text.trim(),
           examDate: dateCtrl.text.trim(),
           notes: notesCtrl.text.trim(),
@@ -357,6 +362,7 @@ void showExamEditor(
       } else {
         state.updateExamSchedule(existing.copyWith(
           studentName: resolvedStudent,
+          memberIds: studentIds,
           title: titleCtrl.text.trim(),
           examDate: dateCtrl.text.trim(),
           notes: notesCtrl.text.trim(),
@@ -456,6 +462,7 @@ void showScholarshipEditor(
       final award = ScholarshipAward(
         id: existing?.id ?? 'sch_${DateTime.now().millisecondsSinceEpoch}',
         studentName: resolvedName,
+        memberIds: studentIds,
         achievement: achCtrl.text.trim(),
         schoolYear: yearCtrl.text.trim(),
         rewardAmount: amt,

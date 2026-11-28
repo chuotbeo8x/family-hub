@@ -3,7 +3,7 @@ import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
-import '../../inbox/presentation/inbox_hub_screen.dart';
+import '../../events/presentation/invitation_screens.dart';
 import '../../notebook/presentation/heritage_module_view.dart';
 import '../../../core/utils/money_format.dart';
 
@@ -40,9 +40,18 @@ void showUnifiedCalendarItemDetailSheet(
       ? state.genealogy.findMember(item.burialMemberId!)
       : null;
   final hasBurialRoute = burialMember != null && burialMember.hasBurialInfo;
-  final supportsRsvp = isAnnivOrMoon ||
-      item.sourceId == 'ev_1' ||
-      item.sourceId == 'ev_2';
+  // Invitations attach to custom events and family-tree giỗ, one per
+  // occurrence.
+  final inviteKey = state.invitationKeyForItem(item);
+  final invitation = state.invitationForEventKey(inviteKey);
+  final now = DateTime.now();
+  final isUpcoming = !item.date
+      .isBefore(DateTime(now.year, now.month, now.day));
+  final canStartInvite = invitation == null &&
+      isUpcoming &&
+      (isCustom || item.id.startsWith('u_anniv_')) &&
+      item.space != AppSpace.personal &&
+      state.canInviteIn(item.space);
 
   showModalBottomSheet(
     context: context,
@@ -266,17 +275,31 @@ void showUnifiedCalendarItemDetailSheet(
                     },
                   ),
                 ],
-                if (supportsRsvp) ...[
+                if (invitation != null) ...[
                   const SizedBox(height: HubSpacing.xs),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.groups_rounded, size: 19),
-                    label: const Text('Xác nhận đi dự & số mâm cỗ'),
+                    label: Text(
+                      'Lời mời · ${invitationStatusLine(state, invitation)}',
+                    ),
                     onPressed: () {
                       Navigator.pop(ctx);
-                      Navigator.of(context).push(
-                        HubPageRoute<void>(
-                          builder: (_) => const InboxHubScreen(initialTab: 2),
-                        ),
+                      openInvitation(context, invitation.id);
+                    },
+                  ),
+                ] else if (canStartInvite) ...[
+                  const SizedBox(height: HubSpacing.xs),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.group_add_rounded, size: 19),
+                    label: const Text('Mời mọi người'),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      showInvitationForm(
+                        context,
+                        eventKey: inviteKey,
+                        title: item.title,
+                        eventDate: item.date,
+                        space: item.space,
                       );
                     },
                   ),

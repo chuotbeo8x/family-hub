@@ -557,3 +557,140 @@ class RsvpSummary {
     );
   }
 }
+
+/// An invitation to an event (giỗ, cơm cuối tuần, mừng thọ…). Answers are
+/// [EventRsvp]s whose `eventId` is this invitation's [id].
+class EventInvitation {
+  final String id;
+
+  /// Which calendar occurrence it is for: a custom event id, `evId@year`
+  /// for a yearly lunar event, or the family-tree giỗ item id.
+  final String eventKey;
+  final String title;
+  final String eventDateIso;
+  final String dateLabel;
+  final AppSpace space;
+  final String hostPersonId;
+  final String hostName;
+  final List<String> inviteeIds;
+  final String? deadlineIso;
+  final int seatsPerTable;
+  final String note;
+  final bool locked;
+  final bool cancelled;
+  final String? messageId;
+  final String createdAtIso;
+
+  const EventInvitation({
+    required this.id,
+    required this.eventKey,
+    required this.title,
+    required this.eventDateIso,
+    required this.dateLabel,
+    required this.space,
+    required this.hostPersonId,
+    required this.hostName,
+    required this.inviteeIds,
+    this.deadlineIso,
+    this.seatsPerTable = 6,
+    this.note = '',
+    this.locked = false,
+    this.cancelled = false,
+    this.messageId,
+    required this.createdAtIso,
+  });
+
+  DateTime? get deadline =>
+      deadlineIso == null ? null : DateTime.tryParse(deadlineIso!);
+
+  DateTime? get eventDate => DateTime.tryParse(eventDateIso);
+
+  String get deadlineLabel {
+    final d = deadline;
+    if (d == null) return '';
+    return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
+  }
+
+  /// Past the reply-by day (the whole day still counts).
+  bool isPastDeadline(DateTime now) {
+    final d = deadline;
+    if (d == null) return false;
+    final today = DateTime(now.year, now.month, now.day);
+    return today.isAfter(DateTime(d.year, d.month, d.day));
+  }
+
+  EventInvitation copyWith({
+    String? title,
+    String? dateLabel,
+    List<String>? inviteeIds,
+    String? deadlineIso,
+    bool clearDeadline = false,
+    int? seatsPerTable,
+    String? note,
+    bool? locked,
+    bool? cancelled,
+    String? messageId,
+  }) =>
+      EventInvitation(
+        id: id,
+        eventKey: eventKey,
+        title: title ?? this.title,
+        eventDateIso: eventDateIso,
+        dateLabel: dateLabel ?? this.dateLabel,
+        space: space,
+        hostPersonId: hostPersonId,
+        hostName: hostName,
+        inviteeIds: inviteeIds ?? this.inviteeIds,
+        deadlineIso: clearDeadline ? null : (deadlineIso ?? this.deadlineIso),
+        seatsPerTable: seatsPerTable ?? this.seatsPerTable,
+        note: note ?? this.note,
+        locked: locked ?? this.locked,
+        cancelled: cancelled ?? this.cancelled,
+        messageId: messageId ?? this.messageId,
+        createdAtIso: createdAtIso,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'eventKey': eventKey,
+        'title': title,
+        'eventDateIso': eventDateIso,
+        'dateLabel': dateLabel,
+        'space': space.name,
+        'hostPersonId': hostPersonId,
+        'hostName': hostName,
+        'inviteeIds': inviteeIds,
+        'deadlineIso': deadlineIso,
+        'seatsPerTable': seatsPerTable,
+        'note': note,
+        'locked': locked,
+        'cancelled': cancelled,
+        'messageId': messageId,
+        'createdAtIso': createdAtIso,
+      };
+
+  factory EventInvitation.fromJson(Map<String, dynamic> j) => EventInvitation(
+        id: j['id'] as String,
+        eventKey: j['eventKey'] as String? ?? '',
+        title: j['title'] as String? ?? '',
+        eventDateIso: j['eventDateIso'] as String? ?? '',
+        dateLabel: j['dateLabel'] as String? ?? '',
+        space: AppSpace.values.firstWhere(
+          (s) => s.name == j['space'],
+          orElse: () => AppSpace.family,
+        ),
+        hostPersonId: j['hostPersonId'] as String? ?? '',
+        hostName: j['hostName'] as String? ?? '',
+        inviteeIds: (j['inviteeIds'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
+        deadlineIso: j['deadlineIso'] as String?,
+        seatsPerTable: (j['seatsPerTable'] as num?)?.toInt() ?? 6,
+        note: j['note'] as String? ?? '',
+        locked: j['locked'] as bool? ?? false,
+        cancelled: j['cancelled'] as bool? ?? false,
+        messageId: j['messageId'] as String?,
+        createdAtIso: j['createdAtIso'] as String? ?? '',
+      );
+}

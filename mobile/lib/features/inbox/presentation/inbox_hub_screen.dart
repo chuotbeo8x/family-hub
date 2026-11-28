@@ -3,7 +3,7 @@ import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
-import '../../../core/widgets/hub_select.dart';
+import '../../events/presentation/invitation_screens.dart';
 import 'conversation_screens.dart';
 import 'notification_grouping.dart';
 
@@ -506,7 +506,11 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           icon: Icons.shield_rounded,
         );
       case NotificationActionType.openRsvp:
-        setState(() => _activeTab = 2);
+        if (state.invitationById(item.actionTargetId) != null) {
+          await openInvitation(context, item.actionTargetId!);
+        } else {
+          setState(() => _activeTab = 2);
+        }
       case NotificationActionType.openMessages:
         await openConversation(
           context,
@@ -536,20 +540,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         .where((i) => i.isValidAt(DateTime.now()))
         .toList();
 
-    final rsvpTargets = [
-      (
-        id: 'ev_1',
-        title: 'Họp trù bị & Lễ Giỗ Tổ Đại Tộc',
-        subtitle: 'Nhà thờ Tổ Đông Sơn • Chốt số mâm cỗ (6 người/mâm)',
-        space: AppSpace.clan,
-      ),
-      (
-        id: 'ev_2',
-        title: 'Bữa cơm cuối tuần mời Ông Bà sang chơi',
-        subtitle: '11:30 Chủ Nhật • Chuẩn bị lẩu gà lá é',
-        space: AppSpace.family,
-      ),
-    ];
+    final myInvitations = state.invitationsForMe();
 
     return ListView(
       physics: AppTheme.scrollPhysics,
@@ -682,20 +673,24 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           ],
 
         const SizedBox(height: HubSpacing.md),
-        // Section 2: Event RSVP & Banquet Table Estimator
-        const SectionHeader(title: 'Xác nhận đi dự & số mâm cỗ'),
+        // Section 2: invitations I host or am invited to
+        SectionHeader(title: 'Lời mời (${myInvitations.length})'),
         const SizedBox(height: HubSpacing.xs),
-        for (final target in rsvpTargets) ...[
-          _buildRsvpEventCard(
-            context,
-            state,
-            eventId: target.id,
-            title: target.title,
-            subtitle: target.subtitle,
-            space: target.space,
+        if (myInvitations.isEmpty)
+          SoftSurfaceCard(
+            padding: const EdgeInsets.all(HubSpacing.md),
+            child: Text(
+              'Chưa có lời mời nào. Mời mọi người từ một sự kiện trong Lịch.',
+              style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context)),
+            ),
+          )
+        else
+          HubListGroup(
+            children: [
+              for (final inv in myInvitations) InvitationRow(invitation: inv),
+            ],
           ),
-          const SizedBox(height: HubSpacing.sm),
-        ],
+        const SizedBox(height: HubSpacing.md),
 
         if (activeInvites.isNotEmpty) ...[
           const SizedBox(height: HubSpacing.xs),
@@ -758,349 +753,4 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     );
   }
 
-  Widget _buildRsvpEventCard(
-    BuildContext context,
-    FamilyHubState state, {
-    required String eventId,
-    required String title,
-    required String subtitle,
-    required AppSpace space,
-  }) {
-    final summary = state.rsvpSummaryForEvent(eventId);
-    final responses = state.rsvpsForEvent(eventId);
-    final myRsvp = state.myRsvpForEvent(eventId);
-    final accent =
-        space == AppSpace.clan ? AppTheme.primaryAmber : AppTheme.primaryEmerald;
-
-    return SoftSurfaceCard(
-      padding: const EdgeInsets.all(HubSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              SoftIconBadge(
-                icon: space == AppSpace.clan
-                    ? Icons.temple_buddhist_rounded
-                    : Icons.dinner_dining_rounded,
-                color: accent,
-                size: 42,
-              ),
-              const SizedBox(width: HubSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: HubFontSize.body,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.ink(context),
-                      ),
-                    ),
-                    const SizedBox(height: HubSpacing.xxs),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: HubFontSize.caption,
-                        color: AppTheme.muted(context),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: HubSpacing.sm),
-          Container(
-            padding: const EdgeInsets.all(HubSpacing.sm),
-            decoration: BoxDecoration(
-              color: AppTheme.tintSurface(context, accent),
-              borderRadius: HubRadius.smAll,
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _metricCol(context, '${summary.totalPeople}', 'Tổng khách'),
-                _metricCol(context, '${summary.totalAdults}L / ${summary.totalChildren}N', 'Lớn / Nhỏ'),
-                _metricCol(
-                  context,
-                  '${summary.estimatedTables} mâm',
-                  'Dự kiến (6/mâm)',
-                  highlight: accent,
-                ),
-              ],
-            ),
-          ),
-          if (responses.isNotEmpty) ...[
-            const SizedBox(height: HubSpacing.xs),
-            for (final r in responses)
-              Padding(
-                padding: const EdgeInsets.only(bottom: HubSpacing.xxs),
-                child: Row(
-                  children: [
-                    Icon(
-                      r.status == RsvpStatus.going
-                          ? Icons.check_circle_rounded
-                          : (r.status == RsvpStatus.maybe
-                              ? Icons.help_outline_rounded
-                              : Icons.cancel_outlined),
-                      size: 15,
-                      color: r.status == RsvpStatus.going
-                          ? AppTheme.primaryEmerald
-                          : (r.status == RsvpStatus.maybe
-                              ? AppTheme.primaryAmber
-                              : AppTheme.inkMuted),
-                    ),
-                    const SizedBox(width: HubSpacing.xs),
-                    Expanded(
-                      child: Text(
-                        '${r.personName}: ${r.status.label}${r.status == RsvpStatus.going ? ' (${r.adultsCount} lớn, ${r.childrenCount} nhỏ)' : ''}${r.note.isNotEmpty ? ' • ${r.note}' : ''}',
-                        style: TextStyle(
-                          fontSize: HubFontSize.caption,
-                          color: AppTheme.inkSecondaryOf(context),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-          const SizedBox(height: HubSpacing.xs),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.tonalIcon(
-              icon: Icon(
-                myRsvp == null ? Icons.how_to_reg_rounded : Icons.edit_rounded,
-                size: 17,
-              ),
-              label: Text(
-                myRsvp == null
-                    ? 'Xác nhận tham dự của nhà mình'
-                    : 'Sửa xác nhận (${myRsvp.status.label})',
-              ),
-              onPressed: () => _showRsvpDialog(
-                context,
-                state,
-                eventId: eventId,
-                eventTitle: title,
-                space: space,
-                existing: myRsvp,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _metricCol(
-    BuildContext context,
-    String value,
-    String label, {
-    Color? highlight,
-  }) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: HubFontSize.body,
-            fontWeight: FontWeight.w800,
-            color: highlight ?? AppTheme.ink(context),
-          ),
-        ),
-        const SizedBox(height: HubSpacing.xxs),
-        Text(
-          label,
-          style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _showRsvpDialog(
-    BuildContext context,
-    FamilyHubState state, {
-    required String eventId,
-    required String eventTitle,
-    required AppSpace space,
-    EventRsvp? existing,
-  }) async {
-    var status = existing?.status ?? RsvpStatus.going;
-    var adults = existing?.adultsCount ?? 2;
-    var children = existing?.childrenCount ?? 1;
-    final noteCtrl = TextEditingController(text: existing?.note ?? '');
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: AppTheme.cardColor(context),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const HubSheetHandle(),
-                const SizedBox(height: HubSpacing.sm),
-                Text(
-                  'Xác nhận tham dự: $eventTitle',
-                  style: TextStyle(
-                    fontSize: HubFontSize.title,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.ink(ctx),
-                  ),
-                ),
-                const SizedBox(height: HubSpacing.sm),
-                HubChoiceChips<RsvpStatus>(
-                  label: 'Trạng thái tham dự',
-                  value: status,
-                  options: const [
-                    HubSelectOption(
-                      value: RsvpStatus.going,
-                      label: 'Tham dự',
-                      icon: Icons.check_circle_rounded,
-                    ),
-                    HubSelectOption(
-                      value: RsvpStatus.maybe,
-                      label: 'Chưa chắc',
-                      icon: Icons.help_outline_rounded,
-                    ),
-                    HubSelectOption(
-                      value: RsvpStatus.declined,
-                      label: 'Bận / Gửi lễ',
-                      icon: Icons.cancel_outlined,
-                    ),
-                  ],
-                  onChanged: (v) => setSheetState(() => status = v),
-                ),
-                if (status == RsvpStatus.going) ...[
-                  const SizedBox(height: HubSpacing.sm),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _counterBox(
-                          ctx,
-                          label: 'Người lớn',
-                          value: adults,
-                          onChanged: (v) => setSheetState(() => adults = v),
-                        ),
-                      ),
-                      const SizedBox(width: HubSpacing.sm),
-                      Expanded(
-                        child: _counterBox(
-                          ctx,
-                          label: 'Trẻ em',
-                          value: children,
-                          onChanged: (v) => setSheetState(() => children = v),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: HubSpacing.sm),
-                TextField(
-                  controller: noteCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Ghi chú',
-                  ),
-                ),
-                const SizedBox(height: HubSpacing.md),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 50),
-                  ),
-                  icon: const Icon(Icons.check_rounded),
-                  label: const Text('Lưu xác nhận'),
-                  onPressed: () {
-                    state.submitEventRsvp(
-                      eventId: eventId,
-                      eventTitle: eventTitle,
-                      space: space,
-                      status: status,
-                      adultsCount: adults,
-                      childrenCount: children,
-                      note: noteCtrl.text,
-                    );
-                    HubHaptics.medium();
-                    Navigator.of(ctx).pop();
-                    showHubSnackBar(
-                      context,
-                      'Đã cập nhật, số mâm đã tính lại.',
-                      icon: Icons.event_available_rounded,
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    noteCtrl.dispose();
-  }
-
-  Widget _counterBox(
-    BuildContext context, {
-    required String label,
-    required int value,
-    required ValueChanged<int> onChanged,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.xs),
-      decoration: BoxDecoration(
-        color: AppTheme.subtleBg(context),
-        borderRadius: HubRadius.smAll,
-      ),
-      child: Column(
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: HubFontSize.caption,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.muted(context),
-            ),
-          ),
-          const SizedBox(height: HubSpacing.xxs),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              IconButton(tooltip: 'Bớt một', 
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.remove_circle_outline_rounded),
-                onPressed: value > 0 ? () => onChanged(value - 1) : null,
-              ),
-              Text(
-                '$value',
-                style: TextStyle(
-                  fontSize: HubFontSize.title,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.ink(context),
-                ),
-              ),
-              IconButton(tooltip: 'Thêm một', 
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.add_circle_outline_rounded),
-                onPressed: value < 20 ? () => onChanged(value + 1) : null,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 }

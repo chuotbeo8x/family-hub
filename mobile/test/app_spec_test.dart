@@ -1244,14 +1244,17 @@ void main() {
       final storage = MemoryKeyValueStore();
       final state = FamilyHubState(storage: storage);
 
-      // Seed ev_1 has 4+1 (5) + 2+2 (4) = 9 people -> 2 tables
-      final initial = state.rsvpSummaryForEvent('ev_1');
+      // Keep the seed invitation open whatever today's date is.
+      state.updateInvitation(
+          state.invitationById('inv_1')!.copyWith(clearDeadline: true));
+      // Seed inv_1 has 4+1 (5) + 2+2 (4) = 9 people -> 2 tables
+      final initial = state.rsvpSummaryForEvent('inv_1');
       expect(initial.totalPeople, 9);
       expect(initial.estimatedTables, 2);
 
       // Submit Hùng's RSVP: 2 adults + 2 children = +4 -> 13 people -> ceil(13/6) = 3 mâm cỗ!
       state.submitEventRsvp(
-        eventId: 'ev_1',
+        eventId: 'inv_1',
         eventTitle: 'Họp trù bị & Lễ Giỗ Tổ Đại Tộc',
         space: AppSpace.clan,
         status: RsvpStatus.going,
@@ -1259,7 +1262,7 @@ void main() {
         childrenCount: 2,
         note: 'Nhà Hùng Mai có mặt đầy đủ',
       );
-      final updated = state.rsvpSummaryForEvent('ev_1');
+      final updated = state.rsvpSummaryForEvent('inv_1');
       expect(updated.totalPeople, 13);
       expect(updated.estimatedTables, 3);
 
@@ -1267,8 +1270,8 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 50));
       final reloaded = FamilyHubState(storage: storage);
       await reloaded.loadFromStorage();
-      expect(reloaded.rsvpSummaryForEvent('ev_1').totalPeople, 13);
-      expect(reloaded.rsvpSummaryForEvent('ev_1').estimatedTables, 3);
+      expect(reloaded.rsvpSummaryForEvent('inv_1').totalPeople, 13);
+      expect(reloaded.rsvpSummaryForEvent('inv_1').estimatedTables, 3);
     });
 
     testWidgets('AppBar Bell opens InboxHubScreen and navigates Notifications, Messages & RSVP tabs', (tester) async {
@@ -1302,8 +1305,8 @@ void main() {
       // Switch to Duyệt & RSVP tab
       await tester.tap(find.textContaining('Cần duyệt'));
       await tester.pumpAndSettle();
-      expect(find.text('Xác nhận đi dự & số mâm cỗ'), findsOneWidget);
-      expect(find.text('2 mâm'), findsOneWidget);
+      expect(find.text('Lời mời (2)'), findsOneWidget);
+      expect(find.text('Lễ Giỗ Tổ Đại Tộc'), findsOneWidget);
     });
   });
 

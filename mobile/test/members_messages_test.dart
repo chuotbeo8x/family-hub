@@ -108,6 +108,22 @@ void main() {
           contains('Thuốc Uống Tối'));
     });
 
+    test('items saved with member ids are found by id, not by name', () async {
+      final s = FamilyHubState();
+      await s.addMedicineDose(
+        title: 'Siro ho',
+        timeLabel: '20:00',
+        dosage: '5ml',
+        memberName: 'Cu Tí', // a nickname that matches nobody
+        memberIds: const ['fm3'],
+      );
+      expect(s.medicinesForPerson('m8').map((d) => d.title), contains('Siro ho'));
+      final back = MedicineDose.fromJson(
+          s.medicineDoses.firstWhere((d) => d.title == 'Siro ho').toJson());
+      expect(back.memberIds, ['fm3']);
+      expect(s.vaccinesForPerson('p_bap'), isNotEmpty);
+    });
+
     testWidgets('profile shows call, message and edit; Nhắn opens the chat',
         (t) async {
       final s = FamilyHubState();
