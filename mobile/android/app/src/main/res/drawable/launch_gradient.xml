@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gia Ký brand gradient: rose to coral to gold, top-left to bottom-right. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="315"
+        android:startColor="#E8365D"
+        android:centerColor="#FF6F61"
+        android:endColor="#F5B700"
+        android:type="linear" />
+</shape>

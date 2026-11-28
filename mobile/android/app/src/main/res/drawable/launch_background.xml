@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Splash before Flutter draws: white with the Gia Ký mark in the middle. -->
+<!-- Splash before Flutter draws: brand gradient with the white mark. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/white" />
+    <item android:drawable="@drawable/launch_gradient" />
     <item>
         <bitmap android:gravity="center" android:src="@drawable/splash_logo" />
     </item>

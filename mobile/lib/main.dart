@@ -7,6 +7,7 @@ import 'core/state/app_state.dart';
 import 'core/storage/local_database.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/hub_components.dart';
+import 'core/widgets/intro_splash.dart';
 import 'features/calendar/presentation/calendar_screen.dart';
 import 'features/hub/presentation/clan_start.dart';
 import 'features/hub/presentation/space_hub_screen.dart';
@@ -38,12 +39,15 @@ Future<void> main() async {
     alarmService: NativeLocalAlarmService(),
   );
   await state.loadFromStorage(enableFirstRunOnboarding: true);
-  runApp(FamilyHubApp(initialState: state));
+  runApp(FamilyHubApp(initialState: state, showIntro: true));
 }
 
 class FamilyHubApp extends StatefulWidget {
   final FamilyHubState? initialState;
-  const FamilyHubApp({super.key, this.initialState});
+
+  /// Animated opening screen over the app; only on a real cold start.
+  final bool showIntro;
+  const FamilyHubApp({super.key, this.initialState, this.showIntro = false});
 
   @override
   State<FamilyHubApp> createState() => _FamilyHubAppState();
@@ -52,6 +56,8 @@ class FamilyHubApp extends StatefulWidget {
 class _FamilyHubAppState extends State<FamilyHubApp>
     with WidgetsBindingObserver {
   late final FamilyHubState _state = widget.initialState ?? FamilyHubState();
+  late bool _introDone = !widget.showIntro;
+  final _introKey = GlobalKey();
 
   @override
   void initState() {
@@ -113,7 +119,20 @@ class _FamilyHubAppState extends State<FamilyHubApp>
                   data: mq.copyWith(
                     textScaler: combinedTextScaler(mq.textScaler, textScale),
                   ),
-                  child: child ?? const SizedBox.shrink(),
+                  child: Stack(
+                    children: [
+                      child ?? const SizedBox.shrink(),
+                      if (!_introDone)
+                        Positioned.fill(
+                          child: IntroSplash(
+                            key: _introKey,
+                            onDone: () {
+                              if (mounted) setState(() => _introDone = true);
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               );
             },
