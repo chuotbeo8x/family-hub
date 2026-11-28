@@ -1075,62 +1075,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       0xFFE11D48, // Rose
     ];
 
-    return ListView(
+    final list = ListView(
       padding: hubPagePadding(context, top: 8, bottom: 32),
       children: [
-        // Space selector pills
-        Row(
-          children: AppSpace.values.map((sp) {
-            final selected = _editingSpace == sp;
-            final spCfg = state.spaceSettings(sp);
-            return Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  right: sp != AppSpace.clan ? HubSpacing.xs : 0,
-                ),
-                child: GestureDetector(
-                  onTap: () => setState(() => _editingSpace = sp),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(vertical: HubSpacing.sm),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? spCfg.accentColor
-                          : AppTheme.cardColor(context),
-                      borderRadius: HubRadius.smAll,
-                      border: Border.all(
-                        color: selected
-                            ? spCfg.accentColor
-                            : AppTheme.borderNeutral.withValues(alpha: 0.6),
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        Icon(
-                          sp.icon,
-                          size: 18,
-                          color: selected ? Colors.white : spCfg.accentColor,
-                        ),
-                        const SizedBox(height: HubSpacing.xxs),
-                        Text(
-                          sp.shortLabel,
-                          style: TextStyle(
-                            fontSize: HubFontSize.caption,
-                            fontWeight: FontWeight.w700,
-                            color: selected
-                                ? Colors.white
-                                : AppTheme.ink(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: HubSpacing.md),
 
         if (!canManageSpace) ...[
           SoftSurfaceCard(
@@ -1607,6 +1554,74 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
         ),
         ],
+      ],
+    );
+    // Space switch pinned at the bottom, within thumb reach while scrolling.
+    return Column(
+      children: [
+        Expanded(child: list),
+        Material(
+          color: AppTheme.cardColor(context),
+          elevation: 6,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  HubSpacing.md, HubSpacing.sm, HubSpacing.md, HubSpacing.sm),
+              child: Row(
+          children: AppSpace.values.map((sp) {
+            final selected = _editingSpace == sp;
+            final spCfg = state.spaceSettings(sp);
+            return Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  right: sp != AppSpace.clan ? HubSpacing.xs : 0,
+                ),
+                child: GestureDetector(
+                  onTap: () => setState(() => _editingSpace = sp),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.symmetric(vertical: HubSpacing.sm),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? spCfg.accentColor
+                          : AppTheme.cardColor(context),
+                      borderRadius: HubRadius.smAll,
+                      border: Border.all(
+                        color: selected
+                            ? spCfg.accentColor
+                            : AppTheme.borderNeutral.withValues(alpha: 0.6),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(
+                          sp.icon,
+                          size: 18,
+                          color: selected ? Colors.white : spCfg.accentColor,
+                        ),
+                        const SizedBox(height: HubSpacing.xxs),
+                        Text(
+                          sp.shortLabel,
+                          style: TextStyle(
+                            fontSize: HubFontSize.caption,
+                            fontWeight: FontWeight.w700,
+                            color: selected
+                                ? Colors.white
+                                : AppTheme.ink(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+            ),
+          ),
+        ),
       ],
     );
   }

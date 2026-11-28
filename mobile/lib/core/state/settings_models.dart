@@ -1198,6 +1198,10 @@ class UnifiedCalendarItem {
   /// 'noi' | 'ngoai' | 'thongGia' for a giỗ (DEC-005).
   final String? familySide;
 
+  /// Holidays and solar terms: belong to no space, shown in every view,
+  /// with no space label.
+  final bool isCommon;
+
   const UnifiedCalendarItem({
     required this.id,
     required this.sourceId,
@@ -1213,6 +1217,7 @@ class UnifiedCalendarItem {
     this.isTombSweepingOccasion = false,
     this.burialMemberId,
     this.familySide,
+    this.isCommon = false,
   });
 }
 

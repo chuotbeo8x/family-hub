@@ -498,7 +498,12 @@ class _TasksModuleViewState extends State<TasksModuleView> {
       return true;
     }).toList();
 
-    final pendingCount = all.where((t) => !t.isCompletedAt(now)).length;
+    // Counts follow the "mine" switch so the numbers match the list.
+    final scope = _onlyMine
+        ? all.where((t) => state.isTaskAssignedToActingMember(t)).toList()
+        : all;
+    final pendingCount = scope.where((t) => !t.isCompletedAt(now)).length;
+    final doneCount = scope.length - pendingCount;
     final myCount =
         all.where((t) => state.isTaskAssignedToActingMember(t)).length;
 
@@ -512,24 +517,21 @@ class _TasksModuleViewState extends State<TasksModuleView> {
       body: ListView(
         padding: hubPagePadding(context, top: 12, bottom: HubSpacing.fabSafe),
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                FilterChip(
-                  avatar: const Icon(Icons.person_pin_rounded, size: 16),
-                  label: Text('Việc của tôi ($myCount)'),
-                  selected: _onlyMine,
-                  onSelected: (v) => setState(() => _onlyMine = v),
-                ),
-                const SizedBox(width: HubSpacing.xs),
-                _chip('Chưa xong ($pendingCount)', 'pending'),
-                const SizedBox(width: HubSpacing.xs),
-                _chip('Đã xong (${all.length - pendingCount})', 'done'),
-                const SizedBox(width: HubSpacing.xs),
-                _chip('Tất cả (${all.length})', 'all'),
-              ],
-            ),
+          HubSegmentedBar<String>(
+            value: _filter,
+            onChanged: (v) => setState(() => _filter = v),
+            items: [
+              (value: 'pending', label: 'Chưa xong ($pendingCount)', icon: null),
+              (value: 'done', label: 'Đã xong ($doneCount)', icon: null),
+              (value: 'all', label: 'Tất cả (${scope.length})', icon: null),
+            ],
+          ),
+          SwitchListTile.adaptive(
+            contentPadding: const EdgeInsets.symmetric(horizontal: HubSpacing.xxs),
+            dense: true,
+            value: _onlyMine,
+            onChanged: (v) => setState(() => _onlyMine = v),
+            title: Text('Chỉ việc của ${state.actingDisplayName} ($myCount)'),
           ),
           const SizedBox(height: HubSpacing.sm),
           if (filtered.isEmpty)
@@ -631,15 +633,6 @@ class _TasksModuleViewState extends State<TasksModuleView> {
             }),
         ],
       ),
-    );
-  }
-
-  Widget _chip(String label, String value) {
-    final selected = _filter == value;
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => setState(() => _filter = value),
     );
   }
 }
@@ -871,20 +864,25 @@ class PlansModuleView extends StatelessWidget {
       body: ListView(
         padding: hubPagePadding(context, top: 12, bottom: HubSpacing.fabSafe),
         children: [
-          // Ready-made checklists (DEC-012).
+          // Ready-made checklists (DEC-012), only those for this space.
+          if (planTemplatesFor(state.activeSpace).isNotEmpty)
           Text('Dùng mẫu có sẵn', style: HubText.label(context)),
           const SizedBox(height: HubSpacing.xs),
           Wrap(
             spacing: HubSpacing.xs,
             runSpacing: HubSpacing.xs,
             children: [
-              for (final t in planTemplates)
+              for (final t in planTemplatesFor(state.activeSpace))
                 ActionChip(
                   avatar: Icon(
                     switch (t.id) {
                       'gio' => Icons.local_fire_department_outlined,
                       'tet' => Icons.celebration_outlined,
-                      'dulich' => Icons.luggage_outlined,
+                      'dulich' || 'dulich1' => Icons.luggage_outlined,
+                      'gioto' => Icons.temple_buddhist_outlined,
+                      'tamo' => Icons.local_florist_outlined,
+                      'tusua' => Icons.construction_rounded,
+                      'khuyenhoc' => Icons.emoji_events_outlined,
                       _ => Icons.local_hospital_outlined,
                     },
                     size: 18,

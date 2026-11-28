@@ -66,15 +66,17 @@ void showUnifiedCalendarItemDetailSheet(
             const SizedBox(height: HubSpacing.md),
             Row(
               children: [
-                StatusPill(
-                  label: item.space.shortLabel,
-                  backgroundColor: state
-                      .spaceSettings(item.space)
-                      .accentColor
-                      .withValues(alpha: 0.14),
-                  textColor: state.spaceSettings(item.space).accentColor,
-                ),
-                const SizedBox(width: HubSpacing.xs),
+                if (!item.isCommon) ...[
+                  StatusPill(
+                    label: item.space.shortLabel,
+                    backgroundColor: state
+                        .spaceSettings(item.space)
+                        .accentColor
+                        .withValues(alpha: 0.14),
+                    textColor: state.spaceSettings(item.space).accentColor,
+                  ),
+                  const SizedBox(width: HubSpacing.xs),
+                ],
                 StatusPill(
                   label: item.sourceType.label,
                   backgroundColor:

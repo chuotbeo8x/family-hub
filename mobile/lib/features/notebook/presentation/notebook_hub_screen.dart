@@ -348,7 +348,10 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         icon: single?.icon ?? Icons.favorite_rounded,
         color: AppTheme.loveRose,
         hasAlert: state.isModuleEnabled(OptionalModule.health, space) &&
-            (pendingVaccines > 0 || takenMeds < spaceMeds.length),
+            (pendingVaccines > 0 ||
+                takenMeds < spaceMeds.length ||
+                state.lowMedicines().isNotEmpty ||
+                (space == AppSpace.family && state.vitalAlerts().isNotEmpty)),
         children: lifeChildren,
       ));
     }
@@ -383,6 +386,10 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           : 'Bảo mật riêng tư',
       icon: Icons.shield_rounded,
       color: AppTheme.royalIndigo,
+      hasAlert: state.expiringDocs().any((e) =>
+              e.daysLeft <= 30 && ownerCodeToSpace(e.doc.spaceOwner) == space) ||
+          (state.isModuleEnabled(OptionalModule.vehicles, space) &&
+              state.servicesDue.any((d) => d.vehicle.spaceOwner == space)),
       children: assetChildren,
     ));
 
@@ -453,6 +460,9 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 : '${spaceAwards.length} suất khen thưởng'),
         icon: single?.icon ?? Icons.emoji_events_rounded,
         color: AppTheme.primaryAmberDark,
+        hasAlert: state.canReviewScholarship &&
+            state.isModuleEnabled(OptionalModule.scholarship, space) &&
+            state.pendingScholarships.isNotEmpty,
         children: clanChildren,
       ));
     }
@@ -469,6 +479,16 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         spaceVehicles.length +
         spaceNotes.length +
         spaceAwards.length;
+
+    // Tiles with something to handle (red dot) come first; otherwise the
+    // usual order is kept.
+    final ordered = [
+      ...groups.where((g) => g.hasAlert),
+      ...groups.where((g) => !g.hasAlert),
+    ];
+    groups
+      ..clear()
+      ..addAll(ordered);
 
     // Opened from a notification: jump straight to the requested module.
     final pendingModule = state.consumeNotebookModule();

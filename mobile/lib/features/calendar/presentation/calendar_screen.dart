@@ -171,7 +171,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'calendar_add_event',
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Thêm lịch'),
+        label: const Text('Thêm sự kiện'),
         onPressed: () {
           HubHaptics.light();
           _showAddOrEditEventDialog(context, state);
@@ -352,6 +352,22 @@ class _CalendarScreenState extends State<CalendarScreen> {
             ),
           ],
           const SizedBox(height: HubSpacing.sm),
+
+          // Past due and not done (last 30 days).
+          Builder(builder: (_) {
+            final overdue = state.overdueCalendarItems(spaceFilter: _spaceFilter);
+            if (overdue.isEmpty) return const SizedBox.shrink();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SectionHeader(title: 'Quá hạn (${overdue.length})'),
+                const SizedBox(height: HubSpacing.xs),
+                for (final item in overdue)
+                  _buildCalendarItemCard(context, state, item, showDateBadge: true),
+                const SizedBox(height: HubSpacing.sm),
+              ],
+            );
+          }),
 
           // 4. Selected Day Agenda
           SectionHeader(
@@ -855,13 +871,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 children: [
                   Row(
                     children: [
-                      StatusPill(
-                        label: item.space.shortLabel,
-                        backgroundColor: spaceColor.withValues(alpha: 0.12),
-                        textColor: spaceColor,
-                        fontSize: HubFontSize.caption,
-                      ),
-                      const SizedBox(width: HubSpacing.xs),
+                      if (!item.isCommon) ...[
+                        StatusPill(
+                          label: item.space.shortLabel,
+                          backgroundColor: spaceColor.withValues(alpha: 0.12),
+                          textColor: spaceColor,
+                          fontSize: HubFontSize.caption,
+                        ),
+                        const SizedBox(width: HubSpacing.xs),
+                      ],
                       StatusPill(
                         label: item.sourceType.label,
                         backgroundColor: typeColor.withValues(alpha: 0.12),
@@ -883,6 +901,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         const SizedBox(width: HubSpacing.xs),
                         const Icon(Icons.check_circle_rounded,
                             size: 16, color: AppTheme.primaryEmerald),
+                      ],
+                      if (state.isCalendarItemOverdue(item)) ...[
+                        const SizedBox(width: HubSpacing.xs),
+                        StatusPill(
+                          label: 'Quá hạn',
+                          backgroundColor: HubColors.danger(context).tint,
+                          textColor: HubColors.danger(context).onTint,
+                          fontSize: HubFontSize.caption,
+                        ),
                       ],
                     ],
                   ),
@@ -974,7 +1001,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
     openFullScreenForm(
       context: context,
-      title: existing == null ? 'Thêm lịch' : 'Sửa lịch',
+      title: existing == null ? 'Thêm sự kiện' : 'Sửa sự kiện',
       deleteLabel: existing != null ? 'Xóa sự kiện này' : null,
       onDelete: existing != null
           ? () => state.removeCustomEvent(existing.id)

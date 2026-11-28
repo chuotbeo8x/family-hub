@@ -762,13 +762,15 @@ class _TodayScreenState extends State<TodayScreen> {
                 children: [
                   Row(
                     children: [
-                      StatusPill(
-                        label: item.space.shortLabel,
-                        backgroundColor: spColor.withValues(alpha: 0.12),
-                        textColor: spColor,
-                        fontSize: HubFontSize.caption,
-                      ),
-                      const SizedBox(width: HubSpacing.xs),
+                      if (!item.isCommon) ...[
+                        StatusPill(
+                          label: item.space.shortLabel,
+                          backgroundColor: spColor.withValues(alpha: 0.12),
+                          textColor: spColor,
+                          fontSize: HubFontSize.caption,
+                        ),
+                        const SizedBox(width: HubSpacing.xs),
+                      ],
                       if (showDate)
                         Text(
                           '${item.date.day}/${item.date.month}',
@@ -905,14 +907,9 @@ class _TodayScreenState extends State<TodayScreen> {
             ? 'Chào buổi trưa'
             : (now.hour < 18 ? 'Chào buổi chiều' : 'Chào buổi tối'));
     final IconData weatherIcon = userWeather == null
-        ? Icons.wb_sunny_outlined
-        : (userWeather.weatherCode >= 95
-            ? Icons.thunderstorm_rounded
-            : (userWeather.isHeavyRainOrStorm
-                ? Icons.water_drop_rounded
-                : (userWeather.isExtremeCold
-                    ? Icons.ac_unit_rounded
-                    : Icons.wb_sunny_rounded)));
+        ? Icons.cloud_queue_rounded
+        : weatherIconFor(userWeather.weatherCode,
+            night: now.hour < 6 || now.hour >= 18);
 
     return RefreshIndicator(
       color: season.isActive
@@ -1060,7 +1057,7 @@ class _TodayScreenState extends State<TodayScreen> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  '$timeGreeting, ${state.userProfile.nickname}',
+                                  '$timeGreeting, ${state.greetingName}',
                                   style: TextStyle(
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w600,
@@ -1089,15 +1086,6 @@ class _TodayScreenState extends State<TodayScreen> {
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Padding(
-                                padding: EdgeInsets.only(top: 2),
-                                child: Icon(
-                                  Icons.nights_stay_rounded,
-                                  size: 14,
-                                  color: Color(0xFFFDE68A),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
                                   '${todayLunar.day}/${todayLunar.month}${todayLunar.leap ? " nhuận" : ""} ÂL • Năm $canChi • Tiết $solarTerm',
@@ -2116,4 +2104,21 @@ class _MedicineRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Icon for a WMO weather code, by day or night.
+IconData weatherIconFor(int code, {bool night = false}) {
+  if (code >= 95) return Icons.thunderstorm_rounded;
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) {
+    return Icons.water_drop_rounded;
+  }
+  if ((code >= 71 && code <= 77) || code == 85 || code == 86) {
+    return Icons.ac_unit_rounded;
+  }
+  if (code == 45 || code == 48) return Icons.foggy;
+  if (code == 3) return Icons.cloud_rounded;
+  if (code == 1 || code == 2) {
+    return night ? Icons.nights_stay_rounded : Icons.wb_cloudy_rounded;
+  }
+  return night ? Icons.bedtime_rounded : Icons.wb_sunny_rounded;
 }

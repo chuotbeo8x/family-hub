@@ -367,13 +367,13 @@ void main() {
       await tester.tap(find.text('Lịch'));
       await tester.pumpAndSettle();
 
-      // Tap "Thêm lịch" FAB
-      await tester.tap(find.text('Thêm lịch'));
+      // Tap "Thêm sự kiện" FAB
+      await tester.tap(find.text('Thêm sự kiện'));
       await tester.pumpAndSettle();
 
       // Must NOT open a cramped AlertDialog — must open a full-screen Scaffold form
       expect(find.byType(AlertDialog), findsNothing);
-      expect(find.text('Thêm lịch'), findsOneWidget);
+      expect(find.text('Thêm sự kiện'), findsOneWidget);
       expect(find.text('Lưu'), findsWidgets);
 
       // Enter an event title and save
@@ -1473,7 +1473,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Ghi nhanh khoản chi'), findsOneWidget);
-      expect(find.text('Thu / Chi chi tiết'), findsOneWidget);
+      // Quick log pinned at the bottom; the detailed form opens from its ⚙.
+      expect(find.byTooltip('Thu / chi chi tiết'), findsOneWidget);
 
       // Scroll to Load More button for windowed 20-item history
       await tester.scrollUntilVisible(

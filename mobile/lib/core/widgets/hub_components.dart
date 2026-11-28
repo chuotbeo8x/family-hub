@@ -91,7 +91,12 @@ void showHubSnackBar(
     ..showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        duration: duration,
+        // Messages with a button (Hoàn tác, Sửa chi tiết…) also go away by
+        // themselves; a bit longer so there is time to tap.
+        duration: action != null && duration == const Duration(seconds: 3)
+            ? const Duration(seconds: 5)
+            : duration,
+        persist: false,
         margin: const EdgeInsets.fromLTRB(HubSpacing.md, 0, HubSpacing.md, HubSpacing.md),
         shape: RoundedRectangleBorder(borderRadius: HubRadius.smAll),
         content: Row(

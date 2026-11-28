@@ -2972,6 +2972,18 @@ class FamilyHubState extends ChangeNotifier {
     return null;
   }
 
+  /// Name for the greeting: whoever is using the phone now ("Ai đang
+  /// dùng máy"), as they are called at home ("Bà Hoa", "Hùng").
+  String get greetingName {
+    if (_actingMemberId == null) return _userProfile.nickname;
+    final parts = actingDisplayName.trim().split(RegExp(r'\s+'));
+    if (parts.length <= 1) return actingDisplayName;
+    const titles = {'ông', 'bà', 'bố', 'mẹ', 'bé', 'cô', 'chú', 'bác', 'anh', 'chị', 'em', 'cụ', 'dì', 'cậu', 'thím', 'mợ'};
+    return titles.contains(parts.first.toLowerCase())
+        ? '${parts.first} ${parts.last}'
+        : parts.last;
+  }
+
   String get actingDisplayName {
     if (_actingMemberId == null) return _userProfile.fullName;
     final found = _findSpaceMemberById(_actingMemberId!);
@@ -3670,9 +3682,9 @@ class FamilyHubState extends ChangeNotifier {
     ),
     const FamilyPlan(
       id: 'plan_2',
-      title: 'Tổ chức Lễ Giỗ Tổ Đại Tộc & Họp mặt cuối năm 2026',
-      startDate: '05/12/2026',
-      endDate: '06/12/2026',
+      title: 'Lo Lễ Giỗ Tổ Đại Tộc & họp họ 2026',
+      startDate: '05/11/2026',
+      endDate: '03/12/2026',
       leader: 'Nguyễn Khắc Cường',
       leaderId: 'cm1',
       budgetVnd: 18000000,
@@ -3698,6 +3710,25 @@ class FamilyHubState extends ChangeNotifier {
             assignee: 'Nguyễn Minh Tuấn',
             assigneeId: 'cm2',
             done: false),
+      ],
+    ),
+    const FamilyPlan(
+      id: 'plan_clan_2',
+      title: 'Tu sửa mái và sân Nhà thờ Tổ',
+      startDate: '15/01/2027',
+      endDate: '15/03/2027',
+      leader: 'Nguyễn Khắc Cường',
+      leaderId: 'cm1',
+      budgetVnd: 120000000,
+      spentVnd: 0,
+      note: 'Mái ngói dột hai gian bên, sân lát gạch bị lún. Làm xong trước Thanh minh.',
+      spaceOwner: AppSpace.clan,
+      steps: [
+        PlanStep(id: 'ps_t1', title: 'Khảo sát hiện trạng, chụp ảnh', assignee: 'Nguyễn Minh Tuấn', assigneeId: 'cm2', done: true),
+        PlanStep(id: 'ps_t2', title: 'Xin báo giá ít nhất 2 nơi', assignee: 'Nguyễn Minh Tuấn', assigneeId: 'cm2', done: false),
+        PlanStep(id: 'ps_t3', title: 'Họp họ thống nhất hạng mục và mở đợt quỹ', assignee: 'Nguyễn Khắc Cường', assigneeId: 'cm1', done: false),
+        PlanStep(id: 'ps_t4', title: 'Xem ngày khởi công, làm lễ xin phép tổ tiên', assignee: 'Nguyễn Khắc Cường', assigneeId: 'cm1', done: false),
+        PlanStep(id: 'ps_t5', title: 'Nghiệm thu, báo cáo chi phí', assignee: 'Nguyễn Hùng', assigneeId: 'cm3', done: false),
       ],
     ),
     const FamilyPlan(
@@ -6718,7 +6749,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       id: 'clan_inc_1',
       title: 'Thu đóng góp Quỹ Họ & Khuyến Học năm 2026',
       amount: 32000000,
-      category: 'Quỹ họ',
+      category: 'Đóng góp theo đinh/hộ',
       isShared: false,
       isIncome: true,
       date: '10/11',
@@ -6729,7 +6760,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       id: 'clan_exp_1',
       title: 'Sắm lễ & tu sửa đèn điện Nhà thờ Họ',
       amount: 3500000,
-      category: 'Nhà thờ tổ',
+      category: 'Tu sửa từ đường',
       isShared: false,
       date: '18/11',
       note: 'Bác Cả và chú Tuấn nghiệm thu',
@@ -7946,7 +7977,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     const VaultDocument(
       id: 'v5',
       title: 'Giấy tờ đất & Bản sao Sắc phong Nhà thờ Họ',
-      type: 'Tư Liệu Họ',
+      type: 'Sắc phong',
       encryptedSize: '3.4 MB · đã khoá',
       updatedAt: '01/11/2026',
       spaceOwner: 'CLAN',
@@ -8555,6 +8586,43 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       a.year == b.year && a.month == b.month && a.day == b.day;
 
   /// Aggregates all scheduled items across every space and module for a date.
+  /// Past due and not done: one-time tasks, this month's bills, loan
+  /// installments, vaccines, vehicle inspections.
+  bool isCalendarItemOverdue(UnifiedCalendarItem it, [DateTime? now]) {
+    final t = now ?? DateTime.now();
+    final today = DateTime(t.year, t.month, t.day);
+    if (it.isCompleted || !it.date.isBefore(today)) return false;
+    if (it.id.startsWith('u_bill_')) {
+      return it.date.year == today.year && it.date.month == today.month;
+    }
+    if (it.id.startsWith('u_loan_') ||
+        it.id.startsWith('u_vac_') ||
+        it.id.startsWith('u_veh_insp_')) {
+      return true;
+    }
+    if (it.id.startsWith('u_task_')) {
+      for (final task in _tasks) {
+        if (task.id == it.sourceId) return task.recurrence == 'Một lần';
+      }
+    }
+    return false;
+  }
+
+  /// Overdue items of the last [days] days, oldest first.
+  List<UnifiedCalendarItem> overdueCalendarItems(
+      {AppSpace? spaceFilter, int days = 30, DateTime? now}) {
+    final t = now ?? DateTime.now();
+    final today = DateTime(t.year, t.month, t.day);
+    final out = <UnifiedCalendarItem>[];
+    for (var i = days; i >= 1; i--) {
+      final d = today.subtract(Duration(days: i));
+      for (final it in unifiedEventsForDate(d, spaceFilter: spaceFilter)) {
+        if (isCalendarItemOverdue(it, t)) out.add(it);
+      }
+    }
+    return out;
+  }
+
   List<UnifiedCalendarItem> unifiedEventsForDate(
     DateTime rawDate, {
     AppSpace? spaceFilter,
@@ -8622,13 +8690,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final mkSpace = mk.kind == CulturalMarkerKind.solarHoliday
           ? AppSpace.family
           : AppSpace.clan;
-      final allowSpace = spaceFilter == null ||
-          spaceFilter == mkSpace ||
-          (spaceFilter == AppSpace.family &&
-              mk.kind != CulturalMarkerKind.solarTerm);
+      // Holidays and solar terms are for everyone: shown whatever the
+      // space filter.
       final allowType =
           typeFilter == null || typeFilter == CalendarSourceType.holiday;
-      if (allowSpace && allowType) {
+      if (allowType) {
         items.add(UnifiedCalendarItem(
           id: 'u_hol_${mk.id}_${date.year}_${date.month}_${date.day}',
           sourceId: mk.id,
@@ -8640,6 +8706,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           lunarLabel: lunar.fullLabel,
           heritageKeyword: mk.heritageKeyword,
           isTombSweepingOccasion: mk.isTombSweepingOccasion,
+          isCommon: true,
         ));
       }
     }

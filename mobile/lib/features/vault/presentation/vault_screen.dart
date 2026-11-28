@@ -40,9 +40,12 @@ class _VaultScreenState extends State<VaultScreen> {
   }) async {
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final noteCtrl = TextEditingController(text: existing?.note ?? '');
-    String docType = existing?.type ?? 'CCCD';
     String spaceOwner =
         existing?.spaceOwner ?? spaceToOwnerCode(state.activeSpace);
+    // Clan papers stay in the clan; family and personal papers move only
+    // between those two.
+    final isClan = spaceOwner == 'CLAN';
+    String docType = existing?.type ?? (isClan ? 'Sắc phong' : 'CCCD');
     String? pickedImagePath;
     DateTime? expiry = existing == null
         ? null
@@ -129,7 +132,16 @@ class _VaultScreenState extends State<VaultScreen> {
               label: 'Phân loại',
               sheetTitle: 'Chọn phân loại giấy tờ',
               value: docType,
-              options: const [
+              options: isClan
+                  ? const [
+                      HubSelectOption(value: 'Sắc phong', label: 'Sắc phong', icon: Icons.workspace_premium_outlined, color: AppTheme.primaryAmber),
+                      HubSelectOption(value: 'Gia phả cổ', label: 'Gia phả cổ', icon: Icons.menu_book_outlined, color: AppTheme.primaryAmberDark),
+                      HubSelectOption(value: 'Đất từ đường', label: 'Giấy tờ đất từ đường', icon: Icons.home_work_outlined, color: AppTheme.loveRose),
+                      HubSelectOption(value: 'Biên bản họp họ', label: 'Biên bản họp họ', icon: Icons.groups_outlined, color: AppTheme.accentIndigo),
+                      HubSelectOption(value: 'Ảnh tư liệu', label: 'Ảnh tư liệu', icon: Icons.photo_library_outlined, color: AppTheme.primaryEmerald),
+                      HubSelectOption(value: 'Khác', label: 'Tư liệu khác', icon: Icons.description_outlined, color: AppTheme.inkMuted),
+                    ]
+                  : const [
                 HubSelectOption(
                   value: 'CCCD',
                   label: 'CCCD / Hộ chiếu',
@@ -183,19 +195,12 @@ class _VaultScreenState extends State<VaultScreen> {
                   color: AppTheme.primaryAmber,
                 ),
                 HubSelectOption(
-                  value: 'Tư Liệu Họ',
-                  label: 'Tư liệu Dòng họ',
-                  subtitle: 'Gia phả cổ, sắc phong, giấy tờ từ đường',
-                  icon: Icons.account_tree_outlined,
-                  color: AppTheme.accentIndigo,
-                ),
-                HubSelectOption(
                   value: 'Khác',
                   label: 'Giấy tờ quan trọng',
                   icon: Icons.description_outlined,
                   color: AppTheme.inkMuted,
                 ),
-              ],
+                    ],
               onChanged: (v) {
                 if (v != null) setFormState(() => docType = v);
               },
@@ -236,6 +241,7 @@ class _VaultScreenState extends State<VaultScreen> {
                     style: HubText.caption(pageCtx)),
               ),
             const SizedBox(height: HubSpacing.sm),
+            if (!isClan)
             HubChoiceChips<String>(
               label: 'Không gian lưu trữ',
               value: spaceOwner,
@@ -251,12 +257,6 @@ class _VaultScreenState extends State<VaultScreen> {
                   label: 'Gia đình',
                   icon: Icons.home_rounded,
                   color: AppTheme.primaryEmerald,
-                ),
-                HubSelectOption(
-                  value: 'CLAN',
-                  label: 'Dòng họ',
-                  icon: Icons.account_tree_rounded,
-                  color: AppTheme.primaryAmber,
                 ),
               ],
               onChanged: (v) => setFormState(() => spaceOwner = v),
