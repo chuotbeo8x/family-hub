@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../vehicles/presentation/vehicle_screens.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -22,7 +23,7 @@ void showUnifiedCalendarItemDetailSheet(
   final isBill = item.id.startsWith('u_bill_');
   final isLoan = item.id.startsWith('u_loan_');
   final isVaccine = item.id.startsWith('u_vac_');
-  final isVehicleInsp = item.id.startsWith('u_veh_insp_');
+  final isVehicleInsp = item.id.startsWith('u_veh_');
   final isTask = item.id.startsWith('u_task_');
   // Where a văn khấn could be assigned from here: this exact event, else
   // its kind of occasion.
@@ -232,14 +233,11 @@ void showUnifiedCalendarItemDetailSheet(
                   ),
                 if (isVehicleInsp)
                   FilledButton.icon(
-                    icon: const Icon(Icons.event_available_rounded),
-                    label: Text(item.isCompleted
-                        ? 'Hủy trạng thái đã đặt lịch'
-                        : 'Đã đặt lịch đăng kiểm'),
+                    icon: const Icon(Icons.directions_car_outlined),
+                    label: const Text('Xem xe'),
                     onPressed: () {
-                      HubHaptics.light();
-                      state.toggleInspectionBooked(item.sourceId);
                       Navigator.pop(ctx);
+                      openVehicle(context, item.sourceId);
                     },
                   ),
                 if (hasBurialRoute) ...[

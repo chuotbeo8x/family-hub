@@ -1477,6 +1477,7 @@ List<HubSelectOption<String>> financeCategoryOptions(AppSpace space, {required b
     o('Học tập', 'Học phí, sách vở, học thêm', Icons.school_outlined, AppTheme.accentIndigo),
     o('Mua sắm', 'Quần áo, đồ dùng', Icons.shopping_bag_outlined, AppTheme.accentSky),
     o('Trả nợ', 'Kỳ vay, trả góp', Icons.credit_card_outlined, AppTheme.inkMuted),
+    o('Xe cộ', 'Xăng, sạc điện, thuê pin, bảo dưỡng, gửi xe', Icons.directions_car_outlined, AppTheme.accentSky),
     if (space == AppSpace.family)
       o('Hiếu hỉ', 'Đám cưới, đám giỗ, thăm hỏi', Icons.favorite_outline_rounded, AppTheme.primaryAmber),
     if (space == AppSpace.personal)

@@ -803,11 +803,37 @@ class VehicleRecord {
   final String plate;
   final String driver;
   final int odometerKm;
+
+  /// dd/mm/yyyy or '' (motorbikes and e-bikes need none).
   final String inspectionDue;
   final String insuranceDue;
   final String maintenanceNote;
   final bool inspectionBooked;
   final AppSpace spaceOwner;
+
+  /// See [vehicleKinds]: car, ecar, moto, emoto, ebike.
+  final String kind;
+  final String? driverId;
+
+  /// Car road-maintenance fee (phí đường bộ), dd/mm/yyyy or ''.
+  final String roadFeeDue;
+
+  /// Monthly battery rent in đ; 0 = the battery is owned.
+  final int batteryRent;
+
+  /// Day of the month the rent is due (1-28).
+  final int batteryRentDay;
+
+  /// 'yyyy-mm' of the last month paid.
+  final String batteryRentPaidMonth;
+
+  /// Owned battery warranty: until a date and/or a km reading.
+  final String batteryWarrantyUntil;
+  final int batteryWarrantyKm;
+
+  /// Battery health in % (0 = not recorded) and when it was read.
+  final int batteryHealth;
+  final String batteryCheckedDate;
 
   const VehicleRecord({
     required this.id,
@@ -820,7 +846,21 @@ class VehicleRecord {
     this.maintenanceNote = '',
     this.inspectionBooked = false,
     this.spaceOwner = AppSpace.family,
+    this.kind = 'car',
+    this.driverId,
+    this.roadFeeDue = '',
+    this.batteryRent = 0,
+    this.batteryRentDay = 1,
+    this.batteryRentPaidMonth = '',
+    this.batteryWarrantyUntil = '',
+    this.batteryWarrantyKm = 0,
+    this.batteryHealth = 0,
+    this.batteryCheckedDate = '',
   });
+
+  VehicleKind get kindInfo => vehicleKindOf(kind);
+  bool get isElectric => kindInfo.electric;
+  bool get rentsBattery => isElectric && batteryRent > 0;
 
   VehicleRecord copyWith({
     String? name,
@@ -832,6 +872,16 @@ class VehicleRecord {
     String? maintenanceNote,
     bool? inspectionBooked,
     AppSpace? spaceOwner,
+    String? kind,
+    String? driverId,
+    String? roadFeeDue,
+    int? batteryRent,
+    int? batteryRentDay,
+    String? batteryRentPaidMonth,
+    String? batteryWarrantyUntil,
+    int? batteryWarrantyKm,
+    int? batteryHealth,
+    String? batteryCheckedDate,
   }) =>
       VehicleRecord(
         id: id,
@@ -844,6 +894,16 @@ class VehicleRecord {
         maintenanceNote: maintenanceNote ?? this.maintenanceNote,
         inspectionBooked: inspectionBooked ?? this.inspectionBooked,
         spaceOwner: spaceOwner ?? this.spaceOwner,
+        kind: kind ?? this.kind,
+        driverId: driverId ?? this.driverId,
+        roadFeeDue: roadFeeDue ?? this.roadFeeDue,
+        batteryRent: batteryRent ?? this.batteryRent,
+        batteryRentDay: batteryRentDay ?? this.batteryRentDay,
+        batteryRentPaidMonth: batteryRentPaidMonth ?? this.batteryRentPaidMonth,
+        batteryWarrantyUntil: batteryWarrantyUntil ?? this.batteryWarrantyUntil,
+        batteryWarrantyKm: batteryWarrantyKm ?? this.batteryWarrantyKm,
+        batteryHealth: batteryHealth ?? this.batteryHealth,
+        batteryCheckedDate: batteryCheckedDate ?? this.batteryCheckedDate,
       );
 
   Map<String, dynamic> toJson() => {
@@ -857,20 +917,44 @@ class VehicleRecord {
         'maintenanceNote': maintenanceNote,
         'inspectionBooked': inspectionBooked,
         'spaceOwner': spaceOwner.name,
+        'kind': kind,
+        'driverId': driverId,
+        'roadFeeDue': roadFeeDue,
+        'batteryRent': batteryRent,
+        'batteryRentDay': batteryRentDay,
+        'batteryRentPaidMonth': batteryRentPaidMonth,
+        'batteryWarrantyUntil': batteryWarrantyUntil,
+        'batteryWarrantyKm': batteryWarrantyKm,
+        'batteryHealth': batteryHealth,
+        'batteryCheckedDate': batteryCheckedDate,
       };
 
-  factory VehicleRecord.fromJson(Map<String, dynamic> j) => VehicleRecord(
-        id: j['id'] as String,
-        name: j['name'] as String,
-        plate: j['plate'] as String,
-        driver: j['driver'] as String,
-        odometerKm: (j['odometerKm'] as num).toInt(),
-        inspectionDue: j['inspectionDue'] as String,
-        insuranceDue: j['insuranceDue'] as String,
-        maintenanceNote: j['maintenanceNote'] as String? ?? '',
-        inspectionBooked: j['inspectionBooked'] as bool? ?? false,
-        spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
-      );
+  factory VehicleRecord.fromJson(Map<String, dynamic> j) {
+    final insp = j['inspectionDue'] as String? ?? '';
+    return VehicleRecord(
+      id: j['id'] as String,
+      name: j['name'] as String? ?? '',
+      plate: j['plate'] as String? ?? '',
+      driver: j['driver'] as String? ?? '',
+      odometerKm: (j['odometerKm'] as num?)?.toInt() ?? 0,
+      // Older saves wrote "Không bắt buộc" for motorbikes.
+      inspectionDue: insp.contains('Không') ? '' : insp,
+      insuranceDue: j['insuranceDue'] as String? ?? '',
+      maintenanceNote: j['maintenanceNote'] as String? ?? '',
+      inspectionBooked: j['inspectionBooked'] as bool? ?? false,
+      spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
+      kind: j['kind'] as String? ?? (insp.contains('Không') ? 'moto' : 'car'),
+      driverId: j['driverId'] as String?,
+      roadFeeDue: j['roadFeeDue'] as String? ?? '',
+      batteryRent: (j['batteryRent'] as num?)?.toInt() ?? 0,
+      batteryRentDay: (j['batteryRentDay'] as num?)?.toInt() ?? 1,
+      batteryRentPaidMonth: j['batteryRentPaidMonth'] as String? ?? '',
+      batteryWarrantyUntil: j['batteryWarrantyUntil'] as String? ?? '',
+      batteryWarrantyKm: (j['batteryWarrantyKm'] as num?)?.toInt() ?? 0,
+      batteryHealth: (j['batteryHealth'] as num?)?.toInt() ?? 0,
+      batteryCheckedDate: j['batteryCheckedDate'] as String? ?? '',
+    );
+  }
 }
 
 class VaccineShot {
@@ -1994,6 +2078,7 @@ class FamilyHubState extends ChangeNotifier {
     _classSchedules.clear();
     _maintenanceLogs.clear();
     _appliances.clear();
+    _applianceRepairs.clear();
     _scholarshipSubmissions.clear();
     _fundCampaigns.clear();
     _fundEntries.clear();
@@ -5266,11 +5351,21 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             priority: NotificationPriority.p2Reminder,
             category: NotificationCategory.task,
             title: '${d.log.kind}: ${d.vehicle.name}',
-            body: d.kmLeft <= 0
-                ? 'Đã quá mốc ${formatKm(d.log.nextKm)} km'
-                : 'Còn ${formatKm(d.kmLeft)} km tới mốc ${formatKm(d.log.nextKm)} km',
+            body: serviceDueText(d.log, d.kmLeft, d.daysLeft),
             createdAtIso: nowIso,
             timeLabel: 'ODO ${formatKm(d.vehicle.odometerKm)} km',
+          ));
+        }
+        for (final d in [...vehicleDeadlines(), ...applianceDeadlines()]) {
+          addItem(HubNotification(
+            id: 'live_asset_${d.assetId}_${d.what}',
+            space: d.space,
+            priority: d.daysLeft < 0 ? NotificationPriority.p1Action : NotificationPriority.p2Reminder,
+            category: d.isVehicle ? NotificationCategory.task : NotificationCategory.security,
+            title: '${d.what}: ${d.assetName}',
+            body: deadlineText(d),
+            createdAtIso: nowIso,
+            timeLabel: 'Hạn ${formatDdMmYyyy(d.date)}',
           ));
         }
       }
@@ -7520,6 +7615,28 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _commit();
   }
 
+  /// "Còn 300 km" / "Còn 5 ngày" / "Đã quá mốc…", whichever is closer.
+  static String serviceDueText(MaintenanceLog log, int kmLeft, int? daysLeft) {
+    final byKm = log.nextKm > 0;
+    if ((byKm && kmLeft <= 0) || (daysLeft != null && daysLeft < 0)) {
+      return byKm && kmLeft <= 0
+          ? 'Đã quá mốc ${formatKm(log.nextKm)} km'
+          : 'Đã quá hạn ${log.nextDate}';
+    }
+    final parts = [
+      if (byKm) 'còn ${formatKm(kmLeft)} km',
+      if (daysLeft != null) 'hoặc tới ${log.nextDate}',
+    ];
+    final t = parts.join(' ').replaceFirst(RegExp(r'^hoặc '), '');
+    return t.isEmpty ? '' : '${t[0].toUpperCase()}${t.substring(1)}';
+  }
+
+  static String deadlineText(AssetDeadline d) {
+    if (d.daysLeft < 0) return 'Đã quá hạn ${-d.daysLeft} ngày (${formatDdMmYyyy(d.date)})';
+    if (d.daysLeft == 0) return 'Hôm nay (${formatDdMmYyyy(d.date)})';
+    return 'Còn ${d.daysLeft} ngày (${formatDdMmYyyy(d.date)})';
+  }
+
   static String formatKm(int km) {
     final d = km.abs().toString();
     final b = StringBuffer();
@@ -7576,55 +7693,159 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // --- Bảo dưỡng xe
+  VehicleRecord? vehicleById(String id) => _vehicles.where((v) => v.id == id).firstOrNull;
+
+  /// Newest first (by date, then km).
   List<MaintenanceLog> maintenanceFor(String vehicleId) {
     final list = _maintenanceLogs.where((m) => m.vehicleId == vehicleId).toList()
-      ..sort((a, b) => b.km.compareTo(a.km));
+      ..sort((a, b) {
+        final da = parseDdMmYyyy(a.date) ?? DateTime(2000);
+        final db = parseDdMmYyyy(b.date) ?? DateTime(2000);
+        final c = db.compareTo(da);
+        return c != 0 ? c : b.km.compareTo(a.km);
+      });
     return list;
   }
 
-  /// Next service of each kind for a vehicle (latest log of that kind).
-  List<({MaintenanceLog log, int kmLeft})> nextServices(String vehicleId) {
-    final v = _vehicles.where((x) => x.id == vehicleId).firstOrNull;
+  /// Next service of each kind for a vehicle (latest log of that kind): due
+  /// at a km reading or a date, whichever comes first. [kmLeft] is huge when
+  /// the service has no km mark; [daysLeft] is null when it has no date.
+  List<({MaintenanceLog log, int kmLeft, int? daysLeft})> nextServices(String vehicleId,
+      {DateTime? now}) {
+    final v = vehicleById(vehicleId);
     if (v == null) return const [];
+    final today = _dateOnly(now ?? DateTime.now());
     final seen = <String>{};
-    final out = <({MaintenanceLog log, int kmLeft})>[];
+    final out = <({MaintenanceLog log, int kmLeft, int? daysLeft})>[];
     for (final m in maintenanceFor(vehicleId)) {
-      if (!seen.add(m.kind) || m.nextKm <= 0) continue;
-      out.add((log: m, kmLeft: m.nextKm - v.odometerKm));
+      if (!m.isService || !seen.add(m.kind)) continue;
+      final nd = parseDdMmYyyy(m.nextDate);
+      if (m.nextKm <= 0 && nd == null) continue;
+      out.add((
+        log: m,
+        kmLeft: m.nextKm > 0 ? m.nextKm - v.odometerKm : 1 << 30,
+        daysLeft: nd?.difference(today).inDays,
+      ));
     }
-    out.sort((a, b) => a.kmLeft.compareTo(b.kmLeft));
+    int urgency(({MaintenanceLog log, int kmLeft, int? daysLeft}) n) =>
+        [n.kmLeft ~/ 30, n.daysLeft ?? (1 << 30)].reduce((a, b) => a < b ? a : b);
+    out.sort((a, b) => urgency(a).compareTo(urgency(b)));
     return out;
   }
 
-  List<({VehicleRecord vehicle, MaintenanceLog log, int kmLeft})> get servicesDue {
-    final out = <({VehicleRecord vehicle, MaintenanceLog log, int kmLeft})>[];
+  bool _serviceSoon(({MaintenanceLog log, int kmLeft, int? daysLeft}) n) =>
+      n.kmLeft <= maintenanceSoonKm || (n.daysLeft != null && n.daysLeft! <= maintenanceSoonDays);
+
+  List<({VehicleRecord vehicle, MaintenanceLog log, int kmLeft, int? daysLeft})> get servicesDue {
+    final out = <({VehicleRecord vehicle, MaintenanceLog log, int kmLeft, int? daysLeft})>[];
     for (final v in _vehicles) {
       for (final n in nextServices(v.id)) {
-        if (n.kmLeft <= maintenanceSoonKm) {
-          out.add((vehicle: v, log: n.log, kmLeft: n.kmLeft));
+        if (_serviceSoon(n)) {
+          out.add((vehicle: v, log: n.log, kmLeft: n.kmLeft, daysLeft: n.daysLeft));
         }
       }
     }
     return out;
   }
 
-  /// Logs a service; the vehicle's ODO follows when the reading is higher.
+  static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  static DateTime addMonths(DateTime d, int months) {
+    final y = d.year + (d.month - 1 + months) ~/ 12;
+    final m = (d.month - 1 + months) % 12 + 1;
+    final last = DateTime(y, m + 1, 0).day;
+    return DateTime(y, m, d.day > last ? last : d.day);
+  }
+
+  /// Date the battery rent is due this month (or next, once paid).
+  DateTime? batteryRentDue(VehicleRecord v, {DateTime? now}) {
+    if (!v.rentsBattery) return null;
+    final today = _dateOnly(now ?? DateTime.now());
+    final key = '${today.year}-${today.month.toString().padLeft(2, '0')}';
+    final day = v.batteryRentDay.clamp(1, 28);
+    final thisMonth = DateTime(today.year, today.month, day);
+    return v.batteryRentPaidMonth == key ? addMonths(thisMonth, 1) : thisMonth;
+  }
+
+  /// Dates coming up for vehicles: inspection, insurance, road fee, battery
+  /// warranty (owned) and battery rent. [withinDays] ahead, plus overdue.
+  List<AssetDeadline> vehicleDeadlines({DateTime? now, int withinDays = 30, AppSpace? space}) {
+    final today = _dateOnly(now ?? DateTime.now());
+    final out = <AssetDeadline>[];
+    for (final v in _vehicles) {
+      if (space != null && v.spaceOwner != space) continue;
+      void add(String what, DateTime? d, {int window = 30, bool keepPast = true}) {
+        if (d == null) return;
+        final left = d.difference(today).inDays;
+        if (left > window || (!keepPast && left < 0)) return;
+        out.add(AssetDeadline(
+          assetId: v.id,
+          assetName: v.name,
+          space: v.spaceOwner,
+          what: what,
+          date: d,
+          daysLeft: left,
+          isVehicle: true,
+        ));
+      }
+
+      final k = v.kindInfo;
+      if (k.isCar) {
+        add('Đăng kiểm', parseDdMmYyyy(v.inspectionDue), window: withinDays);
+        add('Phí đường bộ', parseDdMmYyyy(v.roadFeeDue), window: withinDays);
+      }
+      add('Bảo hiểm', parseDdMmYyyy(v.insuranceDue), window: withinDays);
+      if (k.electric && !v.rentsBattery) {
+        add('Bảo hành pin', parseDdMmYyyy(v.batteryWarrantyUntil),
+            window: withinDays, keepPast: false);
+      }
+      add('Tiền thuê pin', batteryRentDue(v, now: today), window: 5);
+    }
+    out.sort((a, b) => a.daysLeft.compareTo(b.daysLeft));
+    return out;
+  }
+
+  ExpenseRecord _assetExpense(String title, int cost, AppSpace space, String category) {
+    final e = ExpenseRecord(
+      id: 'exp_${DateTime.now().microsecondsSinceEpoch}',
+      title: title,
+      amount: cost,
+      category: category,
+      isShared: space == AppSpace.family,
+      date: expenseDateStamp(),
+      familyId: space == AppSpace.family ? 'fam-100' : null,
+      spaceOwner: space == AppSpace.clan ? AppSpace.family : space,
+    );
+    _expenses.insert(0, e);
+    return e;
+  }
+
+  /// Logs a service (or a repair, charging…); the vehicle's ODO follows
+  /// when the reading is higher. The next one is set from the vehicle
+  /// kind's interval (km and months) unless given. [toFinance] also puts
+  /// the cost in Thu chi under "Xe cộ".
   MaintenanceLog addMaintenance({
     required String vehicleId,
     required String kind,
     required int km,
     int? nextKm,
+    String? nextDate,
     int cost = 0,
     String note = '',
     DateTime? at,
+    bool toFinance = false,
   }) {
+    final v = vehicleById(vehicleId);
+    final day = at ?? DateTime.now();
+    final gap = v?.kindInfo.services[kind] ?? (maintenanceKinds[kind] == null ? null : (km: maintenanceKinds[kind]!, months: 0));
     final log = MaintenanceLog(
       id: 'mt_${DateTime.now().microsecondsSinceEpoch}',
       vehicleId: vehicleId,
       kind: kind,
       km: km,
-      nextKm: nextKm ?? (maintenanceKinds[kind] == null ? 0 : km + maintenanceKinds[kind]!),
-      date: expenseDateStamp(at),
+      nextKm: nextKm ?? ((gap == null || gap.km == 0 || km <= 0) ? 0 : km + gap.km),
+      nextDate: nextDate ?? ((gap == null || gap.months == 0) ? '' : formatDdMmYyyy(addMonths(day, gap.months))),
+      date: formatDdMmYyyy(day),
       cost: cost,
       note: note,
     );
@@ -7633,8 +7854,64 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (i != -1 && km > _vehicles[i].odometerKm) {
       _vehicles[i] = _vehicles[i].copyWith(odometerKm: km);
     }
+    if (toFinance && cost > 0 && v != null) {
+      _assetExpense('$kind: ${v.name}', cost, v.spaceOwner, vehicleExpenseCategory);
+    }
     _commit();
     return log;
+  }
+
+  /// Logs an inspection (đăng kiểm) and sets the next due date.
+  void recordInspection(String vehicleId,
+      {required DateTime nextDue, int cost = 0, bool toFinance = false, DateTime? at}) {
+    final v = vehicleById(vehicleId);
+    if (v == null) return;
+    addMaintenance(
+      vehicleId: vehicleId,
+      kind: 'Đăng kiểm',
+      km: v.odometerKm,
+      nextKm: 0,
+      nextDate: '',
+      cost: cost,
+      at: at,
+      note: 'Hạn mới ${formatDdMmYyyy(nextDue)}',
+      toFinance: toFinance,
+    );
+    final i = _vehicles.indexWhere((x) => x.id == vehicleId);
+    _vehicles[i] = _vehicles[i].copyWith(
+        inspectionDue: formatDdMmYyyy(nextDue), inspectionBooked: false);
+    _commit();
+  }
+
+  /// Marks this month's battery rent paid (logged, optionally in Thu chi).
+  void payBatteryRent(String vehicleId, {bool toFinance = true, DateTime? now}) {
+    final v = vehicleById(vehicleId);
+    if (v == null || !v.rentsBattery) return;
+    final due = batteryRentDue(v, now: now)!;
+    addMaintenance(
+      vehicleId: vehicleId,
+      kind: 'Thuê pin',
+      km: v.odometerKm,
+      nextKm: 0,
+      nextDate: '',
+      cost: v.batteryRent,
+      at: now,
+      note: 'Tháng ${due.month}/${due.year}',
+      toFinance: toFinance,
+    );
+    final i = _vehicles.indexWhere((x) => x.id == vehicleId);
+    _vehicles[i] = _vehicles[i].copyWith(
+        batteryRentPaidMonth: '${due.year}-${due.month.toString().padLeft(2, '0')}');
+    _commit();
+  }
+
+  /// Everything logged for the vehicle this year (services, inspection,
+  /// charging, rent, repairs).
+  int vehicleCostThisYear(String vehicleId, {DateTime? now}) {
+    final y = (now ?? DateTime.now()).year;
+    return _maintenanceLogs
+        .where((m) => m.vehicleId == vehicleId && parseDdMmYyyy(m.date)?.year == y)
+        .fold(0, (a, m) => a + m.cost);
   }
 
   void removeMaintenance(String id) {
@@ -7650,8 +7927,18 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _commit();
   }
 
+  /// Records the battery health read off the car or the service.
+  void setBatteryHealth(String vehicleId, int percent, {DateTime? at}) {
+    final i = _vehicles.indexWhere((v) => v.id == vehicleId);
+    if (i == -1) return;
+    _vehicles[i] = _vehicles[i].copyWith(
+        batteryHealth: percent.clamp(0, 100), batteryCheckedDate: formatDdMmYyyy(at ?? DateTime.now()));
+    _commit();
+  }
+
   // --- Gia dụng & thợ
   List<HomeAppliance> get appliances => List.unmodifiable(_appliances);
+  HomeAppliance? applianceById(String id) => _appliances.where((a) => a.id == id).firstOrNull;
 
   void saveAppliance(HomeAppliance a) {
     final i = _appliances.indexWhere((x) => x.id == a.id);
@@ -7665,7 +7952,95 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   void removeAppliance(String id) {
     _appliances.removeWhere((a) => a.id == id);
+    _applianceRepairs.removeWhere((r) => r.applianceId == id);
     _commit();
+  }
+
+  final List<ApplianceRepair> _applianceRepairs = [];
+
+  /// Newest first.
+  List<ApplianceRepair> repairsFor(String applianceId) =>
+      _applianceRepairs.where((r) => r.applianceId == applianceId).toList()
+        ..sort((a, b) => (parseDdMmYyyy(b.date) ?? DateTime(2000))
+            .compareTo(parseDdMmYyyy(a.date) ?? DateTime(2000)));
+
+  ApplianceRepair addApplianceRepair({
+    required String applianceId,
+    required String issue,
+    String repairer = '',
+    int cost = 0,
+    String note = '',
+    DateTime? at,
+    bool isCare = false,
+    bool toFinance = false,
+  }) {
+    final r = ApplianceRepair(
+      id: 'rp_${DateTime.now().microsecondsSinceEpoch}',
+      applianceId: applianceId,
+      date: formatDdMmYyyy(at ?? DateTime.now()),
+      issue: issue,
+      repairer: repairer,
+      cost: cost,
+      note: note,
+      isCare: isCare,
+    );
+    _applianceRepairs.add(r);
+    final a = applianceById(applianceId);
+    if (isCare && a != null) {
+      final i = _appliances.indexWhere((x) => x.id == applianceId);
+      _appliances[i] = a.copyWith(lastCareDate: r.date);
+    }
+    if (toFinance && cost > 0 && a != null) {
+      _assetExpense('${isCare ? issue : 'Sửa $issue'}: ${a.name}', cost, AppSpace.family, 'Hóa đơn');
+    }
+    _commit();
+    return r;
+  }
+
+  void removeApplianceRepair(String id) {
+    _applianceRepairs.removeWhere((r) => r.id == id);
+    _commit();
+  }
+
+  /// When the periodic care is next due (from the last one, else the
+  /// purchase date); null when the appliance has none.
+  DateTime? nextCareDate(HomeAppliance a) {
+    if (a.careEveryMonths <= 0) return null;
+    final base = parseDdMmYyyy(a.lastCareDate) ?? parseDdMmYyyy(a.boughtDate);
+    if (base == null) return null;
+    return addMonths(base, a.careEveryMonths);
+  }
+
+  int applianceCostTotal(String applianceId) =>
+      repairsFor(applianceId).fold(0, (a, r) => a + r.cost);
+
+  /// Warranty ending soon and periodic care coming due (or overdue).
+  List<AssetDeadline> applianceDeadlines({DateTime? now, int withinDays = 30}) {
+    final today = _dateOnly(now ?? DateTime.now());
+    final out = <AssetDeadline>[];
+    for (final a in _appliances) {
+      final w = parseDdMmYyyy(a.warrantyUntil);
+      if (w != null) {
+        final left = w.difference(today).inDays;
+        if (left >= 0 && left <= withinDays) {
+          out.add(AssetDeadline(
+              assetId: a.id, assetName: a.name, space: AppSpace.family,
+              what: 'Hết bảo hành', date: w, daysLeft: left, isVehicle: false));
+        }
+      }
+      final c = nextCareDate(a);
+      if (c != null) {
+        final left = c.difference(today).inDays;
+        if (left <= 7) {
+          out.add(AssetDeadline(
+              assetId: a.id, assetName: a.name, space: AppSpace.family,
+              what: a.careTask.isEmpty ? 'Bảo dưỡng' : a.careTask, date: c, daysLeft: left,
+              isVehicle: false));
+        }
+      }
+    }
+    out.sort((a, b) => a.daysLeft.compareTo(b.daysLeft));
+    return out;
   }
 
   // --- Sổ Vàng Khuyến Học
@@ -8296,6 +8671,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       name: 'Mazda 3 Luxury',
       plate: '30G-882.91',
       driver: 'Bố Hùng',
+      driverId: 'fm1',
       odometerKm: 34200,
       inspectionDue: '16/12/2026',
       insuranceDue: '01/03/2027',
@@ -8307,8 +8683,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       name: 'Honda Lead 125',
       plate: '29D2-514.20',
       driver: 'Mẹ Mai',
+      driverId: 'fm2',
+      kind: 'moto',
       odometerKm: 18900,
-      inspectionDue: 'Không bắt buộc',
+      inspectionDue: '',
       insuranceDue: '15/05/2027',
       maintenanceNote: 'Vừa thay dầu máy & dầu láp ở mốc 18,500 km.',
       spaceOwner: AppSpace.family,
@@ -8318,8 +8696,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       name: 'Honda SH 150i (Đi làm)',
       plate: '29E1-776.12',
       driver: 'Nguyễn Hùng',
+      driverId: 'fm1',
+      kind: 'moto',
       odometerKm: 14500,
-      inspectionDue: 'Không bắt buộc',
+      inspectionDue: '',
       insuranceDue: '30/11/2026',
       maintenanceNote: 'Bảo dưỡng định kỳ 15,000 km.',
       spaceOwner: AppSpace.personal,
@@ -8730,6 +9110,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _commit();
   }
 
+  static String formatDdMmYyyy(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
   static DateTime? parseDdMmYyyy(String raw) {
     final match = RegExp(r'(\d{1,2})/(\d{1,2})/(\d{4})').firstMatch(raw);
     if (match == null) return null;
@@ -8977,7 +9360,35 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
     // 8. Vehicle Inspection & Insurance Deadlines
     for (final v in _vehicles) {
-      final insp = parseDdMmYyyy(v.inspectionDue);
+      final insp = v.kindInfo.isCar ? parseDdMmYyyy(v.inspectionDue) : null;
+      final road = v.kindInfo.isCar ? parseDdMmYyyy(v.roadFeeDue) : null;
+      if (road != null &&
+          _isSameDay(road, date) &&
+          matches(v.spaceOwner, CalendarSourceType.vehicle)) {
+        items.add(UnifiedCalendarItem(
+          id: 'u_veh_road_${v.id}',
+          sourceId: v.id,
+          sourceType: CalendarSourceType.vehicle,
+          space: v.spaceOwner,
+          date: date,
+          title: 'Hạn phí đường bộ: ${v.name} (${v.plate})',
+          subtitle: 'Thường đóng cùng lúc đăng kiểm',
+        ));
+      }
+      final rent = batteryRentDue(v, now: date);
+      if (rent != null &&
+          _isSameDay(rent, date) &&
+          matches(v.spaceOwner, CalendarSourceType.vehicle)) {
+        items.add(UnifiedCalendarItem(
+          id: 'u_veh_rent_${v.id}',
+          sourceId: v.id,
+          sourceType: CalendarSourceType.vehicle,
+          space: v.spaceOwner,
+          date: date,
+          title: 'Tiền thuê pin: ${v.name}',
+          subtitle: '${formatKm(v.batteryRent)} đ',
+        ));
+      }
       if (insp != null &&
           _isSameDay(insp, date) &&
           matches(v.spaceOwner, CalendarSourceType.vehicle)) {
@@ -8988,10 +9399,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           space: v.spaceOwner,
           date: date,
           title: 'Hạn đăng kiểm: ${v.name} (${v.plate})',
-          subtitle: v.inspectionBooked
-              ? 'Đã đặt lịch đăng kiểm'
-              : 'Nhớ mang đăng ký xe và bảo hiểm',
-          isCompleted: v.inspectionBooked,
+          subtitle: 'Nhớ mang đăng ký xe và bảo hiểm',
         ));
       }
       final ins = parseDdMmYyyy(v.insuranceDue);
@@ -9436,6 +9844,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       'classSchedules': _classSchedules.map((e) => e.toJson()).toList(),
       'maintenanceLogs': _maintenanceLogs.map((e) => e.toJson()).toList(),
       'appliances': _appliances.map((e) => e.toJson()).toList(),
+      'applianceRepairs': _applianceRepairs.map((e) => e.toJson()).toList(),
       'scholarshipSubmissions': _scholarshipSubmissions.map((e) => e.toJson()).toList(),
       'vaultDocs': _vaultDocs.map((e) => e.toJson()).toList(),
       'vaultAuditLogs': _vaultAuditLogs.map((e) => e.toJson()).toList(),
@@ -9653,6 +10062,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     loadList('classSchedules', _classSchedules, ClassSchedule.fromJson);
     loadList('maintenanceLogs', _maintenanceLogs, MaintenanceLog.fromJson);
     loadList('appliances', _appliances, HomeAppliance.fromJson);
+    loadList('applianceRepairs', _applianceRepairs, ApplianceRepair.fromJson);
     loadList('scholarshipSubmissions', _scholarshipSubmissions, ScholarshipSubmission.fromJson);
     if (j['dietTags'] is Map) {
       _dietTags

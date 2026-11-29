@@ -1,6 +1,8 @@
 // Đợt 2 nấc 2c: care (DEC-013), assets (DEC-014) and the scholarship
 // golden board (DEC-016 part 2).
 
+import 'settings_models.dart';
+
 /// A doctor's visit with the prescription photo (DEC-013).
 class MedicalVisit {
   final String id;
@@ -262,6 +264,10 @@ class MaintenanceLog {
   final int cost;
   final String note;
 
+  /// Date of the next one of the same kind (dd/mm/yyyy), '' = none. The
+  /// next service is due at [nextKm] or this date, whichever comes first.
+  final String nextDate;
+
   const MaintenanceLog({
     required this.id,
     required this.vehicleId,
@@ -271,7 +277,11 @@ class MaintenanceLog {
     required this.date,
     this.cost = 0,
     this.note = '',
+    this.nextDate = '',
   });
+
+  /// Not a service with a next one: inspection, charging, rent, repairs.
+  bool get isService => !vehicleOtherLogKinds.contains(kind);
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -282,6 +292,7 @@ class MaintenanceLog {
         'date': date,
         'cost': cost,
         'note': note,
+        'nextDate': nextDate,
       };
 
   factory MaintenanceLog.fromJson(Map<String, dynamic> j) => MaintenanceLog(
@@ -293,10 +304,119 @@ class MaintenanceLog {
         date: j['date'] as String? ?? '',
         cost: (j['cost'] as num?)?.toInt() ?? 0,
         note: j['note'] as String? ?? '',
+        nextDate: j['nextDate'] as String? ?? '',
       );
 }
 
-/// Common services and how far apart they are, in km.
+/// One kind of vehicle and what it needs.
+class VehicleKind {
+  final String id;
+  final String label;
+  final bool electric;
+
+  /// Cars need periodic inspection (đăng kiểm) and a road fee.
+  final bool isCar;
+
+  /// E-bikes may have no plate.
+  final bool needsPlate;
+
+  /// Services and how far apart they are: (km, months); 0 = not used.
+  final Map<String, ({int km, int months})> services;
+
+  const VehicleKind({
+    required this.id,
+    required this.label,
+    required this.electric,
+    required this.isCar,
+    required this.needsPlate,
+    required this.services,
+  });
+}
+
+const vehicleKinds = <VehicleKind>[
+  VehicleKind(
+    id: 'car',
+    label: 'Ô tô xăng, dầu',
+    electric: false,
+    isCar: true,
+    needsPlate: true,
+    services: {
+      'Thay dầu': (km: 5000, months: 6),
+      'Bảo dưỡng định kỳ': (km: 10000, months: 12),
+      'Thay lọc gió': (km: 10000, months: 12),
+      'Thay má phanh': (km: 20000, months: 24),
+      'Thay dầu phanh': (km: 40000, months: 24),
+      'Thay lốp': (km: 40000, months: 48),
+    },
+  ),
+  VehicleKind(
+    id: 'ecar',
+    label: 'Ô tô điện',
+    electric: true,
+    isCar: true,
+    needsPlate: true,
+    services: {
+      'Kiểm tra pin và hệ thống điện': (km: 12000, months: 12),
+      'Bảo dưỡng định kỳ': (km: 12000, months: 12),
+      'Thay lọc gió điều hoà': (km: 12000, months: 12),
+      'Thay má phanh': (km: 30000, months: 24),
+      'Thay dầu phanh': (km: 40000, months: 24),
+      'Thay lốp': (km: 40000, months: 48),
+    },
+  ),
+  VehicleKind(
+    id: 'moto',
+    label: 'Xe máy xăng',
+    electric: false,
+    isCar: false,
+    needsPlate: true,
+    services: {
+      'Thay dầu': (km: 2000, months: 3),
+      'Bảo dưỡng định kỳ': (km: 5000, months: 6),
+      'Thay má phanh': (km: 10000, months: 12),
+      'Thay lốp': (km: 20000, months: 36),
+    },
+  ),
+  VehicleKind(
+    id: 'emoto',
+    label: 'Xe máy điện',
+    electric: true,
+    isCar: false,
+    needsPlate: true,
+    services: {
+      'Kiểm tra pin và hệ thống điện': (km: 5000, months: 6),
+      'Bảo dưỡng định kỳ': (km: 5000, months: 6),
+      'Thay má phanh': (km: 8000, months: 12),
+      'Thay lốp': (km: 15000, months: 36),
+    },
+  ),
+  VehicleKind(
+    id: 'ebike',
+    label: 'Xe đạp điện',
+    electric: true,
+    isCar: false,
+    needsPlate: false,
+    services: {
+      'Kiểm tra pin': (km: 0, months: 6),
+      'Bảo dưỡng định kỳ': (km: 0, months: 6),
+      'Thay lốp': (km: 0, months: 24),
+    },
+  ),
+];
+
+VehicleKind vehicleKindOf(String id) =>
+    vehicleKinds.firstWhere((k) => k.id == id, orElse: () => vehicleKinds.first);
+
+/// Log entries that are not services with a "next one".
+const vehicleOtherLogKinds = {'Đăng kiểm', 'Sửa chữa', 'Sạc điện', 'Thuê pin'};
+
+/// Finance category for everything spent on vehicles.
+const vehicleExpenseCategory = 'Xe cộ';
+
+/// Remind of a date-based service this many days ahead.
+const maintenanceSoonDays = 14;
+
+/// Common services and how far apart they are, in km (older callers).
 const maintenanceKinds = <String, int>{
   'Thay dầu': 3000,
   'Thay lọc gió': 10000,
@@ -321,6 +441,16 @@ class HomeAppliance {
   final String repairerPhone;
   final String note;
 
+  /// Photos of the warranty card or receipt (file paths on the phone).
+  final List<String> photos;
+
+  /// Periodic care, e.g. "Vệ sinh" every 6 months; 0 = none.
+  final int careEveryMonths;
+  final String careTask;
+
+  /// Last time the care was done, dd/mm/yyyy or ''.
+  final String lastCareDate;
+
   const HomeAppliance({
     required this.id,
     required this.name,
@@ -330,7 +460,26 @@ class HomeAppliance {
     this.repairerName = '',
     this.repairerPhone = '',
     this.note = '',
+    this.photos = const [],
+    this.careEveryMonths = 0,
+    this.careTask = '',
+    this.lastCareDate = '',
   });
+
+  HomeAppliance copyWith({List<String>? photos, String? lastCareDate}) => HomeAppliance(
+        id: id,
+        name: name,
+        brand: brand,
+        boughtDate: boughtDate,
+        warrantyUntil: warrantyUntil,
+        repairerName: repairerName,
+        repairerPhone: repairerPhone,
+        note: note,
+        photos: photos ?? this.photos,
+        careEveryMonths: careEveryMonths,
+        careTask: careTask,
+        lastCareDate: lastCareDate ?? this.lastCareDate,
+      );
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -341,6 +490,10 @@ class HomeAppliance {
         'repairerName': repairerName,
         'repairerPhone': repairerPhone,
         'note': note,
+        'photos': photos,
+        'careEveryMonths': careEveryMonths,
+        'careTask': careTask,
+        'lastCareDate': lastCareDate,
       };
 
   factory HomeAppliance.fromJson(Map<String, dynamic> j) => HomeAppliance(
@@ -352,7 +505,85 @@ class HomeAppliance {
         repairerName: j['repairerName'] as String? ?? '',
         repairerPhone: j['repairerPhone'] as String? ?? '',
         note: j['note'] as String? ?? '',
+        photos: [for (final p in (j['photos'] as List? ?? const [])) p.toString()],
+        careEveryMonths: (j['careEveryMonths'] as num?)?.toInt() ?? 0,
+        careTask: j['careTask'] as String? ?? '',
+        lastCareDate: j['lastCareDate'] as String? ?? '',
       );
+}
+
+/// A repair or a periodic care done on an appliance.
+class ApplianceRepair {
+  final String id;
+  final String applianceId;
+
+  /// dd/mm/yyyy.
+  final String date;
+  final String issue;
+  final String repairer;
+  final int cost;
+  final String note;
+
+  /// True for the periodic care (vệ sinh, thay lõi…), false for a repair.
+  final bool isCare;
+
+  const ApplianceRepair({
+    required this.id,
+    required this.applianceId,
+    required this.date,
+    required this.issue,
+    this.repairer = '',
+    this.cost = 0,
+    this.note = '',
+    this.isCare = false,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'applianceId': applianceId,
+        'date': date,
+        'issue': issue,
+        'repairer': repairer,
+        'cost': cost,
+        'note': note,
+        'isCare': isCare,
+      };
+
+  factory ApplianceRepair.fromJson(Map<String, dynamic> j) => ApplianceRepair(
+        id: j['id'] as String,
+        applianceId: j['applianceId'] as String? ?? '',
+        date: j['date'] as String? ?? '',
+        issue: j['issue'] as String? ?? '',
+        repairer: j['repairer'] as String? ?? '',
+        cost: (j['cost'] as num?)?.toInt() ?? 0,
+        note: j['note'] as String? ?? '',
+        isCare: j['isCare'] as bool? ?? false,
+      );
+}
+
+/// Something about a vehicle or an appliance coming due (or overdue).
+class AssetDeadline {
+  final String assetId;
+  final String assetName;
+  final AppSpace space;
+
+  /// What is due: 'Đăng kiểm', 'Bảo hiểm', 'Bảo hành'…
+  final String what;
+  final DateTime date;
+
+  /// Negative when already past.
+  final int daysLeft;
+  final bool isVehicle;
+
+  const AssetDeadline({
+    required this.assetId,
+    required this.assetName,
+    required this.space,
+    required this.what,
+    required this.date,
+    required this.daysLeft,
+    required this.isVehicle,
+  });
 }
 
 /// A certificate sent by a parent, waiting for the scholarship board
