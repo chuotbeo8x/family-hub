@@ -92,13 +92,28 @@ Widget _photoField(BuildContext ctx, String? photo, ValueChanged<String?> onChan
       ],
     );
 
-Widget _categoryChips(String value, ValueChanged<String> onChanged) => HubChoiceChips<String>(
+/// The kind of achievement, picked from a bottom sheet (with the round's
+/// reward shown under each kind when [round] is given).
+Widget _categoryChips(String value, ValueChanged<String> onChanged, {ScholarshipRound? round}) =>
+    HubSelectField<String>(
       label: 'Thành tích',
+      sheetTitle: 'Chọn thành tích',
+      searchable: false,
+      leadingIcon: Icons.workspace_premium_outlined,
       value: value,
       options: [
-        for (final c in scholarshipCategories) HubSelectOption(value: c.id, label: c.label),
+        for (final c in scholarshipCategories)
+          HubSelectOption(
+            value: c.id,
+            label: c.label,
+            subtitle: c.id == 'khac'
+                ? 'Ban khuyến học quyết mức thưởng'
+                : (round == null ? null : 'Thưởng ${formatVndDigits(round.rateFor(c.id))} đ'),
+          ),
       ],
-      onChanged: onChanged,
+      onChanged: (x) {
+        if (x != null) onChanged(x);
+      },
     );
 
 // ===========================================================================
@@ -564,7 +579,7 @@ Future<void> showScholarshipSubmitForm(BuildContext context,
           else
             Text(resubmit.studentName, style: HubText.title(ctx).copyWith(fontWeight: FontWeight.w700)),
           HubGap.sm,
-          _categoryChips(category, (x) => setForm(() => category = x)),
+          _categoryChips(category, (x) => setForm(() => category = x), round: round),
           HubGap.sm,
           TextField(
             controller: detailCtrl,
@@ -741,7 +756,7 @@ Future<void> showAwardForm(BuildContext context, {ScholarshipAward? existing}) {
                 category = x;
                 final r = round?.rateFor(x) ?? 0;
                 if (existing == null) rewardCtrl.text = r > 0 ? '$r' : '';
-              })),
+              }), round: round),
           HubGap.sm,
           TextField(
             controller: detailCtrl,
