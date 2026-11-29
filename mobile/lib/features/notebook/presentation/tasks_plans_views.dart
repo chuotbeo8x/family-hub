@@ -548,7 +548,13 @@ class _TasksModuleViewState extends State<TasksModuleView> {
               ),
             )
           else
-            ...filtered.map((task) {
+            HubPaged<HouseholdTask>(
+              items: filtered,
+              resetKey: '$_filter$_onlyMine',
+              builder: (context, visible) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+            ...visible.map((task) {
               final doneNow = task.isCompletedAt(now);
               final assigneeLabel =
                   state.resolveMemberNames(task.assigneeIds, task.assignee);
@@ -632,6 +638,9 @@ class _TasksModuleViewState extends State<TasksModuleView> {
                 ),
               );
             }),
+                ],
+              ),
+            ),
         ],
       ),
     );

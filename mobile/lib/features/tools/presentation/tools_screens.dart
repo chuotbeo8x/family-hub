@@ -134,8 +134,10 @@ class SplitScreen extends StatelessWidget {
               children: [
                 const SectionHeader(title: 'Lịch sử'),
                 HubGap.xs,
-                HubListGroup(children: [
-                  for (final r in list)
+                HubPaged<SplitRecord>(
+                  items: list,
+                  builder: (context, visible) => HubListGroup(children: [
+                  for (final r in visible)
                     HubListRow(
                       icon: r.settled ? Icons.check_circle_rounded : Icons.call_split_rounded,
                       iconColor: r.settled ? HubColors.success(context).fg : AppTheme.primaryEmerald,
@@ -146,7 +148,8 @@ class SplitScreen extends StatelessWidget {
                           : 'Đã ứng ${_vnd(state, r.advancedTotal)} / ${_vnd(state, r.total)}',
                       onTap: () => openSplitDetail(context, r.id),
                     ),
-                ]),
+                  ]),
+                ),
               ],
             ),
     );

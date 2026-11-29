@@ -1,0 +1,1083 @@
+part of 'app_state.dart';
+
+// Extra sample data so "Xem thử" shows every case: long lists (enough to
+// page with "Xem thêm"), overdue / expiring / done states, all invitation
+// kinds… Dates follow today so the cases stay true whenever the app runs.
+// Every id starts with `demo_` so tests can tell it from the hand-written
+// sample. A real (new) account clears all of this like the rest.
+
+String _dmy(DateTime d) =>
+    '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+String _timeLabel(DateTime at, DateTime now) {
+  final hm =
+      '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(at.year, at.month, at.day);
+  final diff = today.difference(day).inDays;
+  if (diff == 0) return 'Hôm nay, $hm';
+  if (diff == 1) return 'Hôm qua, $hm';
+  return '${at.day.toString().padLeft(2, '0')}/${at.month.toString().padLeft(2, '0')}, $hm';
+}
+
+extension _DemoExtras on FamilyHubState {
+  void _addDemoExtras([DateTime? clock]) {
+    final now = clock ?? DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    DateTime ago(int days, [int hour = 9, int minute = 0]) => today
+        .subtract(Duration(days: days))
+        .add(Duration(hours: hour, minutes: minute));
+    DateTime ahead(int days, [int hour = 9]) =>
+        today.add(Duration(days: days, hours: hour));
+
+    _demoExpenses(today);
+    _demoNotifications(now, ago);
+    _demoMessages(now, ago);
+    _demoTasks(today);
+    _demoPlans(today);
+    _demoInvitations(now, ago, ahead);
+    _demoSplits(ago);
+    _demoHealth(today, ago);
+    _demoVault(today);
+    _demoVehiclesLoans(today);
+    _demoClanFund(ago);
+    _demoShopping();
+    _demoEvents(today);
+  }
+
+  // ---------------------------------------------------------------- Thu chi
+  void _demoExpenses(DateTime today) {
+    var n = 0;
+    void add(String title, int amount, String category, DateTime date,
+        {AppSpace space = AppSpace.family,
+        bool income = false,
+        String note = ''}) {
+      _expenses.add(ExpenseRecord(
+        id: 'demo_exp_${n++}',
+        title: title,
+        amount: amount,
+        category: category,
+        isShared: space == AppSpace.family,
+        isIncome: income,
+        date: _dmy(date),
+        note: note,
+        familyId: space == AppSpace.family ? 'fam-100' : null,
+        spaceOwner: space,
+      ));
+    }
+
+    // This month: ~35 family records spread over the days so far.
+    final days = today.day;
+    DateTime d(int i) => DateTime(today.year, today.month, 1 + (i * 7) % days);
+    const familySpend = [
+      ('Đi chợ sáng', 185000, 'Sinh hoạt', ''),
+      ('Mua gạo ST25 bao 10kg', 260000, 'Sinh hoạt', ''),
+      (
+        'Siêu thị cuối tuần',
+        1240000,
+        'Sinh hoạt',
+        'Mua đồ khô, dầu ăn, nước mắm, giấy vệ sinh và đồ dùng cho cả tháng'
+      ),
+      ('Rau củ, hoa quả', 145000, 'Sinh hoạt', ''),
+      ('Sữa và bỉm cho Bắp', 680000, 'Sinh hoạt', ''),
+      ('Thịt cá cho cả tuần', 720000, 'Sinh hoạt', ''),
+      ('Gas nấu ăn', 480000, 'Sinh hoạt', ''),
+      ('Ăn tối ngoài cả nhà', 950000, 'Sinh hoạt', 'Nhà hàng gần hồ'),
+      ('Bánh trái lễ Rằm', 220000, 'Sinh hoạt', ''),
+      ('Đi chợ chiều', 165000, 'Sinh hoạt', ''),
+      ('Nước uống bình 20L', 120000, 'Sinh hoạt', ''),
+      ('Mua đồ ăn sáng', 90000, 'Sinh hoạt', ''),
+      ('Siêu thị giữa tháng', 870000, 'Sinh hoạt', ''),
+      ('Internet FPT', 250000, 'Hóa đơn', ''),
+      ('Điện thoại trả sau', 299000, 'Hóa đơn', ''),
+      ('Truyền hình cáp', 180000, 'Hóa đơn', ''),
+      ('Phí quản lý chung cư', 1350000, 'Hóa đơn', ''),
+      ('Tiền nước', 210000, 'Hóa đơn', ''),
+      ('Tiền điện', 1180000, 'Hóa đơn', 'Tháng này bật điều hoà nhiều'),
+      ('Khám răng cho An', 450000, 'Y tế', ''),
+      ('Thuốc huyết áp cho bà', 380000, 'Y tế', ''),
+      ('Vitamin cho Bắp', 260000, 'Y tế', ''),
+      ('Học phí tiếng Anh của An', 2400000, 'Học tập', ''),
+      ('Sách vở, bút màu', 175000, 'Học tập', ''),
+      ('Áo khoác mùa đông cho Bắp', 390000, 'Mua sắm', ''),
+      (
+        'Nồi chiên không dầu',
+        1690000,
+        'Mua sắm',
+        'Mua online, bảo hành 12 tháng'
+      ),
+      ('Trả góp laptop của An', 1250000, 'Trả nợ', ''),
+      ('Mừng cưới em họ', 1000000, 'Hiếu hỉ', ''),
+      ('Phúng viếng bác hàng xóm', 500000, 'Hiếu hỉ', ''),
+      ('Sửa máy giặt', 350000, 'Chi khác', ''),
+    ];
+    for (var i = 0; i < familySpend.length; i++) {
+      final e = familySpend[i];
+      add(e.$1, e.$2, e.$3, d(i), note: e.$4);
+    }
+    add('Lương tháng của Hùng', 22000000, 'Lương',
+        DateTime(today.year, today.month, 1),
+        income: true);
+    add('Lương tháng của Mai', 16000000, 'Lương',
+        DateTime(today.year, today.month, 1),
+        income: true);
+    add('Thưởng dự án', 5000000, 'Thưởng', d(5), income: true);
+    add('Đóng quỹ chung tháng này', 8000000, 'Quỹ chung',
+        DateTime(today.year, today.month, 1),
+        income: true);
+    add('Bán đồ cũ', 600000, 'Thu khác', d(9), income: true);
+
+    // Personal, this month.
+    const personal = [
+      ('Cà phê với đồng nghiệp', 75000, 'Cá nhân'),
+      ('Cắt tóc', 120000, 'Cá nhân'),
+      ('Vé xem phim', 180000, 'Cá nhân'),
+      ('Đổ xăng xe SH', 95000, 'Chi khác'),
+      ('Gửi xe tháng', 150000, 'Chi khác'),
+      ('Sách đọc cuối tuần', 210000, 'Mua sắm'),
+      ('Ăn trưa văn phòng', 55000, 'Cá nhân'),
+      ('Ăn trưa văn phòng', 60000, 'Cá nhân'),
+    ];
+    for (var i = 0; i < personal.length; i++) {
+      final e = personal[i];
+      add(e.$1, e.$2, e.$3, d(i + 3), space: AppSpace.personal);
+    }
+    add('Tiền làm thêm cuối tuần', 2500000, 'Thu khác', d(4),
+        space: AppSpace.personal, income: true);
+
+    // Clan, this month.
+    add('Bà con đóng góp theo đinh', 6500000, 'Đóng góp theo đinh/hộ', d(1),
+        space: AppSpace.clan, income: true);
+    add('Công đức của chi 2', 3000000, 'Công đức', d(2),
+        space: AppSpace.clan, income: true);
+    add('Mua hương hoa lễ Rằm', 650000, 'Lễ giỗ & cúng tế', d(3),
+        space: AppSpace.clan);
+    add('Thuê thợ sơn lại cổng từ đường', 4200000, 'Tu sửa từ đường', d(6),
+        space: AppSpace.clan, note: 'Sơn chống thấm, làm trong 3 ngày');
+    add('Trà nước họp họ', 380000, 'Họp họ', d(7), space: AppSpace.clan);
+
+    // Last month and the two before: fewer records each.
+    for (var back = 1; back <= 3; back++) {
+      final m = DateTime(today.year, today.month - back, 1);
+      final count = back == 1 ? 25 : 8;
+      for (var i = 0; i < count; i++) {
+        final e = familySpend[(i * 3 + back) % familySpend.length];
+        add(e.$1, e.$2, e.$3, DateTime(m.year, m.month, 1 + (i * 5) % 27));
+      }
+      add('Lương tháng của Hùng', 22000000, 'Lương',
+          DateTime(m.year, m.month, 1),
+          income: true);
+      add('Lương tháng của Mai', 16000000, 'Lương',
+          DateTime(m.year, m.month, 1),
+          income: true);
+    }
+    // Budgets: Sinh hoạt goes over, Hóa đơn gets close, Học tập well under.
+    _categoryBudgets[AppSpace.family.name] = {
+      ..._categoryBudgets[AppSpace.family.name] ?? const {},
+      'Sinh hoạt': 6000000,
+      'Hóa đơn': 5500000,
+      'Học tập': 5000000,
+    };
+  }
+
+  // ----------------------------------------------------------- Thông báo
+  void _demoNotifications(
+      DateTime now, DateTime Function(int, [int, int]) ago) {
+    const rows = [
+      (
+        AppSpace.family,
+        NotificationPriority.p1Action,
+        NotificationCategory.medicine,
+        'Bà chưa uống thuốc huyết áp tối',
+        'Liều 20:00 chưa được đánh dấu đã uống.'
+      ),
+      (
+        AppSpace.family,
+        NotificationPriority.p2Reminder,
+        NotificationCategory.finance,
+        'Hoá đơn Internet đến hạn',
+        'Internet FPT 250.000 đ, hạn ngày 05.'
+      ),
+      (
+        AppSpace.family,
+        NotificationPriority.p2Reminder,
+        NotificationCategory.task,
+        'Việc hôm nay: đổ rác tái chế',
+        'Giao cho Nguyễn Minh An.'
+      ),
+      (
+        AppSpace.family,
+        NotificationPriority.p3Social,
+        NotificationCategory.message,
+        'Mai nhắn trong nhóm gia đình',
+        'Tối nay ai đón Bắp vậy?'
+      ),
+      (
+        AppSpace.clan,
+        NotificationPriority.p2Reminder,
+        NotificationCategory.anniversary,
+        'Sắp đến giỗ Cụ Khởi',
+        'Còn 12 ngày, nhà bác Cường làm cỗ.'
+      ),
+      (
+        AppSpace.family,
+        NotificationPriority.p1Action,
+        NotificationCategory.care,
+        'Huyết áp của bà cao',
+        '152/95 mmHg sáng nay. Gọi hỏi thăm.'
+      ),
+      (
+        AppSpace.personal,
+        NotificationPriority.p2Reminder,
+        NotificationCategory.finance,
+        'Kỳ trả góp đồng hồ sắp đến',
+        'Còn 3 ngày.'
+      ),
+      (
+        AppSpace.family,
+        NotificationPriority.p2Reminder,
+        NotificationCategory.security,
+        'Hộ chiếu của Mai sắp hết hạn',
+        'Hết hạn trong 25 ngày.'
+      ),
+      (
+        AppSpace.clan,
+        NotificationPriority.p1Action,
+        NotificationCategory.approval,
+        'Có người xin vào dòng họ',
+        'Nguyễn Văn Bình nhận là con ông Thứ.'
+      ),
+      (
+        AppSpace.family,
+        NotificationPriority.p2Reminder,
+        NotificationCategory.task,
+        'Xe Mazda sắp đến lịch thay dầu',
+        'Còn khoảng 300 km.'
+      ),
+      (
+        AppSpace.family,
+        NotificationPriority.p3Social,
+        NotificationCategory.message,
+        'An gửi ảnh trong nhóm gia đình',
+        'Ảnh đi dã ngoại cùng lớp.'
+      ),
+      (
+        AppSpace.clan,
+        NotificationPriority.p3Social,
+        NotificationCategory.message,
+        'Bác Cường đăng thông báo mới',
+        'Lịch tu sửa cổng từ đường.'
+      ),
+      (
+        AppSpace.family,
+        NotificationPriority.p2Reminder,
+        NotificationCategory.care,
+        'Bắp có lịch tiêm',
+        'Mũi sởi nhắc lại, tuần sau.'
+      ),
+      (
+        AppSpace.personal,
+        NotificationPriority.p3Social,
+        NotificationCategory.task,
+        'Đã xong 5 việc tuần này',
+        'Còn 2 việc chưa làm.'
+      ),
+      (
+        AppSpace.family,
+        NotificationPriority.p2Reminder,
+        NotificationCategory.finance,
+        'Chi Sinh hoạt đã vượt ngân sách',
+        'Vượt khoảng 12% so với mức đặt.'
+      ),
+    ];
+    var n = 0;
+    // 45 notifications over the past ~3 weeks; the 30 older ones are read.
+    for (var i = 0; i < 45; i++) {
+      final r = rows[i % rows.length];
+      final at = ago(i ~/ 2, 7 + (i * 5) % 14, (i * 13) % 60);
+      _savedNotifications.add(HubNotification(
+        id: 'demo_notif_${n++}',
+        space: r.$1,
+        priority: r.$2,
+        category: r.$3,
+        title: r.$4,
+        body: r.$5,
+        createdAtIso: at.toIso8601String(),
+        timeLabel: _timeLabel(at, now),
+        isRead: i >= 15,
+        actionType: r.$3 == NotificationCategory.message
+            ? NotificationActionType.openMessages
+            : NotificationActionType.none,
+        actionTargetId:
+            r.$3 == NotificationCategory.message ? 'familyChat' : null,
+        actionLabel:
+            r.$3 == NotificationCategory.message ? 'Xem tin nhắn' : null,
+      ));
+    }
+  }
+
+  // ------------------------------------------------------------ Tin nhắn
+  void _demoMessages(DateTime now, DateTime Function(int, [int, int]) ago) {
+    const me = 'm5';
+    const people = {
+      'm6': 'Trần Thị Mai',
+      'm8': 'Nguyễn Minh An',
+      'p_hoa': 'Bà Nguyễn Thị Hoa',
+      'm4': 'Nguyễn Khắc Cường',
+      'p_tuan': 'Nguyễn Minh Tuấn',
+      'm7': 'Bà Lê Thị Lan',
+      'm3': 'Nguyễn Bá Thứ',
+      'm2': 'Nguyễn Khắc Trưởng',
+    };
+    var n = 0;
+    FamilyMessage msg({
+      required MessageChannelType channel,
+      required String from,
+      required String text,
+      required DateTime at,
+      List<String> readBy = const [],
+      List<String> participants = const [],
+      String recipient = 'Cả nhà',
+      String? threadRootId,
+      bool pinned = false,
+    }) {
+      final m = FamilyMessage(
+        id: 'demo_msg_${n++}',
+        channel: channel,
+        senderPersonId: from,
+        senderName: from == me ? 'Nguyễn Hùng' : (people[from] ?? ''),
+        recipientName: recipient,
+        content: text,
+        createdAtIso: at.toIso8601String(),
+        timeLabel: _timeLabel(at, now),
+        readByPersonIds: readBy.isEmpty ? [from] : readBy,
+        participantIds: participants,
+        threadRootId: threadRootId,
+        isPinned: pinned,
+      );
+      _familyMessages.add(m);
+      return m;
+    }
+
+    // Family chat: ~40 messages over two weeks, one with a reply thread.
+    const lines = [
+      ('m6', 'Tối nay nhà mình ăn cá kho nhé.'),
+      ('m8', 'Con về muộn, mọi người cứ ăn trước ạ.'),
+      (me, 'Anh mua thêm rau trên đường về.'),
+      ('p_hoa', 'Mẹ hôm nay khoẻ, đo huyết áp bình thường.'),
+      ('m6', 'Cuối tuần đưa Bắp đi tiêm, ai rảnh đi cùng em?'),
+      (me, 'Anh đi được, sáng thứ bảy nhé.'),
+      ('m8', 'Bố ơi mai con cần tiền đóng quỹ lớp 200 nghìn.'),
+      ('m6', 'Nhớ đóng tiền điện trước ngày 15.'),
+      ('p_hoa', 'Các con nhớ mặc ấm, trời trở lạnh rồi.'),
+      (me, 'Tối nay anh về muộn, họp đến 8 giờ.'),
+    ];
+    FamilyMessage? root;
+    for (var i = 0; i < 40; i++) {
+      final l = lines[i % lines.length];
+      final at = ago(14 - i ~/ 3, 7 + (i * 3) % 14, (i * 11) % 60);
+      final m = msg(
+        channel: MessageChannelType.familyChat,
+        from: l.$1,
+        text: l.$2,
+        at: at,
+        // The newest few are unread by me.
+        readBy: i < 36 ? ['m5', 'm6', 'm8', 'p_hoa'] : [l.$1],
+      );
+      if (i == 20) root = m;
+    }
+    if (root != null) {
+      for (final (who, text) in [
+        ('m6', 'Mai em xin nghỉ được buổi sáng.'),
+        ('m8', 'Con đi cùng được ạ.'),
+        (me, 'Vậy cả nhà cùng đi, xong ăn trưa ngoài luôn.'),
+      ]) {
+        msg(
+          channel: MessageChannelType.familyChat,
+          from: who,
+          text: text,
+          at: DateTime.parse(root.createdAtIso)
+              .add(const Duration(minutes: 20)),
+          threadRootId: root.id,
+          readBy: const ['m5', 'm6', 'm8'],
+        );
+      }
+    }
+
+    // Clan board: a pinned notice and a few posts.
+    msg(
+      channel: MessageChannelType.clanBroadcast,
+      from: 'm4',
+      text:
+          'Kính báo: tu sửa cổng từ đường từ ngày 10, các chi cử người trông coi theo lịch.',
+      at: ago(3, 8),
+      recipient: 'Toàn thể dòng họ',
+      pinned: true,
+      readBy: const ['m4', 'p_tuan'],
+    );
+    for (var i = 0; i < 6; i++) {
+      msg(
+        channel: MessageChannelType.clanBroadcast,
+        from: i.isEven ? 'p_tuan' : 'm3',
+        text: i.isEven
+            ? 'Chi 2 đã đóng đủ tiền giỗ tổ, nhờ thủ quỹ xác nhận giúp.'
+            : 'Năm nay con cháu thi đỗ đại học nhớ báo để ghi sổ khuyến học.',
+        at: ago(10 - i, 19),
+        recipient: 'Toàn thể dòng họ',
+        readBy: const ['m4', 'p_tuan', 'm3', 'm5'],
+      );
+    }
+
+    // Direct chats with 8 people, a few messages each, some unread.
+    var k = 0;
+    for (final e in people.entries) {
+      final p = [me, e.key];
+      for (var j = 0; j < 4; j++) {
+        final fromMe = j.isOdd;
+        msg(
+          channel: MessageChannelType.direct,
+          from: fromMe ? me : e.key,
+          text: fromMe
+              ? 'Vâng, để con thu xếp rồi báo lại ạ.'
+              : (j == 0
+                  ? 'Cuối tuần này có về quê không?'
+                  : 'Nhớ mang giúp ít quà cho các cháu nhé.'),
+          at: ago(k + 3 - j, 18 + j),
+          participants: p,
+          recipient: fromMe ? e.value : 'Nguyễn Hùng',
+          // Last message from two of them still unread.
+          readBy: (k < 2 && j == 2) ? [e.key] : p,
+        );
+      }
+      k++;
+    }
+  }
+
+  // ---------------------------------------------------------------- Việc
+  void _demoTasks(DateTime today) {
+    var n = 0;
+    void add(String title, String who, List<String> ids, DateTime due,
+        {String rec = 'Một lần',
+        List<int> lunar = const [],
+        bool done = false,
+        AppSpace space = AppSpace.family,
+        String category = 'Việc nhà',
+        String note = ''}) {
+      _tasks.add(HouseholdTask(
+        id: 'demo_task_${n++}',
+        title: title,
+        assignee: who,
+        assigneeIds: ids,
+        dueDate: _dmy(due),
+        recurrence: rec,
+        lunarDays: lunar,
+        completed: done,
+        lastCompletedAt: done ? today.toIso8601String() : null,
+        spaceOwner: space,
+        category: category,
+        note: note,
+      ));
+    }
+
+    DateTime d(int days) => today.add(Duration(days: days));
+    const hung = ('Nguyễn Hùng', ['fm1']);
+    const mai = ('Trần Thị Mai', ['fm2']);
+    const an = ('Nguyễn Minh An', ['fm3']);
+    // Overdue.
+    add('Nộp hồ sơ bảo hiểm cho bà', hung.$1, hung.$2, d(-5),
+        note: 'Mang theo CCCD và sổ BHYT');
+    add('Gọi thợ sửa vòi nước bếp', mai.$1, mai.$2, d(-3));
+    add('Trả sách thư viện', an.$1, an.$2, d(-2));
+    add('Đóng tiền học thêm', hung.$1, hung.$2, d(-1), category: 'Học tập');
+    // Today.
+    add('Đổ rác tái chế', an.$1, an.$2, today, rec: 'Hằng tuần');
+    add('Tưới cây ban công', mai.$1, mai.$2, today, rec: 'Hằng ngày');
+    add('Đón Bắp ở nhà trẻ', hung.$1, hung.$2, today, rec: 'Hằng ngày');
+    add('Cho bà uống thuốc tối', mai.$1, mai.$2, today,
+        rec: 'Hằng ngày', category: 'Sức khoẻ');
+    // Upcoming.
+    for (var i = 0; i < 8; i++) {
+      final who = [hung, mai, an][i % 3];
+      add(
+        [
+          'Mua quà sinh nhật cho Bắp',
+          'Đặt bàn ăn tối cuối tuần',
+          'Thay bóng đèn hành lang',
+          'Vệ sinh điều hoà',
+          'Đi siêu thị lớn',
+          'Lau kính cửa sổ',
+          'Xếp lại tủ quần áo mùa đông',
+          'Kiểm tra bình cứu hoả',
+        ][i],
+        who.$1,
+        who.$2,
+        d(2 + i * 3),
+      );
+    }
+    // Done.
+    for (var i = 0; i < 6; i++) {
+      final who = [mai, an, hung][i % 3];
+      add(
+        [
+          'Giặt chăn ga',
+          'Dọn tủ lạnh',
+          'Mua thuốc cho bà',
+          'Họp phụ huynh',
+          'Đóng tiền nước',
+          'Rửa xe',
+        ][i],
+        who.$1,
+        who.$2,
+        d(-i - 1),
+        done: true,
+      );
+    }
+    // Lunar repeating.
+    add('Thắp hương mùng 1 và Rằm', mai.$1, mai.$2, today,
+        rec: 'Theo ngày âm', lunar: const [1, 15]);
+    // Personal.
+    add('Gia hạn bảo hiểm xe SH', hung.$1, hung.$2, d(1),
+        space: AppSpace.personal);
+    add('Đi khám sức khoẻ định kỳ', hung.$1, hung.$2, d(9),
+        space: AppSpace.personal, category: 'Sức khoẻ');
+    add('Đọc xong cuốn sách tháng này', hung.$1, hung.$2, d(-4),
+        space: AppSpace.personal);
+    // Clan.
+    add('Liên hệ thợ sơn cổng từ đường', 'Nguyễn Khắc Cường', const ['cm1'],
+        d(2),
+        space: AppSpace.clan);
+    add('Tổng hợp danh sách khuyến học', 'Nguyễn Minh Tuấn', const ['cm2'],
+        d(-2),
+        space: AppSpace.clan);
+    add('Gửi thư mời giỗ tổ các chi', 'Nguyễn Hùng', const ['cm3'], d(6),
+        space: AppSpace.clan);
+    add('Dọn cỏ khu mộ tổ', 'Nguyễn Minh Tuấn', const ['cm2'], d(-8),
+        space: AppSpace.clan, done: true);
+  }
+
+  // ------------------------------------------------------------ Kế hoạch
+  void _demoPlans(DateTime today) {
+    PlanStep s(String id, String t, {bool done = false}) => PlanStep(
+        id: id,
+        title: t,
+        done: done,
+        assignee: 'Nguyễn Hùng',
+        assigneeId: 'fm1');
+    _plans.addAll([
+      FamilyPlan(
+        id: 'demo_plan_0',
+        title: 'Sơn lại phòng ngủ của An',
+        startDate: _dmy(today.add(const Duration(days: 20))),
+        endDate: _dmy(today.add(const Duration(days: 23))),
+        leader: 'Nguyễn Hùng',
+        leaderId: 'fm1',
+        budgetVnd: 4500000,
+        steps: [
+          s('demo_ps_0', 'Chọn màu sơn cùng An'),
+          s('demo_ps_1', 'Mua sơn và dụng cụ'),
+          s('demo_ps_2', 'Dọn đồ ra phòng khách'),
+        ],
+      ),
+      FamilyPlan(
+        id: 'demo_plan_1',
+        title: 'Chuẩn bị Tết cho cả nhà',
+        startDate: _dmy(today.subtract(const Duration(days: 3))),
+        endDate: _dmy(today.add(const Duration(days: 40))),
+        leader: 'Trần Thị Mai',
+        leaderId: 'fm2',
+        budgetVnd: 15000000,
+        spentVnd: 3200000,
+        steps: [
+          s('demo_ps_3', 'Lên danh sách quà biếu', done: true),
+          s('demo_ps_4', 'Đặt bánh chưng', done: true),
+          s('demo_ps_5', 'Dọn dẹp nhà cửa'),
+          s('demo_ps_6', 'Mua hoa đào'),
+          s('demo_ps_7', 'Sắm quần áo mới cho các con'),
+        ],
+      ),
+      FamilyPlan(
+        id: 'demo_plan_2',
+        title: 'Mừng thọ bà 80 tuổi',
+        startDate: _dmy(today.subtract(const Duration(days: 40))),
+        endDate: _dmy(today.subtract(const Duration(days: 30))),
+        leader: 'Nguyễn Hùng',
+        leaderId: 'fm1',
+        budgetVnd: 12000000,
+        spentVnd: 11400000,
+        steps: [
+          s('demo_ps_8', 'Đặt nhà hàng', done: true),
+          s('demo_ps_9', 'Mời họ hàng', done: true),
+          s('demo_ps_10', 'In ảnh chân dung tặng bà', done: true),
+        ],
+      ),
+    ]);
+  }
+
+  // ------------------------------------------------------------- Lời mời
+  void _demoInvitations(DateTime now, DateTime Function(int, [int, int]) ago,
+      DateTime Function(int, [int]) ahead) {
+    var r = 0;
+    void rsvp(String invId, String title, AppSpace space, String pid,
+        String name, RsvpStatus st,
+        {int adults = 1, int kids = 0, String note = ''}) {
+      _eventRsvps.add(EventRsvp(
+        id: 'demo_rsvp_${r++}',
+        eventId: invId,
+        eventTitle: title,
+        space: space,
+        personId: pid,
+        personName: name,
+        status: st,
+        adultsCount: adults,
+        childrenCount: kids,
+        note: note,
+        updatedAtIso: ago(1).toIso8601String(),
+      ));
+    }
+
+    EventInvitation inv(String id, String title, DateTime at, AppSpace space,
+        {required InvitationKind kind,
+        String host = 'm5',
+        String hostName = 'Nguyễn Hùng',
+        required List<String> invitees,
+        DateTime? deadline,
+        bool locked = false,
+        bool cancelled = false,
+        String note = ''}) {
+      final i = EventInvitation(
+        id: id,
+        eventKey: id,
+        title: title,
+        eventDateIso: at.toIso8601String(),
+        dateLabel: FamilyHubState.invitationDateLabel(at),
+        space: space,
+        hostPersonId: host,
+        hostName: hostName,
+        inviteeIds: invitees,
+        deadlineIso: deadline?.toIso8601String(),
+        kind: kind,
+        locked: locked,
+        cancelled: cancelled,
+        note: note,
+        createdAtIso: ago(5).toIso8601String(),
+      );
+      _invitations.add(i);
+      return i;
+    }
+
+    // I host a meal, numbers locked.
+    final a = inv(
+        'demo_inv_0', 'Đầy tháng cháu Na', ahead(6, 11), AppSpace.family,
+        kind: InvitationKind.meal,
+        invitees: const ['m6', 'm8', 'p_hoa', 'p_tuan', 'm4'],
+        deadline: ahead(3, 0),
+        locked: true,
+        note: 'Nhà hàng Sen, tầng 2.');
+    rsvp(a.id, a.title, a.space, 'm6', 'Trần Thị Mai', RsvpStatus.going,
+        adults: 2, kids: 1);
+    rsvp(
+        a.id, a.title, a.space, 'p_hoa', 'Bà Nguyễn Thị Hoa', RsvpStatus.going);
+    rsvp(a.id, a.title, a.space, 'p_tuan', 'Nguyễn Minh Tuấn', RsvpStatus.going,
+        adults: 3, kids: 2);
+    rsvp(a.id, a.title, a.space, 'm4', 'Nguyễn Khắc Cường', RsvpStatus.declined,
+        note: 'Bận việc, gửi quà sau');
+    rsvp(a.id, a.title, a.space, 'm8', 'Nguyễn Minh An', RsvpStatus.maybe,
+        note: 'Còn đợi lịch thi');
+
+    // Clan meeting, I'm invited and have not answered.
+    final b = inv('demo_inv_1', 'Họp họ cuối năm', ahead(10, 19), AppSpace.clan,
+        kind: InvitationKind.meeting,
+        host: 'm4',
+        hostName: 'Nguyễn Khắc Cường',
+        invitees: const ['m5', 'p_tuan', 'm3'],
+        deadline: ahead(7, 0),
+        note: 'Bàn kế hoạch tu sửa và quỹ khuyến học.');
+    rsvp(b.id, b.title, b.space, 'p_tuan', 'Nguyễn Minh Tuấn', RsvpStatus.going,
+        adults: 1);
+
+    // Trip, reply-by date already passed.
+    final c = inv(
+        'demo_inv_2', 'Đi Ba Vì cuối tuần', ahead(2, 7), AppSpace.family,
+        kind: InvitationKind.other,
+        invitees: const ['m6', 'm8'],
+        deadline: ago(1, 0));
+    rsvp(c.id, c.title, c.space, 'm6', 'Trần Thị Mai', RsvpStatus.going,
+        adults: 1, kids: 1);
+
+    // Cancelled gathering.
+    inv('demo_inv_3', 'Liên hoan tất niên', ahead(15, 18), AppSpace.family,
+        kind: InvitationKind.meal,
+        invitees: const ['m6', 'm8', 'p_hoa'],
+        cancelled: true);
+
+    // Tomb visit, I'm invited and said maybe.
+    final e = inv('demo_inv_4', 'Tảo mộ cuối năm', ahead(20, 6), AppSpace.clan,
+        kind: InvitationKind.meeting,
+        host: 'p_tuan',
+        hostName: 'Nguyễn Minh Tuấn',
+        invitees: const ['m5', 'm4', 'm3']);
+    rsvp(e.id, e.title, e.space, 'm5', 'Nguyễn Hùng', RsvpStatus.maybe);
+  }
+
+  // ------------------------------------------------------------ Chia tiền
+  void _demoSplits(DateTime Function(int, [int, int]) ago) {
+    const groups = [
+      ['Hùng', 'Mai', 'An'],
+      ['Hùng', 'Tuấn', 'Cường', 'Bình'],
+      ['Mai', 'Lan', 'Hoa', 'Thu', 'Hà'],
+      ['Hùng', 'Nam'],
+    ];
+    const titles = [
+      'Ăn lẩu cuối tuần',
+      'Karaoke sinh nhật',
+      'Đi Tam Đảo',
+      'Tiền phòng homestay',
+      'Cà phê nhóm bạn',
+      'Quà cưới bạn chung',
+      'Đi chợ chung',
+      'Taxi sân bay',
+    ];
+    for (var i = 0; i < 25; i++) {
+      final names = groups[i % groups.length];
+      final total = 300000 + (i * 137000) % 2400000;
+      final weights = [
+        for (var j = 0; j < names.length; j++)
+          (i % 5 == 0 && j == names.length - 1) ? 0.5 : 1.0
+      ];
+      final amounts = splitAmounts(total, weights);
+      // Case by i: settled, one paid all, partly paid, nothing paid yet.
+      final advanced = switch (i % 4) {
+        0 => amounts,
+        1 => [total, for (var j = 1; j < names.length; j++) 0],
+        2 => [total ~/ 2, for (var j = 1; j < names.length; j++) 0],
+        _ => List.filled(names.length, 0),
+      };
+      _splits.add(SplitRecord(
+        id: 'demo_split_$i',
+        title: titles[i % titles.length],
+        total: total,
+        atIso: ago(i * 3, 20).toIso8601String(),
+        shares: [
+          for (var j = 0; j < names.length; j++)
+            SplitShare(
+                name: names[j],
+                weight: weights[j],
+                amount: amounts[j],
+                advanced: advanced[j]),
+        ],
+      ));
+    }
+  }
+
+  // ------------------------------------------------------------- Sức khoẻ
+  void _demoHealth(DateTime today, DateTime Function(int, [int, int]) ago) {
+    const places = [
+      'BV Bạch Mai',
+      'Phòng khám gia đình',
+      'BV Nhi Trung ương',
+      'Nha khoa Paris',
+      'BV Mắt Hà Nội'
+    ];
+    const people = [
+      ('fm5', 'Bà Nguyễn Thị Hoa', 'Tăng huyết áp, ổn định'),
+      ('fm4', 'Bé Bắp', 'Viêm họng nhẹ'),
+      ('fm3', 'Nguyễn Minh An', 'Sâu răng, đã trám'),
+      ('fm1', 'Nguyễn Hùng', 'Khám sức khoẻ định kỳ, bình thường'),
+      ('fm2', 'Trần Thị Mai', 'Cận thị tăng 0,25 độ'),
+    ];
+    for (var i = 0; i < 25; i++) {
+      final p = people[i % people.length];
+      _medicalVisits.add(MedicalVisit(
+        id: 'demo_mv_$i',
+        personId: p.$1,
+        personName: p.$2,
+        date: _dmy(today.subtract(Duration(days: 9 + i * 11))),
+        place: places[i % places.length],
+        diagnosis: p.$3,
+        note:
+            i.isEven ? 'Uống thuốc đủ liều, tái khám nếu còn triệu chứng.' : '',
+        nextVisit: i == 0 ? _dmy(today.add(const Duration(days: 4))) : '',
+      ));
+    }
+    // A month of blood pressure for bà, a few high readings.
+    for (var i = 0; i < 30; i++) {
+      final high = i % 9 == 0;
+      _vitals.add(VitalReading(
+        id: 'demo_vt_$i',
+        personId: 'fm5',
+        personName: 'Bà Nguyễn Thị Hoa',
+        kind: 'bp',
+        value: high ? 152 : 122 + (i * 7) % 14,
+        value2: high ? 95 : 76 + (i * 5) % 10,
+        atIso: ago(i, 7).toIso8601String(),
+      ));
+    }
+    for (var i = 0; i < 10; i++) {
+      _vitals.add(VitalReading(
+        id: 'demo_vts_$i',
+        personId: 'fm5',
+        personName: 'Bà Nguyễn Thị Hoa',
+        kind: 'sugar',
+        value: i == 3 ? 8.2 : 5.4 + (i % 4) * 0.3,
+        atIso: ago(i * 3, 6, 30).toIso8601String(),
+      ));
+    }
+    // Vaccines: done, coming up, overdue.
+    _vaccines.addAll([
+      VaccineShot(
+          id: 'demo_vx_0',
+          memberName: 'Bé Bắp',
+          name: 'Sởi, quai bị, rubella (nhắc lại)',
+          scheduledDate: _dmy(today.add(const Duration(days: 6))),
+          memberIds: const ['fm4']),
+      VaccineShot(
+          id: 'demo_vx_1',
+          memberName: 'Bé Bắp',
+          name: 'Viêm não Nhật Bản mũi 3',
+          scheduledDate: _dmy(today.subtract(const Duration(days: 10))),
+          memberIds: const ['fm4']),
+      VaccineShot(
+          id: 'demo_vx_2',
+          memberName: 'Bà Nguyễn Thị Hoa',
+          name: 'Cúm mùa',
+          scheduledDate: _dmy(today.subtract(const Duration(days: 30))),
+          completed: true,
+          memberIds: const ['fm5']),
+      VaccineShot(
+          id: 'demo_vx_3',
+          memberName: 'Nguyễn Minh An',
+          name: 'HPV mũi 2',
+          scheduledDate: _dmy(today.add(const Duration(days: 45))),
+          memberIds: const ['fm3']),
+    ]);
+  }
+
+  // ---------------------------------------------------------------- Két
+  void _demoVault(DateTime today) {
+    String exp(int days) => _dmy(today.add(Duration(days: days)));
+    final rows = <(String, String, String, String)>[
+      ('Bằng lái xe B2 (Hùng)', 'Bằng lái', 'PERSONAL', exp(-20)),
+      ('Bảo hiểm xe Mazda', 'Bảo hiểm', 'FAMILY', exp(12)),
+      ('Đăng kiểm xe Mazda', 'Giấy tờ xe', 'FAMILY', exp(26)),
+      ('Hợp đồng thuê kho', 'Hợp đồng thuê nhà', 'FAMILY', exp(-3)),
+      ('BHYT Bé Bắp', 'BHYT', 'FAMILY', exp(200)),
+      ('BHYT Nguyễn Minh An', 'BHYT', 'FAMILY', exp(5)),
+      ('Hộ chiếu Nguyễn Hùng', 'Hộ chiếu', 'PERSONAL', exp(900)),
+      ('Hộ chiếu Nguyễn Minh An', 'Hộ chiếu', 'FAMILY', exp(-60)),
+      ('Bảo hiểm nhân thọ của Mai', 'Bảo hiểm', 'FAMILY', exp(1500)),
+      ('Giấy khai sinh Bé Bắp', 'Khác', 'FAMILY', ''),
+      ('Giấy khai sinh Nguyễn Minh An', 'Khác', 'FAMILY', ''),
+      ('Sổ hộ khẩu cũ', 'Khác', 'FAMILY', ''),
+      ('Giấy đăng ký kết hôn', 'Khác', 'FAMILY', ''),
+      ('Bằng tốt nghiệp đại học (Hùng)', 'Khác', 'PERSONAL', ''),
+      ('Hợp đồng lao động', 'Khác', 'PERSONAL', exp(300)),
+      ('Bằng lái xe A1 (Mai)', 'Bằng lái', 'FAMILY', ''),
+      ('Bảo hành tủ lạnh', 'Khác', 'FAMILY', exp(18)),
+      ('Gia phả cổ chữ Hán', 'Gia phả cổ', 'CLAN', ''),
+      ('Sổ đất từ đường', 'Đất từ đường', 'CLAN', ''),
+      ('Biên bản họp họ năm ngoái', 'Biên bản họp họ', 'CLAN', ''),
+      ('Ảnh lễ khánh thành từ đường', 'Ảnh tư liệu', 'CLAN', ''),
+      ('Sắc phong thời Nguyễn (bản sao)', 'Sắc phong', 'CLAN', ''),
+      ('Hợp đồng thuê thợ tu sửa', 'Khác', 'CLAN', exp(40)),
+    ];
+    for (var i = 0; i < rows.length; i++) {
+      final r = rows[i];
+      _vaultDocs.add(VaultDocument(
+        id: 'demo_vd_$i',
+        title: r.$1,
+        type: r.$2,
+        encryptedSize: '${400 + i * 37} KB · đã khoá',
+        updatedAt: _dmy(today.subtract(Duration(days: 5 + i * 9))),
+        spaceOwner: r.$3,
+        expiryDate: r.$4,
+      ));
+    }
+  }
+
+  // ------------------------------------------------------ Xe & vay mượn
+  void _demoVehiclesLoans(DateTime today) {
+    int odo(String id) => _vehicles
+        .firstWhere((v) => v.id == id, orElse: () => _vehicles.first)
+        .odometerKm;
+    _maintenanceLogs.addAll([
+      // Brake pads coming up soon on the Lead.
+      MaintenanceLog(
+          id: 'demo_mt_0',
+          vehicleId: 'veh_2',
+          kind: 'Thay má phanh',
+          km: odo('veh_2') - 19700,
+          nextKm: odo('veh_2') + 300,
+          date: _dmy(today.subtract(const Duration(days: 400))),
+          cost: 250000),
+      // The SH is past its service.
+      MaintenanceLog(
+          id: 'demo_mt_1',
+          vehicleId: 'veh_3',
+          kind: 'Bảo dưỡng định kỳ',
+          km: odo('veh_3') - 5400,
+          nextKm: odo('veh_3') - 400,
+          date: _dmy(today.subtract(const Duration(days: 180))),
+          cost: 450000,
+          note: 'Head Honda Giải Phóng'),
+      MaintenanceLog(
+          id: 'demo_mt_2',
+          vehicleId: 'veh_1',
+          kind: 'Thay lọc gió',
+          km: odo('veh_1') - 2000,
+          nextKm: odo('veh_1') + 8000,
+          date: _dmy(today.subtract(const Duration(days: 60))),
+          cost: 380000),
+    ]);
+    _loans.addAll([
+      LoanRecord(
+        id: 'demo_loan_0',
+        title: 'Vay anh Tuấn sửa nhà',
+        lender: 'Nguyễn Minh Tuấn',
+        originalAmount: 30000000,
+        remainingAmount: 12000000,
+        monthlyPayment: 3000000,
+        dueDate: _dmy(today.subtract(const Duration(days: 4))),
+        note: 'Không lãi, trả dần hằng tháng.',
+      ),
+      LoanRecord(
+        id: 'demo_loan_1',
+        title: 'Trả góp xe máy cho An',
+        lender: 'FE Credit',
+        originalAmount: 24000000,
+        remainingAmount: 0,
+        monthlyPayment: 2000000,
+        dueDate: _dmy(today.subtract(const Duration(days: 30))),
+        paidThisMonth: true,
+        note: 'Đã trả xong.',
+      ),
+    ]);
+  }
+
+  // ------------------------------------------------------------- Quỹ họ
+  void _demoClanFund(DateTime Function(int, [int, int]) ago) {
+    _fundCampaigns.add(const FundCampaign(
+      id: 'demo_fund_0',
+      title: 'Tu sửa cổng từ đường',
+      goal: 15000000,
+      deadline: '',
+      mode: 'free',
+      closed: true,
+      createdAt: '2026-08-01T08:00:00.000',
+    ));
+    const names = [
+      'Nguyễn Khắc Cường',
+      'Nguyễn Minh Tuấn',
+      'Nguyễn Bá Thứ',
+      'Nguyễn Hùng',
+      'Nguyễn Văn Bình',
+      'Nguyễn Thị Thu',
+      'Nguyễn Văn Nam',
+      'Nguyễn Khắc Trưởng',
+    ];
+    for (var i = 0; i < 30; i++) {
+      final spend = i % 7 == 6;
+      _fundEntries.add(FundEntry(
+        id: 'demo_fe_$i',
+        campaignId: i < 12
+            ? 'demo_fund_0'
+            : (i.isEven ? 'fund_gioto' : 'fund_khuyenhoc'),
+        kind: spend ? 'out' : 'in',
+        personName: spend ? 'Thủ quỹ' : names[i % names.length],
+        amount: spend ? 800000 + i * 50000 : 500000 * (1 + i % 4),
+        units: (!spend && i >= 12 && i.isEven) ? 1 + i % 4 : 0,
+        note: spend ? 'Mua vật liệu, có hoá đơn' : '',
+        atIso: ago(2 + i * 3, 19).toIso8601String(),
+        confirmed: i % 5 != 0,
+        confirmedBy: i % 5 != 0 ? 'Thủ quỹ' : '',
+      ));
+    }
+  }
+
+  // -------------------------------------------------------------- Đi chợ
+  void _demoShopping() {
+    const items = [
+      ('Thịt ba chỉ', '500g'),
+      ('Cá chép', '1 con'),
+      ('Tôm sú', '300g'),
+      ('Đậu phụ', '4 bìa'),
+      ('Cà chua', '1kg'),
+      ('Hành lá', '1 bó'),
+      ('Bắp cải', '1 cái'),
+      ('Chuối', '1 nải'),
+      ('Táo Mỹ', '1kg'),
+      ('Sữa tươi', '2 hộp lớn'),
+      ('Sữa chua', '1 lốc'),
+      ('Nước mắm', '1 chai'),
+      ('Dầu ăn', '1 chai'),
+      ('Gạo nếp', '2kg'),
+      ('Mì tôm', '1 thùng'),
+      ('Nước rửa bát', '1 can'),
+      ('Bột giặt', '1 túi'),
+      ('Giấy vệ sinh', '1 lốc'),
+      ('Bia', '1 thùng'),
+      ('Bánh quy', '2 hộp'),
+    ];
+    for (var i = 0; i < items.length; i++) {
+      final it = items[i];
+      _shoppingList.add(ShoppingItem(
+        id: 'demo_sh_$i',
+        name: it.$1,
+        quantity: it.$2,
+        category: shoppingCategoryFor(it.$1),
+        bought: i % 4 == 0,
+        boughtBy: i % 4 == 0 ? 'Nguyễn Hùng' : null,
+        addedBy: i.isEven ? 'Trần Thị Mai' : 'Nguyễn Hùng',
+      ));
+    }
+  }
+
+  // ---------------------------------------------------------------- Lịch
+  void _demoEvents(DateTime today) {
+    SolarDate sd(DateTime d) =>
+        SolarDate(day: d.day, month: d.month, year: d.year);
+    String lunarOf(DateTime d) {
+      final l = VietnameseLunarCalendar.solarToLunar(sd(d));
+      return '${l.day}/${l.month}';
+    }
+
+    var n = 0;
+    void add(String title, int inDays, AppSpace space,
+        {String note = '', bool clan = false}) {
+      final d = today.add(Duration(days: inDays));
+      _customEvents.add(CustomCalendarEvent(
+        id: 'demo_ev_${n++}',
+        title: title,
+        solarDate: sd(d),
+        lunarLabel: lunarOf(d),
+        isClanAnniversary: clan,
+        branch: space == AppSpace.clan ? 'Dòng họ' : 'Gia Đình',
+        note: note,
+        spaceOwner: space,
+      ));
+    }
+
+    add('Họp phụ huynh lớp An', 3, AppSpace.family, note: '19:00 tại trường');
+    add('Sinh nhật Mai', 8, AppSpace.family);
+    add('Du lịch Đà Nẵng (ngày 1)', 30, AppSpace.family, note: 'Bay sáng sớm');
+    add('Du lịch Đà Nẵng (ngày 2)', 31, AppSpace.family);
+    add('Du lịch Đà Nẵng (ngày 3)', 32, AppSpace.family, note: 'Bay về tối');
+    add('Hạn nộp báo cáo quý', 5, AppSpace.personal);
+    add('Gặp bạn cũ', -2, AppSpace.personal);
+    add('Họp ban trị sự', 12, AppSpace.clan, note: 'Nhà bác Cường');
+    // A yearly lunar giỗ in the clan.
+    final g = today.add(const Duration(days: 18));
+    final gl = VietnameseLunarCalendar.solarToLunar(sd(g));
+    _customEvents.add(CustomCalendarEvent(
+      id: 'demo_ev_${n++}',
+      title: 'Giỗ cụ bà Nguyễn Thị Lựu',
+      solarDate: sd(g),
+      lunarLabel: '${gl.day}/${gl.month}',
+      isClanAnniversary: true,
+      branch: 'Dòng họ',
+      spaceOwner: AppSpace.clan,
+      lunarDay: gl.day,
+      lunarMonth: gl.month,
+      repeatYearlyLunar: true,
+    ));
+  }
+}

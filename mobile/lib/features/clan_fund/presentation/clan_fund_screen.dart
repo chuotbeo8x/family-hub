@@ -272,9 +272,12 @@ class FundCampaignScreen extends StatelessWidget {
           if (ledger.isEmpty)
             Text('Chưa có khoản nào.', style: HubText.bodySmall(context))
           else
-            HubListGroup(children: [
-              for (final e in ledger) _LedgerRow(campaign: c, entry: e),
-            ]),
+            HubPaged<FundEntry>(
+              items: ledger,
+              builder: (context, visible) => HubListGroup(children: [
+                for (final e in visible) _LedgerRow(campaign: c, entry: e),
+              ]),
+            ),
           HubGap.xs,
           Text('Sổ cái không xoá. Ghi nhầm thì huỷ bằng bút toán điều chỉnh, vẫn lưu lại.',
               style: HubText.caption(context)),

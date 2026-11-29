@@ -393,8 +393,11 @@ class _VitalsScreenState extends State<VitalsScreen> {
           if (list.isEmpty)
             Text('Chưa có số đo ${vitalKindLabels[_kind]!.toLowerCase()}.', style: HubText.bodySmall(context))
           else
-            HubListGroup(children: [
-              for (final r in list)
+            HubPaged<VitalReading>(
+              items: list,
+              resetKey: _kind,
+              builder: (context, visible) => HubListGroup(children: [
+              for (final r in visible)
                 Builder(builder: (_) {
                   final w = state.warningFor(r);
                   return HubListRow(
@@ -419,7 +422,8 @@ class _VitalsScreenState extends State<VitalsScreen> {
                     ),
                   );
                 }),
-            ]),
+              ]),
+            ),
         ],
       ),
     );
@@ -512,8 +516,10 @@ class MedicalVisitsScreen extends StatelessWidget {
               physics: AppTheme.scrollPhysics,
               padding: hubPagePadding(context, top: 8, bottom: HubSpacing.fabSafe),
               children: [
-                HubListGroup(children: [
-                  for (final v in visits)
+                HubPaged<MedicalVisit>(
+                  items: visits,
+                  builder: (context, visible) => HubListGroup(children: [
+                  for (final v in visible)
                     HubListRow(
                       icon: Icons.local_hospital_outlined,
                       iconColor: AppTheme.loveRose,
@@ -525,7 +531,8 @@ class MedicalVisitsScreen extends StatelessWidget {
                       ].join(' · '),
                       onTap: () => _visitDetail(context, state, v),
                     ),
-                ]),
+                  ]),
+                ),
               ],
             ),
     );

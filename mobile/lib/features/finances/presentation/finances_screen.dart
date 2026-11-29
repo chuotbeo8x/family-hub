@@ -1051,19 +1051,11 @@ class _FinancesScreenState extends State<FinancesScreen> {
                         ],
                       ),
                     ),
-                    if (remaining > 0) ...[
-                      const SizedBox(height: HubSpacing.xs),
-                      OutlinedButton.icon(
-                        icon: const Icon(Icons.expand_more_rounded, size: 18),
-                        label: Text(
-                          'Xem thêm ($remaining)',
-                        ),
-                        onPressed: () {
-                          HubHaptics.selection();
-                          setState(() => _visibleCount += 20);
-                        },
+                    if (remaining > 0)
+                      HubLoadMore(
+                        remaining: remaining,
+                        onPressed: () => setState(() => _visibleCount += kHubPageSize),
                       ),
-                    ],
                   ],
                 );
               }),

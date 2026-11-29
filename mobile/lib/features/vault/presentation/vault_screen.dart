@@ -938,7 +938,9 @@ class _VaultScreenState extends State<VaultScreen> {
                 ),
               )
             else
-              SoftSurfaceCard(
+              HubPaged<VaultDocument>(
+                items: docs,
+                builder: (context, docs) => SoftSurfaceCard(
                 padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
                 child: Column(
                   children: [
@@ -958,6 +960,7 @@ class _VaultScreenState extends State<VaultScreen> {
                     ],
                   ],
                 ),
+              ),
               ),
           ],
         );

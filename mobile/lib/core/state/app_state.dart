@@ -35,6 +35,8 @@ export '../theme/seasonal_theme.dart';
 export '../utils/kinship_resolver.dart';
 export '../utils/vietnamese_utils.dart';
 
+part 'demo_extras.dart';
+
 AppSpace _parseSpace(dynamic raw, AppSpace fallback) {
   if (raw is String) {
     final lower = raw.toLowerCase();
@@ -1353,8 +1355,14 @@ class FamilyHubState extends ChangeNotifier {
     this.genealogy.addListener(_onGenealogyChanged);
     _initDefaultSpaceInstances();
     _rebuildPersonRegistry();
+    if (withDemoExtras) _addDemoExtras();
     _scheduleInitialAlarms();
   }
+
+  /// Add the large extra sample (demo_extras.dart) to a fresh state. The
+  /// unit tests turn it off (test/flutter_test_config.dart) so they keep
+  /// checking the small hand-written sample.
+  static bool withDemoExtras = true;
 
   bool _suppressGenealogyListener = false;
 

@@ -227,6 +227,9 @@ class ConversationScreen extends StatefulWidget {
 class _ConversationScreenState extends State<ConversationScreen> {
   bool _markedRead = false;
 
+  /// Newest messages shown; older ones come in pages from the top.
+  int _shown = kHubPageSize;
+
   void _markRead(FamilyHubState state) {
     if (_markedRead) return;
     _markedRead = true;
@@ -311,9 +314,22 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     physics: AppTheme.scrollPhysics,
                     padding: const EdgeInsets.fromLTRB(
                         HubSpacing.md, HubSpacing.sm, HubSpacing.md, HubSpacing.md),
-                    itemCount: roots.length,
+                    itemCount: roots.length > _shown ? _shown + 1 : roots.length,
                     separatorBuilder: (_, __) => HubGap.sm,
                     itemBuilder: (ctx, i) {
+                      // Reversed list: the last item sits on top.
+                      if (i == _shown) {
+                        return Center(
+                          child: TextButton.icon(
+                            icon: const Icon(Icons.expand_less_rounded, size: 18),
+                            label: Text('Xem tin cũ hơn (còn ${roots.length - _shown})'),
+                            onPressed: () {
+                              HubHaptics.selection();
+                              setState(() => _shown += kHubPageSize);
+                            },
+                          ),
+                        );
+                      }
                       final msg = roots[roots.length - 1 - i];
                       return MessageCard(
                         message: msg,

@@ -247,14 +247,11 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
               },
           ],
         ),
-        if (isRead && list.length > _visibleNotifLimit) ...[
-          HubGap.xs,
-          OutlinedButton.icon(
-            icon: const Icon(Icons.expand_more_rounded),
-            label: Text('Xem thêm (còn ${list.length - _visibleNotifLimit})'),
-            onPressed: () => setState(() => _visibleNotifLimit += 20),
+        if (isRead && list.length > _visibleNotifLimit)
+          HubLoadMore(
+            remaining: list.length - _visibleNotifLimit,
+            onPressed: () => setState(() => _visibleNotifLimit += kHubPageSize),
           ),
-        ],
       ],
     ];
   }

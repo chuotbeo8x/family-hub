@@ -1358,3 +1358,76 @@ String daysLeftLabel(int days) => switch (days) {
       1 => 'Ngày mai',
       _ => 'Còn $days ngày',
     };
+
+/// How many rows a long list shows at first and adds per "Xem thêm".
+const kHubPageSize = 20;
+
+/// "Xem thêm (còn N)" under a long list.
+class HubLoadMore extends StatelessWidget {
+  final int remaining;
+  final VoidCallback onPressed;
+  const HubLoadMore({super.key, required this.remaining, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: HubSpacing.xs),
+        child: Center(
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.expand_more_rounded, size: 18),
+            label: Text('Xem thêm (còn $remaining)'),
+            onPressed: () {
+              HubHaptics.selection();
+              onPressed();
+            },
+          ),
+        ),
+      );
+}
+
+/// Shows the first [kHubPageSize] of [items] through [builder], then a
+/// "Xem thêm" button that adds another page. Back to one page when
+/// [resetKey] changes (another filter or search).
+class HubPaged<T> extends StatefulWidget {
+  final List<T> items;
+  final Widget Function(BuildContext context, List<T> visible) builder;
+  final Object? resetKey;
+  final int pageSize;
+  const HubPaged({
+    super.key,
+    required this.items,
+    required this.builder,
+    this.resetKey,
+    this.pageSize = kHubPageSize,
+  });
+
+  @override
+  State<HubPaged<T>> createState() => _HubPagedState<T>();
+}
+
+class _HubPagedState<T> extends State<HubPaged<T>> {
+  late int _count = widget.pageSize;
+
+  @override
+  void didUpdateWidget(covariant HubPaged<T> old) {
+    super.didUpdateWidget(old);
+    if (old.resetKey != widget.resetKey) _count = widget.pageSize;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = widget.items.take(_count).toList();
+    final remaining = widget.items.length - visible.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        widget.builder(context, visible),
+        if (remaining > 0)
+          HubLoadMore(
+            remaining: remaining,
+            onPressed: () => setState(() => _count += widget.pageSize),
+          ),
+      ],
+    );
+  }
+}
