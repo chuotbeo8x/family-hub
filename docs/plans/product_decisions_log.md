@@ -24,6 +24,14 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - Người tự khởi tạo Dòng họ mới được gán vai trò **Quản trị viên số (Người khởi tạo)**, không tự động gắn danh xưng "Trưởng họ".
 
 - **Đã làm (28/11/2026, v15 nấc 1a):** vai trò trên app: Quản trị viên số / Biên tập viên chi / Thành viên họ / Chỉ xem. Chức danh Trưởng họ / Trưởng chi / Hội đồng gia tộc gắn trên người trong gia phả (`ClanMember.traditionalTitle`), chỉ một Trưởng họ; sửa ở form gia phả và form thành viên dòng họ. Người khởi tạo dòng họ không tự thành Trưởng họ.
+- **Bổ sung (29/11/2026): cấp quyền + nhiệm vụ.** Giữ 4 cấp, thêm 4 nhiệm vụ trao quyền cụ thể, một người giữ được nhiều nhiệm vụ:
+  - *Thủ quỹ*: Quỹ họ (xác nhận, ghi chi, huỷ bút toán, mở/đóng đợt) và Thu chi của họ.
+  - *Ban khuyến học*: mở đợt, duyệt/trả lại hồ sơ, ghi Bảng vàng, trao thưởng ("Đã trao" ghi chi vào Quỹ họ thay thủ quỹ).
+  - *Thư ký gia phả*: sửa cây mọi chi, duyệt đề nghị sửa cây, ghép nhánh.
+  - *Ban lễ nghi*: văn khấn, Nếp nhà.
+  - Quản trị viên số làm được mọi việc và là người **duy nhất** đổi cấp quyền, giao nhiệm vụ (cả ở Gia đình). Nhiệm vụ chưa ai giữ thì quản trị làm thay.
+  - Biên tập viên chi sửa gia phả, duyệt người xin vào và đề nghị sửa cây **chỉ trong chi mình** (chi lấy từ cây gia phả, chưa có trên cây thì lấy ô ghi chú "Chi 2"; "Chi 2 (Thứ)" và "Chi 2" coi là một).
+  - Dữ liệu cũ: chữ "Việc phụ trách" có "quỹ", "khuyến học", "gia phả/thư ký", "lễ nghi/văn khấn" tự thành nhiệm vụ tương ứng.
 ---
 
 ## DEC-003: Tham gia Dòng họ chỉ qua Mã mời / QR (Không làm Tìm kiếm toàn cục)

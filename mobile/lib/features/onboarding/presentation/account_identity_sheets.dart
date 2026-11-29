@@ -1054,7 +1054,7 @@ Future<void> showClaimAndMergeSheet(
     ),
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setSheetState) {
-        final pendingClaims = state.pendingClaimRequests;
+        final pendingClaims = state.reviewableClaimRequests;
         final persons = state.allPersons;
         final members = state.spaceSettings(space).members;
         final currentAdmins = members

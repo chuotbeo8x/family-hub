@@ -478,62 +478,150 @@ class HubChoiceChips<T> extends StatelessWidget {
     );
   }
 
-  Widget chip(HubSelectOption<T> o, {bool expand = false}) => Builder(builder: (context) {
-            final dark = AppTheme.isDark(context);
-            final selected = o.value == value;
-            final c = o.color ?? accentColor ?? AppTheme.primaryEmerald;
-            return GestureDetector(
-              onTap: () => onChanged(o.value),
-              child: AnimatedContainer(
-                duration: HubMotion.fast,
-                alignment: expand ? Alignment.center : null,
-                // Equal-width row: tighter padding and no icon so labels fit.
-                padding: EdgeInsets.symmetric(
-                    horizontal: expand ? HubSpacing.xxs : HubSpacing.sm,
-                    vertical: HubSpacing.xs),
-                decoration: BoxDecoration(
-                  color: selected
-                      ? AppTheme.tintSurface(context, c)
-                      : (dark ? AppTheme.primaryDeepPine : AppTheme.warmIvoryBg),
-                  borderRadius: BorderRadius.circular(100),
-                  border: Border.all(
-                    color: selected
-                        ? Colors.transparent
-                        : (dark
-                            ? AppTheme.inkBody
-                            : AppTheme.borderNeutral),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (o.icon != null && !expand) ...[
-                      Icon(
-                        o.icon,
-                        size: 16,
-                        color: AppTheme.accentText(context, c),
-                      ),
-                      const SizedBox(width: HubSpacing.xs),
-                    ],
-                    Flexible(
-                      child: Text(
-                        o.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: HubFontSize.small,
-                          fontWeight: FontWeight.w700,
-                          color: selected
-                              ? AppTheme.accentText(context, c)
-                              : AppTheme.ink(context),
-                        ),
-                      ),
-                    ),
-                  ],
+  Widget chip(HubSelectOption<T> o, {bool expand = false}) => _HubChip(
+        label: o.label,
+        icon: o.icon,
+        color: o.color ?? accentColor,
+        selected: o.value == value,
+        expand: expand,
+        onTap: () => onChanged(o.value),
+      );
+}
+
+/// Several picks from a short list, same chip look as [HubChoiceChips].
+class HubMultiChips<T> extends StatelessWidget {
+  final String label;
+  final Set<T> values;
+  final List<HubSelectOption<T>> options;
+  final ValueChanged<Set<T>>? onChanged;
+  final Color? accentColor;
+
+  const HubMultiChips({
+    super.key,
+    required this.label,
+    required this.values,
+    required this.options,
+    this.onChanged,
+    this.accentColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (label.isNotEmpty) ...[
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: HubFontSize.caption,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.muted(context),
+            ),
+          ),
+          const SizedBox(height: HubSpacing.xs),
+        ],
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final o in options)
+              Semantics(
+                checked: values.contains(o.value),
+                child: _HubChip(
+                  label: o.label,
+                  icon: o.icon,
+                  color: o.color ?? accentColor,
+                  selected: values.contains(o.value),
+                  onTap: onChanged == null
+                      ? null
+                      : () {
+                          final next = {...values};
+                          if (!next.remove(o.value)) next.add(o.value);
+                          onChanged!(next);
+                        },
                 ),
               ),
-            );
-      });
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _HubChip extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final Color? color;
+  final bool selected;
+  final bool expand;
+  final VoidCallback? onTap;
+
+  const _HubChip({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.selected,
+    this.expand = false,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppTheme.isDark(context);
+    final c = color ?? AppTheme.primaryEmerald;
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: HubMotion.fast,
+        alignment: expand ? Alignment.center : null,
+        // Equal-width row: tighter padding and no icon so labels fit.
+        padding: EdgeInsets.symmetric(
+            horizontal: expand ? HubSpacing.xxs : HubSpacing.sm,
+            vertical: HubSpacing.xs),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppTheme.tintSurface(context, c)
+              : (dark ? AppTheme.primaryDeepPine : AppTheme.warmIvoryBg),
+          borderRadius: BorderRadius.circular(100),
+          border: Border.all(
+            color: selected
+                ? Colors.transparent
+                : (dark
+                    ? AppTheme.inkBody
+                    : AppTheme.borderNeutral),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null && !expand) ...[
+              Icon(
+                icon,
+                size: 16,
+                color: AppTheme.accentText(context, c),
+              ),
+              const SizedBox(width: HubSpacing.xs),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: HubFontSize.small,
+                  fontWeight: FontWeight.w700,
+                  color: selected
+                      ? AppTheme.accentText(context, c)
+                      : AppTheme.ink(context),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Reusable searchable Vietnam Province/City picker (63 provinces grouped by region).

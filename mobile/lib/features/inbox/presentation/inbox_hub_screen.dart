@@ -39,9 +39,9 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     final state = FamilyHubScope.of(context);
     final unreadNotifs = state.unreadNotificationCount;
     final unreadMsgs = state.unreadMessagesCount();
-    final pendingApprovals = state.pendingClaimRequests.length +
+    final pendingApprovals = state.reviewableClaimRequests.length +
         (state.emergencyGrant.isValidAt(DateTime.now()) ? 1 : 0) +
-        (state.canEditGenealogy ? state.pendingTreeChanges.length : 0) +
+        state.reviewableTreeChanges.length +
         (state.canManageFund ? state.pendingFundEntries.length : 0) +
         (state.canReviewScholarship ? state.pendingScholarships.length : 0);
 
@@ -533,7 +533,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
   // TAB 2: ACTIONABLE APPROVALS, BREAK-GLASS & EVENT RSVP (BANQUET TABLES)
   // =========================================================================
   Widget _buildApprovalsAndRsvpTab(BuildContext context, FamilyHubState state) {
-    final pendingClaims = state.pendingClaimRequests;
+    final pendingClaims = state.reviewableClaimRequests;
     final breakGlassActive = state.emergencyGrant.isValidAt(DateTime.now());
     final activeInvites = state.spaceInvites
         .where((i) => i.isValidAt(DateTime.now()))
@@ -703,13 +703,13 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
               ),
           ]),
         ],
-        if (state.canEditGenealogy && state.pendingTreeChanges.isNotEmpty) ...[
+        if (state.reviewableTreeChanges.isNotEmpty) ...[
           const SizedBox(height: HubSpacing.md),
           SectionHeader(
-            title: 'Đề nghị sửa gia phả (${state.pendingTreeChanges.length})',
+            title: 'Đề nghị sửa gia phả (${state.reviewableTreeChanges.length})',
           ),
           const SizedBox(height: HubSpacing.xs),
-          for (final r in state.pendingTreeChanges) ...[
+          for (final r in state.reviewableTreeChanges) ...[
             SoftSurfaceCard(
               padding: const EdgeInsets.all(HubSpacing.md),
               child: Column(

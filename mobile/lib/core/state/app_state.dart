@@ -2831,6 +2831,7 @@ class FamilyHubState extends ChangeNotifier {
     final idx = _claimRequests.indexWhere((c) => c.id == requestId);
     if (idx == -1) return;
     final req = _claimRequests[idx];
+    if (!canReviewClaim(req)) return;
     _claimRequests[idx] = req.copyWith(status: ClaimRequestStatus.approved);
     syncPersonFields(
       personId: req.targetPersonId,
@@ -2847,6 +2848,7 @@ class FamilyHubState extends ChangeNotifier {
   void rejectClaimRequest(String requestId) {
     final idx = _claimRequests.indexWhere((c) => c.id == requestId);
     if (idx == -1) return;
+    if (!canReviewClaim(_claimRequests[idx])) return;
     _claimRequests[idx] =
         _claimRequests[idx].copyWith(status: ClaimRequestStatus.rejected);
     _commit();
@@ -3140,6 +3142,12 @@ class FamilyHubState extends ChangeNotifier {
     if (!canChangeMemberAccessLevel(space, updated.id, updated.accessLevel)) {
       return false;
     }
+    final before = spaceSettings(space).members.where((m) => m.id == updated.id).firstOrNull;
+    final rolesChanged = before != null &&
+        (before.accessLevel != updated.accessLevel ||
+            before.duties.toSet().difference(updated.duties.toSet()).isNotEmpty ||
+            updated.duties.toSet().difference(before.duties.toSet()).isNotEmpty);
+    if (rolesChanged && !canAssignRoles(space)) return false;
     final current = spaceSettings(space);
     final next = current.members
         .map((m) => m.id == updated.id ? updated : m)
@@ -3255,12 +3263,82 @@ class FamilyHubState extends ChangeNotifier {
   bool canManageSpace([AppSpace? space]) =>
       currentAccessLevel(space) == SpaceAccessLevel.admin;
 
+  /// Only admins change access levels and hand out duties.
+  bool canAssignRoles([AppSpace? space]) =>
+      currentAccessLevel(space) == SpaceAccessLevel.admin;
+
+  bool get _isClanAdmin => currentAccessLevel(AppSpace.clan) == SpaceAccessLevel.admin;
+
+  /// The clan duty is the acting person's (admins hold every duty).
+  bool hasClanDuty(ClanDuty d) =>
+      _isClanAdmin || (actingMemberForSpace(AppSpace.clan)?.hasDuty(d) ?? false);
+
+  /// Clan members holding a duty (admins excluded: they hold all anyway).
+  List<SpaceMember> clanDutyHolders(ClanDuty d) =>
+      spaceSettings(AppSpace.clan).members.where((m) => m.hasDuty(d)).toList();
+
+  /// Give or take a clan duty (admins only).
+  bool setClanDuty(String memberId, ClanDuty d, bool on) {
+    if (!canAssignRoles(AppSpace.clan)) return false;
+    final m = spaceSettings(AppSpace.clan).members.where((x) => x.id == memberId).firstOrNull;
+    if (m == null || m.hasDuty(d) == on) return false;
+    final next = [...m.duties.where((x) => x != d.name), if (on) d.name];
+    return updateSpaceMember(AppSpace.clan, m.copyWith(duties: next));
+  }
+
+  /// Branch of a person: from the family tree, else the member note
+  /// ("Chi 2").
+  String clanBranchOf(String personId) {
+    final b = genealogy.findMember(personId)?.branch.trim() ?? '';
+    if (b.isNotEmpty) return b;
+    for (final m in spaceSettings(AppSpace.clan).members) {
+      if (m.effectivePersonId == personId || m.id == personId) {
+        final n = RegExp(r'Chi\s*\d+', caseSensitive: false).firstMatch(m.note);
+        if (n != null) return n.group(0)!;
+      }
+    }
+    return '';
+  }
+
+  /// Branch the acting person edits as a branch editor.
+  String get myClanBranch {
+    final m = actingMemberForSpace(AppSpace.clan);
+    if (m == null) return '';
+    return clanBranchOf(m.effectivePersonId);
+  }
+
+  /// "Chi 2 (Thứ)" and "Chi 2" are the same branch.
+  static String _normBranch(String b) {
+    final low = b.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+    final n = RegExp(r'chi \d+').firstMatch(low);
+    return n?.group(0) ?? low;
+  }
+
+  /// Admins and the genealogy secretary edit anyone; a branch editor only
+  /// people of their own branch.
+  bool canEditTreePerson(String personId) {
+    if (hasClanDuty(ClanDuty.secretary)) return true;
+    if (currentAccessLevel(AppSpace.clan) != SpaceAccessLevel.manager) return false;
+    final mine = myClanBranch;
+    final theirs = clanBranchOf(personId);
+    return mine.isNotEmpty && theirs.isNotEmpty && _normBranch(mine) == _normBranch(theirs);
+  }
+
+  bool canReviewTreeChange(TreeChangeRequest r) => canEditTreePerson(r.personId);
+
+  /// Claims of a family profile go to the family admins; clan ones to
+  /// whoever edits that person's branch.
+  bool canReviewClaim(ProfileClaimRequest r) => r.spaceType == AppSpace.clan
+      ? canEditTreePerson(r.targetPersonId)
+      : canManageMembers(r.spaceType);
+
   bool canManageMembers([AppSpace? space]) {
     final lvl = currentAccessLevel(space);
     return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
   }
 
   bool canEditFinance([AppSpace? space]) {
+    if ((space ?? _activeSpace) == AppSpace.clan) return hasClanDuty(ClanDuty.treasurer);
     final lvl = currentAccessLevel(space);
     return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
   }
@@ -3275,10 +3353,17 @@ class FamilyHubState extends ChangeNotifier {
     return _emergencyGrant.isValidAt(DateTime.now());
   }
 
+  /// Shows the tree editing tools at all: admins, the secretary and
+  /// branch editors (who are then limited by [canEditTreePerson]).
   bool get canEditGenealogy {
     final lvl = currentAccessLevel(AppSpace.clan);
-    return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
+    return lvl == SpaceAccessLevel.admin ||
+        lvl == SpaceAccessLevel.manager ||
+        hasClanDuty(ClanDuty.secretary);
   }
+
+  /// Whole-tree tools (merge, print book): admins and the secretary.
+  bool get canEditWholeTree => hasClanDuty(ClanDuty.secretary);
 
   /// A claimed member edits their own photo, phone and story, and those of
   /// their young children, without an admin (DEC-006).
@@ -3382,6 +3467,14 @@ class FamilyHubState extends ChangeNotifier {
   List<TreeChangeRequest> get pendingTreeChanges =>
       _treeChanges.where((r) => r.status == 'pending').toList();
 
+  /// Pending tree changes the acting person may decide.
+  List<TreeChangeRequest> get reviewableTreeChanges =>
+      pendingTreeChanges.where(canReviewTreeChange).toList();
+
+  /// Pending profile claims the acting person may decide.
+  List<ProfileClaimRequest> get reviewableClaimRequests =>
+      pendingClaimRequests.where(canReviewClaim).toList();
+
   /// Structure changes from non-admins wait for approval (DEC-006).
   TreeChangeRequest requestTreeChange({
     required String personId,
@@ -3410,6 +3503,7 @@ class FamilyHubState extends ChangeNotifier {
     final idx = _treeChanges.indexWhere((r) => r.id == id);
     if (idx == -1) return;
     final req = _treeChanges[idx];
+    if (!canReviewTreeChange(req)) return;
     if (approve && req.kind == 'remove') {
       genealogy.removeMember(req.personId);
     }
@@ -3419,6 +3513,7 @@ class FamilyHubState extends ChangeNotifier {
   }
 
   bool canEditHeritage([AppSpace? space]) {
+    if ((space ?? _activeSpace) == AppSpace.clan) return hasClanDuty(ClanDuty.rites);
     final lvl = currentAccessLevel(space);
     return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
   }
@@ -8460,7 +8555,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       .toList();
 
   /// The scholarship board: clan admins and editors.
-  bool get canReviewScholarship => canEditFinance(AppSpace.clan);
+  bool get canReviewScholarship => hasClanDuty(ClanDuty.scholarship);
 
   ScholarshipSubmission submitScholarship({
     required String studentName,
@@ -8744,7 +8839,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   FundAccount get fundAccount => _fundAccount;
 
   /// Treasurer and the control board: clan admins and editors.
-  bool get canManageFund => canEditFinance(AppSpace.clan);
+  bool get canManageFund => hasClanDuty(ClanDuty.treasurer);
 
   /// Open campaigns first, newest first.
   List<FundCampaign> get fundCampaigns {

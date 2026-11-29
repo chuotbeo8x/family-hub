@@ -540,14 +540,16 @@ extension SpaceAccessLevelX on SpaceAccessLevel {
     switch (this) {
       case SpaceAccessLevel.admin:
         return space == AppSpace.clan
-            ? 'Sửa mọi thứ, phân quyền'
+            ? 'Làm được mọi việc, giao cấp quyền và nhiệm vụ'
             : 'Sửa mọi thứ, phân quyền';
       case SpaceAccessLevel.manager:
         return space == AppSpace.clan
-            ? 'Sửa gia phả, quỹ họ, thành viên'
+            ? 'Sửa gia phả và duyệt người trong chi mình; việc chung của họ'
             : 'Sửa thu chi, giấy tờ, thành viên';
       case SpaceAccessLevel.member:
-        return 'Xem lịch, nhận việc, viết ghi chú';
+        return space == AppSpace.clan
+            ? 'Xem, nộp thành tích, đóng góp, đề nghị sửa gia phả'
+            : 'Xem lịch, nhận việc, viết ghi chú';
       case SpaceAccessLevel.viewer:
         return space == AppSpace.clan
             ? 'Chỉ xem'
@@ -646,6 +648,44 @@ class RelationPresets {
   }
 }
 
+/// A clan duty: gives one area of rights on top of the access level.
+/// Admins hold every duty; a duty nobody holds falls back to the admins.
+enum ClanDuty { treasurer, scholarship, secretary, rites }
+
+extension ClanDutyX on ClanDuty {
+  String get label => switch (this) {
+        ClanDuty.treasurer => 'Thủ quỹ',
+        ClanDuty.scholarship => 'Ban khuyến học',
+        ClanDuty.secretary => 'Thư ký gia phả',
+        ClanDuty.rites => 'Ban lễ nghi',
+      };
+
+  String get rights => switch (this) {
+        ClanDuty.treasurer => 'Xác nhận tiền chuyển vào Quỹ họ, ghi chi, huỷ bút toán, mở và đóng đợt quỹ; Thu chi của họ',
+        ClanDuty.scholarship => 'Mở đợt khuyến học, duyệt hoặc trả lại hồ sơ, ghi vào Bảng vàng, trao thưởng',
+        ClanDuty.secretary => 'Sửa cây gia phả mọi chi, duyệt đề nghị sửa, ghép nhánh, in sách gia phả',
+        ClanDuty.rites => 'Văn khấn, bài Nếp nhà, lịch giỗ chung của họ',
+      };
+
+  IconData get icon => switch (this) {
+        ClanDuty.treasurer => Icons.account_balance_wallet_outlined,
+        ClanDuty.scholarship => Icons.emoji_events_outlined,
+        ClanDuty.secretary => Icons.account_tree_outlined,
+        ClanDuty.rites => Icons.auto_stories_outlined,
+      };
+
+  /// Older saves wrote duties in the free "Việc phụ trách" text.
+  static List<String> fromRoleText(String role) {
+    final t = role.toLowerCase();
+    return [
+      if (t.contains('quỹ')) ClanDuty.treasurer.name,
+      if (t.contains('khuyến học')) ClanDuty.scholarship.name,
+      if (t.contains('gia phả') || t.contains('thư ký')) ClanDuty.secretary.name,
+      if (t.contains('lễ nghi') || t.contains('văn khấn')) ClanDuty.rites.name,
+    ];
+  }
+}
+
 class SpaceMember {
   final String id;
   final String? personId; // Links to unified PersonRecord & ClanMember ID
@@ -658,6 +698,9 @@ class SpaceMember {
   final String province;
   final String? birthDate;
 
+  /// [ClanDuty] names (clan only).
+  final List<String> duties;
+
   const SpaceMember({
     required this.id,
     this.personId,
@@ -669,7 +712,12 @@ class SpaceMember {
     this.phone = '',
     this.province = '',
     this.birthDate,
+    this.duties = const [],
   });
+
+  bool hasDuty(ClanDuty d) => duties.contains(d.name);
+
+  List<ClanDuty> get dutyList => [for (final d in ClanDuty.values) if (hasDuty(d)) d];
 
   String get effectivePersonId =>
       (personId != null && personId!.isNotEmpty) ? personId! : id;
@@ -688,6 +736,7 @@ class SpaceMember {
     String? province,
     String? birthDate,
     bool clearBirthDate = false,
+    List<String>? duties,
   }) {
     return SpaceMember(
       id: id,
@@ -700,6 +749,7 @@ class SpaceMember {
       phone: phone ?? this.phone,
       province: province ?? this.province,
       birthDate: clearBirthDate ? null : (birthDate ?? this.birthDate),
+      duties: duties ?? this.duties,
     );
   }
 
@@ -714,6 +764,7 @@ class SpaceMember {
         'phone': phone,
         'province': province,
         'birthDate': birthDate,
+        'duties': duties,
       };
 
   static SpaceAccessLevel _inferLevel(String? rawLevel, String roleText) {
@@ -750,6 +801,9 @@ class SpaceMember {
       phone: json['phone'] as String? ?? '',
       province: json['province'] as String? ?? '',
       birthDate: json['birthDate'] as String?,
+      duties: json['duties'] is List
+          ? [for (final d in json['duties'] as List) d.toString()]
+          : ClanDutyX.fromRoleText(roleText),
     );
   }
 }
@@ -1082,8 +1136,9 @@ class SpaceSettings {
               name: 'Nguyễn Minh Tuấn',
               relation: 'Bố',
               note: 'Chi 2',
-              role: 'Thủ quỹ họ',
+              role: 'Biên tập chi 2',
               accessLevel: SpaceAccessLevel.manager,
+              duties: ['treasurer', 'scholarship'],
               phone: '0989.111.222',
               province: 'Hải Dương',
             ),
@@ -1093,8 +1148,9 @@ class SpaceSettings {
               name: 'Nguyễn Hùng',
               relation: 'Con trưởng',
               note: 'Chi 2',
-              role: 'Thư ký gia phả',
+              role: 'Quản trị',
               accessLevel: SpaceAccessLevel.admin,
+              duties: ['secretary'],
               phone: '0987.654.321',
               province: 'Hà Nội',
             ),

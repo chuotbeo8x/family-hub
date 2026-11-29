@@ -16,6 +16,7 @@ import '../../hub/presentation/clan_start.dart';
 import '../../members/presentation/member_profile_screen.dart';
 import '../../onboarding/presentation/account_identity_sheets.dart';
 import '../../senior/presentation/sos_screen.dart';
+import 'clan_roles.dart';
 import '../../senior/presentation/emergency_card.dart';
 import '../../../core/services/sos_service.dart';
 
@@ -1259,9 +1260,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 OutlinedButton.icon(
                   icon: const Icon(Icons.how_to_reg_rounded, size: 17),
                   label: Text(
-                    state.pendingClaimRequests.isEmpty
+                    state.reviewableClaimRequests.isEmpty
                         ? 'Duyệt & Gộp hồ sơ'
-                        : 'Duyệt & Gộp (${state.pendingClaimRequests.length})',
+                        : 'Duyệt & Gộp (${state.reviewableClaimRequests.length})',
                   ),
                   onPressed: () => showClaimAndMergeSheet(
                     context,
@@ -1321,6 +1322,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       .toLowerCase()
                                       .contains(levelLabel.toLowerCase()))
                                 m.role,
+                              if (_editingSpace == AppSpace.clan)
+                                for (final d in m.dutyList) d.label,
                             ],
                             isAdmin: lvl == SpaceAccessLevel.admin,
                             onTap: () => openMemberProfile(
@@ -1354,6 +1357,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
           ),
           const SizedBox(height: HubSpacing.md),
+          if (_editingSpace == AppSpace.clan) ...[
+            ClanDutiesSection(state: state),
+            const SizedBox(height: HubSpacing.md),
+          ],
         ],
 
         // 2. Per-Space Module toggles (no technical CORE/OPTIONAL tags!)
@@ -2459,6 +2466,9 @@ void showSpaceMemberEditor(
     text: existing?.role ?? accessLevel.shortLabelFor(space),
   );
   final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
+  // Duties grant clan rights; only admins hand them out (DEC-002).
+  Set<ClanDuty> duties = {...?existing?.dutyList};
+  final canAssign = state.canAssignRoles(space);
   final canRemove = existing != null &&
       state.canRemoveSpaceMember(space, existing.id);
   final existingSpacePids = state
@@ -2508,7 +2518,8 @@ void showSpaceMemberEditor(
             relation: resolvedRelation,
             note: noteCtrl.text.trim(),
             role: resolvedRole,
-            accessLevel: accessLevel,
+            accessLevel: canAssign ? accessLevel : SpaceAccessLevel.member,
+            duties: canAssign ? [for (final d in duties) d.name] : const [],
             phone: phoneCtrl.text.trim(),
             province: province,
             birthDate: bDate,
@@ -2523,7 +2534,8 @@ void showSpaceMemberEditor(
             relation: resolvedRelation,
             note: noteCtrl.text.trim(),
             role: resolvedRole,
-            accessLevel: accessLevel,
+            accessLevel: canAssign ? accessLevel : existing.accessLevel,
+            duties: canAssign ? [for (final d in duties) d.name] : existing.duties,
             phone: phoneCtrl.text.trim(),
             province: province,
             birthDate: bDate,
@@ -2691,6 +2703,7 @@ void showSpaceMemberEditor(
               label: 'Cấp quyền trong không gian',
               sheetTitle: 'Chọn cấp quyền (${space.shortLabel})',
               value: accessLevel,
+              enabled: canAssign,
               options: options
                   .map((lvl) => HubSelectOption<SpaceAccessLevel>(
                         value: lvl,
@@ -2715,11 +2728,35 @@ void showSpaceMemberEditor(
             const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: roleCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Việc phụ trách',
+              decoration: InputDecoration(
+                labelText: space == AppSpace.clan ? 'Tên gọi vai trò' : 'Việc phụ trách',
               ),
             ),
             if (space == AppSpace.clan) ...[
+              const SizedBox(height: HubSpacing.md),
+              HubMultiChips<ClanDuty>(
+                label: 'Nhiệm vụ',
+                values: duties,
+                options: [
+                  for (final d in ClanDuty.values)
+                    HubSelectOption(value: d, label: d.label, icon: d.icon),
+                ],
+                onChanged: canAssign ? (v) => setFormState(() => duties = v) : null,
+              ),
+              const SizedBox(height: HubSpacing.xs),
+              for (final d in ClanDuty.values.where(duties.contains))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: HubSpacing.xxs),
+                  child: Text(
+                    '${d.label}: ${d.rights}',
+                    style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
+                  ),
+                ),
+              if (duties.isEmpty)
+                Text(
+                  'Chưa giao nhiệm vụ nào.',
+                  style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
+                ),
               const SizedBox(height: HubSpacing.sm),
               HubChoiceChips<String>(
                 label: 'Chức danh trong họ',
@@ -2730,6 +2767,13 @@ void showSpaceMemberEditor(
                     HubSelectOption(value: t, label: t),
                 ],
                 onChanged: (v) => setFormState(() => clanTitle = v),
+              ),
+            ],
+            if (!canAssign) ...[
+              const SizedBox(height: HubSpacing.sm),
+              Text(
+                'Chỉ quản trị viên được đổi cấp quyền và giao nhiệm vụ.',
+                style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
               ),
             ],
             if (existing != null && !canRemove) ...[

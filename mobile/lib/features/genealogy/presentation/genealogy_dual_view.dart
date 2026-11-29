@@ -143,7 +143,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
 
   /// Tools on the tree: kinship lookup, tomb journey, branch merge.
   Future<void> _showTreeMenu(GenealogyState state) async {
-    final canEdit = FamilyHubScope.maybeOf(context)?.canEditGenealogy ?? true;
+    final canEdit = FamilyHubScope.maybeOf(context)?.canEditWholeTree ?? true;
     final act = await showHubActionSheet<String>(
       context: context,
       title: 'Gia phả',
@@ -652,7 +652,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                   ),
                   const SizedBox(height: HubSpacing.xs),
                 ],
-                if (appState?.canEditGenealogy ?? true) ...[
+                if (appState?.canEditTreePerson(member.id) ?? true) ...[
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
@@ -694,7 +694,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 ),
                 // Not an admin: edit my own (and young children's) details,
                 // or ask the admins for a structure change (DEC-006).
-                if (appState != null && !appState.canEditGenealogy) ...[
+                if (appState != null && !appState.canEditTreePerson(member.id)) ...[
                   const SizedBox(height: HubSpacing.xs),
                   Row(
                     children: [
@@ -724,8 +724,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                     ],
                   ),
                 ],
-                if (FamilyHubScope.maybeOf(context)?.canEditGenealogy ??
-                    true) ...[
+                if (appState?.canEditTreePerson(member.id) ?? true) ...[
                   const SizedBox(height: HubSpacing.xs),
                   Row(
                     children: [

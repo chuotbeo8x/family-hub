@@ -13,6 +13,7 @@ import '../../../core/utils/vietqr.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../../core/widgets/hub_select.dart';
+import '../../settings/presentation/clan_roles.dart';
 
 // DEC-008: clan fund by campaign. Relatives scan a VietQR with the amount
 // and message filled in; the treasurer confirms. Entries are never deleted:
@@ -64,6 +65,8 @@ class ClanFundScreen extends StatelessWidget {
         physics: AppTheme.scrollPhysics,
         padding: hubPagePadding(context, top: 8, bottom: HubSpacing.fabSafe),
         children: [
+          ClanDutyHoldersLine(state: state, duty: ClanDuty.treasurer),
+          const SizedBox(height: HubSpacing.sm),
           if (state.canManageFund && !state.fundAccount.isSet) ...[
             SoftSurfaceCard(
               role: HubColors.warning(context),

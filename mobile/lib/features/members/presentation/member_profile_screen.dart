@@ -132,6 +132,15 @@ class MemberProfileScreen extends StatelessWidget {
                           textColor:
                               AppTheme.accentText(context, m.accessLevel.color),
                         ),
+                      for (final (space, m) in memberships)
+                        if (space == AppSpace.clan)
+                          for (final d in m.dutyList)
+                            StatusPill(
+                              label: d.label,
+                              icon: d.icon,
+                              backgroundColor: AppTheme.tintSurface(context, AppTheme.primaryEmerald),
+                              textColor: AppTheme.accentText(context, AppTheme.primaryEmerald),
+                            ),
                     ],
                   ),
                 ],

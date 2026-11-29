@@ -17,6 +17,7 @@ import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
+import '../../settings/presentation/clan_roles.dart';
 
 // Khuyến học (DEC-016): one round per school year with a deadline, an
 // award day and the clan fund campaign that pays. Anyone sends an
@@ -136,6 +137,8 @@ class ScholarshipView extends StatelessWidget {
     return ListView(
       padding: hubPagePadding(context, top: 12, bottom: 32),
       children: [
+        ClanDutyHoldersLine(state: state, duty: ClanDuty.scholarship),
+        HubGap.sm,
         if (round != null) _RoundCard(round: round) else _NoRoundCard(board: board),
         HubGap.md,
         FilledButton.icon(
