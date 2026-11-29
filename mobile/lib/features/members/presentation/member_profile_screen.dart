@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../scholarship/presentation/scholarship_screens.dart';
 
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
@@ -278,7 +279,7 @@ class MemberProfileScreen extends StatelessWidget {
                       iconColor: AppTheme.primaryAmber,
                       title: a.achievement,
                       subtitle: a.schoolYear,
-                      onTap: () => showScholarshipDetail(context, state, a),
+                      onTap: () => showAwardDetail(context, a),
                     ),
                 ],
               ),

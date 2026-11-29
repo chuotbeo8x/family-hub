@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../scholarship/presentation/scholarship_screens.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -7,7 +8,6 @@ import '../../events/presentation/invitation_screens.dart';
 import 'conversation_screens.dart';
 import '../../clan_fund/presentation/clan_fund_screen.dart';
 import '../../../core/utils/money_format.dart';
-import '../../care/presentation/care_screens.dart';
 import 'notification_grouping.dart';
 
 /// Unified Notification Center, Structured 3-Channel Messaging, and Action/RSVP Inbox (v12).

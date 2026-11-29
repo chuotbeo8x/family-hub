@@ -588,10 +588,112 @@ class AssetDeadline {
 
 /// A certificate sent by a parent, waiting for the scholarship board
 /// (DEC-016 part 2). Approved ones go on the golden board.
+/// Kinds of achievement and the default reward of each (the clan edits
+/// its own rates per round). 0 = the board decides.
+const scholarshipCategories = <({String id, String label, int reward})>[
+  (id: 'hsg_truong', label: 'Học sinh giỏi cấp trường', reward: 200000),
+  (id: 'hsg_huyen', label: 'Học sinh giỏi cấp huyện', reward: 300000),
+  (id: 'hsg_tinh', label: 'Học sinh giỏi cấp tỉnh', reward: 500000),
+  (id: 'hsg_qg', label: 'Học sinh giỏi quốc gia', reward: 1000000),
+  (id: 'dai_hoc', label: 'Đỗ đại học', reward: 1000000),
+  (id: 'thu_khoa', label: 'Thủ khoa, á khoa', reward: 2000000),
+  (id: 'khac', label: 'Khác', reward: 0),
+];
+
+String scholarshipCategoryLabel(String id) =>
+    scholarshipCategories.where((c) => c.id == id).firstOrNull?.label ?? '';
+
+/// "2025–2026" for the school year that [d] falls in (starts in September).
+String schoolYearOf(DateTime d) {
+  final y = d.month >= 9 ? d.year : d.year - 1;
+  return '$y–${y + 1}';
+}
+
+/// Older saves wrote "2025 - 2026" or "2025-2026".
+String normalizeSchoolYear(String raw) {
+  final m = RegExp(r'(\d{4})\D+(\d{4})').firstMatch(raw);
+  return m == null ? raw.trim() : '${m.group(1)}–${m.group(2)}';
+}
+
+/// One scholarship round, usually one per school year: submissions are
+/// due by [deadline], rewards handed out on [awardDate] (often Giỗ Tổ),
+/// paid from the clan fund campaign [fundCampaignId].
+class ScholarshipRound {
+  final String id;
+  final String schoolYear;
+
+  /// dd/mm/yyyy or ''.
+  final String deadline;
+  final String awardDate;
+  final String fundCampaignId;
+  final bool closed;
+
+  /// Reward per category id; missing = the default in [scholarshipCategories].
+  final Map<String, int> rates;
+
+  const ScholarshipRound({
+    required this.id,
+    required this.schoolYear,
+    this.deadline = '',
+    this.awardDate = '',
+    this.fundCampaignId = '',
+    this.closed = false,
+    this.rates = const {},
+  });
+
+  int rateFor(String category) =>
+      rates[category] ??
+      scholarshipCategories.where((c) => c.id == category).firstOrNull?.reward ??
+      0;
+
+  ScholarshipRound copyWith({
+    String? schoolYear,
+    String? deadline,
+    String? awardDate,
+    String? fundCampaignId,
+    bool? closed,
+    Map<String, int>? rates,
+  }) =>
+      ScholarshipRound(
+        id: id,
+        schoolYear: schoolYear ?? this.schoolYear,
+        deadline: deadline ?? this.deadline,
+        awardDate: awardDate ?? this.awardDate,
+        fundCampaignId: fundCampaignId ?? this.fundCampaignId,
+        closed: closed ?? this.closed,
+        rates: rates ?? this.rates,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'schoolYear': schoolYear,
+        'deadline': deadline,
+        'awardDate': awardDate,
+        'fundCampaignId': fundCampaignId,
+        'closed': closed,
+        'rates': rates,
+      };
+
+  factory ScholarshipRound.fromJson(Map<String, dynamic> j) => ScholarshipRound(
+        id: j['id'] as String,
+        schoolYear: j['schoolYear'] as String? ?? '',
+        deadline: j['deadline'] as String? ?? '',
+        awardDate: j['awardDate'] as String? ?? '',
+        fundCampaignId: j['fundCampaignId'] as String? ?? '',
+        closed: j['closed'] as bool? ?? false,
+        rates: {
+          for (final e in ((j['rates'] as Map?) ?? const {}).entries)
+            e.key.toString(): (e.value as num).toInt(),
+        },
+      );
+}
+
 class ScholarshipSubmission {
   final String id;
   final String studentName;
   final String personId;
+
+  /// Details: subject, school… (the kind is in [category]).
   final String achievement;
   final String schoolYear;
   final String? photoPath;
@@ -601,6 +703,13 @@ class ScholarshipSubmission {
   /// 'pending' | 'approved' | 'rejected'.
   final String status;
   final String reviewNote;
+
+  /// See [scholarshipCategories]; '' on older saves.
+  final String category;
+  final String roundId;
+
+  /// Who sent it (to tell them the result).
+  final String submittedById;
 
   const ScholarshipSubmission({
     required this.id,
@@ -613,19 +722,43 @@ class ScholarshipSubmission {
     required this.submittedAtIso,
     this.status = 'pending',
     this.reviewNote = '',
+    this.category = '',
+    this.roundId = '',
+    this.submittedById = '',
   });
 
-  ScholarshipSubmission withStatus(String s, String note) => ScholarshipSubmission(
+  /// "Học sinh giỏi cấp huyện · môn Toán".
+  String get title {
+    final c = scholarshipCategoryLabel(category);
+    if (c.isEmpty || category == 'khac') return achievement;
+    return achievement.isEmpty ? c : '$c · $achievement';
+  }
+
+  ScholarshipSubmission withStatus(String s, String note) => copyWith(status: s, reviewNote: note);
+
+  ScholarshipSubmission copyWith({
+    String? achievement,
+    String? category,
+    String? photoPath,
+    bool clearPhoto = false,
+    String? status,
+    String? reviewNote,
+    String? submittedAtIso,
+  }) =>
+      ScholarshipSubmission(
         id: id,
         studentName: studentName,
         personId: personId,
-        achievement: achievement,
+        achievement: achievement ?? this.achievement,
         schoolYear: schoolYear,
-        photoPath: photoPath,
+        photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
         submittedBy: submittedBy,
-        submittedAtIso: submittedAtIso,
-        status: s,
-        reviewNote: note,
+        submittedAtIso: submittedAtIso ?? this.submittedAtIso,
+        status: status ?? this.status,
+        reviewNote: reviewNote ?? this.reviewNote,
+        category: category ?? this.category,
+        roundId: roundId,
+        submittedById: submittedById,
       );
 
   Map<String, dynamic> toJson() => {
@@ -639,6 +772,9 @@ class ScholarshipSubmission {
         'submittedAtIso': submittedAtIso,
         'status': status,
         'reviewNote': reviewNote,
+        'category': category,
+        'roundId': roundId,
+        'submittedById': submittedById,
       };
 
   factory ScholarshipSubmission.fromJson(Map<String, dynamic> j) =>
@@ -647,12 +783,15 @@ class ScholarshipSubmission {
         studentName: j['studentName'] as String? ?? '',
         personId: j['personId'] as String? ?? '',
         achievement: j['achievement'] as String? ?? '',
-        schoolYear: j['schoolYear'] as String? ?? '',
+        schoolYear: normalizeSchoolYear(j['schoolYear'] as String? ?? ''),
         photoPath: j['photoPath'] as String?,
         submittedBy: j['submittedBy'] as String? ?? '',
         submittedAtIso: j['submittedAtIso'] as String? ?? '',
         status: j['status'] as String? ?? 'pending',
         reviewNote: j['reviewNote'] as String? ?? '',
+        category: j['category'] as String? ?? '',
+        roundId: j['roundId'] as String? ?? '',
+        submittedById: j['submittedById'] as String? ?? '',
       );
 }
 

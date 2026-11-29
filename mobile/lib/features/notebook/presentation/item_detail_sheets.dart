@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../members/presentation/member_profile_screen.dart';
@@ -125,36 +124,6 @@ void showExamDetail(
       state: state,
       message: 'Đã xoá lịch thi.',
       delete: () => state.removeExamSchedule(exam.id),
-    ),
-  );
-}
-
-void showScholarshipDetail(
-  BuildContext context,
-  FamilyHubState state,
-  ScholarshipAward award,
-) {
-  showHubDetailSheet(
-    context,
-    icon: Icons.workspace_premium_rounded,
-    accent: AppTheme.primaryAmber,
-    title: award.studentName,
-    subtitle: award.achievement,
-    lines: [
-      _personLine(context, state, Icons.person_outline_rounded, 'Người nhận',
-          award.studentName),
-      if (award.schoolYear.isNotEmpty)
-        HubDetailLine(Icons.calendar_month_outlined, 'Năm học', award.schoolYear),
-      if (award.rewardAmount > 0)
-        HubDetailLine(Icons.payments_outlined, 'Mức thưởng',
-            '${formatVndDigits(award.rewardAmount)} đ'),
-    ],
-    onEdit: () => showScholarshipEditor(context, state, existing: award),
-    onDelete: () => deleteWithUndo(
-      context,
-      state: state,
-      message: 'Đã xoá khỏi sổ vàng.',
-      delete: () => state.removeScholarshipAward(award.id),
     ),
   );
 }

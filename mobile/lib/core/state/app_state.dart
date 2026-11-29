@@ -1317,11 +1317,21 @@ class ScholarshipAward {
   /// Who this is for, as member ids from the picker (names are a fallback
   /// for items saved before ids were kept).
   final List<String> memberIds;
+
+  /// Details (subject, school…); the kind is in [category].
   final String achievement;
   final String schoolYear;
   final int rewardAmount;
+
+  /// The reward has been handed over.
   final bool claimed;
   final AppSpace spaceOwner;
+  final String roundId;
+  final String category;
+  final String? photoPath;
+
+  /// The clan fund expense written when it was handed over.
+  final String fundEntryId;
 
   const ScholarshipAward({
     required this.id,
@@ -1332,7 +1342,44 @@ class ScholarshipAward {
     this.claimed = true,
     this.spaceOwner = AppSpace.clan,
     this.memberIds = const [],
+    this.roundId = '',
+    this.category = '',
+    this.photoPath,
+    this.fundEntryId = '',
   });
+
+  String get title {
+    final c = scholarshipCategoryLabel(category);
+    if (c.isEmpty || category == 'khac') return achievement;
+    return achievement.isEmpty ? c : '$c · $achievement';
+  }
+
+  ScholarshipAward copyWith({
+    String? studentName,
+    List<String>? memberIds,
+    String? achievement,
+    int? rewardAmount,
+    bool? claimed,
+    String? roundId,
+    String? schoolYear,
+    String? category,
+    String? photoPath,
+    String? fundEntryId,
+  }) =>
+      ScholarshipAward(
+        id: id,
+        studentName: studentName ?? this.studentName,
+        memberIds: memberIds ?? this.memberIds,
+        achievement: achievement ?? this.achievement,
+        schoolYear: schoolYear ?? this.schoolYear,
+        rewardAmount: rewardAmount ?? this.rewardAmount,
+        claimed: claimed ?? this.claimed,
+        spaceOwner: spaceOwner,
+        roundId: roundId ?? this.roundId,
+        category: category ?? this.category,
+        photoPath: photoPath ?? this.photoPath,
+        fundEntryId: fundEntryId ?? this.fundEntryId,
+      );
 
   Map<String, dynamic> toJson() => {
         'memberIds': memberIds,
@@ -1343,6 +1390,10 @@ class ScholarshipAward {
         'rewardAmount': rewardAmount,
         'claimed': claimed,
         'spaceOwner': spaceOwner.name,
+        'roundId': roundId,
+        'category': category,
+        'photoPath': photoPath,
+        'fundEntryId': fundEntryId,
       };
 
   factory ScholarshipAward.fromJson(Map<String, dynamic> j) => ScholarshipAward(
@@ -1351,12 +1402,16 @@ class ScholarshipAward {
                 .toList() ??
             const [],
         id: j['id'] as String,
-        studentName: j['studentName'] as String,
-        achievement: j['achievement'] as String,
-        schoolYear: j['schoolYear'] as String,
-        rewardAmount: (j['rewardAmount'] as num).toInt(),
+        studentName: j['studentName'] as String? ?? '',
+        achievement: j['achievement'] as String? ?? '',
+        schoolYear: normalizeSchoolYear(j['schoolYear'] as String? ?? ''),
+        rewardAmount: (j['rewardAmount'] as num?)?.toInt() ?? 0,
         claimed: j['claimed'] as bool? ?? true,
         spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.clan),
+        roundId: j['roundId'] as String? ?? '',
+        category: j['category'] as String? ?? '',
+        photoPath: j['photoPath'] as String?,
+        fundEntryId: j['fundEntryId'] as String? ?? '',
       );
 }
 
@@ -2080,6 +2135,7 @@ class FamilyHubState extends ChangeNotifier {
     _appliances.clear();
     _applianceRepairs.clear();
     _scholarshipSubmissions.clear();
+    _scholarshipRounds.clear();
     _fundCampaigns.clear();
     _fundEntries.clear();
     _fundAccount = const FundAccount();
@@ -5387,9 +5443,29 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             priority: NotificationPriority.p1Action,
             category: NotificationCategory.approval,
             title: 'Duyệt khuyến học: ${sub.studentName}',
-            body: '${sub.achievement} • ${sub.submittedBy} gửi',
+            body: '${sub.title} • ${sub.submittedBy} gửi',
             createdAtIso: sub.submittedAtIso,
             timeLabel: 'Chờ duyệt',
+          ));
+        }
+      }
+      // Scholarship round closing within a week.
+      final round = openScholarshipRound;
+      final due = round == null ? null : parseDdMmYyyy(round.deadline);
+      if (round != null && due != null && isModuleEnabled(OptionalModule.scholarship, AppSpace.clan)) {
+        final left = due.difference(DateTime(now.year, now.month, now.day)).inDays;
+        if (left >= 0 && left <= 7) {
+          addItem(HubNotification(
+            id: 'live_scholar_round_${round.id}',
+            space: AppSpace.clan,
+            priority: NotificationPriority.p2Reminder,
+            category: NotificationCategory.task,
+            title: 'Sắp hết hạn nộp khuyến học ${round.schoolYear}',
+            body: left == 0
+                ? 'Hôm nay là hạn cuối (${round.deadline}). Nộp giấy khen của con kịp nhé.'
+                : 'Còn $left ngày (hạn ${round.deadline}). Nộp giấy khen của con kịp nhé.',
+            createdAtIso: nowIso,
+            timeLabel: 'Hạn ${round.deadline}',
           ));
         }
       }
@@ -7454,9 +7530,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       id: 'ss_1',
       studentName: 'Nguyễn Minh An',
       personId: 'm8',
-      achievement: 'Học sinh giỏi cấp quận môn Toán',
-      schoolYear: '2025-2026',
+      category: 'hsg_huyen',
+      achievement: 'môn Toán',
+      schoolYear: '2025–2026',
+      roundId: 'sr_2025',
       submittedBy: 'Trần Thị Mai',
+      submittedById: 'm6',
       submittedAtIso: '2026-11-24T20:00:00.000',
     ),
   ];
@@ -8054,6 +8133,72 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // --- Sổ Vàng Khuyến Học
+  final List<ScholarshipRound> _scholarshipRounds = [
+    const ScholarshipRound(
+      id: 'sr_2024',
+      schoolYear: '2024–2025',
+      deadline: '01/03/2026',
+      awardDate: '10/03/2026',
+      closed: true,
+    ),
+    const ScholarshipRound(
+      id: 'sr_2025',
+      schoolYear: '2025–2026',
+      deadline: '28/02/2027',
+      awardDate: '10/03/2027',
+      fundCampaignId: 'fund_khuyenhoc',
+    ),
+  ];
+
+  /// Newest school year first.
+  List<ScholarshipRound> get scholarshipRounds =>
+      [..._scholarshipRounds]..sort((a, b) => b.schoolYear.compareTo(a.schoolYear));
+
+  ScholarshipRound? get openScholarshipRound =>
+      scholarshipRounds.where((r) => !r.closed).firstOrNull;
+
+  ScholarshipRound? scholarshipRoundById(String id) =>
+      _scholarshipRounds.where((r) => r.id == id).firstOrNull;
+
+  /// The round of an award: by id, else by school year (older saves).
+  ScholarshipRound? roundOfAward(ScholarshipAward a) =>
+      scholarshipRoundById(a.roundId) ??
+      _scholarshipRounds.where((r) => r.schoolYear == a.schoolYear).firstOrNull;
+
+  List<ScholarshipAward> awardsInRound(String roundId) => _scholarshipAwards
+      .where((a) => a.spaceOwner == AppSpace.clan && roundOfAward(a)?.id == roundId)
+      .toList();
+
+  /// Awards matching no round (school years without one).
+  List<ScholarshipAward> get awardsWithoutRound => _scholarshipAwards
+      .where((a) => a.spaceOwner == AppSpace.clan && roundOfAward(a) == null)
+      .toList();
+
+  ({int awarded, int waiting, int count}) scholarshipTotals(String roundId) {
+    var awarded = 0, waiting = 0;
+    final list = awardsInRound(roundId);
+    for (final a in list) {
+      if (a.claimed) {
+        awarded += a.rewardAmount;
+      } else {
+        waiting += a.rewardAmount;
+      }
+    }
+    return (awarded: awarded, waiting: waiting, count: list.length);
+  }
+
+  bool saveScholarshipRound(ScholarshipRound r) {
+    if (!canReviewScholarship) return false;
+    final i = _scholarshipRounds.indexWhere((x) => x.id == r.id);
+    if (i == -1) {
+      _scholarshipRounds.add(r);
+    } else {
+      _scholarshipRounds[i] = r;
+    }
+    _commit();
+    return true;
+  }
+
   List<ScholarshipSubmission> get scholarshipSubmissions {
     final list = [..._scholarshipSubmissions]
       ..sort((a, b) => b.submittedAtIso.compareTo(a.submittedAtIso));
@@ -8063,6 +8208,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   List<ScholarshipSubmission> get pendingScholarships =>
       scholarshipSubmissions.where((s) => s.status == 'pending').toList();
 
+  /// What the acting person sent (to follow and resubmit).
+  List<ScholarshipSubmission> get myScholarshipSubmissions => scholarshipSubmissions
+      .where((s) => s.submittedById.isNotEmpty
+          ? s.submittedById == currentActorPersonId
+          : s.submittedBy == actingDisplayName)
+      .toList();
+
   /// The scholarship board: clan admins and editors.
   bool get canReviewScholarship => canEditFinance(AppSpace.clan);
 
@@ -8070,26 +8222,54 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     required String studentName,
     String personId = '',
     required String achievement,
-    required String schoolYear,
+    String schoolYear = '',
+    String category = '',
     String? photoPath,
   }) {
+    final round = openScholarshipRound;
     final sub = ScholarshipSubmission(
       id: 'ss_${DateTime.now().microsecondsSinceEpoch}',
       studentName: studentName.trim(),
       personId: personId,
       achievement: achievement.trim(),
-      schoolYear: schoolYear.trim(),
+      schoolYear: schoolYear.trim().isNotEmpty
+          ? normalizeSchoolYear(schoolYear)
+          : (round?.schoolYear ?? schoolYearOf(DateTime.now())),
       photoPath: photoPath,
       submittedBy: actingDisplayName,
+      submittedById: currentActorPersonId,
       submittedAtIso: DateTime.now().toIso8601String(),
+      category: category,
+      roundId: round?.id ?? '',
     );
     _scholarshipSubmissions.add(sub);
     _commit();
     return sub;
   }
 
+  /// A returned submission, fixed and sent again by whoever sent it.
+  bool resubmitScholarship(String id,
+      {required String achievement, required String category, String? photoPath}) {
+    final i = _scholarshipSubmissions.indexWhere((x) => x.id == id);
+    if (i == -1) return false;
+    final sub = _scholarshipSubmissions[i];
+    if (sub.status != 'rejected' || !myScholarshipSubmissions.any((x) => x.id == id)) {
+      return false;
+    }
+    _scholarshipSubmissions[i] = sub.copyWith(
+      achievement: achievement.trim(),
+      category: category,
+      photoPath: photoPath,
+      status: 'pending',
+      reviewNote: '',
+      submittedAtIso: DateTime.now().toIso8601String(),
+    );
+    _commit();
+    return true;
+  }
+
   /// Approve puts the student on the golden board with [reward];
-  /// reject keeps the reason for the parent.
+  /// reject keeps the reason. Either way the sender is told.
   bool reviewScholarship(String id, {required bool approve, int reward = 0, String note = ''}) {
     if (!canReviewScholarship) return false;
     final i = _scholarshipSubmissions.indexWhere((x) => x.id == id);
@@ -8108,9 +8288,69 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           claimed: false,
           spaceOwner: AppSpace.clan,
           memberIds: sub.personId.isEmpty ? const [] : [sub.personId],
+          roundId: sub.roundId,
+          category: sub.category,
+          photoPath: sub.photoPath,
         ),
       );
     }
+    final now = DateTime.now();
+    final hh = now.hour.toString().padLeft(2, '0');
+    final mm = now.minute.toString().padLeft(2, '0');
+    _savedNotifications.insert(
+      0,
+      HubNotification(
+        id: 'notif_sch_${sub.id}_${now.microsecondsSinceEpoch}',
+        space: AppSpace.clan,
+        priority: approve ? NotificationPriority.p3Social : NotificationPriority.p2Reminder,
+        category: NotificationCategory.approval,
+        title: approve
+            ? '${sub.studentName} đã lên Bảng vàng'
+            : 'Hồ sơ khuyến học của ${sub.studentName} được trả lại',
+        body: approve
+            ? '${sub.title}${reward > 0 ? ' · thưởng ${formatKm(reward)} đ' : ''}'
+            : (note.trim().isEmpty ? 'Mở để sửa và nộp lại.' : 'Lý do: ${note.trim()}. Mở để sửa và nộp lại.'),
+        createdAtIso: now.toIso8601String(),
+        timeLabel: 'Hôm nay, $hh:$mm',
+      ),
+    );
+    _commit();
+    return true;
+  }
+
+  /// Hands the reward over: logged as an expense of the round's fund
+  /// campaign (when it has one), so the clan fund balance follows.
+  bool markScholarshipAwarded(String id) {
+    if (!canReviewScholarship) return false;
+    final i = _scholarshipAwards.indexWhere((a) => a.id == id);
+    if (i == -1 || _scholarshipAwards[i].claimed) return false;
+    final a = _scholarshipAwards[i];
+    final campaign = roundOfAward(a)?.fundCampaignId ?? '';
+    var entryId = '';
+    if (campaign.isNotEmpty && a.rewardAmount > 0 && fundCampaignById(campaign) != null) {
+      entryId = recordFundExpense(
+            campaignId: campaign,
+            title: 'Khuyến học: ${a.studentName} – ${a.title}',
+            amount: a.rewardAmount,
+          )?.id ??
+          '';
+    }
+    _scholarshipAwards[i] = a.copyWith(claimed: true, fundEntryId: entryId);
+    _commit();
+    return true;
+  }
+
+  /// Undoes [markScholarshipAwarded]; the fund expense is cancelled with
+  /// an adjusting entry (the ledger never deletes).
+  bool undoScholarshipAwarded(String id) {
+    if (!canReviewScholarship) return false;
+    final i = _scholarshipAwards.indexWhere((a) => a.id == id);
+    if (i == -1 || !_scholarshipAwards[i].claimed) return false;
+    final a = _scholarshipAwards[i];
+    if (a.fundEntryId.isNotEmpty) {
+      voidFundEntry(a.fundEntryId, reason: 'Huỷ trao khuyến học ${a.studentName}');
+    }
+    _scholarshipAwards[i] = a.copyWith(claimed: false, fundEntryId: '');
     _commit();
     return true;
   }
@@ -8865,21 +9105,26 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   final List<ScholarshipAward> _scholarshipAwards = [
     const ScholarshipAward(
       id: 'sch_1',
-      studentName: 'Nguyễn Minh An (Cháu Minh - Lớp 7)',
-      achievement: 'Học Sinh Giỏi Cấp Quận môn Toán',
-      schoolYear: '2025 - 2026',
-      rewardAmount: 500000,
+      studentName: 'Nguyễn Minh An',
+      memberIds: ['m8'],
+      category: 'hsg_huyen',
+      achievement: 'môn Toán',
+      schoolYear: '2024–2025',
+      rewardAmount: 300000,
       claimed: true,
       spaceOwner: AppSpace.clan,
+      roundId: 'sr_2024',
     ),
     const ScholarshipAward(
       id: 'sch_2',
-      studentName: 'Nguyễn Khắc Bảo (Chi 1 - Lớp 12)',
-      achievement: 'Đỗ Đại học Bách Khoa Hà Nội',
-      schoolYear: '2025 - 2026',
-      rewardAmount: 2000000,
+      studentName: 'Nguyễn Khắc Bảo',
+      category: 'dai_hoc',
+      achievement: 'Đại học Bách khoa Hà Nội',
+      schoolYear: '2024–2025',
+      rewardAmount: 1000000,
       claimed: true,
       spaceOwner: AppSpace.clan,
+      roundId: 'sr_2024',
     ),
   ];
 
@@ -8914,21 +9159,28 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _commit();
   }
 
-  void addScholarshipAward(ScholarshipAward award) {
+  /// The board writes straight onto the golden board (no submission).
+  bool addScholarshipAward(ScholarshipAward award) {
+    if (!canReviewScholarship) return false;
     _scholarshipAwards.insert(0, award);
     _commit();
+    return true;
   }
 
-  void removeScholarshipAward(String id) {
+  bool removeScholarshipAward(String id) {
+    if (!canReviewScholarship) return false;
     _scholarshipAwards.removeWhere((a) => a.id == id);
     _commit();
+    return true;
   }
 
-  void updateScholarshipAward(ScholarshipAward updated) {
+  bool updateScholarshipAward(ScholarshipAward updated) {
+    if (!canReviewScholarship) return false;
     final idx = _scholarshipAwards.indexWhere((a) => a.id == updated.id);
-    if (idx == -1) return;
+    if (idx == -1) return false;
     _scholarshipAwards[idx] = updated;
     _commit();
+    return true;
   }
 
   // ==================== SENIOR SPEED-DIAL CONTACTS ====================
@@ -9856,6 +10108,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       'appliances': _appliances.map((e) => e.toJson()).toList(),
       'applianceRepairs': _applianceRepairs.map((e) => e.toJson()).toList(),
       'scholarshipSubmissions': _scholarshipSubmissions.map((e) => e.toJson()).toList(),
+      'scholarshipRounds': _scholarshipRounds.map((e) => e.toJson()).toList(),
       'vaultDocs': _vaultDocs.map((e) => e.toJson()).toList(),
       'vaultAuditLogs': _vaultAuditLogs.map((e) => e.toJson()).toList(),
       'emergencyGrant': _emergencyGrant.toJson(),
@@ -10074,6 +10327,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     loadList('appliances', _appliances, HomeAppliance.fromJson);
     loadList('applianceRepairs', _applianceRepairs, ApplianceRepair.fromJson);
     loadList('scholarshipSubmissions', _scholarshipSubmissions, ScholarshipSubmission.fromJson);
+    loadList('scholarshipRounds', _scholarshipRounds, ScholarshipRound.fromJson);
     if (j['dietTags'] is Map) {
       _dietTags
         ..clear()

@@ -41,6 +41,7 @@ extension _DemoExtras on FamilyHubState {
     _demoVault(today);
     _demoVehiclesLoans(today);
     _demoAppliances(today);
+    _demoScholarship(ago);
     _demoClanFund(ago);
     _demoShopping();
     _demoEvents(today);
@@ -1016,6 +1017,55 @@ extension _DemoExtras on FamilyHubState {
       ApplianceRepair(id: 'demo_rp_5', applianceId: 'ap_2', date: d(-45), issue: 'Không vắt được', repairer: 'Chú Bình sửa máy giặt', cost: 600000, note: 'Thay dây curoa'),
       ApplianceRepair(id: 'demo_rp_6', applianceId: 'ap_2', date: d(-260), issue: 'Kêu to khi vắt', repairer: 'Chú Bình sửa máy giặt', cost: 300000),
     ]);
+  }
+
+  // ------------------------------------------------------------ Khuyến học
+  void _demoScholarship(DateTime Function(int, [int, int]) ago) {
+    const r = 'sr_2025';
+    const y = '2025–2026';
+    final awards = [
+      ('Nguyễn Thị Thu', 'hsg_tinh', 'môn Hoá học', 500000, true),
+      ('Nguyễn Văn Nam', 'dai_hoc', 'Đại học Y Hà Nội', 1000000, true),
+      ('Nguyễn Minh Khôi', 'hsg_huyen', 'môn Tiếng Anh', 300000, false),
+      ('Nguyễn Ngọc Lan', 'hsg_truong', 'lớp 5A', 200000, false),
+      ('Nguyễn Đức Huy', 'thu_khoa', 'thủ khoa khối A00 tỉnh Hải Dương', 2000000, false),
+      ('Nguyễn Bảo Châu', 'hsg_qg', 'môn Toán, giải Ba', 1000000, false),
+    ];
+    for (var i = 0; i < awards.length; i++) {
+      final w = awards[i];
+      _scholarshipAwards.add(ScholarshipAward(
+        id: 'demo_aw_$i',
+        studentName: w.$1,
+        category: w.$2,
+        achievement: w.$3,
+        schoolYear: y,
+        rewardAmount: w.$4,
+        claimed: w.$5,
+        roundId: r,
+      ));
+    }
+    final subs = [
+      ('Nguyễn Hoàng Anh', 'p_tuan', 'Nguyễn Minh Tuấn', 'hsg_huyen', 'môn Vật lý', 'pending', ''),
+      ('Nguyễn Thảo My', 'm3', 'Nguyễn Bá Thứ', 'hsg_truong', 'lớp 3B', 'pending', ''),
+      ('Nguyễn Gia Bảo', 'm4', 'Nguyễn Khắc Cường', 'dai_hoc', 'Đại học Kinh tế Quốc dân', 'pending', ''),
+      ('Bé Bắp', 'm5', 'Nguyễn Hùng', 'khac', 'Bé ngoan mầm non', 'rejected', 'Mầm non chưa nằm trong quy chế, để năm sau nhé.'),
+    ];
+    for (var i = 0; i < subs.length; i++) {
+      final x = subs[i];
+      _scholarshipSubmissions.add(ScholarshipSubmission(
+        id: 'demo_ss_$i',
+        studentName: x.$1,
+        submittedById: x.$2,
+        submittedBy: x.$3,
+        category: x.$4,
+        achievement: x.$5,
+        status: x.$6,
+        reviewNote: x.$7,
+        schoolYear: y,
+        roundId: r,
+        submittedAtIso: ago(2 + i, 20).toIso8601String(),
+      ));
+    }
   }
 
   // ------------------------------------------------------------- Quỹ họ

@@ -16,6 +16,7 @@ import 'heritage_module_view.dart';
 import 'tasks_plans_views.dart';
 import '../../care/presentation/care_screens.dart';
 import '../../kitchen/presentation/kitchen_screens.dart';
+import '../../scholarship/presentation/scholarship_screens.dart';
 import '../../vehicles/presentation/vehicle_screens.dart';
 import '../../appliances/presentation/appliance_screens.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -740,7 +741,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       case 'shopping':
         return const ShoppingListView();
       case 'scholarship':
-        return _buildScholarshipOnlyView(context, state);
+        return const ScholarshipView();
       case 'appliances':
         return const AppliancesView();
       case 'genealogy_book':
@@ -748,120 +749,6 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       default:
         return const FinancesScreen(isSeniorMode: false);
     }
-  }
-
-  Widget _buildScholarshipOnlyView(BuildContext context, FamilyHubState state) {
-    final awards = state.scholarshipsForSpace();
-    final total = awards.fold<int>(0, (s, a) => s + a.rewardAmount);
-    return ListView(
-      padding: hubPagePadding(context, top: 12, bottom: 32),
-      children: [
-        SoftSurfaceCard(
-          padding: const EdgeInsets.all(HubSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const SoftIconBadge(
-                    icon: Icons.emoji_events_rounded,
-                    color: AppTheme.primaryAmber,
-                    size: 48,
-                  ),
-                  const SizedBox(width: HubSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Đã trao',
-                          style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.inkMuted),
-                        ),
-                        Text(
-                          state.maskMoney('${formatVndDigits(total)} đ'),
-                          style: const TextStyle(
-                            fontSize: HubFontSize.display,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.primaryAmberDark,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: HubSpacing.sm),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Đề xuất khen thưởng mới'),
-                  onPressed: () => showScholarshipEditor(context, state),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: HubSpacing.md),
-        const ScholarshipSubmissionsSection(),
-        const SectionHeader(title: 'Bảng vàng'),
-        const SizedBox(height: HubSpacing.xs),
-        if (awards.isEmpty)
-          SoftSurfaceCard(
-            padding: const EdgeInsets.all(HubSpacing.md),
-            child: Text(
-              'Chưa có bản ghi khen thưởng.',
-              style: TextStyle(color: AppTheme.muted(context)),
-            ),
-          )
-        else
-          ...awards.map((award) => Padding(
-                padding: const EdgeInsets.only(bottom: HubSpacing.sm),
-                child: SoftSurfaceCard(
-                  padding: const EdgeInsets.all(HubSpacing.md),
-                  onTap: () => showScholarshipDetail(context, state, award),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Full-width student name, never truncated
-                      Text(
-                        award.studentName,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: HubFontSize.body,
-                          color: AppTheme.ink(context),
-                        ),
-                      ),
-                      const SizedBox(height: HubSpacing.xxs),
-                      Text(
-                        '${award.achievement} (${award.schoolYear})',
-                        style: TextStyle(
-                          fontSize: HubFontSize.small,
-                          height: 1.4,
-                          color: AppTheme.muted(context),
-                        ),
-                      ),
-                      const SizedBox(height: HubSpacing.xs),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          StatusPill(
-                            label:
-                                'Thưởng ${state.maskMoney('${formatVndDigits(award.rewardAmount)} đ')}',
-                            backgroundColor: HubColors.success(context).tint,
-                            textColor: HubColors.success(context).onTint,
-                            fontSize: HubFontSize.caption,
-                          ),
-                          Icon(Icons.chevron_right_rounded,
-                              size: 20, color: AppTheme.muted(context)),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              )),
-      ],
-    );
   }
 
   Widget _buildGenealogyBookView(BuildContext context, FamilyHubState state) {
@@ -1534,7 +1421,6 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
 
   Widget _buildEducationView(BuildContext context, FamilyHubState state) {
     final spaceExams = state.examsForSpace();
-    final spaceAwards = state.scholarshipsForSpace();
     return ListView(
       padding: hubPagePadding(context, top: 8, bottom: 28),
       children: [
@@ -1601,65 +1487,6 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 ),
               ),
             )),
-        if (spaceAwards.isNotEmpty) ...[
-          const SizedBox(height: HubSpacing.sm),
-          SectionHeader(
-            title: 'Khen thưởng học tập',
-            actionLabel: '+ Khen thưởng',
-            onAction: () => showScholarshipEditor(context, state),
-          ),
-          const SizedBox(height: HubSpacing.xs),
-          ...spaceAwards.map((award) => Padding(
-              padding: const EdgeInsets.only(bottom: HubSpacing.sm),
-              child: SoftSurfaceCard(
-                padding: const EdgeInsets.all(HubSpacing.md),
-                onTap: () => showScholarshipDetail(context, state, award),
-                child: Row(
-                  children: [
-                    const SoftIconBadge(
-                      icon: Icons.emoji_events_rounded,
-                      color: AppTheme.primaryAmber,
-                      size: 46,
-                    ),
-                    const SizedBox(width: HubSpacing.sm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            award.studentName,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: HubFontSize.small,
-                              color: AppTheme.ink(context),
-                            ),
-                          ),
-                          const SizedBox(height: HubSpacing.xxs),
-                          Text(
-                            '${award.achievement} (${award.schoolYear})',
-                            style: TextStyle(
-                              fontSize: HubFontSize.caption,
-                              color: AppTheme.inkSecondaryOf(context),
-                            ),
-                          ),
-                          const SizedBox(height: HubSpacing.xxs),
-                          StatusPill(
-                            label:
-                                'Thưởng Quỹ Họ: ${state.maskMoney('${formatVndDigits(award.rewardAmount)} đ')}',
-                            backgroundColor: AppTheme.tintAmber(context),
-                            textColor: AppTheme.onTintAmber(context),
-                            fontSize: HubFontSize.caption,
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.chevron_right_rounded,
-                        size: 20, color: AppTheme.muted(context)),
-                  ],
-                ),
-              ),
-            )),
-        ],
       ],
     );
   }
