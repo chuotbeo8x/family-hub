@@ -10,8 +10,11 @@ class PlanTemplate {
 
   /// Spaces the template is offered in.
   final Set<AppSpace> spaces;
+
+  /// Per step: days before the event (end date). Empty: spread evenly.
+  final List<int> daysBefore;
   const PlanTemplate(this.id, this.title, this.days, this.steps,
-      {this.spaces = const {AppSpace.family}});
+      {this.spaces = const {AppSpace.family}, this.daysBefore = const []});
 }
 
 /// Templates offered in [space].
@@ -30,7 +33,7 @@ const planTemplates = <PlanTemplate>[
     'Nấu cỗ',
     'Cúng và mời khách',
     'Dọn dẹp, chia lộc',
-  ]),
+  ], daysBefore: [7, 5, 2, 2, 1, 1, 0, 0, 0, 0]),
   PlanTemplate('tet', 'Sắm Tết', 21, [
     'Dọn dẹp, sửa sang nhà cửa',
     'Cúng ông Công ông Táo (23 tháng Chạp)',

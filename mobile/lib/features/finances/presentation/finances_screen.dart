@@ -1482,6 +1482,7 @@ List<HubSelectOption<String>> financeCategoryOptions(AppSpace space, {required b
       o('Hiếu hỉ', 'Đám cưới, đám giỗ, thăm hỏi', Icons.favorite_outline_rounded, AppTheme.primaryAmber),
     if (space == AppSpace.personal)
       o('Cá nhân', 'Sở thích, chi riêng', Icons.person_outline_rounded, AppTheme.accentIndigo),
+    o('Kế hoạch', 'Du lịch, sửa nhà, việc lớn có kế hoạch', Icons.flag_outlined, AppTheme.accentViolet),
     o('Chi khác', 'Khoản chi khác', Icons.more_horiz_rounded, AppTheme.inkMuted),
   ];
 }

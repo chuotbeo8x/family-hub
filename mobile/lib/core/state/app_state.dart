@@ -3951,43 +3951,188 @@ class FamilyHubState extends ChangeNotifier {
     return _tasks.where((t) => t.spaceOwner == target).toList();
   }
 
-  List<HouseholdTask> todayTasks({AppSpace? spaceFilter}) {
-    final today = DateTime.now();
+  /// Today's tasks plus one-time tasks that slipped past their day.
+  List<HouseholdTask> todayTasks({AppSpace? spaceFilter, DateTime? now}) {
+    final today = now ?? DateTime.now();
     return _tasks.where((t) {
       if (spaceFilter != null && t.spaceOwner != spaceFilter) return false;
-      return t.occursOnDate(today, parseDdMmYyyy(t.dueDate));
+      final due = parseDdMmYyyy(t.dueDate);
+      return t.occursOnDate(today, due) || t.isOverdueAt(today, due);
     }).toList();
   }
 
+  /// One-time tasks past their day and not done, oldest first.
+  List<HouseholdTask> overdueTasks({AppSpace? spaceFilter, DateTime? now}) {
+    final t0 = now ?? DateTime.now();
+    final out = _tasks.where((t) {
+      if (spaceFilter != null && t.spaceOwner != spaceFilter) return false;
+      return t.isOverdueAt(t0, parseDdMmYyyy(t.dueDate));
+    }).toList()
+      ..sort((a, b) => parseDdMmYyyy(a.dueDate)!.compareTo(parseDdMmYyyy(b.dueDate)!));
+    return out;
+  }
+
+  TaskGroup taskGroup(HouseholdTask t, [DateTime? now]) =>
+      t.groupAt(now ?? DateTime.now(), parseDdMmYyyy(t.dueDate));
+
+  /// Tasks split into Quá hạn / Hôm nay / Sắp tới / Không có hạn / Đã xong,
+  /// each sorted by its next day and time.
+  Map<TaskGroup, List<HouseholdTask>> groupTasks(Iterable<HouseholdTask> list, [DateTime? now]) {
+    final t0 = now ?? DateTime.now();
+    final out = {for (final g in TaskGroup.values) g: <HouseholdTask>[]};
+    for (final t in list) {
+      out[taskGroup(t, t0)]!.add(t);
+    }
+    DateTime key(HouseholdTask t) =>
+        t.nextOccurrence(t0, parseDdMmYyyy(t.dueDate)) ?? DateTime(9999);
+    int cmp(HouseholdTask a, HouseholdTask b) {
+      final c = key(a).compareTo(key(b));
+      return c != 0 ? c : (a.dueTime ?? '99').compareTo(b.dueTime ?? '99');
+    }
+    for (final g in out.values) {
+      g.sort(cmp);
+    }
+    return out;
+  }
+
+  /// Family and personal tasks: anyone but a viewer. Clan tasks: admins
+  /// and branch editors (DEC-002).
+  bool canEditTask(HouseholdTask t) {
+    final lvl = currentAccessLevel(t.spaceOwner);
+    if (t.spaceOwner == AppSpace.clan) {
+      return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
+    }
+    return lvl != SpaceAccessLevel.viewer;
+  }
+
+  /// Clan members may tick off tasks given to them.
+  bool canCompleteTask(HouseholdTask t) =>
+      canEditTask(t) ||
+      (currentAccessLevel(t.spaceOwner) != SpaceAccessLevel.viewer && isTaskAssignedToActingMember(t));
+
+  bool canAddTaskIn(AppSpace space) {
+    final lvl = currentAccessLevel(space);
+    if (space == AppSpace.clan) return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
+    return lvl != SpaceAccessLevel.viewer;
+  }
+
   void addTask(HouseholdTask task) {
-    _tasks.insert(0, task);
+    final t = task.createdById.isNotEmpty
+        ? task
+        : HouseholdTask.fromJson({
+            ...task.toJson(),
+            'createdById': currentActorPersonId,
+            'createdByName': actingDisplayName,
+          });
+    _tasks.insert(0, t);
+    _notifyAssigned(t, t.assigneeIds);
+    _scheduleTaskReminder(t);
     _commit();
   }
 
   void updateTask(HouseholdTask updated) {
     final idx = _tasks.indexWhere((t) => t.id == updated.id);
     if (idx != -1) {
+      final before = _tasks[idx];
       _tasks[idx] = updated;
+      _notifyAssigned(updated, updated.assigneeIds.where((id) => !before.assigneeIds.contains(id)).toList());
+      _scheduleTaskReminder(updated);
       _commit();
     }
+  }
+
+  /// "Việc mới giao cho bạn" in Hộp thư for the people given a task
+  /// (not for giving it to yourself).
+  void _notifyAssigned(HouseholdTask t, List<String> newIds) {
+    final me = currentActorPersonId;
+    final ids = newIds.where((id) => id != me && id != (actingMemberForSpace(t.spaceOwner)?.id ?? '')).toList();
+    if (ids.isEmpty) return;
+    final names = resolveMemberNames(ids, '');
+    final now = DateTime.now();
+    final due = t.hasDue ? ' · hạn ${t.dueDate}' : '';
+    _savedNotifications.insert(
+      0,
+      HubNotification(
+        id: 'notif_assign_${t.id}_${now.microsecondsSinceEpoch}',
+        space: t.spaceOwner,
+        priority: NotificationPriority.p2Reminder,
+        category: NotificationCategory.task,
+        title: '$actingDisplayName giao việc cho $names',
+        body: '${t.title}$due',
+        createdAtIso: now.toIso8601String(),
+        timeLabel: 'Hôm nay, ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
+        actionType: NotificationActionType.completeTask,
+        actionTargetId: t.id,
+        actionLabel: 'Hoàn thành',
+      ),
+    );
+  }
+
+  static int _taskAlarmId(String taskId) => 700000000 + (taskId.hashCode & 0x0FFFFFFF);
+
+  /// When the next reminder of [t] fires, or null (no time, no reminder,
+  /// done for this round).
+  DateTime? taskReminderTime(HouseholdTask t, [DateTime? now]) {
+    final t0 = now ?? DateTime.now();
+    if (t.remindBefore == null || t.dueTime == null || t.recurrence == 'Theo giờ') return null;
+    final parts = t.dueTime!.split(':');
+    final h = int.tryParse(parts.first);
+    final m = parts.length > 1 ? int.tryParse(parts[1]) : 0;
+    if (h == null || m == null) return null;
+    final due = parseDdMmYyyy(t.dueDate);
+    var from = t0;
+    for (var i = 0; i < 3; i++) {
+      final day = t.nextOccurrence(from, due);
+      if (day == null) return null;
+      final at = DateTime(day.year, day.month, day.day, h, m).subtract(Duration(minutes: t.remindBefore!));
+      final doneThisRound = _isSameDay(day, t0) && t.isCompletedAt(t0);
+      if (at.isAfter(t0) && !doneThisRound) return at;
+      if (t.recurrence == 'Một lần') return null;
+      from = DateTime(day.year, day.month, day.day + 1);
+    }
+    return null;
+  }
+
+  void _scheduleTaskReminder(HouseholdTask t) {
+    final id = _taskAlarmId(t.id);
+    alarmService.cancelReminder(id);
+    final at = taskReminderTime(t);
+    if (at == null) return;
+    alarmService.scheduleOneShotReminder(
+      id: id,
+      title: t.remindBefore == 0 ? 'Đến giờ: ${t.title}' : 'Sắp đến giờ: ${t.title}',
+      body: '${t.dueTime} · ${resolveMemberNames(t.assigneeIds, t.assignee)}',
+      time: at,
+    );
   }
 
   void toggleTaskCompleted(String id) {
     final idx = _tasks.indexWhere((t) => t.id == id);
     if (idx != -1) {
       final t = _tasks[idx];
+      if (!canCompleteTask(t)) return;
       final nowDone = !t.isCompletedAt();
+      final now = DateTime.now();
+      final history = nowDone
+          ? [
+              TaskDone(byId: currentActorPersonId, byName: actingDisplayName, atIso: now.toIso8601String()),
+              ...t.history,
+            ].take(20).toList()
+          : (t.history.isNotEmpty ? t.history.sublist(1) : t.history);
       _tasks[idx] = t.copyWith(
         completed: nowDone,
-        lastCompletedAt: nowDone ? DateTime.now().toIso8601String() : null,
+        lastCompletedAt: nowDone ? now.toIso8601String() : null,
         clearLastCompletedAt: !nowDone,
+        history: history,
       );
+      _scheduleTaskReminder(_tasks[idx]);
       _commit();
     }
   }
 
   void removeTask(String id) {
     _tasks.removeWhere((t) => t.id == id);
+    alarmService.cancelReminder(_taskAlarmId(id));
     _commit();
   }
 
@@ -4118,6 +4263,19 @@ class FamilyHubState extends ChangeNotifier {
 
   /// Plan from a ready-made checklist (DEC-012). The giỗ checklist ends on
   /// the next giỗ in my scope when there is one.
+  /// Due day of step [i]: from the template's "days before" when given,
+  /// else spread evenly from start to the day of the event.
+  static DateTime _templateStepDue(PlanTemplate t, int i, DateTime start, DateTime end) {
+    if (t.daysBefore.length == t.steps.length) {
+      final d = end.subtract(Duration(days: t.daysBefore[i]));
+      return d.isBefore(start) ? start : d;
+    }
+    final n = t.steps.length;
+    if (n <= 1) return end;
+    final span = end.difference(start).inDays;
+    return start.add(Duration(days: (span * i / (n - 1)).round()));
+  }
+
   FamilyPlan createPlanFromTemplate(PlanTemplate t, {DateTime? from}) {
     final now = from ?? DateTime.now();
     var start = DateTime(now.year, now.month, now.day);
@@ -4140,10 +4298,14 @@ class FamilyHubState extends ChangeNotifier {
       title: title,
       startDate: fmt(start),
       endDate: fmt(end),
-      leader: actingDisplayName,
+      leader: '',
       steps: [
         for (var i = 0; i < t.steps.length; i++)
-          PlanStep(id: 'st_${stamp}_$i', title: t.steps[i], assignee: ''),
+          PlanStep(
+            id: 'st_${stamp}_$i',
+            title: t.steps[i],
+            dueDate: fmt(_templateStepDue(t, i, start, end)),
+          ),
       ],
       spaceOwner: _activeSpace == AppSpace.personal ? AppSpace.family : _activeSpace,
     );
@@ -4162,6 +4324,95 @@ class FamilyHubState extends ChangeNotifier {
   void removePlan(String id) {
     _plans.removeWhere((p) => p.id == id);
     _commit();
+  }
+
+  /// Plan steps due today or overdue, not done, of plans still running.
+  List<(FamilyPlan, PlanStep)> planStepsDue({AppSpace? spaceFilter, DateTime? now}) {
+    final t0 = now ?? DateTime.now();
+    final today = DateTime(t0.year, t0.month, t0.day);
+    final out = <(FamilyPlan, PlanStep)>[];
+    for (final p in _plans) {
+      if (p.closed || (spaceFilter != null && p.spaceOwner != spaceFilter)) continue;
+      for (final st in p.steps) {
+        final d = parseDdMmYyyy(st.dueDate);
+        if (!st.done && d != null && !d.isAfter(today)) out.add((p, st));
+      }
+    }
+    out.sort((a, b) => parseDdMmYyyy(a.$2.dueDate)!.compareTo(parseDdMmYyyy(b.$2.dueDate)!));
+    return out;
+  }
+
+  /// Plans still running vs finished (closed by hand, or past their end
+  /// with every step done).
+  bool isPlanFinished(FamilyPlan p, [DateTime? now]) {
+    if (p.closed) return true;
+    final t0 = now ?? DateTime.now();
+    final end = parseDdMmYyyy(p.endDate);
+    return end != null &&
+        end.isBefore(DateTime(t0.year, t0.month, t0.day)) &&
+        p.steps.isNotEmpty &&
+        p.completedSteps == p.steps.length;
+  }
+
+  bool canEditPlan(FamilyPlan p) => canAddTaskIn(p.spaceOwner);
+
+  void setPlanClosed(String planId, bool closed) {
+    final idx = _plans.indexWhere((p) => p.id == planId);
+    if (idx == -1 || !canEditPlan(_plans[idx])) return;
+    _plans[idx] = _plans[idx].copyWith(closed: closed);
+    _commit();
+  }
+
+  void updatePlanStep(String planId, PlanStep step) {
+    final idx = _plans.indexWhere((p) => p.id == planId);
+    if (idx == -1) return;
+    final plan = _plans[idx];
+    _plans[idx] = plan.copyWith(steps: [for (final s in plan.steps) s.id == step.id ? step : s]);
+    _commit();
+  }
+
+  /// Moves a step up (-1) or down (+1).
+  void movePlanStep(String planId, String stepId, int delta) {
+    final idx = _plans.indexWhere((p) => p.id == planId);
+    if (idx == -1) return;
+    final steps = [..._plans[idx].steps];
+    final i = steps.indexWhere((s) => s.id == stepId);
+    final j = i + delta;
+    if (i == -1 || j < 0 || j >= steps.length) return;
+    final tmp = steps[i];
+    steps[i] = steps[j];
+    steps[j] = tmp;
+    _plans[idx] = _plans[idx].copyWith(steps: steps);
+    _commit();
+  }
+
+  /// Spends money for a plan: written to Thu chi (family/personal) or to
+  /// a Quỹ họ round (clan, treasurer only), and added to "Đã chi".
+  bool recordPlanExpense(String planId, {required int amount, required String title, String? campaignId}) {
+    final idx = _plans.indexWhere((p) => p.id == planId);
+    if (idx == -1 || amount <= 0) return false;
+    final plan = _plans[idx];
+    final label = title.trim().isEmpty ? plan.title : '${title.trim()} (${plan.title})';
+    if (plan.spaceOwner == AppSpace.clan) {
+      if (campaignId == null) return false;
+      final e = recordFundExpense(campaignId: campaignId, title: label, amount: amount);
+      if (e == null) return false;
+    } else {
+      final now = DateTime.now();
+      addExpense(ExpenseRecord(
+        id: 'exp_plan_${now.microsecondsSinceEpoch}',
+        title: label,
+        amount: amount,
+        category: 'Kế hoạch',
+        isShared: plan.spaceOwner == AppSpace.family,
+        date: '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}',
+        spaceOwner: plan.spaceOwner,
+      ));
+    }
+    final i2 = _plans.indexWhere((p) => p.id == planId);
+    _plans[i2] = _plans[i2].copyWith(spentVnd: _plans[i2].spentVnd + amount);
+    _commit();
+    return true;
   }
 
   void togglePlanStep(String planId, String stepId) {
@@ -5465,20 +5716,34 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       }
 
       // 6. P2 Today's unfinished Household Tasks
-      for (final task in todayTasks()) {
+      for (final task in todayTasks(now: now)) {
         if (task.isCompletedAt(now)) continue;
+        final late = task.isOverdueAt(now, parseDdMmYyyy(task.dueDate));
         addItem(HubNotification(
           id: 'live_task_${task.id}',
           space: task.spaceOwner,
           priority: NotificationPriority.p2Reminder,
           category: NotificationCategory.task,
-          title: 'Việc cần làm: ${task.title}',
+          title: late ? 'Quá hạn ${task.dueDate}: ${task.title}' : 'Việc cần làm: ${task.title}',
           body: '${resolveMemberNames(task.assigneeIds, task.assignee)} • ${task.scheduleSummary}',
           createdAtIso: nowIso,
           timeLabel: task.scheduleSummary,
           actionType: NotificationActionType.completeTask,
           actionTargetId: task.id,
           actionLabel: 'Hoàn thành',
+        ));
+      }
+      for (final (plan, step) in planStepsDue(now: now)) {
+        final late = parseDdMmYyyy(step.dueDate)!.isBefore(DateTime(now.year, now.month, now.day));
+        addItem(HubNotification(
+          id: 'live_pstep_${step.id}',
+          space: plan.spaceOwner,
+          priority: NotificationPriority.p2Reminder,
+          category: NotificationCategory.task,
+          title: late ? 'Quá hạn ${step.dueDate}: ${step.title}' : 'Việc của kế hoạch: ${step.title}',
+          body: '${plan.title}${step.assignee.isNotEmpty ? ' · ${resolveMemberName(step.assigneeId, step.assignee)}' : ''}',
+          createdAtIso: nowIso,
+          timeLabel: step.dueDate,
         ));
       }
 
@@ -9742,7 +10007,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
     if (it.id.startsWith('u_loan_') ||
         it.id.startsWith('u_vac_') ||
-        it.id.startsWith('u_veh_insp_')) {
+        it.id.startsWith('u_veh_insp_') ||
+        it.id.startsWith('u_pstep_')) {
       return true;
     }
     if (it.id.startsWith('u_task_')) {
@@ -10036,6 +10302,25 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           title: task.title,
           subtitle: '$assigneeLabel • ${task.scheduleSummary}',
           isCompleted: task.isCompletedAt(),
+        ));
+      }
+    }
+
+    // 10a. Plan steps on their due day.
+    for (final plan in _plans) {
+      if (plan.closed || !matches(plan.spaceOwner, CalendarSourceType.plan)) continue;
+      for (final st in plan.steps) {
+        final d = parseDdMmYyyy(st.dueDate);
+        if (d == null || !_isSameDay(d, date)) continue;
+        items.add(UnifiedCalendarItem(
+          id: 'u_pstep_${st.id}',
+          sourceId: plan.id,
+          sourceType: CalendarSourceType.plan,
+          space: plan.spaceOwner,
+          date: date,
+          title: st.title,
+          subtitle: '${plan.title}${st.assignee.isNotEmpty ? ' • ${resolveMemberName(st.assigneeId, st.assignee)}' : ''}',
+          isCompleted: st.done,
         ));
       }
     }

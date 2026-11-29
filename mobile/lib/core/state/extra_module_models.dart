@@ -11,6 +11,47 @@ AppSpace _parseSpaceSafe(dynamic raw, AppSpace fallback) {
   return fallback;
 }
 
+/// One "done" tick of a task: who and when (shared chores).
+class TaskDone {
+  final String byId;
+  final String byName;
+  final String atIso;
+  const TaskDone({required this.byId, required this.byName, required this.atIso});
+
+  Map<String, dynamic> toJson() => {'byId': byId, 'byName': byName, 'atIso': atIso};
+  factory TaskDone.fromJson(Map<String, dynamic> j) => TaskDone(
+        byId: j['byId'] as String? ?? '',
+        byName: j['byName'] as String? ?? '',
+        atIso: j['atIso'] as String? ?? '',
+      );
+}
+
+/// Same day of month in [year]/[month], kept inside short months
+/// (31 → 30 in April, 28/29 in February).
+DateTime clampedMonthDay(int year, int month, int day) {
+  final last = DateTime(year, month + 1, 0).day;
+  return DateTime(year, month, day > last ? last : day);
+}
+
+enum TaskGroup { overdue, today, upcoming, noDue, done }
+
+extension TaskGroupX on TaskGroup {
+  String get label => switch (this) {
+        TaskGroup.overdue => 'Quá hạn',
+        TaskGroup.today => 'Hôm nay',
+        TaskGroup.upcoming => 'Sắp tới',
+        TaskGroup.noDue => 'Không có hạn',
+        TaskGroup.done => 'Đã xong',
+      };
+}
+
+/// Task categories offered in a space.
+List<String> taskCategoriesFor(AppSpace space) => switch (space) {
+      AppSpace.personal => const ['Cá nhân', 'Công việc', 'Sửa chữa'],
+      AppSpace.family => const ['Việc nhà', 'Con cái', 'Sửa chữa', 'Mua sắm'],
+      AppSpace.clan => const ['Việc họ', 'Lễ nghi', 'Từ đường'],
+    };
+
 /// Việc nhà / Việc cần làm (hỗ trợ giao đúng nhiều thành viên theo ID, lặp theo thứ/theo giờ, tự reset chu kỳ & cô lập theo không gian).
 class HouseholdTask {
   final String id;
@@ -37,6 +78,16 @@ class HouseholdTask {
   final String? lastCompletedAt; // ISO-8601 timestamp để tự reset khi sang ngày/ca mới
   final AppSpace spaceOwner;
 
+  /// Minutes before [dueTime] to remind (null: no reminder).
+  final int? remindBefore;
+
+  /// Who ticked it done and when, newest first (kept short).
+  final List<TaskDone> history;
+
+  /// Who created / assigned it.
+  final String createdById;
+  final String createdByName;
+
   const HouseholdTask({
     required this.id,
     required this.title,
@@ -55,7 +106,41 @@ class HouseholdTask {
     this.completed = false,
     this.lastCompletedAt,
     this.spaceOwner = AppSpace.family,
+    this.remindBefore,
+    this.history = const [],
+    this.createdById = '',
+    this.createdByName = '',
   });
+
+  /// A one-time task may have no due date ("khi nào rảnh").
+  bool get hasDue => dueDate.trim().isNotEmpty;
+
+  /// One-time task whose day has passed and is still not done.
+  bool isOverdueAt(DateTime now, DateTime? parsedDue) {
+    if (recurrence != 'Một lần' || parsedDue == null || completed) return false;
+    final today = DateTime(now.year, now.month, now.day);
+    return DateTime(parsedDue.year, parsedDue.month, parsedDue.day).isBefore(today);
+  }
+
+  /// Next day (from [from], inclusive) the task comes up, within ~2 months.
+  DateTime? nextOccurrence(DateTime from, DateTime? parsedDue) {
+    final start = DateTime(from.year, from.month, from.day);
+    if (recurrence == 'Một lần') return parsedDue;
+    for (var i = 0; i <= 62; i++) {
+      final d = start.add(Duration(days: i));
+      if (occursOnDate(d, parsedDue)) return d;
+    }
+    return null;
+  }
+
+  /// Where the task sits in the list on [now].
+  TaskGroup groupAt(DateTime now, DateTime? parsedDue) {
+    if (isCompletedAt(now)) return TaskGroup.done;
+    if (isOverdueAt(now, parsedDue)) return TaskGroup.overdue;
+    if (recurrence == 'Một lần' && parsedDue == null) return TaskGroup.noDue;
+    if (occursOnDate(now, parsedDue)) return TaskGroup.today;
+    return TaskGroup.upcoming;
+  }
 
   static String weekdayShortLabel(int weekday) {
     switch (weekday) {
@@ -127,7 +212,9 @@ class HouseholdTask {
     }
     if (parsedDueDate == null) return false;
     if (recurrence == 'Hằng tuần') return parsedDueDate.weekday == date.weekday;
-    if (recurrence == 'Hằng tháng') return parsedDueDate.day == date.day;
+    if (recurrence == 'Hằng tháng') {
+      return clampedMonthDay(date.year, date.month, parsedDueDate.day).day == date.day;
+    }
     return parsedDueDate.year == date.year &&
         parsedDueDate.month == date.month &&
         parsedDueDate.day == date.day;
@@ -170,6 +257,9 @@ class HouseholdTask {
     String? lastCompletedAt,
     bool clearLastCompletedAt = false,
     AppSpace? spaceOwner,
+    int? remindBefore,
+    bool clearRemind = false,
+    List<TaskDone>? history,
   }) =>
       HouseholdTask(
         id: id,
@@ -194,6 +284,10 @@ class HouseholdTask {
             ? null
             : (lastCompletedAt ?? this.lastCompletedAt),
         spaceOwner: spaceOwner ?? this.spaceOwner,
+        remindBefore: clearRemind ? null : (remindBefore ?? this.remindBefore),
+        history: history ?? this.history,
+        createdById: createdById,
+        createdByName: createdByName,
       );
 
   Map<String, dynamic> toJson() => {
@@ -214,6 +308,10 @@ class HouseholdTask {
         'completed': completed,
         'lastCompletedAt': lastCompletedAt,
         'spaceOwner': spaceOwner.name,
+        if (remindBefore != null) 'remindBefore': remindBefore,
+        if (history.isNotEmpty) 'history': history.map((h) => h.toJson()).toList(),
+        if (createdById.isNotEmpty) 'createdById': createdById,
+        if (createdByName.isNotEmpty) 'createdByName': createdByName,
       };
 
   factory HouseholdTask.fromJson(Map<String, dynamic> j) => HouseholdTask(
@@ -240,6 +338,12 @@ class HouseholdTask {
         completed: j['completed'] as bool? ?? false,
         lastCompletedAt: j['lastCompletedAt'] as String?,
         spaceOwner: _parseSpaceSafe(j['spaceOwner'], AppSpace.family),
+        remindBefore: (j['remindBefore'] as num?)?.toInt(),
+        history: (j['history'] as List<dynamic>? ?? const [])
+            .map((e) => TaskDone.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        createdById: j['createdById'] as String? ?? '',
+        createdByName: j['createdByName'] as String? ?? '',
       );
 }
 
@@ -250,6 +354,8 @@ class PlanStep {
   final String assignee;
   final String? assigneeId;
   final bool done;
+  final String dueDate; // dd/mm/yyyy or ''
+  final String note;
 
   const PlanStep({
     required this.id,
@@ -257,20 +363,27 @@ class PlanStep {
     this.assignee = '',
     this.assigneeId,
     this.done = false,
+    this.dueDate = '',
+    this.note = '',
   });
 
   PlanStep copyWith({
     String? title,
     String? assignee,
     String? assigneeId,
+    bool clearAssignee = false,
     bool? done,
+    String? dueDate,
+    String? note,
   }) =>
       PlanStep(
         id: id,
         title: title ?? this.title,
-        assignee: assignee ?? this.assignee,
-        assigneeId: assigneeId ?? this.assigneeId,
+        assignee: clearAssignee ? '' : (assignee ?? this.assignee),
+        assigneeId: clearAssignee ? null : (assigneeId ?? this.assigneeId),
         done: done ?? this.done,
+        dueDate: dueDate ?? this.dueDate,
+        note: note ?? this.note,
       );
 
   Map<String, dynamic> toJson() => {
@@ -279,6 +392,8 @@ class PlanStep {
         'assignee': assignee,
         'assigneeId': assigneeId,
         'done': done,
+        if (dueDate.isNotEmpty) 'dueDate': dueDate,
+        if (note.isNotEmpty) 'note': note,
       };
 
   factory PlanStep.fromJson(Map<String, dynamic> j) => PlanStep(
@@ -287,6 +402,8 @@ class PlanStep {
         assignee: j['assignee'] as String? ?? '',
         assigneeId: j['assigneeId'] as String?,
         done: j['done'] as bool? ?? false,
+        dueDate: j['dueDate'] as String? ?? '',
+        note: j['note'] as String? ?? '',
       );
 }
 
@@ -304,6 +421,9 @@ class FamilyPlan {
   final List<PlanStep> steps;
   final AppSpace spaceOwner;
 
+  /// Marked finished by hand ("Đã xong").
+  final bool closed;
+
   const FamilyPlan({
     required this.id,
     required this.title,
@@ -316,6 +436,7 @@ class FamilyPlan {
     this.note = '',
     this.steps = const [],
     this.spaceOwner = AppSpace.family,
+    this.closed = false,
   });
 
   int get completedSteps => steps.where((s) => s.done).length;
@@ -334,6 +455,8 @@ class FamilyPlan {
     String? note,
     List<PlanStep>? steps,
     AppSpace? spaceOwner,
+    bool? closed,
+    bool clearLeader = false,
   }) =>
       FamilyPlan(
         id: id,
@@ -341,12 +464,13 @@ class FamilyPlan {
         startDate: startDate ?? this.startDate,
         endDate: endDate ?? this.endDate,
         leader: leader ?? this.leader,
-        leaderId: leaderId ?? this.leaderId,
+        leaderId: clearLeader ? null : (leaderId ?? this.leaderId),
         budgetVnd: budgetVnd ?? this.budgetVnd,
         spentVnd: spentVnd ?? this.spentVnd,
         note: note ?? this.note,
         steps: steps ?? List<PlanStep>.from(this.steps),
         spaceOwner: spaceOwner ?? this.spaceOwner,
+        closed: closed ?? this.closed,
       );
 
   Map<String, dynamic> toJson() => {
@@ -361,6 +485,7 @@ class FamilyPlan {
         'note': note,
         'steps': steps.map((s) => s.toJson()).toList(),
         'spaceOwner': spaceOwner.name,
+        if (closed) 'closed': true,
       };
 
   factory FamilyPlan.fromJson(Map<String, dynamic> j) => FamilyPlan(
@@ -377,6 +502,7 @@ class FamilyPlan {
             .map((e) => PlanStep.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList(),
         spaceOwner: _parseSpaceSafe(j['spaceOwner'], AppSpace.family),
+        closed: j['closed'] as bool? ?? false,
       );
 }
 

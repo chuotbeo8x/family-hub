@@ -134,7 +134,9 @@ void showTaskDetail(
   FamilyHubState state,
   HouseholdTask task,
 ) {
-  final doneNow = task.isCompletedAt(DateTime.now());
+  final now = DateTime.now();
+  final doneNow = task.isCompletedAt(now);
+  final group = state.taskGroup(task, now);
   final assignees = state.resolveMemberNames(task.assigneeIds, task.assignee);
   final firstAssigneeId =
       task.assigneeIds.isEmpty ? null : task.assigneeIds.first;
@@ -142,12 +144,19 @@ void showTaskDetail(
       ? state.personIdForName(task.assignee)
       : (state.spaceMemberForPerson(firstAssigneeId)?.effectivePersonId ??
           state.personIdForName(assignees));
+  String when(String iso) {
+    final d = DateTime.tryParse(iso);
+    if (d == null) return '';
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(d.day)}/${two(d.month)} ${two(d.hour)}:${two(d.minute)}';
+  }
+  final canEdit = state.canEditTask(task);
   showHubDetailSheet(
     context,
     icon: Icons.task_alt_rounded,
-    accent: AppTheme.accentTeal,
+    accent: group == TaskGroup.overdue ? AppTheme.loveRose : AppTheme.accentTeal,
     title: task.title,
-    subtitle: doneNow ? 'Đã xong' : null,
+    subtitle: doneNow ? 'Đã xong' : (group == TaskGroup.overdue ? 'Quá hạn' : null),
     tags: [task.spaceOwner.shortLabel, task.category],
     lines: [
       HubDetailLine(
@@ -158,12 +167,23 @@ void showTaskDetail(
             ? null
             : () => openMemberProfile(context, firstPid),
       ),
-      HubDetailLine(Icons.event_repeat_rounded, 'Lịch', task.scheduleSummary),
+      if (task.recurrence == 'Một lần')
+        HubDetailLine(Icons.event_rounded, 'Hạn',
+            task.hasDue ? '${task.dueDate}${task.dueTime != null ? ' lúc ${task.dueTime}' : ''}' : 'Không có hạn')
+      else
+        HubDetailLine(Icons.event_repeat_rounded, 'Lặp lại', task.scheduleSummary),
+      if (task.remindBefore != null && task.dueTime != null)
+        HubDetailLine(Icons.notifications_active_outlined, 'Nhắc',
+            task.remindBefore == 0 ? 'Đúng giờ' : 'Trước ${remindLabel(task.remindBefore!)}'),
+      if (task.createdByName.isNotEmpty)
+        HubDetailLine(Icons.assignment_ind_outlined, 'Người giao', task.createdByName),
+      for (final h in task.history.take(5))
+        HubDetailLine(Icons.check_rounded, 'Đã làm', '${h.byName} · ${when(h.atIso)}'),
     ],
     note: task.note,
-    primaryLabel: doneNow ? 'Đánh dấu chưa xong' : 'Đánh dấu xong',
+    primaryLabel: !state.canCompleteTask(task) ? null : (doneNow ? 'Đánh dấu chưa xong' : 'Đánh dấu xong'),
     primaryIcon: doneNow ? Icons.undo_rounded : Icons.check_circle_rounded,
-    onPrimary: () => state.toggleTaskCompleted(task.id),
+    onPrimary: state.canCompleteTask(task) ? () => state.toggleTaskCompleted(task.id) : null,
     secondaryLabel: 'Mời tham gia',
     secondaryIcon: Icons.group_add_rounded,
     onSecondary: () => startInvitation(
@@ -172,12 +192,21 @@ void showTaskDetail(
       title: task.title,
       date: FamilyHubState.parseDdMmYyyy(task.dueDate),
     ),
-    onEdit: () => openTaskForm(context, state, existing: task),
-    onDelete: () => deleteWithUndo(
-      context,
-      state: state,
-      message: 'Đã xoá việc.',
-      delete: () => state.removeTask(task.id),
-    ),
+    onEdit: canEdit ? () => openTaskForm(context, state, existing: task) : null,
+    onDelete: !(canEdit && state.canDeleteRecords(task.spaceOwner))
+        ? null
+        : () => deleteWithUndo(
+              context,
+              state: state,
+              message: 'Đã xoá việc.',
+              delete: () => state.removeTask(task.id),
+            ),
   );
+}
+
+/// "15 phút", "1 giờ", "1 ngày".
+String remindLabel(int minutes) {
+  if (minutes >= 1440 && minutes % 1440 == 0) return '${minutes ~/ 1440} ngày';
+  if (minutes >= 60 && minutes % 60 == 0) return '${minutes ~/ 60} giờ';
+  return '$minutes phút';
 }

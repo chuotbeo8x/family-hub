@@ -465,13 +465,22 @@ extension _DemoExtras on FamilyHubState {
         bool done = false,
         AppSpace space = AppSpace.family,
         String category = 'Việc nhà',
-        String note = ''}) {
+        String note = '',
+        String? time,
+        int? remind,
+        List<TaskDone> history = const [],
+        bool noDue = false,
+        String byName = ''}) {
       _tasks.add(HouseholdTask(
         id: 'demo_task_${n++}',
         title: title,
         assignee: who,
         assigneeIds: ids,
-        dueDate: _dmy(due),
+        dueDate: noDue ? '' : _dmy(due),
+        dueTime: time,
+        remindBefore: remind,
+        history: history,
+        createdByName: byName,
         recurrence: rec,
         lunarDays: lunar,
         completed: done,
@@ -535,6 +544,19 @@ extension _DemoExtras on FamilyHubState {
         done: true,
       );
     }
+    // No due date, timed with reminders, who-did-it history, end of month.
+    add('Sửa bản lề tủ bếp', hung.$1, hung.$2, today, noDue: true, category: 'Sửa chữa');
+    add('Dán lại giấy dán tường phòng khách', 'Chưa giao', const [], today, noDue: true, category: 'Sửa chữa');
+    add('Mua thêm kệ giày', mai.$1, mai.$2, today, noDue: true, category: 'Mua sắm');
+    TaskDone td(String id, String name, int daysAgo, int h) => TaskDone(
+        byId: id, byName: name, atIso: today.subtract(Duration(days: daysAgo)).add(Duration(hours: h)).toIso8601String());
+    add('Đổ rác', 'Nguyễn Minh An, Nguyễn Hùng', const ['fm3', 'fm1'], today,
+        rec: 'Hằng ngày', time: '19:00', remind: 15,
+        history: [td('fm3', 'Nguyễn Minh An', 1, 19), td('fm1', 'Nguyễn Hùng', 2, 20), td('fm3', 'Nguyễn Minh An', 3, 19)]);
+    add('Đưa bà đi tái khám', hung.$1, hung.$2, d(3), time: '08:00', remind: 60,
+        category: 'Việc nhà', byName: 'Trần Thị Mai', note: 'Mang sổ khám và đơn thuốc cũ');
+    add('Đóng tiền điện', mai.$1, mai.$2, DateTime(today.year, 1, 31),
+        rec: 'Hằng tháng', time: '09:00', remind: 0);
     // Lunar repeating.
     add('Thắp hương mùng 1 và Rằm', mai.$1, mai.$2, today,
         rec: 'Theo ngày âm', lunar: const [1, 15]);
@@ -560,12 +582,13 @@ extension _DemoExtras on FamilyHubState {
 
   // ------------------------------------------------------------ Kế hoạch
   void _demoPlans(DateTime today) {
-    PlanStep s(String id, String t, {bool done = false}) => PlanStep(
+    PlanStep s(String id, String t, {bool done = false, int? due}) => PlanStep(
         id: id,
         title: t,
         done: done,
         assignee: 'Nguyễn Hùng',
-        assigneeId: 'fm1');
+        assigneeId: 'fm1',
+        dueDate: due == null ? '' : _dmy(today.add(Duration(days: due))));
     _plans.addAll([
       FamilyPlan(
         id: 'demo_plan_0',
@@ -591,11 +614,11 @@ extension _DemoExtras on FamilyHubState {
         budgetVnd: 15000000,
         spentVnd: 3200000,
         steps: [
-          s('demo_ps_3', 'Lên danh sách quà biếu', done: true),
-          s('demo_ps_4', 'Đặt bánh chưng', done: true),
-          s('demo_ps_5', 'Dọn dẹp nhà cửa'),
-          s('demo_ps_6', 'Mua hoa đào'),
-          s('demo_ps_7', 'Sắm quần áo mới cho các con'),
+          s('demo_ps_3', 'Lên danh sách quà biếu', done: true, due: -5),
+          s('demo_ps_4', 'Đặt bánh chưng', done: true, due: -2),
+          s('demo_ps_5', 'Dọn dẹp nhà cửa', due: -1),
+          s('demo_ps_6', 'Mua hoa đào', due: 0),
+          s('demo_ps_7', 'Sắm quần áo mới cho các con', due: 12),
         ],
       ),
       FamilyPlan(
@@ -611,6 +634,36 @@ extension _DemoExtras on FamilyHubState {
           s('demo_ps_8', 'Đặt nhà hàng', done: true),
           s('demo_ps_9', 'Mời họ hàng', done: true),
           s('demo_ps_10', 'In ảnh chân dung tặng bà', done: true),
+        ],
+      ),
+      FamilyPlan(
+        id: 'demo_plan_3',
+        title: 'Học bơi hè cho An',
+        startDate: _dmy(today.subtract(const Duration(days: 120))),
+        endDate: _dmy(today.subtract(const Duration(days: 90))),
+        leader: 'Trần Thị Mai',
+        leaderId: 'fm2',
+        closed: true,
+        steps: [
+          s('demo_ps_11', 'Tìm bể bơi gần nhà', done: true),
+          s('demo_ps_12', 'Đăng ký khoá 20 buổi'),
+        ],
+      ),
+      FamilyPlan(
+        id: 'demo_plan_4',
+        title: 'Tu sửa cổng từ đường',
+        startDate: _dmy(today.subtract(const Duration(days: 10))),
+        endDate: _dmy(today.add(const Duration(days: 25))),
+        leader: 'Nguyễn Khắc Cường',
+        leaderId: 'cm1',
+        budgetVnd: 60000000,
+        spentVnd: 18000000,
+        spaceOwner: AppSpace.clan,
+        steps: [
+          PlanStep(id: 'demo_ps_13', title: 'Xin ý kiến các chi', done: true, assignee: 'Nguyễn Khắc Cường', assigneeId: 'cm1', dueDate: _dmy(today.subtract(const Duration(days: 8)))),
+          PlanStep(id: 'demo_ps_14', title: 'Lấy báo giá 3 thợ', assignee: 'Nguyễn Minh Tuấn', assigneeId: 'cm2', dueDate: _dmy(today.subtract(const Duration(days: 2)))),
+          PlanStep(id: 'demo_ps_15', title: 'Chốt thợ và đặt cọc', assignee: 'Nguyễn Hùng', assigneeId: 'cm3', dueDate: _dmy(today.add(const Duration(days: 4)))),
+          PlanStep(id: 'demo_ps_16', title: 'Làm lễ động thổ', dueDate: _dmy(today.add(const Duration(days: 10)))),
         ],
       ),
     ]);

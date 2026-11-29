@@ -496,6 +496,9 @@ class HubMultiChips<T> extends StatelessWidget {
   final ValueChanged<Set<T>>? onChanged;
   final Color? accentColor;
 
+  /// Equal-width chips on one row (short labels like T2…CN).
+  final bool oneRow;
+
   const HubMultiChips({
     super.key,
     required this.label,
@@ -503,7 +506,26 @@ class HubMultiChips<T> extends StatelessWidget {
     required this.options,
     this.onChanged,
     this.accentColor,
+    this.oneRow = false,
   });
+
+  Widget _chip(HubSelectOption<T> o, {bool expand = false}) => Semantics(
+        checked: values.contains(o.value),
+        child: _HubChip(
+          label: o.label,
+          icon: o.icon,
+          color: o.color ?? accentColor,
+          selected: values.contains(o.value),
+          expand: expand,
+          onTap: onChanged == null
+              ? null
+              : () {
+                  final next = <T>{...values};
+                  if (!next.remove(o.value)) next.add(o.value);
+                  onChanged!(next);
+                },
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -521,29 +543,21 @@ class HubMultiChips<T> extends StatelessWidget {
           ),
           const SizedBox(height: HubSpacing.xs),
         ],
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final o in options)
-              Semantics(
-                checked: values.contains(o.value),
-                child: _HubChip(
-                  label: o.label,
-                  icon: o.icon,
-                  color: o.color ?? accentColor,
-                  selected: values.contains(o.value),
-                  onTap: onChanged == null
-                      ? null
-                      : () {
-                          final next = {...values};
-                          if (!next.remove(o.value)) next.add(o.value);
-                          onChanged!(next);
-                        },
-                ),
-              ),
-          ],
-        ),
+        if (oneRow)
+          Row(
+            children: [
+              for (var i = 0; i < options.length; i++) ...[
+                if (i > 0) const SizedBox(width: HubSpacing.xxs),
+                Expanded(child: _chip(options[i], expand: true)),
+              ],
+            ],
+          )
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [for (final o in options) _chip(o)],
+          ),
       ],
     );
   }

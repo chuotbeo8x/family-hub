@@ -2,24 +2,40 @@ import 'package:flutter/material.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/hub_date_time_picker.dart';
+import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../../core/utils/money_format.dart';
 import '../../events/presentation/invitation_screens.dart';
 import 'item_detail_sheets.dart';
 
-
-String _formatDdMmYyyy(DateTime dt) =>
+String _fmt(DateTime dt) =>
     '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
 
-const _taskWeekdayLabels = <(int, String)>[
-  (1, 'T2'),
-  (2, 'T3'),
-  (3, 'T4'),
-  (4, 'T5'),
-  (5, 'T6'),
-  (6, 'T7'),
-  (7, 'CN'),
+String _shortDate(String ddmmyyyy) {
+  final d = FamilyHubState.parseDdMmYyyy(ddmmyyyy);
+  if (d == null) return ddmmyyyy;
+  return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
+}
+
+const _weekdayOptions = <HubSelectOption<int>>[
+  HubSelectOption(value: 1, label: 'T2'),
+  HubSelectOption(value: 2, label: 'T3'),
+  HubSelectOption(value: 3, label: 'T4'),
+  HubSelectOption(value: 4, label: 'T5'),
+  HubSelectOption(value: 5, label: 'T6'),
+  HubSelectOption(value: 6, label: 'T7'),
+  HubSelectOption(value: 7, label: 'CN'),
+];
+
+const _lunarOptions = <HubSelectOption<int>>[
+  HubSelectOption(value: 1, label: 'Mùng 1'),
+  HubSelectOption(value: 8, label: 'Ngày 8'),
+  HubSelectOption(value: 14, label: 'Ngày 14'),
+  HubSelectOption(value: 15, label: 'Rằm'),
+  HubSelectOption(value: 23, label: 'Ngày 23'),
+  HubSelectOption(value: 30, label: 'Cuối tháng'),
 ];
 
 /// Add or edit a household task (full-screen form).
@@ -30,447 +46,301 @@ void openTaskForm(
 }) {
   final targetSpace = existing?.spaceOwner ?? state.activeSpace;
   final titleCtrl = TextEditingController(text: existing?.title ?? '');
-  List<String> selectedAssigneeIds = HubMemberPicker.resolveInitialIds(
-    state,
-    targetSpace,
-    existingIds: existing?.assigneeIds ?? const [],
-    legacyName: existing?.assignee ?? state.actingDisplayName,
-  );
-  String assigneeText = existing != null
-      ? state.resolveMemberNames(existing.assigneeIds, existing.assignee)
-      : state.actingDisplayName;
+  // Nobody is pre-assigned: the person picks.
+  List<String> assigneeIds = existing == null
+      ? <String>[]
+      : HubMemberPicker.resolveInitialIds(
+          state,
+          targetSpace,
+          existingIds: existing.assigneeIds,
+          legacyName: existing.assignee,
+        );
+  String assigneeText = existing == null
+      ? ''
+      : state.resolveMemberNames(existing.assigneeIds, existing.assignee);
   final noteCtrl = TextEditingController(text: existing?.note ?? '');
-  DateTime pickedDate = (existing != null
-          ? FamilyHubState.parseDdMmYyyy(existing.dueDate)
-          : null) ??
-      DateTime.now();
-  String? dueTime = existing?.dueTime;
+  String dueDate = existing?.dueDate ?? '';
+  String dueTime = existing?.dueTime ?? '';
   String recurrence = existing?.recurrence ?? 'Một lần';
   if (recurrence == 'Hằng tuần') recurrence = 'Theo thứ';
-  List<int> lunarDays = existing != null && existing.lunarDays.isNotEmpty
-      ? List<int>.from(existing.lunarDays)
-      : [1, 15];
-  List<int> repeatWeekdays = existing != null && existing.repeatWeekdays.isNotEmpty
-      ? List<int>.from(existing.repeatWeekdays)
-      : <int>[pickedDate.weekday];
+  Set<int> lunarDays = {...?existing?.lunarDays};
+  Set<int> weekdays = {...?existing?.repeatWeekdays};
+  if (recurrence == 'Theo thứ' && weekdays.isEmpty) {
+    final d = FamilyHubState.parseDdMmYyyy(dueDate);
+    if (d != null) weekdays = {d.weekday};
+  }
   int repeatIntervalHours = existing?.repeatIntervalHours ?? 2;
   int activeStartHour = existing?.activeStartHour ?? 7;
   int activeEndHour = existing?.activeEndHour ?? 21;
+  int remind = existing?.remindBefore ?? -1; // -1: no reminder
 
-  String category = existing?.category ??
-      (targetSpace == AppSpace.clan
-          ? 'Việc họ'
-          : (targetSpace == AppSpace.personal ? 'Cá nhân' : 'Việc nhà'));
+  final categories = [
+    ...taskCategoriesFor(targetSpace),
+    if (existing != null && !taskCategoriesFor(targetSpace).contains(existing.category)) existing.category,
+  ];
+  String category = existing?.category ?? categories.first;
 
   openFullScreenForm(
     context: context,
-    title: existing == null ? 'Thêm việc cần làm' : 'Chỉnh sửa công việc',
+    title: existing == null ? 'Thêm việc' : 'Sửa việc',
     saveLabel: 'Lưu',
     accentColor: AppTheme.accentTeal,
-    deleteLabel: 'Xóa công việc này',
-    onDelete: (existing == null || !state.canDeleteRecords(targetSpace))
+    deleteLabel: 'Xoá việc này',
+    onDelete: (existing == null || !state.canDeleteRecords(targetSpace) || !state.canEditTask(existing))
         ? null
         : () => state.removeTask(existing.id),
     onSave: (pageCtx, setFormState) {
       if (titleCtrl.text.trim().isEmpty) {
-        showHubSnackBar(pageCtx, 'Nhập tên công việc.');
+        showHubSnackBar(pageCtx, 'Nhập tên việc.');
         return false;
       }
-      final normalizedWeekdays = recurrence == 'Theo thứ'
-          ? (repeatWeekdays.isEmpty
-              ? <int>[pickedDate.weekday]
-              : (List<int>.from(repeatWeekdays)..sort()))
-          : const <int>[];
-      final dueStr = _formatDdMmYyyy(pickedDate);
-      final resolvedAssignee = selectedAssigneeIds.isNotEmpty
-          ? state.resolveMemberNames(selectedAssigneeIds, assigneeText)
-          : (assigneeText.trim().isEmpty ? 'Chưa giao' : assigneeText.trim());
+      if (recurrence == 'Hằng tháng' && dueDate.isEmpty) {
+        showHubSnackBar(pageCtx, 'Chọn ngày bắt đầu để biết làm vào ngày mấy hằng tháng.');
+        return false;
+      }
+      if (recurrence == 'Theo thứ' && weekdays.isEmpty) {
+        showHubSnackBar(pageCtx, 'Chọn ít nhất một thứ trong tuần.');
+        return false;
+      }
+      if (recurrence == 'Theo ngày âm' && lunarDays.isEmpty) {
+        showHubSnackBar(pageCtx, 'Chọn ít nhất một ngày âm.');
+        return false;
+      }
+      final time = (recurrence == 'Theo giờ' || dueTime.isEmpty) ? null : dueTime;
+      final remindBefore = time == null || remind < 0 ? null : remind;
+      final assignee = assigneeIds.isNotEmpty
+          ? state.resolveMemberNames(assigneeIds, assigneeText)
+          : 'Chưa giao';
+      final wd = recurrence == 'Theo thứ' ? (weekdays.toList()..sort()) : const <int>[];
+      final ld = recurrence == 'Theo ngày âm' ? (lunarDays.toList()..sort()) : const <int>[];
       if (existing == null) {
         state.addTask(HouseholdTask(
           id: 'task_${DateTime.now().millisecondsSinceEpoch}',
           title: titleCtrl.text.trim(),
-          assignee: resolvedAssignee,
-          assigneeIds: selectedAssigneeIds,
-          dueDate: dueStr,
-          dueTime: dueTime,
+          assignee: assignee,
+          assigneeIds: assigneeIds,
+          dueDate: dueDate,
+          dueTime: time,
           recurrence: recurrence,
-          repeatWeekdays: normalizedWeekdays,
-          lunarDays: recurrence == 'Theo ngày âm' ? lunarDays : const [],
-          repeatIntervalHours:
-              recurrence == 'Theo giờ' ? repeatIntervalHours : null,
+          repeatWeekdays: wd,
+          lunarDays: ld,
+          repeatIntervalHours: recurrence == 'Theo giờ' ? repeatIntervalHours : null,
           activeStartHour: activeStartHour,
           activeEndHour: activeEndHour,
           category: category,
           note: noteCtrl.text.trim(),
-          spaceOwner: state.activeSpace,
+          spaceOwner: targetSpace,
+          remindBefore: remindBefore,
         ));
       } else {
         state.updateTask(existing.copyWith(
           title: titleCtrl.text.trim(),
-          assignee: resolvedAssignee,
-          assigneeIds: selectedAssigneeIds,
-          dueDate: dueStr,
-          dueTime: dueTime,
-          clearDueTime: dueTime == null,
+          assignee: assignee,
+          assigneeIds: assigneeIds,
+          dueDate: dueDate,
+          dueTime: time,
+          clearDueTime: time == null,
           recurrence: recurrence,
-          repeatWeekdays: normalizedWeekdays,
-          lunarDays: recurrence == 'Theo ngày âm' ? lunarDays : const [],
-          repeatIntervalHours:
-              recurrence == 'Theo giờ' ? repeatIntervalHours : null,
+          repeatWeekdays: wd,
+          lunarDays: ld,
+          repeatIntervalHours: recurrence == 'Theo giờ' ? repeatIntervalHours : null,
           clearRepeatInterval: recurrence != 'Theo giờ',
           activeStartHour: activeStartHour,
           activeEndHour: activeEndHour,
           category: category,
           note: noteCtrl.text.trim(),
+          remindBefore: remindBefore,
+          clearRemind: remindBefore == null,
         ));
       }
       return true;
     },
-    builder: (pageCtx, setFormState) => [
-      HubFormSection(
-        title: 'Nội dung công việc',
-        children: [
-          TextField(
-            controller: titleCtrl,
-            minLines: 2,
-            maxLines: 4,
-            decoration: const InputDecoration(
-              labelText: 'Tên việc cần làm',
-              alignLabelWithHint: true,
+    builder: (pageCtx, setFormState) {
+      final hours = List.generate(
+        24,
+        (h) => HubSelectOption(value: h, label: '${h.toString().padLeft(2, '0')}:00'),
+      );
+      return [
+        HubFormSection(
+          title: 'Việc cần làm',
+          children: [
+            TextField(
+              controller: titleCtrl,
+              minLines: 1,
+              maxLines: 4,
+              decoration: const InputDecoration(labelText: 'Tên việc'),
             ),
-          ),
-          const SizedBox(height: HubSpacing.sm),
-          HubMemberPicker(
-            state: state,
-            space: targetSpace,
-            label: 'Người phụ trách',
-            multiSelect: true,
-            allowClear: true,
-            selectedIds: selectedAssigneeIds,
-            fallbackSelectedText: assigneeText,
-            onSelected: (picked) {
-              setFormState(() {
-                selectedAssigneeIds = picked.map((c) => c.id).toList();
+            const SizedBox(height: HubSpacing.sm),
+            HubMemberPicker(
+              state: state,
+              space: targetSpace,
+              label: 'Người làm',
+              multiSelect: true,
+              allowClear: true,
+              selectedIds: assigneeIds,
+              fallbackSelectedText: assigneeText,
+              onSelected: (picked) => setFormState(() {
+                assigneeIds = picked.map((c) => c.id).toList();
                 assigneeText = picked.map((c) => c.name).join(', ');
-              });
-            },
-          ),
-          const SizedBox(height: HubSpacing.sm),
-          HubChoiceChips<String>(
-            label: 'Nhóm việc',
-            value: category,
-            options: const [
-              HubSelectOption(value: 'Việc nhà', label: 'Việc nhà'),
-              HubSelectOption(value: 'Cá nhân', label: 'Cá nhân'),
-              HubSelectOption(value: 'Việc họ', label: 'Việc dòng họ'),
-              HubSelectOption(value: 'Sửa chữa', label: 'Sửa chữa / Bảo trì'),
-            ],
-            onChanged: (v) => setFormState(() => category = v),
-          ),
-        ],
-      ),
-      const SizedBox(height: HubSpacing.md),
-      HubFormSection(
-        title: 'Thời gian & Lặp lại',
-        children: [
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const SoftIconBadge(
-              icon: Icons.calendar_today_rounded,
-              color: AppTheme.accentTeal,
+              }),
             ),
-            title: const Text(
-              'Hạn',
-              style: TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w600),
-            ),
-            subtitle: Text(
-              _formatDdMmYyyy(pickedDate),
-              style: const TextStyle(
-                fontSize: HubFontSize.body,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            trailing: TextButton(
-              onPressed: () async {
-                final picked = await showDatePicker(
-                  context: pageCtx,
-                  initialDate: pickedDate,
-                  firstDate: DateTime(2024),
-                  lastDate: DateTime(2035),
-                );
-                if (picked != null) {
-                  setFormState(() => pickedDate = picked);
-                }
-              },
-              child: const Text('Chọn ngày'),
-            ),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const SoftIconBadge(
-              icon: Icons.schedule_rounded,
-              color: AppTheme.accentIndigo,
-            ),
-            title: const Text(
-              'Giờ (tuỳ chọn)',
-              style: TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w600),
-            ),
-            subtitle: Text(
-              dueTime ?? 'Chưa chọn',
-              style: TextStyle(
-                fontSize: HubFontSize.body,
-                fontWeight:
-                    dueTime != null ? FontWeight.w700 : FontWeight.w500,
-                color: dueTime != null
-                    ? AppTheme.ink(pageCtx)
-                    : AppTheme.muted(pageCtx),
-              ),
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (dueTime != null)
-                  IconButton(
-                    tooltip: 'Xóa giờ',
-                    icon: const Icon(Icons.close_rounded, size: 18),
-                    onPressed: () => setFormState(() => dueTime = null),
-                  ),
-                TextButton(
-                  onPressed: () async {
-                    TimeOfDay initial = const TimeOfDay(hour: 8, minute: 0);
-                    if (dueTime != null && dueTime!.contains(':')) {
-                      final parts = dueTime!.split(':');
-                      final h = int.tryParse(parts[0]);
-                      final m = int.tryParse(parts[1]);
-                      if (h != null && m != null) {
-                        initial = TimeOfDay(hour: h, minute: m);
-                      }
-                    }
-                    final picked = await showTimePicker(
-                      context: pageCtx,
-                      initialTime: initial,
-                    );
-                    if (picked != null) {
-                      setFormState(() {
-                        dueTime =
-                            '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
-                      });
-                    }
-                  },
-                  child: const Text('Chọn giờ'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: HubSpacing.xs),
-          HubChoiceChips<String>(
-            label: 'Chế độ lặp lại',
-            value: recurrence,
-            options: const [
-              HubSelectOption(value: 'Một lần', label: 'Một lần'),
-              HubSelectOption(value: 'Theo giờ', label: 'Theo giờ'),
-              HubSelectOption(value: 'Hằng ngày', label: 'Hằng ngày'),
-              HubSelectOption(value: 'Theo thứ', label: 'Theo thứ'),
-              HubSelectOption(value: 'Hằng tháng', label: 'Hằng tháng'),
-              HubSelectOption(value: 'Theo ngày âm', label: 'Theo ngày âm'),
-            ],
-            onChanged: (v) => setFormState(() => recurrence = v),
-          ),
-          if (recurrence == 'Theo ngày âm') ...[
             const SizedBox(height: HubSpacing.sm),
-            Text('Ngày âm trong tháng', style: HubText.label(pageCtx)),
-            const SizedBox(height: HubSpacing.xs),
-            Wrap(
-              spacing: HubSpacing.xs,
-              runSpacing: HubSpacing.xs,
-              children: [
-                for (final d in const [1, 8, 14, 15, 23, 30])
-                  FilterChip(
-                    label: Text(d == 1
-                        ? 'Mùng 1'
-                        : (d == 15 ? 'Rằm' : (d == 30 ? 'Cuối tháng' : 'Ngày $d'))),
-                    selected: lunarDays.contains(d),
-                    onSelected: (on) => setFormState(() {
-                      if (on) {
-                        lunarDays.add(d);
-                      } else if (lunarDays.length > 1) {
-                        lunarDays.remove(d);
-                      }
-                    }),
-                  ),
-              ],
+            HubChoiceChips<String>(
+              label: 'Nhóm việc',
+              value: category,
+              options: [for (final c in categories) HubSelectOption(value: c, label: c)],
+              onChanged: (v) => setFormState(() => category = v),
             ),
           ],
-          if (recurrence == 'Theo thứ') ...[
-            const SizedBox(height: HubSpacing.sm),
-            Text(
-              'Lặp vào',
-              style: TextStyle(
-                fontSize: HubFontSize.caption,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.muted(pageCtx),
-              ),
-            ),
-            const SizedBox(height: HubSpacing.xs),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: _taskWeekdayLabels.map((entry) {
-                final dayVal = entry.$1;
-                final dayText = entry.$2;
-                final selected = repeatWeekdays.contains(dayVal);
-                return GestureDetector(
-                  onTap: () {
-                    setFormState(() {
-                      if (selected) {
-                        if (repeatWeekdays.length > 1) {
-                          repeatWeekdays.remove(dayVal);
-                        }
-                      } else {
-                        repeatWeekdays.add(dayVal);
-                      }
-                    });
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 140),
-                    width: 42,
-                    height: 42,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: selected
-                          ? AppTheme.accentTeal
-                          : AppTheme.subtleBg(pageCtx),
-                      border: Border.all(
-                        color: selected
-                            ? AppTheme.accentTeal
-                            : AppTheme.borderNeutral,
-                      ),
-                    ),
-                    child: Text(
-                      dayText,
-                      style: TextStyle(
-                        fontSize: HubFontSize.caption,
-                        fontWeight: FontWeight.w700,
-                        color: selected
-                            ? Colors.white
-                            : AppTheme.ink(pageCtx),
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: HubSpacing.xs),
-            Wrap(
-              spacing: 6,
-              children: [
-                ActionChip(
-                  visualDensity: VisualDensity.compact,
-                  label: const Text('T2–T6', style: TextStyle(fontSize: HubFontSize.caption)),
-                  onPressed: () =>
-                      setFormState(() => repeatWeekdays = [1, 2, 3, 4, 5]),
-                ),
-                ActionChip(
-                  visualDensity: VisualDensity.compact,
-                  label:
-                      const Text('Cuối tuần', style: TextStyle(fontSize: HubFontSize.caption)),
-                  onPressed: () =>
-                      setFormState(() => repeatWeekdays = [6, 7]),
-                ),
-                ActionChip(
-                  visualDensity: VisualDensity.compact,
-                  label:
-                      const Text('T2, T4, T6', style: TextStyle(fontSize: HubFontSize.caption)),
-                  onPressed: () =>
-                      setFormState(() => repeatWeekdays = [1, 3, 5]),
-                ),
-              ],
-            ),
-          ],
-          if (recurrence == 'Theo giờ') ...[
-            const SizedBox(height: HubSpacing.sm),
-            HubChoiceChips<int>(
-              label: 'Khoảng cách lặp lại',
-              value: repeatIntervalHours,
+        ),
+        const SizedBox(height: HubSpacing.md),
+        HubFormSection(
+          title: 'Khi nào làm',
+          children: [
+            HubChoiceChips<String>(
+              label: 'Lặp lại',
+              value: recurrence,
               options: const [
-                HubSelectOption(value: 1, label: 'Mỗi 1 giờ'),
-                HubSelectOption(value: 2, label: 'Mỗi 2 giờ'),
-                HubSelectOption(value: 3, label: 'Mỗi 3 giờ'),
-                HubSelectOption(value: 4, label: 'Mỗi 4 giờ'),
-                HubSelectOption(value: 6, label: 'Mỗi 6 giờ'),
-                HubSelectOption(value: 8, label: 'Mỗi 8 giờ'),
+                HubSelectOption(value: 'Một lần', label: 'Một lần'),
+                HubSelectOption(value: 'Hằng ngày', label: 'Hằng ngày'),
+                HubSelectOption(value: 'Theo thứ', label: 'Theo thứ'),
+                HubSelectOption(value: 'Hằng tháng', label: 'Hằng tháng'),
+                HubSelectOption(value: 'Theo ngày âm', label: 'Theo ngày âm'),
+                HubSelectOption(value: 'Theo giờ', label: 'Theo giờ'),
               ],
-              onChanged: (v) => setFormState(() => repeatIntervalHours = v),
+              onChanged: (v) => setFormState(() => recurrence = v),
             ),
             const SizedBox(height: HubSpacing.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: HubSelectField<int>(
-                    label: 'Từ giờ',
-                    sheetTitle: 'Chọn giờ bắt đầu',
-                    value: activeStartHour,
-                    options: List.generate(
-                      24,
-                      (h) => HubSelectOption(
-                        value: h,
-                        label: '${h.toString().padLeft(2, '0')}:00',
-                      ),
-                    ),
-                    onChanged: (v) {
-                      if (v != null) {
+            if (recurrence == 'Một lần')
+              HubDatePickerField(
+                label: 'Hạn',
+                placeholder: 'Không có hạn',
+                value: dueDate,
+                allowClear: true,
+                onChanged: (v) => setFormState(() => dueDate = v),
+              ),
+            if (recurrence == 'Hằng tháng')
+              HubDatePickerField(
+                label: 'Bắt đầu từ ngày',
+                value: dueDate,
+                onChanged: (v) => setFormState(() => dueDate = v),
+              ),
+            if (recurrence == 'Hằng tháng' && (FamilyHubState.parseDdMmYyyy(dueDate)?.day ?? 0) > 28) ...[
+              const SizedBox(height: HubSpacing.xxs),
+              Text(
+                'Tháng nào không có ngày này thì làm vào ngày cuối tháng.',
+                style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(pageCtx)),
+              ),
+            ],
+            if (recurrence == 'Theo thứ')
+              HubMultiChips<int>(
+                label: 'Vào thứ',
+                values: weekdays,
+                options: _weekdayOptions,
+                oneRow: true,
+                onChanged: (v) => setFormState(() => weekdays = v),
+              ),
+            if (recurrence == 'Theo ngày âm')
+              HubMultiChips<int>(
+                label: 'Ngày âm trong tháng',
+                values: lunarDays,
+                options: _lunarOptions,
+                onChanged: (v) => setFormState(() => lunarDays = v),
+              ),
+            if (recurrence == 'Theo giờ') ...[
+              HubChoiceChips<int>(
+                label: 'Cách nhau',
+                value: repeatIntervalHours,
+                options: const [
+                  HubSelectOption(value: 1, label: '1 giờ'),
+                  HubSelectOption(value: 2, label: '2 giờ'),
+                  HubSelectOption(value: 3, label: '3 giờ'),
+                  HubSelectOption(value: 4, label: '4 giờ'),
+                  HubSelectOption(value: 6, label: '6 giờ'),
+                  HubSelectOption(value: 8, label: '8 giờ'),
+                ],
+                onChanged: (v) => setFormState(() => repeatIntervalHours = v),
+              ),
+              const SizedBox(height: HubSpacing.sm),
+              Row(
+                children: [
+                  Expanded(
+                    child: HubSelectField<int>(
+                      label: 'Từ giờ',
+                      sheetTitle: 'Chọn giờ bắt đầu',
+                      value: activeStartHour,
+                      options: hours,
+                      onChanged: (v) {
+                        if (v == null) return;
                         setFormState(() {
                           activeStartHour = v;
                           if (activeEndHour <= activeStartHour) {
                             activeEndHour = (activeStartHour + 1).clamp(1, 23);
                           }
                         });
-                      }
-                    },
-                  ),
-                ),
-                const SizedBox(width: HubSpacing.xs),
-                Expanded(
-                  child: HubSelectField<int>(
-                    label: 'Đến giờ',
-                    sheetTitle: 'Chọn giờ kết thúc',
-                    value: activeEndHour,
-                    options: List.generate(
-                      24,
-                      (h) => HubSelectOption(
-                        value: h,
-                        label: '${h.toString().padLeft(2, '0')}:00',
-                      ),
+                      },
                     ),
-                    onChanged: (v) {
-                      if (v != null) {
-                        setFormState(() => activeEndHour = v);
-                      }
-                    },
                   ),
+                  const SizedBox(width: HubSpacing.xs),
+                  Expanded(
+                    child: HubSelectField<int>(
+                      label: 'Đến giờ',
+                      sheetTitle: 'Chọn giờ kết thúc',
+                      value: activeEndHour,
+                      options: hours,
+                      onChanged: (v) {
+                        if (v != null) setFormState(() => activeEndHour = v);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (recurrence != 'Theo giờ') ...[
+              const SizedBox(height: HubSpacing.sm),
+              HubTimePickerField(
+                label: 'Giờ (nếu cần)',
+                value: dueTime,
+                allowClear: true,
+                showQuickPresets: false,
+                onChanged: (v) => setFormState(() => dueTime = v),
+              ),
+              if (dueTime.isNotEmpty) ...[
+                const SizedBox(height: HubSpacing.sm),
+                HubChoiceChips<int>(
+                  label: 'Nhắc',
+                  value: remind,
+                  options: const [
+                    HubSelectOption(value: -1, label: 'Không nhắc'),
+                    HubSelectOption(value: 0, label: 'Đúng giờ'),
+                    HubSelectOption(value: 15, label: 'Trước 15 phút'),
+                    HubSelectOption(value: 60, label: 'Trước 1 giờ'),
+                  ],
+                  onChanged: (v) => setFormState(() => remind = v),
                 ),
               ],
+            ],
+          ],
+        ),
+        const SizedBox(height: HubSpacing.md),
+        HubFormSection(
+          title: 'Ghi chú',
+          children: [
+            TextField(
+              controller: noteCtrl,
+              minLines: 2,
+              maxLines: 6,
+              decoration: const InputDecoration(labelText: 'Ghi chú (nếu cần)'),
             ),
           ],
-          const SizedBox(height: HubSpacing.sm),
-          TextField(
-            controller: noteCtrl,
-            minLines: 3,
-            maxLines: 6,
-            decoration: const InputDecoration(
-              labelText: 'Ghi chú',
-              alignLabelWithHint: true,
-            ),
-          ),
-        ],
-      ),
-    ],
+        ),
+      ];
+    },
   );
 }
 
 // =============================================================================
-// 1. VIỆC NHÀ & VIỆC CẦN LÀM
+// 1. VIỆC
 // =============================================================================
 class TasksModuleView extends StatefulWidget {
   final FamilyHubState state;
@@ -481,52 +351,62 @@ class TasksModuleView extends StatefulWidget {
 }
 
 class _TasksModuleViewState extends State<TasksModuleView> {
-  String _filter = 'pending'; // 'pending' | 'done' | 'all'
   bool _onlyMine = false;
-
-
+  bool _showDone = false;
 
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
     final now = DateTime.now();
     final all = state.tasksForSpace();
-    final filtered = all.where((t) {
-      if (_onlyMine && !state.isTaskAssignedToActingMember(t)) return false;
-      final doneNow = t.isCompletedAt(now);
-      if (_filter == 'pending') return !doneNow;
-      if (_filter == 'done') return doneNow;
-      return true;
-    }).toList();
+    final scope = _onlyMine ? all.where(state.isTaskAssignedToActingMember).toList() : all;
+    final groups = state.groupTasks(scope, now);
+    final myCount = all.where(state.isTaskAssignedToActingMember).length;
+    final open = scope.length - groups[TaskGroup.done]!.length;
+    final canAdd = state.canAddTaskIn(state.activeSpace);
 
-    // Counts follow the "mine" switch so the numbers match the list.
-    final scope = _onlyMine
-        ? all.where((t) => state.isTaskAssignedToActingMember(t)).toList()
-        : all;
-    final pendingCount = scope.where((t) => !t.isCompletedAt(now)).length;
-    final doneCount = scope.length - pendingCount;
-    final myCount =
-        all.where((t) => state.isTaskAssignedToActingMember(t)).length;
+    Widget section(TaskGroup g, {bool paged = false}) {
+      final list = groups[g]!;
+      if (list.isEmpty) return const SizedBox.shrink();
+      Widget cards(List<HouseholdTask> v) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [for (final t in v) _TaskCard(state: state, task: t, group: g, now: now)],
+          );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: HubSpacing.sm, bottom: HubSpacing.xs),
+            child: Text(
+              '${g.label} (${list.length})',
+              style: TextStyle(
+                fontSize: HubFontSize.small,
+                fontWeight: FontWeight.w700,
+                color: g == TaskGroup.overdue ? AppTheme.loveRose : AppTheme.muted(context),
+              ),
+            ),
+          ),
+          if (paged)
+            HubPaged<HouseholdTask>(items: list, resetKey: '$g$_onlyMine', builder: (_, v) => cards(v))
+          else
+            cards(list),
+        ],
+      );
+    }
 
+    final done = groups[TaskGroup.done]!;
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add_task_rounded),
-        label: const Text('Thêm việc'),
-        onPressed: () => openTaskForm(context, widget.state),
-      ),
+      floatingActionButton: canAdd
+          ? FloatingActionButton.extended(
+              icon: const Icon(Icons.add_task_rounded),
+              label: const Text('Thêm việc'),
+              onPressed: () => openTaskForm(context, state),
+            )
+          : null,
       body: ListView(
-        padding: hubPagePadding(context, top: 12, bottom: HubSpacing.fabSafe),
+        padding: hubPagePadding(context, top: 4, bottom: HubSpacing.fabSafe),
         children: [
-          HubSegmentedBar<String>(
-            value: _filter,
-            onChanged: (v) => setState(() => _filter = v),
-            items: [
-              (value: 'pending', label: 'Chưa xong ($pendingCount)', icon: null),
-              (value: 'done', label: 'Đã xong ($doneCount)', icon: null),
-              (value: 'all', label: 'Tất cả (${scope.length})', icon: null),
-            ],
-          ),
           SwitchListTile.adaptive(
             contentPadding: const EdgeInsets.symmetric(horizontal: HubSpacing.xxs),
             dense: true,
@@ -534,123 +414,144 @@ class _TasksModuleViewState extends State<TasksModuleView> {
             onChanged: (v) => setState(() => _onlyMine = v),
             title: Text('Chỉ việc của ${state.actingDisplayName} ($myCount)'),
           ),
-          const SizedBox(height: HubSpacing.sm),
-          if (filtered.isEmpty)
+          if (open == 0)
             SoftSurfaceCard(
               padding: const EdgeInsets.all(20),
               child: Text(
-                _onlyMine
-                    ? 'Không có việc của ${state.actingDisplayName}.'
-                    : (_filter == 'pending'
-                        ? 'Xong hết việc rồi.'
-                        : 'Chưa có việc.'),
+                scope.isEmpty
+                    ? (_onlyMine ? 'Không có việc của ${state.actingDisplayName}.' : 'Chưa có việc.')
+                    : 'Xong hết việc rồi.',
                 style: TextStyle(color: AppTheme.muted(context)),
               ),
-            )
-          else
-            HubPaged<HouseholdTask>(
-              items: filtered,
-              resetKey: '$_filter$_onlyMine',
-              builder: (context, visible) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-            ...visible.map((task) {
-              final doneNow = task.isCompletedAt(now);
-              final assigneeLabel =
-                  state.resolveMemberNames(task.assigneeIds, task.assignee);
-              return Padding(
-                padding: const EdgeInsets.only(bottom: HubSpacing.sm),
-                child: SoftSurfaceCard(
-                  padding: const EdgeInsets.all(HubSpacing.md),
-                  onTap: () => showTaskDetail(context, state, task),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 1),
-                        child: Checkbox(
-                          visualDensity: VisualDensity.compact,
-                          activeColor: AppTheme.accentTeal,
-                          value: doneNow,
-                          onChanged: (_) =>
-                              state.toggleTaskCompleted(task.id),
-                        ),
-                      ),
-                      const SizedBox(width: HubSpacing.xs),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Full-width, never truncated title
-                            Text(
-                              task.title,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: HubFontSize.body,
-                                height: 1.35,
-                                decoration: doneNow
-                                    ? TextDecoration.lineThrough
-                                    : null,
-                                color: doneNow
-                                    ? AppTheme.muted(context)
-                                    : AppTheme.ink(context),
-                              ),
-                            ),
-                            const SizedBox(height: HubSpacing.xxs),
-                            // One info line instead of three pills that wrap.
-                            Text.rich(
-                              TextSpan(children: [
-                                TextSpan(
-                                  text: assigneeLabel,
-                                  style: TextStyle(
-                                    color: AppTheme.accentText(
-                                        context, AppTheme.accentTealDark),
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                TextSpan(
-                                    text:
-                                        ' · ${task.scheduleSummary} · Hạn ${task.dueDate}'),
-                              ]),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: HubFontSize.caption,
-                                color: AppTheme.muted(context),
-                              ),
-                            ),
-                            if (task.note.isNotEmpty) ...[
-                              const SizedBox(height: HubSpacing.xs),
-                              Text(
-                                task.note,
-                                style: TextStyle(
-                                  fontSize: HubFontSize.small,
-                                  height: 1.4,
-                                  color: AppTheme.muted(context),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }),
-                ],
+            ),
+          section(TaskGroup.overdue),
+          section(TaskGroup.today),
+          section(TaskGroup.upcoming, paged: true),
+          section(TaskGroup.noDue, paged: true),
+          if (done.isNotEmpty) ...[
+            const SizedBox(height: HubSpacing.sm),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                icon: Icon(_showDone ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+                label: Text(_showDone ? 'Ẩn việc đã xong' : 'Xem việc đã xong (${done.length})'),
+                onPressed: () => setState(() => _showDone = !_showDone),
               ),
             ),
+            if (_showDone) section(TaskGroup.done, paged: true),
+          ],
         ],
       ),
     );
   }
 }
 
+class _TaskCard extends StatelessWidget {
+  final FamilyHubState state;
+  final HouseholdTask task;
+  final TaskGroup group;
+  final DateTime now;
+  const _TaskCard({required this.state, required this.task, required this.group, required this.now});
+
+  @override
+  Widget build(BuildContext context) {
+    final doneNow = group == TaskGroup.done;
+    final late = group == TaskGroup.overdue;
+    final assignee = state.resolveMemberNames(task.assigneeIds, task.assignee);
+    final due = FamilyHubState.parseDdMmYyyy(task.dueDate);
+    final String when;
+    if (task.recurrence == 'Một lần') {
+      when = !task.hasDue
+          ? 'Không có hạn'
+          : '${late ? 'Quá hạn' : 'Hạn'} ${_shortDate(task.dueDate)}${task.dueTime != null ? ' lúc ${task.dueTime}' : ''}';
+    } else if (group == TaskGroup.upcoming) {
+      final next = task.nextOccurrence(now, due);
+      when = '${task.scheduleSummary}${next != null ? ' · lần tới ${_shortDate(_fmt(next))}' : ''}';
+    } else {
+      when = task.scheduleSummary;
+    }
+    final lastDone = task.history.isNotEmpty && doneNow ? ' · ${task.history.first.byName} làm' : '';
+    final canTick = state.canCompleteTask(task);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: HubSpacing.sm),
+      child: SoftSurfaceCard(
+        padding: const EdgeInsets.fromLTRB(HubSpacing.xs, HubSpacing.sm, HubSpacing.md, HubSpacing.sm),
+        onTap: () => showTaskDetail(context, state, task),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Checkbox(
+              visualDensity: VisualDensity.compact,
+              activeColor: AppTheme.accentTeal,
+              value: doneNow,
+              onChanged: canTick ? (_) => state.toggleTaskCompleted(task.id) : null,
+            ),
+            const SizedBox(width: HubSpacing.xxs),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: HubSpacing.xs),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      task.title,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: HubFontSize.body,
+                        height: 1.35,
+                        decoration: doneNow ? TextDecoration.lineThrough : null,
+                        color: doneNow ? AppTheme.muted(context) : AppTheme.ink(context),
+                      ),
+                    ),
+                    const SizedBox(height: HubSpacing.xxs),
+                    Text.rich(
+                      TextSpan(children: [
+                        TextSpan(
+                          text: assignee,
+                          style: TextStyle(
+                            color: AppTheme.accentText(context, AppTheme.accentTealDark),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const TextSpan(text: ' · '),
+                        TextSpan(
+                          text: when,
+                          style: late
+                              ? const TextStyle(color: AppTheme.loveRose, fontWeight: FontWeight.w700)
+                              : null,
+                        ),
+                        if (lastDone.isNotEmpty) TextSpan(text: lastDone),
+                      ]),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // =============================================================================
-// 2. KẾ HOẠCH & DỰ ÁN (FULL DETAIL PAGE + STEP CHECKLIST + BUDGET)
+// 2. KẾ HOẠCH
 // =============================================================================
-class PlansModuleView extends StatelessWidget {
+IconData _templateIcon(String id) => switch (id) {
+      'gio' => Icons.local_fire_department_outlined,
+      'tet' => Icons.celebration_outlined,
+      'dulich' || 'dulich1' => Icons.luggage_outlined,
+      'gioto' => Icons.temple_buddhist_outlined,
+      'tamo' => Icons.local_florist_outlined,
+      'tusua' => Icons.construction_rounded,
+      'khuyenhoc' => Icons.emoji_events_outlined,
+      _ => Icons.local_hospital_outlined,
+    };
+
+class PlansModuleView extends StatefulWidget {
   final FamilyHubState state;
   const PlansModuleView({super.key, required this.state});
 
@@ -661,43 +562,26 @@ class PlansModuleView extends StatelessWidget {
   }) {
     final targetSpace = existing?.spaceOwner ?? state.activeSpace;
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
-    List<String> leaderIds = HubMemberPicker.resolveInitialIds(
-      state,
-      targetSpace,
-      existingIds:
-          existing?.leaderId != null ? [existing!.leaderId!] : const [],
-      legacyName: existing?.leader ?? state.actingDisplayName,
-    );
-    String leaderText = existing != null
-        ? state.resolveMemberName(existing.leaderId, existing.leader)
-        : state.actingDisplayName;
+    List<String> leaderIds = existing?.leaderId != null ? [existing!.leaderId!] : <String>[];
+    String leaderText = existing == null ? '' : state.resolveMemberName(existing.leaderId, existing.leader);
     final budgetCtrl = TextEditingController(
-      text: existing != null && existing.budgetVnd > 0
-          ? '${existing.budgetVnd}'
-          : '',
+      text: existing != null && existing.budgetVnd > 0 ? '${existing.budgetVnd}' : '',
     );
     final spentCtrl = TextEditingController(
-      text: existing != null && existing.spentVnd > 0
-          ? '${existing.spentVnd}'
-          : '',
+      text: existing != null && existing.spentVnd > 0 ? '${existing.spentVnd}' : '',
     );
     final noteCtrl = TextEditingController(text: existing?.note ?? '');
-    DateTime startDate = (existing != null
-            ? FamilyHubState.parseDdMmYyyy(existing.startDate)
-            : null) ??
-        DateTime.now();
-    DateTime endDate = (existing != null
-            ? FamilyHubState.parseDdMmYyyy(existing.endDate)
-            : null) ??
-        DateTime.now().add(const Duration(days: 30));
+    String startDate = existing?.startDate ?? '';
+    String endDate = existing?.endDate ?? '';
+    int money(TextEditingController c) => int.tryParse(c.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 
     openFullScreenForm(
       context: context,
-      title: existing == null ? 'Tạo kế hoạch mới' : 'Chỉnh sửa kế hoạch',
+      title: existing == null ? 'Tạo kế hoạch' : 'Sửa kế hoạch',
       saveLabel: 'Lưu',
       accentColor: AppTheme.accentViolet,
-      deleteLabel: 'Xóa kế hoạch này',
-      onDelete: (existing == null || !state.canDeleteRecords(targetSpace))
+      deleteLabel: 'Xoá kế hoạch này',
+      onDelete: (existing == null || !state.canDeleteRecords(targetSpace) || !state.canEditPlan(existing))
           ? null
           : () => state.removePlan(existing.id),
       onSave: (pageCtx, setFormState) {
@@ -705,42 +589,40 @@ class PlansModuleView extends StatelessWidget {
           showHubSnackBar(pageCtx, 'Nhập tên kế hoạch.');
           return false;
         }
-        final budget = int.tryParse(
-              budgetCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
-            ) ??
-            0;
-        final spent = int.tryParse(
-              spentCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
-            ) ??
-            0;
-        final chosenLeaderId = leaderIds.isNotEmpty ? leaderIds.first : null;
-        final resolvedLeader = chosenLeaderId != null
-            ? state.resolveMemberName(chosenLeaderId, leaderText)
-            : (leaderText.trim().isEmpty
-                ? state.actingDisplayName
-                : leaderText.trim());
+        if (startDate.isEmpty) {
+          showHubSnackBar(pageCtx, 'Chọn ngày bắt đầu.');
+          return false;
+        }
+        final s0 = FamilyHubState.parseDdMmYyyy(startDate);
+        final e0 = FamilyHubState.parseDdMmYyyy(endDate);
+        if (s0 != null && e0 != null && e0.isBefore(s0)) {
+          showHubSnackBar(pageCtx, 'Ngày kết thúc phải sau ngày bắt đầu.');
+          return false;
+        }
+        final leaderId = leaderIds.isNotEmpty ? leaderIds.first : null;
+        final leader = leaderId != null ? state.resolveMemberName(leaderId, leaderText) : '';
         if (existing == null) {
           state.addPlan(FamilyPlan(
             id: 'plan_${DateTime.now().millisecondsSinceEpoch}',
             title: titleCtrl.text.trim(),
-            startDate: _formatDdMmYyyy(startDate),
-            endDate: _formatDdMmYyyy(endDate),
-            leader: resolvedLeader,
-            leaderId: chosenLeaderId,
-            budgetVnd: budget,
-            spentVnd: spent,
+            startDate: startDate,
+            endDate: endDate,
+            leader: leader,
+            leaderId: leaderId,
+            budgetVnd: money(budgetCtrl),
             note: noteCtrl.text.trim(),
-            spaceOwner: state.activeSpace,
+            spaceOwner: targetSpace,
           ));
         } else {
           state.updatePlan(existing.copyWith(
             title: titleCtrl.text.trim(),
-            startDate: _formatDdMmYyyy(startDate),
-            endDate: _formatDdMmYyyy(endDate),
-            leader: resolvedLeader,
-            leaderId: chosenLeaderId,
-            budgetVnd: budget,
-            spentVnd: spent,
+            startDate: startDate,
+            endDate: endDate,
+            leader: leader,
+            leaderId: leaderId,
+            clearLeader: leaderId == null,
+            budgetVnd: money(budgetCtrl),
+            spentVnd: money(spentCtrl),
             note: noteCtrl.text.trim(),
           ));
         }
@@ -748,103 +630,78 @@ class PlansModuleView extends StatelessWidget {
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Thông tin kế hoạch',
+          title: 'Kế hoạch',
           children: [
             TextField(
               controller: titleCtrl,
-              minLines: 2,
+              minLines: 1,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Tên kế hoạch',
-                alignLabelWithHint: true,
-              ),
+              decoration: const InputDecoration(labelText: 'Tên kế hoạch'),
             ),
             const SizedBox(height: HubSpacing.sm),
             HubMemberPicker(
               state: state,
               space: targetSpace,
-              label: 'Người phụ trách chính',
+              label: 'Người lo chính',
+              allowClear: true,
               selectedIds: leaderIds,
               fallbackSelectedText: leaderText,
-              onSelected: (picked) {
-                setFormState(() {
-                  leaderIds = picked.map((c) => c.id).toList();
-                  leaderText = picked.isEmpty ? '' : picked.first.name;
-                });
-              },
+              onSelected: (picked) => setFormState(() {
+                leaderIds = picked.map((c) => c.id).toList();
+                leaderText = picked.isEmpty ? '' : picked.first.name;
+              }),
             ),
           ],
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Thời gian & Dự trù ngân sách',
+          title: 'Thời gian và tiền',
           children: [
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton.icon(
-                    icon: const Icon(Icons.play_arrow_rounded, size: 17),
-                    label: FittedBox(fit: BoxFit.scaleDown, child: Text('Từ ${_formatDdMmYyyy(startDate)}', maxLines: 1)),
-                    onPressed: () async {
-                      final p = await showDatePicker(
-                        context: pageCtx,
-                        initialDate: startDate,
-                        firstDate: DateTime(2024),
-                        lastDate: DateTime(2035),
-                      );
-                      if (p != null) setFormState(() => startDate = p);
-                    },
-                  ),
-                ),
-                const SizedBox(width: HubSpacing.xs),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    icon: const Icon(Icons.flag_rounded, size: 17),
-                    label: FittedBox(fit: BoxFit.scaleDown, child: Text('Đến ${_formatDdMmYyyy(endDate)}', maxLines: 1)),
-                    onPressed: () async {
-                      final p = await showDatePicker(
-                        context: pageCtx,
-                        initialDate:
-                            endDate.isBefore(startDate) ? startDate : endDate,
-                        firstDate: DateTime(2024),
-                        lastDate: DateTime(2035),
-                      );
-                      if (p != null) setFormState(() => endDate = p);
-                    },
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: HubSpacing.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: budgetCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration:
-                        const InputDecoration(labelText: 'Dự trù (VNĐ)'),
+                  child: HubDatePickerField(
+                    label: 'Bắt đầu',
+                    value: startDate,
+                    onChanged: (v) => setFormState(() => startDate = v),
                   ),
                 ),
                 const SizedBox(width: HubSpacing.sm),
                 Expanded(
-                  child: TextField(
-                    controller: spentCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Đã chi (VNĐ)'),
+                  child: HubDatePickerField(
+                    label: 'Ngày diễn ra',
+                    placeholder: 'Chưa định',
+                    value: endDate,
+                    allowClear: true,
+                    onChanged: (v) => setFormState(() => endDate = v),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: HubSpacing.sm),
             TextField(
-              controller: noteCtrl,
-              minLines: 4,
-              maxLines: 8,
-              decoration: const InputDecoration(
-                labelText: 'Ghi chú',
-                alignLabelWithHint: true,
+              controller: budgetCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Dự trù (nếu có)', suffixText: 'đ'),
+            ),
+            if (existing != null) ...[
+              const SizedBox(height: HubSpacing.sm),
+              TextField(
+                controller: spentCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Đã chi',
+                  suffixText: 'đ',
+                  helperText: 'Tự cộng khi bấm "Ghi chi". Chỉ sửa tay khi cần chỉnh lại.',
+                ),
               ),
+            ],
+            const SizedBox(height: HubSpacing.sm),
+            TextField(
+              controller: noteCtrl,
+              minLines: 2,
+              maxLines: 8,
+              decoration: const InputDecoration(labelText: 'Ghi chú (nếu cần)'),
             ),
           ],
         ),
@@ -852,293 +709,451 @@ class PlansModuleView extends StatelessWidget {
     );
   }
 
-  void _openPlanDetail(BuildContext context, FamilyPlan plan) {
-    HubHaptics.selection();
-    Navigator.of(context).push(
-      HubPageRoute<void>(
-        builder: (_) => _PlanDetailPage(state: state, planId: plan.id),
-      ),
+  @override
+  State<PlansModuleView> createState() => _PlansModuleViewState();
+}
+
+void _openPlanDetail(BuildContext context, FamilyHubState state, FamilyPlan plan) =>
+    openPlanDetail(context, state, plan.id);
+
+/// Opens a plan's page (from Hôm nay, Lịch…).
+void openPlanDetail(BuildContext context, FamilyHubState state, String planId) {
+  HubHaptics.selection();
+  Navigator.of(context).push(
+    HubPageRoute<void>(builder: (_) => _PlanDetailPage(state: state, planId: planId)),
+  );
+}
+
+class _PlansModuleViewState extends State<PlansModuleView> {
+  bool _showFinished = false;
+
+  Future<void> _pickTemplate() async {
+    final state = widget.state;
+    final templates = planTemplatesFor(state.activeSpace);
+    final pick = await showHubSelectSheet<String>(
+      context: context,
+      title: 'Tạo từ mẫu',
+      selectedValue: null,
+      searchable: false,
+      options: [
+        for (final t in templates)
+          HubSelectOption(
+            value: t.id,
+            label: t.title,
+            subtitle: '${t.steps.length} việc, có sẵn hạn từng việc',
+            icon: _templateIcon(t.id),
+          ),
+      ],
     );
+    if (pick?.value == null || !mounted) return;
+    final plan = state.createPlanFromTemplate(templates.firstWhere((t) => t.id == pick!.value));
+    _openPlanDetail(context, state, plan);
   }
 
   @override
   Widget build(BuildContext context) {
+    final state = widget.state;
+    final now = DateTime.now();
     final plans = state.plansForSpace();
+    final running = plans.where((p) => !state.isPlanFinished(p, now)).toList();
+    final finished = plans.where((p) => state.isPlanFinished(p, now)).toList();
+    final canAdd = state.canAddTaskIn(state.activeSpace);
+    final hasTemplates = planTemplatesFor(state.activeSpace).isNotEmpty;
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Tạo kế hoạch'),
-        onPressed: () => openPlanEditor(context, state),
-      ),
+      floatingActionButton: canAdd
+          ? FloatingActionButton.extended(
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Tạo kế hoạch'),
+              onPressed: () => PlansModuleView.openPlanEditor(context, state),
+            )
+          : null,
       body: ListView(
         padding: hubPagePadding(context, top: 12, bottom: HubSpacing.fabSafe),
         children: [
-          // Ready-made checklists (DEC-012), only those for this space.
-          if (planTemplatesFor(state.activeSpace).isNotEmpty)
-          Text('Dùng mẫu có sẵn', style: HubText.label(context)),
-          const SizedBox(height: HubSpacing.xs),
-          Wrap(
-            spacing: HubSpacing.xs,
-            runSpacing: HubSpacing.xs,
-            children: [
-              for (final t in planTemplatesFor(state.activeSpace))
-                ActionChip(
-                  avatar: Icon(
-                    switch (t.id) {
-                      'gio' => Icons.local_fire_department_outlined,
-                      'tet' => Icons.celebration_outlined,
-                      'dulich' || 'dulich1' => Icons.luggage_outlined,
-                      'gioto' => Icons.temple_buddhist_outlined,
-                      'tamo' => Icons.local_florist_outlined,
-                      'tusua' => Icons.construction_rounded,
-                      'khuyenhoc' => Icons.emoji_events_outlined,
-                      _ => Icons.local_hospital_outlined,
-                    },
-                    size: 18,
-                  ),
-                  label: Text(t.title),
-                  onPressed: () {
-                    final plan = state.createPlanFromTemplate(t);
-                    _openPlanDetail(context, plan);
-                  },
-                ),
-            ],
-          ),
-          const SizedBox(height: HubSpacing.md),
-          if (plans.isEmpty)
+          if (canAdd && hasTemplates) ...[
+            OutlinedButton.icon(
+              icon: const Icon(Icons.checklist_rounded, size: 18),
+              label: hubButtonLabel('Tạo từ mẫu có sẵn'),
+              onPressed: _pickTemplate,
+            ),
+            const SizedBox(height: HubSpacing.md),
+          ],
+          if (running.isEmpty)
             SoftSurfaceCard(
               padding: const EdgeInsets.all(20),
               child: Text(
-                'Chưa có kế hoạch.',
+                finished.isEmpty ? 'Chưa có kế hoạch.' : 'Không có kế hoạch nào đang làm.',
                 style: TextStyle(color: AppTheme.muted(context)),
               ),
             )
           else
-            ...plans.map((plan) {
-              final pct = (plan.progress * 100).round();
-              final leaderName =
-                  state.resolveMemberName(plan.leaderId, plan.leader);
-              return Padding(
-                padding: const EdgeInsets.only(bottom: HubSpacing.sm),
-                child: SoftSurfaceCard(
-                  padding: const EdgeInsets.all(HubSpacing.md),
-                  onTap: () => _openPlanDetail(context, plan),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Full-width, never truncated title
-                      Text(
-                        plan.title,
-                        style: TextStyle(
-                          fontSize: HubFontSize.body,
-                          fontWeight: FontWeight.w700,
-                          height: 1.35,
-                          color: AppTheme.ink(context),
-                        ),
-                      ),
-                      const SizedBox(height: HubSpacing.xs),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          StatusPill(
-                            label: '${plan.startDate} – ${plan.endDate}',
-                            backgroundColor: HubColors.accent(context, HubColors.accent(context, AppTheme.accentViolet).onTint).tint,
-                            textColor: HubColors.accent(context, AppTheme.accentViolet).onTint,
-                            fontSize: HubFontSize.caption,
-                          ),
-                          StatusPill(
-                            label: 'Phụ trách: $leaderName',
-                            backgroundColor: AppTheme.subtleBg(context),
-                            textColor: AppTheme.muted(context),
-                            icon: Icons.person_rounded,
-                            fontSize: HubFontSize.caption,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: HubSpacing.sm),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Xong ${plan.completedSteps}/${plan.steps.length} việc',
-                            style: TextStyle(
-                              fontSize: HubFontSize.caption,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.ink(context),
-                            ),
-                          ),
-                          Text(
-                            '$pct%',
-                            style: const TextStyle(
-                              fontSize: HubFontSize.caption,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.accentViolet,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: HubSpacing.xs),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(100),
-                        child: LinearProgressIndicator(
-                          value: plan.progress,
-                          minHeight: 7,
-                          backgroundColor: AppTheme.subtleBg(context),
-                          valueColor: const AlwaysStoppedAnimation(
-                              AppTheme.accentViolet),
-                        ),
-                      ),
-                      if (plan.budgetVnd > 0) ...[
-                        const SizedBox(height: HubSpacing.xs),
-                        Text(
-                          'Ngân sách: ${state.maskMoney('${formatVndDigits(plan.spentVnd)} đ')} / ${state.maskMoney('${formatVndDigits(plan.budgetVnd)} đ')}',
-                          style: TextStyle(
-                            fontSize: HubFontSize.caption,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.muted(context),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              );
-            }),
+            for (final p in running) _PlanCard(state: state, plan: p, now: now),
+          if (finished.isNotEmpty) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                icon: Icon(_showFinished ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+                label: Text(_showFinished ? 'Ẩn kế hoạch đã xong' : 'Kế hoạch đã xong (${finished.length})'),
+                onPressed: () => setState(() => _showFinished = !_showFinished),
+              ),
+            ),
+            if (_showFinished)
+              for (final p in finished) _PlanCard(state: state, plan: p, now: now),
+          ],
         ],
       ),
     );
   }
 }
 
-class _PlanDetailPage extends StatelessWidget {
+String _planDates(FamilyPlan p) =>
+    p.endDate.isEmpty ? 'Từ ${p.startDate}' : '${p.startDate} – ${p.endDate}';
+
+int _lateSteps(FamilyPlan p, DateTime now) {
+  final today = DateTime(now.year, now.month, now.day);
+  return p.steps.where((s) {
+    final d = FamilyHubState.parseDdMmYyyy(s.dueDate);
+    return !s.done && d != null && d.isBefore(today);
+  }).length;
+}
+
+class _PlanCard extends StatelessWidget {
   final FamilyHubState state;
-  final String planId;
+  final FamilyPlan plan;
+  final DateTime now;
+  const _PlanCard({required this.state, required this.plan, required this.now});
 
-  const _PlanDetailPage({required this.state, required this.planId});
-
-  void _openAddStepForm(BuildContext context, FamilyPlan plan) {
-    final titleCtrl = TextEditingController();
-    List<String> stepAssigneeIds = HubMemberPicker.resolveInitialIds(
-      state,
-      plan.spaceOwner,
-      existingIds: plan.leaderId != null ? [plan.leaderId!] : const [],
-      legacyName: plan.leader,
+  @override
+  Widget build(BuildContext context) {
+    final pct = (plan.progress * 100).round();
+    final leader = state.resolveMemberName(plan.leaderId, plan.leader);
+    final late = plan.closed ? 0 : _lateSteps(plan, now);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: HubSpacing.sm),
+      child: SoftSurfaceCard(
+        padding: const EdgeInsets.all(HubSpacing.md),
+        onTap: () => _openPlanDetail(context, state, plan),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              plan.title,
+              style: TextStyle(
+                fontSize: HubFontSize.body,
+                fontWeight: FontWeight.w700,
+                height: 1.35,
+                color: AppTheme.ink(context),
+              ),
+            ),
+            const SizedBox(height: HubSpacing.xxs),
+            Text(
+              [_planDates(plan), if (leader.isNotEmpty) 'Lo chính: $leader'].join(' · '),
+              style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
+            ),
+            const SizedBox(height: HubSpacing.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Xong ${plan.completedSteps}/${plan.steps.length} việc${late > 0 ? ' · $late việc quá hạn' : ''}',
+                    style: TextStyle(
+                      fontSize: HubFontSize.caption,
+                      fontWeight: FontWeight.w700,
+                      color: late > 0 ? AppTheme.loveRose : AppTheme.ink(context),
+                    ),
+                  ),
+                ),
+                Text(
+                  '$pct%',
+                  style: const TextStyle(
+                    fontSize: HubFontSize.caption,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.accentViolet,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: HubSpacing.xs),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(100),
+              child: LinearProgressIndicator(
+                value: plan.progress,
+                minHeight: 7,
+                backgroundColor: AppTheme.subtleBg(context),
+                valueColor: const AlwaysStoppedAnimation(AppTheme.accentViolet),
+              ),
+            ),
+            if (plan.budgetVnd > 0 || plan.spentVnd > 0) ...[
+              const SizedBox(height: HubSpacing.xs),
+              Text(
+                plan.budgetVnd > 0
+                    ? 'Đã chi ${state.maskMoney('${formatVndDigits(plan.spentVnd)} đ')} / dự trù ${state.maskMoney('${formatVndDigits(plan.budgetVnd)} đ')}'
+                    : 'Đã chi ${state.maskMoney('${formatVndDigits(plan.spentVnd)} đ')}',
+                style: TextStyle(
+                  fontSize: HubFontSize.caption,
+                  fontWeight: FontWeight.w600,
+                  color: plan.budgetVnd > 0 && plan.spentVnd > plan.budgetVnd
+                      ? AppTheme.loveRose
+                      : AppTheme.muted(context),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
-    String stepAssigneeText =
-        state.resolveMemberName(plan.leaderId, plan.leader);
-    openFullScreenForm(
-      context: context,
-      title: 'Thêm đầu việc vào kế hoạch',
-      saveLabel: 'Thêm bước',
-      accentColor: AppTheme.accentViolet,
-      onSave: (pageCtx, _) {
-        if (titleCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Nhập nội dung đầu việc.');
-          return false;
-        }
-        final chosenId =
-            stepAssigneeIds.isNotEmpty ? stepAssigneeIds.first : null;
-        final resolvedName = chosenId != null
-            ? state.resolveMemberName(chosenId, stepAssigneeText)
-            : stepAssigneeText.trim();
+  }
+}
+
+/// Add or edit a step of a plan.
+void _openStepForm(BuildContext context, FamilyHubState state, FamilyPlan plan, {PlanStep? existing}) {
+  final titleCtrl = TextEditingController(text: existing?.title ?? '');
+  final noteCtrl = TextEditingController(text: existing?.note ?? '');
+  List<String> ids = existing?.assigneeId != null ? [existing!.assigneeId!] : <String>[];
+  String text = existing == null ? '' : state.resolveMemberName(existing.assigneeId, existing.assignee);
+  String due = existing?.dueDate ?? '';
+  openFullScreenForm(
+    context: context,
+    title: existing == null ? 'Thêm việc vào kế hoạch' : 'Sửa việc',
+    saveLabel: 'Lưu',
+    accentColor: AppTheme.accentViolet,
+    deleteLabel: 'Xoá việc này',
+    onDelete: existing == null || !state.canEditPlan(plan)
+        ? null
+        : () => state.removePlanStep(plan.id, existing.id),
+    onSave: (pageCtx, _) {
+      if (titleCtrl.text.trim().isEmpty) {
+        showHubSnackBar(pageCtx, 'Nhập việc cần làm.');
+        return false;
+      }
+      final id = ids.isNotEmpty ? ids.first : null;
+      final name = id != null ? state.resolveMemberName(id, text) : '';
+      if (existing == null) {
         state.addPlanStep(
           plan.id,
           PlanStep(
             id: 'ps_${DateTime.now().millisecondsSinceEpoch}',
             title: titleCtrl.text.trim(),
-            assignee: resolvedName,
-            assigneeId: chosenId,
+            assignee: name,
+            assigneeId: id,
+            dueDate: due,
+            note: noteCtrl.text.trim(),
           ),
         );
-        return true;
-      },
-      builder: (pageCtx, setFormState) => [
-        HubFormSection(
-          title: 'Chi tiết đầu việc',
-          children: [
-            TextField(
-              controller: titleCtrl,
-              autofocus: true,
-              minLines: 2,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                labelText: 'Việc cần chuẩn bị',
-                alignLabelWithHint: true,
-              ),
+      } else {
+        state.updatePlanStep(
+          plan.id,
+          existing.copyWith(
+            title: titleCtrl.text.trim(),
+            assignee: name,
+            assigneeId: id,
+            clearAssignee: id == null,
+            dueDate: due,
+            note: noteCtrl.text.trim(),
+          ),
+        );
+      }
+      return true;
+    },
+    builder: (pageCtx, setFormState) => [
+      HubFormSection(
+        title: 'Việc cần làm',
+        children: [
+          TextField(
+            controller: titleCtrl,
+            minLines: 1,
+            maxLines: 4,
+            decoration: const InputDecoration(labelText: 'Việc cần làm'),
+          ),
+          const SizedBox(height: HubSpacing.sm),
+          HubMemberPicker(
+            state: state,
+            space: plan.spaceOwner,
+            label: 'Người làm',
+            allowClear: true,
+            selectedIds: ids,
+            fallbackSelectedText: text,
+            onSelected: (picked) => setFormState(() {
+              ids = picked.map((c) => c.id).toList();
+              text = picked.isEmpty ? '' : picked.first.name;
+            }),
+          ),
+          const SizedBox(height: HubSpacing.sm),
+          HubDatePickerField(
+            label: 'Hạn',
+            placeholder: 'Không có hạn',
+            value: due,
+            allowClear: true,
+            onChanged: (v) => setFormState(() => due = v),
+          ),
+          const SizedBox(height: HubSpacing.sm),
+          TextField(
+            controller: noteCtrl,
+            minLines: 1,
+            maxLines: 4,
+            decoration: const InputDecoration(labelText: 'Ghi chú (nếu cần)'),
+          ),
+        ],
+      ),
+    ],
+  );
+}
+
+/// Money spent for a plan: Thu chi, or a Quỹ họ round for clan plans.
+void _openPlanExpenseForm(BuildContext context, FamilyHubState state, FamilyPlan plan) {
+  final amountCtrl = TextEditingController();
+  final titleCtrl = TextEditingController();
+  final clan = plan.spaceOwner == AppSpace.clan;
+  final rounds = state.fundCampaigns.where((c) => !c.closed).toList();
+  String? campaignId = rounds.length == 1 ? rounds.first.id : null;
+  openFullScreenForm(
+    context: context,
+    title: 'Ghi chi cho kế hoạch',
+    saveLabel: 'Ghi chi',
+    accentColor: AppTheme.accentViolet,
+    onSave: (pageCtx, _) {
+      final amount = int.tryParse(amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+      if (amount <= 0) {
+        showHubSnackBar(pageCtx, 'Nhập số tiền.');
+        return false;
+      }
+      if (titleCtrl.text.trim().isEmpty) {
+        showHubSnackBar(pageCtx, 'Nhập chi cho việc gì.');
+        return false;
+      }
+      if (clan && campaignId == null) {
+        showHubSnackBar(pageCtx, 'Chọn đợt quỹ để chi.');
+        return false;
+      }
+      final ok = state.recordPlanExpense(plan.id, amount: amount, title: titleCtrl.text, campaignId: campaignId);
+      if (!ok) showHubSnackBar(pageCtx, 'Chưa ghi được khoản chi.');
+      return ok;
+    },
+    builder: (pageCtx, setFormState) => [
+      HubFormSection(
+        title: plan.title,
+        children: [
+          TextField(
+            controller: titleCtrl,
+            decoration: const InputDecoration(labelText: 'Chi cho việc gì'),
+          ),
+          const SizedBox(height: HubSpacing.sm),
+          TextField(
+            controller: amountCtrl,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Số tiền', suffixText: 'đ'),
+          ),
+          const SizedBox(height: HubSpacing.sm),
+          if (clan)
+            HubSelectField<String>(
+              label: 'Chi từ đợt quỹ',
+              sheetTitle: 'Chọn đợt quỹ họ',
+              value: campaignId,
+              searchable: false,
+              options: [for (final c in rounds) HubSelectOption(value: c.id, label: c.title)],
+              onChanged: (v) => setFormState(() => campaignId = v),
+            )
+          else
+            Text(
+              'Khoản chi được ghi vào Thu chi (nhóm "Kế hoạch") và cộng vào "Đã chi" của kế hoạch.',
+              style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(pageCtx)),
             ),
-            const SizedBox(height: HubSpacing.sm),
-            HubMemberPicker(
-              state: state,
-              space: plan.spaceOwner,
-              label: 'Người phụ trách',
-              allowClear: true,
-              selectedIds: stepAssigneeIds,
-              fallbackSelectedText: stepAssigneeText,
-              onSelected: (picked) {
-                setFormState(() {
-                  stepAssigneeIds = picked.map((c) => c.id).toList();
-                  stepAssigneeText = picked.isEmpty ? '' : picked.first.name;
-                });
-              },
-            ),
-          ],
-        ),
+        ],
+      ),
+    ],
+  );
+}
+
+class _PlanDetailPage extends StatefulWidget {
+  final FamilyHubState state;
+  final String planId;
+  const _PlanDetailPage({required this.state, required this.planId});
+
+  @override
+  State<_PlanDetailPage> createState() => _PlanDetailPageState();
+}
+
+class _PlanDetailPageState extends State<_PlanDetailPage> {
+  bool _sorting = false;
+
+  void _showStep(FamilyPlan plan, PlanStep step) {
+    final state = widget.state;
+    final who = state.resolveMemberName(step.assigneeId, step.assignee);
+    final canEdit = state.canEditPlan(plan);
+    showHubDetailSheet(
+      context,
+      icon: Icons.checklist_rounded,
+      accent: AppTheme.accentViolet,
+      title: step.title,
+      subtitle: step.done ? 'Đã xong' : null,
+      tags: [plan.title],
+      lines: [
+        HubDetailLine(Icons.person_outline_rounded, 'Người làm', who.isEmpty ? 'Chưa giao' : who),
+        HubDetailLine(Icons.event_rounded, 'Hạn', step.dueDate.isEmpty ? 'Không có hạn' : step.dueDate),
       ],
+      note: step.note,
+      primaryLabel: canEdit ? (step.done ? 'Đánh dấu chưa xong' : 'Đánh dấu xong') : null,
+      primaryIcon: step.done ? Icons.undo_rounded : Icons.check_circle_rounded,
+      onPrimary: canEdit ? () => state.togglePlanStep(plan.id, step.id) : null,
+      onEdit: canEdit ? () => _openStepForm(context, state, plan, existing: step) : null,
+      onDelete: canEdit
+          ? () => deleteWithUndo(
+                context,
+                state: state,
+                message: 'Đã xoá việc.',
+                delete: () => state.removePlanStep(plan.id, step.id),
+              )
+          : null,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final state = widget.state;
     return AnimatedBuilder(
       animation: state,
       builder: (context, _) {
-        final match = state.plans.where((p) => p.id == planId).toList();
+        final match = state.plans.where((p) => p.id == widget.planId).toList();
         if (match.isEmpty) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Chi tiết kế hoạch')),
-            body: const Center(child: Text('Kế hoạch đã được xóa.')),
+            appBar: AppBar(title: const Text('Kế hoạch')),
+            body: const Center(child: Text('Kế hoạch đã được xoá.')),
           );
         }
         final plan = match.first;
+        final now = DateTime.now();
+        final today = DateTime(now.year, now.month, now.day);
         final pct = (plan.progress * 100).round();
-        final leaderName = state.resolveMemberName(plan.leaderId, plan.leader);
-        final canDelete = state.canDeleteRecords(plan.spaceOwner);
+        final leader = state.resolveMemberName(plan.leaderId, plan.leader);
+        final canEdit = state.canEditPlan(plan);
+        final canSpend = canEdit && (plan.spaceOwner != AppSpace.clan || state.canManageFund);
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Chi tiết kế hoạch'),
+            title: const Text('Kế hoạch'),
             actions: [
-              IconButton(
-                tooltip: 'Chỉnh sửa',
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: () => PlansModuleView.openPlanEditor(
-                    context, state,
-                    existing: plan),
-              ),
-              if (canDelete)
+              if (canEdit && plan.steps.length > 1)
                 IconButton(
-                  tooltip: 'Xóa kế hoạch',
-                  icon: const Icon(Icons.delete_outline_rounded,
-                      color: AppTheme.inkMuted),
-                  onPressed: () async {
-                    deleteWithUndo(
-                      context,
-                      state: state,
-                      message: 'Đã xoá kế hoạch.',
-                      delete: () => state.removePlan(plan.id),
-                    );
-                    if (context.mounted) Navigator.of(context).pop();
-                  },
+                  tooltip: _sorting ? 'Xong sắp xếp' : 'Sắp xếp việc',
+                  icon: Icon(_sorting ? Icons.check_rounded : Icons.swap_vert_rounded),
+                  onPressed: () => setState(() => _sorting = !_sorting),
+                ),
+              if (canEdit)
+                IconButton(
+                  tooltip: 'Sửa kế hoạch',
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: () => PlansModuleView.openPlanEditor(context, state, existing: plan),
                 ),
             ],
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Thêm đầu việc'),
-            onPressed: () => _openAddStepForm(context, plan),
-          ),
+          floatingActionButton: canEdit && !plan.closed
+              ? FloatingActionButton.extended(
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Thêm việc'),
+                  onPressed: () => _openStepForm(context, state, plan),
+                )
+              : null,
           body: ListView(
             padding: hubPagePadding(context, top: 12, bottom: HubSpacing.fabSafe),
             children: [
@@ -1156,64 +1171,34 @@ class _PlanDetailPage extends StatelessWidget {
                         color: AppTheme.ink(context),
                       ),
                     ),
-                    const SizedBox(height: HubSpacing.xs),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        StatusPill(
-                          label: '${plan.startDate} – ${plan.endDate}',
-                          backgroundColor: HubColors.accent(context, HubColors.accent(context, AppTheme.accentViolet).onTint).tint,
-                          textColor: HubColors.accent(context, AppTheme.accentViolet).onTint,
-                        ),
-                        StatusPill(
-                          label: 'Phụ trách: $leaderName',
-                          backgroundColor: AppTheme.subtleBg(context),
-                          textColor: AppTheme.muted(context),
-                          icon: Icons.person_rounded,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: HubSpacing.sm),
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.group_add_rounded, size: 18),
-                      label: hubButtonLabel('Mời mọi người dự'),
-                      onPressed: () => startInvitation(
-                        context,
-                        space: plan.spaceOwner == AppSpace.clan
-                            ? AppSpace.clan
-                            : AppSpace.family,
-                        title: plan.title,
-                        date: FamilyHubState.parseDdMmYyyy(plan.endDate) ??
-                            FamilyHubState.parseDdMmYyyy(plan.startDate),
-                        note: plan.note,
-                      ),
+                    const SizedBox(height: HubSpacing.xxs),
+                    Text(
+                      [
+                        _planDates(plan),
+                        if (leader.isNotEmpty) 'Lo chính: $leader',
+                        if (plan.closed) 'Đã xong',
+                      ].join(' · '),
+                      style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context)),
                     ),
                     if (plan.note.isNotEmpty) ...[
                       const SizedBox(height: HubSpacing.sm),
                       Text(
                         plan.note,
-                        style: TextStyle(
-                          fontSize: HubFontSize.small,
-                          height: 1.5,
-                          color: AppTheme.muted(context),
-                        ),
+                        style: TextStyle(fontSize: HubFontSize.small, height: 1.5, color: AppTheme.muted(context)),
                       ),
                     ],
                     const SizedBox(height: HubSpacing.sm),
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'Xong ${plan.completedSteps}/${plan.steps.length} việc',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        Expanded(
+                          child: Text(
+                            'Xong ${plan.completedSteps}/${plan.steps.length} việc',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
                         ),
                         Text(
                           '$pct%',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.accentViolet,
-                          ),
+                          style: const TextStyle(fontWeight: FontWeight.w700, color: AppTheme.accentViolet),
                         ),
                       ],
                     ),
@@ -1224,116 +1209,154 @@ class _PlanDetailPage extends StatelessWidget {
                         value: plan.progress,
                         minHeight: 8,
                         backgroundColor: AppTheme.subtleBg(context),
-                        valueColor: const AlwaysStoppedAnimation(
-                            AppTheme.accentViolet),
+                        valueColor: const AlwaysStoppedAnimation(AppTheme.accentViolet),
                       ),
                     ),
-                    if (plan.budgetVnd > 0) ...[
+                    if (plan.budgetVnd > 0 || plan.spentVnd > 0) ...[
                       const Divider(height: 22),
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Dự trù: ${state.maskMoney('${formatVndDigits(plan.budgetVnd)} đ')}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          Expanded(
+                            child: Text(
+                              plan.budgetVnd > 0
+                                  ? 'Dự trù ${state.maskMoney('${formatVndDigits(plan.budgetVnd)} đ')}'
+                                  : 'Chưa dự trù',
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
                           ),
                           Text(
-                            'Đã chi: ${state.maskMoney('${formatVndDigits(plan.spentVnd)} đ')}',
-                            style: const TextStyle(
+                            'Đã chi ${state.maskMoney('${formatVndDigits(plan.spentVnd)} đ')}',
+                            style: TextStyle(
                               fontWeight: FontWeight.w700,
-                              color: AppTheme.primaryEmeraldDark,
+                              color: plan.budgetVnd > 0 && plan.spentVnd > plan.budgetVnd
+                                  ? AppTheme.loveRose
+                                  : AppTheme.primaryEmeraldDark,
                             ),
                           ),
                         ],
                       ),
                     ],
+                    const SizedBox(height: HubSpacing.sm),
+                    Wrap(
+                      spacing: HubSpacing.xs,
+                      runSpacing: HubSpacing.xs,
+                      children: [
+                        if (canSpend && !plan.closed)
+                          FilledButton.tonalIcon(
+                            icon: const Icon(Icons.payments_outlined, size: 18),
+                            label: hubButtonLabel('Ghi chi'),
+                            onPressed: () => _openPlanExpenseForm(context, state, plan),
+                          ),
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.group_add_rounded, size: 18),
+                          label: hubButtonLabel('Mời dự'),
+                          onPressed: () => startInvitation(
+                            context,
+                            space: plan.spaceOwner == AppSpace.clan ? AppSpace.clan : AppSpace.family,
+                            title: plan.title,
+                            date: FamilyHubState.parseDdMmYyyy(plan.endDate) ??
+                                FamilyHubState.parseDdMmYyyy(plan.startDate),
+                            note: plan.note,
+                          ),
+                        ),
+                        if (canEdit)
+                          OutlinedButton.icon(
+                            icon: Icon(plan.closed ? Icons.replay_rounded : Icons.flag_circle_outlined, size: 18),
+                            label: hubButtonLabel(plan.closed ? 'Mở lại' : 'Đánh dấu đã xong'),
+                            onPressed: () => state.setPlanClosed(plan.id, !plan.closed),
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ),
               const SizedBox(height: HubSpacing.md),
-              const SectionHeader(title: 'Các việc cần làm'),
+              SectionHeader(title: _sorting ? 'Sắp xếp việc' : 'Các việc cần làm'),
               const SizedBox(height: HubSpacing.xs),
               if (plan.steps.isEmpty)
                 SoftSurfaceCard(
                   padding: const EdgeInsets.all(HubSpacing.md),
-                  child: Text(
-                    'Chưa có việc nào.',
-                    style: TextStyle(color: AppTheme.muted(context)),
-                  ),
+                  child: Text('Chưa có việc nào.', style: TextStyle(color: AppTheme.muted(context))),
                 )
               else
-                ...plan.steps.map((step) {
-                  final stepAssignee =
-                      state.resolveMemberName(step.assigneeId, step.assignee);
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: HubSpacing.xs),
-                    child: SoftSurfaceCard(
-                      padding: const EdgeInsets.fromLTRB(HubSpacing.xs, HubSpacing.sm, HubSpacing.xs, HubSpacing.sm),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Checkbox(
-                            activeColor: AppTheme.accentViolet,
-                            value: step.done,
-                            onChanged: (_) =>
-                                state.togglePlanStep(plan.id, step.id),
-                          ),
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: HubSpacing.xs),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    step.title,
-                                    style: TextStyle(
-                                      fontSize: HubFontSize.body,
-                                      fontWeight: FontWeight.w700,
-                                      height: 1.35,
-                                      decoration: step.done
-                                          ? TextDecoration.lineThrough
-                                          : null,
-                                      color: step.done
-                                          ? AppTheme.muted(context)
-                                          : AppTheme.ink(context),
-                                    ),
-                                  ),
-                                  if (stepAssignee.isNotEmpty) ...[
-                                    const SizedBox(height: HubSpacing.xxs),
-                                    Text(
-                                      'Phụ trách: $stepAssignee',
-                                      style: TextStyle(
-                                        fontSize: HubFontSize.caption,
-                                        color: AppTheme.muted(context),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
-                          if (canDelete)
-                            IconButton(tooltip: 'Xoá đầu việc', 
-                              icon: const Icon(Icons.delete_outline_rounded,
-                                  size: 20, color: AppTheme.inkMuted),
-                              onPressed: () async {
-                                deleteWithUndo(
-                                  context,
-                                  state: state,
-                                  message: 'Đã xoá đầu việc.',
-                                  delete: () => state.removePlanStep(plan.id, step.id),
-                                );
-                              },
-                            ),
-                        ],
-                      ),
-                    ),
-                  );
-                }),
+                for (var i = 0; i < plan.steps.length; i++)
+                  _stepRow(context, plan, plan.steps[i], i, today, canEdit),
             ],
           ),
         );
       },
+    );
+  }
+
+  Widget _stepRow(BuildContext context, FamilyPlan plan, PlanStep step, int i, DateTime today, bool canEdit) {
+    final state = widget.state;
+    final who = state.resolveMemberName(step.assigneeId, step.assignee);
+    final due = FamilyHubState.parseDdMmYyyy(step.dueDate);
+    final late = !step.done && due != null && due.isBefore(today);
+    final info = [
+      if (step.dueDate.isNotEmpty) '${late ? 'Quá hạn' : 'Hạn'} ${_shortDate(step.dueDate)}',
+      if (who.isNotEmpty) who,
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: HubSpacing.xs),
+      child: SoftSurfaceCard(
+        padding: const EdgeInsets.fromLTRB(HubSpacing.xs, HubSpacing.sm, HubSpacing.md, HubSpacing.sm),
+        onTap: _sorting ? null : () => _showStep(plan, step),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!_sorting)
+              Checkbox(
+                activeColor: AppTheme.accentViolet,
+                value: step.done,
+                onChanged: canEdit ? (_) => state.togglePlanStep(plan.id, step.id) : null,
+              ),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(top: HubSpacing.xs, left: _sorting ? HubSpacing.sm : 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      step.title,
+                      style: TextStyle(
+                        fontSize: HubFontSize.body,
+                        fontWeight: FontWeight.w700,
+                        height: 1.35,
+                        decoration: step.done ? TextDecoration.lineThrough : null,
+                        color: step.done ? AppTheme.muted(context) : AppTheme.ink(context),
+                      ),
+                    ),
+                    if (info.isNotEmpty) ...[
+                      const SizedBox(height: HubSpacing.xxs),
+                      Text(
+                        info,
+                        style: TextStyle(
+                          fontSize: HubFontSize.caption,
+                          fontWeight: late ? FontWeight.w700 : FontWeight.w400,
+                          color: late ? AppTheme.loveRose : AppTheme.muted(context),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            if (_sorting) ...[
+              IconButton(
+                tooltip: 'Lên trên',
+                icon: const Icon(Icons.arrow_upward_rounded, size: 20),
+                onPressed: i == 0 ? null : () => state.movePlanStep(plan.id, step.id, -1),
+              ),
+              IconButton(
+                tooltip: 'Xuống dưới',
+                icon: const Icon(Icons.arrow_downward_rounded, size: 20),
+                onPressed: i == plan.steps.length - 1 ? null : () => state.movePlanStep(plan.id, step.id, 1),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

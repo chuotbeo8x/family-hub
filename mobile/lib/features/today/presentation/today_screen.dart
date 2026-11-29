@@ -15,6 +15,7 @@ import '../../members/presentation/member_profile_screen.dart';
 import '../../kitchen/presentation/kitchen_screens.dart';
 import '../../tools/presentation/tools_screens.dart';
 import '../../notebook/presentation/item_detail_sheets.dart';
+import '../../notebook/presentation/tasks_plans_views.dart' show openPlanDetail;
 
 /// Tab 1: Hôm Nay — Xem tổng hợp tất cả không gian trong ngày (có bộ lọc nhanh).
 class TodayScreen extends StatefulWidget {
@@ -863,7 +864,15 @@ class _TodayScreenState extends State<TodayScreen> {
     final todaySchedule = todayAll
         .where((i) => i.sourceType != CalendarSourceType.task)
         .toList();
-    final rawTodayTasks = state.todayTasks(spaceFilter: _spaceFilter);
+    // Overdue one-time tasks first, then by time.
+    final rawTodayTasks = state.todayTasks(spaceFilter: _spaceFilter)
+      ..sort((a, b) {
+        final la = state.taskGroup(a, now) == TaskGroup.overdue ? 0 : 1;
+        final lb = state.taskGroup(b, now) == TaskGroup.overdue ? 0 : 1;
+        if (la != lb) return la - lb;
+        return (a.dueTime ?? '99').compareTo(b.dueTime ?? '99');
+      });
+    final stepsDue = state.planStepsDue(spaceFilter: _spaceFilter, now: now);
     final myTasksList = rawTodayTasks
         .where((t) => state.isTaskAssignedToActingMember(t))
         .toList();
@@ -1841,6 +1850,7 @@ class _TodayScreenState extends State<TodayScreen> {
                     Builder(builder: (_) {
                       final task = todayTasksList[i];
                       final doneNow = task.isCompletedAt(now);
+                      final late = state.taskGroup(task, now) == TaskGroup.overdue;
                       final spColor =
                           state.spaceSettings(task.spaceOwner).accentColor;
                       final assigneeLabel = state.resolveMemberNames(
@@ -1861,10 +1871,12 @@ class _TodayScreenState extends State<TodayScreen> {
                                 visualDensity: VisualDensity.compact,
                                 activeColor: AppTheme.accentTeal,
                                 value: doneNow,
-                                onChanged: (_) {
-                                  HubHaptics.light();
-                                  state.toggleTaskCompleted(task.id);
-                                },
+                                onChanged: !state.canCompleteTask(task)
+                                    ? null
+                                    : (_) {
+                                        HubHaptics.light();
+                                        state.toggleTaskCompleted(task.id);
+                                      },
                               ),
                               const SizedBox(width: HubSpacing.xxs),
                               Expanded(
@@ -1896,9 +1908,18 @@ class _TodayScreenState extends State<TodayScreen> {
                                             fontWeight: FontWeight.w700,
                                           ),
                                         ),
+                                        if (late)
+                                          TextSpan(
+                                            text: ' · Quá hạn ${task.dueDate.length >= 5 ? task.dueDate.substring(0, 5) : task.dueDate}',
+                                            style: const TextStyle(
+                                              color: AppTheme.loveRose,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
                                         TextSpan(
-                                          text:
-                                              ' · $assigneeLabel · ${task.scheduleSummary}',
+                                          text: late
+                                              ? ' · $assigneeLabel'
+                                              : ' · $assigneeLabel · ${task.scheduleSummary}',
                                         ),
                                       ]),
                                       maxLines: 1,
@@ -1922,6 +1943,41 @@ class _TodayScreenState extends State<TodayScreen> {
                 ],
               ),
             ),
+        ],
+
+        // Steps of running plans due today or late.
+        if (stepsDue.isNotEmpty) ...[
+          const SizedBox(height: HubSpacing.lg),
+          SectionHeader(title: 'Việc của kế hoạch (${stepsDue.length})'),
+          const SizedBox(height: HubSpacing.xs),
+          SoftSurfaceCard(
+            padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
+            child: Column(
+              children: [
+                for (var i = 0; i < stepsDue.length && i < 5; i++) ...[
+                  if (i > 0) Divider(height: 1, indent: 16, endIndent: 16, color: AppTheme.divider(context)),
+                  Builder(builder: (_) {
+                    final (plan, step) = stepsDue[i];
+                    final due = FamilyHubState.parseDdMmYyyy(step.dueDate)!;
+                    final late = due.isBefore(DateTime(now.year, now.month, now.day));
+                    final who = state.resolveMemberName(step.assigneeId, step.assignee);
+                    return HubListRow(
+                      icon: Icons.checklist_rounded,
+                      iconColor: AppTheme.accentViolet,
+                      title: step.title,
+                      subtitle: [
+                        plan.title,
+                        if (who.isNotEmpty) who,
+                        late ? 'Quá hạn ${step.dueDate.substring(0, 5)}' : 'Hôm nay',
+                      ].join(' · '),
+                      trailing: Icon(Icons.chevron_right_rounded, size: 18, color: AppTheme.muted(context)),
+                      onTap: () => openPlanDetail(context, state, plan.id),
+                    );
+                  }),
+                ],
+              ],
+            ),
+          ),
         ],
 
         if (upcomingSchedule.isNotEmpty) ...[
