@@ -196,6 +196,26 @@ class HubListGroup extends StatelessWidget {
 
 /// A compact list line: icon · title (bold + dot when [unread]) · one
 /// subtitle line · meta line · trailing widget (one button and/or ⋮).
+/// Right padding so whatever ends the row sits [HubSpacing.md] from the
+/// card edge, like the icon on the left: icon buttons and text buttons
+/// already carry inner padding, everything else (chevron, text, pill,
+/// switch, small action) gets the full margin.
+double _trailingInset(Widget? trailing) {
+  Widget? last = trailing;
+  while (last is Row || last is Padding) {
+    if (last is Padding) {
+      last = last.child;
+      continue;
+    }
+    final kids = (last as Row).children.where((w) => w is! SizedBox).toList();
+    last = kids.isEmpty ? null : kids.last;
+  }
+  if (last == null) return HubSpacing.xxs;
+  if (last is IconButton) return HubSpacing.xxs;
+  if (last is TextButton) return HubSpacing.xs;
+  return HubSpacing.md;
+}
+
 class HubListRow extends StatelessWidget {
   final IconData? icon;
   final Color? iconColor;
@@ -255,7 +275,9 @@ class HubListRow extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(
             nested ? 64 : HubSpacing.md,
             HubSpacing.sm,
-            HubSpacing.xxs,
+            // Icon buttons (⋮, call) carry their own touch padding; a text
+            // button needs the same margin as the left edge.
+            _trailingInset(trailing),
             HubSpacing.sm,
           ),
           child: Row(
