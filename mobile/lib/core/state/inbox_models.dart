@@ -583,6 +583,19 @@ InvitationKind invitationKindFor(String title) {
   return InvitationKind.other;
 }
 
+/// The event has a rite (cúng, lễ gia tiên), so a văn khấn fits it.
+bool isRitualTitle(String title) {
+  final t = ' ${title.toLowerCase().replaceAll('lễ hội', '')} ';
+  return [
+    'giỗ', 'cúng', 'lễ', 'rằm', 'mùng 1', 'mồng 1', 'mùng một', 'mồng một',
+    'tảo mộ', 'thanh minh', 'tất niên', 'giao thừa', 'ông công', 'ông táo',
+    'động thổ', 'nhập trạch', 'tân gia', 'khai trương', 'đầy tháng', 'thôi nôi',
+    'đầy năm', 'cưới', 'ăn hỏi', 'dạm ngõ', 'mừng thọ', 'thượng thọ', 'cầu an',
+    'vu lan',
+  ].any((w) => RegExp('(^|[^\\p{L}\\d])${RegExp.escape(w)}(\$|[^\\p{L}\\d])', unicode: true)
+      .hasMatch(t));
+}
+
 /// An invitation to an event (giỗ, cơm cuối tuần, mừng thọ…). Answers are
 /// [EventRsvp]s whose `eventId` is this invitation's [id].
 class EventInvitation {

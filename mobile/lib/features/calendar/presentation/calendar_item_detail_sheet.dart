@@ -256,6 +256,7 @@ void showUnifiedCalendarItemDetailSheet(
                 ],
                 if (matchedHeritage == null &&
                     occasionKey != null &&
+                    FamilyHubState.isRitualCalendarItem(item) &&
                     state.allPrayerArticles().isNotEmpty) ...[
                   const SizedBox(height: HubSpacing.xs),
                   TextButton.icon(

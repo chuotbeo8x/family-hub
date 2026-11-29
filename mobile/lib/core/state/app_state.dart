@@ -4167,6 +4167,16 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return null;
   }
 
+  /// Whether a văn khấn fits the item: giỗ, the lunar/holiday markers
+  /// that carry one, and own events with a rite in their name. A meal or a
+  /// trip is not one.
+  static bool isRitualCalendarItem(UnifiedCalendarItem item) {
+    if (item.sourceType == CalendarSourceType.anniversary) return true;
+    if (item.heritageKeyword != null) return true;
+    if (item.id.startsWith('u_ev_')) return isRitualTitle(item.title);
+    return false;
+  }
+
   /// Prayer for a calendar item: one assigned to this exact event first,
   /// then one assigned to its kind of occasion.
   HeritageArticle? prayerForCalendarItem(UnifiedCalendarItem item) {

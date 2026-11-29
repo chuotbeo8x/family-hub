@@ -77,4 +77,22 @@ void main() {
     s.setActingMember('fm5');
     expect(s.greetingName, 'Bà Hoa');
   });
+
+  test('văn khấn only fits occasions with a rite', () {
+    for (final t in ['Giỗ ông nội', 'Cúng đầy tháng', 'Lễ tất niên', 'Tân gia nhà mới']) {
+      expect(isRitualTitle(t), isTrue, reason: t);
+    }
+    for (final t in ['Bữa cơm cuối tuần mời Ông Bà sang chơi', 'Đi Ba Vì', 'Họp phụ huynh', 'Lễ hội hoa']) {
+      expect(isRitualTitle(t), isFalse, reason: t);
+    }
+    final s = FamilyHubState();
+    final meal = s.unifiedEventsForDate(DateTime(2026, 11, 29)).firstWhere((i) => i.sourceId == 'ev_2');
+    expect(FamilyHubState.isRitualCalendarItem(meal), isFalse);
+    final gio = s.unifiedEventsForDate(DateTime(2026, 12, 3)).firstWhere((i) => i.sourceId == 'ev_4');
+    expect(FamilyHubState.isRitualCalendarItem(gio), isTrue);
+    final ram = s
+        .unifiedEventsForDate(DateTime(2026, 11, 23))
+        .firstWhere((i) => i.sourceType == CalendarSourceType.holiday);
+    expect(FamilyHubState.isRitualCalendarItem(ram), isTrue);
+  });
 }

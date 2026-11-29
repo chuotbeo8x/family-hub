@@ -85,13 +85,7 @@ class AppliancesView extends StatelessWidget {
                         if (w != null) inWarranty ? 'Bảo hành tới ${a.warrantyUntil}' : 'Hết bảo hành',
                       ].join(' · '),
                       meta: a.repairerName.isEmpty ? null : 'Thợ: ${a.repairerName}',
-                      trailing: a.repairerPhone.isEmpty
-                          ? null
-                          : IconButton.filledTonal(
-                              tooltip: 'Gọi thợ',
-                              icon: const Icon(Icons.call_rounded),
-                              onPressed: () => NativeActionsService.dialPhone(a.repairerPhone),
-                            ),
+                      trailing: a.repairerPhone.isEmpty ? null : _CallButton(phone: a.repairerPhone),
                       onTap: () => openAppliance(context, a.id),
                     );
                   }),
@@ -175,13 +169,7 @@ class ApplianceDetailScreen extends StatelessWidget {
                 iconColor: AppTheme.accentTeal,
                 title: a.repairerName.isEmpty ? 'Thợ quen' : a.repairerName,
                 subtitle: a.repairerPhone,
-                trailing: a.repairerPhone.isEmpty
-                    ? null
-                    : IconButton.filledTonal(
-                        tooltip: 'Gọi thợ',
-                        icon: const Icon(Icons.call_rounded),
-                        onPressed: () => NativeActionsService.dialPhone(a.repairerPhone),
-                      ),
+                trailing: a.repairerPhone.isEmpty ? null : _CallButton(phone: a.repairerPhone),
               ),
             HubListRow(
               icon: Icons.payments_outlined,
@@ -269,6 +257,21 @@ class ApplianceDetailScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Small call icon at the end of a row (no filled circle).
+class _CallButton extends StatelessWidget {
+  final String phone;
+  const _CallButton({required this.phone});
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: 'Gọi thợ',
+        visualDensity: VisualDensity.compact,
+        color: AppTheme.accentText(context, AppTheme.primaryEmerald),
+        icon: const Icon(Icons.call_rounded, size: 20),
+        onPressed: () => NativeActionsService.dialPhone(phone),
+      );
 }
 
 class _PhotoStrip extends StatelessWidget {
