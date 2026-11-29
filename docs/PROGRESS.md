@@ -5,9 +5,7 @@
 
 ## Việc tiếp theo
 - Duyệt đặc tả đăng nhập & dùng chung giữa các máy (`docs/features/dang-nhap-dong-bo.md`), xác nhận 5 giả định ở mục 14. Đây là điều kiện trước của gói Cá nhân · Gia đình · Dòng họ (đặc tả đã duyệt).
-- Hỏi lại khi rời form còn thay đổi chưa lưu (cần theo dõi thay đổi riêng từng form).
-- Chốt bảng thuật ngữ (mục 5 báo cáo rà soát) vào PATTERNS.md; tên nhóm Sổ tay ("Tài Chính", "Công Việc & Kế Hoạch"…) còn viết hoa vì đang là dữ liệu trong state.
-- Thêm nhãn đọc màn hình (Semantics) cho thẻ bấm được và đồ thị phả hệ.
+- Rà sâu nghiệp vụ lần lượt: Việc & Kế hoạch → Sức khoẻ → Gia phả → Thu chi & Vay → Két → Lịch → Hộp thư → Người cao tuổi → Nếp nhà → Hôm nay.
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
