@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../care/presentation/health_screens.dart' show showMedicineGroupDetail;
 import '../../education/presentation/education_screens.dart';
 
 import '../../../core/state/app_state.dart';
@@ -34,43 +35,8 @@ void showMedicineDetail(
   BuildContext context,
   FamilyHubState state,
   MedicineDose dose,
-) {
-  showHubDetailSheet(
-    context,
-    icon: Icons.medication_rounded,
-    accent: AppTheme.loveRose,
-    title: dose.title,
-    subtitle: dose.taken
-        ? 'Đã uống${dose.takenAtLabel != null ? ' lúc ${dose.takenAtLabel}' : ''}'
-        : 'Chưa uống hôm nay',
-    tags: [dose.repeatLabel, dose.mealTiming],
-    lines: [
-      _personLine(context, state, Icons.person_outline_rounded, 'Người uống',
-          dose.memberName),
-      HubDetailLine(Icons.schedule_rounded, 'Giờ uống', dose.timeLabel),
-      if (dose.dosage.isNotEmpty)
-        HubDetailLine(Icons.medication_liquid_rounded, 'Liều dùng', dose.dosage),
-      HubDetailLine(
-        dose.alarmEnabled
-            ? Icons.notifications_active_outlined
-            : Icons.notifications_off_outlined,
-        'Chuông nhắc',
-        dose.alarmEnabled ? 'Đang bật' : 'Đang tắt',
-      ),
-    ],
-    primaryLabel: dose.taken ? 'Đánh dấu chưa uống' : 'Đã uống',
-    primaryIcon:
-        dose.taken ? Icons.undo_rounded : Icons.check_circle_outline_rounded,
-    onPrimary: () => state.toggleMedicineTaken(dose.alarmId),
-    onEdit: () => showMedicineEditor(context, state, existing: dose),
-    onDelete: () => deleteWithUndo(
-      context,
-      state: state,
-      message: 'Đã xoá lịch thuốc.',
-      delete: () => state.removeMedicineDose(dose.alarmId),
-    ),
-  );
-}
+) =>
+    showMedicineGroupDetail(context, state, dose);
 
 void showVaccineDetail(
   BuildContext context,
@@ -92,14 +58,16 @@ void showVaccineDetail(
     primaryLabel: shot.completed ? 'Đánh dấu chưa tiêm' : 'Đã tiêm',
     primaryIcon:
         shot.completed ? Icons.undo_rounded : Icons.check_circle_outline_rounded,
-    onPrimary: () => state.toggleVaccine(shot.id),
-    onEdit: () => showVaccineEditor(context, state, existing: shot),
-    onDelete: () => deleteWithUndo(
-      context,
-      state: state,
-      message: 'Đã xoá mũi tiêm.',
-      delete: () => state.removeVaccine(shot.id),
-    ),
+    onPrimary: state.canEditHealth(shot.spaceOwner) ? () => state.toggleVaccine(shot.id) : null,
+    onEdit: state.canEditHealth(shot.spaceOwner) ? () => showVaccineEditor(context, state, existing: shot) : null,
+    onDelete: !state.canEditHealth(shot.spaceOwner)
+        ? null
+        : () => deleteWithUndo(
+              context,
+              state: state,
+              message: 'Đã xoá mũi tiêm.',
+              delete: () => state.removeVaccine(shot.id),
+            ),
   );
 }
 

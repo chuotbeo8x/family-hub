@@ -17,6 +17,9 @@ class MedicalVisit {
   final String? prescriptionPhoto;
   final String nextVisit;
 
+  /// What the visit cost (đồng), 0 = not noted.
+  final int cost;
+
   const MedicalVisit({
     required this.id,
     this.personId = '',
@@ -27,6 +30,7 @@ class MedicalVisit {
     this.note = '',
     this.prescriptionPhoto,
     this.nextVisit = '',
+    this.cost = 0,
   });
 
   Map<String, dynamic> toJson() => {
@@ -39,6 +43,7 @@ class MedicalVisit {
         'note': note,
         'prescriptionPhoto': prescriptionPhoto,
         'nextVisit': nextVisit,
+        if (cost > 0) 'cost': cost,
       };
 
   factory MedicalVisit.fromJson(Map<String, dynamic> j) => MedicalVisit(
@@ -51,10 +56,71 @@ class MedicalVisit {
         note: j['note'] as String? ?? '',
         prescriptionPhoto: j['prescriptionPhoto'] as String?,
         nextVisit: j['nextVisit'] as String? ?? '',
+        cost: (j['cost'] as num?)?.toInt() ?? 0,
       );
 }
 
-/// Pills counted for one medicine (by its alarm id).
+/// Childhood shots by age in months (Tiêm chủng mở rộng and common
+/// services), for reference: the health station has the final say.
+const childVaccineSchedule = <({String name, int months})>[
+  (name: 'Viêm gan B sơ sinh', months: 0),
+  (name: 'Lao (BCG)', months: 1),
+  (name: '6 trong 1 – mũi 1', months: 2),
+  (name: 'Bại liệt uống – lần 1', months: 2),
+  (name: 'Phế cầu – mũi 1', months: 2),
+  (name: '6 trong 1 – mũi 2', months: 3),
+  (name: 'Bại liệt uống – lần 2', months: 3),
+  (name: '6 trong 1 – mũi 3', months: 4),
+  (name: 'Bại liệt uống – lần 3', months: 4),
+  (name: 'Bại liệt tiêm (IPV)', months: 5),
+  (name: 'Cúm – mũi 1', months: 6),
+  (name: 'Sởi', months: 9),
+  (name: 'Viêm não Nhật Bản – mũi 1', months: 12),
+  (name: 'Viêm não Nhật Bản – mũi 2', months: 13),
+  (name: 'Thuỷ đậu', months: 12),
+  (name: 'Sởi – Rubella', months: 18),
+  (name: 'Bạch hầu – Ho gà – Uốn ván nhắc lại', months: 18),
+  (name: 'Viêm não Nhật Bản – mũi 3', months: 24),
+];
+
+/// One ticked dose: the medicine log ("nhật ký uống thuốc").
+class MedTake {
+  final int alarmId;
+  final String groupKey;
+  final String day; // yyyy-mm-dd
+  final String atIso;
+  final String byName;
+  final double pills;
+
+  const MedTake({
+    required this.alarmId,
+    required this.groupKey,
+    required this.day,
+    required this.atIso,
+    this.byName = '',
+    this.pills = 1,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'alarmId': alarmId,
+        'groupKey': groupKey,
+        'day': day,
+        'atIso': atIso,
+        'byName': byName,
+        'pills': pills,
+      };
+
+  factory MedTake.fromJson(Map<String, dynamic> j) => MedTake(
+        alarmId: (j['alarmId'] as num).toInt(),
+        groupKey: j['groupKey'] as String? ?? '',
+        day: j['day'] as String? ?? '',
+        atIso: j['atIso'] as String? ?? '',
+        byName: j['byName'] as String? ?? '',
+        pills: (j['pills'] as num?)?.toDouble() ?? 1,
+      );
+}
+
+/// Pills counted for one medicine (kept on one of its doses).
 class MedicineStock {
   final int alarmId;
   final int pillsLeft;

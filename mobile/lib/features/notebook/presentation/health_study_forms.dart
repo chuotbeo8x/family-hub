@@ -13,53 +13,56 @@ void showVaccineEditor(
   BuildContext context,
   FamilyHubState state, {
   VaccineShot? existing,
+  List<String> memberIds = const [],
+  String memberName = '',
 }) {
-  final targetSpace = existing?.spaceOwner ?? state.activeSpace;
-  List<String> memberIds = HubMemberPicker.resolveInitialIds(
-    state,
-    targetSpace,
-    legacyName: existing?.memberName ?? 'Bé Bắp',
-  );
-  String memberName = existing?.memberName ?? 'Bé Bắp';
+  final targetSpace = existing?.spaceOwner ?? (state.activeSpace == AppSpace.clan ? AppSpace.family : state.activeSpace);
+  List<String> ids = existing == null
+      ? [...memberIds]
+      : HubMemberPicker.resolveInitialIds(state, targetSpace,
+          existingIds: existing.memberIds, legacyName: existing.memberName);
+  String name = existing?.memberName ?? memberName;
   final nameCtrl = TextEditingController(text: existing?.name ?? '');
-  final dateCtrl =
-      TextEditingController(text: existing?.scheduledDate ?? '15/12/2026');
+  String date = existing?.scheduledDate ?? '';
   final noteCtrl = TextEditingController(text: existing?.clinicNote ?? '');
 
   openFullScreenForm(
     context: context,
-    title: existing == null ? 'Thêm mũi tiêm chủng' : 'Chi tiết mũi tiêm',
+    title: existing == null ? 'Thêm mũi tiêm' : 'Sửa mũi tiêm',
     saveLabel: 'Lưu',
     accentColor: AppTheme.primaryEmerald,
-    deleteLabel: 'Xóa mũi tiêm này',
-    onDelete:
-        existing == null ? null : () => state.removeVaccine(existing.id),
+    deleteLabel: 'Xoá mũi tiêm này',
+    onDelete: existing == null || !state.canEditHealth(targetSpace) ? null : () => state.removeVaccine(existing.id),
     onSave: (pageCtx, setFormState) {
+      if (ids.isEmpty) {
+        showHubSnackBar(pageCtx, 'Chọn người tiêm.');
+        return false;
+      }
       if (nameCtrl.text.trim().isEmpty) {
         showHubSnackBar(pageCtx, 'Nhập tên vắc-xin.');
         return false;
       }
-      final resolvedMember = memberIds.isNotEmpty
-          ? state.resolveMemberName(memberIds.first, memberName)
-          : (memberName.trim().isEmpty
-              ? state.actingDisplayName
-              : memberName.trim());
+      if (date.isEmpty) {
+        showHubSnackBar(pageCtx, 'Chọn ngày tiêm.');
+        return false;
+      }
+      final who = state.resolveMemberName(ids.first, name);
       if (existing == null) {
         state.addVaccine(VaccineShot(
           id: 'vac_${DateTime.now().millisecondsSinceEpoch}',
-          memberName: resolvedMember,
-          memberIds: memberIds,
+          memberName: who,
+          memberIds: ids,
           name: nameCtrl.text.trim(),
-          scheduledDate: dateCtrl.text.trim(),
+          scheduledDate: date,
           clinicNote: noteCtrl.text.trim(),
-          spaceOwner: state.activeSpace,
+          spaceOwner: targetSpace,
         ));
       } else {
         state.updateVaccine(existing.copyWith(
-          memberName: resolvedMember,
-          memberIds: memberIds,
+          memberName: who,
+          memberIds: ids,
           name: nameCtrl.text.trim(),
-          scheduledDate: dateCtrl.text.trim(),
+          scheduledDate: date,
           clinicNote: noteCtrl.text.trim(),
         ));
       }
@@ -67,42 +70,37 @@ void showVaccineEditor(
     },
     builder: (pageCtx, setFormState) => [
       HubFormSection(
-        title: 'Thông tin mũi tiêm',
+        title: 'Mũi tiêm',
         children: [
           HubMemberPicker(
             state: state,
             space: targetSpace,
-            label: 'Thành viên tiêm chủng',
-            selectedIds: memberIds,
-            fallbackSelectedText: memberName,
-            onSelected: (picked) {
-              setFormState(() {
-                memberIds = picked.map((c) => c.id).toList();
-                memberName = picked.isEmpty ? '' : picked.first.name;
-              });
-            },
+            label: 'Người tiêm',
+            includeClanRelatives: false,
+            selectedIds: ids,
+            fallbackSelectedText: name,
+            onSelected: (picked) => setFormState(() {
+              ids = picked.map((c) => c.id).toList();
+              name = picked.isEmpty ? '' : picked.first.name;
+            }),
           ),
           const SizedBox(height: HubSpacing.sm),
           TextField(
             controller: nameCtrl,
-            decoration: const InputDecoration(labelText: 'Tên vắc-xin'),
+            decoration: const InputDecoration(labelText: 'Tên vắc-xin, mũi mấy'),
           ),
           const SizedBox(height: HubSpacing.sm),
           HubDatePickerField(
-            label: 'Ngày tiêm / Dự kiến',
-            value: dateCtrl.text,
-            showQuickChips: true,
-            onChanged: (v) => setFormState(() => dateCtrl.text = v),
+            label: 'Ngày tiêm (đã tiêm hoặc hẹn)',
+            value: date,
+            onChanged: (v) => setFormState(() => date = v),
           ),
           const SizedBox(height: HubSpacing.sm),
           TextField(
             controller: noteCtrl,
-            minLines: 3,
-            maxLines: 6,
-            decoration: const InputDecoration(
-              labelText: 'Ghi chú',
-              alignLabelWithHint: true,
-            ),
+            minLines: 1,
+            maxLines: 4,
+            decoration: const InputDecoration(labelText: 'Nơi tiêm, ghi chú (nếu cần)'),
           ),
         ],
       ),
@@ -110,198 +108,234 @@ void showVaccineEditor(
   );
 }
 
+const _medWeekdays = <HubSelectOption<int>>[
+  HubSelectOption(value: 1, label: 'T2'),
+  HubSelectOption(value: 2, label: 'T3'),
+  HubSelectOption(value: 3, label: 'T4'),
+  HubSelectOption(value: 4, label: 'T5'),
+  HubSelectOption(value: 5, label: 'T6'),
+  HubSelectOption(value: 6, label: 'T7'),
+  HubSelectOption(value: 7, label: 'CN'),
+];
+
+/// Add or edit a medicine: one or more times a day, a course with an end
+/// day, pills each time (taken off the count when ticked).
 void showMedicineEditor(
   BuildContext context,
   FamilyHubState state, {
   MedicineDose? existing,
+  List<String> memberIds = const [],
+  String memberName = '',
+  String note = '',
 }) {
-  final targetSpace = existing?.spaceOwner ?? state.activeSpace;
+  final group = existing == null
+      ? const <MedicineDose>[]
+      : state.medicineDoses.where((d) => d.groupKey == existing.groupKey).toList();
+  final targetSpace = existing?.spaceOwner ?? (state.activeSpace == AppSpace.clan ? AppSpace.family : state.activeSpace);
   final titleCtrl = TextEditingController(text: existing?.title ?? '');
-  String timeLabel = existing?.timeLabel ?? '08:00';
-  final dosageCtrl = TextEditingController(text: existing?.dosage ?? '');
+  final dosageCtrl = TextEditingController(text: existing?.dosage ?? note);
+  final pillsCtrl = TextEditingController(
+    text: existing == null
+        ? ''
+        : (existing.pillsPerDose == existing.pillsPerDose.roundToDouble()
+            ? '${existing.pillsPerDose.toInt()}'
+            : '${existing.pillsPerDose}'),
+  );
+  List<String> times = [for (final d in group) d.timeLabel];
+  if (times.isEmpty) times = [''];
   String mealTiming = existing?.mealTiming ?? 'Sau ăn';
   bool alarmEnabled = existing?.alarmEnabled ?? true;
-  List<int> repeatDays = List<int>.from(existing?.repeatDays ?? const []);
-  List<String> memberIds = HubMemberPicker.resolveInitialIds(
-    state,
-    targetSpace,
-    legacyName: existing?.memberName ?? 'Nguyễn Minh Tuấn',
-  );
-  String memberName = existing?.memberName ?? 'Ông Nội';
-
-  const dayLabels = <(int, String)>[
-    (1, 'T2'),
-    (2, 'T3'),
-    (3, 'T4'),
-    (4, 'T5'),
-    (5, 'T6'),
-    (6, 'T7'),
-    (7, 'CN'),
-  ];
+  bool everyDay = existing == null || existing.repeatDays.isEmpty;
+  Set<int> days = {...?existing?.repeatDays};
+  String startDate = existing?.startDate ?? '';
+  String endDate = existing?.endDate ?? '';
+  List<String> ids = existing == null
+      ? [...memberIds]
+      : HubMemberPicker.resolveInitialIds(state, targetSpace,
+          existingIds: existing.memberIds, legacyName: existing.memberName);
+  String name = existing?.memberName ?? memberName;
 
   openFullScreenForm(
     context: context,
-    title: existing == null ? 'Thêm lịch uống thuốc' : 'Sửa lịch uống thuốc',
-    saveLabel: alarmEnabled ? 'Lưu & Đặt chuông' : 'Lưu lịch uống',
+    title: existing == null ? 'Thêm thuốc' : 'Sửa thuốc',
+    saveLabel: 'Lưu',
     accentColor: AppTheme.loveRose,
-    deleteLabel: 'Xóa cữ thuốc này',
-    onDelete: existing == null
+    deleteLabel: 'Xoá thuốc này',
+    onDelete: existing == null || !state.canEditHealth(targetSpace)
         ? null
-        : () => state.removeMedicineDose(existing.alarmId),
+        : () => state.removeMedicine(existing.groupKey),
     onSave: (pageCtx, setFormState) async {
       if (titleCtrl.text.trim().isEmpty) {
-        showHubSnackBar(pageCtx, 'Nhập tên cữ thuốc.');
+        showHubSnackBar(pageCtx, 'Nhập tên thuốc.');
         return false;
       }
-      final resolvedMember = memberIds.isNotEmpty
-          ? state.resolveMemberName(memberIds.first, memberName)
-          : (memberName.trim().isEmpty
-              ? state.actingDisplayName
-              : memberName.trim());
-      final normalizedDays = repeatDays.length == 7
-          ? <int>[]
-          : (List<int>.from(repeatDays)..sort());
-      if (existing == null) {
-        await state.addMedicineDose(
-          title: titleCtrl.text,
-          timeLabel: timeLabel,
-          dosage: dosageCtrl.text,
-          memberName: resolvedMember,
-          memberIds: memberIds,
-          alarmEnabled: alarmEnabled,
-          mealTiming: mealTiming,
-          repeatDays: normalizedDays,
-        );
-      } else {
-        await state.updateMedicineDose(existing.copyWith(
-          title: titleCtrl.text.trim(),
-          timeLabel: timeLabel.trim(),
-          dosage: dosageCtrl.text.trim(),
-          memberName: resolvedMember,
-          memberIds: memberIds,
-          alarmEnabled: alarmEnabled,
-          mealTiming: mealTiming,
-          repeatDays: normalizedDays,
-        ));
+      if (ids.isEmpty) {
+        showHubSnackBar(pageCtx, 'Chọn người uống.');
+        return false;
       }
+      final clean = times.where((t) => t.trim().isNotEmpty).toList();
+      if (clean.isEmpty) {
+        showHubSnackBar(pageCtx, 'Chọn giờ uống.');
+        return false;
+      }
+      if (!everyDay && days.isEmpty) {
+        showHubSnackBar(pageCtx, 'Chọn ngày uống trong tuần.');
+        return false;
+      }
+      final s0 = FamilyHubState.parseDdMmYyyy(startDate);
+      final e0 = FamilyHubState.parseDdMmYyyy(endDate);
+      if (s0 != null && e0 != null && e0.isBefore(s0)) {
+        showHubSnackBar(pageCtx, 'Ngày uống xong phải sau ngày bắt đầu.');
+        return false;
+      }
+      await state.saveMedicine(
+        groupKey: existing?.groupKey,
+        title: titleCtrl.text,
+        times: clean,
+        dosage: dosageCtrl.text,
+        memberName: state.resolveMemberName(ids.first, name),
+        memberIds: ids,
+        spaceOwner: targetSpace,
+        alarmEnabled: alarmEnabled,
+        mealTiming: mealTiming,
+        repeatDays: everyDay ? const [] : (days.toList()..sort()),
+        startDate: startDate,
+        endDate: endDate,
+        pillsPerDose: double.tryParse(pillsCtrl.text.replaceAll(',', '.')) ?? 1,
+      );
       return true;
     },
     builder: (pageCtx, setFormState) => [
       HubFormSection(
-        title: 'Thông tin cữ thuốc',
+        title: 'Thuốc',
         children: [
           TextField(
             controller: titleCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Tên cữ thuốc',
-            ),
-          ),
-          const SizedBox(height: HubSpacing.sm),
-          HubTimePickerField(
-            label: 'Giờ nhắc uống thuốc',
-            value: timeLabel,
-            presets: const [
-              (label: 'Sáng 07:00', time: '07:00'),
-              (label: 'Sáng 08:00', time: '08:00'),
-              (label: 'Trưa 12:30', time: '12:30'),
-              (label: 'Chiều 18:00', time: '18:00'),
-              (label: 'Tối 21:00', time: '21:00'),
-            ],
-            onChanged: (v) => setFormState(() => timeLabel = v),
+            decoration: const InputDecoration(labelText: 'Tên thuốc'),
           ),
           const SizedBox(height: HubSpacing.sm),
           HubMemberPicker(
             state: state,
             space: targetSpace,
-            label: 'Người uống thuốc',
-            selectedIds: memberIds,
-            fallbackSelectedText: memberName,
-            onSelected: (picked) {
-              setFormState(() {
-                memberIds = picked.map((c) => c.id).toList();
-                memberName = picked.isEmpty ? '' : picked.first.name;
-              });
-            },
+            label: 'Người uống',
+            includeClanRelatives: false,
+            selectedIds: ids,
+            fallbackSelectedText: name,
+            onSelected: (picked) => setFormState(() {
+              ids = picked.map((c) => c.id).toList();
+              name = picked.isEmpty ? '' : picked.first.name;
+            }),
           ),
           const SizedBox(height: HubSpacing.sm),
-          TextField(
-            controller: dosageCtrl,
-            minLines: 2,
-            maxLines: 5,
-            decoration: const InputDecoration(
-              labelText: 'Liều dùng',
-              alignLabelWithHint: true,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: pillsCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Mỗi lần', suffixText: 'viên'),
+                ),
+              ),
+              const SizedBox(width: HubSpacing.sm),
+              Expanded(
+                flex: 2,
+                child: TextField(
+                  controller: dosageCtrl,
+                  decoration: const InputDecoration(labelText: 'Ghi chú liều (nếu cần)'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
       const SizedBox(height: HubSpacing.md),
       HubFormSection(
-        title: 'Thời điểm & Lịch nhắc chuông',
+        title: 'Giờ uống',
         children: [
+          for (var i = 0; i < times.length; i++) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: HubTimePickerField(
+                    label: 'Lần ${i + 1}',
+                    value: times[i],
+                    showQuickPresets: false,
+                    onChanged: (v) => setFormState(() => times[i] = v),
+                  ),
+                ),
+                if (times.length > 1)
+                  IconButton(
+                    tooltip: 'Bỏ giờ này',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => setFormState(() => times.removeAt(i)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: HubSpacing.xs),
+          ],
+          if (times.length < 6)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Thêm giờ uống'),
+                onPressed: () => setFormState(() => times.add('')),
+              ),
+            ),
+          const SizedBox(height: HubSpacing.xs),
           HubChoiceChips<String>(
-            label: 'Thời điểm uống',
+            label: 'Uống lúc',
             value: mealTiming,
-            accentColor: AppTheme.loveRose,
             options: const [
               HubSelectOption(value: 'Trước ăn', label: 'Trước ăn'),
               HubSelectOption(value: 'Sau ăn', label: 'Sau ăn'),
               HubSelectOption(value: 'Trước ngủ', label: 'Trước ngủ'),
-              HubSelectOption(value: 'Bất kỳ', label: 'Bất kỳ'),
+              HubSelectOption(value: 'Bất kỳ', label: 'Lúc nào cũng được'),
             ],
             onChanged: (v) => setFormState(() => mealTiming = v),
           ),
           const SizedBox(height: HubSpacing.sm),
-          Text(
-            'Lặp lại các ngày trong tuần',
-            style: TextStyle(
-              fontSize: HubFontSize.caption,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.muted(pageCtx),
-            ),
-          ),
-          const SizedBox(height: HubSpacing.xs),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              FilterChip(
-                label: const Text('Hằng ngày'),
-                selected: repeatDays.isEmpty,
-                selectedColor: AppTheme.loveRose.withValues(alpha: 0.16),
-                onSelected: (_) => setFormState(() => repeatDays = []),
-              ),
-              for (final (dayNum, dayText) in dayLabels)
-                FilterChip(
-                  label: Text(dayText),
-                  selected: repeatDays.contains(dayNum),
-                  selectedColor: AppTheme.loveRose.withValues(alpha: 0.16),
-                  onSelected: (sel) {
-                    setFormState(() {
-                      if (sel) {
-                        if (!repeatDays.contains(dayNum)) {
-                          repeatDays.add(dayNum);
-                        }
-                      } else {
-                        repeatDays.remove(dayNum);
-                      }
-                    });
-                  },
-                ),
+          HubChoiceChips<bool>(
+            label: 'Ngày uống',
+            value: everyDay,
+            options: const [
+              HubSelectOption(value: true, label: 'Hằng ngày'),
+              HubSelectOption(value: false, label: 'Một số ngày'),
             ],
+            onChanged: (v) => setFormState(() => everyDay = v),
+          ),
+          if (!everyDay) ...[
+            const SizedBox(height: HubSpacing.sm),
+            HubMultiChips<int>(
+              label: '',
+              values: days,
+              options: _medWeekdays,
+              oneRow: true,
+              onChanged: (v) => setFormState(() => days = v),
+            ),
+          ],
+          const SizedBox(height: HubSpacing.sm),
+          HubDatePickerField(
+            label: 'Bắt đầu',
+            placeholder: 'Từ hôm nay',
+            value: startDate,
+            allowClear: true,
+            onChanged: (v) => setFormState(() => startDate = v),
+          ),
+          const SizedBox(height: HubSpacing.sm),
+          HubDatePickerField(
+            label: 'Uống đến ngày',
+            placeholder: 'Dùng lâu dài',
+            value: endDate,
+            allowClear: true,
+            onChanged: (v) => setFormState(() => endDate = v),
           ),
           const SizedBox(height: HubSpacing.xs),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
-            activeTrackColor: AppTheme.loveRose,
-            title: const Text(
-              'Bật chuông nhắc uống thuốc',
-              style: TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w700),
-            ),
+            title: const Text('Chuông nhắc trên máy'),
             subtitle: Text(
-              alarmEnabled
-                  ? 'Chuông lúc $timeLabel, ${repeatDays.isEmpty ? 'hằng ngày' : 'theo ngày đã chọn'}'
-                  : 'Đang tắt chuông',
+              alarmEnabled ? 'Kêu đúng giờ mỗi ngày uống.' : 'Chỉ nhắc trong app.',
               style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(pageCtx)),
             ),
             value: alarmEnabled,
@@ -312,4 +346,3 @@ void showMedicineEditor(
     ],
   );
 }
-

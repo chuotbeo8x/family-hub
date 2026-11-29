@@ -9,6 +9,9 @@ import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
+import '../../../core/widgets/hub_date_time_picker.dart';
+import '../../../core/utils/money_format.dart';
+import '../../notebook/presentation/health_study_forms.dart';
 
 // Đợt 2 nấc 2c: Sổ khám bệnh, tồn thuốc, chỉ số ông bà (DEC-013);
 // kiêng ăn & đi chợ từ thực đơn, lịch học thêm; hạn giấy tờ, bảo dưỡng
@@ -53,83 +56,31 @@ void _showPhoto(BuildContext context, String path) => showDialog<void>(
       builder: (_) => Dialog(child: Image.file(File(path))),
     );
 
-Widget _datePickButton(BuildContext ctx, String label, DateTime? value,
-        ValueChanged<DateTime> onPicked,
-        {DateTime? first, DateTime? last}) =>
-    OutlinedButton.icon(
-      icon: const Icon(Icons.event_outlined),
-      label: Text(value == null ? label : '$label: ${_day(value)}'),
-      onPressed: () async {
-        final now = DateTime.now();
-        final d = await showDatePicker(
-          context: ctx,
-          firstDate: first ?? DateTime(now.year - 30),
-          lastDate: last ?? DateTime(now.year + 30),
-          initialDate: value ?? now,
-        );
-        if (d != null) onPicked(d);
-      },
-    );
-
-// =========================================================================
-// HEALTH (DEC-013)
-// =========================================================================
-
-/// Top of "Y tế & thuốc": pills running out, grandparents' readings,
-/// the visit book.
-class HealthExtrasSection extends StatelessWidget {
-  const HealthExtrasSection({super.key});
+/// Chỉ số per person and the Sổ khám bệnh entry.
+class VitalsAndVisitsSection extends StatelessWidget {
+  const VitalsAndVisitsSection({super.key});
 
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
-    final now = DateTime.now();
-    final doses = state.medicinesForSpace();
     final people = state.vitalPeople;
     final visits = state.medicalVisits;
+    final canEdit = state.canEditHealth(AppSpace.family);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeader(
           title: 'Chỉ số sức khoẻ',
-          actionLabel: '+ Ghi chỉ số',
-          onAction: () => showVitalForm(context),
+          actionLabel: canEdit ? '+ Ghi chỉ số' : null,
+          onAction: canEdit ? () => showVitalForm(context) : null,
         ),
         HubGap.xs,
         if (people.isEmpty)
-          Text('Chưa ghi chỉ số nào. Ghi huyết áp, đường huyết, cân nặng của ông bà để cả nhà cùng theo dõi.',
+          Text('Chưa ghi chỉ số nào. Ghi huyết áp, đường huyết, cân nặng để cả nhà cùng theo dõi.',
               style: HubText.bodySmall(context))
         else
           HubListGroup(children: [
-            for (final p in people) _VitalPersonRow(personId: p.personId, personName: p.personName),
-          ]),
-        HubGap.md,
-        const SectionHeader(title: 'Thuốc còn lại'),
-        HubGap.xs,
-        if (doses.isEmpty)
-          Text('Chưa có lịch uống thuốc.', style: HubText.bodySmall(context))
-        else
-          HubListGroup(children: [
-            for (final d in doses)
-              Builder(builder: (_) {
-                final st = state.medicineStockFor(d.alarmId);
-                final left = st?.daysLeft(now);
-                final low = left != null && left <= medicineLowDays;
-                final role = low ? HubColors.danger(context) : HubColors.success(context);
-                return HubListRow(
-                  icon: Icons.medication_outlined,
-                  iconColor: st == null ? AppTheme.muted(context) : role.fg,
-                  title: d.title,
-                  subtitle: d.memberName,
-                  meta: st == null
-                      ? 'Chưa đếm thuốc'
-                      : '${st.pillsNow(now)} viên · còn $left ngày${low ? ' · cần mua thêm' : ''}',
-                  trailing: TextButton(
-                    onPressed: () => showMedicineStockForm(context, d),
-                    child: Text(st == null ? 'Đếm' : 'Đếm lại'),
-                  ),
-                );
-              }),
+            for (final p in people) VitalPersonRow(personId: p.personId, personName: p.personName),
           ]),
         HubGap.md,
         HubListGroup(children: [
@@ -138,7 +89,7 @@ class HealthExtrasSection extends StatelessWidget {
             iconColor: AppTheme.loveRose,
             title: 'Sổ khám bệnh',
             subtitle: visits.isEmpty
-                ? 'Ghi lần khám, chẩn đoán và ảnh đơn thuốc'
+                ? 'Ghi lần khám, chẩn đoán, ảnh đơn thuốc, hẹn tái khám'
                 : 'Gần nhất: ${visits.first.personName} · ${visits.first.date}',
             meta: '${visits.length} lần khám',
             trailing: const Icon(Icons.chevron_right_rounded),
@@ -146,16 +97,15 @@ class HealthExtrasSection extends StatelessWidget {
                 HubPageRoute<void>(builder: (_) => const MedicalVisitsScreen())),
           ),
         ]),
-        HubGap.md,
       ],
     );
   }
 }
 
-class _VitalPersonRow extends StatelessWidget {
+class VitalPersonRow extends StatelessWidget {
   final String personId;
   final String personName;
-  const _VitalPersonRow({required this.personId, required this.personName});
+  const VitalPersonRow({super.key, required this.personId, required this.personName});
 
   @override
   Widget build(BuildContext context) {
@@ -184,9 +134,14 @@ class _VitalPersonRow extends StatelessWidget {
 Future<void> showMedicineStockForm(BuildContext context, MedicineDose d) {
   final state = FamilyHubScope.of(context);
   final st = state.medicineStockFor(d.alarmId);
-  final pillsCtrl = TextEditingController(text: st == null ? '' : '${st.pillsNow(DateTime.now())}');
+  final pillsCtrl = TextEditingController(text: st == null ? '' : '${state.medPillsNow(d.groupKey)}');
+  final planned = state.medPerDay(d.groupKey);
   final perCtrl = TextEditingController(
-      text: st == null ? '' : (st.perDay == st.perDay.roundToDouble() ? '${st.perDay.toInt()}' : '${st.perDay}'));
+      text: () {
+        final v = st?.perDay ?? planned;
+        if (v <= 0) return '';
+        return v == v.roundToDouble() ? '${v.toInt()}' : '$v';
+      }());
   return openFullScreenForm(
     context: context,
     title: 'Đếm thuốc',
@@ -220,7 +175,11 @@ Future<void> showMedicineStockForm(BuildContext context, MedicineDose d) {
               controller: perCtrl,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => setForm(() {}),
-              decoration: const InputDecoration(labelText: 'Mỗi ngày uống', suffixText: 'viên'),
+              decoration: const InputDecoration(
+                labelText: 'Mỗi ngày uống',
+                suffixText: 'viên',
+                helperText: 'Tính sẵn theo giờ uống. Đánh dấu "Đã uống" thì số viên tự trừ.',
+              ),
             ),
             if (pills > 0 && per > 0) ...[
               HubGap.sm,
@@ -354,7 +313,32 @@ class _VitalsScreenState extends State<VitalsScreen> {
     final list = state.vitalsFor(widget.personId, kind: _kind);
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
-      appBar: AppBar(title: Text(widget.personName)),
+      appBar: AppBar(
+        title: Text(widget.personName),
+        actions: [
+          IconButton(
+            tooltip: 'Nhắc đo hằng ngày',
+            icon: const Icon(Icons.alarm_add_rounded),
+            onPressed: () async {
+              final t = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 7, minute: 0));
+              if (t == null || !context.mounted) return;
+              final hhmm = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+              state.addTask(HouseholdTask(
+                id: 'task_vital_${DateTime.now().millisecondsSinceEpoch}',
+                title: 'Đo ${vitalKindLabels[_kind]!.toLowerCase()} cho ${widget.personName}',
+                assignee: 'Chưa giao',
+                dueDate: _day(DateTime.now()),
+                dueTime: hhmm,
+                recurrence: 'Hằng ngày',
+                remindBefore: 0,
+                category: 'Việc nhà',
+                spaceOwner: AppSpace.family,
+              ));
+              showHubSnackBar(context, 'Đã thêm việc đo lúc $hhmm hằng ngày, có chuông nhắc.');
+            },
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.add_rounded),
         label: const Text('Ghi chỉ số'),
@@ -517,18 +501,7 @@ class MedicalVisitsScreen extends StatelessWidget {
                 HubPaged<MedicalVisit>(
                   items: visits,
                   builder: (context, visible) => HubListGroup(children: [
-                  for (final v in visible)
-                    HubListRow(
-                      icon: Icons.local_hospital_outlined,
-                      iconColor: AppTheme.loveRose,
-                      title: '${v.personName} · ${v.date}',
-                      subtitle: [if (v.diagnosis.isNotEmpty) v.diagnosis, if (v.place.isNotEmpty) v.place].join(' · '),
-                      meta: [
-                        if (v.prescriptionPhoto != null) 'có ảnh đơn thuốc',
-                        if (v.nextVisit.isNotEmpty) 'tái khám ${v.nextVisit}',
-                      ].join(' · '),
-                      onTap: () => _visitDetail(context, state, v),
-                    ),
+                    for (final v in visible) MedicalVisitRow(visit: v),
                   ]),
                 ),
               ],
@@ -536,36 +509,85 @@ class MedicalVisitsScreen extends StatelessWidget {
     );
   }
 
-  void _visitDetail(BuildContext context, FamilyHubState state, MedicalVisit v) {
-    showHubDetailSheet(
-      context,
+}
+
+class MedicalVisitRow extends StatelessWidget {
+  final MedicalVisit visit;
+  const MedicalVisitRow({super.key, required this.visit});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = FamilyHubScope.of(context);
+    final v = visit;
+    return HubListRow(
       icon: Icons.local_hospital_outlined,
-      accent: AppTheme.loveRose,
-      title: v.diagnosis.isEmpty ? 'Lần khám ${v.date}' : v.diagnosis,
-      subtitle: v.personName,
-      lines: [
-        HubDetailLine(Icons.event_outlined, 'Ngày khám', v.date),
-        if (v.place.isNotEmpty) HubDetailLine(Icons.place_outlined, 'Nơi khám', v.place),
-        if (v.nextVisit.isNotEmpty) HubDetailLine(Icons.event_repeat_rounded, 'Tái khám', v.nextVisit),
-      ],
-      note: v.note.isEmpty ? null : v.note,
-      primaryLabel: v.prescriptionPhoto == null ? null : 'Xem ảnh đơn thuốc',
-      primaryIcon: Icons.receipt_long_outlined,
-      onPrimary: v.prescriptionPhoto == null ? null : () => _showPhoto(context, v.prescriptionPhoto!),
-      onEdit: () => showMedicalVisitForm(context, existing: v),
-      deleteLabel: 'Xoá lần khám',
-      onDelete: () => deleteWithUndo(context,
-          state: state, message: 'Đã xoá lần khám.', delete: () => state.removeMedicalVisit(v.id)),
+      iconColor: AppTheme.loveRose,
+      title: '${v.personName} · ${v.date}',
+      subtitle: [if (v.diagnosis.isNotEmpty) v.diagnosis, if (v.place.isNotEmpty) v.place].join(' · '),
+      meta: [
+        if (v.prescriptionPhoto != null) 'có ảnh đơn thuốc',
+        if (v.nextVisit.isNotEmpty) 'tái khám ${v.nextVisit}',
+      ].join(' · '),
+      onTap: () => showMedicalVisitDetail(context, state, v),
     );
   }
+}
+
+void showMedicalVisitDetail(BuildContext context, FamilyHubState state, MedicalVisit v) {
+  final canEdit = state.canEditHealth(AppSpace.family);
+  final hasNext = FamilyHubState.parseDdMmYyyy(v.nextVisit) != null;
+  showHubDetailSheet(
+    context,
+    icon: Icons.local_hospital_outlined,
+    accent: AppTheme.loveRose,
+    title: v.diagnosis.isEmpty ? 'Lần khám ${v.date}' : v.diagnosis,
+    subtitle: v.personName,
+    lines: [
+      HubDetailLine(Icons.event_outlined, 'Ngày khám', v.date),
+      if (v.place.isNotEmpty) HubDetailLine(Icons.place_outlined, 'Nơi khám', v.place),
+      if (v.nextVisit.isNotEmpty) HubDetailLine(Icons.event_repeat_rounded, 'Tái khám', v.nextVisit),
+      if (v.cost > 0) HubDetailLine(Icons.payments_outlined, 'Tiền khám', '${formatVndDigits(v.cost)} đ'),
+      if (v.prescriptionPhoto != null)
+        HubDetailLine(Icons.receipt_long_outlined, 'Đơn thuốc', 'Xem ảnh',
+            onTap: () => _showPhoto(context, v.prescriptionPhoto!)),
+    ],
+    note: v.note.isEmpty ? null : v.note,
+    primaryLabel: canEdit ? 'Thêm thuốc theo đơn này' : null,
+    primaryIcon: Icons.medication_outlined,
+    onPrimary: canEdit
+        ? () => showMedicineEditor(
+              context,
+              state,
+              memberIds: v.personId.isEmpty ? const [] : [v.personId],
+              memberName: v.personName,
+              note: 'Theo đơn khám ${v.date}',
+            )
+        : null,
+    secondaryLabel: canEdit && hasNext ? 'Tạo việc đưa đi tái khám' : null,
+    secondaryIcon: Icons.add_task_rounded,
+    onSecondary: canEdit && hasNext
+        ? () {
+            state.addRevisitTask(v);
+            showHubSnackBar(context, 'Đã tạo việc ngày ${v.nextVisit}. Giao người đưa đi trong mục Việc.');
+          }
+        : null,
+    onEdit: canEdit ? () => showMedicalVisitForm(context, existing: v) : null,
+    deleteLabel: 'Xoá lần khám',
+    onDelete: canEdit
+        ? () => deleteWithUndo(context,
+            state: state, message: 'Đã xoá lần khám.', delete: () => state.removeMedicalVisit(v.id))
+        : null,
+  );
 }
 
 Future<void> showMedicalVisitForm(BuildContext context, {MedicalVisit? existing}) {
   final state = FamilyHubScope.of(context);
   var ids = existing == null || existing.personId.isEmpty ? <String>[] : [existing.personId];
   var name = existing?.personName ?? '';
-  DateTime? date = existing == null ? DateTime.now() : FamilyHubState.parseDdMmYyyy(existing.date);
-  DateTime? next = existing == null ? null : FamilyHubState.parseDdMmYyyy(existing.nextVisit);
+  var date = existing?.date ?? _day(DateTime.now());
+  var next = existing?.nextVisit ?? '';
+  final costCtrl = TextEditingController(text: existing == null || existing.cost == 0 ? '' : '${existing.cost}');
+  var toFinance = true;
   String? photo = existing?.prescriptionPhoto;
   final placeCtrl = TextEditingController(text: existing?.place ?? '');
   final diagCtrl = TextEditingController(text: existing?.diagnosis ?? '');
@@ -574,7 +596,7 @@ Future<void> showMedicalVisitForm(BuildContext context, {MedicalVisit? existing}
     context: context,
     title: existing == null ? 'Ghi lần khám' : 'Sửa lần khám',
     onSave: (pageCtx, _) {
-      if (ids.isEmpty || date == null) {
+      if (ids.isEmpty || FamilyHubState.parseDdMmYyyy(date) == null) {
         showHubSnackBar(pageCtx, 'Chọn người đi khám và ngày khám.');
         return false;
       }
@@ -582,13 +604,14 @@ Future<void> showMedicalVisitForm(BuildContext context, {MedicalVisit? existing}
         id: existing?.id ?? 'mv_${DateTime.now().microsecondsSinceEpoch}',
         personId: ids.first,
         personName: name,
-        date: _day(date!),
+        date: date,
         place: placeCtrl.text.trim(),
         diagnosis: diagCtrl.text.trim(),
         note: noteCtrl.text.trim(),
         prescriptionPhoto: photo,
-        nextVisit: next == null ? '' : _day(next!),
-      ));
+        nextVisit: next,
+        cost: _digits(costCtrl.text),
+      ), toFinance: toFinance);
       return true;
     },
     builder: (ctx, setForm) => [
@@ -608,7 +631,7 @@ Future<void> showMedicalVisitForm(BuildContext context, {MedicalVisit? existing}
             }),
           ),
           HubGap.sm,
-          _datePickButton(ctx, 'Ngày khám', date, (d) => setForm(() => date = d)),
+          HubDatePickerField(label: 'Ngày khám', value: date, onChanged: (v) => setForm(() => date = v)),
           HubGap.sm,
           TextField(
             controller: placeCtrl,
@@ -630,7 +653,31 @@ Future<void> showMedicalVisitForm(BuildContext context, {MedicalVisit? existing}
             decoration: const InputDecoration(labelText: 'Bác sĩ dặn'),
           ),
           HubGap.sm,
-          _datePickButton(ctx, 'Hẹn tái khám', next, (d) => setForm(() => next = d)),
+          HubDatePickerField(
+            label: 'Hẹn tái khám',
+            placeholder: 'Không hẹn',
+            value: next,
+            allowClear: true,
+            onChanged: (v) => setForm(() => next = v),
+          ),
+          if (next.isNotEmpty) ...[
+            HubGap.xxs,
+            Text('App nhắc trước 3 ngày, có trên Lịch.', style: HubText.caption(ctx)),
+          ],
+          HubGap.sm,
+          TextField(
+            controller: costCtrl,
+            keyboardType: TextInputType.number,
+            onChanged: (_) => setForm(() {}),
+            decoration: const InputDecoration(labelText: 'Tiền khám, thuốc (nếu có)', suffixText: 'đ'),
+          ),
+          if (_digits(costCtrl.text) > 0 && (existing == null || existing.cost != _digits(costCtrl.text)))
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Ghi vào Thu chi (Y tế)'),
+              value: toFinance,
+              onChanged: (v) => setForm(() => toFinance = v),
+            ),
         ],
       ),
       HubGap.md,

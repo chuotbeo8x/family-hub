@@ -596,9 +596,7 @@ class _TodayScreenState extends State<TodayScreen> {
       builder: (ctx) => AnimatedBuilder(
         animation: state,
         builder: (ctx, _) {
-          final liveDoses = _spaceFilter == null
-              ? state.medicineDoses
-              : state.medicinesForSpace(_spaceFilter);
+          final liveDoses = state.dosesToday(space: _spaceFilter);
           return SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, HubSpacing.sm, 20, HubSpacing.lg),
@@ -855,9 +853,7 @@ class _TodayScreenState extends State<TodayScreen> {
     final filteredCare = _spaceFilter == null
         ? state.careSuggestions
         : state.careForSpace(_spaceFilter);
-    final filteredMeds = _spaceFilter == null
-        ? state.medicineDoses
-        : state.medicinesForSpace(_spaceFilter);
+    final filteredMeds = state.dosesToday(space: _spaceFilter);
     final todayAll = state.todayUnifiedItems(spaceFilter: _spaceFilter);
     // Tasks have their own "Việc hôm nay" section, so the schedule list
     // shows everything else (events, bills, anniversaries, health…).

@@ -177,7 +177,7 @@ void main() {
       expect(parsed.description, 'mua sua cho con');
     });
 
-    test('cancels local alarm immediately when medicine is marked taken or deleted', () async {
+    test('keeps the daily alarm when a dose is taken; cancels it when deleted', () async {
       final alarmService = MockLocalAlarmService();
       final state = FamilyHubState(alarmService: alarmService);
       await Future<void>.delayed(Duration.zero);
@@ -187,7 +187,8 @@ void main() {
 
       await state.toggleMedicineTaken(101);
       final afterAlarms = await alarmService.getActiveAlarms();
-      expect(afterAlarms.any((a) => a.id == 101), isFalse);
+      // Daily alarm: still needed tomorrow.
+      expect(afterAlarms.any((a) => a.id == 101), isTrue);
 
       await state.removeMedicineDose(102);
       final afterDelete = await alarmService.getActiveAlarms();

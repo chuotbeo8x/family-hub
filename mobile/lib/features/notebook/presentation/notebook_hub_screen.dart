@@ -10,11 +10,9 @@ import '../../finances/presentation/finances_screen.dart';
 import '../../hub/presentation/clan_pdf_export_page.dart';
 import '../../settings/presentation/settings_screen.dart';
 import '../../vault/presentation/vault_screen.dart';
-import 'health_study_forms.dart';
-import 'item_detail_sheets.dart';
 import 'heritage_module_view.dart';
 import 'tasks_plans_views.dart';
-import '../../care/presentation/care_screens.dart';
+import '../../care/presentation/health_screens.dart';
 import '../../kitchen/presentation/kitchen_screens.dart';
 import '../../scholarship/presentation/scholarship_screens.dart';
 import '../../education/presentation/education_screens.dart';
@@ -219,7 +217,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     final pendingTasks = spaceTasks.where((t) => !t.isCompletedAt(now)).length;
     final spacePlans = state.plansForSpace(space);
 
-    final spaceMeds = state.medicinesForSpace(space);
+    final spaceMeds = state.dosesToday(space: space);
     final takenMeds = spaceMeds.where((m) => m.taken).length;
     final spaceVaccines = state.vaccinesForSpace(space);
     final pendingVaccines = spaceVaccines.where((v) => !v.completed).length;
@@ -730,7 +728,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       case 'loans':
         return _buildLoansView(context, state);
       case 'health':
-        return _buildHealthView(context, state);
+        return const HealthView();
       case 'education':
         return const EducationView();
       case 'vehicles':
@@ -1185,237 +1183,6 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
 
   // ==================== 2. HEALTH: VACCINES + MEDICINES (FULL CRUD) ====================
 
-
-  Widget _buildHealthView(BuildContext context, FamilyHubState state) {
-    final spaceVaccines = state.vaccinesForSpace();
-    final spaceMeds = state.medicinesForSpace();
-    final completedShots = spaceVaccines.where((v) => v.completed).length;
-    final ratio =
-        spaceVaccines.isEmpty ? 0.0 : completedShots / spaceVaccines.length;
-
-    return ListView(
-      padding: hubPagePadding(context, top: 8, bottom: 28),
-      children: [
-        const HealthExtrasSection(),
-        SoftSurfaceCard(
-          padding: const EdgeInsets.all(HubSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Sổ tiêm chủng (${state.activeSpace.shortLabel})',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: HubFontSize.body,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  StatusPill(
-                    label: '$completedShots/${spaceVaccines.length} mũi',
-                    backgroundColor: AppTheme.tintEmerald(context),
-                    textColor: AppTheme.onTintEmerald(context),
-                  ),
-                ],
-              ),
-              const SizedBox(height: HubSpacing.sm),
-              ClipRRect(
-                borderRadius: HubRadius.pillAll,
-                child: LinearProgressIndicator(
-                  value: ratio,
-                  minHeight: 7,
-                  backgroundColor: AppTheme.surfaceSecondary(context),
-                  valueColor:
-                      const AlwaysStoppedAnimation(AppTheme.primaryEmerald),
-                ),
-              ),
-              const SizedBox(height: HubSpacing.xs),
-              if (spaceVaccines.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: HubSpacing.sm),
-                  child: Text(
-                    'Chưa có mũi tiêm.',
-                    style: TextStyle(color: AppTheme.muted(context)),
-                  ),
-                ),
-              ...spaceVaccines.map((shot) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Checkbox(
-                      activeColor: AppTheme.primaryEmerald,
-                      value: shot.completed,
-                      onChanged: (_) => state.toggleVaccine(shot.id),
-                    ),
-                    title: Text(
-                      shot.name,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: HubFontSize.small,
-                        decoration:
-                            shot.completed ? TextDecoration.lineThrough : null,
-                      ),
-                    ),
-                    subtitle: Text(
-                      '${shot.memberName} • ${shot.scheduledDate}${shot.clinicNote.isNotEmpty ? "\n${shot.clinicNote}" : ""}',
-                      style: const TextStyle(fontSize: HubFontSize.caption),
-                    ),
-                    trailing: Icon(Icons.chevron_right_rounded,
-                        size: 20, color: AppTheme.muted(context)),
-                    onTap: () => showVaccineDetail(context, state, shot),
-                  )),
-              const SizedBox(height: HubSpacing.xs),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Thêm mũi tiêm mới'),
-                  onPressed: () => showVaccineEditor(context, state),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: HubSpacing.md),
-        SectionHeader(
-          title: 'Tủ thuốc & chuông báo',
-          actionLabel: '+ Thêm thuốc',
-          onAction: () => showMedicineEditor(context, state),
-        ),
-        const SizedBox(height: HubSpacing.xs),
-        SoftSurfaceCard(
-          padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
-          child: spaceMeds.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(HubSpacing.md),
-                  child: Text(
-                    'Chưa có cữ thuốc.',
-                    style: TextStyle(color: AppTheme.muted(context)),
-                  ),
-                )
-              : Column(
-                  children: [
-                    for (var i = 0; i < spaceMeds.length; i++) ...[
-                      if (i > 0)
-                        Divider(
-                          height: 1,
-                          indent: 68,
-                          endIndent: 16,
-                          color: AppTheme.divider(context),
-                        ),
-                      ListTile(
-                        onTap: () =>
-                            showMedicineDetail(context, state, spaceMeds[i]),
-                        leading: SoftIconBadge(
-                          icon: spaceMeds[i].taken
-                              ? Icons.check_circle_rounded
-                              : Icons.medication_rounded,
-                          color: spaceMeds[i].taken
-                              ? AppTheme.primaryEmerald
-                              : AppTheme.loveRose,
-                        ),
-                        // Time lives on the reminder line below, so the
-                        // name stays on one line.
-                        title: Text(
-                          spaceMeds[i].title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: HubFontSize.small,
-                            decoration: spaceMeds[i].taken
-                                ? TextDecoration.lineThrough
-                                : null,
-                          ),
-                        ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${spaceMeds[i].memberName} · ${spaceMeds[i].dosage}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: HubFontSize.caption),
-                            ),
-                            const SizedBox(height: HubSpacing.xxs),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    spaceMeds[i].alarmEnabled
-                                        ? spaceMeds[i].scheduleSummary
-                                        : 'Tạm tắt chuông · ${spaceMeds[i].mealTiming}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: HubFontSize.caption,
-                                      fontWeight: FontWeight.w600,
-                                      color: spaceMeds[i].alarmEnabled
-                                          ? AppTheme.loveRose
-                                          : AppTheme.muted(context),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        isThreeLine: true,
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: spaceMeds[i].alarmEnabled
-                                  ? 'Tạm tắt chuông nhắc'
-                                  : 'Bật lại chuông nhắc',
-                              visualDensity: VisualDensity.compact,
-                              icon: Icon(
-                                spaceMeds[i].alarmEnabled
-                                    ? Icons.notifications_active_rounded
-                                    : Icons.notifications_off_outlined,
-                                size: 20,
-                                color: spaceMeds[i].alarmEnabled
-                                    ? AppTheme.loveRose
-                                    : AppTheme.muted(context),
-                              ),
-                              onPressed: () {
-                                HubHaptics.light();
-                                state.toggleMedicineAlarmEnabled(
-                                  spaceMeds[i].alarmId,
-                                );
-                                showHubSnackBar(
-                                  context,
-                                  spaceMeds[i].alarmEnabled
-                                      ? 'Đã tắt chuông.'
-                                      : 'Đã bật chuông lúc ${spaceMeds[i].timeLabel}.',
-                                  icon: spaceMeds[i].alarmEnabled
-                                      ? Icons.notifications_off_outlined
-                                      : Icons.notifications_active_rounded,
-                                );
-                              },
-                            ),
-                            Checkbox(
-                              value: spaceMeds[i].taken,
-                              activeColor: AppTheme.primaryEmerald,
-                              onChanged: (_) => state
-                                  .toggleMedicineTaken(spaceMeds[i].alarmId),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-        ),
-      ],
-    );
-  }
 
   // ==================== 3. EDUCATION & SCHOLARSHIP (FULL CRUD) ====================
 

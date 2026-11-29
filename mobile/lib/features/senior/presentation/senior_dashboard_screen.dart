@@ -589,7 +589,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             const SizedBox(height: HubSpacing.md),
 
             // 4. BIG TACTILE MEDICINE REMINDER CARDS
-            ...state.medicineDoses.map((dose) => Padding(
+            ...state.seniorDosesToday().map((dose) => Padding(
                   padding: const EdgeInsets.only(bottom: HubSpacing.md),
                   child: SoftSurfaceCard(
                     padding: const EdgeInsets.all(20),

@@ -878,6 +878,65 @@ extension _DemoExtras on FamilyHubState {
         atIso: ago(i * 3, 6, 30).toIso8601String(),
       ));
     }
+    // Medicines: twice a day with a 7-day log (one missed), a short
+    // course ending soon, a count running low.
+    String key(DateTime d) => MedicineDose.dayKey(d);
+    _medicineDoses.addAll([
+      for (final (i, t) in [(0, '07:00'), (1, '19:00')])
+        MedicineDose(
+          alarmId: 9100 + i,
+          title: 'Metformin 500mg',
+          timeLabel: t,
+          dosage: 'Tiểu đường',
+          memberName: 'Bà Nguyễn Thị Hoa',
+          memberIds: const ['fm5'],
+          groupId: 'demo_mg_metformin',
+          mealTiming: 'Sau ăn',
+          pillsPerDose: 1,
+          takenOn: i == 0 ? key(today) : '',
+          takenAtLabel: i == 0 ? '07:10' : null,
+          takenBy: i == 0 ? 'Bà Nguyễn Thị Hoa' : '',
+        ),
+      MedicineDose(
+        alarmId: 9102,
+        title: 'Amoxicillin 250mg',
+        timeLabel: '12:00',
+        dosage: 'Kháng sinh, uống hết đợt',
+        memberName: 'Bé Bắp',
+        memberIds: const ['fm4'],
+        groupId: 'demo_mg_amox',
+        mealTiming: 'Sau ăn',
+        startDate: _dmy(today.subtract(const Duration(days: 4))),
+        endDate: _dmy(today.add(const Duration(days: 2))),
+      ),
+    ]);
+    for (var i = 1; i <= 7; i++) {
+      final d = today.subtract(Duration(days: i));
+      for (final (id, h) in [(9100, 7), (9101, 19)]) {
+        if (i == 1 && id == 9101) continue; // forgot yesterday evening
+        _medTakes.add(MedTake(
+          alarmId: id,
+          groupKey: 'demo_mg_metformin',
+          day: key(d),
+          atIso: DateTime(d.year, d.month, d.day, h, 12).toIso8601String(),
+          byName: i.isEven ? 'Trần Thị Mai' : 'Bà Nguyễn Thị Hoa',
+        ));
+      }
+    }
+    _medTakes.add(MedTake(
+      alarmId: 9100,
+      groupKey: 'demo_mg_metformin',
+      day: key(today),
+      atIso: DateTime(today.year, today.month, today.day, 7, 10).toIso8601String(),
+      byName: 'Bà Nguyễn Thị Hoa',
+    ));
+    _medicineStocks.add(MedicineStock(
+      alarmId: 9100,
+      pillsLeft: 24,
+      perDay: 2,
+      countedAtIso: today.subtract(const Duration(days: 7)).toIso8601String(),
+    ));
+
     // Vaccines: done, coming up, overdue.
     _vaccines.addAll([
       VaccineShot(
