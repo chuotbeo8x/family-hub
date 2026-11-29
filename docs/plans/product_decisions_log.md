@@ -199,6 +199,8 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
 - **Đã làm phần 2 (28/11/2026, v16 nấc 2c):** Sổ Vàng Khuyến Học: phụ huynh nộp giấy khen (ảnh, thành tích, năm học) → ban khuyến học duyệt ở Khuyến học hoặc Hộp thư > Cần duyệt, có thể kèm phần thưởng → lên Bảng vàng; trả lại thì ghi lý do cho phụ huynh xem.
 ---
 
+- **Cập nhật 29/11/2026 (Khuyến học):** đợt khuyến học theo năm học (hạn nộp, ngày trao, quỹ chi, mức thưởng theo loại thành tích); một luồng "Nộp thành tích" cho mọi người, ban khuyến học duyệt (tự điền mức thưởng) hoặc trả lại kèm lý do, người nộp sửa và nộp lại, có thông báo kết quả; chỉ ban khuyến học ghi thẳng, sửa, xoá; "Đã trao" ghi khoản chi vào đợt Quỹ họ, "Huỷ trao" ghi bút toán điều chỉnh; ảnh giấy khen theo sang Bảng vàng; in danh sách vinh danh PDF theo chi; chúc mừng lên bảng tin. Màn Học tập của Gia đình không còn tạo khen thưởng riêng, chỉ dẫn sang Bảng vàng dòng họ.
+
 ## DEC-017: Nâng cấp Chế Độ Người Cao Tuổi (Senior Mode) — Chăm sóc từ xa & Chống bấm nhầm
 - **Trạng thái:** Đã chốt
 - **Quyết định:**

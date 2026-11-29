@@ -1039,6 +1039,13 @@ class ExamSchedule {
   final String notes;
   final AppSpace spaceOwner;
 
+  /// "07:30" or ''.
+  final String time;
+  final String subject;
+
+  /// Score or comment once the exam is over ('' = not entered).
+  final String result;
+
   const ExamSchedule({
     required this.id,
     required this.studentName,
@@ -1047,6 +1054,9 @@ class ExamSchedule {
     this.notes = '',
     this.spaceOwner = AppSpace.family,
     this.memberIds = const [],
+    this.time = '',
+    this.subject = '',
+    this.result = '',
   });
 
   ExamSchedule copyWith({
@@ -1056,6 +1066,9 @@ class ExamSchedule {
     String? notes,
     AppSpace? spaceOwner,
     List<String>? memberIds,
+    String? time,
+    String? subject,
+    String? result,
   }) =>
       ExamSchedule(
         memberIds: memberIds ?? this.memberIds,
@@ -1065,6 +1078,9 @@ class ExamSchedule {
         examDate: examDate ?? this.examDate,
         notes: notes ?? this.notes,
         spaceOwner: spaceOwner ?? this.spaceOwner,
+        time: time ?? this.time,
+        subject: subject ?? this.subject,
+        result: result ?? this.result,
       );
 
   Map<String, dynamic> toJson() => {
@@ -1075,6 +1091,9 @@ class ExamSchedule {
         'examDate': examDate,
         'notes': notes,
         'spaceOwner': spaceOwner.name,
+        'time': time,
+        'subject': subject,
+        'result': result,
       };
 
   factory ExamSchedule.fromJson(Map<String, dynamic> j) => ExamSchedule(
@@ -1083,11 +1102,14 @@ class ExamSchedule {
                 .toList() ??
             const [],
         id: j['id'] as String,
-        studentName: j['studentName'] as String,
-        title: j['title'] as String,
-        examDate: j['examDate'] as String,
+        studentName: j['studentName'] as String? ?? '',
+        title: j['title'] as String? ?? '',
+        examDate: j['examDate'] as String? ?? '',
         notes: j['notes'] as String? ?? '',
         spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
+        time: j['time'] as String? ?? '',
+        subject: j['subject'] as String? ?? '',
+        result: j['result'] as String? ?? '',
       );
 }
 
@@ -2131,6 +2153,9 @@ class FamilyHubState extends ChangeNotifier {
     _vitals.clear();
     _dietTags.clear();
     _classSchedules.clear();
+    _studentProfiles.clear();
+    _termResults.clear();
+    _schoolFees.clear();
     _maintenanceLogs.clear();
     _appliances.clear();
     _applianceRepairs.clear();
@@ -5449,6 +5474,20 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           ));
         }
       }
+      if (isModuleEnabled(OptionalModule.education, AppSpace.family)) {
+        for (final r in studyReminders(now)) {
+          addItem(HubNotification(
+            id: 'live_study_${r.id}',
+            space: AppSpace.family,
+            priority: NotificationPriority.p2Reminder,
+            category: NotificationCategory.task,
+            title: r.title,
+            body: r.body,
+            createdAtIso: nowIso,
+            timeLabel: r.when,
+          ));
+        }
+      }
       // Scholarship round closing within a week.
       final round = openScholarshipRound;
       final due = round == null ? null : parseDdMmYyyy(round.deadline);
@@ -7488,7 +7527,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       weekdays: [2, 4],
       time: '17:30',
       place: 'Trung tâm Apollo Cầu Giấy',
-      driver: 'Mẹ Mai',
+      driver: 'Trần Thị Mai',
+      driverId: 'fm2',
+      monthlyFee: 2400000,
     ),
     const ClassSchedule(
       id: 'cls_2',
@@ -7498,7 +7539,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       weekdays: [7],
       time: '08:00',
       place: 'Bể bơi Thủ Lệ',
-      driver: 'Bố Hùng',
+      driver: 'Nguyễn Hùng',
+      driverId: 'fm1',
     ),
   ];
   final List<MaintenanceLog> _maintenanceLogs = [
@@ -7763,6 +7805,208 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   void removeClassSchedule(String id) {
     _classSchedules.removeWhere((c) => c.id == id);
     _commit();
+  }
+
+  // --- Học tập (Gia đình)
+  final List<StudentProfile> _studentProfiles = [
+    const StudentProfile(
+      personId: 'fm3',
+      school: 'THCS Nghĩa Tân',
+      className: '7A3',
+      teacherName: 'Cô Phạm Thu Hà',
+      teacherPhone: '0983111222',
+    ),
+  ];
+  final List<TermResult> _termResults = [
+    const TermResult(
+      id: 'tr_1',
+      personId: 'fm3',
+      schoolYear: '2025–2026',
+      term: 'Học kỳ I',
+      average: 8.4,
+      rating: 'Tốt',
+      note: 'Toán 9,0; Văn 7,8; Anh 8,6',
+    ),
+    const TermResult(
+      id: 'tr_2',
+      personId: 'fm3',
+      schoolYear: '2025–2026',
+      term: 'Cả năm',
+      average: 8.7,
+      rating: 'Tốt',
+      note: 'Học sinh giỏi cấp quận môn Toán',
+    ),
+  ];
+  final List<SchoolFee> _schoolFees = [
+    const SchoolFee(
+      id: 'sf_1',
+      personId: 'fm3',
+      title: 'Học phí tiếng Anh Apollo',
+      amount: 2400000,
+      dueDate: '05/12/2026',
+      repeat: 'monthly',
+    ),
+  ];
+
+  /// Children shown on the study screen: family members who are someone's
+  /// child or grandchild, plus anyone with study records.
+  List<SpaceMember> get studentMembers {
+    final members = spaceSettings(AppSpace.family).members;
+    final used = <String>{
+      for (final p in _studentProfiles) p.personId,
+      for (final c in _classSchedules) c.personId,
+      for (final e in _examSchedules.where((e) => e.spaceOwner == AppSpace.family)) ...e.memberIds,
+    };
+    return members
+        .where((m) =>
+            used.contains(m.id) ||
+            RegExp(r'^(con|cháu|bé)', caseSensitive: false).hasMatch(m.relation.trim()))
+        .toList();
+  }
+
+  StudentProfile? studentProfileFor(String personId) =>
+      _studentProfiles.where((p) => p.personId == personId).firstOrNull;
+
+  void saveStudentProfile(StudentProfile p) {
+    _studentProfiles.removeWhere((x) => x.personId == p.personId);
+    _studentProfiles.add(p);
+    _commit();
+  }
+
+  /// Oldest first (for the progress chart).
+  List<TermResult> termResultsFor(String personId) =>
+      _termResults.where((r) => r.personId == personId).toList()
+        ..sort((a, b) => a.sortKey.compareTo(b.sortKey));
+
+  void saveTermResult(TermResult r) {
+    final i = _termResults.indexWhere((x) => x.id == r.id);
+    if (i == -1) {
+      _termResults.add(r);
+    } else {
+      _termResults[i] = r;
+    }
+    _commit();
+  }
+
+  void removeTermResult(String id) {
+    _termResults.removeWhere((r) => r.id == id);
+    _commit();
+  }
+
+  /// Unpaid first, soonest due first.
+  List<SchoolFee> schoolFeesFor([String? personId]) {
+    final list = _schoolFees.where((f) => personId == null || f.personId == personId).toList()
+      ..sort((a, b) {
+        if (a.paid != b.paid) return a.paid ? 1 : -1;
+        return (parseDdMmYyyy(a.dueDate) ?? DateTime(2100))
+            .compareTo(parseDdMmYyyy(b.dueDate) ?? DateTime(2100));
+      });
+    return list;
+  }
+
+  void saveSchoolFee(SchoolFee f) {
+    final i = _schoolFees.indexWhere((x) => x.id == f.id);
+    if (i == -1) {
+      _schoolFees.add(f);
+    } else {
+      _schoolFees[i] = f;
+    }
+    _commit();
+  }
+
+  void removeSchoolFee(String id) {
+    _schoolFees.removeWhere((f) => f.id == id);
+    _commit();
+  }
+
+  /// Pays a fee: logged in Thu chi ("Học tập") when [toFinance]; a monthly
+  /// or per-term fee moves its due date on instead of being closed.
+  void paySchoolFee(String id, {bool toFinance = true}) {
+    final i = _schoolFees.indexWhere((f) => f.id == id);
+    if (i == -1) return;
+    final f = _schoolFees[i];
+    if (toFinance && f.amount > 0) {
+      final who = spaceMemberNameById(f.personId);
+      _assetExpense('${f.title}${who.isEmpty ? '' : ' ($who)'}', f.amount, AppSpace.family, 'Học tập');
+    }
+    final due = parseDdMmYyyy(f.dueDate) ?? DateTime.now();
+    _schoolFees[i] = switch (f.repeat) {
+      'monthly' => f.copyWith(dueDate: formatDdMmYyyy(addMonths(due, 1))),
+      'term' => f.copyWith(dueDate: formatDdMmYyyy(addMonths(due, 5))),
+      _ => f.copyWith(paid: true),
+    };
+    _commit();
+  }
+
+  /// School events (họp phụ huynh, nộp giấy tờ, nghỉ học…) from today on.
+  List<CustomCalendarEvent> upcomingSchoolEvents([DateTime? now]) {
+    final t = now ?? DateTime.now();
+    final today = DateTime(t.year, t.month, t.day);
+    return _customEvents
+        .where((e) => e.branch == schoolEventBranch && !e.solarDate.toDateTime().isBefore(today))
+        .toList()
+      ..sort((a, b) => a.solarDate.toDateTime().compareTo(b.solarDate.toDateTime()));
+  }
+
+  void saveExamResult(String examId, String result) {
+    final i = _examSchedules.indexWhere((e) => e.id == examId);
+    if (i == -1) return;
+    _examSchedules[i] = _examSchedules[i].copyWith(result: result.trim());
+    _commit();
+  }
+
+  /// Study reminders: exams within 3 days, school events within 2, fees
+  /// due within 5 (or late), and today's pick-ups for whoever drives.
+  List<({String id, String title, String body, String when})> studyReminders([DateTime? now]) {
+    final t = now ?? DateTime.now();
+    final today = DateTime(t.year, t.month, t.day);
+    final out = <({String id, String title, String body, String when})>[];
+    String name(String id) => spaceMemberNameById(id);
+    for (final e in _examSchedules.where((e) => e.spaceOwner == AppSpace.family && e.result.isEmpty)) {
+      final d = parseDdMmYyyy(e.examDate);
+      if (d == null) continue;
+      final left = d.difference(today).inDays;
+      if (left < 0 || left > 3) continue;
+      out.add((
+        id: 'exam_${e.id}',
+        title: '${left == 0 ? 'Hôm nay' : left == 1 ? 'Mai' : 'Còn $left ngày'} ${e.studentName} thi: ${e.title}',
+        body: [if (e.subject.isNotEmpty) e.subject, if (e.time.isNotEmpty) 'lúc ${e.time}', e.examDate].join(' · '),
+        when: e.examDate,
+      ));
+    }
+    for (final ev in upcomingSchoolEvents(today)) {
+      final left = ev.solarDate.toDateTime().difference(today).inDays;
+      if (left > 2) continue;
+      out.add((
+        id: 'school_${ev.id}',
+        title: '${left == 0 ? 'Hôm nay' : left == 1 ? 'Mai' : 'Còn $left ngày'}: ${ev.title}',
+        body: ev.note.isEmpty ? ev.solarDate.formatted : ev.note,
+        when: ev.solarDate.formatted,
+      ));
+    }
+    for (final f in _schoolFees.where((f) => !f.paid)) {
+      final d = parseDdMmYyyy(f.dueDate);
+      if (d == null) continue;
+      final left = d.difference(today).inDays;
+      if (left > 5) continue;
+      out.add((
+        id: 'fee_${f.id}',
+        title: left < 0 ? 'Quá hạn đóng: ${f.title}' : 'Sắp đến hạn đóng: ${f.title}',
+        body: '${name(f.personId)} · ${formatKm(f.amount)} đ · hạn ${f.dueDate}',
+        when: f.dueDate,
+      ));
+    }
+    final me = spaceMemberForPerson(currentActorPersonId)?.id;
+    for (final c in classesOn(today)) {
+      if (c.driverId.isEmpty || c.driverId != me) continue;
+      out.add((
+        id: 'pickup_${c.id}_${today.month}_${today.day}',
+        title: 'Hôm nay bạn đưa đón ${c.personName}',
+        body: '${c.subject}${c.time.isEmpty ? '' : ' lúc ${c.time}'}${c.place.isEmpty ? '' : ' · ${c.place}'}',
+        when: 'Hôm nay',
+      ));
+    }
+    return out;
   }
 
   // --- Hạn giấy tờ
@@ -9093,9 +9337,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   final List<ExamSchedule> _examSchedules = [
     const ExamSchedule(
       id: 'ex_1',
-      studentName: 'Nguyễn Minh An (Lớp 7)',
+      studentName: 'Nguyễn Minh An',
       memberIds: ['fm3'],
-      title: 'Kỳ thi Học kỳ I - Toán & Tiếng Anh',
+      title: 'Thi học kỳ I',
+      subject: 'Toán, Tiếng Anh',
+      time: '07:30',
       examDate: '18/12/2026',
       notes: 'Ôn tập chương Hình học tam giác & Unit 4-6',
       spaceOwner: AppSpace.family,
@@ -10104,6 +10350,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       'vitals': _vitals.map((e) => e.toJson()).toList(),
       'dietTags': _dietTags,
       'classSchedules': _classSchedules.map((e) => e.toJson()).toList(),
+      'studentProfiles': _studentProfiles.map((e) => e.toJson()).toList(),
+      'termResults': _termResults.map((e) => e.toJson()).toList(),
+      'schoolFees': _schoolFees.map((e) => e.toJson()).toList(),
       'maintenanceLogs': _maintenanceLogs.map((e) => e.toJson()).toList(),
       'appliances': _appliances.map((e) => e.toJson()).toList(),
       'applianceRepairs': _applianceRepairs.map((e) => e.toJson()).toList(),
@@ -10323,6 +10572,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     loadList('medicineStocks', _medicineStocks, MedicineStock.fromJson);
     loadList('vitals', _vitals, VitalReading.fromJson);
     loadList('classSchedules', _classSchedules, ClassSchedule.fromJson);
+    loadList('studentProfiles', _studentProfiles, StudentProfile.fromJson);
+    loadList('termResults', _termResults, TermResult.fromJson);
+    loadList('schoolFees', _schoolFees, SchoolFee.fromJson);
     loadList('maintenanceLogs', _maintenanceLogs, MaintenanceLog.fromJson);
     loadList('appliances', _appliances, HomeAppliance.fromJson);
     loadList('applianceRepairs', _applianceRepairs, ApplianceRepair.fromJson);

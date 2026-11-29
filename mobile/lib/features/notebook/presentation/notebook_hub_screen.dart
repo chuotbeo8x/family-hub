@@ -17,6 +17,7 @@ import 'tasks_plans_views.dart';
 import '../../care/presentation/care_screens.dart';
 import '../../kitchen/presentation/kitchen_screens.dart';
 import '../../scholarship/presentation/scholarship_screens.dart';
+import '../../education/presentation/education_screens.dart';
 import '../../vehicles/presentation/vehicle_screens.dart';
 import '../../appliances/presentation/appliance_screens.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -731,7 +732,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       case 'health':
         return _buildHealthView(context, state);
       case 'education':
-        return _buildEducationView(context, state);
+        return const EducationView();
       case 'vehicles':
         return const VehiclesView();
       case 'notes':
@@ -1418,78 +1419,6 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
 
   // ==================== 3. EDUCATION & SCHOLARSHIP (FULL CRUD) ====================
 
-
-  Widget _buildEducationView(BuildContext context, FamilyHubState state) {
-    final spaceExams = state.examsForSpace();
-    return ListView(
-      padding: hubPagePadding(context, top: 8, bottom: 28),
-      children: [
-        const ClassScheduleSection(),
-        SectionHeader(
-          title: 'Hồ sơ học tập & kỳ thi',
-          actionLabel: '+ Kỳ thi',
-          onAction: () => showExamEditor(context, state),
-        ),
-        const SizedBox(height: HubSpacing.xs),
-        if (spaceExams.isEmpty)
-          SoftSurfaceCard(
-            padding: const EdgeInsets.all(HubSpacing.md),
-            child: Text(
-              'Chưa có lịch thi.',
-              style: TextStyle(color: AppTheme.muted(context)),
-            ),
-          ),
-        ...spaceExams.map((ex) => Padding(
-              padding: const EdgeInsets.only(bottom: HubSpacing.sm),
-              child: SoftSurfaceCard(
-                padding: const EdgeInsets.all(HubSpacing.md),
-                onTap: () => showExamDetail(context, state, ex),
-                child: Row(
-                  children: [
-                    const SoftIconBadge(
-                      icon: Icons.school_rounded,
-                      color: AppTheme.primaryEmerald,
-                      size: 46,
-                    ),
-                    const SizedBox(width: HubSpacing.sm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            ex.title,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: HubFontSize.small,
-                            ),
-                          ),
-                          Text(
-                            '${ex.studentName} • Ngày thi: ${ex.examDate}',
-                            style: const TextStyle(
-                              fontSize: HubFontSize.caption,
-                              color: AppTheme.inkMuted,
-                            ),
-                          ),
-                          if (ex.notes.isNotEmpty)
-                            Text(
-                              ex.notes,
-                              style: TextStyle(
-                                fontSize: HubFontSize.caption,
-                                color: AppTheme.inkSecondaryOf(context),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.edit_outlined,
-                        size: 18, color: AppTheme.muted(context)),
-                  ],
-                ),
-              ),
-            )),
-      ],
-    );
-  }
 
   // ==================== 4. VEHICLES (FULL CRUD + DETAIL) ====================
   // ==================== 5. SHARED NOTES (SPACE ISOLATED + PIN + SENSITIVE LOCK + FULL CRUD) ====================

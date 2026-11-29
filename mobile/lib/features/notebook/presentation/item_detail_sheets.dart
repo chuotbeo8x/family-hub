@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../education/presentation/education_screens.dart';
 
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -118,7 +119,7 @@ void showExamDetail(
       HubDetailLine(Icons.event_outlined, 'Ngày thi', exam.examDate),
     ],
     note: exam.notes,
-    onEdit: () => showExamEditor(context, state, existing: exam),
+    onEdit: () => showExamForm(context, existing: exam),
     onDelete: () => deleteWithUndo(
       context,
       state: state,

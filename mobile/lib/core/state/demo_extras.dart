@@ -42,6 +42,7 @@ extension _DemoExtras on FamilyHubState {
     _demoVehiclesLoans(today);
     _demoAppliances(today);
     _demoScholarship(ago);
+    _demoEducation(today);
     _demoClanFund(ago);
     _demoShopping();
     _demoEvents(today);
@@ -1064,6 +1065,87 @@ extension _DemoExtras on FamilyHubState {
         schoolYear: y,
         roundId: r,
         submittedAtIso: ago(2 + i, 20).toIso8601String(),
+      ));
+    }
+  }
+
+  // ------------------------------------------------------------- Học tập
+  void _demoEducation(DateTime today) {
+    String d(int days) => _dmy(today.add(Duration(days: days)));
+    _studentProfiles.add(const StudentProfile(
+      personId: 'fm4',
+      school: 'Mầm non Hoa Sen',
+      className: 'Lớp Chồi 2',
+      teacherName: 'Cô Lê Minh Thư',
+      teacherPhone: '0912888999',
+    ));
+    _termResults.addAll(const [
+      TermResult(id: 'demo_tr_0', personId: 'fm3', schoolYear: '2023–2024', term: 'Cả năm', average: 7.6, rating: 'Khá'),
+      TermResult(id: 'demo_tr_1', personId: 'fm3', schoolYear: '2024–2025', term: 'Học kỳ I', average: 7.9, rating: 'Khá'),
+      TermResult(id: 'demo_tr_2', personId: 'fm3', schoolYear: '2024–2025', term: 'Cả năm', average: 8.2, rating: 'Tốt'),
+    ]);
+    const past = [
+      ('Kiểm tra giữa kỳ I', 'Toán', -20, '9,0'),
+      ('Kiểm tra giữa kỳ I', 'Ngữ văn', -19, '7,5'),
+      ('Kiểm tra giữa kỳ I', 'Tiếng Anh', -18, ''),
+      ('Thi thử Olympic Toán', 'Toán', -45, 'Giải Nhì cấp trường'),
+    ];
+    for (var i = 0; i < past.length; i++) {
+      final e = past[i];
+      _examSchedules.add(ExamSchedule(
+        id: 'demo_ex_$i',
+        studentName: 'Nguyễn Minh An',
+        memberIds: const ['fm3'],
+        title: e.$1,
+        subject: e.$2,
+        examDate: d(e.$3),
+        time: '07:30',
+        result: e.$4,
+      ));
+    }
+    _examSchedules.add(ExamSchedule(
+      id: 'demo_ex_next',
+      studentName: 'Nguyễn Minh An',
+      memberIds: const ['fm3'],
+      title: 'Kiểm tra 15 phút',
+      subject: 'Vật lý',
+      examDate: d(2),
+      time: '09:00',
+    ));
+    _schoolFees.addAll([
+      SchoolFee(id: 'demo_sf_0', personId: 'fm4', title: 'Học phí mầm non', amount: 3500000, dueDate: d(3), repeat: 'monthly'),
+      SchoolFee(id: 'demo_sf_1', personId: 'fm3', title: 'Quỹ lớp học kỳ I', amount: 300000, dueDate: d(-2)),
+      SchoolFee(id: 'demo_sf_2', personId: 'fm3', title: 'Bảo hiểm y tế học sinh', amount: 884000, dueDate: d(-30), paid: true),
+      SchoolFee(id: 'demo_sf_3', personId: 'fm3', title: 'Tiền ăn bán trú', amount: 1200000, dueDate: d(20), repeat: 'term'),
+    ]);
+    _classSchedules.add(const ClassSchedule(
+      id: 'demo_cls_0',
+      personId: 'fm4',
+      personName: 'Bé Bắp',
+      subject: 'Vẽ',
+      weekdays: [6],
+      time: '09:00',
+      place: 'Nhà văn hoá phường',
+      driver: 'Trần Thị Mai',
+      driverId: 'fm2',
+      monthlyFee: 600000,
+    ));
+    SolarDate sd(DateTime x) => SolarDate(day: x.day, month: x.month, year: x.year);
+    for (final (title, days, note) in [
+      ('Họp phụ huynh cuối học kỳ I', 6, '19:00 tại lớp 7A3, mang sổ liên lạc'),
+      ('Nộp đơn đăng ký bán trú học kỳ II', 1, 'Nộp cho cô chủ nhiệm'),
+      ('Nghỉ học, trường tổ chức thi', 12, ''),
+    ]) {
+      final x = today.add(Duration(days: days));
+      final l = VietnameseLunarCalendar.solarToLunar(sd(x));
+      _customEvents.add(CustomCalendarEvent(
+        id: 'demo_school_$days',
+        title: title,
+        solarDate: sd(x),
+        lunarLabel: '${l.day}/${l.month}',
+        branch: schoolEventBranch,
+        note: note,
+        spaceOwner: AppSpace.family,
       ));
     }
   }

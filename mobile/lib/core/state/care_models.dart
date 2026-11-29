@@ -205,7 +205,13 @@ class ClassSchedule {
   final List<int> weekdays;
   final String time;
   final String place;
+
+  /// Who takes the child (a member id when picked, else just the name).
   final String driver;
+  final String driverId;
+
+  /// Monthly fee in đ; 0 = not entered.
+  final int monthlyFee;
 
   const ClassSchedule({
     required this.id,
@@ -216,6 +222,8 @@ class ClassSchedule {
     this.time = '',
     this.place = '',
     this.driver = '',
+    this.driverId = '',
+    this.monthlyFee = 0,
   });
 
   bool occursOn(DateTime d) => weekdays.contains(d.weekday);
@@ -235,6 +243,8 @@ class ClassSchedule {
         'time': time,
         'place': place,
         'driver': driver,
+        'driverId': driverId,
+        'monthlyFee': monthlyFee,
       };
 
   factory ClassSchedule.fromJson(Map<String, dynamic> j) => ClassSchedule(
@@ -246,8 +256,163 @@ class ClassSchedule {
         time: j['time'] as String? ?? '',
         place: j['place'] as String? ?? '',
         driver: j['driver'] as String? ?? '',
+        driverId: j['driverId'] as String? ?? '',
+        monthlyFee: (j['monthlyFee'] as num?)?.toInt() ?? 0,
       );
 }
+
+/// A child's school card: school, class, the homeroom teacher, the class
+/// group link (Zalo…). One per child, keyed by member id.
+class StudentProfile {
+  final String personId;
+  final String school;
+  final String className;
+  final String teacherName;
+  final String teacherPhone;
+  final String groupLink;
+
+  const StudentProfile({
+    required this.personId,
+    this.school = '',
+    this.className = '',
+    this.teacherName = '',
+    this.teacherPhone = '',
+    this.groupLink = '',
+  });
+
+  Map<String, dynamic> toJson() => {
+        'personId': personId,
+        'school': school,
+        'className': className,
+        'teacherName': teacherName,
+        'teacherPhone': teacherPhone,
+        'groupLink': groupLink,
+      };
+
+  factory StudentProfile.fromJson(Map<String, dynamic> j) => StudentProfile(
+        personId: j['personId'] as String? ?? '',
+        school: j['school'] as String? ?? '',
+        className: j['className'] as String? ?? '',
+        teacherName: j['teacherName'] as String? ?? '',
+        teacherPhone: j['teacherPhone'] as String? ?? '',
+        groupLink: j['groupLink'] as String? ?? '',
+      );
+}
+
+/// Ratings on the school report (Thông tư 22).
+const termRatings = ['Tốt', 'Khá', 'Đạt', 'Chưa đạt'];
+const termNames = ['Học kỳ I', 'Học kỳ II', 'Cả năm'];
+
+/// A term's result: average, rating, a note, the report card photo.
+class TermResult {
+  final String id;
+  final String personId;
+  final String schoolYear;
+  final String term;
+
+  /// Average mark on 10, 0 = not entered.
+  final double average;
+  final String rating;
+  final String note;
+  final String? photoPath;
+
+  const TermResult({
+    required this.id,
+    required this.personId,
+    required this.schoolYear,
+    required this.term,
+    this.average = 0,
+    this.rating = '',
+    this.note = '',
+    this.photoPath,
+  });
+
+  /// Sort key: school year then term order.
+  String get sortKey => '$schoolYear-${termNames.indexOf(term)}';
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'personId': personId,
+        'schoolYear': schoolYear,
+        'term': term,
+        'average': average,
+        'rating': rating,
+        'note': note,
+        'photoPath': photoPath,
+      };
+
+  factory TermResult.fromJson(Map<String, dynamic> j) => TermResult(
+        id: j['id'] as String,
+        personId: j['personId'] as String? ?? '',
+        schoolYear: j['schoolYear'] as String? ?? '',
+        term: j['term'] as String? ?? '',
+        average: (j['average'] as num?)?.toDouble() ?? 0,
+        rating: j['rating'] as String? ?? '',
+        note: j['note'] as String? ?? '',
+        photoPath: j['photoPath'] as String?,
+      );
+}
+
+/// Something to pay for a child's schooling: tuition by term, extra
+/// classes by month, class fund… "Đã đóng" logs it in Thu chi; a monthly
+/// one moves on to next month.
+class SchoolFee {
+  final String id;
+  final String personId;
+  final String title;
+  final int amount;
+
+  /// dd/mm/yyyy.
+  final String dueDate;
+
+  /// 'once' | 'monthly' | 'term' (every 5 months).
+  final String repeat;
+  final bool paid;
+
+  const SchoolFee({
+    required this.id,
+    required this.personId,
+    required this.title,
+    required this.amount,
+    required this.dueDate,
+    this.repeat = 'once',
+    this.paid = false,
+  });
+
+  SchoolFee copyWith({String? dueDate, bool? paid}) => SchoolFee(
+        id: id,
+        personId: personId,
+        title: title,
+        amount: amount,
+        dueDate: dueDate ?? this.dueDate,
+        repeat: repeat,
+        paid: paid ?? this.paid,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'personId': personId,
+        'title': title,
+        'amount': amount,
+        'dueDate': dueDate,
+        'repeat': repeat,
+        'paid': paid,
+      };
+
+  factory SchoolFee.fromJson(Map<String, dynamic> j) => SchoolFee(
+        id: j['id'] as String,
+        personId: j['personId'] as String? ?? '',
+        title: j['title'] as String? ?? '',
+        amount: (j['amount'] as num?)?.toInt() ?? 0,
+        dueDate: j['dueDate'] as String? ?? '',
+        repeat: j['repeat'] as String? ?? 'once',
+        paid: j['paid'] as bool? ?? false,
+      );
+}
+
+/// Branch name that marks a calendar event as a school one (họp phụ
+/// huynh, nộp giấy tờ, ngày nghỉ…).
+const schoolEventBranch = 'Trường học';
 
 /// A service done on a vehicle at an odometer reading (DEC-014).
 class MaintenanceLog {
