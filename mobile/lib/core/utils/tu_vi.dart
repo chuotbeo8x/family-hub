@@ -14,30 +14,30 @@ int canOfYear(int y) => (y + 6) % 10;
 /// Nạp âm of the 60-year cycle, two years each, from Giáp Tý.
 const _napAm = [
   'Hải Trung Kim', 'Lư Trung Hỏa', 'Đại Lâm Mộc', 'Lộ Bàng Thổ', 'Kiếm Phong Kim',
-  'Sơn Đầu Hỏa', 'Giản Hạ Thủy', 'Thành Đầu Thổ', 'Bạch Lạp Kim', 'Dương Liễu Mộc',
-  'Tuyền Trung Thủy', 'Ốc Thượng Thổ', 'Tích Lịch Hỏa', 'Tùng Bách Mộc', 'Trường Lưu Thủy',
+  'Sơn Đầu Hỏa', 'Giản Hạ Thuỷ', 'Thành Đầu Thổ', 'Bạch Lạp Kim', 'Dương Liễu Mộc',
+  'Tuyền Trung Thuỷ', 'Ốc Thượng Thổ', 'Tích Lịch Hỏa', 'Tùng Bách Mộc', 'Trường Lưu Thuỷ',
   'Sa Trung Kim', 'Sơn Hạ Hỏa', 'Bình Địa Mộc', 'Bích Thượng Thổ', 'Kim Bạch Kim',
-  'Phú Đăng Hỏa', 'Thiên Hà Thủy', 'Đại Trạch Thổ', 'Thoa Xuyến Kim', 'Tang Đố Mộc',
-  'Đại Khê Thủy', 'Sa Trung Thổ', 'Thiên Thượng Hỏa', 'Thạch Lựu Mộc', 'Đại Hải Thủy',
+  'Phú Đăng Hỏa', 'Thiên Hà Thuỷ', 'Đại Trạch Thổ', 'Thoa Xuyến Kim', 'Tang Đố Mộc',
+  'Đại Khê Thuỷ', 'Sa Trung Thổ', 'Thiên Thượng Hỏa', 'Thạch Lựu Mộc', 'Đại Hải Thuỷ',
 ];
 
 String napAm(int y) => _napAm[((y - 4) % 60 + 60) % 60 ~/ 2];
 
-/// Kim, Mộc, Thủy, Hỏa or Thổ.
+/// Kim, Mộc, Thuỷ, Hỏa or Thổ.
 String elementOf(int y) => napAm(y).split(' ').last;
 
 /// Tuổi mụ in lunar year [nowYear].
 int tuoiMu(int birthYear, int nowYear) => nowYear - birthYear + 1;
 
-const _starsMale = ['La Hầu', 'Thổ Tú', 'Thủy Diệu', 'Thái Bạch', 'Thái Dương', 'Vân Hán', 'Kế Đô', 'Thái Âm', 'Mộc Đức'];
-const _starsFemale = ['Kế Đô', 'Vân Hán', 'Mộc Đức', 'Thái Âm', 'Thổ Tú', 'La Hầu', 'Thái Dương', 'Thái Bạch', 'Thủy Diệu'];
+const _starsMale = ['La Hầu', 'Thổ Tú', 'Thuỷ Diệu', 'Thái Bạch', 'Thái Dương', 'Vân Hán', 'Kế Đô', 'Thái Âm', 'Mộc Đức'];
+const _starsFemale = ['Kế Đô', 'Vân Hán', 'Mộc Đức', 'Thái Âm', 'Thổ Tú', 'La Hầu', 'Thái Dương', 'Thái Bạch', 'Thuỷ Diệu'];
 
 const starNotes = <String, ({String level, String note})>{
   'Thái Dương': (level: 'Tốt', note: 'Sao tốt, công việc hanh thông, nhất là với nam.'),
   'Thái Âm': (level: 'Tốt', note: 'Sao tốt, có lộc, nhất là với nữ.'),
   'Mộc Đức': (level: 'Tốt', note: 'Sao tốt, gia đạo êm ấm, hợp cưới hỏi.'),
   'Thổ Tú': (level: 'Trung', note: 'Hơi xấu: hay gặp chuyện thị phi, đi xa nên cẩn thận.'),
-  'Thủy Diệu': (level: 'Trung', note: 'Tốt xấu lẫn lộn: có tài lộc, cẩn thận sông nước, lời ăn tiếng nói.'),
+  'Thuỷ Diệu': (level: 'Trung', note: 'Tốt xấu lẫn lộn: có tài lộc, cẩn thận sông nước, lời ăn tiếng nói.'),
   'Vân Hán': (level: 'Trung', note: 'Hơi xấu: dễ nóng nảy, chú ý sức khoẻ, kiện tụng.'),
   'La Hầu': (level: 'Xấu', note: 'Sao xấu, nhất là với nam: cẩn thận tai tiếng, sức khoẻ.'),
   'Kế Đô': (level: 'Xấu', note: 'Sao xấu, nhất là với nữ: dễ hao tài, buồn phiền.'),
@@ -85,8 +85,8 @@ const _hoangOc = ['Nhất Cát', 'Nhì Nghi', 'Tam Địa Sát', 'Tứ Tấn Tà
   return (name: name, good: i == 0 || i == 1 || i == 3);
 }
 
-const _sinh = {'Kim': 'Thủy', 'Thủy': 'Mộc', 'Mộc': 'Hỏa', 'Hỏa': 'Thổ', 'Thổ': 'Kim'};
-const _khac = {'Kim': 'Mộc', 'Mộc': 'Thổ', 'Thổ': 'Thủy', 'Thủy': 'Hỏa', 'Hỏa': 'Kim'};
+const _sinh = {'Kim': 'Thuỷ', 'Thuỷ': 'Mộc', 'Mộc': 'Hỏa', 'Hỏa': 'Thổ', 'Thổ': 'Kim'};
+const _khac = {'Kim': 'Mộc', 'Mộc': 'Thổ', 'Thổ': 'Thuỷ', 'Thuỷ': 'Hỏa', 'Hỏa': 'Kim'};
 
 /// Two people's ages side by side: branches (tam hợp, lục hợp, lục xung)
 /// and elements (sinh, khắc). Score from −2 to +2.

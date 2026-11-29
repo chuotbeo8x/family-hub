@@ -365,13 +365,13 @@ class _PendingRow extends StatelessWidget {
         _day(entry.at),
         if (entry.note.isNotEmpty) entry.note,
       ].join(' · '),
-      trailing: FilledButton(
+      trailing: HubRowAction(
+        label: 'Xác nhận',
         onPressed: () {
           state.confirmFundEntry(entry.id);
           showHubSnackBar(context, 'Đã xác nhận khoản của ${entry.personName}.',
               icon: Icons.check_rounded);
         },
-        child: const Text('Xác nhận'),
       ),
     );
   }

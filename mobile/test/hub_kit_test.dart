@@ -65,7 +65,7 @@ void main() {
     await tester.pumpWidget(host(const Column(children: [
       HubTextField(label: 'Ghi chú', optional: true),
     ])));
-    expect(find.text('Ghi chú (tùy chọn)'), findsOneWidget);
+    expect(find.text('Ghi chú (tuỳ chọn)'), findsOneWidget);
   });
 
   testWidgets('showHubDialog returns true only for the confirm button',

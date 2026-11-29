@@ -133,7 +133,10 @@ class EgoNetworkGraphWidget extends StatelessWidget {
                 Positioned(
                   left: center.dx - 64,
                   top: center.dy - 64,
-                  child: GestureDetector(
+                  child: Semantics(
+                    button: ego != null && onSelectMember != null,
+                    label: ego == null ? 'Giữa sơ đồ' : '${ego.name}, ở giữa sơ đồ',
+                    child: GestureDetector(
                     onTap: (ego != null && onSelectMember != null)
                         ? () => onSelectMember!(ego)
                         : null,
@@ -186,6 +189,7 @@ class EgoNetworkGraphWidget extends StatelessWidget {
                       ),
                     ),
                   ),
+                  ),
                 ),
               ],
             ),
@@ -214,7 +218,12 @@ class _SatelliteChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = AppTheme.isDark(context);
-    return GestureDetector(
+    return Semantics(
+      button: onTap != null,
+      label: '${member.name}, $badge${member.isAlive ? '' : ', đã mất'}',
+      hint: onTap == null ? null : 'Mở hồ sơ',
+      excludeSemantics: true,
+      child: GestureDetector(
       onTap: onTap,
       child: Container(
         width: 116,
@@ -263,6 +272,7 @@ class _SatelliteChip extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

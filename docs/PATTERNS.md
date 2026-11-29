@@ -32,6 +32,20 @@ Một vấn đề — một cách giải. Trước khi viết mới, xem bảng 
 | Chữ cái avatar | `personInitials(name)` / `PersonMonogramAvatar` | `core/widgets/hub_components.dart` |
 | Tiền | `formatVnd(x)` → "21.030.000 đ"; `formatVndDigits(x)` → "21.030.000" | `core/utils/money_format.dart` |
 
-## Thuật ngữ
+## Thuật ngữ (đã chốt 29/11/2026)
 
-Xem bảng đề xuất ở `docs/ui-audit/2026-11-27-ui-audit.md` mục 5 (sẽ chốt khi làm Đợt 4).
+| Khái niệm | Dùng | Không dùng |
+|---|---|---|
+| Nhóm dùng chung dữ liệu | **Cá nhân** · **Gia đình** · **Dòng họ** | "không gian", "tổ ấm", "sổ" trong chữ người dùng thấy |
+| Cây dòng họ | **Gia phả** (sổ), **cây gia phả** (sơ đồ) | Cây Phụ Hệ, Phả hệ |
+| Tiền | **Thu chi** (mục), **Quỹ chung** (số dư chung của nhà), **Quỹ họ** | Thu & Chi, Tài Chính viết hoa |
+| Giấy tờ | **Két giấy tờ** | Két Giấy Tờ |
+| Người trong nhóm | **Thành viên**; "người thân" chỉ trong câu tình cảm | |
+| Phần trong Sổ tay | **Mục** | mô-đun, chức năng |
+| Màn theo tab | **Lịch**, **Hôm nay** | "Tab Lịch" |
+| Bỏ dấu | **Huỷ**, **Tuỳ chọn**, **thuỷ**… (dấu trên chữ cái thứ hai) | Hủy, tùy chọn |
+| Trả lời lời mời | **Đi dự**, **Chưa chắc**, **Không đi** | RSVP |
+| Mã đăng nhập | **Mã 6 số** | OTP, mã xác thực |
+| Xe, thiết bị | **Phương tiện**, **Gia dụng**; chi phí xe vào danh mục **Xe cộ** | |
+
+**Viết hoa:** tiêu đề, tên mục, tên nhóm, nút chỉ viết hoa chữ đầu ("Tài sản & giấy tờ", "Ghi chú nhanh"). Giữ viết hoa cho tên riêng: tên người, địa danh, ngày lễ (Tết Trung Thu, Rằm Tháng Giêng), tiết khí, sao trong Tử vi, "Sổ vàng".

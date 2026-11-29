@@ -18,7 +18,7 @@ class HouseholdTask {
   final String assignee;
   final List<String> assigneeIds;
   final String dueDate; // dd/mm/yyyy
-  final String? dueTime; // HH:mm (tùy chọn)
+  final String? dueTime; // HH:mm (tuỳ chọn)
   /// 'Một lần' | 'Theo giờ' | 'Hằng ngày' | 'Theo thứ' | 'Hằng tuần' | 'Hằng tháng'
   final String recurrence;
   /// Danh sách thứ trong tuần (1 = Thứ 2 ... 7 = Chủ nhật) khi recurrence == 'Theo thứ'.

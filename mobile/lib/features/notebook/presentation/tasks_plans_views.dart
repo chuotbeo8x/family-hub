@@ -212,7 +212,7 @@ void openTaskForm(
               color: AppTheme.accentIndigo,
             ),
             title: const Text(
-              'Giờ (tùy chọn)',
+              'Giờ (tuỳ chọn)',
               style: TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w600),
             ),
             subtitle: Text(

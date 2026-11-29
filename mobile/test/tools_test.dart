@@ -77,11 +77,11 @@ void main() {
   test('tử vi: element, star, limits by lunar year and gender', () {
     expect(napAm(1984), 'Hải Trung Kim');
     expect(napAm(1988), 'Đại Lâm Mộc');
-    expect(napAm(2026), 'Thiên Hà Thủy');
+    expect(napAm(2026), 'Thiên Hà Thuỷ');
     expect(elementOf(1988), 'Mộc');
     final age = tuoiMu(1988, 2026);
     expect(age, 39);
-    expect(starOf(age, male: true), 'Thủy Diệu');
+    expect(starOf(age, male: true), 'Thuỷ Diệu');
     expect(starOf(10, male: true), 'La Hầu');
     expect(starOf(10, male: false), 'Kế Đô');
     expect(kimLau(age), contains('Thê'));

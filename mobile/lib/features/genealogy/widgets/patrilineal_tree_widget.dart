@@ -171,7 +171,15 @@ class PatrilinealTreeWidget extends StatelessWidget {
       // on the card separately.
       child: Semantics(
         button: onSelectMember != null,
-        label: '${member.name}${member.isAlive ? '' : ', đã mất'}',
+        label: [
+          member.name,
+          'đời thứ ${member.generation}',
+          if (!member.isAlive) 'đã mất',
+          if (marriages.isNotEmpty)
+            '${marriages.length == 1 ? 'vợ hoặc chồng' : 'các đời vợ chồng'}: '
+                '${marriages.take(3).map((m) => m.person.name).join(', ')}',
+        ].join(', '),
+        hint: onSelectMember == null ? null : 'Mở hồ sơ',
         child: GestureDetector(
         onTap: onSelectMember == null ? null : () => onSelectMember!(member),
         child: Container(

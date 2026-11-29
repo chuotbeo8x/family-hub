@@ -317,14 +317,14 @@ void main() {
       expect(find.text('Tháng'), findsOneWidget);
       expect(find.byTooltip('Tất cả không gian'), findsOneWidget);
 
-      // Tab 3: Sổ Tay opens as 2-Tier Functional Group Grid WITHOUT redundant Tùy chỉnh button
+      // Tab 3: Sổ Tay opens as 2-Tier Functional Group Grid WITHOUT redundant Tuỳ chỉnh button
       await tester.tap(find.text('Sổ tay'));
       await tester.pumpAndSettle();
       expect(find.text('Sổ tay gia đình'), findsOneWidget);
-      expect(find.text('Tài Chính'), findsOneWidget);
-      expect(find.text('Công Việc & Kế Hoạch'), findsOneWidget);
-      expect(find.text('Nếp Nhà & Ghi Chép'), findsOneWidget);
-      expect(find.text('Tùy chỉnh'), findsNothing);
+      expect(find.text('Tài chính'), findsOneWidget);
+      expect(find.text('Công việc & kế hoạch'), findsOneWidget);
+      expect(find.text('Nếp nhà & ghi chép'), findsOneWidget);
+      expect(find.text('Tuỳ chỉnh'), findsNothing);
 
       // AppBar eye icon toggles Privacy Mode (NOT Senior Mode!)
       // No banner any more: the eye button itself shows the state.
@@ -523,15 +523,15 @@ void main() {
       await tester.tap(find.text('Sổ tay'));
       await tester.pumpAndSettle();
 
-      // Bring Nếp Nhà & Ghi Chép card into viewport and open it
-      await tester.ensureVisible(find.text('Nếp Nhà & Ghi Chép'));
+      // Bring Nếp nhà & ghi chép card into viewport and open it
+      await tester.ensureVisible(find.text('Nếp nhà & ghi chép'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Nếp Nhà & Ghi Chép'));
+      await tester.tap(find.text('Nếp nhà & ghi chép'));
       await tester.pumpAndSettle();
 
-      // Shows 2-tier sub-tabs (Nếp Nhà + Ghi Chú Nhanh) and article title
-      expect(find.text('Nếp Nhà'), findsWidgets);
-      expect(find.text('Ghi Chú Nhanh'), findsOneWidget);
+      // Shows 2-tier sub-tabs (Nếp Nhà + Ghi chú nhanh) and article title
+      expect(find.text('Nếp nhà'), findsWidgets);
+      expect(find.text('Ghi chú nhanh'), findsOneWidget);
       expect(find.text('Văn khấn Rằm & Mùng 1 hằng tháng tại gia'), findsOneWidget);
 
       // Tap article to open full-screen book reader
@@ -569,14 +569,14 @@ void main() {
       await tester.pumpWidget(FamilyHubApp(initialState: state));
       await tester.pumpAndSettle();
 
-      // Go to Sổ Tay -> Nếp Nhà & Ghi Chép -> Ghi Chú Nhanh
+      // Go to Sổ Tay -> Nếp nhà & ghi chép -> Ghi chú nhanh
       await tester.tap(find.text('Sổ tay'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Nếp Nhà & Ghi Chép'));
+      await tester.ensureVisible(find.text('Nếp nhà & ghi chép'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Nếp Nhà & Ghi Chép'));
+      await tester.tap(find.text('Nếp nhà & ghi chép'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Ghi Chú Nhanh'));
+      await tester.tap(find.text('Ghi chú nhanh'));
       await tester.pumpAndSettle();
 
       // Sensitive seed note is masked and secret password is NOT exposed in list
@@ -1460,16 +1460,16 @@ void main() {
         (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
       );
 
-      // Switch to Sổ Tay tab -> open Tài Chính card
+      // Switch to Sổ Tay tab -> open Tài chính card
       await tester.tap(find.text('Sổ tay'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.text('Tài Chính'),
+        find.text('Tài chính'),
         150,
         scrollable: verticalScroll.first,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Tài Chính'));
+      await tester.tap(find.text('Tài chính'));
       await tester.pumpAndSettle();
 
       expect(find.text('Ghi nhanh khoản chi'), findsOneWidget);

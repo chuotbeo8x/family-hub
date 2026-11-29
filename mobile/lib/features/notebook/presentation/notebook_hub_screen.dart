@@ -240,20 +240,20 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     final financeChildren = <_SubModuleEntry>[
       _SubModuleEntry(
         id: 'finance',
-        label: space == AppSpace.clan ? 'Quỹ & Thu Chi' : 'Thu & Chi',
+        label: space == AppSpace.clan ? 'Quỹ & thu chi' : 'Thu chi',
         icon: Icons.account_balance_wallet_rounded,
       ),
       if (state.isModuleEnabled(OptionalModule.loans, space))
         const _SubModuleEntry(
           id: 'loans',
-          label: 'Vay & Trả Góp',
+          label: 'Vay & trả góp',
           icon: Icons.credit_card_rounded,
         ),
     ];
     groups.add(_GroupModuleCardData(
       title: financeChildren.length == 1
-          ? (space == AppSpace.clan ? 'Quỹ Dòng Họ' : 'Thu & Chi')
-          : 'Tài Chính',
+          ? (space == AppSpace.clan ? 'Quỹ dòng họ' : 'Thu chi')
+          : 'Tài chính',
       primaryMetric: space == AppSpace.personal
           ? 'Chi ${state.maskMoney(_shortMoney(spaceExpenseTotal))}'
           : 'Dư ${state.maskMoney(_shortMoney(spaceBalance))}',
@@ -274,8 +274,8 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         _SubModuleEntry(
           id: 'tasks',
           label: space == AppSpace.family
-              ? 'Việc Nhà'
-              : (space == AppSpace.clan ? 'Việc Họ' : 'Việc Cần Làm'),
+              ? 'Việc nhà'
+              : (space == AppSpace.clan ? 'Việc họ' : 'Việc cần làm'),
           icon: Icons.task_alt_rounded,
         ),
       if (state.isModuleEnabled(OptionalModule.plans, space))
@@ -288,7 +288,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     if (workChildren.isNotEmpty) {
       final single = workChildren.length == 1 ? workChildren.first : null;
       groups.add(_GroupModuleCardData(
-        title: single != null ? single.label : 'Công Việc & Kế Hoạch',
+        title: single != null ? single.label : 'Công việc & kế hoạch',
         primaryMetric: single?.id == 'plans'
             ? '${spacePlans.length} kế hoạch'
             : '$pendingTasks việc chưa xong',
@@ -336,7 +336,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     if (lifeChildren.isNotEmpty) {
       final single = lifeChildren.length == 1 ? lifeChildren.first : null;
       groups.add(_GroupModuleCardData(
-        title: single != null ? single.label : 'Chăm Sóc & Đời Sống',
+        title: single != null ? single.label : 'Chăm sóc & đời sống',
         primaryMetric: state.isModuleEnabled(OptionalModule.health, space)
             ? 'Thuốc $takenMeds/${spaceMeds.length}'
             : (state.isModuleEnabled(OptionalModule.education, space)
@@ -360,11 +360,11 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       ));
     }
 
-    // 4. TÀI SẢN & GIẤY TỜ (Két Giấy Tờ + Phương tiện)
+    // 4. TÀI SẢN & GIẤY TỜ (Két giấy tờ + Phương tiện)
     final assetChildren = <_SubModuleEntry>[
       _SubModuleEntry(
         id: 'vault',
-        label: space == AppSpace.clan ? 'Tư Liệu Họ' : 'Két Giấy Tờ',
+        label: space == AppSpace.clan ? 'Tư liệu họ' : 'Két giấy tờ',
         icon: Icons.shield_rounded,
       ),
       if (state.isModuleEnabled(OptionalModule.vehicles, space))
@@ -382,8 +382,8 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     ];
     groups.add(_GroupModuleCardData(
       title: assetChildren.length == 1
-          ? (space == AppSpace.clan ? 'Tư Liệu Họ' : 'Két Giấy Tờ')
-          : 'Tài Sản & Giấy Tờ',
+          ? (space == AppSpace.clan ? 'Tư liệu họ' : 'Két giấy tờ')
+          : 'Tài sản & giấy tờ',
       primaryMetric: '${spaceVaultDocs.length} giấy tờ két',
       secondaryMetric: assetChildren.length > 1
           ? '${spaceVehicles.length} phương tiện'
@@ -402,13 +402,13 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       if (state.isModuleEnabled(OptionalModule.heritage, space))
         const _SubModuleEntry(
           id: 'heritage',
-          label: 'Nếp Nhà',
+          label: 'Nếp nhà',
           icon: Icons.auto_stories_rounded,
         ),
       if (state.isModuleEnabled(OptionalModule.notes, space))
         const _SubModuleEntry(
           id: 'notes',
-          label: 'Ghi Chú Nhanh',
+          label: 'Ghi chú nhanh',
           icon: Icons.sticky_note_2_rounded,
         ),
     ];
@@ -416,7 +416,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       final single =
           knowledgeChildren.length == 1 ? knowledgeChildren.first : null;
       groups.add(_GroupModuleCardData(
-        title: single != null ? single.label : 'Nếp Nhà & Ghi Chép',
+        title: single != null ? single.label : 'Nếp nhà & ghi chép',
         primaryMetric: single?.id == 'notes'
             ? '${spaceNotes.length} ghi chú'
             : '${spaceHeritage.length} bài viết',
@@ -453,14 +453,14 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     if (clanChildren.isNotEmpty) {
       final single = clanChildren.length == 1 ? clanChildren.first : null;
       groups.add(_GroupModuleCardData(
-        title: single != null ? single.label : 'Cội Nguồn & Khuyến Học',
+        title: single != null ? single.label : 'Cội nguồn & khuyến học',
         primaryMetric: single?.id == 'genealogy_book'
             ? '${state.genealogy.members.length} hồ sơ'
             : _shortMoney(totalAwardsVnd),
         secondaryMetric: clanChildren.length > 1
             ? '${spaceAwards.length} suất thưởng'
             : (single?.id == 'genealogy_book'
-                ? 'Xuất Sách Gia Phả & Lịch Giỗ'
+                ? 'Xuất sách gia phả & lịch giỗ'
                 : '${spaceAwards.length} suất khen thưởng'),
         icon: single?.icon ?? Icons.emoji_events_rounded,
         color: AppTheme.primaryAmberDark,
@@ -514,7 +514,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       physics: AppTheme.scrollPhysics,
       padding: hubPagePadding(context, top: 8, bottom: 28),
       children: [
-        // 1. Clean Space Notebook Header (NO redundant Tùy chỉnh button)
+        // 1. Clean Space Notebook Header (NO redundant Tuỳ chỉnh button)
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -2028,8 +2028,8 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         children: [
           SectionHeader(
             title: state.activeSpace == AppSpace.personal
-                ? 'Ghi Chú Riêng Tư (Cá Nhân)'
-                : 'Ghi Chú Dùng Chung (Gia Đình)',
+                ? 'Ghi chú riêng tư (cá nhân)'
+                : 'Ghi chú dùng chung (gia đình)',
           ),
           const SizedBox(height: HubSpacing.sm),
           if (notes.isEmpty)

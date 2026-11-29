@@ -628,7 +628,7 @@ class RelationPresets {
 
   static String groupFor(String relation) {
     final lower = relation.toLowerCase();
-    if (lower == 'khác') return 'Tùy chỉnh';
+    if (lower == 'khác') return 'Tuỳ chỉnh';
     if (lower.contains('cụ') ||
         lower.contains('ông') ||
         lower.contains('bà') ||

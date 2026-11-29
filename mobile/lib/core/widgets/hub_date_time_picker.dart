@@ -83,7 +83,7 @@ class HubDatePickerField extends StatelessWidget {
       firstDate: minDate,
       lastDate: maxDate,
       helpText: label,
-      cancelText: 'Hủy',
+      cancelText: 'Huỷ',
       confirmText: 'Chọn ngày',
     );
     if (picked != null) {
@@ -228,7 +228,7 @@ class HubDatePickerField extends StatelessWidget {
               hasValue
                   ? value
                   : (placeholder ??
-                      (dayMonthOnly ? 'Chọn ngày / tháng' : 'Chọn ngày')),
+                      'Chọn ngày'),
               style: TextStyle(
                 fontSize: HubFontSize.small,
                 fontWeight: hasValue ? FontWeight.w700 : FontWeight.w500,
@@ -322,7 +322,7 @@ class HubTimePickerField extends StatelessWidget {
       context: context,
       initialTime: parseTime(value),
       helpText: label,
-      cancelText: 'Hủy',
+      cancelText: 'Huỷ',
       confirmText: 'Chọn giờ',
       builder: (ctx, child) => MediaQuery(
         data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true),

@@ -576,7 +576,7 @@ class SoftSurfaceCard extends StatelessWidget {
     if (onTap == null) return content;
     final pressable = _PressableScale(child: content);
     return semanticLabel == null
-        ? pressable
+        ? Semantics(container: true, button: true, child: pressable)
         : Semantics(
             button: true,
             label: semanticLabel,
@@ -1081,11 +1081,77 @@ class _FullScreenFormScaffold extends StatefulWidget {
 class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
   bool _saving = false;
 
+  // Unsaved-changes check: a choice made through the form's setState
+  // (chips, dates, pickers) or any text field differing from when the
+  // form opened.
+  final _bodyKey = GlobalKey();
+  bool _ready = false;
+  bool _touched = false;
+  List<String> _initialTexts = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _initialTexts = _texts();
+      _ready = true;
+    });
+  }
+
+  void _formSetState(VoidCallback fn) {
+    setState(fn);
+    if (_ready) _touched = true;
+  }
+
+  List<String> _texts() {
+    final out = <String>[];
+    void visit(Element e) {
+      final w = e.widget;
+      if (w is EditableText) out.add(w.controller.text);
+      e.visitChildren(visit);
+    }
+
+    final root = _bodyKey.currentContext;
+    if (root is Element) root.visitChildren(visit);
+    return out;
+  }
+
+  bool get _hasChanges {
+    if (!_ready) return false;
+    if (_touched) return true;
+    final now = _texts();
+    if (now.length != _initialTexts.length) return true;
+    for (var i = 0; i < now.length; i++) {
+      if (now[i] != _initialTexts[i]) return true;
+    }
+    return false;
+  }
+
+  Future<void> _confirmLeave() async {
+    if (!_hasChanges) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Bỏ thay đổi?'),
+        content: const Text('Những gì bạn vừa nhập chưa được lưu.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Bỏ thay đổi')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Ở lại')),
+        ],
+      ),
+    );
+    if (leave == true && mounted) Navigator.of(context).pop();
+  }
+
   Future<void> _handleSave() async {
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      final shouldClose = await widget.onSave(context, setState);
+      final shouldClose = await widget.onSave(context, _formSetState);
       if (shouldClose && mounted) {
         HubHaptics.light();
         Navigator.of(context).pop();
@@ -1102,12 +1168,17 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
     final color = AppTheme.readableOnWhiteText(
       Theme.of(context).colorScheme.primary,
     );
-    final extras = widget.extraBottomActions?.call(context, setState) ?? const [];
+    final extras = widget.extraBottomActions?.call(context, _formSetState) ?? const [];
 
     // One save button, pinned under the form: always reachable without
     // scrolling and lifted above the keyboard because it sits in the body
     // (which the Scaffold resizes), not in the app bar.
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave();
+      },
+      child: Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: SafeArea(
         child: Column(
@@ -1125,9 +1196,10 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
                   HubSpacing.lg,
                 ),
                 child: Column(
+                  key: _bodyKey,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ...widget.builder(context, setState),
+                    ...widget.builder(context, _formSetState),
                     if (extras.isNotEmpty) ...[
                       HubGap.lg,
                       ...extras,
@@ -1196,6 +1268,7 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -1428,6 +1501,58 @@ class _HubPagedState<T> extends State<HubPaged<T>> {
             onPressed: () => setState(() => _count += widget.pageSize),
           ),
       ],
+    );
+  }
+}
+
+/// Small action at the end of a row or under a card ("Xác nhận", "Duyệt",
+/// "Đã trả"): 34pt tall, tight padding, so it does not outweigh the row.
+/// [outlined] for the secondary choice ("Từ chối").
+class HubRowAction extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+  final bool outlined;
+  final Color? background;
+  final Color? foreground;
+  const HubRowAction({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.outlined = false,
+    this.background,
+    this.foreground,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const size = Size(0, 34);
+    const pad = EdgeInsets.symmetric(horizontal: HubSpacing.sm);
+    const text = TextStyle(
+        fontFamily: AppTheme.fontFamily, fontSize: HubFontSize.small, fontWeight: FontWeight.w700);
+    if (outlined) {
+      return OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          minimumSize: size,
+          padding: pad,
+          visualDensity: VisualDensity.compact,
+          textStyle: text,
+          foregroundColor: foreground,
+        ),
+        onPressed: onPressed,
+        child: Text(label),
+      );
+    }
+    return FilledButton.tonal(
+      style: FilledButton.styleFrom(
+        minimumSize: size,
+        padding: pad,
+        visualDensity: VisualDensity.compact,
+        textStyle: text,
+        backgroundColor: background,
+        foregroundColor: foreground,
+      ),
+      onPressed: onPressed,
+      child: Text(label),
     );
   }
 }

@@ -416,7 +416,7 @@ class VietnameseLunarCalendar {
     'Tiểu Hàn',
     'Đại Hàn',
     'Lập Xuân',
-    'Vũ Thủy',
+    'Vũ Thuỷ',
     'Kinh Trập',
   ];
 

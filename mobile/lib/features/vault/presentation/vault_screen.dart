@@ -31,7 +31,7 @@ class _VaultScreenState extends State<VaultScreen> {
     );
     if (!mounted || !ok) return;
     state.logVaultAudit('Mở khóa két giấy tờ');
-    showHubSnackBar(context, 'Đã mở khóa Két Giấy Tờ.');
+    showHubSnackBar(context, 'Đã mở khóa Két giấy tờ.');
   }
 
   Future<void> _showDocumentEditorDialog(
@@ -145,7 +145,7 @@ class _VaultScreenState extends State<VaultScreen> {
                 HubSelectOption(
                   value: 'CCCD',
                   label: 'CCCD / Hộ chiếu',
-                  subtitle: 'Giấy tờ tùy thân, định danh',
+                  subtitle: 'Giấy tờ tuỳ thân, định danh',
                   icon: Icons.badge_outlined,
                   color: Color(0xFF2563EB),
                 ),
@@ -403,10 +403,10 @@ class _VaultScreenState extends State<VaultScreen> {
               const SizedBox(height: HubSpacing.sm),
               StatusPill(
                 label: item.spaceOwner == 'PERSONAL'
-                    ? 'Két Cá Nhân Riêng Tư'
+                    ? 'Két cá nhân riêng tư'
                     : (item.spaceOwner == 'CLAN'
-                        ? 'Tư Liệu Dòng Họ'
-                        : 'Két Chung Gia Đình'),
+                        ? 'Tư liệu dòng họ'
+                        : 'Két chung gia đình'),
                 backgroundColor: HubColors.success(context).tint,
                 textColor: HubColors.success(context).onTint,
               ),
@@ -737,10 +737,10 @@ class _VaultScreenState extends State<VaultScreen> {
                             const SizedBox(height: HubSpacing.sm),
                             Text(
                               state.activeSpace == AppSpace.clan
-                                  ? 'Tư Liệu Dòng Họ'
+                                  ? 'Tư liệu dòng họ'
                                   : (state.activeSpace == AppSpace.personal
-                                      ? 'Két Giấy Tờ Cá Nhân'
-                                      : 'Két Giấy Tờ Gia Đình'),
+                                      ? 'Két giấy tờ cá nhân'
+                                      : 'Két giấy tờ gia đình'),
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontSize: HubFontSize.display,

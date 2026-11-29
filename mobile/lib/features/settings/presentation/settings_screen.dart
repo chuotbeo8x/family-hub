@@ -609,7 +609,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     TextField(
                       controller: urlCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'Địa chỉ lưu trữ chung (tùy chọn)',
+                        labelText: 'Địa chỉ lưu trữ chung (tuỳ chọn)',
                       ),
                       onSubmitted: (v) => state.setBackendUrl(v),
                     ),
@@ -1884,7 +1884,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+              onPressed: () => Navigator.pop(ctx), child: const Text('Huỷ')),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppTheme.loveRose),
             onPressed: () async {
@@ -2212,7 +2212,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Ủy quyền mở Két Giấy Tờ khi khẩn cấp',
+          title: 'Ủy quyền mở Két giấy tờ khi khẩn cấp',
           children: [
             HubMemberPicker(
               state: state,
@@ -2647,7 +2647,7 @@ void showSpaceMemberEditor(
             TextField(
               controller: noteCtrl,
               decoration: const InputDecoration(
-                labelText: 'Tên gọi ở nhà (tùy chọn)',
+                labelText: 'Tên gọi ở nhà (tuỳ chọn)',
               ),
             ),
             const SizedBox(height: HubSpacing.sm),
@@ -2659,7 +2659,7 @@ void showSpaceMemberEditor(
                     keyboardType: TextInputType.phone,
                     onChanged: (_) => setFormState(() {}),
                     decoration: const InputDecoration(
-                        labelText: 'Số điện thoại (tùy chọn)'),
+                        labelText: 'Số điện thoại (tuỳ chọn)'),
                   ),
                 ),
                 const SizedBox(width: HubSpacing.sm),

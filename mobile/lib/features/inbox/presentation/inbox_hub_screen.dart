@@ -285,15 +285,11 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (action != null)
-            FilledButton.tonal(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 44),
-                padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
-                backgroundColor: role.tint,
-                foregroundColor: role.onTint,
-              ),
+            HubRowAction(
+              label: action,
+              background: role.tint,
+              foreground: role.onTint,
               onPressed: () => _executeNotificationAction(context, state, item),
-              child: Text(action),
             ),
           IconButton(
             tooltip: 'Thêm lựa chọn',
@@ -645,16 +641,16 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   ),
                   const SizedBox(height: HubSpacing.xs),
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => state.rejectClaimRequest(req.id),
-                          child: const Text('Từ chối'),
-                        ),
+                      HubRowAction(
+                        outlined: true,
+                        label: 'Từ chối',
+                        onPressed: () => state.rejectClaimRequest(req.id),
                       ),
                       const SizedBox(width: HubSpacing.xs),
-                      Expanded(
-                        child: FilledButton(
+                      HubRowAction(
+                          label: 'Duyệt',
                           onPressed: () {
                             state.approveClaimRequest(req.id);
                             HubHaptics.medium();
@@ -664,8 +660,6 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                               icon: Icons.verified_user_rounded,
                             );
                           },
-                          child: const Text('Duyệt ngay'),
-                        ),
                       ),
                     ],
                   ),
@@ -698,13 +692,13 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                 iconColor: HubColors.warning(context).fg,
                 title: '${e.personName} · ${state.maskMoney('${formatVndDigits(e.amount)} đ')}',
                 subtitle: state.fundCampaignById(e.campaignId)?.title,
-                trailing: FilledButton(
+                trailing: HubRowAction(
+                  label: 'Xác nhận',
                   onPressed: () {
                     state.confirmFundEntry(e.id);
                     showHubSnackBar(context, 'Đã xác nhận khoản của ${e.personName}.',
                         icon: Icons.check_rounded);
                   },
-                  child: const Text('Xác nhận'),
                 ),
               ),
           ]),
@@ -740,17 +734,17 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   ],
                   const SizedBox(height: HubSpacing.xs),
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () =>
-                              state.resolveTreeChange(r.id, approve: false),
-                          child: const Text('Từ chối'),
-                        ),
+                      HubRowAction(
+                        outlined: true,
+                        label: 'Từ chối',
+                        onPressed: () =>
+                            state.resolveTreeChange(r.id, approve: false),
                       ),
                       const SizedBox(width: HubSpacing.xs),
-                      Expanded(
-                        child: FilledButton(
+                      HubRowAction(
+                          label: r.kind == 'remove' ? 'Duyệt xoá' : 'Đã sửa',
                           onPressed: () {
                             state.resolveTreeChange(r.id, approve: true);
                             showHubSnackBar(
@@ -761,8 +755,6 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                               icon: Icons.check_rounded,
                             );
                           },
-                          child: Text(r.kind == 'remove' ? 'Duyệt xoá' : 'Đã sửa'),
-                        ),
                       ),
                     ],
                   ),

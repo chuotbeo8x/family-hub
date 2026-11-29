@@ -242,7 +242,12 @@ class HubListRow extends StatelessWidget {
                 color: iconColor ?? Theme.of(context).colorScheme.primary,
                 size: 36,
               ));
-    return Material(
+    // Tappable rows read as buttons; unread ones say so.
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      hint: unread ? 'Chưa đọc' : null,
+      child: Material(
       color: highlight?.tint ?? Colors.transparent,
       child: InkWell(
         onTap: onTap,
@@ -314,6 +319,7 @@ class HubListRow extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -480,7 +486,7 @@ Future<void> showHubUpgradeSheet({
 // INPUT
 // ===========================================================================
 
-/// Text field with the label always shown at the top edge, "(tùy chọn)" for
+/// Text field with the label always shown at the top edge, "(tuỳ chọn)" for
 /// optional fields, the right keyboard, and the error under the field —
 /// checked when the person leaves the field.
 class HubTextField extends StatelessWidget {
@@ -521,7 +527,7 @@ class HubTextField extends StatelessWidget {
       autovalidateMode: AutovalidateMode.onUnfocus,
       style: HubText.body(context),
       decoration: InputDecoration(
-        labelText: optional ? '$label (tùy chọn)' : label,
+        labelText: optional ? '$label (tuỳ chọn)' : label,
         hintText: hint,
         prefixIcon: icon == null ? null : Icon(icon, size: 20),
         errorMaxLines: 2,

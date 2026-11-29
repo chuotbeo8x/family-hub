@@ -205,7 +205,7 @@ class HeritageModuleView extends StatefulWidget {
               minLines: 2,
               maxLines: 3,
               decoration: const InputDecoration(
-                labelText: 'Tóm tắt ngắn (tùy chọn)',
+                labelText: 'Tóm tắt ngắn (tuỳ chọn)',
                 alignLabelWithHint: true,
               ),
             ),
@@ -328,7 +328,7 @@ class HeritageModuleView extends StatefulWidget {
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Ảnh minh họa (tùy chọn)',
+          title: 'Ảnh minh họa (tuỳ chọn)',
           children: [
             Row(
               children: [
@@ -634,7 +634,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
             .toList();
         if (found.isEmpty) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Nếp Nhà')),
+            appBar: AppBar(title: const Text('Nếp nhà')),
             body: const Center(child: Text('Bài viết đã được xóa.')),
           );
         }

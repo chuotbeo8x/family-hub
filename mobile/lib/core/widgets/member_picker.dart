@@ -429,7 +429,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
             TextField(
               controller: noteCtrl,
               decoration: const InputDecoration(
-                labelText: 'Tên gọi ở nhà (tùy chọn)',
+                labelText: 'Tên gọi ở nhà (tuỳ chọn)',
               ),
             ),
             const SizedBox(height: HubSpacing.sm),
@@ -459,7 +459,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
               controller: phoneCtrl,
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(
-                labelText: 'Số điện thoại (tùy chọn)',
+                labelText: 'Số điện thoại (tuỳ chọn)',
               ),
             ),
           ],
@@ -813,7 +813,7 @@ Future<bool> verifySensitiveAccess(
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Hủy'),
+            child: const Text('Huỷ'),
           ),
           FilledButton(
             onPressed: () {
@@ -889,7 +889,7 @@ Future<bool> _showCreateAppPinDialog(
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Hủy'),
+            child: const Text('Huỷ'),
           ),
           FilledButton(
             onPressed: () {

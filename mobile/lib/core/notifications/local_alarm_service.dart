@@ -138,7 +138,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
   static const AndroidNotificationDetails _emergencyDetails =
       AndroidNotificationDetails(
     'family_hub_emergency',
-    'Khẩn Cấp & An Toàn Gia Đình',
+    'Khẩn cấp & an toàn gia đình',
     channelDescription: 'Báo SOS và mở Két khẩn cấp',
     importance: Importance.max,
     priority: Priority.max,
@@ -161,7 +161,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
   static const AndroidNotificationDetails _messageDetails =
       AndroidNotificationDetails(
     'family_hub_messages',
-    'Hộp Thư & Tin Nhắn Gia Đình',
+    'Hộp thư & tin nhắn gia đình',
     channelDescription: 'Lời chúc, tin dòng họ, xác nhận đi dự',
     importance: Importance.defaultImportance,
     priority: Priority.defaultPriority,

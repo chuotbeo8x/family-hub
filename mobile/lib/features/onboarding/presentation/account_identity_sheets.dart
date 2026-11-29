@@ -518,7 +518,7 @@ Future<void> showCreateInviteSheet(
                   HubSelectField<String>(
                     label: isSenior
                         ? 'Chọn hồ sơ của Ông/Bà'
-                        : 'Gắn sẵn hồ sơ (tùy chọn)',
+                        : 'Gắn sẵn hồ sơ (tuỳ chọn)',
                     placeholder: isSenior
                         ? 'Chọn Ông/Bà cần ghép máy'
                         : 'Mã cho cả nhóm',
@@ -1251,7 +1251,7 @@ Future<void> showClaimAndMergeSheet(
                 const SizedBox(height: HubSpacing.md),
                 // Section 3: Safe 2-Step Admin / Clan Head Transfer
                 Text(
-                  'Chuyển quyền ${space == AppSpace.clan ? 'Trưởng Họ' : 'Quản Trị Chính'}',
+                  'Chuyển quyền ${space == AppSpace.clan ? 'trưởng họ' : 'quản trị chính'}',
                   style: TextStyle(
                     fontSize: HubFontSize.small,
                     fontWeight: FontWeight.w700,
@@ -1269,7 +1269,7 @@ Future<void> showClaimAndMergeSheet(
                   )
                 else ...[
                   HubSelectField<String>(
-                    label: 'Chọn người nhận quyền ${space == AppSpace.clan ? 'Trưởng Họ' : 'Quản Trị'}',
+                    label: 'Chọn người nhận quyền ${space == AppSpace.clan ? 'trưởng họ' : 'quản trị'}',
                     placeholder: 'Chọn thành viên tin cậy',
                     value: transferToMemberId,
                     leadingIcon: Icons.admin_panel_settings_rounded,
@@ -1288,7 +1288,7 @@ Future<void> showClaimAndMergeSheet(
                   OutlinedButton.icon(
                     icon: const Icon(Icons.swap_horiz_rounded),
                     label: Text(
-                      'Chuyển quyền ${space == AppSpace.clan ? 'Trưởng Họ' : 'Quản Trị'}',
+                      'Chuyển quyền ${space == AppSpace.clan ? 'trưởng họ' : 'quản trị'}',
                     ),
                     onPressed: transferToMemberId == null
                         ? null
@@ -1297,7 +1297,7 @@ Future<void> showClaimAndMergeSheet(
                               ctx,
                               title: 'Xác nhận chuyển quyền?',
                               message:
-                                  'Người được chọn sẽ trở thành ${space == AppSpace.clan ? 'Trưởng Họ' : 'Quản Trị Chính'}.',
+                                  'Người được chọn sẽ trở thành ${space == AppSpace.clan ? 'trưởng họ' : 'quản trị chính'}.',
                               confirmLabel: 'Xác nhận chuyển',
                             );
                             if (!ok) return;
@@ -1398,7 +1398,7 @@ Future<void> showCreateSpaceSheet(
           TextField(
             controller: subtitleCtrl,
             decoration: InputDecoration(
-              labelText: 'Mô tả ngắn (tùy chọn)',
+              labelText: 'Mô tả ngắn (tuỳ chọn)',
             ),
           ),
           if (selectedType == AppSpace.clan) ...[

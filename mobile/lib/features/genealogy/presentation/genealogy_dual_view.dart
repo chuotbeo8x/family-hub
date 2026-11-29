@@ -1130,7 +1130,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             ],
             const SizedBox(height: HubSpacing.sm),
             HubSelectField<String>(
-              label: 'Vợ / Chồng (tùy chọn)',
+              label: 'Vợ / Chồng (tuỳ chọn)',
               sheetTitle: 'Chọn Vợ / Chồng trên Gia phả',
               placeholder: '(Chưa liên kết)',
               value: selectedSpouseId,

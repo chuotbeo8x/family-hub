@@ -458,7 +458,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                   const SizedBox(width: HubSpacing.xxs),
                   IconButton.filledTonal(
                     icon: const Icon(Icons.picture_as_pdf_rounded),
-                    tooltip: 'Xuất PDF Gia Phả & Lịch Giỗ',
+                    tooltip: 'Xuất PDF gia phả & lịch giỗ',
                     onPressed: () => openClanPdfExportPage(context, state),
                   ),
                 ],

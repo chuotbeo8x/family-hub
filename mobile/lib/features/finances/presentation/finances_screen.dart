@@ -168,7 +168,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      item.isIncome ? 'Khoản Thu / Ngân sách' : 'Khoản Chi',
+                      item.isIncome ? 'Khoản Thu / Ngân sách' : 'Khoản chi',
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
                         color: AppTheme.inkSecondaryOf(ctx),
@@ -296,7 +296,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
 
     openFullScreenForm(
       context: context,
-      title: existing == null ? 'Thêm thu / chi' : 'Chỉnh Sửa Giao Dịch',
+      title: existing == null ? 'Thêm thu / chi' : 'Chỉnh sửa giao dịch',
       accentColor: AppTheme.primaryEmeraldDark,
       deleteLabel: existing != null ? 'Xóa giao dịch này' : null,
       onDelete:

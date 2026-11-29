@@ -10,7 +10,7 @@ import 'calendar_item_detail_sheet.dart';
 import '../../../core/utils/money_format.dart';
 
 /// Tab 2: Lịch Âm–Dương Hợp Nhất — Mặc định hiển thị theo Tuần (Week View)
-/// với tùy chọn mở rộng Tháng, bộ lọc theo Không gian & Chủ đề, tự động tổng hợp
+/// với tuỳ chọn mở rộng Tháng, bộ lọc theo Không gian & Chủ đề, tự động tổng hợp
 /// mọi ngày giỗ, rằm/mùng 1, 24 tiết khí, lễ kỷ niệm, hóa đơn, trả góp, tiêm chủng, lịch thi, đăng kiểm xe và sự kiện.
 class CalendarScreen extends StatefulWidget {
   final ScrollController? scrollController;

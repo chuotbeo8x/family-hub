@@ -271,7 +271,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     TextField(
                       controller: _nickCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'Tên gọi ở nhà (tùy chọn)',
+                        labelText: 'Tên gọi ở nhà (tuỳ chọn)',
                         prefixIcon: Icon(Icons.tag_faces_rounded),
                       ),
                     ),
@@ -297,7 +297,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
                 const SizedBox(height: HubSpacing.sm),
                 HubFormSection(
-                  title: 'Liên hệ & Quê quán (tùy chọn)',
+                  title: 'Liên hệ & Quê quán (tuỳ chọn)',
                   children: [
                     HubDatePickerField(
                       label: 'Ngày sinh',
@@ -520,7 +520,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             controller: draft.phoneCtrl,
             keyboardType: TextInputType.phone,
             decoration: const InputDecoration(
-              labelText: 'Số điện thoại (tùy chọn)',
+              labelText: 'Số điện thoại (tuỳ chọn)',
               isDense: true,
             ),
           ),
