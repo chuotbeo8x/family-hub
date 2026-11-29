@@ -390,4 +390,5 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - Tên app trên máy và trong app: **Gia Ký** (thay "Family Hub" ở tên app, tin nhắn mời, chia sẻ, sao lưu, giới thiệu).
   - Icon app: biểu tượng sổ trên nền trắng (icon thích ứng Android + icon thường). Màn khởi động: nền trắng, biểu tượng ở giữa. Màn bắt đầu: logo màu trắng, nhỏ, đặt trong thẻ xanh lục phía trên câu "Gìn giữ nếp nhà…" (chủ dự án chọn kiểu B, nền xanh như cũ).
   - **Giữ màu chính xanh lục** của app (DEC-025); màu hồng đỏ – cam của logo chỉ dùng cho logo.
+- **Cập nhật 29/11/2026:** tagline đổi thành **"Giữ nếp nhà · Nối dòng họ"** để nói tới cả gia đình lẫn dòng họ. Vẫn nằm trong khối chữ như cũ, chạy ngang trước đuôi chữ "ý"; chữ dựng từ font Google Sans Flex Bold (nghiêng nhẹ, viền cùng màu cho đậm). Icon và màn khởi động đổi sang nền gradient, biểu tượng trắng; màn mở app là logo dọc phóng to rồi thu về giữa.
 - **Ghi chú kỹ thuật:** ảnh logo xuất từ SVG ra PNG (`assets/brand/`, `android/.../mipmap-*`, `drawable-*/splash_logo.png`); mã nội bộ (tên gói, kênh thông báo `family_hub_*`, tên lớp) giữ nguyên để không mất dữ liệu và cài đè được bản cũ.

@@ -131,9 +131,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Brand (white on the green card): Gia Ký · Sổ tay gia đình.
+                // Brand (white on the green card): Gia Ký · Giữ nếp nhà · Nối dòng họ.
                 Semantics(
-                  label: 'Gia Ký, sổ tay gia đình',
+                  label: 'Gia Ký, giữ nếp nhà, nối dòng họ',
                   child: ExcludeSemantics(
                     child: Row(
                       children: [
