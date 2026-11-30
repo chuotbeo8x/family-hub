@@ -21,6 +21,10 @@ class PatrilinealTreeWidget extends StatelessWidget {
   /// Hide divorced spouses in this compact view (still in the profile).
   final bool hideDivorced;
 
+  /// People whose descendants are folded away (big clans).
+  final Set<String> collapsedIds;
+  final void Function(String id)? onToggleCollapse;
+
   const PatrilinealTreeWidget({
     super.key,
     this.members = const [],
@@ -30,7 +34,27 @@ class PatrilinealTreeWidget extends StatelessWidget {
     this.marriagesOf,
     this.isAdopted,
     this.hideDivorced = false,
+    this.collapsedIds = const {},
+    this.onToggleCollapse,
   });
+
+  /// Everyone below [id] in the tree.
+  static int descendantCount(String id, List<ClanMember> all) {
+    var n = 0;
+    final stack = [id];
+    final seen = <String>{};
+    while (stack.isNotEmpty) {
+      final cur = stack.removeLast();
+      if (!seen.add(cur)) continue;
+      for (final m in all) {
+        if (m.parentId == cur) {
+          n++;
+          stack.add(m.id);
+        }
+      }
+    }
+    return n;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -94,14 +118,51 @@ class PatrilinealTreeWidget extends StatelessWidget {
     Set<String> visited,
   ) {
     if (!visited.add(node.id)) return const SizedBox.shrink();
-    final children = all.where((m) => m.parentId == node.id).toList();
+    final children = GenealogyState.sortSiblings(all.where((m) => m.parentId == node.id).toList());
     final cardWidth = largeText ? 216.0 : 192.0;
+    final folded = collapsedIds.contains(node.id);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         _buildNodeCard(context, node, cardWidth),
-        if (children.isNotEmpty) ...[
+        if (children.isNotEmpty && onToggleCollapse != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Semantics(
+              button: true,
+              label: folded ? 'Mở nhánh của ${node.name}' : 'Thu gọn nhánh của ${node.name}',
+              child: InkWell(
+                borderRadius: HubRadius.pillAll,
+                onTap: () => onToggleCollapse!(node.id),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppTheme.cardColor(context),
+                    borderRadius: HubRadius.pillAll,
+                    border: Border.all(color: AppTheme.border(context)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(folded ? Icons.expand_more_rounded : Icons.expand_less_rounded,
+                          size: 16, color: AppTheme.muted(context)),
+                      const SizedBox(width: 2),
+                      Text(
+                        folded ? '${descendantCount(node.id, all)} người' : 'Thu gọn',
+                        style: TextStyle(
+                          fontSize: HubFontSize.caption,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.muted(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (children.isNotEmpty && !folded) ...[
           SizedBox(
             height: 36,
             width: children.length == 1

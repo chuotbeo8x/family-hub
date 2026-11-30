@@ -38,6 +38,7 @@ extension _DemoExtras on FamilyHubState {
     _demoInvitations(now, ago, ahead);
     _demoSplits(ago);
     _demoHealth(today, ago);
+    _demoClan(today);
     _demoVault(today);
     _demoVehiclesLoans(today);
     _demoAppliances(today);
@@ -1388,5 +1389,127 @@ extension _DemoExtras on FamilyHubState {
       lunarMonth: gl.month,
       repeatYearlyLunar: true,
     ));
+  }
+
+  // ------------------------------------------------------------ Gia phả
+  /// A big clan: about 150 people over 7 generations in 3 branches, a
+  /// grandfather with two wives, daughters married out, an adopted son,
+  /// the dead with death years and giỗ.
+  void _demoClan(DateTime today) {
+    final g = genealogy;
+    final members = <ClanMember>[];
+    final edges = <RelationEdge>[];
+    var n = 0;
+    const given = [
+      'Bình', 'Cường', 'Dũng', 'Đạt', 'Hải', 'Hiếu', 'Hoà', 'Khang', 'Khôi', 'Lâm',
+      'Long', 'Minh', 'Nam', 'Nghĩa', 'Phong', 'Phúc', 'Quân', 'Quý', 'Sơn', 'Tâm',
+      'Thắng', 'Thịnh', 'Toàn', 'Trung', 'Tú', 'Vinh', 'Việt', 'Vũ',
+    ];
+    const girls = ['Lan', 'Hồng', 'Mai', 'Hạnh', 'Thảo', 'Hương', 'Ngọc', 'Yến', 'Trang', 'Linh'];
+    const middle = {2: 'Khắc', 3: 'Văn', 4: 'Đức', 5: 'Minh', 6: 'Quang', 7: 'Gia'};
+    const wivesFamily = ['Trần', 'Lê', 'Phạm', 'Vũ', 'Đỗ', 'Hoàng', 'Bùi'];
+    String name(int gen, bool girl) {
+      n++;
+      return girl
+          ? 'Nguyễn Thị ${girls[n % girls.length]}'
+          : 'Nguyễn ${middle[gen] ?? 'Văn'} ${given[n % given.length]}';
+    }
+    final nowYear = today.year;
+
+    ClanMember person(String id, String nm, int gen, String branch, String? parent,
+        {required bool girl, int order = 1, String? mother}) {
+      final birth = 1890 + (gen - 1) * 27 + (n * 7) % 9;
+      final dead = (gen <= 4 || (gen == 5 && n.isEven)) && birth < nowYear - 45;
+      final deathYear = dead ? ((birth + 62 + n % 20) < nowYear ? birth + 62 + n % 20 : nowYear - 1) : null;
+      return ClanMember(
+        id: id,
+        name: nm,
+        relation: girl ? (gen >= 6 ? 'Con gái' : 'Con gái (đã lấy chồng)') : 'Con trai',
+        branch: branch,
+        generation: gen,
+        birthYear: birth,
+        isAlive: !dead,
+        deathYear: deathYear,
+        deathLunarDay: dead ? 1 + n % 28 : null,
+        deathLunarMonth: dead ? 1 + n % 12 : null,
+        deathAnniversaryLunar: dead
+            ? '${(1 + n % 28).toString().padLeft(2, '0')}/${(1 + n % 12).toString().padLeft(2, '0')} Âm'
+            : null,
+        parentId: parent,
+        motherId: mother,
+        gender: girl ? 'female' : 'male',
+        birthOrder: order,
+        tabooName: gen <= 3 && !girl ? 'Huý ${given[(n + 3) % given.length]}' : '',
+        side: 'PATERNAL',
+      );
+    }
+
+    void wife(ClanMember husband, int k) {
+      final id = '${husband.id}_w$k';
+      members.add(ClanMember(
+        id: id,
+        name: '${wivesFamily[(n + k) % wivesFamily.length]} Thị ${girls[(n + k + 3) % girls.length]}',
+        relation: 'Vợ',
+        branch: husband.branch,
+        generation: husband.generation,
+        isAlive: husband.isAlive,
+        gender: 'female',
+        side: 'SPOUSE',
+        spouseId: husband.id,
+      ));
+      edges.add(RelationEdge(from: husband.id, to: id, type: 'SPOUSE'));
+    }
+
+    // Children per person by generation: 2 sons and a daughter at the top,
+    // fewer further down.
+    const sons = {3: 2, 4: 2, 5: 2, 6: 1, 7: 1};
+    void grow(ClanMember father, {List<String> wives = const []}) {
+      final gen = father.generation + 1;
+      final count = sons[gen] ?? 0;
+      if (count == 0) return;
+      for (var i = 0; i < count + 1; i++) {
+        final girl = i == count; // the last child a daughter
+        final id = 'demo_g_${father.id}_$i';
+        final kid = person(id, name(gen, girl), gen, father.branch, father.id,
+            girl: girl, order: i + 1, mother: wives.isEmpty ? null : wives[i % wives.length]);
+        members.add(kid);
+        if (!girl) {
+          if (gen <= 6) wife(kid, 0);
+          grow(kid, wives: ['${kid.id}_w0']);
+        }
+      }
+    }
+
+    // Chi 3: ông Thành with two wives, children of each.
+    final root = g.findMember('m1');
+    if (root == null) return;
+    final thanh = person('demo_g_chi3', 'Nguyễn Khắc Thành', 2, 'Chi 3 (Út)', 'm1', girl: false, order: 3);
+    members.add(thanh);
+    wife(thanh, 0);
+    wife(thanh, 1);
+    grow(thanh, wives: ['demo_g_chi3_w0', 'demo_g_chi3_w1']);
+    // More descendants on Chi 1 and Chi 2 (beside the people already there).
+    for (final fid in ['m2', 'm3']) {
+      final f = g.findMember(fid);
+      if (f != null) grow(f);
+    }
+    // An adopted son in Chi 3.
+    final adoptedId = 'demo_g_adopted';
+    members.add(person(adoptedId, 'Nguyễn Văn Nghĩa', 3, 'Chi 3 (Út)', 'demo_g_chi3', girl: false, order: 4));
+    edges.add(RelationEdge(from: 'demo_g_chi3', to: adoptedId, type: 'PARENT_CHILD', adopted: true));
+    // Children lists of fathers.
+    final kidsOf = <String, List<String>>{};
+    for (final m in members) {
+      if (m.parentId != null) {
+        kidsOf.putIfAbsent(m.parentId!, () => []).add(m.id);
+        if (m.id != adoptedId) {
+          edges.add(RelationEdge(from: m.parentId!, to: m.id, type: 'PARENT_CHILD'));
+        }
+      }
+    }
+    g.addMembersQuiet([
+      for (final m in members)
+        m.copyWith(childrenIds: [...m.childrenIds, ...?kidsOf[m.id]]),
+    ], edges: edges);
   }
 }

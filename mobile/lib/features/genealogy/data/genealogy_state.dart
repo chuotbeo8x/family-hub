@@ -105,6 +105,22 @@ class ClanMember {
   final String side; // 'PATERNAL' | 'MATERNAL' | 'SELF' | 'SPOUSE'
   final List<String> childrenIds;
 
+  /// 'male' | 'female' | '' (not set: guessed from name and relation).
+  final String gender;
+
+  /// The mother (a wife of the father) when the father had several.
+  final String? motherId;
+
+  /// 1 = eldest among the father's children; null = by birth year.
+  final int? birthOrder;
+
+  /// Traditional names: tên huý (taboo name), tên tự / thụy hiệu.
+  final String tabooName;
+  final String courtesyName;
+  final int? deathYear;
+  final String birthPlace;
+  final String? portraitPath;
+
   const ClanMember({
     required this.id,
     required this.name,
@@ -135,7 +151,37 @@ class ClanMember {
     this.spouseId,
     this.side = 'PATERNAL',
     this.childrenIds = const [],
+    this.gender = '',
+    this.motherId,
+    this.birthOrder,
+    this.tabooName = '',
+    this.courtesyName = '',
+    this.deathYear,
+    this.birthPlace = '',
+    this.portraitPath,
   });
+
+  /// Guess from Vietnamese names and kinship words.
+  static String guessGender(String name, String relation) {
+    final n = ' ${name.toLowerCase()} ';
+    final r = ' ${relation.toLowerCase()} ';
+    const female = [' bà ', ' mẹ ', ' vợ', ' con gái', ' chị', ' em gái', ' cô ', ' dì', ' thím', ' mợ', ' bác gái', ' cháu gái', ' dâu'];
+    const male = [' ông ', ' bố', ' cha ', ' chồng', ' con trai', ' anh', ' em trai', ' chú', ' bác ', ' cậu', ' cụ khởi tổ', ' trưởng', ' rể', ' cháu trai'];
+    for (final w in female) {
+      if (r.contains(w)) return 'female';
+    }
+    for (final w in male) {
+      if (r.contains(w)) return 'male';
+    }
+    if (n.contains(' thị ')) return 'female';
+    if (n.contains(' văn ') || n.contains(' khắc ') || n.contains(' bá ') || n.contains(' đức ')) return 'male';
+    return '';
+  }
+
+  /// Stored gender, else guessed.
+  String get effectiveGender => gender.isNotEmpty ? gender : guessGender(name, relation);
+  bool get isMale => effectiveGender == 'male';
+  bool get isFemale => effectiveGender == 'female';
 
   bool get hasBurialCoords => burialLat != null && burialLng != null;
 
@@ -181,6 +227,14 @@ class ClanMember {
         'spouseId': spouseId,
         'side': side,
         'childrenIds': childrenIds,
+        if (gender.isNotEmpty) 'gender': gender,
+        if (motherId != null) 'motherId': motherId,
+        if (birthOrder != null) 'birthOrder': birthOrder,
+        if (tabooName.isNotEmpty) 'tabooName': tabooName,
+        if (courtesyName.isNotEmpty) 'courtesyName': courtesyName,
+        if (deathYear != null) 'deathYear': deathYear,
+        if (birthPlace.isNotEmpty) 'birthPlace': birthPlace,
+        if (portraitPath != null) 'portraitPath': portraitPath,
       };
 
   factory ClanMember.fromJson(Map<String, dynamic> json) => ClanMember(
@@ -216,6 +270,16 @@ class ClanMember {
                 ?.map((e) => e.toString())
                 .toList() ??
             const [],
+        // Older saves have no gender: guessed once on load.
+        gender: json['gender'] as String? ??
+            guessGender(json['name'] as String, json['relation'] as String? ?? ''),
+        motherId: json['motherId'] as String?,
+        birthOrder: (json['birthOrder'] as num?)?.toInt(),
+        tabooName: json['tabooName'] as String? ?? '',
+        courtesyName: json['courtesyName'] as String? ?? '',
+        deathYear: (json['deathYear'] as num?)?.toInt(),
+        birthPlace: json['birthPlace'] as String? ?? '',
+        portraitPath: json['portraitPath'] as String?,
       );
 
   /// Same person data under a new id (used when grafting a branch).
@@ -258,8 +322,28 @@ class ClanMember {
     bool clearSpouse = false,
     String? side,
     List<String>? childrenIds,
+    String? gender,
+    String? motherId,
+    bool clearMother = false,
+    int? birthOrder,
+    bool clearBirthOrder = false,
+    String? tabooName,
+    String? courtesyName,
+    int? deathYear,
+    bool clearDeathYear = false,
+    String? birthPlace,
+    String? portraitPath,
+    bool clearPortrait = false,
   }) {
     return ClanMember(
+      gender: gender ?? this.gender,
+      motherId: clearMother ? null : (motherId ?? this.motherId),
+      birthOrder: clearBirthOrder ? null : (birthOrder ?? this.birthOrder),
+      tabooName: tabooName ?? this.tabooName,
+      courtesyName: courtesyName ?? this.courtesyName,
+      deathYear: (clearDeathInfo || clearDeathYear) ? null : (deathYear ?? this.deathYear),
+      birthPlace: birthPlace ?? this.birthPlace,
+      portraitPath: clearPortrait ? null : (portraitPath ?? this.portraitPath),
       id: id,
       name: name ?? this.name,
       relation: relation ?? this.relation,
@@ -320,7 +404,104 @@ class ClanMember {
   }
 }
 
+/// One change to the tree: who, when, what.
+class TreeEdit {
+  final String atIso;
+  final String byName;
+  final String personId;
+  final String personName;
+
+  /// 'add' | 'edit' | 'remove'
+  final String action;
+  final String detail;
+
+  const TreeEdit({
+    required this.atIso,
+    required this.byName,
+    required this.personId,
+    required this.personName,
+    required this.action,
+    this.detail = '',
+  });
+
+  String get actionLabel => switch (action) {
+        'add' => 'Thêm',
+        'remove' => 'Xoá',
+        _ => 'Sửa',
+      };
+
+  Map<String, dynamic> toJson() => {
+        'atIso': atIso,
+        'byName': byName,
+        'personId': personId,
+        'personName': personName,
+        'action': action,
+        if (detail.isNotEmpty) 'detail': detail,
+      };
+
+  factory TreeEdit.fromJson(Map<String, dynamic> j) => TreeEdit(
+        atIso: j['atIso'] as String? ?? '',
+        byName: j['byName'] as String? ?? '',
+        personId: j['personId'] as String? ?? '',
+        personName: j['personName'] as String? ?? '',
+        action: j['action'] as String? ?? 'edit',
+        detail: j['detail'] as String? ?? '',
+      );
+}
+
+/// What changed between two versions of a person, in words.
+String describeMemberChange(ClanMember a, ClanMember b) {
+  final out = <String>[];
+  void f(String label, Object? x, Object? y) {
+    if (x != y) out.add(label);
+  }
+  f('tên', a.name, b.name);
+  f('vai vế', a.relation, b.relation);
+  f('chi', a.branch, b.branch);
+  f('đời', a.generation, b.generation);
+  f('cha', a.parentId, b.parentId);
+  f('mẹ', a.motherId, b.motherId);
+  f('thứ tự anh em', a.birthOrder, b.birthOrder);
+  f('giới tính', a.effectiveGender, b.effectiveGender);
+  f('năm sinh', a.birthYear, b.birthYear);
+  f('ngày sinh', a.birthDate, b.birthDate);
+  f('còn sống / đã mất', a.isAlive, b.isAlive);
+  f('ngày giỗ', a.deathAnniversaryLunar, b.deathAnniversaryLunar);
+  f('năm mất', a.deathYear, b.deathYear);
+  f('tên huý', a.tabooName, b.tabooName);
+  f('tên tự', a.courtesyName, b.courtesyName);
+  f('số điện thoại', a.phone, b.phone);
+  f('tiểu sử', a.biography, b.biography);
+  f('mộ phần', '${a.burialPlace}|${a.burialNote}|${a.burialLat}', '${b.burialPlace}|${b.burialNote}|${b.burialLat}');
+  f('chức danh', a.traditionalTitle, b.traditionalTitle);
+  f('vợ / chồng', a.spouseId, b.spouseId);
+  f('ảnh', a.portraitPath, b.portraitPath);
+  return out.join(', ');
+}
+
 class GenealogyState extends ChangeNotifier {
+  /// Name of whoever is using the app, for the edit history.
+  String Function()? actorName;
+
+  final List<TreeEdit> _history = [];
+  List<TreeEdit> get history => List.unmodifiable(_history.reversed);
+
+  /// Changes to one person, newest first.
+  List<TreeEdit> historyOf(String personId) =>
+      history.where((e) => e.personId == personId).toList();
+
+  void _log(String action, ClanMember m, [String detail = '']) {
+    _history.add(TreeEdit(
+      atIso: DateTime.now().toIso8601String(),
+      byName: actorName?.call() ?? '',
+      personId: m.id,
+      personName: m.name,
+      action: action,
+      detail: detail,
+    ));
+    if (_history.length > 500) _history.removeRange(0, _history.length - 500);
+  }
+
   String _egoMemberId = 'm5';
 
   final List<ClanMember> _members = [
@@ -586,6 +767,7 @@ class GenealogyState extends ChangeNotifier {
       }
     }
     _members.add(member);
+    _log('add', member);
     notifyListeners();
     return const GraphValidationResult(valid: true);
   }
@@ -668,6 +850,8 @@ class GenealogyState extends ChangeNotifier {
     }
 
     _members[idx] = updated;
+    final what = describeMemberChange(old, updated);
+    if (what.isNotEmpty) _log('edit', updated, what);
     notifyListeners();
     return const GraphValidationResult(valid: true);
   }
@@ -689,6 +873,8 @@ class GenealogyState extends ChangeNotifier {
   }
 
   void removeMember(String id) {
+    final gone = findMember(id);
+    if (gone != null) _log('remove', gone);
     _members.removeWhere((m) => m.id == id);
     _edges.removeWhere((e) => e.from == id || e.to == id);
     for (var i = 0; i < _members.length; i++) {
@@ -798,8 +984,254 @@ class GenealogyState extends ChangeNotifier {
     return null;
   }
 
-  List<ClanMember> childrenOf(String parentId) {
-    return _members.where((m) => m.parentId == parentId).toList();
+  /// Children eldest first: by the stored order, then birth year.
+  List<ClanMember> childrenOf(String parentId) =>
+      sortSiblings(_members.where((m) => m.parentId == parentId).toList());
+
+  /// Eldest first: by the stored order when both have one, else by birth
+  /// year (unknown last), then by order.
+  static List<ClanMember> sortSiblings(List<ClanMember> list) {
+    return list
+      ..sort((a, b) {
+        if (a.birthOrder != null && b.birthOrder != null) {
+          final c = a.birthOrder!.compareTo(b.birthOrder!);
+          if (c != 0) return c;
+        }
+        final y = (a.birthYear ?? 9999).compareTo(b.birthYear ?? 9999);
+        if (y != 0) return y;
+        return (a.birthOrder ?? 1000).compareTo(b.birthOrder ?? 1000);
+      });
+  }
+
+  /// Wives / husbands of a person (every marriage).
+  List<ClanMember> spousesOf(String id) => [for (final m in marriagesOf(id)) m.person];
+
+  /// "Con thứ 2" of the father, counting by the sorted order.
+  int siblingRank(ClanMember m) {
+    if (m.parentId == null) return 0;
+    final sibs = childrenOf(m.parentId!);
+    return sibs.indexWhere((x) => x.id == m.id) + 1;
+  }
+
+  /// "Con trưởng", "Con thứ 2", "Con út".
+  String siblingLabel(ClanMember m) {
+    if (m.parentId == null) return '';
+    final sibs = childrenOf(m.parentId!);
+    if (sibs.length < 2) return '';
+    final r = siblingRank(m);
+    final g = m.isFemale ? 'gái' : 'trai';
+    if (r == 1) return 'Con $g trưởng';
+    if (r == sibs.length) return 'Con $g út';
+    return 'Con thứ $r';
+  }
+
+  /// Next free order among a father's children.
+  int nextBirthOrder(String parentId) {
+    final sibs = _members.where((m) => m.parentId == parentId);
+    var maxOrder = 0;
+    for (final x in sibs) {
+      final o = x.birthOrder ?? 0;
+      if (o > maxOrder) maxOrder = o;
+    }
+    return (maxOrder > 0 ? maxOrder : sibs.length) + 1;
+  }
+
+  /// A new child of [parent]: generation, branch and order follow.
+  GraphValidationResult addChildOf(
+    ClanMember parent, {
+    required String name,
+    required String gender,
+    String? motherId,
+    int? birthYear,
+    bool isAlive = true,
+    String? id,
+  }) {
+    return addMember(ClanMember(
+      id: id ?? 'm_${DateTime.now().microsecondsSinceEpoch}',
+      name: name.trim(),
+      relation: gender == 'female' ? 'Con gái' : 'Con trai',
+      branch: parent.branch,
+      generation: parent.generation + 1,
+      birthYear: birthYear,
+      isAlive: isAlive,
+      parentId: parent.id,
+      motherId: motherId,
+      gender: gender,
+      birthOrder: nextBirthOrder(parent.id),
+      side: parent.side == 'SELF' ? 'PATERNAL' : parent.side,
+    ));
+  }
+
+  /// A wife / husband married into the family.
+  GraphValidationResult addSpouseOf(ClanMember person, {required String name, int? birthYear, bool isAlive = true}) {
+    final id = 'm_${DateTime.now().microsecondsSinceEpoch}';
+    final r = addMember(ClanMember(
+      id: id,
+      name: name.trim(),
+      relation: person.isFemale ? 'Chồng' : 'Vợ',
+      branch: person.branch,
+      generation: person.generation,
+      birthYear: birthYear,
+      isAlive: isAlive,
+      gender: person.isFemale ? 'male' : 'female',
+      side: 'SPOUSE',
+    ));
+    if (r.valid) setMarriage(person.id, id, 'married');
+    return r;
+  }
+
+  /// A father above [child] (who had none).
+  GraphValidationResult addParentOf(ClanMember child, {required String name, int? birthYear, bool isAlive = false}) {
+    if (child.parentId != null) {
+      return const GraphValidationResult(valid: false, error: 'HAS_PARENT');
+    }
+    final id = 'm_${DateTime.now().microsecondsSinceEpoch}';
+    final r = addMember(ClanMember(
+      id: id,
+      name: name.trim(),
+      relation: 'Cha',
+      branch: child.branch,
+      generation: child.generation > 1 ? child.generation - 1 : 1,
+      birthYear: birthYear,
+      isAlive: isAlive,
+      gender: 'male',
+      side: child.side,
+    ));
+    if (!r.valid) return r;
+    if (child.generation <= 1) {
+      // Everyone moves one generation down under the new root.
+      for (var i = 0; i < _members.length; i++) {
+        if (_members[i].id != id) _members[i] = _members[i].copyWith(generation: _members[i].generation + 1);
+      }
+    }
+    return updateMember(findMember(child.id)!.copyWith(parentId: id));
+  }
+
+  /// Ancestors of [id], father first.
+  List<String> ancestorsOf(String id) {
+    final out = <String>[];
+    var cur = findMember(id)?.parentId;
+    while (cur != null && !out.contains(cur)) {
+      out.add(cur);
+      cur = findMember(cur)?.parentId;
+    }
+    return out;
+  }
+
+  /// Big trees open folded: the top generations and my own line stay open,
+  /// other branches from my father's generation down start closed.
+  Set<String> defaultCollapsed({int openUpTo = 40}) {
+    final tree = _members.where((m) => m.side == 'PATERNAL' || m.side == 'SELF').toList();
+    if (tree.length <= openUpTo) return {};
+    final ego = findMember(_egoMemberId);
+    final egoGen = ego?.generation ?? 3;
+    final keep = {...ancestorsOf(_egoMemberId), _egoMemberId};
+    final hasKids = {for (final m in tree) if (m.parentId != null) m.parentId!};
+    return {
+      for (final m in tree)
+        if (hasKids.contains(m.id) && !keep.contains(m.id) && m.generation >= egoGen - 1) m.id,
+    };
+  }
+
+  /// Several children at once, one per line: "Tên, 1975, nữ" (year and
+  /// gender optional, in any order; "đã mất" marks the dead).
+  int addChildrenFromLines(ClanMember parent, List<String> lines, {String? motherId, String defaultGender = ''}) {
+    var n = 0;
+    for (final line in lines) {
+      final parts = line.split(RegExp(r'[,;]')).map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
+      if (parts.isEmpty) continue;
+      var name = parts.first;
+      int? year;
+      var g = '';
+      var alive = true;
+      for (final p in parts.skip(1)) {
+        final low = p.toLowerCase();
+        final y = int.tryParse(p);
+        if (y != null && y > 1000 && y < 2200) {
+          year = y;
+        } else if (low == 'nữ' || low == 'gái' || low == 'con gái') {
+          g = 'female';
+        } else if (low == 'nam' || low == 'trai' || low == 'con trai') {
+          g = 'male';
+        } else if (low.contains('mất') || low.contains('khuất')) {
+          alive = false;
+        }
+      }
+      if (g.isEmpty) g = defaultGender.isNotEmpty ? defaultGender : ClanMember.guessGender(name, '');
+      if (g.isEmpty) g = 'male';
+      final r = addChildOf(parent,
+          name: name, gender: g, motherId: motherId, birthYear: year, isAlive: alive,
+          id: 'm_${DateTime.now().microsecondsSinceEpoch}_$n');
+      if (r.valid) n++;
+    }
+    return n;
+  }
+
+  /// Order of a printed gia phả: each person, their wives / husbands, then
+  /// their children eldest first, generation by generation down each line.
+  /// Anyone left over (bên ngoại…) comes last.
+  List<ClanMember> bookOrder() {
+    final tree = _members.where((m) => m.side == 'PATERNAL' || m.side == 'SELF').toList();
+    final ids = {for (final m in tree) m.id};
+    final roots = sortSiblings(tree.where((m) => m.parentId == null || !ids.contains(m.parentId)).toList())
+      ..sort((a, b) => a.generation.compareTo(b.generation));
+    final out = <ClanMember>[];
+    final seen = <String>{};
+    void visit(ClanMember m) {
+      if (!seen.add(m.id)) return;
+      out.add(m);
+      for (final sp in spousesOf(m.id)) {
+        if (seen.add(sp.id)) out.add(sp);
+      }
+      for (final c in childrenOf(m.id)) {
+        visit(c);
+      }
+    }
+    for (final r in roots) {
+      visit(r);
+    }
+    for (final m in _members) {
+      if (seen.add(m.id)) out.add(m);
+    }
+    return out;
+  }
+
+  /// Sample or merged people added without edit-history entries.
+  void addMembersQuiet(Iterable<ClanMember> list, {Iterable<RelationEdge> edges = const []}) {
+    for (final m in list) {
+      if (findMember(m.id) == null) _members.add(m);
+    }
+    _edges.addAll(edges);
+    notifyListeners();
+  }
+
+  /// Đinh: living men of the patrilineal tree (optionally of one branch).
+  int dinhCount({String? branch}) => _members
+      .where((m) =>
+          (m.side == 'PATERNAL' || m.side == 'SELF') &&
+          m.isAlive &&
+          m.isMale &&
+          (branch == null || m.branch == branch))
+      .length;
+
+  /// Head counts for the clan overview.
+  ({int total, int alive, int dead, int dinh, int generations, Map<String, int> byBranch}) stats() {
+    final tree = _members.where((m) => m.side == 'PATERNAL' || m.side == 'SELF' || m.side == 'SPOUSE').toList();
+    final byBranch = <String, int>{};
+    var maxGen = 0;
+    for (final m in tree) {
+      if (m.branch.isNotEmpty) byBranch[m.branch] = (byBranch[m.branch] ?? 0) + 1;
+      if (m.generation > maxGen) maxGen = m.generation;
+    }
+    final alive = tree.where((m) => m.isAlive).length;
+    return (
+      total: tree.length,
+      alive: alive,
+      dead: tree.length - alive,
+      dinh: dinhCount(),
+      generations: maxGen,
+      byBranch: byBranch,
+    );
   }
 
   List<ClanMember> searchMembers({String query = '', String branch = 'Tất cả'}) {
@@ -818,9 +1250,16 @@ class GenealogyState extends ChangeNotifier {
         'egoMemberId': _egoMemberId,
         'members': _members.map((m) => m.toJson()).toList(),
         'edges': _edges.map((e) => e.toJson()).toList(),
+        if (_history.isNotEmpty) 'history': _history.map((e) => e.toJson()).toList(),
       };
 
   void loadFromJson(Map<String, dynamic> json) {
+    final rawHistory = json['history'] as List<dynamic>?;
+    if (rawHistory != null) {
+      _history
+        ..clear()
+        ..addAll(rawHistory.map((e) => TreeEdit.fromJson(Map<String, dynamic>.from(e as Map))));
+    }
     final rawMembers = json['members'] as List<dynamic>?;
     final rawEdges = json['edges'] as List<dynamic>?;
     if (rawMembers != null && rawMembers.isNotEmpty) {

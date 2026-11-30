@@ -162,8 +162,10 @@ void main() {
   group('Senior mode', () {
     testWidgets('grandma answers an invitation with one big tap', (t) async {
       final s = FamilyHubState();
-      s.updateInvitation(
-          s.invitationById('inv_2')!.copyWith(clearDeadline: true));
+      // Keep the sample event ahead of today whatever the date.
+      s.updateInvitation(s.invitationById('inv_2')!.copyWith(
+          clearDeadline: true,
+          eventDateIso: DateTime.now().add(const Duration(days: 3)).toIso8601String()));
       s.setActingMember('fm5'); // Bà Hoa, invited to inv_2
       s.toggleSeniorMode(true);
       // Test glyphs are much wider than the real font: use a wide surface.

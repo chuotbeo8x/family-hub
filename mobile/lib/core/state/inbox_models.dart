@@ -663,6 +663,7 @@ class EventInvitation {
 
   EventInvitation copyWith({
     String? title,
+    String? eventDateIso,
     String? dateLabel,
     List<String>? inviteeIds,
     String? deadlineIso,
@@ -678,7 +679,7 @@ class EventInvitation {
         id: id,
         eventKey: eventKey,
         title: title ?? this.title,
-        eventDateIso: eventDateIso,
+        eventDateIso: eventDateIso ?? this.eventDateIso,
         dateLabel: dateLabel ?? this.dateLabel,
         space: space,
         hostPersonId: hostPersonId,

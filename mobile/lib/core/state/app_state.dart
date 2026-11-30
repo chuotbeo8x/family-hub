@@ -1606,6 +1606,7 @@ class FamilyHubState extends ChangeNotifier {
         cryptoService = cryptoService ?? VaultCryptoService(),
         genealogy = genealogy ?? GenealogyState() {
     this.genealogy.addListener(_onGenealogyChanged);
+    this.genealogy.actorName = () => actingDisplayName;
     _initDefaultSpaceInstances();
     _rebuildPersonRegistry();
     if (withDemoExtras) _addDemoExtras();
@@ -1981,7 +1982,11 @@ class FamilyHubState extends ChangeNotifier {
         id: gm.id,
         fullName: gm.name,
         nickname: isSelf ? _userProfile.nickname : (existing?.nickname ?? ''),
-        gender: existing?.gender ?? _inferGender(gm.name, gm.relation),
+        gender: gm.gender == 'male'
+            ? PersonGender.male
+            : (gm.gender == 'female'
+                ? PersonGender.female
+                : (existing?.gender ?? _inferGender(gm.name, gm.relation))),
         birthDate: gm.birthDate ?? existing?.birthDate,
         birthYear: gm.birthYear ?? existing?.birthYear,
         phone: gm.phone.isNotEmpty ? gm.phone : (existing?.phone ?? ''),
