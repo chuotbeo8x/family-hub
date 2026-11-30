@@ -1,5 +1,11 @@
+import 'dart:io';
 import 'dart:typed_data';
+import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter/material.dart';
+import '../../../core/widgets/hub_date_time_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -45,8 +51,12 @@ class _VaultScreenState extends State<VaultScreen> {
     // Clan papers stay in the clan; family and personal papers move only
     // between those two.
     final isClan = spaceOwner == 'CLAN';
-    String docType = existing?.type ?? (isClan ? 'Sắc phong' : 'CCCD');
-    String? pickedImagePath;
+    String? docType = existing?.type;
+    final pickedImages = <String>[];
+    var clearPhotos = false;
+    final numberCtrl = TextEditingController(text: existing?.docNumber ?? '');
+    List<String> ownerIds = const [];
+    String ownerName = existing?.ownerName ?? '';
     DateTime? expiry = existing == null
         ? null
         : FamilyHubState.parseDdMmYyyy(existing.expiryDate);
@@ -64,8 +74,8 @@ class _VaultScreenState extends State<VaultScreen> {
           ? null
           : () => state.removeVaultDocument(existing.id),
       onSave: (pageCtx, setFormState) async {
-        if (titleCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Nhập tên giấy tờ.');
+        if (titleCtrl.text.trim().isEmpty || docType == null) {
+          showHubSnackBar(pageCtx, 'Nhập tên và chọn loại giấy tờ.');
           return false;
         }
         final now = DateTime.now();
@@ -73,27 +83,42 @@ class _VaultScreenState extends State<VaultScreen> {
             '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
         final docId = existing?.id ?? 'v_${now.millisecondsSinceEpoch}';
 
-        String? encPath = existing?.encryptedFilePath;
-        String? ivBase64 = existing?.ivBase64;
-        String sizeLabel =
-            existing?.encryptedSize ?? 'Ghi chú • Đã khóa bảo mật';
-
-        if (pickedImagePath != null) {
-          final encRes = await state.cryptoService
-              .encryptAndStoreFile(pickedImagePath!, docId);
-          encPath = encRes.encryptedFilePath;
-          ivBase64 = encRes.ivBase64;
-          final kb = (encRes.plainSizeBytes / 1024).round();
-          sizeLabel = kb >= 1024
-              ? '${(kb / 1024).toStringAsFixed(1)} MB · đã khoá'
-              : '$kb KB · đã khoá';
+        String? encPath = clearPhotos ? null : existing?.encryptedFilePath;
+        String? ivBase64 = clearPhotos ? null : existing?.ivBase64;
+        final pagePaths = [if (!clearPhotos) ...?existing?.pagePaths];
+        final pageIvs = [if (!clearPhotos) ...?existing?.pageIvs];
+        if (clearPhotos && existing != null) {
+          await state.cryptoService.deleteStoredFile(existing.encryptedFilePath);
+          for (final pth in existing.pagePaths) {
+            await state.cryptoService.deleteStoredFile(pth);
+          }
         }
+        var totalKb = 0;
+        for (var i = 0; i < pickedImages.length; i++) {
+          // First photo is the cover; the rest are extra pages.
+          final fileId = encPath == null ? docId : '${docId}_p${now.microsecondsSinceEpoch}_$i';
+          final encRes = await state.cryptoService.encryptAndStoreFile(pickedImages[i], fileId);
+          totalKb += (encRes.plainSizeBytes / 1024).round();
+          if (encPath == null) {
+            encPath = encRes.encryptedFilePath;
+            ivBase64 = encRes.ivBase64;
+          } else {
+            pagePaths.add(encRes.encryptedFilePath);
+            pageIvs.add(encRes.ivBase64);
+          }
+        }
+        final pages = (encPath == null ? 0 : 1) + pagePaths.length;
+        String sizeLabel = pages == 0
+            ? 'Chưa có ảnh · đã khoá'
+            : (pickedImages.isEmpty && !clearPhotos
+                ? (existing?.encryptedSize ?? '$pages ảnh · đã khoá')
+                : '$pages ảnh${totalKb > 0 ? ' · ${totalKb >= 1024 ? '${(totalKb / 1024).toStringAsFixed(1)} MB' : '$totalKb KB'}' : ''} · đã khoá');
 
         if (existing == null) {
           state.addVaultDocument(VaultDocument(
             id: docId,
             title: titleCtrl.text.trim(),
-            type: docType,
+            type: docType!,
             encryptedSize: sizeLabel,
             updatedAt: d,
             spaceOwner: spaceOwner,
@@ -101,6 +126,10 @@ class _VaultScreenState extends State<VaultScreen> {
             encryptedFilePath: encPath,
             ivBase64: ivBase64,
             expiryDate: expiryText(),
+            ownerName: ownerName,
+            docNumber: numberCtrl.text.trim(),
+            pagePaths: pagePaths,
+            pageIvs: pageIvs,
           ));
         } else {
           state.updateVaultDocument(existing.copyWith(
@@ -113,6 +142,11 @@ class _VaultScreenState extends State<VaultScreen> {
             encryptedFilePath: encPath,
             ivBase64: ivBase64,
             expiryDate: expiryText(),
+            ownerName: ownerName,
+            docNumber: numberCtrl.text.trim(),
+            pagePaths: pagePaths,
+            pageIvs: pageIvs,
+            clearPhotos: encPath == null,
           ));
         }
         return true;
@@ -129,8 +163,9 @@ class _VaultScreenState extends State<VaultScreen> {
             ),
             const SizedBox(height: HubSpacing.sm),
             HubSelectField<String>(
-              label: 'Phân loại',
-              sheetTitle: 'Chọn phân loại giấy tờ',
+              label: 'Loại giấy tờ',
+              sheetTitle: 'Chọn loại giấy tờ',
+              placeholder: 'Chọn loại',
               value: docType,
               options: isClan
                   ? const [
@@ -206,33 +241,38 @@ class _VaultScreenState extends State<VaultScreen> {
               },
             ),
             const SizedBox(height: HubSpacing.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    icon: const Icon(Icons.event_busy_outlined),
-                    label: Text(expiry == null
-                        ? 'Ngày hết hạn (nếu có)'
-                        : 'Hết hạn: ${expiryText()}'),
-                    onPressed: () async {
-                      final now = DateTime.now();
-                      final d = await showDatePicker(
-                        context: pageCtx,
-                        firstDate: DateTime(now.year - 5),
-                        lastDate: DateTime(now.year + 30),
-                        initialDate: expiry ?? now.add(const Duration(days: 365)),
-                      );
-                      if (d != null) setFormState(() => expiry = d);
-                    },
-                  ),
+            if (!isClan) ...[
+              HubMemberPicker(
+                state: state,
+                space: AppSpace.family,
+                label: 'Giấy tờ của ai',
+                includeClanRelatives: false,
+                allowClear: true,
+                selectedIds: ownerIds,
+                fallbackSelectedText: ownerName,
+                onSelected: (picked) => setFormState(() {
+                  ownerIds = picked.map((c) => c.id).toList();
+                  ownerName = picked.isEmpty ? '' : picked.first.name;
+                }),
+              ),
+              const SizedBox(height: HubSpacing.sm),
+              TextField(
+                controller: numberCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Số giấy tờ (nếu có)',
+                  helperText: 'Hiện che bớt, bấm để chép khi cần điền giấy.',
                 ),
-                if (expiry != null)
-                  IconButton(
-                    tooltip: 'Bỏ ngày hết hạn',
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () => setFormState(() => expiry = null),
-                  ),
-              ],
+              ),
+              const SizedBox(height: HubSpacing.sm),
+            ],
+            HubDatePickerField(
+              label: 'Ngày hết hạn',
+              placeholder: 'Không hết hạn',
+              value: expiryText(),
+              allowClear: true,
+              firstDate: DateTime(DateTime.now().year - 5),
+              lastDate: DateTime(DateTime.now().year + 30),
+              onChanged: (v) => setFormState(() => expiry = FamilyHubState.parseDdMmYyyy(v)),
             ),
             if (expiry != null)
               Padding(
@@ -298,7 +338,7 @@ class _VaultScreenState extends State<VaultScreen> {
                           imageQuality: 85,
                         );
                         if (xfile != null) {
-                          setFormState(() => pickedImagePath = xfile.path);
+                          setFormState(() => pickedImages.add(xfile.path));
                         }
                       } catch (_) {}
                     },
@@ -319,7 +359,7 @@ class _VaultScreenState extends State<VaultScreen> {
                           imageQuality: 85,
                         );
                         if (xfile != null) {
-                          setFormState(() => pickedImagePath = xfile.path);
+                          setFormState(() => pickedImages.add(xfile.path));
                         }
                       } catch (_) {}
                     },
@@ -327,15 +367,28 @@ class _VaultScreenState extends State<VaultScreen> {
                 ),
               ],
             ),
-            if (pickedImagePath != null) ...[
-              const SizedBox(height: HubSpacing.sm),
-              StatusPill(
-                label: 'Đã chọn ảnh',
-                backgroundColor: HubColors.success(context).tint,
-                textColor: HubColors.success(context).onTint,
-                fontSize: HubFontSize.caption,
+            const SizedBox(height: HubSpacing.xs),
+            Builder(builder: (_) {
+              final t = [
+                if (existing != null && existing.pageCount > 0 && !clearPhotos) 'Đang có ${existing.pageCount} ảnh',
+                if (pickedImages.isNotEmpty) 'thêm ${pickedImages.length} ảnh mới',
+                if (clearPhotos) 'sẽ bỏ ảnh cũ',
+              ].join(', ');
+              return Text(
+                t.isEmpty
+                    ? 'Chụp đủ các mặt, các trang (CCCD 2 mặt, sổ đỏ nhiều trang). Ảnh được khoá trên máy.'
+                    : '$t.',
+                style: HubText.caption(pageCtx),
+              );
+            }),
+            if (existing != null && existing.pageCount > 0 && !clearPhotos)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => setFormState(() => clearPhotos = true),
+                  child: const Text('Bỏ các ảnh cũ, chụp lại'),
+                ),
               ),
-            ],
           ],
         ),
       ],
@@ -347,12 +400,14 @@ class _VaultScreenState extends State<VaultScreen> {
     VaultDocument item,
   ) async {
     state.logVaultAudit('Mở ${item.title}');
-    Uint8List? decryptedBytes;
+    final pages = <Uint8List>[];
     if (item.hasEncryptedAttachment) {
-      decryptedBytes = await state.cryptoService.decryptStoredFile(
-        item.encryptedFilePath!,
-        item.ivBase64!,
-      );
+      final b = await state.cryptoService.decryptStoredFile(item.encryptedFilePath!, item.ivBase64!);
+      if (b != null) pages.add(b);
+    }
+    for (var i = 0; i < item.pagePaths.length && i < item.pageIvs.length; i++) {
+      final b = await state.cryptoService.decryptStoredFile(item.pagePaths[i], item.pageIvs[i]);
+      if (b != null) pages.add(b);
     }
     if (!mounted) return;
 
@@ -389,7 +444,12 @@ class _VaultScreenState extends State<VaultScreen> {
                         ),
                         const SizedBox(height: HubSpacing.xxs),
                         Text(
-                          '${item.type} • ${item.encryptedSize} • ${item.updatedAt}',
+                          [
+                      item.type,
+                      if (item.ownerName.isNotEmpty) item.ownerName,
+                      if (item.expiryDate.isNotEmpty) 'hết hạn ${item.expiryDate}',
+                      item.encryptedSize,
+                    ].join(' • '),
                           style: const TextStyle(
                             fontSize: HubFontSize.caption,
                             color: AppTheme.inkMuted,
@@ -425,24 +485,81 @@ class _VaultScreenState extends State<VaultScreen> {
                   ),
                 ),
               ],
-              if (decryptedBytes != null) ...[
+              if (item.ownerName.isNotEmpty || item.docNumber.isNotEmpty || item.expiryDate.isNotEmpty) ...[
                 const SizedBox(height: HubSpacing.sm),
-                const Text(
-                  'Bản chụp giấy tờ đính kèm:',
-                  style: TextStyle(
+                if (item.ownerName.isNotEmpty)
+                  Text('Của: ${item.ownerName}', style: const TextStyle(fontSize: HubFontSize.small)),
+                if (item.expiryDate.isNotEmpty)
+                  Text('Hết hạn: ${item.expiryDate}', style: const TextStyle(fontSize: HubFontSize.small)),
+                if (item.docNumber.isNotEmpty)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text('Số: ${item.maskedNumber}',
+                            style: const TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w700)),
+                      ),
+                      TextButton.icon(
+                        icon: const Icon(Icons.copy_rounded, size: 16),
+                        label: const Text('Chép số'),
+                        onPressed: () async {
+                          await Clipboard.setData(ClipboardData(text: item.docNumber));
+                          state.logVaultAudit('Chép số ${item.title}');
+                          if (ctx.mounted) showHubSnackBar(ctx, 'Đã chép số giấy tờ.');
+                        },
+                      ),
+                    ],
+                  ),
+              ],
+              if (pages.isNotEmpty) ...[
+                const SizedBox(height: HubSpacing.sm),
+                Text(
+                  pages.length == 1 ? 'Ảnh giấy tờ' : 'Ảnh giấy tờ (${pages.length} trang, vuốt ngang)',
+                  style: const TextStyle(
                     fontSize: HubFontSize.caption,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.primaryEmeraldDark,
                   ),
                 ),
                 const SizedBox(height: HubSpacing.xs),
-                ClipRRect(
-                  borderRadius: HubRadius.smAll,
-                  child: Image.memory(
-                    decryptedBytes,
-                    height: 220,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
+                SizedBox(
+                  height: 220,
+                  child: PageView(
+                    children: [
+                      for (final b in pages)
+                        Padding(
+                          padding: const EdgeInsets.only(right: HubSpacing.xs),
+                          child: ClipRRect(
+                            borderRadius: HubRadius.smAll,
+                            child: Image.memory(b, fit: BoxFit.contain),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: HubSpacing.xs),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.ios_share_rounded, size: 18),
+                    label: hubButtonLabel('Gửi ảnh giấy tờ'),
+                    onPressed: () async {
+                      final ok = await confirmDeleteDialog(
+                        ctx,
+                        title: 'Gửi ảnh giấy tờ?',
+                        message: 'Ảnh sẽ rời khỏi két, không còn được khoá. Chỉ gửi cho người tin cậy.',
+                        confirmLabel: 'Gửi',
+                      );
+                      if (!ok) return;
+                      final dir = await getTemporaryDirectory();
+                      final files = <XFile>[];
+                      for (var i = 0; i < pages.length; i++) {
+                        final f = File(p.join(dir.path, 'giay_to_${item.id}_$i.jpg'));
+                        await f.writeAsBytes(pages[i], flush: true);
+                        files.add(XFile(f.path));
+                      }
+                      state.logVaultAudit('Gửi ảnh ${item.title}');
+                      await SharePlus.instance.share(ShareParams(files: files, subject: item.title));
+                    },
                   ),
                 ),
               ],
@@ -1009,7 +1126,12 @@ class _VaultDocRow extends StatelessWidget {
                   ),
                   const SizedBox(height: HubSpacing.xxs),
                   Text(
-                    '${item.type} • ${item.encryptedSize} • ${item.updatedAt}',
+                    [
+                      item.type,
+                      if (item.ownerName.isNotEmpty) item.ownerName,
+                      if (item.expiryDate.isNotEmpty) 'hết hạn ${item.expiryDate}',
+                      item.encryptedSize,
+                    ].join(' • '),
                     style: TextStyle(
                       fontSize: HubFontSize.caption,
                       color: AppTheme.muted(context),

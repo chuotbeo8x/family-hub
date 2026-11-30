@@ -1010,6 +1010,17 @@ extension _DemoExtras on FamilyHubState {
         updatedAt: _dmy(today.subtract(Duration(days: 5 + i * 9))),
         spaceOwner: r.$3,
         expiryDate: r.$4,
+        // Whose paper, from the title.
+        ownerName: r.$3 == 'CLAN'
+            ? ''
+            : (r.$1.contains('Bắp')
+                ? 'Bé Bắp'
+                : (r.$1.contains('An')
+                    ? 'Nguyễn Minh An'
+                    : (r.$1.contains('Mai') ? 'Trần Thị Mai' : (r.$1.contains('Hùng') ? 'Nguyễn Hùng' : '')))),
+        docNumber: r.$2 == 'Hộ chiếu'
+            ? 'C${(1234567 + i * 1111).toString()}'
+            : (r.$2 == 'BHYT' ? 'GD4010${(123456789 + i).toString()}' : ''),
       ));
     }
   }

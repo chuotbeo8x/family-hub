@@ -850,6 +850,17 @@ class VaultDocument {
   /// dd/mm/yyyy when the paper expires (DEC-014), '' when it does not.
   final String expiryDate;
 
+  /// Whose paper it is ("Giấy tờ của bà").
+  final String ownerName;
+
+  /// Number of the paper (CCCD, sổ BHYT…), shown hidden, copied on tap.
+  final String docNumber;
+
+  /// More pages after the first photo (back side, other pages), each
+  /// encrypted with its own IV.
+  final List<String> pagePaths;
+  final List<String> pageIvs;
+
   const VaultDocument({
     required this.id,
     required this.title,
@@ -861,7 +872,20 @@ class VaultDocument {
     this.encryptedFilePath,
     this.ivBase64,
     this.expiryDate = '',
+    this.ownerName = '',
+    this.docNumber = '',
+    this.pagePaths = const [],
+    this.pageIvs = const [],
   });
+
+  int get pageCount => (hasEncryptedAttachment ? 1 : 0) + pagePaths.length;
+
+  /// "0012••••3456": the number with the middle hidden.
+  String get maskedNumber {
+    final n = docNumber.replaceAll(' ', '');
+    if (n.length <= 6) return '••••';
+    return '${n.substring(0, 4)}${'•' * (n.length - 8).clamp(2, 8)}${n.substring(n.length - 4)}';
+  }
 
   bool get hasEncryptedAttachment =>
       encryptedFilePath != null &&
@@ -879,8 +903,17 @@ class VaultDocument {
     String? encryptedFilePath,
     String? ivBase64,
     String? expiryDate,
+    String? ownerName,
+    String? docNumber,
+    List<String>? pagePaths,
+    List<String>? pageIvs,
+    bool clearPhotos = false,
   }) =>
       VaultDocument(
+        ownerName: ownerName ?? this.ownerName,
+        docNumber: docNumber ?? this.docNumber,
+        pagePaths: clearPhotos ? const [] : (pagePaths ?? this.pagePaths),
+        pageIvs: clearPhotos ? const [] : (pageIvs ?? this.pageIvs),
         id: id,
         title: title ?? this.title,
         type: type ?? this.type,
@@ -888,8 +921,8 @@ class VaultDocument {
         updatedAt: updatedAt ?? this.updatedAt,
         spaceOwner: spaceOwner ?? this.spaceOwner,
         note: note ?? this.note,
-        encryptedFilePath: encryptedFilePath ?? this.encryptedFilePath,
-        ivBase64: ivBase64 ?? this.ivBase64,
+        encryptedFilePath: clearPhotos ? null : (encryptedFilePath ?? this.encryptedFilePath),
+        ivBase64: clearPhotos ? null : (ivBase64 ?? this.ivBase64),
         expiryDate: expiryDate ?? this.expiryDate,
       );
 
@@ -904,6 +937,10 @@ class VaultDocument {
         'note': note,
         'encryptedFilePath': encryptedFilePath,
         'ivBase64': ivBase64,
+        if (ownerName.isNotEmpty) 'ownerName': ownerName,
+        if (docNumber.isNotEmpty) 'docNumber': docNumber,
+        if (pagePaths.isNotEmpty) 'pagePaths': pagePaths,
+        if (pageIvs.isNotEmpty) 'pageIvs': pageIvs,
       };
 
   factory VaultDocument.fromJson(Map<String, dynamic> j) => VaultDocument(
@@ -917,6 +954,10 @@ class VaultDocument {
         encryptedFilePath: j['encryptedFilePath'] as String?,
         ivBase64: j['ivBase64'] as String?,
         expiryDate: j['expiryDate'] as String? ?? '',
+        ownerName: j['ownerName'] as String? ?? '',
+        docNumber: j['docNumber'] as String? ?? '',
+        pagePaths: (j['pagePaths'] as List<dynamic>? ?? const []).map((e) => '$e').toList(),
+        pageIvs: (j['pageIvs'] as List<dynamic>? ?? const []).map((e) => '$e').toList(),
       );
 }
 
@@ -10089,6 +10130,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (idx == -1) return;
     final removed = _vaultDocs.removeAt(idx);
     await cryptoService.deleteStoredFile(removed.encryptedFilePath);
+    for (final pth in removed.pagePaths) {
+      await cryptoService.deleteStoredFile(pth);
+    }
     logVaultAudit('Xóa giấy tờ: ${removed.title}');
   }
 
