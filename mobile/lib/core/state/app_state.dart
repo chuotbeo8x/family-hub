@@ -529,6 +529,9 @@ class ExpenseRecord {
   final String? familyId;
   final AppSpace spaceOwner;
 
+  /// Family book: who paid (or put money in), '' = not noted.
+  final String paidBy;
+
   const ExpenseRecord({
     required this.id,
     required this.title,
@@ -539,6 +542,7 @@ class ExpenseRecord {
     required this.date,
     this.note = '',
     this.familyId,
+    this.paidBy = '',
     AppSpace? spaceOwner,
   }) : spaceOwner =
             spaceOwner ?? (isShared ? AppSpace.family : AppSpace.personal);
@@ -553,6 +557,7 @@ class ExpenseRecord {
     String? note,
     String? familyId,
     AppSpace? spaceOwner,
+    String? paidBy,
   }) {
     final nextShared = isShared ?? this.isShared;
     final nextSpace = spaceOwner ??
@@ -570,6 +575,7 @@ class ExpenseRecord {
       note: note ?? this.note,
       familyId: familyId ?? this.familyId,
       spaceOwner: nextSpace,
+      paidBy: paidBy ?? this.paidBy,
     );
   }
 
@@ -597,6 +603,7 @@ class ExpenseRecord {
         'note': note,
         'familyId': familyId,
         'spaceOwner': spaceOwner.name,
+        if (paidBy.isNotEmpty) 'paidBy': paidBy,
       };
 
   factory ExpenseRecord.fromJson(Map<String, dynamic> j) {
@@ -611,6 +618,7 @@ class ExpenseRecord {
       date: j['date'] as String,
       note: j['note'] as String? ?? '',
       familyId: j['familyId'] as String?,
+      paidBy: j['paidBy'] as String? ?? '',
       spaceOwner: _parseSpace(
         j['spaceOwner'],
         shared ? AppSpace.family : AppSpace.personal,
@@ -624,23 +632,42 @@ class RecurringBill {
   final String title;
   final int estimatedAmount;
   final int dueDayOfMonth;
-  final bool paidThisMonth;
   final AppSpace spaceOwner;
+
+  /// Seed data only: paid in the month the app starts.
+  final bool _seedPaid;
+
+  /// Month (yyyy-mm) last paid: "paid" holds only in that month, so
+  /// every month starts unpaid again.
+  final String paidMonth;
+
+  /// What was really paid last time (bills vary month to month).
+  final int lastPaidAmount;
 
   const RecurringBill({
     required this.id,
     required this.title,
     required this.estimatedAmount,
     required this.dueDayOfMonth,
-    this.paidThisMonth = false,
+    bool paidThisMonth = false,
+    this.paidMonth = '',
+    this.lastPaidAmount = 0,
     this.spaceOwner = AppSpace.family,
-  });
+  }) : _seedPaid = paidThisMonth;
+
+  static String monthKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}';
+
+  bool paidIn(DateTime d) => paidMonth.isNotEmpty ? paidMonth == monthKey(d) : _seedPaid;
+  bool get paidThisMonth => paidIn(DateTime.now());
+  String get _storedPaidMonth =>
+      paidMonth.isNotEmpty ? paidMonth : (_seedPaid ? monthKey(DateTime.now()) : '');
 
   RecurringBill copyWith({
     String? title,
     int? estimatedAmount,
     int? dueDayOfMonth,
-    bool? paidThisMonth,
+    String? paidMonth,
+    int? lastPaidAmount,
     AppSpace? spaceOwner,
   }) =>
       RecurringBill(
@@ -648,7 +675,8 @@ class RecurringBill {
         title: title ?? this.title,
         estimatedAmount: estimatedAmount ?? this.estimatedAmount,
         dueDayOfMonth: dueDayOfMonth ?? this.dueDayOfMonth,
-        paidThisMonth: paidThisMonth ?? this.paidThisMonth,
+        paidMonth: paidMonth ?? _storedPaidMonth,
+        lastPaidAmount: lastPaidAmount ?? this.lastPaidAmount,
         spaceOwner: spaceOwner ?? this.spaceOwner,
       );
 
@@ -657,16 +685,19 @@ class RecurringBill {
         'title': title,
         'estimatedAmount': estimatedAmount,
         'dueDayOfMonth': dueDayOfMonth,
-        'paidThisMonth': paidThisMonth,
+        'paidMonth': _storedPaidMonth,
+        if (lastPaidAmount > 0) 'lastPaidAmount': lastPaidAmount,
         'spaceOwner': spaceOwner.name,
       };
 
+  // Older saves had a bare "paidThisMonth" that never reset: ignored.
   factory RecurringBill.fromJson(Map<String, dynamic> j) => RecurringBill(
         id: j['id'] as String,
         title: j['title'] as String,
         estimatedAmount: (j['estimatedAmount'] as num).toInt(),
         dueDayOfMonth: (j['dueDayOfMonth'] as num).toInt(),
-        paidThisMonth: j['paidThisMonth'] as bool? ?? false,
+        paidMonth: j['paidMonth'] as String? ?? '',
+        lastPaidAmount: (j['lastPaidAmount'] as num?)?.toInt() ?? 0,
         spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
       );
 }
@@ -675,11 +706,13 @@ class ParsedQuickExpense {
   final int amount;
   final String description;
   final bool isFamily;
+  final int daysAgo;
 
   const ParsedQuickExpense({
     required this.amount,
     required this.description,
     required this.isFamily,
+    this.daysAgo = 0,
   });
 }
 
@@ -692,8 +725,22 @@ class LoanRecord {
   final int monthlyPayment;
   final String dueDate;
   final String note;
-  final bool paidThisMonth;
   final AppSpace spaceOwner;
+
+  /// Seed data only: installment paid in the month the app starts.
+  final bool _seedPaid;
+
+  /// Month (yyyy-mm) of the last installment: resets every month.
+  final String paidMonth;
+
+  /// 'borrow' (đi vay, trả góp) | 'lend' (cho vay, cho mượn).
+  final String direction;
+
+  /// Interest per year in %, 0 = none (vay người thân).
+  final double interestRate;
+
+  /// Day of the month the installment is due, 0 = not set.
+  final int dueDay;
 
   const LoanRecord({
     required this.id,
@@ -704,9 +751,27 @@ class LoanRecord {
     required this.monthlyPayment,
     required this.dueDate,
     this.note = '',
-    this.paidThisMonth = false,
+    bool paidThisMonth = false,
+    this.paidMonth = '',
+    this.direction = 'borrow',
+    this.interestRate = 0,
+    this.dueDay = 0,
     this.spaceOwner = AppSpace.family,
-  });
+  }) : _seedPaid = paidThisMonth;
+
+  bool get isLend => direction == 'lend';
+  bool get isSettled => remainingAmount <= 0;
+  bool paidIn(DateTime d) =>
+      paidMonth.isNotEmpty ? paidMonth == RecurringBill.monthKey(d) : _seedPaid;
+  bool get paidThisMonth => paidIn(DateTime.now());
+  String get _storedPaidMonth =>
+      paidMonth.isNotEmpty ? paidMonth : (_seedPaid ? RecurringBill.monthKey(DateTime.now()) : '');
+
+  /// Installments left at the monthly amount.
+  int get monthsLeft => monthlyPayment <= 0 ? 0 : (remainingAmount / monthlyPayment).ceil();
+
+  /// Interest of one month on what is left.
+  int get monthInterest => (remainingAmount * interestRate / 100 / 12).round();
 
   LoanRecord copyWith({
     String? title,
@@ -716,7 +781,10 @@ class LoanRecord {
     int? monthlyPayment,
     String? dueDate,
     String? note,
-    bool? paidThisMonth,
+    String? paidMonth,
+    String? direction,
+    double? interestRate,
+    int? dueDay,
     AppSpace? spaceOwner,
   }) =>
       LoanRecord(
@@ -728,7 +796,10 @@ class LoanRecord {
         monthlyPayment: monthlyPayment ?? this.monthlyPayment,
         dueDate: dueDate ?? this.dueDate,
         note: note ?? this.note,
-        paidThisMonth: paidThisMonth ?? this.paidThisMonth,
+        paidMonth: paidMonth ?? _storedPaidMonth,
+        direction: direction ?? this.direction,
+        interestRate: interestRate ?? this.interestRate,
+        dueDay: dueDay ?? this.dueDay,
         spaceOwner: spaceOwner ?? this.spaceOwner,
       );
 
@@ -741,7 +812,10 @@ class LoanRecord {
         'monthlyPayment': monthlyPayment,
         'dueDate': dueDate,
         'note': note,
-        'paidThisMonth': paidThisMonth,
+        'paidMonth': _storedPaidMonth,
+        if (direction != 'borrow') 'direction': direction,
+        if (interestRate > 0) 'interestRate': interestRate,
+        if (dueDay > 0) 'dueDay': dueDay,
         'spaceOwner': spaceOwner.name,
       };
 
@@ -754,7 +828,10 @@ class LoanRecord {
         monthlyPayment: (j['monthlyPayment'] as num).toInt(),
         dueDate: j['dueDate'] as String,
         note: j['note'] as String? ?? '',
-        paidThisMonth: j['paidThisMonth'] as bool? ?? false,
+        paidMonth: j['paidMonth'] as String? ?? '',
+        direction: j['direction'] as String? ?? 'borrow',
+        interestRate: (j['interestRate'] as num?)?.toDouble() ?? 0,
+        dueDay: (j['dueDay'] as num?)?.toInt() ?? 0,
         spaceOwner: _parseSpace(j['spaceOwner'], AppSpace.family),
       );
 }
@@ -5798,21 +5875,41 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
       // 5. P2 Unpaid Recurring Bills (respects AppSettings.notifyBillsAndVehicles)
       if (_appSettings.notifyBillsAndVehicles) {
-        for (final bill in _recurringBills) {
-          if (bill.paidThisMonth) continue;
+        // Only bills due within 3 days or late, not every unpaid one.
+        for (final due in billsDue(now: now)) {
+          final bill = due.bill;
+          final amt = bill.lastPaidAmount > 0 ? bill.lastPaidAmount : bill.estimatedAmount;
           addItem(HubNotification(
             id: 'live_bill_${bill.id}',
             space: bill.spaceOwner,
             priority: NotificationPriority.p2Reminder,
             category: NotificationCategory.finance,
             title: 'Hóa đơn chưa thanh toán: ${bill.title}',
-            body:
-                'Dự kiến ${(bill.estimatedAmount / 1000).round()}k đ',
+            body: 'Khoảng ${formatKm(amt)} đ · ngày ${bill.dueDayOfMonth} hằng tháng',
             createdAtIso: nowIso,
-            timeLabel: 'Hạn ngày ${bill.dueDayOfMonth}',
+            timeLabel: due.daysLeft < 0
+                ? 'Quá hạn ${-due.daysLeft} ngày'
+                : (due.daysLeft == 0 ? 'Hạn hôm nay' : 'Còn ${due.daysLeft} ngày'),
             actionType: NotificationActionType.markBillPaid,
             actionTargetId: bill.id,
-            actionLabel: 'Đánh dấu đã trả',
+            actionLabel: 'Đã đóng',
+          ));
+        }
+        for (final due in loansDue(now: now)) {
+          final l = due.loan;
+          addItem(HubNotification(
+            id: 'live_loan_${l.id}',
+            space: l.spaceOwner,
+            priority: NotificationPriority.p2Reminder,
+            category: NotificationCategory.finance,
+            title: l.isLend
+                ? '${l.lender} đến kỳ trả tiền (${l.title})'
+                : (due.daysLeft < 0
+                    ? 'Quá hạn đóng kỳ ${l.title}'
+                    : 'Còn ${due.daysLeft} ngày đóng kỳ ${l.title}'),
+            body: '${formatKm(l.monthlyPayment)} đ · ngày ${l.dueDay} · còn ${formatKm(l.remainingAmount)} đ',
+            createdAtIso: nowIso,
+            timeLabel: 'Ngày ${l.dueDay}',
           ));
         }
       }
@@ -7857,6 +7954,65 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }).toList();
   }
 
+  /// Family book: spent / put in per person this month.
+  Map<String, ({int spent, int income})> monthByPerson(int year, int month, {AppSpace space = AppSpace.family}) {
+    final out = <String, ({int spent, int income})>{};
+    for (final e in expensesInMonth(year, month, space: space)) {
+      if (e.paidBy.isEmpty) continue;
+      final cur = out[e.paidBy] ?? (spent: 0, income: 0);
+      out[e.paidBy] = e.isIncome
+          ? (spent: cur.spent, income: cur.income + e.amount)
+          : (spent: cur.spent + e.amount, income: cur.income);
+    }
+    return out;
+  }
+
+  /// Twelve months of [year]: income and spending per month, spending per
+  /// category for the year.
+  ({List<({int income, int spent})> months, Map<String, int> byCategory, int income, int spent}) yearReport(
+      int year,
+      {AppSpace? space}) {
+    final months = <({int income, int spent})>[];
+    final byCat = <String, int>{};
+    var inc = 0, sp = 0;
+    for (var m = 1; m <= 12; m++) {
+      final sum = monthSummary(year, m, space: space);
+      months.add((income: sum.income, spent: sum.spent));
+      inc += sum.income;
+      sp += sum.spent;
+      sum.byCategory.forEach((k, v) => byCat[k] = (byCat[k] ?? 0) + v);
+    }
+    return (months: months, byCategory: byCat, income: inc, spent: sp);
+  }
+
+  /// One year of Thu chi as CSV (Excel opens it; BOM keeps the accents).
+  String expensesCsv(int year, {AppSpace? space}) {
+    String cell(Object? v) {
+      final t = '${v ?? ''}';
+      return t.contains(',') || t.contains('"') ? '"${t.replaceAll('"', '""')}"' : t;
+    }
+    final rows = <List<Object?>>[
+      ['Ngày', 'Loại', 'Nội dung', 'Danh mục', 'Số tiền', 'Người chi', 'Ghi chú'],
+    ];
+    final list = expensesForSpace(space)
+        .where((e) => parseExpenseDate(e.date).year == year)
+        .toList()
+      ..sort((a, b) => parseExpenseDate(a.date).compareTo(parseExpenseDate(b.date)));
+    for (final e in list) {
+      final d = parseExpenseDate(e.date);
+      rows.add([
+        expenseDateStamp(d),
+        e.isIncome ? 'Thu' : 'Chi',
+        e.title,
+        e.category,
+        e.amount,
+        e.paidBy,
+        e.note,
+      ]);
+    }
+    return '\uFEFF${rows.map((r) => r.map(cell).join(',')).join('\r\n')}\r\n';
+  }
+
   ({int income, int spent, Map<String, int> byCategory}) monthSummary(
       int year, int month,
       {AppSpace? space, DateTime? now}) {
@@ -7955,28 +8111,59 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _commit();
   }
 
-  void toggleRecurringBillPaid(String id) {
+  /// Pays this month's bill with the real [amount] (default: the estimate,
+  /// or last month's) into Thu chi; tapping again takes it back.
+  void toggleRecurringBillPaid(String id, {int? amount, DateTime? now}) {
     final idx = _recurringBills.indexWhere((b) => b.id == id);
     if (idx == -1) return;
     final bill = _recurringBills[idx];
-    final nextPaid = !bill.paidThisMonth;
-    _recurringBills[idx] = bill.copyWith(paidThisMonth: nextPaid);
-    if (nextPaid) {
+    final at = now ?? DateTime.now();
+    final key = RecurringBill.monthKey(at);
+    final expenseId = 'bill_exp_${bill.id}_$key';
+    if (bill.paidIn(at)) {
+      _recurringBills[idx] = bill.copyWith(paidMonth: '');
+      _expenses.removeWhere((e) => e.id == expenseId);
+    } else {
+      final pay = amount ?? (bill.lastPaidAmount > 0 ? bill.lastPaidAmount : bill.estimatedAmount);
+      _recurringBills[idx] = bill.copyWith(paidMonth: key, lastPaidAmount: pay);
+      _expenses.removeWhere((e) => e.id == expenseId);
       _expenses.insert(
         0,
         ExpenseRecord(
-          id: 'bill_exp_${DateTime.now().millisecondsSinceEpoch}',
+          id: expenseId,
           title: bill.title,
-          amount: bill.estimatedAmount,
+          amount: pay,
           category: 'Hóa đơn',
           isShared: bill.spaceOwner == AppSpace.family,
-          date: expenseDateStamp(),
-          note: 'Thanh toán hóa đơn định kỳ ngày ${bill.dueDayOfMonth} hàng tháng',
+          date: expenseDateStamp(at),
+          note: 'Hoá đơn tháng ${at.month}/${at.year}',
           familyId: bill.spaceOwner == AppSpace.family ? 'fam-100' : null,
           spaceOwner: bill.spaceOwner,
         ),
       );
     }
+    _commit();
+  }
+
+  /// Bills not paid this month whose due day is within [days] or passed.
+  List<({RecurringBill bill, int daysLeft})> billsDue({DateTime? now, int days = 3}) {
+    final t = now ?? DateTime.now();
+    final today = DateTime(t.year, t.month, t.day);
+    final out = <({RecurringBill bill, int daysLeft})>[];
+    for (final b in _recurringBills) {
+      if (b.paidIn(t)) continue;
+      final due = clampedMonthDay(t.year, t.month, b.dueDayOfMonth);
+      final left = due.difference(today).inDays;
+      if (left <= days) out.add((bill: b, daysLeft: left));
+    }
+    out.sort((a, b) => a.daysLeft.compareTo(b.daysLeft));
+    return out;
+  }
+
+  void updateRecurringBill(RecurringBill b) {
+    final i = _recurringBills.indexWhere((x) => x.id == b.id);
+    if (i == -1) return;
+    _recurringBills[i] = b;
     _commit();
   }
 
@@ -8014,10 +8201,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       caseSensitive: false,
     );
     final isFamily = familyRegex.hasMatch(trimmed);
+    // "hôm qua" / "hôm kia" date the spending back.
+    final low = trimmed.toLowerCase();
+    final daysAgo = low.contains('hôm kia') ? 2 : (low.contains('hôm qua') ? 1 : 0);
 
     var description = trimmed
         .replaceFirst(match.group(0)!, '')
         .replaceAll(familyRegex, '')
+        .replaceAll(RegExp(r'hôm (qua|kia)', caseSensitive: false), '')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
     if (description.isEmpty) {
@@ -8028,6 +8219,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       amount: amount,
       description: description,
       isFamily: isFamily,
+      daysAgo: daysAgo,
     );
   }
 
@@ -8094,33 +8286,36 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// "Đóng kỳ tháng này" (DEC-011): one installment off the balance and one
   /// expense in Thu chi. Tapping again undoes both.
-  void toggleLoanPaid(String id, {DateTime? now}) {
+  void toggleLoanPaid(String id, {DateTime? now, int? amount}) {
     final idx = _loans.indexWhere((l) => l.id == id);
     if (idx == -1) return;
     final current = _loans[idx];
     final at = now ?? DateTime.now();
+    final key = RecurringBill.monthKey(at);
     final expenseId =
         'loan_exp_${current.id}_${at.year}${at.month.toString().padLeft(2, '0')}';
-    final nextPaid = !current.paidThisMonth;
-    final pay = current.monthlyPayment < current.remainingAmount
-        ? current.monthlyPayment
-        : current.remainingAmount;
-    if (nextPaid) {
+    if (!current.paidIn(at)) {
+      final want = amount ?? current.monthlyPayment;
+      final pay = want < current.remainingAmount ? want : current.remainingAmount;
       _loans[idx] = current.copyWith(
-        paidThisMonth: true,
+        paidMonth: key,
         remainingAmount: current.remainingAmount - pay,
       );
       _expenses.removeWhere((e) => e.id == expenseId);
+      // Lent money coming back is income; a borrowed installment is spending.
       _expenses.insert(
         0,
         ExpenseRecord(
           id: expenseId,
-          title: 'Trả kỳ: ${current.title}',
+          title: current.isLend ? 'Thu nợ: ${current.title}' : 'Trả kỳ: ${current.title}',
           amount: pay,
-          category: 'Trả nợ',
+          category: current.isLend ? 'Thu khác' : 'Trả nợ',
           isShared: current.spaceOwner == AppSpace.family,
+          isIncome: current.isLend,
           date: expenseDateStamp(at),
-          note: 'Đóng kỳ tháng ${at.month}/${at.year} cho ${current.lender}',
+          note: current.isLend
+              ? '${current.lender} trả tháng ${at.month}/${at.year}'
+              : 'Đóng kỳ tháng ${at.month}/${at.year} cho ${current.lender}',
           spaceOwner: current.spaceOwner,
         ),
       );
@@ -8128,12 +8323,40 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final logged = _expenses.where((e) => e.id == expenseId).toList();
       final back = logged.isEmpty ? current.monthlyPayment : logged.first.amount;
       _loans[idx] = current.copyWith(
-        paidThisMonth: false,
+        paidMonth: '',
         remainingAmount: current.remainingAmount + back,
       );
       _expenses.removeWhere((e) => e.id == expenseId);
     }
     _commit();
+  }
+
+  /// Installments not done this month with a due day within [days] or past.
+  List<({LoanRecord loan, int daysLeft})> loansDue({DateTime? now, int days = 3}) {
+    final t = now ?? DateTime.now();
+    final today = DateTime(t.year, t.month, t.day);
+    final out = <({LoanRecord loan, int daysLeft})>[];
+    for (final l in _loans) {
+      if (l.isSettled || l.paidIn(t) || l.dueDay <= 0) continue;
+      final due = clampedMonthDay(t.year, t.month, l.dueDay);
+      final left = due.difference(today).inDays;
+      if (left <= days) out.add((loan: l, daysLeft: left));
+    }
+    return out;
+  }
+
+  /// Money still owed: what we owe others, what others owe us.
+  ({int owe, int owed}) loanTotals({AppSpace? space}) {
+    var owe = 0, owed = 0;
+    for (final l in _loans) {
+      if (space != null && l.spaceOwner != space) continue;
+      if (l.isLend) {
+        owed += l.remainingAmount;
+      } else {
+        owe += l.remainingAmount;
+      }
+    }
+    return (owe: owe, owed: owed);
   }
 
   // ==================== CARE, ASSETS, GOLDEN BOARD (Đợt 2 nấc 2c) ====================

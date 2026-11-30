@@ -67,6 +67,10 @@ extension _DemoExtras on FamilyHubState {
         note: note,
         familyId: space == AppSpace.family ? 'fam-100' : null,
         spaceOwner: space,
+        // Who paid: spread over the couple and grandma.
+        paidBy: space == AppSpace.family
+            ? (income ? 'Nguyễn Hùng' : const ['Trần Thị Mai', 'Nguyễn Hùng', 'Trần Thị Mai', 'Bà Nguyễn Thị Hoa'][n % 4])
+            : '',
       ));
     }
 
@@ -1095,7 +1099,44 @@ extension _DemoExtras on FamilyHubState {
         remainingAmount: 12000000,
         monthlyPayment: 3000000,
         dueDate: _dmy(today.subtract(const Duration(days: 4))),
+        dueDay: 5,
         note: 'Không lãi, trả dần hằng tháng.',
+      ),
+      LoanRecord(
+        id: 'demo_loan_2',
+        title: 'Vay mua nhà',
+        lender: 'Vietcombank',
+        originalAmount: 900000000,
+        remainingAmount: 612000000,
+        monthlyPayment: 11500000,
+        interestRate: 8.5,
+        dueDay: today.day <= 28 ? today.day + 2 : 1,
+        dueDate: '',
+        note: 'Vay 15 năm, lãi thả nổi sau năm thứ 2.',
+      ),
+      LoanRecord(
+        id: 'demo_loan_3',
+        title: 'Cho em Lan mượn mở quán',
+        lender: 'Trần Thị Lan',
+        originalAmount: 50000000,
+        remainingAmount: 35000000,
+        monthlyPayment: 5000000,
+        dueDay: 10,
+        direction: 'lend',
+        dueDate: '',
+        note: 'Không tính lãi, trả dần mỗi tháng.',
+      ),
+      LoanRecord(
+        id: 'demo_loan_4',
+        title: 'Cho bạn Dũng mượn',
+        lender: 'Phạm Văn Dũng',
+        originalAmount: 5000000,
+        remainingAmount: 5000000,
+        monthlyPayment: 0,
+        direction: 'lend',
+        dueDate: '',
+        spaceOwner: AppSpace.personal,
+        note: 'Hẹn trả sau Tết.',
       ),
       LoanRecord(
         id: 'demo_loan_1',

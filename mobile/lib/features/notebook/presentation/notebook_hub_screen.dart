@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
-import '../../../core/widgets/hub_date_time_picker.dart';
+import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../finances/presentation/finances_screen.dart';
@@ -846,100 +846,44 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     LoanRecord loan,
   ) {
     final orig = loan.originalAmount > 0 ? loan.originalAmount : loan.remainingAmount;
-    final paidPct = orig <= 0
-        ? 0.0
-        : ((orig - loan.remainingAmount) / orig).clamp(0.0, 1.0);
-    final monthsLeft = loan.monthlyPayment > 0
-        ? (loan.remainingAmount / loan.monthlyPayment).ceil()
-        : 0;
-
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(HubSpacing.lg, HubSpacing.md, HubSpacing.lg, HubSpacing.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                loan.title,
-                style: const TextStyle(fontSize: HubFontSize.heading, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: HubSpacing.xxs),
-              StatusPill(
-                label: loan.lender,
-                backgroundColor: HubColors.accent(context, HubColors.accent(context, AppTheme.accentIndigo).onTint).tint,
-                textColor: HubColors.accent(context, AppTheme.accentIndigo).onTint,
-              ),
-              const SizedBox(height: HubSpacing.sm),
-              Text(
-                'Dư nợ hiện tại: ${state.maskMoney('${formatVndDigits(loan.remainingAmount)} đ')}',
-                style: const TextStyle(
-                  fontSize: HubFontSize.heading,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.loveRoseDark,
-                ),
-              ),
-              const SizedBox(height: HubSpacing.xs),
-              ClipRRect(
-                borderRadius: HubRadius.pillAll,
-                child: LinearProgressIndicator(
-                  value: paidPct,
-                  minHeight: 8,
-                  backgroundColor: AppTheme.surfaceSecondary(context),
-                  valueColor:
-                      const AlwaysStoppedAnimation(AppTheme.accentIndigo),
-                ),
-              ),
-              const SizedBox(height: HubSpacing.xs),
-              Text(
-                'Đã trả ${(paidPct * 100).round()}% · Mỗi tháng: ${state.maskMoney('${formatVndDigits(loan.monthlyPayment)} đ')} · Còn ~$monthsLeft kỳ · Hạn ${loan.dueDate}',
-                style: const TextStyle(fontSize: HubFontSize.caption, color: AppTheme.inkMuted),
-              ),
-              if (loan.note.isNotEmpty) ...[
-                const SizedBox(height: HubSpacing.sm),
-                Text(
-                  'Ghi chú: ${loan.note}',
-                  style: const TextStyle(fontSize: HubFontSize.small, height: 1.45),
-                ),
-              ],
-              const SizedBox(height: HubSpacing.md),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: hubButtonLabel('Sửa'),
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _showLoanEditorDialog(context, state, existing: loan);
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: HubSpacing.xs),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: hubDangerOutlinedStyle(ctx),
-                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                      label: hubButtonLabel('Xóa'),
-                      onPressed: () async {
-                        deleteWithUndo(
-                          ctx,
-                          state: state,
-                          message: 'Đã xoá khoản vay.',
-                          delete: () => state.removeLoan(loan.id),
-                        );
-                        if (ctx.mounted) Navigator.pop(ctx);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+    final paid = orig - loan.remainingAmount;
+    String money(int v) => state.maskMoney('${formatVndDigits(v)} đ');
+    final canEdit = state.canEditFinance(loan.spaceOwner);
+    showHubDetailSheet(
+      context,
+      icon: loan.isLend ? Icons.call_received_rounded : Icons.account_balance_outlined,
+      accent: AppTheme.accentIndigo,
+      title: loan.title,
+      subtitle: loan.isLend ? '${loan.lender} nợ mình' : 'Mình nợ ${loan.lender}',
+      tags: [
+        if (loan.isSettled) loan.isLend ? 'Đã thu xong' : 'Đã trả xong',
+        if (!loan.isSettled && loan.paidThisMonth) loan.isLend ? 'Đã nhận kỳ tháng này' : 'Đã đóng kỳ tháng này',
+      ],
+      lines: [
+        HubDetailLine(Icons.account_balance_wallet_outlined, 'Còn lại', money(loan.remainingAmount)),
+        HubDetailLine(Icons.done_all_rounded, loan.isLend ? 'Đã thu' : 'Đã trả',
+            '${money(paid)} / ${money(orig)}'),
+        if (loan.monthlyPayment > 0)
+          HubDetailLine(Icons.event_repeat_rounded, 'Mỗi tháng',
+              '${money(loan.monthlyPayment)} · còn khoảng ${loan.monthsLeft} kỳ'),
+        if (loan.dueDay > 0) HubDetailLine(Icons.event_rounded, 'Ngày đóng', 'Ngày ${loan.dueDay} hằng tháng'),
+        if (loan.interestRate > 0)
+          HubDetailLine(Icons.percent_rounded, 'Lãi suất',
+              '${loan.interestRate}%/năm · tháng này khoảng ${money(loan.monthInterest)} tiền lãi'),
+      ],
+      note: loan.note,
+      primaryLabel: canEdit && !loan.isSettled
+          ? (loan.paidThisMonth
+              ? 'Bỏ kỳ tháng này'
+              : (loan.isLend ? 'Đã nhận tiền kỳ này' : 'Đóng kỳ tháng này'))
+          : null,
+      primaryIcon: Icons.payments_rounded,
+      onPrimary: canEdit && !loan.isSettled ? () => state.toggleLoanPaid(loan.id) : null,
+      onEdit: canEdit ? () => _showLoanEditorDialog(context, state, existing: loan) : null,
+      onDelete: canEdit
+          ? () => deleteWithUndo(context,
+              state: state, message: 'Đã xoá khoản vay.', delete: () => state.removeLoan(loan.id))
+          : null,
     );
   }
 
@@ -950,111 +894,164 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
   }) {
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final lenderCtrl = TextEditingController(text: existing?.lender ?? '');
+    final origCtrl = TextEditingController(
+      text: existing != null && existing.originalAmount > 0 ? '${existing.originalAmount}' : '',
+    );
     final remCtrl = TextEditingController(
       text: existing != null ? '${existing.remainingAmount}' : '',
     );
     final payCtrl = TextEditingController(
-      text: existing != null ? '${existing.monthlyPayment}' : '',
+      text: existing != null && existing.monthlyPayment > 0 ? '${existing.monthlyPayment}' : '',
     );
-    final dueCtrl = TextEditingController(text: existing?.dueDate ?? '05/12/2026');
+    final rateCtrl = TextEditingController(
+      text: existing != null && existing.interestRate > 0 ? '${existing.interestRate}' : '',
+    );
     final noteCtrl = TextEditingController(text: existing?.note ?? '');
+    String direction = existing?.direction ?? 'borrow';
+    int? dueDay = existing != null && existing.dueDay > 0 ? existing.dueDay : null;
+    int money(TextEditingController c) => int.tryParse(c.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 
     openFullScreenForm(
       context: context,
-      title: existing == null ? 'Thêm khoản vay / trả góp' : 'Sửa khoản vay',
+      title: existing == null ? 'Thêm khoản vay' : 'Sửa khoản vay',
       saveLabel: 'Lưu',
       accentColor: AppTheme.accentIndigo,
-      deleteLabel: 'Xóa khoản vay này',
+      deleteLabel: 'Xoá khoản vay này',
       onDelete: existing == null ? null : () => state.removeLoan(existing.id),
       onSave: (pageCtx, setFormState) {
-        final rem = int.tryParse(
-              remCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
-            ) ??
-            0;
-        final pay = int.tryParse(
-              payCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
-            ) ??
-            0;
+        final orig = money(origCtrl);
+        var rem = money(remCtrl);
+        if (rem <= 0) rem = orig;
         if (titleCtrl.text.trim().isEmpty || rem <= 0) {
-          showHubSnackBar(pageCtx, 'Nhập tên khoản vay và dư nợ.');
+          showHubSnackBar(pageCtx, 'Nhập tên khoản và số tiền.');
           return false;
         }
+        if (lenderCtrl.text.trim().isEmpty) {
+          showHubSnackBar(pageCtx, direction == 'lend' ? 'Nhập ai mượn.' : 'Nhập vay của ai.');
+          return false;
+        }
+        final rate = double.tryParse(rateCtrl.text.replaceAll(',', '.')) ?? 0;
         if (existing == null) {
           state.addLoan(LoanRecord(
             id: 'loan_${DateTime.now().millisecondsSinceEpoch}',
             title: titleCtrl.text.trim(),
-            lender: lenderCtrl.text.trim().isEmpty
-                ? 'Cá nhân'
-                : lenderCtrl.text.trim(),
-            originalAmount: rem,
+            lender: lenderCtrl.text.trim(),
+            originalAmount: orig > 0 ? orig : rem,
             remainingAmount: rem,
-            monthlyPayment: pay,
-            dueDate: dueCtrl.text.trim(),
+            monthlyPayment: money(payCtrl),
+            dueDate: '',
             note: noteCtrl.text.trim(),
+            direction: direction,
+            interestRate: rate,
+            dueDay: dueDay ?? 0,
             spaceOwner: state.activeSpace,
           ));
         } else {
           state.updateLoan(existing.copyWith(
             title: titleCtrl.text.trim(),
             lender: lenderCtrl.text.trim(),
+            originalAmount: orig > 0 ? orig : existing.originalAmount,
             remainingAmount: rem,
-            monthlyPayment: pay,
-            dueDate: dueCtrl.text.trim(),
+            monthlyPayment: money(payCtrl),
             note: noteCtrl.text.trim(),
+            direction: direction,
+            interestRate: rate,
+            dueDay: dueDay ?? 0,
           ));
         }
         return true;
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
-          title: 'Thông tin khoản vay',
+          title: 'Khoản vay',
           children: [
+            HubChoiceChips<String>(
+              label: '',
+              value: direction,
+              options: const [
+                HubSelectOption(value: 'borrow', label: 'Mình đi vay'),
+                HubSelectOption(value: 'lend', label: 'Mình cho vay'),
+              ],
+              onChanged: (v) => setFormState(() => direction = v),
+            ),
+            const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: titleCtrl,
-              decoration: const InputDecoration(labelText: 'Tên khoản vay'),
+              decoration: InputDecoration(
+                labelText: direction == 'lend' ? 'Cho vay việc gì' : 'Tên khoản vay',
+              ),
             ),
             const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: lenderCtrl,
-              decoration:
-                  const InputDecoration(labelText: 'Ngân hàng / Bên cho vay'),
+              decoration: InputDecoration(
+                labelText: direction == 'lend' ? 'Ai mượn' : 'Vay của ai (ngân hàng, người thân)',
+              ),
             ),
           ],
         ),
         const SizedBox(height: HubSpacing.md),
         HubFormSection(
-          title: 'Dư nợ & Kỳ thanh toán',
+          title: 'Tiền và kỳ trả',
           children: [
-            TextField(
-              controller: remCtrl,
-              keyboardType: TextInputType.number,
-              decoration:
-                  const InputDecoration(labelText: 'Dư nợ còn lại (VNĐ)'),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: origCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Số tiền vay', suffixText: 'đ'),
+                  ),
+                ),
+                const SizedBox(width: HubSpacing.sm),
+                Expanded(
+                  child: TextField(
+                    controller: remCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Còn lại', suffixText: 'đ'),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: HubSpacing.sm),
-            TextField(
-              controller: payCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Gốc + Lãi hàng tháng (VNĐ)',
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: payCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Mỗi tháng (nếu có)', suffixText: 'đ'),
+                  ),
+                ),
+                const SizedBox(width: HubSpacing.sm),
+                Expanded(
+                  child: TextField(
+                    controller: rateCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(labelText: 'Lãi (nếu có)', suffixText: '%/năm'),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: HubSpacing.sm),
-            HubDatePickerField(
-              label: 'Ngày đến hạn kỳ tới',
-              value: dueCtrl.text,
-              showQuickChips: true,
-              onChanged: (v) => setFormState(() => dueCtrl.text = v),
+            HubSelectField<int>(
+              label: 'Ngày đóng hằng tháng',
+              placeholder: 'Không có lịch cố định',
+              value: dueDay,
+              allowClear: true,
+              clearLabel: 'Không có lịch cố định',
+              searchable: false,
+              options: [
+                for (var d = 1; d <= 31; d++) HubSelectOption(value: d, label: 'Ngày $d'),
+              ],
+              onChanged: (v) => setFormState(() => dueDay = v),
             ),
             const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: noteCtrl,
-              minLines: 3,
-              maxLines: 6,
-              decoration: const InputDecoration(
-                labelText: 'Ghi chú',
-                alignLabelWithHint: true,
-              ),
+              minLines: 2,
+              maxLines: 5,
+              decoration: const InputDecoration(labelText: 'Ghi chú (nếu cần)'),
             ),
           ],
         ),
@@ -1064,118 +1061,106 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
 
   Widget _buildLoansView(BuildContext context, FamilyHubState state) {
     final loans = state.loansForSpace();
+    final totals = state.loanTotals(space: state.activeSpace);
+    final owe = loans.where((l) => !l.isLend && !l.isSettled).toList();
+    final owed = loans.where((l) => l.isLend && !l.isSettled).toList();
+    final done = loans.where((l) => l.isSettled).toList();
+    String money(int v) => state.maskMoney('${formatVndDigits(v)} đ');
+
+    Widget row(LoanRecord loan) {
+      final orig = loan.originalAmount > 0 ? loan.originalAmount : loan.remainingAmount;
+      final pct = orig <= 0 ? 0 : (((orig - loan.remainingAmount) / orig) * 100).round();
+      return HubListRow(
+        icon: loan.isLend ? Icons.call_received_rounded : Icons.account_balance_outlined,
+        iconColor: AppTheme.accentIndigo,
+        title: loan.title,
+        subtitle: [
+          loan.lender,
+          if (!loan.isSettled) 'còn ${money(loan.remainingAmount)}',
+          if (!loan.isSettled) '${loan.isLend ? 'thu' : 'trả'} được $pct%',
+          if (!loan.isSettled && loan.dueDay > 0) 'ngày ${loan.dueDay}',
+        ].join(' · '),
+        trailing: loan.isSettled || loan.monthlyPayment <= 0 || !state.canEditFinance(loan.spaceOwner)
+            ? const Icon(Icons.chevron_right_rounded)
+            : HubRowAction(
+                label: loan.paidThisMonth ? 'Đã xong kỳ' : (loan.isLend ? 'Đã nhận' : 'Đóng kỳ'),
+                outlined: loan.paidThisMonth,
+                onPressed: () {
+                  state.toggleLoanPaid(loan.id);
+                  showHubSnackBar(
+                    context,
+                    loan.paidThisMonth
+                        ? 'Đã bỏ kỳ này.'
+                        : (loan.isLend ? 'Đã ghi khoản thu vào Thu chi.' : 'Đã trừ dư nợ và ghi khoản chi vào Thu chi.'),
+                  );
+                },
+              ),
+        onTap: () => _showLoanDetailSheet(context, state, loan),
+      );
+    }
+
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Thêm khoản vay'),
-        onPressed: () => _showLoanEditorDialog(context, state),
-      ),
+      floatingActionButton: state.canEditFinance(state.activeSpace)
+          ? FloatingActionButton.extended(
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Thêm khoản vay'),
+              onPressed: () => _showLoanEditorDialog(context, state),
+            )
+          : null,
       body: ListView(
         padding: hubPagePadding(context, top: 8, bottom: HubSpacing.fabSafe),
         children: [
-          const SectionHeader(title: 'Khoản vay & trả góp'),
-          const SizedBox(height: HubSpacing.sm),
-          if (loans.isEmpty)
-            SoftSurfaceCard(
-              padding: const EdgeInsets.all(HubSpacing.md),
-              child: Text(
-                'Chưa có khoản vay hay trả góp.',
-                style: TextStyle(color: AppTheme.muted(context)),
-              ),
-            ),
-          ...loans.map((loan) {
-            final orig = loan.originalAmount > 0
-                ? loan.originalAmount
-                : loan.remainingAmount;
-            final paidPct = orig <= 0
-                ? 0.0
-                : ((orig - loan.remainingAmount) / orig).clamp(0.0, 1.0);
-            return Padding(
-              padding: const EdgeInsets.only(bottom: HubSpacing.sm),
-              child: SoftSurfaceCard(
-                padding: const EdgeInsets.all(HubSpacing.md),
-                onTap: () => _showLoanDetailSheet(context, state, loan),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      loan.title,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: HubFontSize.body,
-                        height: 1.3,
-                        color: AppTheme.ink(context),
-                      ),
-                    ),
-                    const SizedBox(height: HubSpacing.xs),
-                    StatusPill(
-                      label: loan.lender,
-                      backgroundColor: HubColors.accent(context, HubColors.accent(context, AppTheme.accentIndigo).onTint).tint,
-                      textColor: HubColors.accent(context, AppTheme.accentIndigo).onTint,
-                    ),
-                    const SizedBox(height: HubSpacing.xs),
-                    Text(
-                      'Dư nợ: ${state.maskMoney('${formatVndDigits(loan.remainingAmount)} đ')}',
-                      // Debt is information, not an error: ink, not red.
-                      style: TextStyle(
-                        fontSize: HubFontSize.heading,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.ink(context),
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    const SizedBox(height: HubSpacing.xs),
-                    ClipRRect(
-                      borderRadius: HubRadius.pillAll,
-                      child: LinearProgressIndicator(
-                        value: paidPct,
-                        minHeight: 6,
-                        backgroundColor: AppTheme.surfaceSecondary(context),
-                        valueColor:
-                            const AlwaysStoppedAnimation(AppTheme.accentIndigo),
-                      ),
-                    ),
-                    const SizedBox(height: HubSpacing.xs),
-                    Text(
-                      'Gốc + Lãi: ${state.maskMoney('${formatVndDigits(loan.monthlyPayment)} đ')}/tháng • Hạn ${loan.dueDate}',
-                      style: const TextStyle(
-                        fontSize: HubFontSize.caption,
-                        color: AppTheme.inkMuted,
-                      ),
-                    ),
-                    const SizedBox(height: HubSpacing.sm),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.tonalIcon(
-                        icon: Icon(
-                          loan.paidThisMonth
-                              ? Icons.check_circle_rounded
-                              : Icons.payments_rounded,
-                        ),
-                        label: Text(
-                          loan.paidThisMonth
-                              ? 'Đã đóng kỳ tháng này'
-                              : 'Đóng kỳ tháng này',
-                        ),
-                        onPressed: () {
-                          final wasPaid = loan.paidThisMonth;
-                          state.toggleLoanPaid(loan.id);
-                          showHubSnackBar(
-                            context,
-                            wasPaid
-                                ? 'Đã bỏ kỳ này, dư nợ và Thu chi trả lại như cũ.'
-                                : 'Đã trừ dư nợ và ghi khoản chi vào Thu chi.',
-                            icon: Icons.payments_rounded,
-                          );
-                        },
-                      ),
-                    ),
-                  ],
+          SoftSurfaceCard(
+            padding: const EdgeInsets.all(HubSpacing.md),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Mình còn nợ', style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context))),
+                      Text(money(totals.owe),
+                          style: const TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w800)),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          }),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Người khác nợ mình', style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context))),
+                      Text(money(totals.owed),
+                          style: const TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w800)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (loans.isEmpty) ...[
+            const SizedBox(height: HubSpacing.md),
+            Text('Chưa có khoản vay, trả góp hay cho mượn nào.',
+                style: TextStyle(color: AppTheme.muted(context))),
+          ],
+          if (owe.isNotEmpty) ...[
+            const SizedBox(height: HubSpacing.md),
+            SectionHeader(title: 'Mình đi vay (${owe.length})'),
+            const SizedBox(height: HubSpacing.xs),
+            HubListGroup(children: [for (final l in owe) row(l)]),
+          ],
+          if (owed.isNotEmpty) ...[
+            const SizedBox(height: HubSpacing.md),
+            SectionHeader(title: 'Mình cho vay (${owed.length})'),
+            const SizedBox(height: HubSpacing.xs),
+            HubListGroup(children: [for (final l in owed) row(l)]),
+          ],
+          if (done.isNotEmpty) ...[
+            const SizedBox(height: HubSpacing.md),
+            SectionHeader(title: 'Đã xong (${done.length})'),
+            const SizedBox(height: HubSpacing.xs),
+            HubListGroup(children: [for (final l in done) row(l)]),
+          ],
         ],
       ),
     );

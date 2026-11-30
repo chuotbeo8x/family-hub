@@ -1,8 +1,17 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter/material.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../../core/widgets/hub_select.dart';
+import '../../../core/widgets/hub_date_time_picker.dart';
+import '../../../core/widgets/member_picker.dart';
 import '../../../core/utils/money_format.dart';
 import '../../clan_fund/presentation/clan_fund_screen.dart';
 
@@ -87,8 +96,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
           ? 'Lễ giỗ & cúng tế'
           : 'Sinh hoạt',
       isShared: targetSpace == AppSpace.family,
-      date: FamilyHubState.expenseDateStamp(),
+      date: FamilyHubState.expenseDateStamp(
+          DateTime.now().subtract(Duration(days: parsed.daysAgo))),
       note: 'Ghi chi nhanh (${targetSpace.shortLabel})',
+      paidBy: targetSpace == AppSpace.family ? state.actingDisplayName : '',
       familyId: targetSpace == AppSpace.family ? 'fam-100' : null,
       spaceOwner: targetSpace,
     );
@@ -293,6 +304,11 @@ class _FinancesScreenState extends State<FinancesScreen> {
         : optionsNow().first.value;
     bool isShared =
         existing?.isShared ?? (state.activeSpace != AppSpace.personal);
+    String date = existing == null
+        ? FamilyHubState.expenseDateStamp()
+        : FamilyHubState.expenseDateStamp(FamilyHubState.parseExpenseDate(existing.date));
+    List<String> payerIds = const [];
+    String payer = existing?.paidBy ?? (editSpace == AppSpace.family ? state.actingDisplayName : '');
 
     openFullScreenForm(
       context: context,
@@ -322,10 +338,11 @@ class _FinancesScreenState extends State<FinancesScreen> {
             category: category,
             isShared: targetSpace == AppSpace.family,
             isIncome: isIncome,
-            date: FamilyHubState.expenseDateStamp(),
+            date: date,
             note: noteCtrl.text.trim(),
             familyId: targetSpace == AppSpace.family ? 'fam-100' : null,
             spaceOwner: targetSpace,
+            paidBy: targetSpace == AppSpace.family ? payer : '',
           ));
         } else {
           state.updateExpense(existing.copyWith(
@@ -334,8 +351,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
             category: category,
             isShared: isShared,
             isIncome: isIncome,
+            date: date,
             note: noteCtrl.text.trim(),
             familyId: isShared ? 'fam-100' : null,
+            paidBy: isShared ? payer : '',
           ));
         }
         return true;
@@ -384,6 +403,29 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 if (v != null) setFormState(() => category = v);
               },
             ),
+            const SizedBox(height: HubSpacing.sm),
+            HubDatePickerField(
+              label: 'Ngày',
+              value: date,
+              showQuickChips: true,
+              onChanged: (v) => setFormState(() => date = v),
+            ),
+            if (isShared && state.activeSpace == AppSpace.family) ...[
+              const SizedBox(height: HubSpacing.sm),
+              HubMemberPicker(
+                state: state,
+                space: AppSpace.family,
+                label: isIncome ? 'Ai góp / ai nhận' : 'Ai chi',
+                includeClanRelatives: false,
+                allowClear: true,
+                selectedIds: payerIds,
+                fallbackSelectedText: payer,
+                onSelected: (picked) => setFormState(() {
+                  payerIds = picked.map((c) => c.id).toList();
+                  payer = picked.isEmpty ? '' : picked.first.name;
+                }),
+              ),
+            ],
           ],
         ),
         const SizedBox(height: HubSpacing.sm),
@@ -416,34 +458,132 @@ class _FinancesScreenState extends State<FinancesScreen> {
     );
   }
 
-  void _showAddBillDialog(FamilyHubState state) {
-    final titleCtrl = TextEditingController();
-    final amtCtrl = TextEditingController();
-    int dueDay = 15;
+  /// Pays a bill with what it really cost this month.
+  void _payBill(FamilyHubState state, RecurringBill bill) {
+    final last = bill.lastPaidAmount > 0 ? bill.lastPaidAmount : bill.estimatedAmount;
+    final ctrl = TextEditingController(text: '$last');
+    openFullScreenForm(
+      context: context,
+      title: 'Đóng ${bill.title}',
+      saveLabel: 'Đã đóng',
+      accentColor: AppTheme.primaryEmeraldDark,
+      onSave: (pageCtx, _) {
+        final amt = int.tryParse(ctrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+        if (amt <= 0) {
+          showHubSnackBar(pageCtx, 'Nhập số tiền đã đóng.');
+          return false;
+        }
+        state.toggleRecurringBillPaid(bill.id, amount: amt);
+        return true;
+      },
+      builder: (pageCtx, _) => [
+        HubFormSection(
+          title: 'Tháng ${DateTime.now().month}',
+          children: [
+            TextField(
+              controller: ctrl,
+              keyboardType: TextInputType.number,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Số tiền tháng này', suffixText: 'đ'),
+            ),
+            const SizedBox(height: HubSpacing.xs),
+            Text('Ghi vào Thu chi, nhóm "Hoá đơn". Tháng sau app nhắc lại trước 3 ngày.',
+                style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(pageCtx))),
+          ],
+        ),
+      ],
+    );
+  }
+
+  void _showBillDetail(FamilyHubState state, RecurringBill bill) {
+    final canEdit = state.canEditFinance(bill.spaceOwner);
+    showHubDetailSheet(
+      context,
+      icon: Icons.receipt_long_rounded,
+      accent: AppTheme.primaryAmber,
+      title: bill.title,
+      subtitle: bill.paidThisMonth ? 'Đã đóng tháng này' : 'Chưa đóng tháng này',
+      lines: [
+        HubDetailLine(Icons.event_rounded, 'Hạn', 'Ngày ${bill.dueDayOfMonth} hằng tháng'),
+        HubDetailLine(Icons.payments_outlined, 'Ước tính', '${formatVndDigits(bill.estimatedAmount)} đ'),
+        if (bill.lastPaidAmount > 0)
+          HubDetailLine(Icons.history_rounded, 'Lần đóng gần nhất', '${formatVndDigits(bill.lastPaidAmount)} đ'),
+      ],
+      onEdit: canEdit ? () => _showAddBillDialog(state, existing: bill) : null,
+      onDelete: canEdit
+          ? () => deleteWithUndo(context,
+              state: state, message: 'Đã xoá hoá đơn.', delete: () => state.removeRecurringBill(bill.id))
+          : null,
+    );
+  }
+
+  void _showYearReport(FamilyHubState state, AppSpace space, int year) {
+    final r = state.yearReport(year, space: space);
+    final cats = r.byCategory.entries.where((e) => e.value > 0).toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    String money(int v) => state.maskMoney('${formatVndDigits(v)} đ');
+    showHubDetailSheet(
+      context,
+      icon: Icons.bar_chart_rounded,
+      accent: AppTheme.primaryEmerald,
+      title: 'Năm $year',
+      subtitle: 'Thu ${money(r.income)} · Chi ${money(r.spent)} · Còn ${money(r.income - r.spent)}',
+      lines: [
+        for (var m = 0; m < 12; m++)
+          if (r.months[m].income > 0 || r.months[m].spent > 0)
+            HubDetailLine(Icons.calendar_month_outlined, 'Tháng ${m + 1}',
+                'Thu ${money(r.months[m].income)} · Chi ${money(r.months[m].spent)}'),
+        for (final c in cats.take(8))
+          HubDetailLine(Icons.category_outlined, c.key,
+              '${money(c.value)} (${r.spent == 0 ? 0 : (c.value * 100 / r.spent).round()}%)'),
+      ],
+    );
+  }
+
+  Future<void> _exportYear(FamilyHubState state, AppSpace space, int year) async {
+    final csv = state.expensesCsv(year, space: space);
+    final dir = await getApplicationDocumentsDirectory();
+    final path = p.join(dir.path, 'thu_chi_${space.name}_$year.csv');
+    await File(path).writeAsBytes(utf8.encode(csv), flush: true);
+    await SharePlus.instance.share(ShareParams(
+      files: [XFile(path, mimeType: 'text/csv')],
+      subject: 'Thu chi năm $year (mở bằng Excel)',
+    ));
+  }
+
+  void _showAddBillDialog(FamilyHubState state, {RecurringBill? existing}) {
+    final titleCtrl = TextEditingController(text: existing?.title ?? '');
+    final amtCtrl = TextEditingController(text: existing == null ? '' : '${existing.estimatedAmount}');
+    int? dueDay = existing?.dueDayOfMonth;
 
     openFullScreenForm(
       context: context,
-      title: 'Thêm hóa đơn định kỳ',
+      title: existing == null ? 'Thêm hoá đơn định kỳ' : 'Sửa hoá đơn',
       accentColor: AppTheme.primaryAmberDark,
       onSave: (pageCtx, _) {
         final amt = int.tryParse(
               amtCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
             ) ??
             0;
-        if (titleCtrl.text.trim().isEmpty || amt <= 0) {
+        if (titleCtrl.text.trim().isEmpty || amt <= 0 || dueDay == null) {
           showHubSnackBar(
             pageCtx,
-            'Nhập tên hóa đơn và số tiền ước tính.',
+            'Nhập tên hoá đơn, số tiền ước tính và ngày đóng.',
             icon: Icons.info_outline_rounded,
             accentColor: AppTheme.primaryAmber,
           );
           return false;
         }
+        if (existing != null) {
+          state.updateRecurringBill(existing.copyWith(
+              title: titleCtrl.text.trim(), estimatedAmount: amt, dueDayOfMonth: dueDay));
+          return true;
+        }
         state.addRecurringBill(RecurringBill(
           id: 'bill_${DateTime.now().millisecondsSinceEpoch}',
           title: titleCtrl.text.trim(),
           estimatedAmount: amt,
-          dueDayOfMonth: dueDay,
+          dueDayOfMonth: dueDay!,
           spaceOwner: state.activeSpace,
         ));
         return true;
@@ -468,8 +608,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
             ),
             const SizedBox(height: HubSpacing.sm),
             HubSelectField<int>(
-              label: 'Ngày đến hạn hàng tháng',
-              helperText: 'Hạn trả sẽ hiện trong Lịch',
+              label: 'Ngày đóng hằng tháng',
+              placeholder: 'Chọn ngày',
+              helperText: 'Hạn đóng hiện trong Lịch, nhắc trước 3 ngày',
               value: dueDay,
               leadingIcon: Icons.calendar_today_rounded,
               searchable: false,
@@ -543,7 +684,9 @@ class _FinancesScreenState extends State<FinancesScreen> {
 
         // Quick log pinned at the bottom; hidden while searching so the
         // results have the room.
-        final showQuickBar = canEditFinance && !_searchFocus.hasFocus;
+        // Clan money goes through Quỹ họ (rounds, treasurer confirms), not
+        // a second ledger here.
+        final showQuickBar = canEditFinance && !_searchFocus.hasFocus && space != AppSpace.clan;
         return Scaffold(
           backgroundColor: Colors.transparent,
           bottomNavigationBar: showQuickBar
@@ -669,6 +812,11 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     ),
                   ]);
                 }),
+                const SizedBox(height: HubSpacing.xs),
+                Text(
+                  'Tiền của họ thu, chi qua Quỹ họ theo từng đợt, thủ quỹ xác nhận. Dưới đây là các khoản ghi trước đây.',
+                  style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
+                ),
                 const SizedBox(height: HubSpacing.sm),
               ],
               _MonthBar(
@@ -808,6 +956,55 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 ),
               ),
 
+              const SizedBox(height: HubSpacing.sm),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.bar_chart_rounded, size: 18),
+                      label: hubButtonLabel('Báo cáo năm'),
+                      onPressed: () => _showYearReport(state, space, _month.year),
+                    ),
+                  ),
+                  const SizedBox(width: HubSpacing.xs),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.table_view_outlined, size: 18),
+                      label: hubButtonLabel('Xuất Excel'),
+                      onPressed: () => _exportYear(state, space, _month.year),
+                    ),
+                  ),
+                ],
+              ),
+              if (space == AppSpace.family)
+                Builder(builder: (_) {
+                  final byPerson = state.monthByPerson(_month.year, _month.month);
+                  if (byPerson.isEmpty) return const SizedBox.shrink();
+                  final entries = byPerson.entries.toList()
+                    ..sort((a, b) => b.value.spent.compareTo(a.value.spent));
+                  return Padding(
+                    padding: const EdgeInsets.only(top: HubSpacing.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SectionHeader(title: 'Ai chi, ai góp tháng ${_month.month}'),
+                        const SizedBox(height: HubSpacing.xs),
+                        HubListGroup(children: [
+                          for (final e in entries)
+                            HubListRow(
+                              icon: Icons.person_outline_rounded,
+                              iconColor: AppTheme.primaryEmerald,
+                              title: e.key,
+                              subtitle: [
+                                if (e.value.spent > 0) 'Chi ${state.maskMoney('${formatVndDigits(e.value.spent)} đ')}',
+                                if (e.value.income > 0) 'Góp ${state.maskMoney('${formatVndDigits(e.value.income)} đ')}',
+                              ].join(' · '),
+                            ),
+                        ]),
+                      ],
+                    ),
+                  );
+                }),
               // 3. CATEGORY SPENDING + BUDGETS (DEC-011)
               const SizedBox(height: HubSpacing.md),
               SectionHeader(
@@ -849,116 +1046,42 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 onAction: () => _showAddBillDialog(state),
               ),
               const SizedBox(height: HubSpacing.xs),
-              SoftSurfaceCard(
-                padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
-                child: spaceBills.isEmpty
-                    ? Padding(
-                        padding: const EdgeInsets.all(HubSpacing.md),
-                        child: Text(
-                          'Chưa có hóa đơn định kỳ.',
-                          style: TextStyle(color: AppTheme.muted(context)),
-                        ),
-                      )
-                    : Column(
-                        children: [
-                          for (var i = 0; i < spaceBills.length; i++) ...[
-                            if (i > 0)
-                              const Divider(
-                                height: 1,
-                                indent: 64,
-                                endIndent: 16,
-                                color: AppTheme.borderNeutral,
-                              ),
-                            Builder(builder: (_) {
-                              final bill = spaceBills[i];
-                              return Padding(
-                                padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.sm, HubSpacing.sm, HubSpacing.sm),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    SoftIconBadge(
-                                      icon: bill.paidThisMonth
-                                          ? Icons.check_circle_rounded
-                                          : Icons.receipt_long_rounded,
-                                      color: bill.paidThisMonth
-                                          ? AppTheme.primaryEmerald
-                                          : AppTheme.primaryAmber,
-                                      size: 40,
-                                    ),
-                                    const SizedBox(width: HubSpacing.sm),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            bill.title,
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.w700,
-                                              fontSize: HubFontSize.body,
-                                              height: 1.3,
-                                              color: AppTheme.ink(context),
-                                            ),
-                                          ),
-                                          const SizedBox(height: HubSpacing.xs),
-                                          Row(
-                                            children: [
-                                              Expanded(
-                                                child: Text(
-                                                  'Hạn ngày ${bill.dueDayOfMonth} • ~${state.maskMoney('${formatVndDigits(bill.estimatedAmount)} đ')}',
-                                                  style: TextStyle(
-                                                    fontSize: HubFontSize.caption,
-                                                    color: AppTheme.muted(context),
-                                                  ),
-                                                ),
-                                              ),
-                                              GestureDetector(
-                                                onTap: () => state
-                                                    .toggleRecurringBillPaid(
-                                                        bill.id),
-                                                child: StatusPill(
-                                                  label: bill.paidThisMonth
-                                                      ? 'Đã đóng'
-                                                      : 'Đóng ngay',
-                                                  backgroundColor:
-                                                      bill.paidThisMonth
-                                                          ? HubColors.success(context).tint
-                                                          : HubColors.warning(context).tint,
-                                                  textColor: bill.paidThisMonth
-                                                      ? HubColors.success(context).onTint
-                                                      : HubColors.warning(context).onTint,
-                                                  fontSize: HubFontSize.caption,
-                                                ),
-                                              ),
-                                              IconButton(tooltip: 'Xoá hoá đơn', 
-                                                visualDensity:
-                                                    VisualDensity.compact,
-                                                icon: const Icon(
-                                                    Icons.delete_outline_rounded,
-                                                    size: 18,
-                                                    color: AppTheme.inkMuted),
-                                                onPressed: () async {
-                                                  deleteWithUndo(
-                                                    context,
-                                                    state: state,
-                                                    message: 'Đã xoá hoá đơn.',
-                                                    delete: () => state.removeRecurringBill( bill.id),
-                                                  );
-                                                },
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }),
-                          ],
-                        ],
-                      ),
-              ),
+              if (spaceBills.isEmpty)
+                Text('Chưa có hoá đơn định kỳ (điện, nước, mạng, học phí…).',
+                    style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context)))
+              else
+                HubListGroup(children: [
+                  for (final bill in spaceBills)
+                    Builder(builder: (_) {
+                      final paid = bill.paidThisMonth;
+                      final due = clampedMonthDay(now.year, now.month, bill.dueDayOfMonth);
+                      final left = due.difference(DateTime(now.year, now.month, now.day)).inDays;
+                      final late = !paid && left < 0;
+                      final last = bill.lastPaidAmount > 0 ? bill.lastPaidAmount : bill.estimatedAmount;
+                      return HubListRow(
+                        icon: paid ? Icons.check_circle_rounded : Icons.receipt_long_rounded,
+                        iconColor: paid
+                            ? AppTheme.primaryEmerald
+                            : (late ? HubColors.danger(context).fg : AppTheme.primaryAmber),
+                        title: bill.title,
+                        subtitle: paid
+                            ? 'Đã đóng tháng này · ${state.maskMoney('${formatVndDigits(last)} đ')}'
+                            : (late
+                                ? 'Quá hạn ${-left} ngày (ngày ${bill.dueDayOfMonth}) · khoảng ${state.maskMoney('${formatVndDigits(last)} đ')}'
+                                : 'Hạn ngày ${bill.dueDayOfMonth} · khoảng ${state.maskMoney('${formatVndDigits(last)} đ')}'),
+                        trailing: canEditFinance && isThisMonth
+                            ? HubRowAction(
+                                label: paid ? 'Bỏ đóng' : 'Đóng',
+                                outlined: paid,
+                                onPressed: () => paid
+                                    ? state.toggleRecurringBillPaid(bill.id)
+                                    : _payBill(state, bill),
+                              )
+                            : null,
+                        onTap: () => _showBillDetail(state, bill),
+                      );
+                    }),
+                ]),
 
               const SizedBox(height: HubSpacing.md),
 
