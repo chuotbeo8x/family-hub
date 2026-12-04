@@ -345,14 +345,23 @@ class _ErrorText extends StatelessWidget {
 }
 
 /// Bắt đầu một sổ trống khi máy còn dữ liệu mẫu, để dữ liệu mẫu không bao
-/// giờ lên server. Màn chào vẫn mở. Trả true khi đã xoá dữ liệu mẫu.
-bool startCleanBookIfSample(
+/// giờ lên server. Két và các mục Cá nhân không phải mẫu được giữ lại. Màn
+/// chào vẫn mở. Trả bản sao lưu lúc trước (để "Dùng thử" lấy lại y nguyên),
+/// hoặc null khi không phải dọn. Đang dùng thử mà không còn dữ liệu mẫu thì
+/// chỉ tắt chế độ dùng thử, không xoá gì.
+String? startCleanBookIfSample(
     FamilyHubState state, CloudServices cloud, AuthUser user) {
-  if (!cloud.family.hasSampleData) return false;
+  if (!cloud.family.hasSampleRecords) {
+    if (state.isExploreMode) state.leaveExploreMode();
+    return null;
+  }
+  final snapshot = state.exportBackupJson();
+  final before = state.toJson();
   state.completeOnboardingCreateNew(
     fullName: displayNameOf(user),
     familyName: 'Gia đình',
   );
+  state.keepPrivateDataFrom(before);
   state.restartOnboarding();
-  return true;
+  return snapshot;
 }

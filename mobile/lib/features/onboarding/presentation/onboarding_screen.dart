@@ -39,8 +39,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// nhà trên server bằng tài khoản này.
   AuthUser? _cloudUser;
 
-  /// Đã xoá dữ liệu mẫu để đăng nhập; "Dùng thử" thì lấy lại dữ liệu mẫu.
-  bool _sampleCleared = false;
+  /// Dữ liệu trước khi xoá dữ liệu mẫu để đăng nhập; "Dùng thử" thì lấy
+  /// lại y nguyên.
+  String? _beforeClean;
+
+  /// Đang đăng nhập hay vào nhà: bấm thêm lần nữa không mở thêm màn.
+  bool _cloudBusy = false;
 
   @override
   void dispose() {
@@ -71,7 +75,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     HubHaptics.selection();
     final user = await signInForCloud(context, cloud.auth);
     if (user == null || !mounted) return null;
-    if (startCleanBookIfSample(state, cloud, user)) _sampleCleared = true;
+    final snapshot = startCleanBookIfSample(state, cloud, user);
+    if (snapshot != null) _beforeClean ??= snapshot;
     try {
       if (await cloud.family.resumeFamily(user)) {
         state.completeOnboardingCloud();
@@ -84,28 +89,41 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return mounted ? user : null;
   }
 
-  Future<void> _startCloudCreate(
-      CloudServices cloud, FamilyHubState state) async {
-    final user = await _signInAndResume(cloud, state);
-    if (user == null || !mounted) return;
-    if (_nameCtrl.text.trim().isEmpty) _nameCtrl.text = displayNameOf(user);
-    setState(() {
-      _cloudUser = user;
-      _step = 1;
-    });
+  /// Mỗi lúc chỉ một việc đăng nhập/vào nhà.
+  Future<void> _once(Future<void> Function() run) async {
+    if (_cloudBusy) return;
+    _cloudBusy = true;
+    try {
+      await run();
+    } finally {
+      _cloudBusy = false;
+    }
   }
 
-  Future<void> _startCloudJoin(
-      CloudServices cloud, FamilyHubState state) async {
-    final user = await _signInAndResume(cloud, state);
-    if (user == null || !mounted) return;
-    await openJoinWithCode(
-      context,
-      cloud: cloud,
-      user: user,
-      onJoined: state.completeOnboardingCloud,
-    );
-  }
+  Future<void> _startCloudCreate(CloudServices cloud, FamilyHubState state) =>
+      _once(() async {
+        final user = await _signInAndResume(cloud, state);
+        if (user == null || !mounted) return;
+        if (_nameCtrl.text.trim().isEmpty) {
+          _nameCtrl.text = displayNameOf(user);
+        }
+        setState(() {
+          _cloudUser = user;
+          _step = 1;
+        });
+      });
+
+  Future<void> _startCloudJoin(CloudServices cloud, FamilyHubState state) =>
+      _once(() async {
+        final user = await _signInAndResume(cloud, state);
+        if (user == null || !mounted) return;
+        await openJoinWithCode(
+          context,
+          cloud: cloud,
+          user: user,
+          onJoined: state.completeOnboardingCloud,
+        );
+      });
 
   Future<void> _explore(FamilyHubState state) async {
     HubHaptics.selection();
@@ -113,7 +131,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       showHubSnackBar(context, 'Đăng xuất trước khi dùng dữ liệu mẫu.');
       return;
     }
-    if (_sampleCleared) await state.resetToDefaultData();
+    final before = _beforeClean;
+    if (before != null) {
+      state.importBackupJson(before);
+      _beforeClean = null;
+    }
     state.completeOnboardingExploreMode();
   }
 
@@ -137,6 +159,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final cloudUser = _cloudUser;
     final cloud = CloudScope.maybeOf(context);
     final navigator = Navigator.of(context);
+    // Có tài khoản: sổ mới vẫn giữ Két và các mục Cá nhân của người dùng.
+    final before = cloudUser != null ? state.toJson() : null;
     state.completeOnboardingCreateNew(
       fullName: cleanName,
       nickname: _nickCtrl.text.trim(),
@@ -155,6 +179,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ))
           .toList(),
     );
+    if (before != null) state.keepPrivateDataFrom(before);
     HubHaptics.medium();
     // Màn chào đã đóng; báo lỗi qua Navigator của app.
     if (cloudUser != null && cloud != null) {
@@ -205,6 +230,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           title: 'Vào nhà bằng mã mời',
           subtitle: 'Đăng nhập rồi nhập mã người nhà gửi cho bạn.',
           onTap: () => _startCloudJoin(cloud, state),
+        ),
+        const SizedBox(height: HubSpacing.sm),
+        _OnboardingChoiceCard(
+          icon: Icons.elderly_rounded,
+          color: AppTheme.primaryAmber,
+          title: 'Máy của ông bà',
+          subtitle: 'Nhập mã là dùng được, chữ lớn dễ nhìn.',
+          onTap: () async {
+            HubHaptics.selection();
+            await showRedeemInviteSheet(
+              context,
+              state,
+              seniorModeOnly: true,
+            );
+          },
         ),
         const SizedBox(height: HubSpacing.md),
         Center(

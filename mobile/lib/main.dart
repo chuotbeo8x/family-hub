@@ -147,6 +147,8 @@ class _FamilyHubAppState extends State<FamilyHubApp>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    final sync = widget.cloud?.sync;
+    if (sync != null) unawaited(sync.stop());
     if (widget.initialState == null) {
       _state.dispose();
     }

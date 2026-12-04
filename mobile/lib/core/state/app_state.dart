@@ -2570,6 +2570,63 @@ class FamilyHubState extends ChangeNotifier {
     _changedWithoutSync();
   }
 
+  /// Sau khi bắt đầu sổ trống từ [before] (toJson() lúc trước): lấy lại Két
+  /// (giấy tờ, nhật ký) và các mục Cá nhân không có trong dữ liệu mẫu, để
+  /// bắt đầu sổ mới không làm mất dữ liệu riêng của người dùng.
+  void keepPrivateDataFrom(Map<String, dynamic> before) {
+    final fresh = FamilyHubState(
+      alarmService: alarmService,
+      storage: MemoryKeyValueStore(),
+      cryptoService: cryptoService,
+    );
+    final sample = fresh.toJson();
+    fresh.dispose();
+    final now = toJson();
+    String idOf(Object? item, String field) =>
+        item is Map && field.isNotEmpty ? '${item[field]}' : jsonEncode(item);
+    List<Object?> listOf(Map<String, dynamic> json, String key) =>
+        json[key] is List ? json[key] as List<Object?> : const [];
+    final partial = <String, dynamic>{};
+    void keep(String key, String idField, bool Function(Object? item) want) {
+      final sampleIds = {for (final i in listOf(sample, key)) idOf(i, idField)};
+      final nowIds = {for (final i in listOf(now, key)) idOf(i, idField)};
+      final extra = [
+        for (final i in listOf(before, key))
+          if (want(i) &&
+              !sampleIds.contains(idOf(i, idField)) &&
+              !nowIds.contains(idOf(i, idField)))
+            i,
+      ];
+      if (extra.isEmpty) return;
+      partial[key] = [...extra, ...listOf(now, key)];
+    }
+
+    // Két: chỉ ở máy, giữ mọi thứ không phải mẫu. Nhật ký không có mã nên
+    // so cả bản ghi.
+    keep('vaultDocs', 'id', (_) => true);
+    keep('vaultAuditLogs', '', (_) => true);
+    for (final r in syncRoutes.values) {
+      if (r.shape != RouteShape.list || r.defaultScope == SyncScope.localOnly) {
+        continue;
+      }
+      keep(
+        r.jsonKey,
+        r.idField,
+        (i) =>
+            i is Map && '${i[r.spaceField]}'.toLowerCase() == 'personal',
+      );
+    }
+    if (partial.isEmpty) return;
+    _applyJson(partial, partial: true);
+    _changedWithoutSync();
+  }
+
+  /// Thoát chế độ dùng thử mà không đụng tới dữ liệu.
+  void leaveExploreMode() {
+    _authAccount = _authAccount.copyWith(isExploreMode: false);
+    _changedWithoutSync();
+  }
+
   void completeOnboardingExploreMode() {
     _authAccount = _authAccount.copyWith(
       onboardingCompleted: true,
@@ -12480,8 +12537,17 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       return false;
     }
     final before = toJson();
+    // Gắn với nhà trên server là việc của máy, không theo bản sao lưu:
+    // khôi phục hay hoàn tác không bao giờ gắn hay bỏ gắn tài khoản.
+    final cloud = _authAccount;
     try {
       _applyJson(decoded);
+      _authAccount = _authAccount.copyWith(clearCloud: true).copyWith(
+            cloudUid: cloud.cloudUid,
+            cloudFamilyId: cloud.cloudFamilyId,
+            cloudPersonId: cloud.cloudPersonId,
+            cloudLevel: cloud.cloudLevel,
+          );
       _commit();
       return true;
     } catch (_) {

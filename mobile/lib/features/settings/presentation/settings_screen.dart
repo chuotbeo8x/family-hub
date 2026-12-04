@@ -1830,6 +1830,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _showImportBackupDialog(BuildContext context, FamilyHubState state) {
+    if (_blockSampleWhileCloud(context, state,
+        message: 'Đăng xuất trước khi khôi phục bản sao lưu.')) {
+      return;
+    }
     final ctrl = TextEditingController();
     openFullScreenForm(
       context: context,
@@ -1903,11 +1907,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   /// Đang ở một nhà trên server: không cho dùng dữ liệu mẫu (dữ liệu mẫu
   /// không được lên server). Trả true khi đã chặn.
-  bool _blockSampleWhileCloud(BuildContext context, FamilyHubState state) {
+  bool _blockSampleWhileCloud(BuildContext context, FamilyHubState state,
+      {String message = 'Đăng xuất trước khi dùng dữ liệu mẫu.'}) {
     if (!state.isCloudBound) return false;
     showHubSnackBar(
       context,
-      'Đăng xuất trước khi dùng dữ liệu mẫu.',
+      message,
       icon: Icons.info_outline_rounded,
       accentColor: AppTheme.primaryAmber,
     );

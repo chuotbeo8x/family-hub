@@ -198,12 +198,21 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     final navigator = Navigator.of(context);
     try {
       await cloud.family.signOutAndClear();
-      await cloud.auth.signOut();
     } catch (e) {
       _snack(cloudErrorMessage(e));
       return;
     }
+    // Máy đã dọn xong: về màn chào dù đăng xuất Firebase có lỗi.
+    Object? authError;
+    try {
+      await cloud.auth.signOut();
+    } catch (e) {
+      authError = e;
+    }
     navigator.popUntil((r) => r.isFirst);
+    if (authError != null && navigator.mounted) {
+      showHubSnackBar(navigator.context, cloudErrorMessage(authError));
+    }
     state.restartOnboarding();
   }
 
