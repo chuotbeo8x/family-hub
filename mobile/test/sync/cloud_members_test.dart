@@ -51,6 +51,30 @@ class _Device {
       family.where((m) => m.effectivePersonId == personId).firstOrNull;
 }
 
+/// Đọc `members` lỗi khi [fail] bật.
+class _FlakyMembers implements RemoteStore {
+  _FlakyMembers(this._inner);
+  final RemoteStore _inner;
+  bool fail = true;
+  @override
+  Future<void> apply(List<RemoteOp> ops, {required String deviceId}) =>
+      _inner.apply(ops, deviceId: deviceId);
+  @override
+  Stream<List<RemoteChange>> watch(String path) => _inner.watch(path);
+  @override
+  Future<Map<String, Map<String, dynamic>>> fetchAll(String path,
+      {bool serverOnly = false}) async {
+    if (fail && path.endsWith('/members')) {
+      throw const RemotePermissionException();
+    }
+    return _inner.fetchAll(path, serverOnly: serverOnly);
+  }
+
+  @override
+  Future<Map<String, dynamic>?> getDoc(String path, String id) =>
+      _inner.getDoc(path, id);
+}
+
 Future<void> _settle() async {
   for (var i = 0; i < 20; i++) {
     await Future<void>.delayed(Duration.zero);
@@ -148,6 +172,54 @@ void main() {
     expect(after, before);
     expect(after!['_by'], isNot('B'));
     expect(after.toString(), isNot(contains(cPerson)));
+  });
+
+  test(
+      'máy không phải quản trị có thành viên chỉ trên máy vẫn nhận cài đặt '
+      'của quản trị khi mở lại', () async {
+    final cPerson = c.state.currentActorPersonId;
+    final fid = await aCreatesBJoins();
+    await a.engine.flush();
+    final code = await a.cloud.createInviteCode();
+    await a.engine.stop();
+    await c.cloud.joinWithCode(c.user, code);
+    await _settle();
+    expect(b.memberOf(cPerson), isNotNull);
+
+    // B tắt app. A có mạng lại, đổi tên nhà.
+    await b.engine.stop();
+    await a.engine.start(familyId: fid);
+    a.state.updateSpaceSettings(
+        a.state.spaceSettings(AppSpace.family).copyWith(name: 'Nhà Mới'));
+    await a.engine.flush();
+    await _settle();
+
+    await b.engine.start(familyId: fid);
+    await _settle();
+    expect(b.state.spaceSettings(AppSpace.family).name, 'Nhà Mới');
+    expect(b.memberOf(cPerson), isNotNull);
+    expect(
+        b.family.where((m) => m.effectivePersonId == cPerson).length, 1);
+  });
+
+  test('tải members lần đầu lỗi thì lần thay đổi sau vẫn tải lại', () async {
+    final cPerson = c.state.currentActorPersonId;
+    final fid = await aCreatesBJoins();
+    await a.engine.flush();
+    final code = await a.cloud.createInviteCode();
+    await a.engine.stop();
+    await b.engine.stop();
+    // B mở lại mà server từ chối đọc members.
+    final flaky = _FlakyMembers(b.remote);
+    final engine = SyncEngine(
+        state: b.state, remote: flaky, local: b.store, deviceId: 'B');
+    addTearDown(engine.stop);
+    await engine.start(familyId: fid);
+    flaky.fail = false;
+
+    await c.cloud.joinWithCode(c.user, code);
+    await _settle();
+    expect(b.memberOf(cPerson), isNotNull);
   });
 
   test('rời nhà thì biến mất; thành viên tự thêm vẫn giữ', () async {

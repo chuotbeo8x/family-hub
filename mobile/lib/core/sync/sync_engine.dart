@@ -249,6 +249,7 @@ class SyncEngine {
 
   /// Người trong nhà trên server theo uid. null: chưa tải được lần nào.
   Map<String, CloudMemberInfo>? _members;
+  bool _membersFetching = false;
 
   /// Hẹn tải lại khi lần tải trước lỗi vì mất mạng.
   Timer? _pullRetryTimer;
@@ -328,6 +329,7 @@ class SyncEngine {
     _pulled = false;
     _shadow = {};
     _members = null;
+    _membersFetching = false;
     _queued = 0;
     _status.value = SyncStatus.off;
   }
@@ -674,6 +676,10 @@ class SyncEngine {
         {required bool hasRemote}) {
       if (!hasShadow) return hasRemote ? rem : l;
       if (_deepEq(l, s)) return hasRemote ? rem : null;
+      // Máy này không được gửi collection này (ví dụ cài đặt nhà khi không
+      // phải quản trị): phần sửa trên máy không bao giờ lên server, nên
+      // server thắng; giữ bản trên máy thì sẽ mãi lệch với server.
+      if (!_writable(r.collection)) return hasRemote ? rem : l;
       if (hasRemote &&
           r.counterFields.isNotEmpty &&
           l is Map<String, dynamic> &&
@@ -794,11 +800,15 @@ class SyncEngine {
   /// Tải danh sách người trong nhà rồi đưa vào danh sách thành viên. Lỗi
   /// thì bỏ qua (giữ danh sách đang có; watch sẽ báo khi có thay đổi).
   Future<void> _fetchMembers(int gen) async {
+    if (_membersFetching) return;
+    _membersFetching = true;
     final Map<String, Map<String, dynamic>> docs;
     try {
       docs = await _remote.fetchAll('$_base/$_membersWatch', serverOnly: true);
     } catch (_) {
       return;
+    } finally {
+      _membersFetching = false;
     }
     if (gen != _gen || _familyId == null) return;
     _members = {
@@ -812,8 +822,12 @@ class SyncEngine {
   void _onMembers(List<RemoteChange> changes) {
     if (_familyId == null) return;
     final members = _members;
-    // Chưa tải lần đầu: lần tải sẽ lấy đủ.
-    if (members == null) return;
+    if (members == null) {
+      // Chưa có danh sách (lần tải trước lỗi): tải lại cả danh sách. Chưa
+      // tải dữ liệu nhà xong thì lần tải đó sẽ lấy.
+      if (_pulled) unawaited(_fetchMembers(_gen));
+      return;
+    }
     for (final c in changes) {
       final m =
           c.data == null ? null : CloudMemberInfo.fromDoc(c.id, _strip(c.data!));
