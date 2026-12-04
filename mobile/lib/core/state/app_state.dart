@@ -7742,6 +7742,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return null;
   }
 
+  /// Another dish already has this name.
+  bool dishNameTaken(String name, {String? exceptId}) =>
+      _dishes.any((d) => d.id != exceptId && sameShoppingName(d.name, name));
+
   KitchenDish saveDish(KitchenDish d) {
     final i = _dishes.indexWhere((x) => x.id == d.id);
     if (i == -1) {
@@ -7793,7 +7797,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   void setDishes(DateTime day, String slot, List<String> names) {
     final key = menuDayKey(day);
-    final clean = [for (final n in names) if (n.trim().isNotEmpty) n.trim()];
+    final clean = <String>[];
+    for (final n in names) {
+      final t = n.trim();
+      if (t.isNotEmpty && !clean.any((c) => sameShoppingName(c, t))) clean.add(t);
+    }
     final dayMap = _menu.putIfAbsent(key, () => {});
     if (clean.isEmpty) {
       dayMap.remove(slot);
@@ -7830,6 +7838,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   String get tonightDinner => dishesFor(DateTime.now(), 'toi').join(', ');
 
   // --- Kiêng ăn: warnings from dish names and their ingredients
+  /// A tag matches whole words only, so "kiêng cá" does not hit "cà
+  /// chua" or "canh". Written without accents ("kieng ca") it is matched
+  /// without accents.
   List<String> dietConflictsForDishes(List<String> dishNames) {
     final words = <String>[
       for (final n in dishNames) ...[
@@ -7837,15 +7848,30 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         ...?dishByName(n)?.ingredients,
       ],
     ];
-    final text = normalizeVietnamese(words.join(' | ')).toLowerCase();
+    List<String> tokens(String x) =>
+        x.toLowerCase().split(RegExp(r'[\s,;|()/.\-]+')).where((t) => t.isNotEmpty).toList();
+    final exact = tokens(words.join(' | '));
+    final plain = [for (final t in exact) normalizeVietnamese(t)];
+    bool has(List<String> hay, List<String> needle) {
+      for (var i = 0; i + needle.length <= hay.length; i++) {
+        var ok = true;
+        for (var j = 0; j < needle.length && ok; j++) {
+          ok = hay[i + j] == needle[j];
+        }
+        if (ok) return true;
+      }
+      return false;
+    }
     final out = <String>[];
     for (final e in _dietTags.entries) {
       for (final tag in e.value) {
-        final m = RegExp(r'^(?:dị ứng|kiêng)\s+(.+)$', caseSensitive: false)
+        final m = RegExp(r'^(?:dị ứng|di ung|kiêng|kieng)\s+(.+)$', caseSensitive: false)
             .firstMatch(tag.trim());
         if (m == null) continue;
-        final word = normalizeVietnamese(m.group(1)!).toLowerCase();
-        if (word.isNotEmpty && text.contains(word)) {
+        final want = tokens(m.group(1)!);
+        if (want.isEmpty) continue;
+        final noAccent = want.every((w) => normalizeVietnamese(w) == w);
+        if (has(noAccent ? plain : exact, want)) {
           out.add('${spaceMemberNameById(e.key)}: $tag');
         }
       }
@@ -7962,7 +7988,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
               onList.any((x) => sameShoppingName(x, ing))) {
             continue;
           }
-          final pending = _shoppingList.any((s) => !s.bought && sameShoppingName(s.name, ing));
+          // Still to buy, or bought and not yet checked out (in hand).
+          final pending = _shoppingList.any((s) => sameShoppingName(s.name, ing));
           (pending ? onList : toBuy).add(ing);
         }
       }

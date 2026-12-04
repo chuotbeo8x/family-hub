@@ -496,6 +496,10 @@ Future<void> showDishForm(BuildContext context, {KitchenDish? existing}) {
         showHubSnackBar(pageCtx, 'Nhập tên món.');
         return false;
       }
+      if (state.dishNameTaken(nameCtrl.text.trim(), exceptId: existing?.id)) {
+        showHubSnackBar(pageCtx, 'Đã có món "${nameCtrl.text.trim()}". Mở món đó để sửa.');
+        return false;
+      }
       final ings = [
         for (final p in ingCtrl.text.split(RegExp(r'[,;\n]')))
           if (p.trim().isNotEmpty) p.trim()[0].toUpperCase() + p.trim().substring(1),
@@ -631,8 +635,10 @@ class _ShoppingListViewState extends State<ShoppingListView> {
           OutlinedButton(
             style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
             onPressed: () {
+              final snap = state.takeUndoSnapshot();
               state.clearBoughtShopping();
-              showHubSnackBar(context, 'Đã dọn ${bought.length} món đã mua.', icon: Icons.cleaning_services_outlined);
+              showHubSnackBar(context, 'Đã dọn ${bought.length} món đã mua.',
+                  icon: Icons.cleaning_services_outlined, onUndo: () => state.restoreUndoSnapshot(snap));
             },
             child: const Text('Chỉ dọn danh sách, không ghi tiền'),
           ),
@@ -775,8 +781,10 @@ Future<void> showShoppingCheckout(BuildContext context) {
         showHubSnackBar(pageCtx, 'Nhập tổng tiền đã trả.');
         return false;
       }
+      final snap = state.takeUndoSnapshot();
       state.checkoutShopping(total: total, note: noteCtrl.text);
-      showHubSnackBar(context, 'Đã ghi ${formatVndDigits(total)} đ vào Thu chi.', icon: Icons.check_rounded);
+      showHubSnackBar(context, 'Đã ghi ${formatVndDigits(total)} đ vào Thu chi.',
+          icon: Icons.check_rounded, onUndo: () => state.restoreUndoSnapshot(snap));
       return true;
     },
     builder: (ctx, setForm) => [
