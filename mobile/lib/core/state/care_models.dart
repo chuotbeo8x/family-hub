@@ -524,6 +524,13 @@ class MaintenanceLog {
   /// next service is due at [nextKm] or this date, whichever comes first.
   final String nextDate;
 
+  /// The Thu chi entry this log wrote, so deleting the log removes it too.
+  final String? expenseId;
+
+  /// What the log replaced (old inspection due date, old rent month), put
+  /// back when the log is deleted.
+  final String prevValue;
+
   const MaintenanceLog({
     required this.id,
     required this.vehicleId,
@@ -534,6 +541,8 @@ class MaintenanceLog {
     this.cost = 0,
     this.note = '',
     this.nextDate = '',
+    this.expenseId,
+    this.prevValue = '',
   });
 
   /// Not a service with a next one: inspection, charging, rent, repairs.
@@ -549,6 +558,8 @@ class MaintenanceLog {
         'cost': cost,
         'note': note,
         'nextDate': nextDate,
+        if (expenseId != null) 'expenseId': expenseId,
+        if (prevValue.isNotEmpty) 'prevValue': prevValue,
       };
 
   factory MaintenanceLog.fromJson(Map<String, dynamic> j) => MaintenanceLog(
@@ -561,6 +572,8 @@ class MaintenanceLog {
         cost: (j['cost'] as num?)?.toInt() ?? 0,
         note: j['note'] as String? ?? '',
         nextDate: j['nextDate'] as String? ?? '',
+        expenseId: j['expenseId'] as String?,
+        prevValue: j['prevValue'] as String? ?? '',
       );
 }
 
@@ -783,6 +796,12 @@ class ApplianceRepair {
   /// True for the periodic care (vệ sinh, thay lõi…), false for a repair.
   final bool isCare;
 
+  /// The Thu chi entry this wrote, removed with it.
+  final String? expenseId;
+
+  /// The appliance's last care date before this one, put back on delete.
+  final String prevValue;
+
   const ApplianceRepair({
     required this.id,
     required this.applianceId,
@@ -792,6 +811,8 @@ class ApplianceRepair {
     this.cost = 0,
     this.note = '',
     this.isCare = false,
+    this.expenseId,
+    this.prevValue = '',
   });
 
   Map<String, dynamic> toJson() => {
@@ -803,6 +824,8 @@ class ApplianceRepair {
         'cost': cost,
         'note': note,
         'isCare': isCare,
+        if (expenseId != null) 'expenseId': expenseId,
+        if (prevValue.isNotEmpty) 'prevValue': prevValue,
       };
 
   factory ApplianceRepair.fromJson(Map<String, dynamic> j) => ApplianceRepair(
@@ -814,6 +837,8 @@ class ApplianceRepair {
         cost: (j['cost'] as num?)?.toInt() ?? 0,
         note: j['note'] as String? ?? '',
         isCare: j['isCare'] as bool? ?? false,
+        expenseId: j['expenseId'] as String?,
+        prevValue: j['prevValue'] as String? ?? '',
       );
 }
 

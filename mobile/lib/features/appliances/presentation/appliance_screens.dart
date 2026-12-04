@@ -468,6 +468,12 @@ Future<void> showApplianceForm(BuildContext context, {HomeAppliance? existing}) 
         showHubSnackBar(pageCtx, 'Nhập tên thiết bị.');
         return false;
       }
+      final b = FamilyHubState.parseDdMmYyyy(bought);
+      final w = FamilyHubState.parseDdMmYyyy(warranty);
+      if (b != null && w != null && w.isBefore(b)) {
+        showHubSnackBar(pageCtx, 'Ngày hết bảo hành phải sau ngày mua.');
+        return false;
+      }
       if (careMonths > 0 && careCtrl.text.trim().isEmpty) {
         showHubSnackBar(pageCtx, 'Nhập việc định kỳ, ví dụ vệ sinh hay thay lõi lọc.');
         return false;

@@ -16,6 +16,7 @@ import '../../kitchen/presentation/kitchen_screens.dart';
 import '../../tools/presentation/tools_screens.dart';
 import '../../notebook/presentation/item_detail_sheets.dart';
 import '../../notebook/presentation/tasks_plans_views.dart' show openPlanDetail;
+import '../../vehicles/presentation/vehicle_screens.dart' show openVehicle;
 
 /// Tab 1: Hôm Nay — Xem tổng hợp tất cả không gian trong ngày (có bộ lọc nhanh).
 class TodayScreen extends StatefulWidget {
@@ -1308,6 +1309,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 'fee' => Icons.school_outlined,
                 'loan' => Icons.account_balance_outlined,
                 'doc' => Icons.event_busy_outlined,
+                'asset' => Icons.directions_car_outlined,
                 'pstep' => Icons.checklist_rounded,
                 _ => Icons.task_alt_rounded,
               };
@@ -1346,6 +1348,7 @@ class _TodayScreenState extends State<TodayScreen> {
                       },
                       onTap: switch (u.kind) {
                         'pstep' => () => openPlanDetail(context, state, u.id),
+                        'asset' => () => openVehicle(context, u.id),
                         'task' => () {
                             final t = state.tasks.where((x) => x.id == u.id).firstOrNull;
                             if (t != null) showTaskDetail(context, state, t);

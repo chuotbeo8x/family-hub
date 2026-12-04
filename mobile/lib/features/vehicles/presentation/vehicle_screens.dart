@@ -384,7 +384,15 @@ class VehicleDetailScreen extends StatelessWidget {
         ],
       ),
     );
-    if (ok == true && _digits(ctrl.text) > 0) state.setOdometer(v.id, _digits(ctrl.text));
+    final km = _digits(ctrl.text);
+    if (ok != true || km <= 0 || !context.mounted) return;
+    final warn = state.odometerCheck(v.id, km);
+    if (warn != null &&
+        !await showHubDialog(
+            context: context, title: 'Số km có đúng không?', message: warn, confirmLabel: 'Vẫn lưu')) {
+      return;
+    }
+    state.setOdometer(v.id, km);
   }
 
   Future<void> _editBatteryHealth(BuildContext context, FamilyHubState state, VehicleRecord v) async {
@@ -423,7 +431,11 @@ class VehicleDetailScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${formatVndDigits(v.batteryRent)} đ cho ${v.name}.'),
+              Builder(builder: (_) {
+                final due = state.batteryRentDue(v);
+                return Text('${formatVndDigits(v.batteryRent)} đ cho ${v.name}'
+                    '${due == null ? '' : ', tháng ${due.month}/${due.year}'}.');
+              }),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 value: toFinance,
@@ -440,8 +452,10 @@ class VehicleDetailScreen extends StatelessWidget {
       ),
     );
     if (ok == true) {
-      state.payBatteryRent(v.id, toFinance: toFinance);
-      if (context.mounted) showHubSnackBar(context, 'Đã ghi tiền thuê pin tháng này.');
+      final month = state.payBatteryRent(v.id, toFinance: toFinance);
+      if (context.mounted && month != null) {
+        showHubSnackBar(context, 'Đã ghi tiền thuê pin tháng $month.');
+      }
     }
   }
 }
@@ -489,7 +503,16 @@ Future<void> showVehicleForm(BuildContext context, {VehicleRecord? existing}) {
         showHubSnackBar(pageCtx, 'Nhập biển số.');
         return false;
       }
+      final dup = state.vehicleWithPlate(plateCtrl.text, exceptId: existing?.id);
+      if (dup != null) {
+        showHubSnackBar(pageCtx, 'Biển số này đã có ở xe "${dup.name}".');
+        return false;
+      }
       final rent = k.electric && rents ? _digits(rentCtrl.text) : 0;
+      if (k.electric && rents && rent <= 0) {
+        showHubSnackBar(pageCtx, 'Nhập tiền thuê pin mỗi tháng.');
+        return false;
+      }
       final v = VehicleRecord(
         id: existing?.id ?? 'veh_${DateTime.now().microsecondsSinceEpoch}',
         name: nameCtrl.text.trim(),
@@ -498,6 +521,7 @@ Future<void> showVehicleForm(BuildContext context, {VehicleRecord? existing}) {
         driverId: driverIds.isEmpty ? null : driverIds.first,
         odometerKm: _digits(odoCtrl.text),
         inspectionDue: k.isCar ? insp : '',
+        inspectionBooked: k.isCar && insp == existing?.inspectionDue && (existing?.inspectionBooked ?? false),
         roadFeeDue: k.isCar ? road : '',
         insuranceDue: ins,
         maintenanceNote: noteCtrl.text.trim(),
@@ -681,11 +705,27 @@ Future<void> showVehicleLogForm(BuildContext context, VehicleRecord v) {
   return openFullScreenForm(
     context: context,
     title: 'Ghi lại',
-    onSave: (pageCtx, _) {
-      final km = _digits(kmCtrl.text);
+    onSave: (pageCtx, _) async {
+      final km = kind == 'Sạc điện' ? 0 : _digits(kmCtrl.text);
       final cost = _digits(costCtrl.text);
       if (kind == 'Sạc điện' && cost <= 0) {
         showHubSnackBar(pageCtx, 'Nhập số tiền sạc.');
+        return false;
+      }
+      final gap = k.services[kind];
+      if (gap != null && gap.km > 0 && km <= 0) {
+        showHubSnackBar(pageCtx, 'Nhập số km lúc làm, để biết lần tới.');
+        return false;
+      }
+      final next0 = _digits(nextCtrl.text);
+      if (next0 > 0 && next0 <= km) {
+        showHubSnackBar(pageCtx, 'Mốc lần tới phải lớn hơn số km lúc làm.');
+        return false;
+      }
+      final warn = state.odometerCheck(v.id, km);
+      if (warn != null &&
+          !await showHubDialog(
+              context: pageCtx, title: 'Số km có đúng không?', message: warn, confirmLabel: 'Vẫn lưu')) {
         return false;
       }
       final next = _digits(nextCtrl.text);
