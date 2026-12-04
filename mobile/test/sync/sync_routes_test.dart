@@ -1,0 +1,78 @@
+import 'package:family_hub/core/state/app_state.dart';
+import 'package:family_hub/core/sync/sync_routes.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  final json = FamilyHubState().toJson();
+
+  test('khong sot khoa: moi khoa cua toJson deu co trong syncRoutes', () {
+    final missing = json.keys.where((k) => !syncRoutes.containsKey(k)).toList();
+    expect(missing, isEmpty);
+  });
+
+  test('syncRoutes khong co khoa thua va jsonKey khop khoa', () {
+    for (final e in syncRoutes.entries) {
+      expect(e.value.jsonKey, e.key);
+      expect(json.containsKey(e.key), isTrue,
+          reason: '${e.key} khong co trong toJson');
+    }
+  });
+
+  test('moi ban ghi mau cua route list gia dinh co idField khong rong', () {
+    final bad = <String>{};
+    for (final r in syncRoutes.values) {
+      if (r.shape != RouteShape.list || r.defaultScope != SyncScope.family) {
+        continue;
+      }
+      final v = json[r.jsonKey];
+      expect(v, isA<List>(), reason: r.jsonKey);
+      for (final rec in v as List) {
+        expect(rec, isA<Map>(), reason: r.jsonKey);
+        final id = (rec as Map)[r.idField];
+        if ((id?.toString() ?? '').isEmpty)
+          bad.add('${r.jsonKey}.${r.idField}');
+      }
+    }
+    expect(bad, isEmpty);
+  });
+
+  test('scopeOfItem theo spaceOwner', () {
+    final r = syncRoutes['shoppingList']!;
+    expect(scopeOfItem(r, {'spaceOwner': 'PERSONAL'}), SyncScope.localOnly);
+    expect(scopeOfItem(r, {'spaceOwner': 'personal'}), SyncScope.localOnly);
+    expect(scopeOfItem(r, {'spaceOwner': 'family'}), SyncScope.family);
+    expect(scopeOfItem(r, {'spaceOwner': 'FAMILY'}), SyncScope.family);
+    expect(scopeOfItem(r, {'spaceOwner': 'clan'}), SyncScope.clan);
+    expect(scopeOfItem(r, {'spaceOwner': 'CLAN'}), SyncScope.clan);
+    expect(scopeOfItem(r, {'id': 'x'}), SyncScope.family);
+    expect(scopeOfItem(r, {'spaceOwner': 'la'}), SyncScope.family);
+  });
+
+  test('vaultDocs, sosLog la localOnly bat ke noi dung', () {
+    for (final k in ['vaultDocs', 'sosLog']) {
+      final r = syncRoutes[k]!;
+      expect(r.defaultScope, SyncScope.localOnly);
+      expect(scopeOfItem(r, {'spaceOwner': 'family'}), SyncScope.localOnly);
+    }
+  });
+
+  test('medicineStocks dung alarmId va pillsLeft', () {
+    final r = syncRoutes['medicineStocks']!;
+    expect(r.idField, 'alarmId');
+    expect(r.counterFields, ['pillsLeft']);
+  });
+
+  test('hinh dang mapOfDocs va singleDoc theo brief', () {
+    for (final k in [
+      'menu',
+      'dietTags',
+      'careLastContactedIso',
+      'careSnoozedUntilIso'
+    ]) {
+      expect(syncRoutes[k]!.shape, RouteShape.mapOfDocs, reason: k);
+    }
+    for (final k in ['mealSlots', 'fundAccount', 'spaceSettings']) {
+      expect(syncRoutes[k]!.shape, RouteShape.singleDoc, reason: k);
+    }
+  });
+}
