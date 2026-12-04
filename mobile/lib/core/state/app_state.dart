@@ -9277,6 +9277,43 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   // --- Hạn giấy tờ
   /// Papers expiring within 90 days (or already expired), soonest first.
+  /// Things already late, for the "Cần làm ngay" box on Hôm nay:
+  /// forgotten doses, overdue tasks, plan steps, bills, installments,
+  /// expired papers. [space] null = every space.
+  List<({String kind, String id, String title, String detail})> urgentNow({AppSpace? space, DateTime? now}) {
+    final t = now ?? DateTime.now();
+    bool inSpace(AppSpace s) => space == null || s == space;
+    final out = <({String kind, String id, String title, String detail})>[];
+    for (final d in missedDoses(now: t)) {
+      if (!inSpace(d.spaceOwner)) continue;
+      out.add((kind: 'dose', id: '${d.alarmId}', title: '${d.memberName} chưa uống ${d.title}', detail: 'Quá giờ ${d.timeLabel}'));
+    }
+    for (final task in overdueTasks(now: t)) {
+      if (!inSpace(task.spaceOwner)) continue;
+      out.add((kind: 'task', id: task.id, title: task.title, detail: 'Quá hạn ${task.dueDate.length >= 5 ? task.dueDate.substring(0, 5) : task.dueDate} · ${resolveMemberNames(task.assigneeIds, task.assignee)}'));
+    }
+    final today = DateTime(t.year, t.month, t.day);
+    for (final (plan, step) in planStepsDue(now: t)) {
+      if (!inSpace(plan.spaceOwner)) continue;
+      final d = parseDdMmYyyy(step.dueDate)!;
+      if (!d.isBefore(today)) continue;
+      out.add((kind: 'pstep', id: plan.id, title: step.title, detail: 'Quá hạn ${step.dueDate.substring(0, 5)} · ${plan.title}'));
+    }
+    for (final b in billsDue(now: t, days: -1)) {
+      if (!inSpace(b.bill.spaceOwner)) continue;
+      out.add((kind: 'bill', id: b.bill.id, title: 'Chưa đóng ${b.bill.title}', detail: 'Quá hạn ${-b.daysLeft} ngày'));
+    }
+    for (final l in loansDue(now: t, days: -1)) {
+      if (!inSpace(l.loan.spaceOwner)) continue;
+      out.add((kind: 'loan', id: l.loan.id, title: l.loan.isLend ? '${l.loan.lender} chưa trả kỳ này' : 'Chưa đóng kỳ ${l.loan.title}', detail: 'Quá hạn ${-l.daysLeft} ngày'));
+    }
+    for (final e in expiringDocs(t)) {
+      if (e.daysLeft >= 0) continue;
+      out.add((kind: 'doc', id: e.doc.id, title: '${e.doc.title} đã hết hạn', detail: 'Hết hạn ${e.doc.expiryDate}'));
+    }
+    return out;
+  }
+
   List<({VaultDocument doc, int daysLeft})> expiringDocs([DateTime? now]) {
     final at = now ?? DateTime.now();
     final today = DateTime(at.year, at.month, at.day);

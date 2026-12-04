@@ -1298,6 +1298,68 @@ class _TodayScreenState extends State<TodayScreen> {
 
         HubGap.lg,
 
+        // Late things first: forgotten doses, overdue tasks, bills…
+        Builder(builder: (_) {
+          final urgent = state.urgentNow(space: _spaceFilter);
+          if (urgent.isEmpty) return const SizedBox.shrink();
+          IconData icon(String k) => switch (k) {
+                'dose' => Icons.medication_rounded,
+                'bill' => Icons.receipt_long_rounded,
+                'loan' => Icons.account_balance_outlined,
+                'doc' => Icons.event_busy_outlined,
+                'pstep' => Icons.checklist_rounded,
+                _ => Icons.task_alt_rounded,
+              };
+          return Padding(
+            padding: const EdgeInsets.only(bottom: HubSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SectionHeader(title: 'Cần làm ngay (${urgent.length})'),
+                HubGap.xs,
+                HubListGroup(children: [
+                  for (final u in urgent.take(6))
+                    HubListRow(
+                      icon: icon(u.kind),
+                      iconColor: HubColors.danger(context).fg,
+                      title: u.title,
+                      subtitle: u.detail,
+                      trailing: switch (u.kind) {
+                        'dose' => HubRowAction(
+                            label: 'Đã uống',
+                            onPressed: () => state.toggleMedicineTaken(int.parse(u.id)),
+                          ),
+                        'task' => HubRowAction(
+                            label: 'Xong',
+                            onPressed: () => state.toggleTaskCompleted(u.id),
+                          ),
+                        'bill' => HubRowAction(
+                            label: 'Đã đóng',
+                            onPressed: () => state.toggleRecurringBillPaid(u.id),
+                          ),
+                        _ => const Icon(Icons.chevron_right_rounded),
+                      },
+                      onTap: switch (u.kind) {
+                        'pstep' => () => openPlanDetail(context, state, u.id),
+                        'task' => () {
+                            final t = state.tasks.where((x) => x.id == u.id).firstOrNull;
+                            if (t != null) showTaskDetail(context, state, t);
+                          },
+                        _ => null,
+                      },
+                    ),
+                ]),
+                if (urgent.length > 6)
+                  Padding(
+                    padding: const EdgeInsets.only(top: HubSpacing.xxs),
+                    child: Text('và ${urgent.length - 6} việc khác trong Hộp thư.',
+                        style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context))),
+                  ),
+              ],
+            ),
+          );
+        }),
+
         // Invitations waiting for my answer (giỗ, cơm cuối tuần…).
         if (state.pendingInvitationsForMe().isNotEmpty) ...[
           const SectionHeader(title: 'Lời mời cần trả lời'),
@@ -1309,6 +1371,493 @@ class _TodayScreenState extends State<TodayScreen> {
             ],
           ),
           HubGap.lg,
+        ],
+
+        // 3. QUICK GLANCE 2-UP TILES (Direct Deep-Link into Today Medicines & Anniversary Detail!)
+        IntrinsicHeight(
+          child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: SoftSurfaceCard(
+                padding: const EdgeInsets.all(HubSpacing.md),
+                onTap: () {
+                  HubHaptics.selection();
+                  _showTodayMedicinesSheet(context, state, filteredMeds);
+                },
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const SoftIconBadge(
+                          icon: Icons.medication_rounded,
+                          color: AppTheme.primaryEmerald,
+                          size: 36,
+                        ),
+                        Text(
+                          '$takenMeds/$totalMeds',
+                          style: TextStyle(
+                            fontSize: HubFontSize.title,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.onTintEmerald(context),
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: HubSpacing.sm),
+                    Text(
+                      'Uống thuốc',
+                      style: TextStyle(
+                        fontSize: HubFontSize.small,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.ink(context),
+                      ),
+                    ),
+                    const SizedBox(height: HubSpacing.xs),
+                    ClipRRect(
+                      borderRadius: HubRadius.pillAll,
+                      child: LinearProgressIndicator(
+                        value: totalMeds == 0 ? 0 : takenMeds / totalMeds,
+                        minHeight: 6,
+                        backgroundColor: AppTheme.surfaceSecondary(context),
+                        valueColor: const AlwaysStoppedAnimation(
+                          AppTheme.primaryEmerald,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            // Giỗ tile only when there is a giỗ to show or a clan to look at.
+            if (nextAnniversary != null || state.hasClan) ...[
+            const SizedBox(width: HubSpacing.sm),
+            Expanded(
+              child: SoftSurfaceCard(
+                padding: const EdgeInsets.all(HubSpacing.md),
+                onTap: () {
+                  HubHaptics.selection();
+                  if (nextAnniversary == null) {
+                    state.openCalendarWithIntent(spaceFilter: AppSpace.clan);
+                    return;
+                  }
+                  final dt = nextAnniversary.solarDate.toDateTime();
+                  final annivItem = UnifiedCalendarItem(
+                    id: 'u_anniv_${nextAnniversary.member.id}_${dt.year}',
+                    sourceId: nextAnniversary.member.id,
+                    sourceType: CalendarSourceType.anniversary,
+                    space: AppSpace.clan,
+                    date: dt,
+                    title:
+                        'Giỗ ${nextAnniversary.member.relation} (${nextAnniversary.member.name})',
+                    subtitle: nextAnniversary.member.biography.isNotEmpty
+                        ? nextAnniversary.member.biography
+                        : '${nextAnniversary.member.branch}',
+                    lunarLabel:
+                        '${nextAnniversary.member.deathAnniversaryLunar} • ${daysLeftLabel(nextAnniversary.daysUntil)}',
+                    heritageKeyword: 'Giỗ',
+                    burialMemberId: nextAnniversary.member.id,
+                  );
+                  showUnifiedCalendarItemDetailSheet(
+                    context,
+                    state,
+                    annivItem,
+                    onJumpToDateOnCalendar: () => state.openCalendarWithIntent(
+                      focusDate: dt,
+                      spaceFilter: AppSpace.clan,
+                    ),
+                  );
+                },
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const SoftIconBadge(
+                          icon: Icons.local_fire_department_rounded,
+                          color: AppTheme.primaryAmber,
+                          size: 36,
+                        ),
+                        if (nextAnniversary != null)
+                          StatusPill(
+                            label: nextAnniversary.daysUntil == 0
+                                ? 'Hôm nay'
+                                : '${daysLeftLabel(nextAnniversary.daysUntil)}',
+                            backgroundColor: AppTheme.tintAmber(context),
+                            textColor: AppTheme.onTintAmber(context),
+                            fontSize: HubFontSize.caption,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: HubSpacing.sm),
+                    Text(
+                      nextAnniversary != null
+                          ? 'Giỗ ${nextAnniversary.member.relation}'
+                          : 'Lịch giỗ họ',
+                      style: TextStyle(
+                        fontSize: HubFontSize.small,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.ink(context),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: HubSpacing.xxs),
+                    Text(
+                      nextAnniversary != null
+                          ? '${nextAnniversary.member.deathAnniversaryLunar} • ${nextAnniversary.solarDate.formatted}'
+                          : 'Xem lịch tuần',
+                      style: TextStyle(
+                        fontSize: HubFontSize.caption,
+                        color: AppTheme.muted(context),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            ],
+          ],
+        ),
+        ),
+
+        // 4B. VIỆC CẦN LÀM HÔM NAY (Rõ ràng Tất cả vs Của tôi + tách chạm Checkbox / Xem chi tiết)
+        if (rawTodayTasks.isNotEmpty) ...[
+          const SizedBox(height: HubSpacing.lg),
+          SectionHeader(
+            title:
+                'Việc hôm nay (${todayTasksList.where((t) => !t.isCompletedAt(now)).length})',
+          ),
+          const SizedBox(height: HubSpacing.xs),
+          Row(
+            children: [
+              ChoiceChip(
+                visualDensity: VisualDensity.compact,
+                label: Text('Tất cả (${rawTodayTasks.length})'),
+                selected: !_onlyMyTasks,
+                onSelected: (_) {
+                  HubHaptics.selection();
+                  setState(() => _onlyMyTasks = false);
+                },
+              ),
+              const SizedBox(width: HubSpacing.xs),
+              ChoiceChip(
+                visualDensity: VisualDensity.compact,
+                avatar: Icon(
+                  Icons.person_pin_rounded,
+                  size: 15,
+                  color: _onlyMyTasks ? Colors.white : AppTheme.accentTeal,
+                ),
+                label: Text('Của tôi (${myTasksList.length})'),
+                selected: _onlyMyTasks,
+                onSelected: (_) {
+                  HubHaptics.selection();
+                  setState(() => _onlyMyTasks = true);
+                },
+              ),
+            ],
+          ),
+          if (_onlyMyTasks) ...[
+            const SizedBox(height: HubSpacing.xxs),
+            Text(
+              'Việc của ${state.actingDisplayName}',
+              style: TextStyle(
+                fontSize: HubFontSize.caption,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.muted(context),
+              ),
+            ),
+          ],
+          const SizedBox(height: HubSpacing.xs),
+          if (todayTasksList.isEmpty)
+            SoftSurfaceCard(
+              padding: const EdgeInsets.all(HubSpacing.md),
+              child: Text(
+                'Hôm nay ${state.actingDisplayName} không có việc.',
+                style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context)),
+              ),
+            )
+          else
+            SoftSurfaceCard(
+              padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
+              child: Column(
+                children: [
+                  for (var i = 0; i < todayTasksList.length; i++) ...[
+                    if (i > 0)
+                      Divider(
+                        height: 1,
+                        indent: 56,
+                        endIndent: 16,
+                        color: AppTheme.divider(context),
+                      ),
+                    Builder(builder: (_) {
+                      final task = todayTasksList[i];
+                      final doneNow = task.isCompletedAt(now);
+                      final late = state.taskGroup(task, now) == TaskGroup.overdue;
+                      final spColor =
+                          state.spaceSettings(task.spaceOwner).accentColor;
+                      final assigneeLabel = state.resolveMemberNames(
+                        task.assigneeIds,
+                        task.assignee,
+                      );
+                      return InkWell(
+                        onTap: () {
+                          HubHaptics.selection();
+                          showTaskDetail(context, state, task);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(HubSpacing.xs, HubSpacing.sm, HubSpacing.md, HubSpacing.sm),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Checkbox(
+                                visualDensity: VisualDensity.compact,
+                                activeColor: AppTheme.accentTeal,
+                                value: doneNow,
+                                onChanged: !state.canCompleteTask(task)
+                                    ? null
+                                    : (_) {
+                                        HubHaptics.light();
+                                        state.toggleTaskCompleted(task.id);
+                                      },
+                              ),
+                              const SizedBox(width: HubSpacing.xxs),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      task.title,
+                                      style: TextStyle(
+                                        fontSize: HubFontSize.body,
+                                        fontWeight: FontWeight.w700,
+                                        height: 1.3,
+                                        decoration: doneNow
+                                            ? TextDecoration.lineThrough
+                                            : null,
+                                        color: doneNow
+                                            ? AppTheme.muted(context)
+                                            : AppTheme.ink(context),
+                                      ),
+                                    ),
+                                    const SizedBox(height: HubSpacing.xxs),
+                                    Text.rich(
+                                      TextSpan(children: [
+                                        TextSpan(
+                                          text: task.spaceOwner.shortLabel,
+                                          style: TextStyle(
+                                            color: AppTheme.accentText(
+                                                context, spColor),
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        if (late)
+                                          TextSpan(
+                                            text: ' · Quá hạn ${task.dueDate.length >= 5 ? task.dueDate.substring(0, 5) : task.dueDate}',
+                                            style: const TextStyle(
+                                              color: AppTheme.loveRose,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        TextSpan(
+                                          text: late
+                                              ? ' · $assigneeLabel'
+                                              : ' · $assigneeLabel · ${task.scheduleSummary}',
+                                        ),
+                                      ]),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: HubFontSize.caption,
+                                        color: AppTheme.muted(context),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(Icons.chevron_right_rounded,
+                                  size: 18, color: AppTheme.muted(context)),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                ],
+              ),
+            ),
+        ],
+
+        // 5. CỮ THUỐC HÔM NAY (All spaces or filtered)
+        if (filteredMeds.isNotEmpty) ...[
+          const SizedBox(height: HubSpacing.lg),
+          SectionHeader(
+            title: 'Nhắc uống thuốc hôm nay',
+            trailing: StatusPill(
+              label: '$takenMeds/$totalMeds đã uống',
+              backgroundColor: AppTheme.tintEmerald(context),
+              textColor: AppTheme.onTintEmerald(context),
+              fontSize: HubFontSize.caption,
+            ),
+          ),
+          const SizedBox(height: HubSpacing.xs),
+          SoftSurfaceCard(
+            padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
+            child: Column(
+              children: [
+                for (var i = 0; i < filteredMeds.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      indent: 68,
+                      endIndent: 16,
+                      color: AppTheme.divider(context),
+                    ),
+                  _MedicineRow(
+                    dose: filteredMeds[i],
+                    onTapDetail: () =>
+                        showMedicineDetail(context, state, filteredMeds[i]),
+                    onToggle: () {
+                      HubHaptics.light();
+                      state.toggleMedicineTaken(filteredMeds[i].alarmId);
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+
+        // 4. LỊCH & VIỆC HÔM NAY TỪ TẤT CẢ KHÔNG GIAN
+        const SizedBox(height: HubSpacing.lg),
+        KeyedSubtree(
+          key: _todayScheduleKey,
+          child: SectionHeader(
+            title: 'Lịch hôm nay (${todaySchedule.length})',
+            actionLabel: 'Xem lịch',
+            onAction: () => state.openCalendarWithIntent(
+              focusDate: now,
+              spaceFilter: _spaceFilter,
+            ),
+          ),
+        ),
+        const SizedBox(height: HubSpacing.xs),
+        if (todaySchedule.isEmpty)
+          SoftSurfaceCard(
+            padding: const EdgeInsets.all(HubSpacing.md),
+            child: Row(
+              children: [
+                const SoftIconBadge(
+                  icon: Icons.check_circle_outline_rounded,
+                  color: AppTheme.primaryEmerald,
+                  size: 38,
+                ),
+                const SizedBox(width: HubSpacing.sm),
+                Expanded(
+                  child: Text(
+                    upcomingSchedule.isNotEmpty
+                        ? 'Hôm nay trống lịch. Tuần này còn ${upcomingSchedule.length} việc.'
+                        : 'Hôm nay trống lịch.',
+                    style: TextStyle(
+                      fontSize: HubFontSize.small,
+                      color: AppTheme.muted(context),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          SoftSurfaceCard(
+            padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
+            child: Column(
+              children: [
+                for (var i = 0; i < todaySchedule.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      indent: 64,
+                      endIndent: 16,
+                      color: AppTheme.divider(context),
+                    ),
+                  _buildUnifiedRow(context, state, todaySchedule[i]),
+                ],
+              ],
+            ),
+          ),
+
+        // Steps of running plans due today or late.
+        if (stepsDue.isNotEmpty) ...[
+          const SizedBox(height: HubSpacing.lg),
+          SectionHeader(title: 'Việc của kế hoạch (${stepsDue.length})'),
+          const SizedBox(height: HubSpacing.xs),
+          SoftSurfaceCard(
+            padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
+            child: Column(
+              children: [
+                for (var i = 0; i < stepsDue.length && i < 5; i++) ...[
+                  if (i > 0) Divider(height: 1, indent: 16, endIndent: 16, color: AppTheme.divider(context)),
+                  Builder(builder: (_) {
+                    final (plan, step) = stepsDue[i];
+                    final due = FamilyHubState.parseDdMmYyyy(step.dueDate)!;
+                    final late = due.isBefore(DateTime(now.year, now.month, now.day));
+                    final who = state.resolveMemberName(step.assigneeId, step.assignee);
+                    return HubListRow(
+                      icon: Icons.checklist_rounded,
+                      iconColor: AppTheme.accentViolet,
+                      title: step.title,
+                      subtitle: [
+                        plan.title,
+                        if (who.isNotEmpty) who,
+                        late ? 'Quá hạn ${step.dueDate.substring(0, 5)}' : 'Hôm nay',
+                      ].join(' · '),
+                      trailing: Icon(Icons.chevron_right_rounded, size: 18, color: AppTheme.muted(context)),
+                      onTap: () => openPlanDetail(context, state, plan.id),
+                    );
+                  }),
+                ],
+              ],
+            ),
+          ),
+        ],
+
+        if (upcomingSchedule.isNotEmpty) ...[
+          const SizedBox(height: HubSpacing.lg),
+          SectionHeader(
+            title: '7 ngày tới (${upcomingSchedule.length})',
+            actionLabel: 'Xem tất cả',
+            onAction: () => state.openCalendarWithIntent(
+              scrollToWeekSummary: true,
+              spaceFilter: _spaceFilter,
+            ),
+          ),
+          const SizedBox(height: HubSpacing.xs),
+          SoftSurfaceCard(
+            padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
+            child: Column(
+              children: [
+                for (var i = 0;
+                    i < upcomingSchedule.take(4).length;
+                    i++) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      indent: 64,
+                      endIndent: 16,
+                      color: AppTheme.divider(context),
+                    ),
+                  _buildUnifiedRow(context, state, upcomingSchedule[i],
+                      showDate: true),
+                ],
+              ],
+            ),
+          ),
         ],
 
         // 2. NHỊP CẦU YÊU THƯƠNG
@@ -1561,493 +2110,6 @@ class _TodayScreenState extends State<TodayScreen> {
         ],
 
         const SizedBox(height: HubSpacing.md),
-
-        // 3. QUICK GLANCE 2-UP TILES (Direct Deep-Link into Today Medicines & Anniversary Detail!)
-        IntrinsicHeight(
-          child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: SoftSurfaceCard(
-                padding: const EdgeInsets.all(HubSpacing.md),
-                onTap: () {
-                  HubHaptics.selection();
-                  _showTodayMedicinesSheet(context, state, filteredMeds);
-                },
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const SoftIconBadge(
-                          icon: Icons.medication_rounded,
-                          color: AppTheme.primaryEmerald,
-                          size: 36,
-                        ),
-                        Text(
-                          '$takenMeds/$totalMeds',
-                          style: TextStyle(
-                            fontSize: HubFontSize.title,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.onTintEmerald(context),
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: HubSpacing.sm),
-                    Text(
-                      'Uống thuốc',
-                      style: TextStyle(
-                        fontSize: HubFontSize.small,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.ink(context),
-                      ),
-                    ),
-                    const SizedBox(height: HubSpacing.xs),
-                    ClipRRect(
-                      borderRadius: HubRadius.pillAll,
-                      child: LinearProgressIndicator(
-                        value: totalMeds == 0 ? 0 : takenMeds / totalMeds,
-                        minHeight: 6,
-                        backgroundColor: AppTheme.surfaceSecondary(context),
-                        valueColor: const AlwaysStoppedAnimation(
-                          AppTheme.primaryEmerald,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            // Giỗ tile only when there is a giỗ to show or a clan to look at.
-            if (nextAnniversary != null || state.hasClan) ...[
-            const SizedBox(width: HubSpacing.sm),
-            Expanded(
-              child: SoftSurfaceCard(
-                padding: const EdgeInsets.all(HubSpacing.md),
-                onTap: () {
-                  HubHaptics.selection();
-                  if (nextAnniversary == null) {
-                    state.openCalendarWithIntent(spaceFilter: AppSpace.clan);
-                    return;
-                  }
-                  final dt = nextAnniversary.solarDate.toDateTime();
-                  final annivItem = UnifiedCalendarItem(
-                    id: 'u_anniv_${nextAnniversary.member.id}_${dt.year}',
-                    sourceId: nextAnniversary.member.id,
-                    sourceType: CalendarSourceType.anniversary,
-                    space: AppSpace.clan,
-                    date: dt,
-                    title:
-                        'Giỗ ${nextAnniversary.member.relation} (${nextAnniversary.member.name})',
-                    subtitle: nextAnniversary.member.biography.isNotEmpty
-                        ? nextAnniversary.member.biography
-                        : '${nextAnniversary.member.branch}',
-                    lunarLabel:
-                        '${nextAnniversary.member.deathAnniversaryLunar} • ${daysLeftLabel(nextAnniversary.daysUntil)}',
-                    heritageKeyword: 'Giỗ',
-                    burialMemberId: nextAnniversary.member.id,
-                  );
-                  showUnifiedCalendarItemDetailSheet(
-                    context,
-                    state,
-                    annivItem,
-                    onJumpToDateOnCalendar: () => state.openCalendarWithIntent(
-                      focusDate: dt,
-                      spaceFilter: AppSpace.clan,
-                    ),
-                  );
-                },
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const SoftIconBadge(
-                          icon: Icons.local_fire_department_rounded,
-                          color: AppTheme.primaryAmber,
-                          size: 36,
-                        ),
-                        if (nextAnniversary != null)
-                          StatusPill(
-                            label: nextAnniversary.daysUntil == 0
-                                ? 'Hôm nay'
-                                : '${daysLeftLabel(nextAnniversary.daysUntil)}',
-                            backgroundColor: AppTheme.tintAmber(context),
-                            textColor: AppTheme.onTintAmber(context),
-                            fontSize: HubFontSize.caption,
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: HubSpacing.sm),
-                    Text(
-                      nextAnniversary != null
-                          ? 'Giỗ ${nextAnniversary.member.relation}'
-                          : 'Lịch giỗ họ',
-                      style: TextStyle(
-                        fontSize: HubFontSize.small,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.ink(context),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: HubSpacing.xxs),
-                    Text(
-                      nextAnniversary != null
-                          ? '${nextAnniversary.member.deathAnniversaryLunar} • ${nextAnniversary.solarDate.formatted}'
-                          : 'Xem lịch tuần',
-                      style: TextStyle(
-                        fontSize: HubFontSize.caption,
-                        color: AppTheme.muted(context),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            ],
-          ],
-        ),
-        ),
-
-        // 4. LỊCH & VIỆC HÔM NAY TỪ TẤT CẢ KHÔNG GIAN
-        const SizedBox(height: HubSpacing.lg),
-        KeyedSubtree(
-          key: _todayScheduleKey,
-          child: SectionHeader(
-            title: 'Lịch hôm nay (${todaySchedule.length})',
-            actionLabel: 'Xem lịch',
-            onAction: () => state.openCalendarWithIntent(
-              focusDate: now,
-              spaceFilter: _spaceFilter,
-            ),
-          ),
-        ),
-        const SizedBox(height: HubSpacing.xs),
-        if (todaySchedule.isEmpty)
-          SoftSurfaceCard(
-            padding: const EdgeInsets.all(HubSpacing.md),
-            child: Row(
-              children: [
-                const SoftIconBadge(
-                  icon: Icons.check_circle_outline_rounded,
-                  color: AppTheme.primaryEmerald,
-                  size: 38,
-                ),
-                const SizedBox(width: HubSpacing.sm),
-                Expanded(
-                  child: Text(
-                    upcomingSchedule.isNotEmpty
-                        ? 'Hôm nay trống lịch. Tuần này còn ${upcomingSchedule.length} việc.'
-                        : 'Hôm nay trống lịch.',
-                    style: TextStyle(
-                      fontSize: HubFontSize.small,
-                      color: AppTheme.muted(context),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          )
-        else
-          SoftSurfaceCard(
-            padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
-            child: Column(
-              children: [
-                for (var i = 0; i < todaySchedule.length; i++) ...[
-                  if (i > 0)
-                    Divider(
-                      height: 1,
-                      indent: 64,
-                      endIndent: 16,
-                      color: AppTheme.divider(context),
-                    ),
-                  _buildUnifiedRow(context, state, todaySchedule[i]),
-                ],
-              ],
-            ),
-          ),
-
-        // 4B. VIỆC CẦN LÀM HÔM NAY (Rõ ràng Tất cả vs Của tôi + tách chạm Checkbox / Xem chi tiết)
-        if (rawTodayTasks.isNotEmpty) ...[
-          const SizedBox(height: HubSpacing.lg),
-          SectionHeader(
-            title:
-                'Việc hôm nay (${todayTasksList.where((t) => !t.isCompletedAt(now)).length})',
-          ),
-          const SizedBox(height: HubSpacing.xs),
-          Row(
-            children: [
-              ChoiceChip(
-                visualDensity: VisualDensity.compact,
-                label: Text('Tất cả (${rawTodayTasks.length})'),
-                selected: !_onlyMyTasks,
-                onSelected: (_) {
-                  HubHaptics.selection();
-                  setState(() => _onlyMyTasks = false);
-                },
-              ),
-              const SizedBox(width: HubSpacing.xs),
-              ChoiceChip(
-                visualDensity: VisualDensity.compact,
-                avatar: Icon(
-                  Icons.person_pin_rounded,
-                  size: 15,
-                  color: _onlyMyTasks ? Colors.white : AppTheme.accentTeal,
-                ),
-                label: Text('Của tôi (${myTasksList.length})'),
-                selected: _onlyMyTasks,
-                onSelected: (_) {
-                  HubHaptics.selection();
-                  setState(() => _onlyMyTasks = true);
-                },
-              ),
-            ],
-          ),
-          if (_onlyMyTasks) ...[
-            const SizedBox(height: HubSpacing.xxs),
-            Text(
-              'Việc của ${state.actingDisplayName}',
-              style: TextStyle(
-                fontSize: HubFontSize.caption,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.muted(context),
-              ),
-            ),
-          ],
-          const SizedBox(height: HubSpacing.xs),
-          if (todayTasksList.isEmpty)
-            SoftSurfaceCard(
-              padding: const EdgeInsets.all(HubSpacing.md),
-              child: Text(
-                'Hôm nay ${state.actingDisplayName} không có việc.',
-                style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context)),
-              ),
-            )
-          else
-            SoftSurfaceCard(
-              padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
-              child: Column(
-                children: [
-                  for (var i = 0; i < todayTasksList.length; i++) ...[
-                    if (i > 0)
-                      Divider(
-                        height: 1,
-                        indent: 56,
-                        endIndent: 16,
-                        color: AppTheme.divider(context),
-                      ),
-                    Builder(builder: (_) {
-                      final task = todayTasksList[i];
-                      final doneNow = task.isCompletedAt(now);
-                      final late = state.taskGroup(task, now) == TaskGroup.overdue;
-                      final spColor =
-                          state.spaceSettings(task.spaceOwner).accentColor;
-                      final assigneeLabel = state.resolveMemberNames(
-                        task.assigneeIds,
-                        task.assignee,
-                      );
-                      return InkWell(
-                        onTap: () {
-                          HubHaptics.selection();
-                          showTaskDetail(context, state, task);
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(HubSpacing.xs, HubSpacing.sm, HubSpacing.md, HubSpacing.sm),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Checkbox(
-                                visualDensity: VisualDensity.compact,
-                                activeColor: AppTheme.accentTeal,
-                                value: doneNow,
-                                onChanged: !state.canCompleteTask(task)
-                                    ? null
-                                    : (_) {
-                                        HubHaptics.light();
-                                        state.toggleTaskCompleted(task.id);
-                                      },
-                              ),
-                              const SizedBox(width: HubSpacing.xxs),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      task.title,
-                                      style: TextStyle(
-                                        fontSize: HubFontSize.body,
-                                        fontWeight: FontWeight.w700,
-                                        height: 1.3,
-                                        decoration: doneNow
-                                            ? TextDecoration.lineThrough
-                                            : null,
-                                        color: doneNow
-                                            ? AppTheme.muted(context)
-                                            : AppTheme.ink(context),
-                                      ),
-                                    ),
-                                    const SizedBox(height: HubSpacing.xxs),
-                                    Text.rich(
-                                      TextSpan(children: [
-                                        TextSpan(
-                                          text: task.spaceOwner.shortLabel,
-                                          style: TextStyle(
-                                            color: AppTheme.accentText(
-                                                context, spColor),
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                        if (late)
-                                          TextSpan(
-                                            text: ' · Quá hạn ${task.dueDate.length >= 5 ? task.dueDate.substring(0, 5) : task.dueDate}',
-                                            style: const TextStyle(
-                                              color: AppTheme.loveRose,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        TextSpan(
-                                          text: late
-                                              ? ' · $assigneeLabel'
-                                              : ' · $assigneeLabel · ${task.scheduleSummary}',
-                                        ),
-                                      ]),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: HubFontSize.caption,
-                                        color: AppTheme.muted(context),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Icon(Icons.chevron_right_rounded,
-                                  size: 18, color: AppTheme.muted(context)),
-                            ],
-                          ),
-                        ),
-                      );
-                    }),
-                  ],
-                ],
-              ),
-            ),
-        ],
-
-        // Steps of running plans due today or late.
-        if (stepsDue.isNotEmpty) ...[
-          const SizedBox(height: HubSpacing.lg),
-          SectionHeader(title: 'Việc của kế hoạch (${stepsDue.length})'),
-          const SizedBox(height: HubSpacing.xs),
-          SoftSurfaceCard(
-            padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
-            child: Column(
-              children: [
-                for (var i = 0; i < stepsDue.length && i < 5; i++) ...[
-                  if (i > 0) Divider(height: 1, indent: 16, endIndent: 16, color: AppTheme.divider(context)),
-                  Builder(builder: (_) {
-                    final (plan, step) = stepsDue[i];
-                    final due = FamilyHubState.parseDdMmYyyy(step.dueDate)!;
-                    final late = due.isBefore(DateTime(now.year, now.month, now.day));
-                    final who = state.resolveMemberName(step.assigneeId, step.assignee);
-                    return HubListRow(
-                      icon: Icons.checklist_rounded,
-                      iconColor: AppTheme.accentViolet,
-                      title: step.title,
-                      subtitle: [
-                        plan.title,
-                        if (who.isNotEmpty) who,
-                        late ? 'Quá hạn ${step.dueDate.substring(0, 5)}' : 'Hôm nay',
-                      ].join(' · '),
-                      trailing: Icon(Icons.chevron_right_rounded, size: 18, color: AppTheme.muted(context)),
-                      onTap: () => openPlanDetail(context, state, plan.id),
-                    );
-                  }),
-                ],
-              ],
-            ),
-          ),
-        ],
-
-        if (upcomingSchedule.isNotEmpty) ...[
-          const SizedBox(height: HubSpacing.lg),
-          SectionHeader(
-            title: '7 ngày tới (${upcomingSchedule.length})',
-            actionLabel: 'Xem tất cả',
-            onAction: () => state.openCalendarWithIntent(
-              scrollToWeekSummary: true,
-              spaceFilter: _spaceFilter,
-            ),
-          ),
-          const SizedBox(height: HubSpacing.xs),
-          SoftSurfaceCard(
-            padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
-            child: Column(
-              children: [
-                for (var i = 0;
-                    i < upcomingSchedule.take(4).length;
-                    i++) ...[
-                  if (i > 0)
-                    Divider(
-                      height: 1,
-                      indent: 64,
-                      endIndent: 16,
-                      color: AppTheme.divider(context),
-                    ),
-                  _buildUnifiedRow(context, state, upcomingSchedule[i],
-                      showDate: true),
-                ],
-              ],
-            ),
-          ),
-        ],
-
-        // 5. CỮ THUỐC HÔM NAY (All spaces or filtered)
-        if (filteredMeds.isNotEmpty) ...[
-          const SizedBox(height: HubSpacing.lg),
-          SectionHeader(
-            title: 'Nhắc uống thuốc hôm nay',
-            trailing: StatusPill(
-              label: '$takenMeds/$totalMeds đã uống',
-              backgroundColor: AppTheme.tintEmerald(context),
-              textColor: AppTheme.onTintEmerald(context),
-              fontSize: HubFontSize.caption,
-            ),
-          ),
-          const SizedBox(height: HubSpacing.xs),
-          SoftSurfaceCard(
-            padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
-            child: Column(
-              children: [
-                for (var i = 0; i < filteredMeds.length; i++) ...[
-                  if (i > 0)
-                    Divider(
-                      height: 1,
-                      indent: 68,
-                      endIndent: 16,
-                      color: AppTheme.divider(context),
-                    ),
-                  _MedicineRow(
-                    dose: filteredMeds[i],
-                    onTapDetail: () =>
-                        showMedicineDetail(context, state, filteredMeds[i]),
-                    onToggle: () {
-                      HubHaptics.light();
-                      state.toggleMedicineTaken(filteredMeds[i].alarmId);
-                    },
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
 
         // 6. TONIGHT'S DINNER & SHARED SHOPPING LIST (visible in All or Family)
         if ((_spaceFilter == null || _spaceFilter == AppSpace.family) &&

@@ -305,7 +305,7 @@ void main() {
       // Tab 1: Hôm Nay shows icon-only all-spaces filter & Nhịp cầu yêu thương
       expect(find.byTooltip('Tất cả hôm nay'), findsOneWidget);
       expect(find.text('Tất cả hôm nay'), findsNothing);
-      expect(find.text('Nhịp cầu yêu thương'), findsOneWidget);
+      expect(find.textContaining('Giờ Hoàng đạo'), findsOneWidget);
       expect(find.text('Hôm nay'), findsOneWidget);
       expect(find.text('Lịch'), findsOneWidget);
       expect(find.text('Sổ tay'), findsOneWidget);
@@ -866,7 +866,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Tab 1: Today
-      expect(find.text('Nhịp cầu yêu thương'), findsOneWidget);
+      expect(find.textContaining('Giờ Hoàng đạo'), findsOneWidget);
 
       // Tab 2: Calendar
       await tester.tap(find.text('Lịch'));
@@ -1407,16 +1407,7 @@ void main() {
       expect(find.textContaining('Hà Nội'), findsWidgets);
       expect(find.textContaining('Giờ Hoàng đạo'), findsOneWidget);
 
-      // Scroll to Care Circle Carousel
-      await tester.scrollUntilVisible(
-        find.text('Nhịp cầu yêu thương'),
-        250,
-        scrollable: verticalScroll.first,
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Nhịp cầu yêu thương'), findsOneWidget);
-
-      // Clear Task Filter chips with explicit counts (Tất cả vs Của tôi)
+      // Tasks come first now, with count chips (Tất cả vs Của tôi)
       await tester.scrollUntilVisible(
         find.textContaining('Việc hôm nay'),
         250,
@@ -1426,10 +1417,19 @@ void main() {
       expect(find.textContaining('Tất cả ('), findsOneWidget);
       expect(find.textContaining('Của tôi ('), findsOneWidget);
 
-      // Scroll to Sắp Tới Trong 7 Ngày -> tap Xem tất cả -> switches to Calendar tab
+      // Care Circle Carousel sits below the day's agenda
+      await tester.scrollUntilVisible(
+        find.text('Nhịp cầu yêu thương'),
+        250,
+        scrollable: verticalScroll.first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Nhịp cầu yêu thương'), findsOneWidget);
+
+      // 7 ngày tới is above Nhịp cầu: scroll back up to it, tap Xem tất cả
       await tester.scrollUntilVisible(
         find.textContaining('7 ngày tới'),
-        250,
+        -250,
         scrollable: verticalScroll.first,
       );
       await tester.pumpAndSettle();

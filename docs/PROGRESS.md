@@ -5,10 +5,11 @@
 
 ## Việc tiếp theo
 - Duyệt đặc tả đăng nhập & dùng chung giữa các máy (`docs/features/dang-nhap-dong-bo.md`), xác nhận 5 giả định ở mục 14. Đây là điều kiện trước của gói Cá nhân · Gia đình · Dòng họ (đặc tả đã duyệt).
-- Rà sâu nghiệp vụ lần lượt: Hôm nay.
+- Còn lại sau đợt rà sâu: Lịch gộp "+3 mục" khi một ngày quá dày; Hộp thư "đọc hết theo nhóm"; Nếp nhà ảnh nhiều trang cho bài viết.
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
+- 04/12/2026 — Hôm nay: khung "Cần làm ngay" trên cùng gom thuốc quên, việc quá hạn, đầu việc kế hoạch quá hạn, hoá đơn và kỳ vay trễ, giấy tờ hết hạn; mỗi dòng có nút làm luôn (Đã uống, Xong, Đã đóng) hoặc bấm mở chi tiết; không có gì thì ẩn. Sắp lại thứ tự theo mức cần làm: lời mời, việc hôm nay, thuốc, lịch hôm nay, đầu việc kế hoạch, 7 ngày tới, rồi Nhịp cầu yêu thương, Bếp và tiện ích. Hết đợt rà sâu nghiệp vụ 10 module. 1 test mới.
 - 04/12/2026 — Nếp nhà & Tư liệu họ: mục "Dịp lễ sắp tới của họ" (giỗ trong 4 tháng tới, ai lo lễ theo Ban lễ nghi, văn khấn đã gán, bấm mở bài); bài viết ghi người sửa gần nhất; ở Dòng họ chỉ Ban lễ nghi và Quản trị sửa, xoá được (chặn cả trong dữ liệu); chọn dịp cho văn khấn bằng một kiểu chọn chung. 2 test mới.
 - 04/12/2026 — Màn Người cao tuổi: khung "Hôm nay có" chữ to (sự kiện của ông bà hoặc cả nhà, hẹn tái khám, tiêm, việc giao cho ông bà; theo giờ); thuốc quên xếp lên đầu, viền đỏ, ghi "Chưa uống, đã quá 20:00", thuốc chưa tới giờ ghi buổi (Sáng/Tối) và lúc uống; gọi nhanh: người hay gọi nhất lên đầu. 2 test mới.
 - 04/12/2026 — Hộp thư & Tin nhắn: nhắc quá hạn (việc trễ, hoá đơn trễ, quên thuốc) xếp lên đầu trong cùng mức; menu "⋮" của mỗi nhắc có "Tắt nhắc thuốc / giỗ / hoá đơn / hỏi thăm" (hoàn tác được, bật lại trong Cài đặt); tìm chữ trong một cuộc trò chuyện (không cần dấu), bấm kết quả mở đúng luồng. Mục Cần duyệt đã gom đủ người xin vào họ, đề nghị sửa cây, quỹ chờ xác nhận, hồ sơ khuyến học theo quyền. 3 test mới.
