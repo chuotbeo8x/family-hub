@@ -20,6 +20,13 @@ import '../sync/sync_engine.dart';
 
 enum JoinResult { joined, notFound, expired, used, alreadyMember }
 
+/// Nhà của một tài khoản trên server: mã nhà và bản ghi thành viên.
+class FamilyMembership {
+  const FamilyMembership(this.familyId, this.member);
+  final String familyId;
+  final Map<String, dynamic> member;
+}
+
 /// Chữ dùng cho mã mời: bỏ 0 O 1 I cho khỏi nhầm.
 const inviteCodeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const inviteCodeLength = 6;
@@ -269,27 +276,47 @@ class CloudFamilyService {
     return p is String && p.isNotEmpty ? p : _myPersonId();
   }
 
+  /// Máy đang có bản ghi Gia đình (vào một nhà trên server sẽ thay hết).
+  bool get hasLocalFamilyData => _state.hasFamilyRecords;
+
+  /// Tra nhà của tài khoản trên server, không đổi gì trên máy. null: tài
+  /// khoản chưa ở nhà nào.
+  Future<FamilyMembership?> findFamily(AuthUser user) async {
+    final pointer = await _remote.getDoc(_users, user.uid);
+    final fid = pointer?['familyId'];
+    if (fid is! String || fid.isEmpty) return null;
+    final member = await _remote.getDoc(_members(fid), user.uid);
+    if (member == null) return null;
+    return FamilyMembership(fid, member);
+  }
+
+  /// Vào nhà đã tra được bằng [findFamily]: dữ liệu Gia đình trên máy bị
+  /// thay bằng dữ liệu của nhà.
+  Future<void> enterFamily(AuthUser user, FamilyMembership found) =>
+      _exclusive(() => _enterFound(user, found));
+
+  Future<void> _enterFound(AuthUser user, FamilyMembership found) async {
+    if (_state.isCloudBound) {
+      if (_state.cloudFamilyId != found.familyId) {
+        throw StateError('Đang ở một nhà khác: rời nhà đó trước');
+      }
+      return;
+    }
+    _checkCanEnter();
+    await _enter(
+      user,
+      found.familyId,
+      personId: _personIdOf(found.member),
+      level: _levelOf(found.member['level']),
+    );
+  }
+
   /// Vào lại nhà của tài khoản (sau khi đăng xuất, hoặc trên máy mới).
   /// false: tài khoản chưa ở nhà nào.
   Future<bool> resumeFamily(AuthUser user) => _exclusive(() async {
-        final pointer = await _remote.getDoc(_users, user.uid);
-        final fid = pointer?['familyId'];
-        if (fid is! String || fid.isEmpty) return false;
-        final member = await _remote.getDoc(_members(fid), user.uid);
-        if (member == null) return false;
-        if (_state.isCloudBound) {
-          if (_state.cloudFamilyId != fid) {
-            throw StateError('Đang ở một nhà khác: rời nhà đó trước');
-          }
-          return true;
-        }
-        _checkCanEnter();
-        await _enter(
-          user,
-          fid,
-          personId: _personIdOf(member),
-          level: _levelOf(member['level']),
-        );
+        final found = await findFamily(user);
+        if (found == null) return false;
+        await _enterFound(user, found);
         return true;
       });
 

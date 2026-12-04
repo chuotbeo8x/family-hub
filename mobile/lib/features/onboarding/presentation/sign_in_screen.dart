@@ -17,6 +17,10 @@ String joinResultMessage(JoinResult result) => switch (result) {
       JoinResult.alreadyMember => 'Bạn đã ở trong nhà này.',
     };
 
+/// Nói trước rằng vào nhà trên server sẽ thay dữ liệu gia đình trên máy.
+const replaceLocalDataMessage =
+    'Dữ liệu gia đình đang có trên máy này sẽ được thay bằng dữ liệu của nhà bạn vào.';
+
 /// Câu báo khi làm việc với máy chủ bị lỗi.
 String cloudErrorMessage(Object error) {
   if (error is RemoteOfflineException) return authNetworkMessage;
@@ -91,7 +95,7 @@ Future<void> openJoinWithCode(
           if (replacesLocalData) ...[
             const SizedBox(height: HubSpacing.xs),
             Text(
-              'Dữ liệu gia đình đang có trên máy này sẽ được thay bằng dữ liệu của nhà bạn vào.',
+              replaceLocalDataMessage,
               style: TextStyle(
                 fontSize: HubFontSize.small,
                 color: AppTheme.muted(pageCtx),

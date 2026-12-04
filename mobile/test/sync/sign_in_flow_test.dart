@@ -419,6 +419,48 @@ void main() {
     });
   });
 
+  group('Cài đặt: đăng nhập khi tài khoản đã có nhà', () {
+    /// Máy cũ tạo nhà bằng Google; máy này có sổ trên máy với một việc.
+    Future<(_Device, _Device)> setup(WidgetTester t) async {
+      final backend = MemoryBackend();
+      final old = _Device(backend, 'OLD')..withLocalBook();
+      final u = await old.auth.signInWithGoogle();
+      await _await(t, old.family.createFamily(u));
+      await _await(t, old.sync.stop());
+      final d = _Device(backend, 'NEW')..withLocalBook();
+      d.state.addTask(const HouseholdTask(
+          id: 't_mine', title: 'Việc trên máy', assignee: '', dueDate: ''));
+      await _pump(t, d);
+      await _openSettings(t);
+      await _tapText(t, 'Đăng nhập để đồng bộ');
+      await _tapText(t, 'Tiếp tục với Google');
+      return (old, d);
+    }
+
+    testWidgets('Máy có dữ liệu gia đình: hỏi trước; Huỷ thì giữ nguyên',
+        (t) async {
+      final (_, d) = await setup(t);
+      expect(find.text(replaceLocalDataMessage), findsOneWidget);
+      await t.tap(find.descendant(
+          of: find.byType(AlertDialog), matching: find.text('Huỷ')));
+      await _settle(t);
+      expect(d.state.isCloudBound, isFalse);
+      expect(d.state.tasks.map((x) => x.id), contains('t_mine'));
+      expect(d.auth.currentUser, isNull);
+      expect(find.text('Đăng nhập để đồng bộ'), findsOneWidget);
+    });
+
+    testWidgets('Máy có dữ liệu gia đình: đồng ý thì vào nhà', (t) async {
+      final (old, d) = await setup(t);
+      await t.tap(find.descendant(
+          of: find.byType(AlertDialog), matching: find.text('Vào nhà')));
+      await _settle(t);
+      expect(d.state.cloudFamilyId, old.state.cloudFamilyId);
+      expect(d.state.tasks.map((x) => x.id), isNot(contains('t_mine')));
+      await _stop(t, d);
+    });
+  });
+
   testWidgets('Không có máy chủ: màn chào và Cài đặt như cũ', (t) async {
     final state = FamilyHubState()..restartOnboarding();
     await t.binding.setSurfaceSize(const Size(800, 1600));

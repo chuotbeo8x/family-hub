@@ -85,6 +85,8 @@ Future<CloudServices?> _buildCloudServices(
     deviceId: deviceId,
   );
   remote.onLateError = sync.reportLateError;
+  remote.onQueued = sync.reportQueued;
+  remote.onLateDone = sync.reportLateDone;
   return CloudServices(
     auth: FirebaseAuthService(),
     family: CloudFamilyService(remote: remote, state: state, sync: sync),

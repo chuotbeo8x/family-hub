@@ -27,17 +27,22 @@ Object mapFirestoreError(Object e) {
 /// Chờ [commit] trong [timeout].
 ///
 /// - Xong trong hạn: xong.
-/// - Quá hạn: coi như thành công (lô đã nằm trong hàng đợi của Firestore).
-///   Nếu sau đó server vẫn từ chối thì báo qua [onLateError].
+/// - Quá hạn: coi như thành công (lô đã nằm trong hàng đợi của Firestore)
+///   và báo qua [onQueued]. Sau đó server nhận thì báo qua [onLateDone],
+///   server từ chối thì báo qua [onLateError].
 /// - Lỗi trong hạn: 'unavailable' thành [RemoteOfflineException],
 ///   'permission-denied' thành [RemotePermissionException], lỗi khác giữ nguyên.
 Future<void> commitOrQueue(
   Future<void> commit, {
   Duration timeout = defaultCommitTimeout,
   void Function(Object error)? onLateError,
+  void Function()? onQueued,
+  void Function()? onLateDone,
 }) async {
   var timedOut = false;
-  final guarded = commit.then<void>((_) {}, onError: (Object e) {
+  final guarded = commit.then<void>((_) {
+    if (timedOut) onLateDone?.call();
+  }, onError: (Object e) {
     if (timedOut) {
       onLateError?.call(mapFirestoreError(e));
       return;
@@ -48,6 +53,7 @@ Future<void> commitOrQueue(
     await guarded.timeout(timeout);
   } on TimeoutException {
     timedOut = true;
+    onQueued?.call();
   }
 }
 
@@ -73,6 +79,8 @@ class FirestoreRemoteStore implements RemoteStore {
     required String deviceId,
     this.commitTimeout = defaultCommitTimeout,
     this.onLateError,
+    this.onQueued,
+    this.onLateDone,
   }) : _deviceId = deviceId;
 
   /// Cài đặt Firestore lúc mở app: lưu tạm offline, bộ nhớ đệm 100 MB.
@@ -88,6 +96,12 @@ class FirestoreRemoteStore implements RemoteStore {
 
   /// Lô đã coi là gửi (quá hạn chờ) nhưng sau đó server từ chối.
   void Function(Object error)? onLateError;
+
+  /// Lô quá hạn chờ: đã xếp hàng trên máy, chưa tới server.
+  void Function()? onQueued;
+
+  /// Lô đã xếp hàng nay server đã nhận.
+  void Function()? onLateDone;
 
   CollectionReference<Map<String, dynamic>> _coll(String path) =>
       _db.collection(path);
@@ -133,6 +147,8 @@ class FirestoreRemoteStore implements RemoteStore {
       commit,
       timeout: commitTimeout,
       onLateError: (e) => onLateError?.call(e),
+      onQueued: () => onQueued?.call(),
+      onLateDone: () => onLateDone?.call(),
     );
   }
 

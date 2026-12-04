@@ -57,7 +57,11 @@ class _ControlRemote implements RemoteStore {
     }
     await _inner.apply(ops, deviceId: deviceId);
     batches.add(ops);
+    afterApply?.call();
   }
+
+  /// Gọi sau mỗi lô gửi xong (giả lập Firestore báo lô quá hạn chờ).
+  void Function()? afterApply;
 
   @override
   Stream<List<RemoteChange>> watch(String collectionPath) {
@@ -67,8 +71,15 @@ class _ControlRemote implements RemoteStore {
       watchErrors[collectionPath] = left - 1;
       return Stream.error(StateError('watch lỗi'));
     }
-    return _inner.watch(collectionPath);
+    final c = StreamController<List<RemoteChange>>();
+    final sub = _inner.watch(collectionPath).listen(c.add);
+    c.onCancel = sub.cancel;
+    live[collectionPath] = c;
+    return c.stream;
   }
+
+  /// Lượt nghe đang mở theo collection path: test đẩy lỗi vào được.
+  final Map<String, StreamController<List<RemoteChange>>> live = {};
 
   @override
   Future<Map<String, Map<String, dynamic>>> fetchAll(String path,
@@ -303,6 +314,43 @@ void main() {
       await a.engine.flush();
       await _settle();
       expect(_taskIds(b.state), contains('ta'));
+    });
+  });
+
+  group('trạng thái đồng bộ', () {
+    test('lô quá hạn chờ (xếp hàng trên máy): báo chờ mạng, không "đã đồng bộ"',
+        () async {
+      a.remote.afterApply = a.engine.reportQueued;
+      a.state.addTask(_task('tq'));
+      await a.engine.flush();
+      await _settle();
+      expect(a.engine.status.value, SyncStatus.offline);
+      // Không còn gì để gửi mà lô vẫn chờ: vẫn báo chờ mạng.
+      await a.engine.flush();
+      expect(a.engine.status.value, SyncStatus.offline);
+
+      a.remote.afterApply = null;
+      a.engine.reportLateDone();
+      expect(a.engine.status.value, SyncStatus.synced);
+    });
+
+    test('watch lỗi rồi nghe lại được: trạng thái hết báo lỗi', () async {
+      b = _Device('B', backend)
+        ..createFresh(watchRetryBase: const Duration(milliseconds: 30));
+      await b.start();
+      await _settle();
+      expect(b.engine.status.value, SyncStatus.synced);
+      b.remote.live['$_base/tasks']!.addError(StateError('mất kết nối'));
+      await _settle();
+      expect(b.engine.status.value, SyncStatus.error);
+      await _wait(60); // nghe lại
+      expect(b.remote.watchCalls['$_base/tasks'], 2);
+      expect(b.engine.status.value, SyncStatus.error);
+      a.state.addTask(_task('ta'));
+      await a.engine.flush();
+      await _settle();
+      expect(_taskIds(b.state), contains('ta'));
+      expect(b.engine.status.value, SyncStatus.synced);
     });
   });
 

@@ -116,6 +116,31 @@ void main() {
       expect(late, isEmpty);
     });
 
+    test('qua han: bao onQueued; gui duoc sau do: bao onLateDone', () async {
+      final c = Completer<void>();
+      var queued = 0;
+      var done = 0;
+      await commitOrQueue(c.future,
+          timeout: const Duration(milliseconds: 10),
+          onQueued: () => queued++,
+          onLateDone: () => done++);
+      expect(queued, 1);
+      expect(done, 0);
+      c.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(done, 1);
+    });
+
+    test('xong trong han: khong bao onQueued hay onLateDone', () async {
+      var calls = 0;
+      await commitOrQueue(Future<void>.value(),
+          timeout: const Duration(seconds: 1),
+          onQueued: () => calls++,
+          onLateDone: () => calls++);
+      await Future<void>.delayed(Duration.zero);
+      expect(calls, 0);
+    });
+
     test('unavailable thanh RemoteOfflineException', () async {
       await expectLater(
         commitOrQueue(

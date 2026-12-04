@@ -317,6 +317,7 @@ class SyncEngine {
     _debounceTimer = null;
     _pulled = false;
     _shadow = {};
+    _queued = 0;
     _status.value = SyncStatus.off;
   }
 
@@ -328,7 +329,8 @@ class SyncEngine {
     unawaited(_watchSubs.remove(r)?.cancel());
     _watchSubs[r] = _remote.watch('$_base/${r.collection}').listen(
           (changes) {
-            _watchBackoff.remove(r);
+            final recovered = _watchBackoff.remove(r) != null;
+            if (recovered) _onWatchRecovered();
             _onRemote(r, changes);
           },
           onError: (Object _) => _onWatchError(r, gen),
@@ -356,6 +358,16 @@ class SyncEngine {
         _onWatchError(r, gen);
       }
     });
+  }
+
+  /// Một watch đã lỗi nay nhận lại được. Khi mọi watch đều đã nghe lại mà
+  /// trạng thái còn báo lỗi: gửi lại một lượt để trạng thái theo đúng thực
+  /// tế (không còn gì thì thành "đã đồng bộ"; gửi lỗi thì vẫn báo lỗi).
+  void _onWatchRecovered() {
+    if (_familyId == null || _status.value != SyncStatus.error) return;
+    if (_watchRetry.isNotEmpty || _watchBackoff.isNotEmpty) return;
+    _status.value = SyncStatus.syncing;
+    unawaited(_push().catchError((Object _) {}));
   }
 
   /// Sau một lần tải về thành công: nghe lại ngay các watch đã chết.
@@ -395,11 +407,45 @@ class SyncEngine {
   Future<void> forgetShadow(String familyId) =>
       _local.deleteKey('sync_shadow_$familyId');
 
+  /// Số lô đã coi là gửi (quá hạn chờ, đang nằm trong hàng đợi trên máy)
+  /// mà server chưa xác nhận.
+  int _queued = 0;
+
+  /// Một lô quá hạn chờ: đã xếp hàng trên máy, sẽ tự gửi khi có mạng. Trạng
+  /// thái báo đang chờ mạng thay vì "đã đồng bộ".
+  void reportQueued() {
+    if (_familyId == null) return;
+    _queued++;
+    _status.value = SyncStatus.offline;
+  }
+
+  /// Một lô đã xếp hàng nay server đã nhận.
+  void reportLateDone() {
+    if (_familyId == null || _queued == 0) return;
+    _queued--;
+    if (_queued == 0 && _status.value == SyncStatus.offline && _pulled) {
+      _lastSyncedAt = DateTime.now();
+      _status.value = SyncStatus.synced;
+    }
+  }
+
   /// Server từ chối một lô đã coi là gửi (ví dụ lỗi đến muộn sau khi quá
   /// hạn chờ). Không thử lại; lần đổi sau trên máy sẽ gửi lại.
   void reportLateError(Object error) {
     if (_familyId == null) return;
+    if (_queued > 0) _queued--;
     _status.value = SyncStatus.error;
+  }
+
+  /// Đã gửi xong hoặc không còn gì để gửi: "đã đồng bộ", trừ khi còn lô
+  /// đang chờ mạng.
+  void _markSent() {
+    if (_queued > 0) {
+      _status.value = SyncStatus.offline;
+      return;
+    }
+    _lastSyncedAt = DateTime.now();
+    _status.value = SyncStatus.synced;
   }
 
   /// Gửi ngay (bỏ thời gian chờ gom).
@@ -447,7 +493,8 @@ class SyncEngine {
     if (ops.isEmpty) {
       if (_status.value == SyncStatus.syncing ||
           _status.value == SyncStatus.offline) {
-        _status.value = SyncStatus.synced;
+        _status.value =
+            _queued > 0 ? SyncStatus.offline : SyncStatus.synced;
       }
       return;
     }
@@ -474,8 +521,7 @@ class SyncEngine {
       _shadow = after;
       sentSome = false;
       await _persistThenSaveShadow();
-      _lastSyncedAt = DateTime.now();
-      _status.value = SyncStatus.synced;
+      _markSent();
     } on RemoteOfflineException {
       _status.value = SyncStatus.offline;
     } on RemotePermissionException {

@@ -2018,6 +2018,33 @@ class FamilyHubState extends ChangeNotifier {
   SpaceAccessLevel get cloudAccessLevel =>
       accessLevelOfCloud(_authAccount.cloudLevel);
 
+  /// Máy có ít nhất một bản ghi thuộc Gia đình (danh sách hoặc bảng theo
+  /// mã), tức là có thứ sẽ mất khi [clearFamilyData]. Cài đặt Gia đình,
+  /// bữa ăn và quỹ (luôn có) không tính.
+  bool get hasFamilyRecords {
+    final json = toJson();
+    for (final r in syncRoutes.values) {
+      if (r.defaultScope != SyncScope.family) continue;
+      final v = json[r.jsonKey];
+      final Iterable<Object?> items = switch (r.shape) {
+        RouteShape.list => v is List ? v : const [],
+        RouteShape.mapOfDocs => v is Map ? v.values : const [],
+        RouteShape.singleDoc => const [],
+      };
+      for (final item in items) {
+        if (item is! Map) {
+          if (r.shape == RouteShape.mapOfDocs) return true;
+          continue;
+        }
+        if (scopeOfItem(r, Map<String, dynamic>.from(item)) ==
+            SyncScope.family) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   /// Xoá mọi bản ghi thuộc Gia đình trên máy (Cá nhân, Dòng họ, Két và dữ
   /// liệu chỉ ở máy giữ nguyên). Cài đặt Gia đình về mặc định của một nhà
   /// trống. Không phát [localChanges], nên bộ đồng bộ không gửi lệnh xoá.

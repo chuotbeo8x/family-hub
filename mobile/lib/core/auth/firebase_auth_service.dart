@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart' as fb;
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../cloud/firebase_bootstrap.dart';
@@ -60,12 +60,14 @@ class FirebaseAuthService implements AuthService {
           e.code == 'web-context-canceled') {
         throw const AuthCancelled();
       }
+      debugPrint('Đăng nhập lỗi (Firebase): ${e.code} ${e.message}');
       throw AuthFailure(mapFirebaseAuthCode(e.code));
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled ||
           e.code == GoogleSignInExceptionCode.interrupted) {
         throw const AuthCancelled();
       }
+      debugPrint('Đăng nhập Google lỗi: ${e.code.name} ${e.description}');
       throw AuthFailure(mapFirebaseAuthCode('unknown'));
     }
   }

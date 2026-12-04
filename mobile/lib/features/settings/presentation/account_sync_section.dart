@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/auth/auth_service.dart';
+import '../../../core/cloud/cloud_family_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/sync/sync_engine.dart';
@@ -82,16 +83,41 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     }
     final user = await signInForCloud(context, cloud.auth);
     if (user == null || !mounted) return;
+    // Tra trước, vào sau: máy đang có dữ liệu gia đình thì hỏi trước khi
+    // thay bằng dữ liệu của nhà trên server.
+    final FamilyMembership? found;
     try {
-      if (await cloud.family.resumeFamily(user)) {
-        _snack('Đã vào lại nhà của bạn.');
-        return;
-      }
+      found = await cloud.family.findFamily(user);
     } catch (e) {
       _snack(cloudErrorMessage(e));
       return;
     }
     if (!mounted) return;
+    if (found != null) {
+      if (cloud.family.hasLocalFamilyData) {
+        final ok = await showHubDialog(
+          context: context,
+          title: 'Thay dữ liệu trên máy?',
+          message: replaceLocalDataMessage,
+          confirmLabel: 'Vào nhà',
+          danger: true,
+        );
+        if (!ok) {
+          // Không vào nhà: đăng xuất tài khoản, dữ liệu trên máy giữ nguyên.
+          try {
+            await cloud.auth.signOut();
+          } catch (_) {}
+          return;
+        }
+      }
+      try {
+        await cloud.family.enterFamily(user, found);
+        _snack('Đã vào lại nhà của bạn.');
+      } catch (e) {
+        _snack(cloudErrorMessage(e));
+      }
+      return;
+    }
     final choice = await showHubSheet<_Connect>(
       context: context,
       title: 'Đồng bộ sổ này',

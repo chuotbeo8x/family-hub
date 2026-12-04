@@ -517,6 +517,32 @@ void main() {
           contains('Cà chua'));
     });
 
+    test('findFamily chỉ tra, không đổi gì; enterFamily mới vào nhà',
+        () async {
+      final fid = await a.cloud.createFamily(a.user);
+      await a.engine.flush();
+      final phone2 = _Device('A2', backend, clock, uid: 'uid_A')..createFresh();
+      expect(phone2.cloud.hasLocalFamilyData, isFalse,
+          reason: 'sổ mới trống chưa có bản ghi Gia đình');
+      phone2.state.addTask(_task('t_mine', 'Việc trên máy'));
+      expect(phone2.cloud.hasLocalFamilyData, isTrue);
+
+      final found = await phone2.cloud.findFamily(phone2.user);
+      expect(found?.familyId, fid);
+      expect(phone2.state.isCloudBound, isFalse);
+      expect(phone2.state.tasks.map((t) => t.id), contains('t_mine'));
+
+      await phone2.cloud.enterFamily(phone2.user, found!);
+      await _settle();
+      expect(phone2.state.cloudFamilyId, fid);
+      expect(phone2.state.tasks.map((t) => t.id), isNot(contains('t_mine')));
+      await phone2.engine.stop();
+    });
+
+    test('findFamily: tài khoản chưa có nhà thì null', () async {
+      expect(await b.cloud.findFamily(b.user), isNull);
+    });
+
     test('Tài khoản chưa có nhà: resumeFamily trả false', () async {
       expect(await b.cloud.resumeFamily(b.user), isFalse);
       expect(b.state.isCloudBound, isFalse);
