@@ -268,6 +268,11 @@ class SyncEngine {
   /// Đã tải và trộn dữ liệu server lần đầu chưa.
   bool _pulled = false;
 
+  /// Shadow đã lưu của nhà này được nạp lúc [start]: đó là bản server máy
+  /// đã biết, nên khi chưa tải được (mất mạng) vẫn so với nó để gửi đúng
+  /// phần sửa trên máy. Máy mới (chưa có shadow) thì chờ tải đầu.
+  bool _shadowFromDisk = false;
+
   /// Khoá là [SyncRoute], hoặc [_membersWatch] cho danh sách người trong
   /// nhà.
   final Map<Object, StreamSubscription<void>> _watchSubs = {};
@@ -315,6 +320,7 @@ class SyncEngine {
     _status.value = SyncStatus.syncing;
     _hold++;
     try {
+      await _loadSavedShadow(gen);
       for (final r in _routes) {
         _listen(r);
       }
@@ -360,6 +366,7 @@ class SyncEngine {
     _debounceTimer = null;
     _pulled = false;
     _shadow = {};
+    _shadowFromDisk = false;
     _members = null;
     _membersFetching = false;
     _queued = 0;
@@ -431,6 +438,18 @@ class SyncEngine {
         _onWatchError(r, _gen);
       }
     }
+  }
+
+  /// Nạp shadow đã lưu của nhà đang mở (xem [_shadowFromDisk]). Lỗi đọc
+  /// thì coi như chưa có.
+  Future<void> _loadSavedShadow(int gen) async {
+    Map<String, dynamic>? saved;
+    try {
+      saved = await _local.readJson(_shadowKey);
+    } catch (_) {}
+    if (gen != _gen || saved == null) return;
+    _shadow = saved;
+    _shadowFromDisk = true;
   }
 
   /// Tải lại (rồi gửi phần chưa gửi) sau khi lần tải trước không tới được
@@ -531,9 +550,14 @@ class SyncEngine {
       } finally {
         _release();
       }
-      if (!_pulled) return;
+      if (!_pulled && !_shadowFromDisk) return;
     }
     final after = _writableOnly(_projectFamily(_state.toJson()));
+    if (!_pulled) {
+      // Chưa tải được: chỉ gửi các route có trong shadow đã lưu (máy đã
+      // biết bản server); route chưa biết chờ lần tải đầu.
+      after.removeWhere((k, _) => !_shadow.containsKey(k));
+    }
     final before = _deepCopy(_shadow) as Map<String, dynamic>;
     final ops = diffForScope(
       before: _shadow,
@@ -542,6 +566,8 @@ class SyncEngine {
       basePath: _base,
     );
     if (ops.isEmpty) {
+      // Chưa tải được từ server: vẫn là chờ mạng, chưa "đã đồng bộ".
+      if (!_pulled) return;
       if (_status.value == SyncStatus.syncing ||
           _status.value == SyncStatus.offline) {
         _status.value =
@@ -577,7 +603,12 @@ class SyncEngine {
       };
       sentSome = false;
       await _persistThenSaveShadow();
-      _markSent();
+      if (_pulled) {
+        _markSent();
+      } else {
+        // Đã gửi (hoặc xếp hàng) mà chưa tải được: vẫn báo chờ mạng.
+        _status.value = SyncStatus.offline;
+      }
     } on RemoteOfflineException {
       _status.value = SyncStatus.offline;
     } on RemotePermissionException {

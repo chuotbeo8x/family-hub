@@ -179,8 +179,9 @@ void main() {
     });
 
     test(
-        'mất mạng lúc mở lại: không gửi gì, dữ liệu trên máy còn nguyên; '
-        'có mạng thì tự tải, khớp nhau, không xoá gì', () async {
+        'mất mạng lúc mở lại: lúc mở không gửi gì, dữ liệu trên máy còn '
+        'nguyên; sửa thì chỉ xếp hàng đúng phần sửa; có mạng thì tự tải, '
+        'khớp nhau, không xoá gì', () async {
       b = _Device('B', backend)..createFresh();
       await b.start();
       await _settle();
@@ -203,8 +204,8 @@ void main() {
       expect(backend.opsApplied, ops);
       expect(_taskIds(b.state), contains('tb'));
 
-      // Sửa trên máy lúc mất mạng: vẫn không gửi, kể cả khi có sự kiện từ
-      // server hay hẹn thử lại.
+      // Sửa trên máy lúc mất mạng: có shadow đã lưu nên so với nó, chỉ
+      // xếp hàng đúng phần sửa (thêm tc), không xoá gì; chưa tới server.
       b.state.addTask(_task('tc'));
       await b.engine.flush();
       a.state.addTask(_task('ta2'));
@@ -213,7 +214,10 @@ void main() {
       await _wait(120);
       expect(backend.opsApplied, ops2);
       expect(b.remote.batches, isEmpty);
-      expect(b.remote.queued, isEmpty);
+      expect(b.remote.queued, hasLength(1));
+      expect(b.remote.queued.single.map((op) => (op.runtimeType, op.id)),
+          [(UpsertOp, 'tc')]);
+      expect(b.engine.status.value, SyncStatus.offline);
       expect(_taskIds(b.state), containsAll(['tb', 'tc']));
 
       // Có mạng: lần thử lại theo giờ tải về rồi mới gửi.
