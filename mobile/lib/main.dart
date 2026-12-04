@@ -75,13 +75,21 @@ Future<CloudServices?> _buildCloudServices(
   LocalKeyValueStore storage,
 ) async {
   if (!FirebaseBootstrap.isReady) return null;
-  final deviceId = await loadOrCreateDeviceId(storage);
+  final syncStore = SqliteKeyValueStore(dbName: 'family_hub_sync.db');
+  await migrateSyncKeys(
+    storage,
+    syncStore,
+    shadowIds: [
+      if (state.cloudFamilyId != null) state.cloudFamilyId!,
+    ],
+  );
+  final deviceId = await loadOrCreateDeviceId(syncStore);
   final remote = _remoteStore(deviceId);
   if (remote == null) return null;
   final sync = SyncEngine(
     state: state,
     remote: remote,
-    local: storage,
+    local: syncStore,
     deviceId: deviceId,
   );
   remote.onLateError = sync.reportLateError;

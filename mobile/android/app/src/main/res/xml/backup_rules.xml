@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="database" path="family_hub_sync.db" />
+    <exclude domain="database" path="family_hub_sync.db-journal" />
+    <exclude domain="database" path="family_hub_sync.db-wal" />
+    <exclude domain="database" path="family_hub_sync.db-shm" />
+</full-backup-content>

@@ -56,3 +56,28 @@ Future<String> loadOrCreateDeviceId(LocalKeyValueStore store,
   await store.writeJson(_deviceIdKey, {'id': created});
   return created;
 }
+
+/// Chuyển mã máy và các bản shadow (theo [shadowIds], ví dụ `cloudFamilyId`)
+/// từ kho chung [from] sang kho đồng bộ riêng [to] (không sao lưu trên Android).
+/// Kho mới đã có khoá nào thì giữ nguyên; bản ở kho cũ được xoá sau khi chép.
+Future<void> migrateSyncKeys(
+  LocalKeyValueStore from,
+  LocalKeyValueStore to, {
+  Iterable<String> shadowIds = const [],
+}) async {
+  if (identical(from, to)) return;
+  final keys = <String>{
+    _deviceIdKey,
+    for (final id in shadowIds)
+      if (id.isNotEmpty) 'sync_shadow_$id',
+  };
+  for (final key in keys) {
+    final old = await from.readJson(key);
+    if (old == null) continue;
+    final already = await to.readJson(key);
+    if (already == null) {
+      await to.writeJson(key, old);
+    }
+    await from.deleteKey(key);
+  }
+}

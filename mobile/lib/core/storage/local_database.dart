@@ -31,9 +31,11 @@ class MemoryKeyValueStore implements LocalKeyValueStore {
   }
 }
 
-/// Real SQLite persistent database (`family_hub_v1.db`) using sqflite.
+/// Real SQLite persistent database (`family_hub_v1.db` by default) using sqflite.
 class SqliteKeyValueStore implements LocalKeyValueStore {
-  static const String _dbName = 'family_hub_v1.db';
+  SqliteKeyValueStore({this.dbName = 'family_hub_v1.db'});
+
+  final String dbName;
   static const String _tableName = 'app_kv_store';
 
   Database? _db;
@@ -41,7 +43,7 @@ class SqliteKeyValueStore implements LocalKeyValueStore {
   Future<Database> _getDb() async {
     if (_db != null && _db!.isOpen) return _db!;
     final dbPath = await getDatabasesPath();
-    final fullPath = p.join(dbPath, _dbName);
+    final fullPath = p.join(dbPath, dbName);
     _db = await openDatabase(
       fullPath,
       version: 1,
