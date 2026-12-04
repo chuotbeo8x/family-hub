@@ -15,27 +15,25 @@
 
 **Spec:** "Các phần sau / Phần 2" trong `docs/superpowers/plans/2026-12-04-dong-bo-firebase.md`, cùng DEC-002 (cấp quyền và nhiệm vụ), DEC-003 (vào họ chỉ bằng mã), DEC-006 (riêng tư), DEC-007 (gia phả không âm thầm mất dữ liệu), DEC-008 (sổ quỹ không xoá) trong `docs/plans/product_decisions_log.md`.
 
-## Cần bạn quyết định
+## Đã chốt
 
 1. **Ai được cấp mã vào họ, và vào bằng mã có cần duyệt thêm không?**
-   Đề xuất: Quản trị viên số và Biên tập viên chi cấp mã (giống `canInviteIn(AppSpace.clan)` hiện nay). Có mã hợp lệ là vào luôn với cấp "Thành viên họ" (hoặc "Chỉ xem" nếu mã đặt sẵn như vậy), không qua bước duyệt. Quản trị hạ cấp hoặc xoá được sau đó.
+   Đã chốt: Quản trị viên số và Biên tập viên chi tạo mã mời. Có mã hợp lệ là vào luôn với cấp "Thành viên họ" (hoặc "Chỉ xem" nếu mã đặt sẵn như vậy), không chờ duyệt. Quản trị hạ cấp hoặc xoá được sau đó.
 2. **Người trong nhà có tự động vào họ khi một người trong nhà vào họ không?**
-   Đề xuất: Không. Mỗi tài khoản tự nhập mã. Mã của họ dùng được nhiều lần (mặc định 30 lượt, 14 ngày) để gửi một lần vào nhóm Zalo của nhà. Lý do: luật server chỉ cần kiểm từng người, và một người có thể ở nhà này nhưng thuộc họ khác (nội/ngoại).
-3. **Phần nào của cây trên máy được gửi lên họ?** Hiện cây trên máy có cả phía nội, phía ngoại và người do onboarding thêm vào.
-   Đề xuất: Chỉ gửi người có `side` là `PATERNAL`, `SELF`, `SPOUSE`. Người phía ngoại (`MATERNAL`) chỉ ở trên máy. Nếu họ đang dùng là họ ngoại (`spaceSettings.clan.clanSide == 'ngoai'`) thì đảo lại: gửi `MATERNAL`, `SELF`, giữ `PATERNAL` trên máy.
-
-Kế hoạch dưới đây viết theo các đề xuất này. Nếu bạn chọn khác, chỉ cần sửa Task 2 (câu 3), Task 7 và Task 9 (câu 1, 2).
+   Đã chốt: Không. Mỗi người tự nhập mã. Mã của họ dùng được nhiều lần (mặc định 30 lượt, 14 ngày).
+3. **Phần nào của cây trên máy được gửi lên họ?**
+   Đã chốt: Chỉ gửi lên phía của họ đó. Họ nội gửi bên nội (`PATERNAL`), bản thân (`SELF`) và vợ/chồng (`SPOUSE`), giữ bên ngoại (`MATERNAL`) trên máy. Nếu họ đang dùng là họ ngoại (`spaceSettings.clan.clanSide == 'ngoai'`) thì đảo lại: gửi `MATERNAL`, `SELF`, giữ `PATERNAL` trên máy.
 
 ## Global Constraints
 
-- **Điều kiện trước:** phần 1.5 Task 2 đến Task 5 đã xong và đã merge. Phần 2 dùng `upsertOnly`, `familySubKey`, cách nghe `members` và kho `family_hub_sync.db` của phần 1.5.
+- **Điều kiện trước:** phần 1.5 đã xong và đã merge. Phần 2 dùng `upsertOnly`, `familySubKey` (sẽ tổng quát thành `spaceSubKey`), cách nghe `members` và kho `family_hub_sync.db` của phần 1.5.
 - App phải chạy đủ khi không có Firebase, khi mất mạng, khi chưa vào họ nào. Toàn bộ test cũ phải qua.
 - Không bao giờ gửi lên `clans/...`:
   - dữ liệu Cá nhân, Két, `sosLog`, `appSettings`, `authAccount`;
   - dữ liệu chỉ của nhà (mọi bản ghi phạm vi `family`);
   - `mergeSnapshots`, `genealogy.egoMemberId`;
   - dữ liệu dùng thử và cây mẫu (`m1`… của `GenealogyState`).
-- Không bao giờ gửi dữ liệu họ vào `families/...`. Riêng `fundCampaigns`, `fundEntries`, `scholarshipRounds`, `scholarshipSubmissions` hiện **đang** đi vào nhà vì thiếu `spaceOwner`. Task 1 sửa chỗ này mà không xoá dữ liệu trên máy nào.
+- Không bao giờ gửi dữ liệu họ vào `families/...`. (Phần đổi `fundAccount`, `fundCampaigns`, `fundEntries`, `scholarshipRounds`, `scholarshipSubmissions` sang `SyncScope.clan` + `retiredFromFamily` đã làm xong ở phần 1.5.)
 - Đường dẫn: `clans/{clanId}/{collection}/{docId}`. Mã họ có dạng `c_` + 20 ký tự. Shadow lưu ở `sync_shadow_{clanId}` trong `family_hub_sync.db`.
 - Mỗi lần đọc trong luật (`get`) đều tốn tiền. Mỗi luật ghi chỉ được đọc thêm tối đa 2 document.
 - Chữ trên giao diện: tiếng Việt đơn giản, không emoji, nút xoá viền đỏ, chữ chế độ người cao tuổi không xuống dòng.
@@ -46,7 +44,7 @@ Kế hoạch dưới đây viết theo các đề xuất này. Nếu bạn chọ
 
 1. **Hai người sửa hai người khác nhau trên cây:** cả hai thay đổi đều còn. **Hai người cùng thêm con cho một cụ:** cụ có đủ cả hai con, vì `childrenIds` được tính lại chứ không gửi lên. Test ở Task 5.
 2. **Tiền quỹ:** hai thủ quỹ cùng ghi, cùng xác nhận, cùng huỷ một khoản thì tổng ở hai máy vẫn bằng nhau và đúng. Không có `DeleteOp` nào trên `fundEntries`. Sổ quỹ không sửa được số tiền, kể cả khi gọi Firestore trực tiếp. Test ở Task 4 và Task 9.
-3. **Dữ liệu quỹ và khuyến học đã lỡ vào `families/`:** sau khi nâng cấp, máy cũ và máy mới đều không mất khoản nào. Bản mới không gửi `DeleteOp` vào nhà cho các khoản này. Test ở Task 1.
+3. **Dữ liệu quỹ và khuyến học đã lỡ vào `families/`:** đã chặn và giữ nguyên an toàn từ phần 1.5 (`clan_routes_migration_test.dart`).
 4. **Quyền theo nhiệm vụ và chi:** Biên tập viên chi không ghi được người chi khác. Thành viên thường không tự đổi cấp hay nhiệm vụ của mình. Phần sửa không có quyền chỉ nằm trên máy, không làm hỏng cả lô gửi. Test ở Task 8 và Task 9.
 5. **Rời họ hoặc đăng xuất:** dữ liệu họ bị xoá khỏi máy. Dữ liệu nhà, Cá nhân và người phía ngoại trên cây vẫn còn. Test ở Task 7.
 
@@ -56,7 +54,7 @@ Kế hoạch dưới đây viết theo các đề xuất này. Nếu bạn chọ
 
 | File | Việc |
 |---|---|
-| `mobile/lib/core/sync/sync_routes.dart` | Bật phạm vi `clan`, thêm route ảo của gia phả, đổi phạm vi mặc định của quỹ và khuyến học |
+| `mobile/lib/core/sync/sync_routes.dart` | Bật phạm vi `clan`, đổi `familySubKey` thành `spaceSubKey`, thêm route ảo của gia phả, `treeChanges`, `fundEntries.upsertOnly`, `SyncRoutes.forScope` |
 | `mobile/lib/core/sync/genealogy_projection.dart` (mới) | Tách cây thành người, quan hệ, lịch sử. Ghép lại khi nhận từ server |
 | `mobile/lib/core/sync/sync_space.dart` (mới) | `SyncSpaceConfig` cho nhà và họ: đường gốc, phạm vi, cách chiếu dữ liệu, cách áp dữ liệu nhận về |
 | `mobile/lib/core/sync/sync_engine.dart` | Chạy theo `SyncSpaceConfig`, thêm bộ lọc quyền theo từng bản ghi |
@@ -72,31 +70,30 @@ Kế hoạch dưới đây viết theo các đề xuất này. Nếu bạn chọ
 
 ### Task 1: Bảng định tuyến cho Dòng họ
 
+> **Lưu ý từ phần 1.5:** Việc đổi `fundAccount`, `fundCampaigns`, `fundEntries`, `scholarshipRounds`, `scholarshipSubmissions` sang `SyncScope.clan` và `retiredFromFamily` (cùng `clan_routes_migration_test.dart`) đã làm xong ở phần 1.5. Task 1 chỉ còn bật phạm vi `clan`, tổng quát `spaceSubKey`, và thêm các route/hàm mới dưới đây.
+
 **Files:**
-- Modify: `mobile/lib/core/sync/sync_routes.dart`, `mobile/lib/core/sync/sync_engine.dart` (`_projectFamily`, chỗ tính `DeleteOp` cho nhà)
-- Test: `mobile/test/sync/sync_routes_test.dart` (thêm nhóm), `mobile/test/sync/clan_routes_migration_test.dart`
+- Modify: `mobile/lib/core/sync/sync_routes.dart`, `mobile/lib/core/sync/sync_diff.dart`, `mobile/lib/core/sync/sync_engine.dart` (`_projectFamily`)
+- Test: `mobile/test/sync/sync_routes_test.dart` (thêm nhóm)
 
 **Interfaces:**
 - Produces:
   - `const clanVirtualRoutes = <String, SyncRoute>{'clanPersons': ..., 'clanEdges': ..., 'treeEdits': ...};`. Đây là các khoá không có trong `toJson()`. Task 2 sinh ra chúng từ `genealogy`.
   - Đổi `familySubKey` (của 1.5) thành `spaceSubKey`. Khi bật, khoá con được chọn bằng tên phạm vi đang đồng bộ: `'family'` hoặc `'clan'`. Áp cho `spaceSettings` và `categoryBudgets`.
-  - Đổi `defaultScope` sang `SyncScope.clan` cho `fundCampaigns`, `fundEntries`, `scholarshipRounds`, `scholarshipSubmissions`. `fundEntries` dùng thêm `upsertOnly: true`.
+  - `fundEntries` bật thêm `upsertOnly: true`. (4 khoá quỹ/khuyến học và `fundAccount` đã có `defaultScope: SyncScope.clan` và nằm trong `retiredFromFamily` từ phần 1.5.)
   - Thêm `treeChanges` (list, mặc định clan).
-  - `const retiredFromFamily = {'fundCampaigns', 'fundEntries', 'scholarshipRounds', 'scholarshipSubmissions'};`. Với các khoá này, engine của nhà bỏ chúng khỏi shadow mà không sinh `DeleteOp`. Nhận xoá từ `families/` cho chúng thì bỏ qua.
   - `SyncRoutes.forScope(SyncScope s) → List<SyncRoute>`: các route có thể có bản ghi thuộc `s`.
 - Vẫn chỉ ở máy: `genealogy` (khoá thật), `mergeSnapshots`, `clanEnabled`, `persons` phần họ. Lý do không gửi `persons` phần họ: thông tin người trên cây đã nằm trong `clanPersons`, còn `PersonRecord` chứa số điện thoại riêng (DEC-006).
 
 - [ ] **Step 1:** Viết test hỏng:
   - `bản ghi spaceOwner clan thuộc phạm vi clan`: `scopeOfItem(syncRoutes['tasks']!, {'spaceOwner':'clan'}) == SyncScope.clan`.
-  - `quỹ và khuyến học mặc định thuộc họ`: `scopeOfItem(syncRoutes['fundEntries']!, {}) == SyncScope.clan`. Tương tự cho 3 khoá còn lại.
-  - `forScope(clan) có fundEntries, scholarshipAwards, familyMessages, clanPersons; không có vaultDocs, medTakes`.
-  - `spaceSubKey`: chiếu `spaceSettings` cho clan chỉ có khoá `'clan'`.
-  - `nâng cấp không xoá quỹ trên máy cũ` (`clan_routes_migration_test.dart`): shadow nhà có sẵn `fundEntries` gồm 2 khoản. Engine nhà bản mới `flush()`. Kết quả: `backend` không nhận `DeleteOp` nào ở `families/F1/fundEntries`. Máy B (đang nghe nhà) vẫn còn 2 khoản. Shadow nhà không còn khoá `fundEntries`.
-  - Test "không sót khoá" cũ vẫn qua.
-- [ ] **Step 2:** Chạy `flutter test test/sync/sync_routes_test.dart test/sync/clan_routes_migration_test.dart`. Mong đợi FAIL.
-- [ ] **Step 3:** Sửa bảng và `_projectFamily` theo Interfaces.
+  - `forScope(clan) có fundEntries, fundAccount, scholarshipAwards, familyMessages, clanPersons; không có vaultDocs, medTakes`.
+  - `spaceSubKey`: chiếu `spaceSettings` và `categoryBudgets` cho clan chỉ có khoá `'clan'`.
+  - Test "không sót khoá" cũ và `clan_routes_migration_test.dart` vẫn qua.
+- [ ] **Step 2:** Chạy `flutter test test/sync/sync_routes_test.dart test/sync/clan_routes_migration_test.dart`. Mong đợi FAIL ở các test mới.
+- [ ] **Step 3:** Sửa bảng, `sync_diff` (`spaceSubKey`), và `_projectFamily` theo Interfaces.
 - [ ] **Step 4:** Chạy test vừa viết và toàn bộ `flutter test`. Mong đợi PASS.
-- [ ] **Step 5:** Commit "Đồng bộ họ: bảng định tuyến, quỹ và khuyến học thuộc họ".
+- [ ] **Step 5:** Commit "Đồng bộ họ: bật bảng định tuyến cho Dòng họ".
 
 ### Task 2: Tách gia phả thành từng người
 
