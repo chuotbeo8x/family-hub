@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import '../../../core/auth/auth_service.dart';
+import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_select.dart';
 import 'account_identity_sheets.dart';
+import 'sign_in_screen.dart';
 
 /// First-run Onboarding Wizard with 4 clear paths:
 /// 1) Create new real Family/Clan workspace (zero sample data)
@@ -32,6 +35,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   PersonGender _gender = PersonGender.male;
   final List<_QuickRelativeDraft> _relatives = [];
 
+  /// Tài khoản đã đăng nhập cho "Tạo sổ gia đình mới": xong bước 2 thì tạo
+  /// nhà trên server bằng tài khoản này.
+  AuthUser? _cloudUser;
+
+  /// Đã xoá dữ liệu mẫu để đăng nhập; "Dùng thử" thì lấy lại dữ liệu mẫu.
+  bool _sampleCleared = false;
+
   @override
   void dispose() {
     _nameCtrl.dispose();
@@ -53,7 +63,61 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     });
   }
 
-  void _finishCreateNew(FamilyHubState state) {
+  /// Đăng nhập, bỏ dữ liệu mẫu, rồi thử vào lại nhà của tài khoản.
+  /// Trả tài khoản khi cần đi tiếp (chưa có nhà); null khi đã vào lại nhà,
+  /// khi người dùng quay lại, hoặc khi có lỗi (đã báo).
+  Future<AuthUser?> _signInAndResume(
+      CloudServices cloud, FamilyHubState state) async {
+    HubHaptics.selection();
+    final user = await signInForCloud(context, cloud.auth);
+    if (user == null || !mounted) return null;
+    if (startCleanBookIfSample(state, cloud, user)) _sampleCleared = true;
+    try {
+      if (await cloud.family.resumeFamily(user)) {
+        state.completeOnboardingCloud();
+        return null;
+      }
+    } catch (e) {
+      if (mounted) showHubSnackBar(context, cloudErrorMessage(e));
+      return null;
+    }
+    return mounted ? user : null;
+  }
+
+  Future<void> _startCloudCreate(
+      CloudServices cloud, FamilyHubState state) async {
+    final user = await _signInAndResume(cloud, state);
+    if (user == null || !mounted) return;
+    if (_nameCtrl.text.trim().isEmpty) _nameCtrl.text = displayNameOf(user);
+    setState(() {
+      _cloudUser = user;
+      _step = 1;
+    });
+  }
+
+  Future<void> _startCloudJoin(
+      CloudServices cloud, FamilyHubState state) async {
+    final user = await _signInAndResume(cloud, state);
+    if (user == null || !mounted) return;
+    await openJoinWithCode(
+      context,
+      cloud: cloud,
+      user: user,
+      onJoined: state.completeOnboardingCloud,
+    );
+  }
+
+  Future<void> _explore(FamilyHubState state) async {
+    HubHaptics.selection();
+    if (state.isCloudBound) {
+      showHubSnackBar(context, 'Đăng xuất trước khi dùng dữ liệu mẫu.');
+      return;
+    }
+    if (_sampleCleared) await state.resetToDefaultData();
+    state.completeOnboardingExploreMode();
+  }
+
+  Future<void> _finishCreateNew(FamilyHubState state) async {
     final cleanName = _nameCtrl.text.trim();
     if (cleanName.isEmpty) {
       showHubSnackBar(
@@ -70,6 +134,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ? _familyNameCtrl.text.trim()
         : 'Tổ ấm ${cleanName.split(' ').last}';
 
+    final cloudUser = _cloudUser;
+    final cloud = CloudScope.maybeOf(context);
+    final navigator = Navigator.of(context);
     state.completeOnboardingCreateNew(
       fullName: cleanName,
       nickname: _nickCtrl.text.trim(),
@@ -89,6 +156,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           .toList(),
     );
     HubHaptics.medium();
+    // Màn chào đã đóng; báo lỗi qua Navigator của app.
+    if (cloudUser != null && cloud != null) {
+      try {
+        await cloud.family.createFamily(cloudUser);
+      } catch (e) {
+        if (navigator.mounted) {
+          showHubSnackBar(
+            navigator.context,
+            'Chưa đưa được sổ lên máy chủ. Vào Cài đặt để thử lại.',
+          );
+        }
+      }
+    }
   }
 
   @override
@@ -109,7 +189,35 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
+  List<Widget> _cloudChoices(CloudServices cloud, FamilyHubState state) => [
+        _OnboardingChoiceCard(
+          icon: Icons.add_home_work_rounded,
+          color: AppTheme.primaryEmerald,
+          title: 'Tạo sổ gia đình mới',
+          subtitle: 'Đăng nhập, đặt tên gia đình và thêm người thân.',
+          badge: 'Khuyên dùng',
+          onTap: () => _startCloudCreate(cloud, state),
+        ),
+        const SizedBox(height: HubSpacing.sm),
+        _OnboardingChoiceCard(
+          icon: Icons.qr_code_scanner_rounded,
+          color: AppTheme.accentIndigo,
+          title: 'Vào nhà bằng mã mời',
+          subtitle: 'Đăng nhập rồi nhập mã người nhà gửi cho bạn.',
+          onTap: () => _startCloudJoin(cloud, state),
+        ),
+        const SizedBox(height: HubSpacing.md),
+        Center(
+          child: TextButton.icon(
+            icon: const Icon(Icons.explore_outlined, size: 19),
+            label: hubButtonLabel('Dùng thử, không cần tài khoản'),
+            onPressed: () => _explore(state),
+          ),
+        ),
+      ];
+
   Widget _buildWelcomeChooser(BuildContext context, FamilyHubState state) {
+    final cloud = CloudScope.maybeOf(context);
     return SingleChildScrollView(
       key: const ValueKey('onboarding_welcome'),
       physics: AppTheme.scrollPhysics,
@@ -180,6 +288,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ),
           const SizedBox(height: HubSpacing.sm),
+          if (cloud != null)
+            ..._cloudChoices(cloud, state)
+          else ...[
           _OnboardingChoiceCard(
             icon: Icons.add_home_work_rounded,
             color: AppTheme.primaryEmerald,
@@ -234,6 +345,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               },
             ),
           ),
+          ],
         ],
       ),
     );

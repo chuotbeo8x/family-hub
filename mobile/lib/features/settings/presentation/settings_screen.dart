@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/api/api_client.dart';
+import '../../../core/cloud/cloud_scope.dart';
 import '../../dev/presentation/design_gallery_screen.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
@@ -16,6 +17,7 @@ import '../../hub/presentation/clan_start.dart';
 import '../../members/presentation/member_profile_screen.dart';
 import '../../onboarding/presentation/account_identity_sheets.dart';
 import '../../senior/presentation/sos_screen.dart';
+import 'account_sync_section.dart';
 import 'clan_roles.dart';
 import '../../senior/presentation/emergency_card.dart';
 import '../../../core/services/sos_service.dart';
@@ -161,6 +163,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return ListView(
       padding: hubPagePadding(context, top: 8, bottom: 32),
       children: [
+        if (CloudScope.maybeOf(context) != null) ...[
+          const AccountSyncSection(),
+          const SizedBox(height: HubSpacing.md),
+        ],
         const SectionHeader(title: 'Hiển thị & Trợ năng'),
         const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
@@ -836,6 +842,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: const Icon(Icons.explore_outlined, size: 17),
                     label: const Text('Bắt đầu lại'),
                     onPressed: () async {
+                      if (_blockSampleWhileCloud(context, state)) return;
                       final ok = await confirmDeleteDialog(
                         context,
                         title: 'Mở lại màn hình chào?',
@@ -1894,7 +1901,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  /// Đang ở một nhà trên server: không cho dùng dữ liệu mẫu (dữ liệu mẫu
+  /// không được lên server). Trả true khi đã chặn.
+  bool _blockSampleWhileCloud(BuildContext context, FamilyHubState state) {
+    if (!state.isCloudBound) return false;
+    showHubSnackBar(
+      context,
+      'Đăng xuất trước khi dùng dữ liệu mẫu.',
+      icon: Icons.info_outline_rounded,
+      accentColor: AppTheme.primaryAmber,
+    );
+    return true;
+  }
+
   void _confirmResetData(BuildContext context, FamilyHubState state) {
+    if (_blockSampleWhileCloud(context, state)) return;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(

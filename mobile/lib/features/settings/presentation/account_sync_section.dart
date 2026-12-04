@@ -1,0 +1,450 @@
+import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../../core/auth/auth_service.dart';
+import '../../../core/cloud/cloud_scope.dart';
+import '../../../core/state/app_state.dart';
+import '../../../core/sync/sync_engine.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/hub_components.dart';
+import '../../onboarding/presentation/sign_in_screen.dart';
+
+const signOutWarning = 'Dữ liệu gia đình trên máy này sẽ được xoá. '
+    'Dữ liệu vẫn còn trên server, đăng nhập lại để lấy về.';
+
+String _two(int n) => n.toString().padLeft(2, '0');
+
+/// Chữ cho trạng thái đồng bộ.
+String syncStatusText(SyncStatus status, DateTime? lastSyncedAt) {
+  switch (status) {
+    case SyncStatus.synced:
+      final t = lastSyncedAt?.toLocal();
+      return t == null
+          ? 'Đã đồng bộ'
+          : 'Đã đồng bộ lúc ${_two(t.hour)}:${_two(t.minute)}';
+    case SyncStatus.offline:
+      return 'Chưa có mạng, sẽ gửi khi có mạng';
+    case SyncStatus.syncing:
+      return 'Đang đồng bộ';
+    case SyncStatus.error:
+      return 'Đồng bộ lỗi, thử lại';
+    case SyncStatus.off:
+      return 'Chưa bật đồng bộ';
+  }
+}
+
+enum _Connect { create, join }
+
+/// Cài đặt, mục "Tài khoản & đồng bộ". Chỉ hiện khi app có máy chủ.
+class AccountSyncSection extends StatefulWidget {
+  const AccountSyncSection({super.key});
+
+  @override
+  State<AccountSyncSection> createState() => _AccountSyncSectionState();
+}
+
+class _AccountSyncSectionState extends State<AccountSyncSection> {
+  CloudServices? _cloud;
+  Stream<AuthUser?>? _userChanges;
+  String? _inviteCode;
+  DateTime? _inviteExpires;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final cloud = CloudScope.maybeOf(context);
+    if (!identical(cloud, _cloud)) {
+      _cloud = cloud;
+      _userChanges = cloud?.auth.userChanges;
+    }
+  }
+
+  void _snack(String message) {
+    if (mounted) showHubSnackBar(context, message);
+  }
+
+  // ---------------------------------------------------------------- actions
+
+  Future<void> _connect(CloudServices cloud, FamilyHubState state) async {
+    HubHaptics.selection();
+    if (cloud.family.hasSampleData) {
+      final ok = await showHubDialog(
+        context: context,
+        title: 'Bắt đầu sổ thật?',
+        message: 'Máy đang có dữ liệu mẫu. Mở màn chào để đăng nhập, '
+            'tạo sổ mới hoặc vào nhà bằng mã mời.',
+        confirmLabel: 'Mở màn chào',
+      );
+      if (!ok || !mounted) return;
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      state.restartOnboarding();
+      return;
+    }
+    final user = await signInForCloud(context, cloud.auth);
+    if (user == null || !mounted) return;
+    try {
+      if (await cloud.family.resumeFamily(user)) {
+        _snack('Đã vào lại nhà của bạn.');
+        return;
+      }
+    } catch (e) {
+      _snack(cloudErrorMessage(e));
+      return;
+    }
+    if (!mounted) return;
+    final choice = await showHubSheet<_Connect>(
+      context: context,
+      title: 'Đồng bộ sổ này',
+      builder: (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HubButton(
+            label: 'Đưa sổ này lên máy chủ',
+            icon: Icons.cloud_upload_rounded,
+            expand: true,
+            size: HubButtonSize.lg,
+            onPressed: () => Navigator.of(ctx).pop(_Connect.create),
+          ),
+          const SizedBox(height: HubSpacing.xs),
+          HubButton(
+            label: 'Vào nhà bằng mã mời',
+            icon: Icons.vpn_key_outlined,
+            kind: HubButtonKind.secondary,
+            expand: true,
+            onPressed: () => Navigator.of(ctx).pop(_Connect.join),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case _Connect.create:
+        try {
+          await cloud.family.createFamily(user);
+          _snack('Đã đưa sổ lên máy chủ.');
+        } catch (e) {
+          _snack(cloudErrorMessage(e));
+        }
+      case _Connect.join:
+        await openJoinWithCode(
+          context,
+          cloud: cloud,
+          user: user,
+          replacesLocalData: true,
+          onJoined: () => _snack('Đã vào nhà.'),
+        );
+    }
+  }
+
+  Future<void> _retry(CloudServices cloud, FamilyHubState state) async {
+    final fid = state.cloudFamilyId;
+    if (fid == null) return;
+    try {
+      await cloud.sync.start(familyId: fid);
+    } catch (_) {
+      // Trạng thái đã báo lỗi; người dùng thử lại được.
+    }
+  }
+
+  Future<void> _linkGoogle(CloudServices cloud) async {
+    try {
+      await cloud.auth.linkGoogle();
+      _snack('Đã liên kết Google.');
+    } on AuthCancelled {
+      return;
+    } catch (e) {
+      _snack(cloudErrorMessage(e));
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _createInvite(CloudServices cloud) async {
+    const ttl = Duration(days: 7);
+    try {
+      final code = await cloud.family.createInviteCode(ttl: ttl);
+      if (!mounted) return;
+      setState(() {
+        _inviteCode = code;
+        _inviteExpires = DateTime.now().add(ttl);
+      });
+    } catch (e) {
+      _snack(cloudErrorMessage(e));
+    }
+  }
+
+  String _expiryText() {
+    final d = _inviteExpires!;
+    return 'Hạn dùng đến ${_two(d.day)}/${_two(d.month)}/${d.year}';
+  }
+
+  Future<void> _shareInvite() async {
+    final code = _inviteCode;
+    if (code == null) return;
+    await SharePlus.instance.share(ShareParams(
+      text: 'Mã vào nhà trên Gia Ký: $code. ${_expiryText()}.',
+      subject: 'Mã mời vào nhà',
+    ));
+  }
+
+  Future<void> _signOut(CloudServices cloud, FamilyHubState state) async {
+    final ok = await showHubDialog(
+      context: context,
+      title: 'Đăng xuất?',
+      message: signOutWarning,
+      confirmLabel: 'Đăng xuất',
+      danger: true,
+    );
+    if (!ok || !mounted) return;
+    final navigator = Navigator.of(context);
+    try {
+      await cloud.family.signOutAndClear();
+      await cloud.auth.signOut();
+    } catch (e) {
+      _snack(cloudErrorMessage(e));
+      return;
+    }
+    navigator.popUntil((r) => r.isFirst);
+    state.restartOnboarding();
+  }
+
+  // ------------------------------------------------------------------- view
+
+  @override
+  Widget build(BuildContext context) {
+    final cloud = _cloud;
+    if (cloud == null) return const SizedBox.shrink();
+    final state = FamilyHubScope.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeader(title: 'Tài khoản & đồng bộ'),
+        const SizedBox(height: HubSpacing.xs),
+        StreamBuilder<AuthUser?>(
+          stream: _userChanges,
+          builder: (context, _) {
+            final user = cloud.auth.currentUser;
+            return SoftSurfaceCard(
+              padding: const EdgeInsets.all(HubSpacing.md),
+              child: state.isCloudBound
+                  ? _connected(context, cloud, state, user)
+                  : _notConnected(context, cloud, state, user),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _oneLine(String text, TextStyle style) => Text(
+        text,
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      );
+
+  Widget _accountRow(BuildContext context,
+      {required IconData icon,
+      required Color color,
+      required String title,
+      String? subtitle,
+      Widget? trailing}) {
+    return Row(
+      children: [
+        SoftIconBadge(icon: icon, color: color, size: 42),
+        const SizedBox(width: HubSpacing.sm),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _oneLine(
+                title,
+                TextStyle(
+                  fontSize: HubFontSize.body,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.ink(context),
+                ),
+              ),
+              if (subtitle != null && subtitle.isNotEmpty) ...[
+                const SizedBox(height: HubSpacing.xxs),
+                _oneLine(
+                  subtitle,
+                  TextStyle(
+                    fontSize: HubFontSize.caption,
+                    color: AppTheme.muted(context),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (trailing != null) trailing,
+      ],
+    );
+  }
+
+  Widget _notConnected(BuildContext context, CloudServices cloud,
+      FamilyHubState state, AuthUser? user) {
+    return InkWell(
+      borderRadius: HubRadius.smAll,
+      onTap: () => _connect(cloud, state),
+      child: _accountRow(
+        context,
+        icon: Icons.cloud_off_rounded,
+        color: AppTheme.accentIndigo,
+        title: user == null ? 'Đăng nhập để đồng bộ' : 'Đồng bộ sổ này',
+        subtitle:
+            user?.email ?? 'Cả nhà dùng chung sổ, đổi máy không mất dữ liệu.',
+        trailing:
+            Icon(Icons.chevron_right_rounded, color: AppTheme.muted(context)),
+      ),
+    );
+  }
+
+  Widget _connected(BuildContext context, CloudServices cloud,
+      FamilyHubState state, AuthUser? user) {
+    final name = user?.displayName?.trim() ?? '';
+    final email = user?.email ?? '';
+    final usesGoogle = user?.providers.contains('google.com') ?? false;
+    final isAdmin = state.authAccount.cloudLevel == 'admin';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _accountRow(
+          context,
+          icon: Icons.verified_user_rounded,
+          color: AppTheme.primaryEmerald,
+          title:
+              name.isNotEmpty ? name : (email.isNotEmpty ? email : 'Tài khoản'),
+          subtitle: name.isNotEmpty ? email : null,
+        ),
+        const SizedBox(height: HubSpacing.sm),
+        ValueListenableBuilder<SyncStatus>(
+          valueListenable: cloud.sync.status,
+          builder: (context, status, _) {
+            final problem =
+                status == SyncStatus.error || status == SyncStatus.off;
+            final color = switch (status) {
+              SyncStatus.synced => AppTheme.primaryEmerald,
+              SyncStatus.error => AppTheme.loveRose,
+              _ => AppTheme.primaryAmber,
+            };
+            final icon = switch (status) {
+              SyncStatus.synced => Icons.cloud_done_rounded,
+              SyncStatus.offline => Icons.cloud_off_rounded,
+              SyncStatus.syncing => Icons.cloud_sync_rounded,
+              _ => Icons.error_outline_rounded,
+            };
+            return Row(
+              children: [
+                Icon(icon,
+                    size: 20, color: AppTheme.accentText(context, color)),
+                const SizedBox(width: HubSpacing.xs),
+                Expanded(
+                  child: _oneLine(
+                    syncStatusText(status, cloud.sync.lastSyncedAt),
+                    TextStyle(
+                      fontSize: HubFontSize.small,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.ink(context),
+                    ),
+                  ),
+                ),
+                if (problem)
+                  HubButton(
+                    label: 'Thử lại',
+                    kind: HubButtonKind.text,
+                    size: HubButtonSize.sm,
+                    onPressed: () => _retry(cloud, state),
+                  ),
+              ],
+            );
+          },
+        ),
+        if (user != null && !usesGoogle) ...[
+          const SizedBox(height: HubSpacing.sm),
+          HubButton(
+            label: 'Liên kết Google',
+            icon: Icons.link_rounded,
+            kind: HubButtonKind.secondary,
+            expand: true,
+            onPressed: () => _linkGoogle(cloud),
+          ),
+        ],
+        if (isAdmin) ...[
+          const SizedBox(height: HubSpacing.sm),
+          HubButton(
+            label: 'Tạo mã mời',
+            icon: Icons.person_add_alt_1_rounded,
+            kind: HubButtonKind.secondary,
+            expand: true,
+            onPressed: () => _createInvite(cloud),
+          ),
+          if (_inviteCode != null) ...[
+            const SizedBox(height: HubSpacing.sm),
+            _inviteBox(context),
+          ],
+        ],
+        const SizedBox(height: HubSpacing.sm),
+        OutlinedButton.icon(
+          style: hubDangerOutlinedStyle(context).copyWith(
+            minimumSize:
+                const WidgetStatePropertyAll(Size(double.infinity, 48)),
+          ),
+          icon: const Icon(Icons.logout_rounded, size: 18),
+          label: hubButtonLabel('Đăng xuất'),
+          onPressed: () => _signOut(cloud, state),
+        ),
+      ],
+    );
+  }
+
+  Widget _inviteBox(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(HubSpacing.sm),
+      decoration: BoxDecoration(
+        color: AppTheme.tintSurface(context, AppTheme.primaryEmerald),
+        borderRadius: HubRadius.smAll,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _inviteCode!,
+                    key: const ValueKey('invite_code'),
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: HubFontSize.display,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 4,
+                      color: AppTheme.ink(context),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: HubSpacing.xxs),
+                _oneLine(
+                  _expiryText(),
+                  TextStyle(
+                    fontSize: HubFontSize.caption,
+                    color: AppTheme.muted(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton.filledTonal(
+            tooltip: 'Chia sẻ mã',
+            icon: const Icon(Icons.share_rounded, size: 20),
+            onPressed: _shareInvite,
+          ),
+        ],
+      ),
+    );
+  }
+}

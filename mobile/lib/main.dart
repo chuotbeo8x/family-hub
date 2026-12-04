@@ -2,10 +2,15 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'core/auth/firebase_auth_service.dart';
+import 'core/cloud/cloud_family_service.dart';
+import 'core/cloud/cloud_scope.dart';
 import 'core/cloud/firebase_bootstrap.dart';
 import 'core/notifications/local_alarm_service.dart';
 import 'core/state/app_state.dart';
 import 'core/storage/local_database.dart';
+import 'core/sync/remote_store.dart';
+import 'core/sync/sync_engine.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/hub_components.dart';
 import 'core/widgets/intro_splash.dart';
@@ -39,12 +44,44 @@ Future<void> main() async {
   await FirebaseBootstrap.init()
       .timeout(const Duration(seconds: 3), onTimeout: () => false)
       .catchError((_) => false);
+  final storage = SqliteKeyValueStore();
   final state = FamilyHubState(
-    storage: SqliteKeyValueStore(),
+    storage: storage,
     alarmService: NativeLocalAlarmService(),
   );
   await state.loadFromStorage(enableFirstRunOnboarding: true);
-  runApp(FamilyHubApp(initialState: state, showIntro: true));
+  CloudServices? cloud;
+  try {
+    cloud = await _buildCloudServices(state, storage);
+  } catch (_) {
+    cloud = null;
+  }
+  runApp(FamilyHubApp(initialState: state, showIntro: true, cloud: cloud));
+}
+
+// Task 10: trả FirestoreRemoteStore ở đây. Khi chưa có kho dữ liệu từ xa,
+// app không có đăng nhập hay đồng bộ, chạy y như trước.
+RemoteStore? _remoteStore() => null;
+
+/// Dịch vụ máy chủ khi Firebase đã sẵn sàng và có kho dữ liệu từ xa.
+Future<CloudServices?> _buildCloudServices(
+  FamilyHubState state,
+  LocalKeyValueStore storage,
+) async {
+  if (!FirebaseBootstrap.isReady) return null;
+  final remote = _remoteStore();
+  if (remote == null) return null;
+  final sync = SyncEngine(
+    state: state,
+    remote: remote,
+    local: storage,
+    deviceId: await loadOrCreateDeviceId(storage),
+  );
+  return CloudServices(
+    auth: FirebaseAuthService(),
+    family: CloudFamilyService(remote: remote, state: state, sync: sync),
+    sync: sync,
+  );
 }
 
 class FamilyHubApp extends StatefulWidget {
@@ -52,7 +89,15 @@ class FamilyHubApp extends StatefulWidget {
 
   /// Animated opening screen over the app; only on a real cold start.
   final bool showIntro;
-  const FamilyHubApp({super.key, this.initialState, this.showIntro = false});
+
+  /// Đăng nhập, nhà trên server và đồng bộ. Null: app chạy không có máy chủ.
+  final CloudServices? cloud;
+  const FamilyHubApp({
+    super.key,
+    this.initialState,
+    this.showIntro = false,
+    this.cloud,
+  });
 
   @override
   State<FamilyHubApp> createState() => _FamilyHubAppState();
@@ -69,6 +114,20 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(_state.refreshLocationAndWeather());
+    unawaited(_resumeSync());
+  }
+
+  /// Máy đã gắn một nhà trên server: bật lại đồng bộ. Lỗi thì trạng thái
+  /// đồng bộ báo lỗi (Cài đặt có nút thử lại), app vẫn chạy.
+  Future<void> _resumeSync() async {
+    final cloud = widget.cloud;
+    final fid = _state.cloudFamilyId;
+    if (cloud == null || fid == null) return;
+    // Đã chạy (vừa tạo hay vào nhà): không bật lại.
+    if (cloud.sync.status.value != SyncStatus.off) return;
+    try {
+      await cloud.sync.start(familyId: fid);
+    } catch (_) {}
   }
 
   @override
@@ -96,7 +155,9 @@ class _FamilyHubAppState extends State<FamilyHubApp>
 
   @override
   Widget build(BuildContext context) {
-    return FamilyHubScope(
+    return CloudScope(
+      services: widget.cloud,
+      child: FamilyHubScope(
       state: _state,
       child: AnimatedBuilder(
         animation: _state,
@@ -144,6 +205,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
             home: const _FamilyHubShell(),
           );
         },
+      ),
       ),
     );
   }

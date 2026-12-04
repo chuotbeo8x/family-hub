@@ -2560,6 +2560,16 @@ class FamilyHubState extends ChangeNotifier {
     _commit();
   }
 
+  /// Xong màn chào nhờ vào (lại) một nhà trên server: dữ liệu Gia đình đã
+  /// nhận từ server, chỉ cần đóng màn chào.
+  void completeOnboardingCloud() {
+    _authAccount = _authAccount.copyWith(
+      onboardingCompleted: true,
+      isExploreMode: false,
+    );
+    _changedWithoutSync();
+  }
+
   void completeOnboardingExploreMode() {
     _authAccount = _authAccount.copyWith(
       onboardingCompleted: true,

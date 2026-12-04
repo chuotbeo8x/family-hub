@@ -85,6 +85,12 @@ class CloudFamilyService {
     }
   }
 
+  /// Máy còn dữ liệu mẫu hoặc đang dùng thử: phải bắt đầu một sổ trống
+  /// trước khi tạo nhà, vào nhà hay vào lại nhà trên server.
+  bool get hasSampleData =>
+      _state.isExploreMode ||
+      _state.expenses.any((e) => e.id == _demoExpenseId);
+
   /// Bật đồng bộ. Lỗi thì máy vẫn gắn nhà; trạng thái đồng bộ báo lỗi để
   /// màn hình mời thử lại.
   Future<void> _startSync(String fid) async {

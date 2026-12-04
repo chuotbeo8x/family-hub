@@ -1,0 +1,300 @@
+import 'package:family_hub/core/auth/auth_service.dart';
+import 'package:family_hub/core/cloud/cloud_family_service.dart';
+import 'package:family_hub/core/cloud/cloud_scope.dart';
+import 'package:family_hub/core/state/app_state.dart';
+import 'package:family_hub/core/storage/local_database.dart';
+import 'package:family_hub/core/sync/memory_remote_store.dart';
+import 'package:family_hub/core/sync/sync_engine.dart';
+import 'package:family_hub/main.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Một máy có dịch vụ đăng nhập giả và server giả dùng chung.
+class _Device {
+  _Device(this.backend, this.id, {FakeAuthService? auth})
+      : auth = auth ?? FakeAuthService();
+
+  final MemoryBackend backend;
+  final String id;
+  final FakeAuthService auth;
+  final store = MemoryKeyValueStore();
+  late final FamilyHubState state;
+  late final MemoryRemoteStore remote;
+  late final SyncEngine sync;
+  late final CloudFamilyService family;
+
+  /// Máy mới cài: dữ liệu mẫu, đang ở màn chào.
+  void fresh() {
+    state = FamilyHubState(storage: store);
+    state.restartOnboarding();
+    _wire();
+  }
+
+  /// Máy đã có sổ thật trên máy (chưa lên server).
+  void withLocalBook() {
+    state = FamilyHubState(storage: store);
+    state.completeOnboardingCreateNew(
+        fullName: 'Người $id', familyName: 'Nhà $id');
+    _wire();
+  }
+
+  void _wire() {
+    remote = MemoryRemoteStore.client(backend, id);
+    sync = SyncEngine(state: state, remote: remote, local: store, deviceId: id);
+    family = CloudFamilyService(remote: remote, state: state, sync: sync);
+  }
+
+  CloudServices get services =>
+      CloudServices(auth: auth, family: family, sync: sync);
+}
+
+Future<void> _pump(WidgetTester t, _Device d) async {
+  await t.binding.setSurfaceSize(const Size(800, 1600));
+  addTearDown(() => t.binding.setSurfaceSize(null));
+  await t.pumpWidget(FamilyHubApp(initialState: d.state, cloud: d.services));
+  await t.pumpAndSettle();
+}
+
+/// Cho cả đồng hồ giả lẫn hàng đợi thật chạy một lúc. Huỷ nghe một luồng
+/// broadcast trả Future của zone gốc, nên `await` nó chỉ xong khi hàng đợi
+/// thật được chạy; chỉ pump thì bộ đồng bộ dừng mãi không xong.
+Future<void> _settle(WidgetTester t, {bool Function()? until}) async {
+  for (var i = 0; i < 40 && !(until?.call() ?? false); i++) {
+    await t.runAsync(() => Future<void>.delayed(Duration.zero));
+    await t.pump(const Duration(milliseconds: 100));
+  }
+  await t.pumpAndSettle();
+}
+
+Future<void> _tapText(WidgetTester t, String text) async {
+  final f = find.text(text).last;
+  await t.ensureVisible(f);
+  await t.pumpAndSettle();
+  await t.tap(f);
+  await _settle(t);
+}
+
+Future<void> _openSettings(WidgetTester t) async {
+  await t.tap(find.byTooltip('Cài đặt'));
+  await t.pumpAndSettle();
+}
+
+/// Chờ [future] trong lúc cho đồng hồ giả và hàng đợi thật chạy.
+Future<T> _await<T>(WidgetTester t, Future<T> future) async {
+  var done = false;
+  late T value;
+  Object? error;
+  future.then((v) {
+    value = v;
+    done = true;
+  }, onError: (Object e) {
+    error = e;
+    done = true;
+  });
+  await _settle(t, until: () => done);
+  if (!done) fail('Chờ quá lâu');
+  if (error != null) throw error!;
+  return value;
+}
+
+/// Dừng bộ đồng bộ để không còn hẹn giờ khi test kết thúc.
+Future<void> _stop(WidgetTester t, _Device d) => _await(t, d.sync.stop());
+
+void main() {
+  testWidgets(
+      'Đăng nhập: Tạo sổ gia đình mới, Google, điền tên, lưu: vào Hôm nay, '
+      'trên server có nhà', (t) async {
+    final backend = MemoryBackend();
+    final d = _Device(backend, 'A')..fresh();
+    await _pump(t, d);
+
+    expect(find.text('Tạo sổ gia đình mới'), findsOneWidget);
+    expect(find.text('Vào nhà bằng mã mời'), findsOneWidget);
+    expect(find.text('Dùng thử, không cần tài khoản'), findsOneWidget);
+
+    await _tapText(t, 'Tạo sổ gia đình mới');
+    await _tapText(t, 'Tiếp tục với Google');
+    await t.enterText(find.widgetWithText(TextField, 'Họ và tên'), 'Lê Văn An');
+    await _tapText(t, 'Tiếp tục');
+    await _tapText(t, 'Hoàn tất');
+
+    expect(d.state.needsOnboarding, isFalse);
+    expect(find.text('Hôm nay'), findsWidgets);
+    expect(d.state.isCloudBound, isTrue);
+    final fid = d.state.cloudFamilyId!;
+    final check = MemoryRemoteStore.client(backend, 'check');
+    expect(await _await(t, check.getDoc('families', fid)), isNotNull);
+    expect(d.state.expenses.any((e) => e.id == 'exp_1'), isFalse);
+    await _stop(t, d);
+  });
+
+  testWidgets('Mã sai: thấy "Không có mã này. Kiểm tra lại."', (t) async {
+    final d = _Device(MemoryBackend(), 'A')..fresh();
+    await _pump(t, d);
+
+    await _tapText(t, 'Vào nhà bằng mã mời');
+    await _tapText(t, 'Tiếp tục với Google');
+    await t.enterText(find.byType(TextField).last, 'ZZZZZZ');
+    await _tapText(t, 'Vào nhà');
+
+    expect(find.text('Không có mã này. Kiểm tra lại.'), findsOneWidget);
+    expect(d.state.needsOnboarding, isTrue);
+    expect(d.state.isCloudBound, isFalse);
+  });
+
+  testWidgets('Mã đúng: vào nhà, tới Hôm nay', (t) async {
+    final backend = MemoryBackend();
+    final a = _Device(backend, 'A')..withLocalBook();
+    // Mỗi FakeAuthService cấp uid từ fake-uid-1: bỏ qua một uid để A khác
+    // tài khoản Google của B.
+    await _await(t,
+        a.auth.registerWithEmail('x@example.com', 'secret1', displayName: 'X'));
+    final ua = await a.auth
+        .registerWithEmail('a@example.com', 'secret1', displayName: 'An');
+    await _await(t, a.family.createFamily(ua));
+    final code = await _await(t, a.family.createInviteCode());
+
+    final b = _Device(backend, 'B')..fresh();
+    await _pump(t, b);
+    await _tapText(t, 'Vào nhà bằng mã mời');
+    await _tapText(t, 'Tiếp tục với Google');
+    await t.enterText(find.byType(TextField).last, code.toLowerCase());
+    await _tapText(t, 'Vào nhà');
+
+    expect(b.state.needsOnboarding, isFalse);
+    expect(b.state.cloudFamilyId, a.state.cloudFamilyId);
+    expect(find.text('Hôm nay'), findsWidgets);
+    await _await(t, a.sync.stop());
+    await _stop(t, b);
+  });
+
+  testWidgets('Người cũ: đăng nhập là vào lại nhà, tới thẳng Hôm nay',
+      (t) async {
+    final backend = MemoryBackend();
+    // Máy cũ: cùng tài khoản Google (FakeAuthService cấp cùng uid).
+    final old = _Device(backend, 'OLD')..withLocalBook();
+    final u = await old.auth.signInWithGoogle();
+    await _await(t, old.family.createFamily(u));
+    await _await(t, old.sync.stop());
+
+    final d = _Device(backend, 'NEW')..fresh();
+    await _pump(t, d);
+    await _tapText(t, 'Tạo sổ gia đình mới');
+    await _tapText(t, 'Tiếp tục với Google');
+
+    expect(d.state.needsOnboarding, isFalse);
+    expect(d.state.cloudFamilyId, old.state.cloudFamilyId);
+    expect(find.text('Hôm nay'), findsWidgets);
+    expect(find.text('Hồ sơ của bạn'), findsNothing);
+    await _stop(t, d);
+  });
+
+  testWidgets('Mở app khi máy đã gắn nhà: bật lại đồng bộ', (t) async {
+    final d = _Device(MemoryBackend(), 'A')..withLocalBook();
+    final u = await _await(t, d.auth.signInWithGoogle());
+    await _await(t, d.family.createFamily(u));
+    await _await(t, d.sync.stop());
+    expect(d.sync.status.value, SyncStatus.off);
+    await _pump(t, d);
+    await _settle(t, until: () => d.sync.status.value == SyncStatus.synced);
+    expect(d.sync.status.value, SyncStatus.synced);
+    await _stop(t, d);
+  });
+
+  testWidgets('Đăng nhập email sai: hiện lỗi bằng tiếng Việt', (t) async {
+    final d = _Device(MemoryBackend(), 'A')..fresh();
+    await _pump(t, d);
+    await _tapText(t, 'Tạo sổ gia đình mới');
+    await t.enterText(
+        find.widgetWithText(TextField, 'Email'), 'nobody@example.com');
+    await t.enterText(find.widgetWithText(TextField, 'Mật khẩu'), 'secret1');
+    await _tapText(t, 'Đăng nhập');
+    expect(find.text('Chưa có tài khoản với email này.'), findsOneWidget);
+    expect(d.auth.currentUser, isNull);
+  });
+
+  group('Cài đặt, Tài khoản & đồng bộ', () {
+    Future<_Device> boundEmail(WidgetTester t) async {
+      final d = _Device(MemoryBackend(), 'A')..withLocalBook();
+      final u = await d.auth
+          .registerWithEmail('an@example.com', 'secret1', displayName: 'An');
+      await _await(t, d.family.createFamily(u));
+      await _pump(t, d);
+      await _openSettings(t);
+      return d;
+    }
+
+    testWidgets('Liên kết Google: tài khoản email thấy nút, bấm xong thì mất',
+        (t) async {
+      final d = await boundEmail(t);
+      expect(find.text('Tài khoản & đồng bộ'), findsOneWidget);
+      expect(find.text('an@example.com'), findsWidgets);
+      expect(find.textContaining('Đã đồng bộ lúc'), findsOneWidget);
+      expect(find.text('Liên kết Google'), findsOneWidget);
+      await _tapText(t, 'Liên kết Google');
+      expect(find.text('Liên kết Google'), findsNothing);
+      expect(d.auth.currentUser!.providers, contains('google.com'));
+      await _stop(t, d);
+    });
+
+    testWidgets('Tạo mã mời: quản trị thấy mã 6 ký tự', (t) async {
+      final d = await boundEmail(t);
+      await _tapText(t, 'Tạo mã mời');
+      final code = find.byKey(const ValueKey('invite_code'));
+      expect(code, findsOneWidget);
+      expect((t.widget(code) as Text).data, hasLength(6));
+      expect(find.textContaining('Hạn dùng'), findsOneWidget);
+      await _stop(t, d);
+    });
+
+    testWidgets('Đăng xuất: hỏi lại, xác nhận xong về màn chào', (t) async {
+      final d = await boundEmail(t);
+      await _tapText(t, 'Đăng xuất');
+      expect(
+        find.text('Dữ liệu gia đình trên máy này sẽ được xoá. Dữ liệu vẫn '
+            'còn trên server, đăng nhập lại để lấy về.'),
+        findsOneWidget,
+      );
+      await t.tap(find.descendant(
+          of: find.byType(AlertDialog), matching: find.text('Đăng xuất')));
+      await _settle(t);
+
+      expect(d.state.isCloudBound, isFalse);
+      expect(d.auth.currentUser, isNull);
+      expect(d.state.needsOnboarding, isTrue);
+      expect(find.text('Tạo sổ gia đình mới'), findsOneWidget);
+    });
+
+    testWidgets('Đang ở nhà trên server: không đặt lại dữ liệu mẫu', (t) async {
+      final d = await boundEmail(t);
+      await t.dragUntilVisible(find.text('Đặt lại dữ liệu mẫu'),
+          find.byType(ListView).first, const Offset(0, -300));
+      await t.ensureVisible(find.text('Đặt lại dữ liệu mẫu'));
+      await t.pumpAndSettle();
+      // Bấm rồi xem ngay: thông báo tự tắt sau vài giây.
+      await t.tap(find.text('Đặt lại dữ liệu mẫu'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      expect(
+          find.text('Đăng xuất trước khi dùng dữ liệu mẫu.'), findsOneWidget);
+      expect(find.text('Đặt lại dữ liệu mẫu?'), findsNothing);
+      await _stop(t, d);
+    });
+  });
+
+  testWidgets('Không có máy chủ: màn chào và Cài đặt như cũ', (t) async {
+    final state = FamilyHubState()..restartOnboarding();
+    await t.binding.setSurfaceSize(const Size(800, 1600));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(FamilyHubApp(initialState: state));
+    await t.pumpAndSettle();
+    expect(find.text('Tạo gia đình mới'), findsOneWidget);
+    expect(find.text('Tạo sổ gia đình mới'), findsNothing);
+
+    state.completeOnboardingCreateNew(fullName: 'An', familyName: 'Nhà An');
+    await t.pumpAndSettle();
+    await _openSettings(t);
+    expect(find.text('Tài khoản & đồng bộ'), findsNothing);
+    expect(find.text('Đăng nhập để đồng bộ'), findsNothing);
+  });
+}
