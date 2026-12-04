@@ -2131,7 +2131,8 @@ class FamilyHubState extends ChangeNotifier {
 
   /// Máy có ít nhất một bản ghi thuộc Gia đình (danh sách hoặc bảng theo
   /// mã), tức là có thứ sẽ mất khi [clearFamilyData]. Cài đặt Gia đình,
-  /// bữa ăn và quỹ (luôn có) không tính. Hồ sơ người (`persons`) là sổ
+  /// bữa ăn và quỹ (luôn có) không tính; ngân sách theo mục của Gia đình có
+  /// thì tính. Hồ sơ người (`persons`) là sổ
   /// người chung của mọi không gian, không tính và không bị xoá.
   bool get hasFamilyRecords {
     final json = toJson();
@@ -2139,6 +2140,12 @@ class FamilyHubState extends ChangeNotifier {
       if (r.defaultScope != SyncScope.family) continue;
       if (r.jsonKey == 'persons') continue;
       final v = json[r.jsonKey];
+      if (r.familySubKey && r.jsonKey == 'categoryBudgets') {
+        // Ngân sách theo mục của Gia đình cũng mất khi dọn.
+        final fam = v is Map ? v[AppSpace.family.name] : null;
+        if (fam is Map && fam.isNotEmpty) return true;
+        continue;
+      }
       final Iterable<Object?> items = switch (r.shape) {
         RouteShape.list => v is List ? v : const [],
         RouteShape.mapOfDocs => v is Map ? v.values : const [],

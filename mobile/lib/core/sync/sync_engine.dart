@@ -534,6 +534,7 @@ class SyncEngine {
       if (!_pulled) return;
     }
     final after = _writableOnly(_projectFamily(_state.toJson()));
+    final before = _deepCopy(_shadow) as Map<String, dynamic>;
     final ops = diffForScope(
       before: _shadow,
       after: after,
@@ -562,13 +563,18 @@ class SyncEngine {
         await _remote.apply(chunk, deviceId: _deviceId);
         sentSome = true;
         for (final key in doneKeys) {
-          if (after.containsKey(key)) _shadow[key] = _deepCopy(after[key]);
+          if (after.containsKey(key)) {
+            _shadow[key] = _sentShadow(key, _shadow[key], after[key]);
+          }
         }
       }
       // Còn một khe rất nhỏ: app bị tắt sau khi server đã nhận mà trước khi
       // shadow kịp lưu thì lần mở sau gửi lại cùng thao tác; IncrementOp khi
       // đó bị cộng hai lần. Chấp nhận ở giai đoạn này.
-      _shadow = after;
+      _shadow = {
+        for (final e in after.entries)
+          e.key: _sentShadow(e.key, before[e.key], e.value),
+      };
       sentSome = false;
       await _persistThenSaveShadow();
       _markSent();
@@ -588,6 +594,38 @@ class SyncEngine {
     } finally {
       if (sentSome) await _persistThenSaveShadow();
       _release();
+    }
+  }
+
+  /// Shadow của khoá [key] sau khi gửi xong [sent]. Route chỉ thêm và sửa
+  /// ([SyncRoute.upsertOnly]) không gửi lệnh xoá, nên bản ghi đã có trong
+  /// [old] mà không còn trong [sent] vẫn nằm trên server: giữ lại trong
+  /// shadow, để lần tải sau thấy "có trên server, đã bỏ trên máy" và không
+  /// thêm lại.
+  Object? _sentShadow(String key, Object? old, Object? sent) {
+    final r = syncRoutes[key];
+    if (r == null || !r.upsertOnly) return _deepCopy(sent);
+    switch (r.shape) {
+      case RouteShape.list:
+        if (sent is! List) return _deepCopy(sent);
+        final ids = {for (final x in sent) _idOf(r, x)};
+        return [
+          ..._deepCopy(sent) as List,
+          if (old is List)
+            for (final x in old)
+              if (_idOf(r, x) != null && !ids.contains(_idOf(r, x)))
+                _deepCopy(x),
+        ];
+      case RouteShape.mapOfDocs:
+        if (sent is! Map) return _deepCopy(sent);
+        return <String, dynamic>{
+          if (old is Map)
+            for (final e in old.entries)
+              if (!sent.containsKey(e.key)) e.key.toString(): _deepCopy(e.value),
+          ...(_deepCopy(sent) as Map<String, dynamic>),
+        };
+      case RouteShape.singleDoc:
+        return _deepCopy(sent);
     }
   }
 
@@ -1034,6 +1072,9 @@ class SyncEngine {
           // hay vào lại nhà với cùng mã máy): coi như bản ghi mới từ nơi
           // khác, không phải lệnh xoá đang chờ gửi.
           final foreignAdd = l == null && s == null && rem != null;
+          // Chỉ thêm và sửa: bản đã bỏ trên máy (shadow có, máy không có)
+          // thì sửa từ nơi khác cũng không thêm lại.
+          if (r.upsertOnly && l == null && s != null) continue;
           if (c.fromThisDevice && !foreignAdd) {
             // Bản vọng lại của chính máy này: chỉ ô đếm cần tính lại.
             if (r.counterFields.isEmpty || rem == null || l == null) {

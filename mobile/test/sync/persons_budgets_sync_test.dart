@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
+import 'package:family_hub/core/sync/remote_store.dart';
 import 'package:family_hub/core/sync/sync_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -124,6 +125,43 @@ void main() {
 
     expect(await a.remote.getDoc('$_base/persons', dad), isNotNull);
     expect(b.state.personForId(dad), isNotNull);
+  });
+
+  test('người đã gộp trên máy A không quay lại khi A tải lại', () async {
+    final ids = a.familyPersonIds;
+    final mom = ids
+        .firstWhere((id) => a.state.personForId(id)?.fullName == 'Mẹ');
+    final dad = ids
+        .firstWhere((id) => a.state.personForId(id)?.fullName == 'Bố');
+    a.state.mergeDuplicatePersons(primaryPersonId: mom, duplicatePersonId: dad);
+    await a.engine.flush();
+    await _settle();
+    expect(await a.remote.getDoc('$_base/persons', dad), isNotNull);
+
+    await a.engine.stop();
+    await a.start();
+    await _settle();
+    expect(a.state.personForId(dad), isNull);
+
+    // Máy khác (còn Bố trong nhà) sửa Bố sau đó: máy A vẫn không thêm lại.
+    final old = await a.remote.getDoc('$_base/persons', dad);
+    final c = MemoryRemoteStore.client(backend, 'C');
+    await c.apply([
+      UpsertOp('$_base/persons', dad, {
+        for (final e in old!.entries)
+          if (!e.key.startsWith('_')) e.key: e.value,
+        'phone': '0977000111',
+      }),
+    ], deviceId: 'C');
+    await _settle();
+    expect(await a.remote.getDoc('$_base/persons', dad),
+        containsPair('phone', '0977000111'));
+    expect(a.state.personForId(dad), isNull);
+
+    await a.engine.stop();
+    await a.start();
+    await _settle();
+    expect(a.state.personForId(dad), isNull);
   });
 
   test('ngân sách gia đình sang máy kia, ngân sách cá nhân không', () async {

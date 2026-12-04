@@ -530,6 +530,15 @@ void main() {
       final phone2 = _Device('A2', backend, clock, uid: 'uid_A')..createFresh();
       expect(phone2.cloud.hasLocalFamilyData, isFalse,
           reason: 'sổ mới trống chưa có bản ghi Gia đình');
+      phone2.state.setCategoryBudget('Ăn uống', 1000,
+          space: AppSpace.personal);
+      expect(phone2.cloud.hasLocalFamilyData, isFalse,
+          reason: 'ngân sách Cá nhân không tính');
+      phone2.state.setCategoryBudget('Ăn uống', 1000, space: AppSpace.family);
+      expect(phone2.cloud.hasLocalFamilyData, isTrue,
+          reason: 'ngân sách Gia đình có thì tính');
+      phone2.state.setCategoryBudget('Ăn uống', 0, space: AppSpace.family);
+      expect(phone2.cloud.hasLocalFamilyData, isFalse);
       phone2.state.addTask(_task('t_mine', 'Việc trên máy'));
       expect(phone2.cloud.hasLocalFamilyData, isTrue);
 
