@@ -73,7 +73,7 @@ class HeritageModuleView extends StatefulWidget {
       saveLabel: 'Lưu bài',
       accentColor: AppTheme.primaryAmberDark,
       deleteLabel: 'Xóa bài viết này',
-      onDelete: (existing == null || !state.canDeleteRecords(spaceOwner))
+      onDelete: (existing == null || !state.canDeleteRecords(spaceOwner) || !state.canEditHeritage(spaceOwner))
           ? null
           : () => state.removeHeritageArticle(existing.id),
       onSave: (pageCtx, setFormState) {
@@ -221,18 +221,16 @@ class HeritageModuleView extends StatefulWidget {
                 style: HubText.caption(pageCtx),
               ),
               const SizedBox(height: HubSpacing.xs),
-              Wrap(
-                spacing: HubSpacing.xs,
-                runSpacing: HubSpacing.xs,
-                children: [
-                  for (final e in prayerOccasionLabels.entries)
-                    FilterChip(
-                      label: Text(e.value),
-                      selected: occasions.contains(e.key),
-                      onSelected: (on) => setFormState(() =>
-                          on ? occasions.add(e.key) : occasions.remove(e.key)),
-                    ),
+              HubMultiChips<String>(
+                label: '',
+                values: {...occasions.where(prayerOccasionLabels.containsKey)},
+                options: [
+                  for (final e in prayerOccasionLabels.entries) HubSelectOption(value: e.key, label: e.value),
                 ],
+                onChanged: (v) => setFormState(() {
+                  occasions.removeWhere(prayerOccasionLabels.containsKey);
+                  occasions.addAll(v);
+                }),
               ),
               for (final o in occasions.where((o) => o.contains(':')))
                 ListTile(
@@ -489,6 +487,38 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
               ],
             ),
           ),
+          if (!widget.showAllSpaces && state.activeSpace == AppSpace.clan && q.isEmpty)
+            Builder(builder: (_) {
+              final occ = state.clanOccasions();
+              if (occ.isEmpty) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: HubSpacing.sm),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SectionHeader(title: 'Dịp lễ sắp tới của họ'),
+                    const SizedBox(height: HubSpacing.xs),
+                    HubListGroup(children: [
+                      for (final o in occ.take(4))
+                        HubListRow(
+                          icon: Icons.local_fire_department_outlined,
+                          iconColor: AppTheme.primaryAmber,
+                          title: o.item.title,
+                          subtitle: [
+                            '${o.item.date.day}/${o.item.date.month}${o.item.lunarLabel != null ? ' (${o.item.lunarLabel})' : ''}',
+                            o.keepers.isEmpty ? 'Ban lễ nghi: chưa giao' : 'Lo lễ: ${o.keepers}',
+                            o.prayer == null ? 'chưa gán văn khấn' : 'văn khấn: ${o.prayer!.title}',
+                          ].join(' · '),
+                          trailing: o.prayer == null ? null : const Icon(Icons.chevron_right_rounded),
+                          onTap: o.prayer == null
+                              ? null
+                              : () => HeritageModuleView.openArticleReader(context, state, o.prayer!),
+                        ),
+                    ]),
+                  ],
+                ),
+              );
+            }),
           const SizedBox(height: HubSpacing.sm),
           if (articles.isEmpty)
             SoftSurfaceCard(
@@ -736,7 +766,8 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                 ),
                 const SizedBox(height: HubSpacing.xs),
                 Text(
-                  '${authorName.isNotEmpty ? "$authorName • " : ""}Cập nhật ${article.updatedAt}',
+                  '${authorName.isNotEmpty ? "$authorName • " : ""}Cập nhật ${article.updatedAt}'
+                  '${article.editedBy.isNotEmpty && article.editedBy != authorName ? ' bởi ${article.editedBy}' : ''}',
                   style: TextStyle(
                     fontSize: HubFontSize.small,
                     color: AppTheme.muted(context),

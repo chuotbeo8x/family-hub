@@ -5,10 +5,11 @@
 
 ## Việc tiếp theo
 - Duyệt đặc tả đăng nhập & dùng chung giữa các máy (`docs/features/dang-nhap-dong-bo.md`), xác nhận 5 giả định ở mục 14. Đây là điều kiện trước của gói Cá nhân · Gia đình · Dòng họ (đặc tả đã duyệt).
-- Rà sâu nghiệp vụ lần lượt: Nếp nhà → Hôm nay.
+- Rà sâu nghiệp vụ lần lượt: Hôm nay.
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
+- 04/12/2026 — Nếp nhà & Tư liệu họ: mục "Dịp lễ sắp tới của họ" (giỗ trong 4 tháng tới, ai lo lễ theo Ban lễ nghi, văn khấn đã gán, bấm mở bài); bài viết ghi người sửa gần nhất; ở Dòng họ chỉ Ban lễ nghi và Quản trị sửa, xoá được (chặn cả trong dữ liệu); chọn dịp cho văn khấn bằng một kiểu chọn chung. 2 test mới.
 - 04/12/2026 — Màn Người cao tuổi: khung "Hôm nay có" chữ to (sự kiện của ông bà hoặc cả nhà, hẹn tái khám, tiêm, việc giao cho ông bà; theo giờ); thuốc quên xếp lên đầu, viền đỏ, ghi "Chưa uống, đã quá 20:00", thuốc chưa tới giờ ghi buổi (Sáng/Tối) và lúc uống; gọi nhanh: người hay gọi nhất lên đầu. 2 test mới.
 - 04/12/2026 — Hộp thư & Tin nhắn: nhắc quá hạn (việc trễ, hoá đơn trễ, quên thuốc) xếp lên đầu trong cùng mức; menu "⋮" của mỗi nhắc có "Tắt nhắc thuốc / giỗ / hoá đơn / hỏi thăm" (hoàn tác được, bật lại trong Cài đặt); tìm chữ trong một cuộc trò chuyện (không cần dấu), bấm kết quả mở đúng luồng. Mục Cần duyệt đã gom đủ người xin vào họ, đề nghị sửa cây, quỹ chờ xác nhận, hồ sơ khuyến học theo quyền. 3 test mới.
 - 04/12/2026 — Lịch: sự kiện có giờ bắt đầu/kết thúc (để trống là cả ngày), địa điểm (bấm "Chỉ đường" mở bản đồ), người tham gia, kéo dài nhiều ngày ("Đến ngày"), lặp hằng năm theo dương lịch (sinh nhật, ngày cưới; 29/02 rơi vào 28/02), nhắc trước 1 giờ / 1 ngày / 3 ngày bằng thông báo máy và trong Hộp thư. Trên Lịch hiện giờ trước tên, dòng phụ ghi giờ, nơi, người dự. 4 test mới.

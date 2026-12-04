@@ -525,6 +525,9 @@ class HeritageArticle {
   /// 'anniv:<memberId>' for one person's giỗ, 'event:<eventId>'.
   final List<String> occasions;
 
+  /// Who last changed the article (shown under the author).
+  final String editedBy;
+
   const HeritageArticle({
     required this.id,
     required this.title,
@@ -538,6 +541,7 @@ class HeritageArticle {
     this.imagePath,
     this.spaceOwner = AppSpace.clan,
     this.occasions = const [],
+    this.editedBy = '',
   });
 
   HeritageArticle copyWith({
@@ -553,8 +557,10 @@ class HeritageArticle {
     bool clearImage = false,
     AppSpace? spaceOwner,
     List<String>? occasions,
+    String? editedBy,
   }) =>
       HeritageArticle(
+        editedBy: editedBy ?? this.editedBy,
         id: id,
         title: title ?? this.title,
         category: category ?? this.category,
@@ -582,6 +588,7 @@ class HeritageArticle {
         'pinned': pinned,
         'imagePath': imagePath,
         'spaceOwner': spaceOwner.name,
+        if (editedBy.isNotEmpty) 'editedBy': editedBy,
       };
 
   factory HeritageArticle.fromJson(Map<String, dynamic> j) => HeritageArticle(
@@ -599,6 +606,7 @@ class HeritageArticle {
         occasions: [
           for (final o in (j['occasions'] as List? ?? const [])) o.toString()
         ],
+        editedBy: j['editedBy'] as String? ?? '',
       );
 }
 

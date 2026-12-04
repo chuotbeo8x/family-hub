@@ -4913,6 +4913,17 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Prayer for a calendar item: one assigned to this exact event first,
   /// then one assigned to its kind of occasion.
+  /// Clan giỗ and rites in the next [days] days, with who looks after
+  /// them (Ban lễ nghi) and the văn khấn assigned.
+  List<({UnifiedCalendarItem item, String keepers, HeritageArticle? prayer})> clanOccasions({int days = 120}) {
+    final keepers = clanDutyHolders(ClanDuty.rites).map((m) => m.name).join(', ');
+    return [
+      for (final it in upcomingUnifiedItems(days: days, spaceFilter: AppSpace.clan))
+        if (it.sourceType == CalendarSourceType.anniversary && it.space == AppSpace.clan)
+          (item: it, keepers: keepers, prayer: prayerForCalendarItem(it)),
+    ];
+  }
+
   HeritageArticle? prayerForCalendarItem(UnifiedCalendarItem item) {
     final specific = specificOccasionKey(item);
     if (specific != null) {
@@ -4973,7 +4984,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   void updateHeritageArticle(HeritageArticle updated) {
     final idx = _heritageArticles.indexWhere((a) => a.id == updated.id);
     if (idx != -1) {
-      _heritageArticles[idx] = updated;
+      if (!canEditHeritage(_heritageArticles[idx].spaceOwner)) return;
+      _heritageArticles[idx] = updated.copyWith(editedBy: actingDisplayName);
       _commit();
     }
   }
