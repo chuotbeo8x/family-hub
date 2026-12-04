@@ -1,0 +1,129 @@
+import 'dart:async';
+
+import 'remote_store.dart';
+
+/// Nem ra khi [MemoryRemoteStore.offline] bật.
+class RemoteOfflineException implements Exception {
+  const RemoteOfflineException();
+  @override
+  String toString() => 'RemoteOfflineException: không có kết nối';
+}
+
+/// "Máy chủ" giả trong bộ nhớ, dùng chung cho nhiều client.
+class MemoryBackend {
+  MemoryBackend({DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+
+  final DateTime Function() _clock;
+  final Map<String, Map<String, Map<String, dynamic>>> _docs = {};
+  final Map<String, StreamController<List<_Event>>> _controllers = {};
+
+  /// Tổng số thao tác (op) đã nhận và ghi thành công.
+  int opsApplied = 0;
+
+  StreamController<List<_Event>> _controller(String path) =>
+      _controllers.putIfAbsent(
+        path,
+        () => StreamController<List<_Event>>.broadcast(),
+      );
+
+  void _apply(List<RemoteOp> ops, String deviceId) {
+    final at = _clock().toUtc().toIso8601String();
+    // Bước 1: tính bản ghi mới trên bản nháp (lỗi thì chưa ghi gì).
+    final staged = <String, Map<String, Map<String, dynamic>?>>{};
+    Map<String, dynamic>? current(String path, String id) {
+      final s = staged[path];
+      if (s != null && s.containsKey(id)) return s[id];
+      return _docs[path]?[id];
+    }
+
+    for (final op in ops) {
+      final coll = staged.putIfAbsent(op.path, () => {});
+      switch (op) {
+        case UpsertOp():
+          coll[op.id] = {...op.data, '_by': deviceId, '_at': at};
+        case DeleteOp():
+          coll[op.id] = null;
+        case IncrementOp():
+          final doc = {...?current(op.path, op.id)};
+          final old = doc[op.field] ?? 0;
+          if (old is! num) {
+            throw ArgumentError(
+              'Trường ${op.field} không phải số: $old',
+            );
+          }
+          doc[op.field] = old + op.delta;
+          doc['_by'] = deviceId;
+          doc['_at'] = at;
+          coll[op.id] = doc;
+      }
+    }
+    // Bước 2: ghi và phát một danh sách thay đổi cho mỗi bộ sưu tập.
+    opsApplied += ops.length;
+    staged.forEach((path, changes) {
+      final coll = _docs.putIfAbsent(path, () => {});
+      final emitted = <_Event>[];
+      changes.forEach((id, doc) {
+        if (doc == null) {
+          coll.remove(id);
+        } else {
+          coll[id] = doc;
+        }
+        emitted.add(_Event(path, id, doc, deviceId));
+      });
+      final c = _controllers[path];
+      if (c != null && c.hasListener) {
+        c.add(emitted);
+      }
+    });
+  }
+}
+
+// Sự kiện nội bộ: kèm máy ghi (kể cả khi xoá, lúc đó data == null).
+class _Event {
+  _Event(this.path, this.id, this.data, this.by);
+  final String path;
+  final String id;
+  final Map<String, dynamic>? data;
+  final String by;
+}
+
+class MemoryRemoteStore implements RemoteStore {
+  MemoryRemoteStore.client(this._backend, this._deviceId);
+
+  final MemoryBackend _backend;
+  final String _deviceId;
+
+  /// Bật để giả lập mất mạng: apply nem [RemoteOfflineException].
+  bool offline = false;
+
+  @override
+  Future<void> apply(List<RemoteOp> ops, {required String deviceId}) async {
+    if (offline) throw const RemoteOfflineException();
+    _backend._apply(ops, deviceId);
+  }
+
+  @override
+  Stream<List<RemoteChange>> watch(String collectionPath) {
+    return _backend._controller(collectionPath).stream.map(
+          (list) => [
+            for (final c in list)
+              RemoteChange(
+                path: c.path,
+                id: c.id,
+                data: c.data == null ? null : Map<String, dynamic>.of(c.data!),
+                fromThisDevice: c.by == _deviceId,
+              ),
+          ],
+        );
+  }
+
+  @override
+  Future<Map<String, Map<String, dynamic>>> fetchAll(
+    String collectionPath,
+  ) async {
+    final coll = _backend._docs[collectionPath] ?? const {};
+    return {
+      for (final e in coll.entries) e.key: Map<String, dynamic>.of(e.value),
+    };
+  }
+}

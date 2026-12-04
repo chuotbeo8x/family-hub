@@ -1,0 +1,53 @@
+/// Giao diện kho dữ liệu từ xa cho đồng bộ. Không phụ thuộc Firebase.
+sealed class RemoteOp {
+  const RemoteOp(this.path, this.id);
+
+  /// Đường dẫn bộ sưu tập, ví dụ `families/abc/pills`.
+  final String path;
+
+  /// Mã bản ghi trong bộ sưu tập.
+  final String id;
+}
+
+/// Ghi đè (hoặc tạo) cả bản ghi.
+class UpsertOp extends RemoteOp {
+  const UpsertOp(super.path, super.id, this.data);
+  final Map<String, dynamic> data;
+}
+
+/// Xoá bản ghi.
+class DeleteOp extends RemoteOp {
+  const DeleteOp(super.path, super.id);
+}
+
+/// Cộng [delta] vào một trường số (thiếu thì coi là 0).
+class IncrementOp extends RemoteOp {
+  const IncrementOp(super.path, super.id, this.field, this.delta);
+  final String field;
+  final num delta;
+}
+
+/// Một thay đổi nhận từ xa. [data] null nghĩa là bản ghi đã bị xoá.
+class RemoteChange {
+  const RemoteChange({
+    required this.path,
+    required this.id,
+    required this.data,
+    required this.fromThisDevice,
+  });
+
+  final String path;
+  final String id;
+  final Map<String, dynamic>? data;
+  final bool fromThisDevice;
+}
+
+abstract class RemoteStore {
+  /// Ghi gộp một lần (nguyên tử). Mỗi bản ghi được thêm `_by` và `_at`.
+  Future<void> apply(List<RemoteOp> ops, {required String deviceId});
+
+  /// Mỗi sự kiện là danh sách thay đổi của bộ sưu tập từ một lần apply.
+  Stream<List<RemoteChange>> watch(String collectionPath);
+
+  Future<Map<String, Map<String, dynamic>>> fetchAll(String collectionPath);
+}

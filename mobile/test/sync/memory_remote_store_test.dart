@@ -1,0 +1,138 @@
+import 'package:family_hub/core/sync/memory_remote_store.dart';
+import 'package:family_hub/core/sync/remote_store.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  late MemoryBackend backend;
+  late MemoryRemoteStore a;
+  late MemoryRemoteStore b;
+
+  setUp(() {
+    backend = MemoryBackend();
+    a = MemoryRemoteStore.client(backend, 'A');
+    b = MemoryRemoteStore.client(backend, 'B');
+  });
+
+  test('upsert roi fetchAll thay ban ghi kem _by va _at', () async {
+    await a.apply([
+      UpsertOp('f/1/pills', 'p1', {'name': 'Thuoc', 'pillsLeft': 10}),
+    ], deviceId: 'A');
+    final all = await a.fetchAll('f/1/pills');
+    expect(all.keys, ['p1']);
+    expect(all['p1']!['name'], 'Thuoc');
+    expect(all['p1']!['_by'], 'A');
+    expect(all['p1']!['_at'], isA<String>());
+  });
+
+  test('IncrementOp tru 2 tu 10 ra 8', () async {
+    await a.apply([
+      UpsertOp('c', 'x', {'pillsLeft': 10}),
+    ], deviceId: 'A');
+    await a.apply([IncrementOp('c', 'x', 'pillsLeft', -2)], deviceId: 'A');
+    expect((await a.fetchAll('c'))['x']!['pillsLeft'], 8);
+  });
+
+  test('IncrementOp tren ban ghi hoac truong thieu coi nhu 0', () async {
+    await a.apply([IncrementOp('c', 'new', 'n', 3)], deviceId: 'A');
+    expect((await a.fetchAll('c'))['new']!['n'], 3);
+    await a.apply([
+      UpsertOp('c', 'y', {'k': 1}),
+    ], deviceId: 'A');
+    await a.apply([IncrementOp('c', 'y', 'n', 5)], deviceId: 'A');
+    expect((await a.fetchAll('c'))['y']!['n'], 5);
+  });
+
+  test('DeleteOp xoa ban ghi', () async {
+    await a.apply([
+      UpsertOp('c', 'x', {'v': 1}),
+    ], deviceId: 'A');
+    await a.apply([DeleteOp('c', 'x')], deviceId: 'A');
+    expect(await a.fetchAll('c'), isEmpty);
+  });
+
+  test('hai client chung backend thay du lieu cua nhau', () async {
+    await a.apply([
+      UpsertOp('c', 'x', {'v': 1}),
+    ], deviceId: 'A');
+    expect((await b.fetchAll('c'))['x']!['v'], 1);
+  });
+
+  test('watch nhan thay doi tu may khac voi fromThisDevice false', () async {
+    final events = <List<RemoteChange>>[];
+    final sub = b.watch('c').listen(events.add);
+    await a.apply([
+      UpsertOp('c', 'x', {'v': 1}),
+      UpsertOp('c', 'z', {'v': 2}),
+      UpsertOp('other', 'q', {'v': 3}),
+    ], deviceId: 'A');
+    await Future<void>.delayed(Duration.zero);
+    expect(events.length, 1);
+    expect(events.single.map((c) => c.id), ['x', 'z']);
+    expect(events.single.every((c) => !c.fromThisDevice), isTrue);
+    expect(events.single.first.data!['v'], 1);
+    await sub.cancel();
+  });
+
+  test('watch cua chinh may ghi co fromThisDevice true; xoa co data null',
+      () async {
+    final events = <List<RemoteChange>>[];
+    final sub = a.watch('c').listen(events.add);
+    await a.apply([
+      UpsertOp('c', 'x', {'v': 1}),
+    ], deviceId: 'A');
+    await a.apply([DeleteOp('c', 'x')], deviceId: 'A');
+    await Future<void>.delayed(Duration.zero);
+    expect(events[0].single.fromThisDevice, isTrue);
+    expect(events[1].single.data, isNull);
+    await sub.cancel();
+  });
+
+  test('du lieu tra ve la ban sao', () async {
+    await a.apply([
+      UpsertOp('c', 'x', {'v': 1}),
+    ], deviceId: 'A');
+    (await a.fetchAll('c'))['x']!['v'] = 99;
+    expect((await a.fetchAll('c'))['x']!['v'], 1);
+  });
+
+  test('offline: apply nem RemoteOfflineException va khong ghi gi', () async {
+    a.offline = true;
+    final events = <List<RemoteChange>>[];
+    final sub = b.watch('c').listen(events.add);
+    await expectLater(
+      a.apply([
+        UpsertOp('c', 'x', {'v': 1}),
+      ], deviceId: 'A'),
+      throwsA(isA<RemoteOfflineException>()),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(await b.fetchAll('c'), isEmpty);
+    expect(events, isEmpty);
+    expect(backend.opsApplied, 0);
+    await sub.cancel();
+  });
+
+  test('opsApplied dem so thao tac da nhan', () async {
+    await a.apply([
+      UpsertOp('c', 'x', {'v': 1}),
+      DeleteOp('c', 'x'),
+    ], deviceId: 'A');
+    await b.apply([IncrementOp('c', 'y', 'n', 1)], deviceId: 'B');
+    expect(backend.opsApplied, 3);
+  });
+
+  test('apply nguyen tu: op loi thi khong ghi op truoc do', () async {
+    await a.apply([
+      UpsertOp('c', 'x', {'s': 'chu'}),
+    ], deviceId: 'A');
+    await expectLater(
+      a.apply([
+        UpsertOp('c', 'n', {'v': 1}),
+        IncrementOp('c', 'x', 's', 1),
+      ], deviceId: 'A'),
+      throwsArgumentError,
+    );
+    expect((await a.fetchAll('c')).keys, ['x']);
+    expect(backend.opsApplied, 1);
+  });
+}
