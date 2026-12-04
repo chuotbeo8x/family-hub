@@ -435,6 +435,12 @@ class SchoolFee {
   final String repeat;
   final bool paid;
 
+  /// The last payment, so a mistaken "Đã đóng" can be taken back: the
+  /// due date before it and the Thu chi line it wrote.
+  final String prevDueDate;
+  final String lastExpenseId;
+  final String lastPaidOn;
+
   const SchoolFee({
     required this.id,
     required this.personId,
@@ -443,9 +449,19 @@ class SchoolFee {
     required this.dueDate,
     this.repeat = 'once',
     this.paid = false,
+    this.prevDueDate = '',
+    this.lastExpenseId = '',
+    this.lastPaidOn = '',
   });
 
-  SchoolFee copyWith({String? dueDate, bool? paid}) => SchoolFee(
+  SchoolFee copyWith({
+    String? dueDate,
+    bool? paid,
+    String? prevDueDate,
+    String? lastExpenseId,
+    String? lastPaidOn,
+  }) =>
+      SchoolFee(
         id: id,
         personId: personId,
         title: title,
@@ -453,6 +469,9 @@ class SchoolFee {
         dueDate: dueDate ?? this.dueDate,
         repeat: repeat,
         paid: paid ?? this.paid,
+        prevDueDate: prevDueDate ?? this.prevDueDate,
+        lastExpenseId: lastExpenseId ?? this.lastExpenseId,
+        lastPaidOn: lastPaidOn ?? this.lastPaidOn,
       );
 
   Map<String, dynamic> toJson() => {
@@ -463,6 +482,9 @@ class SchoolFee {
         'dueDate': dueDate,
         'repeat': repeat,
         'paid': paid,
+        if (prevDueDate.isNotEmpty) 'prevDueDate': prevDueDate,
+        if (lastExpenseId.isNotEmpty) 'lastExpenseId': lastExpenseId,
+        if (lastPaidOn.isNotEmpty) 'lastPaidOn': lastPaidOn,
       };
 
   factory SchoolFee.fromJson(Map<String, dynamic> j) => SchoolFee(
@@ -473,6 +495,9 @@ class SchoolFee {
         dueDate: j['dueDate'] as String? ?? '',
         repeat: j['repeat'] as String? ?? 'once',
         paid: j['paid'] as bool? ?? false,
+        prevDueDate: j['prevDueDate'] as String? ?? '',
+        lastExpenseId: j['lastExpenseId'] as String? ?? '',
+        lastPaidOn: j['lastPaidOn'] as String? ?? '',
       );
 }
 

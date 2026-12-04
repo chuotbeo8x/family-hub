@@ -9176,7 +9176,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       _termResults.where((r) => r.personId == personId).toList()
         ..sort((a, b) => a.sortKey.compareTo(b.sortKey));
 
-  void saveTermResult(TermResult r) {
+  /// False when the child already has a result for that term of that
+  /// school year (edit that one instead).
+  bool saveTermResult(TermResult r) {
+    if (_termResults.any((x) =>
+        x.id != r.id && x.personId == r.personId && x.schoolYear == r.schoolYear && x.term == r.term)) {
+      return false;
+    }
     final i = _termResults.indexWhere((x) => x.id == r.id);
     if (i == -1) {
       _termResults.add(r);
@@ -9184,6 +9190,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       _termResults[i] = r;
     }
     _commit();
+    return true;
   }
 
   void removeTermResult(String id) {
@@ -9223,17 +9230,33 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final i = _schoolFees.indexWhere((f) => f.id == id);
     if (i == -1) return;
     final f = _schoolFees[i];
+    if (f.paid) return;
+    var expenseId = '';
     if (toFinance && f.amount > 0) {
       final who = spaceMemberNameById(f.personId);
-      _assetExpense('${f.title}${who.isEmpty ? '' : ' ($who)'}', f.amount, AppSpace.family, 'Học tập');
+      expenseId = _assetExpense('${f.title}${who.isEmpty ? '' : ' ($who)'}', f.amount, AppSpace.family, 'Học tập').id;
     }
     final due = parseDdMmYyyy(f.dueDate) ?? DateTime.now();
+    final paidFee = f.copyWith(
+        prevDueDate: f.dueDate, lastExpenseId: expenseId, lastPaidOn: formatDdMmYyyy(DateTime.now()));
     _schoolFees[i] = switch (f.repeat) {
-      'monthly' => f.copyWith(dueDate: formatDdMmYyyy(addMonths(due, 1))),
-      'term' => f.copyWith(dueDate: formatDdMmYyyy(addMonths(due, 5))),
-      _ => f.copyWith(paid: true),
+      'monthly' => paidFee.copyWith(dueDate: formatDdMmYyyy(addMonths(due, 1))),
+      'term' => paidFee.copyWith(dueDate: formatDdMmYyyy(addMonths(due, 5))),
+      _ => paidFee.copyWith(paid: true),
     };
     _commit();
+  }
+
+  /// Takes back the last "Đã đóng": due date back, Thu chi line removed.
+  bool undoSchoolFee(String id) {
+    final i = _schoolFees.indexWhere((f) => f.id == id);
+    if (i == -1 || _schoolFees[i].prevDueDate.isEmpty) return false;
+    final f = _schoolFees[i];
+    if (f.lastExpenseId.isNotEmpty) _expenses.removeWhere((e) => e.id == f.lastExpenseId);
+    _schoolFees[i] = f.copyWith(
+        dueDate: f.prevDueDate, paid: false, prevDueDate: '', lastExpenseId: '', lastPaidOn: '');
+    _commit();
+    return true;
   }
 
   /// School events (họp phụ huynh, nộp giấy tờ, nghỉ học…) from today on.
@@ -9269,6 +9292,19 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         id: 'exam_${e.id}',
         title: '${left == 0 ? 'Hôm nay' : left == 1 ? 'Mai' : 'Còn $left ngày'} ${e.studentName} thi: ${e.title}',
         body: [if (e.subject.isNotEmpty) e.subject, if (e.time.isNotEmpty) 'lúc ${e.time}', e.examDate].join(' · '),
+        when: e.examDate,
+      ));
+    }
+    // Exams just taken (last 7 days) with no mark yet.
+    for (final e in _examSchedules.where((e) => e.spaceOwner == AppSpace.family && e.result.isEmpty)) {
+      final d = parseDdMmYyyy(e.examDate);
+      if (d == null) continue;
+      final ago = today.difference(d).inDays;
+      if (ago < 1 || ago > 7) continue;
+      out.add((
+        id: 'exam_result_${e.id}',
+        title: 'Ghi điểm thi của ${e.studentName}: ${e.title}',
+        body: 'Thi ngày ${e.examDate}. Có điểm thì ghi lại để theo dõi tiến bộ.',
         when: e.examDate,
       ));
     }
@@ -9334,6 +9370,18 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     for (final b in billsDue(now: t, days: -1)) {
       if (!inSpace(b.bill.spaceOwner)) continue;
       out.add((kind: 'bill', id: b.bill.id, title: 'Chưa đóng ${b.bill.title}', detail: 'Quá hạn ${-b.daysLeft} ngày'));
+    }
+    if (inSpace(AppSpace.family)) {
+      for (final f in _schoolFees.where((f) => !f.paid)) {
+        final d = parseDdMmYyyy(f.dueDate);
+        if (d == null || !d.isBefore(today)) continue;
+        out.add((
+          kind: 'fee',
+          id: f.id,
+          title: 'Chưa đóng ${f.title}',
+          detail: 'Quá hạn ${today.difference(d).inDays} ngày · ${spaceMemberNameById(f.personId)}',
+        ));
+      }
     }
     for (final l in loansDue(now: t, days: -1)) {
       if (!inSpace(l.loan.spaceOwner)) continue;

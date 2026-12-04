@@ -169,7 +169,7 @@ class _EducationViewState extends State<EducationView> {
                             onPressed: () {
                               state.paySchoolFee(f.id);
                               showHubSnackBar(context, 'Đã ghi ${f.title} vào Thu chi.',
-                                  icon: Icons.check_rounded);
+                                  icon: Icons.check_rounded, onUndo: () => state.undoSchoolFee(f.id));
                             },
                           ),
                     onTap: () => _feeDetail(context, f),
@@ -479,7 +479,8 @@ void _feeDetail(BuildContext context, SchoolFee f) {
     primaryIcon: Icons.check_rounded,
     onPrimary: () {
       state.paySchoolFee(f.id);
-      showHubSnackBar(context, 'Đã ghi ${f.title} vào Thu chi.', icon: Icons.check_rounded);
+      showHubSnackBar(context, 'Đã ghi ${f.title} vào Thu chi.',
+          icon: Icons.check_rounded, onUndo: () => state.undoSchoolFee(f.id));
     },
     onEdit: () => showFeeForm(context, existing: f),
     onDelete: () => deleteWithUndo(context,
@@ -898,7 +899,7 @@ Future<void> showTermResultForm(BuildContext context, {String personId = '', Ter
         return false;
       }
       final a = double.tryParse(avg.text.trim().replaceAll(',', '.')) ?? 0;
-      state.saveTermResult(TermResult(
+      final saved = state.saveTermResult(TermResult(
         id: existing?.id ?? 'tr_${DateTime.now().microsecondsSinceEpoch}',
         personId: ids.first,
         schoolYear: year,
@@ -908,6 +909,10 @@ Future<void> showTermResultForm(BuildContext context, {String personId = '', Ter
         note: note.text.trim(),
         photoPath: photo,
       ));
+      if (!saved) {
+        showHubSnackBar(pageCtx, 'Đã có kết quả $term năm $year. Mở kết quả đó để sửa.');
+        return false;
+      }
       return true;
     },
     builder: (ctx, setForm) => [

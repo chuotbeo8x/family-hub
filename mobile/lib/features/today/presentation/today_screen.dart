@@ -1305,6 +1305,7 @@ class _TodayScreenState extends State<TodayScreen> {
           IconData icon(String k) => switch (k) {
                 'dose' => Icons.medication_rounded,
                 'bill' => Icons.receipt_long_rounded,
+                'fee' => Icons.school_outlined,
                 'loan' => Icons.account_balance_outlined,
                 'doc' => Icons.event_busy_outlined,
                 'pstep' => Icons.checklist_rounded,
@@ -1336,6 +1337,10 @@ class _TodayScreenState extends State<TodayScreen> {
                         'bill' => HubRowAction(
                             label: 'Đã đóng',
                             onPressed: () => state.toggleRecurringBillPaid(u.id),
+                          ),
+                        'fee' => HubRowAction(
+                            label: 'Đã đóng',
+                            onPressed: () => state.paySchoolFee(u.id),
                           ),
                         _ => const Icon(Icons.chevron_right_rounded),
                       },
