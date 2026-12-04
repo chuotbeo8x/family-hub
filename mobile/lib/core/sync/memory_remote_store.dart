@@ -2,12 +2,7 @@ import 'dart:async';
 
 import 'remote_store.dart';
 
-/// Nem ra khi [MemoryRemoteStore.offline] bật.
-class RemoteOfflineException implements Exception {
-  const RemoteOfflineException();
-  @override
-  String toString() => 'RemoteOfflineException: không có kết nối';
-}
+export 'remote_store.dart' show RemoteOfflineException;
 
 dynamic _deepCopy(dynamic v) {
   if (v is Map) {

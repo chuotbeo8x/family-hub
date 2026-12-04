@@ -1864,6 +1864,7 @@ class FamilyHubState extends ChangeNotifier {
   void dispose() {
     _persistDebounceTimer?.cancel();
     genealogy.removeListener(_onGenealogyChanged);
+    _localChanges.close();
     super.dispose();
   }
 
@@ -1930,6 +1931,25 @@ class FamilyHubState extends ChangeNotifier {
 
   void _commit() {
     _syncActiveSpaceInstance();
+    _invalidateComputedCaches();
+    _schedulePersist();
+    notifyListeners();
+    if (!_localChanges.isClosed) _localChanges.add(null);
+  }
+
+  // ==================== ĐỒNG BỘ ====================
+  final StreamController<void> _localChanges =
+      StreamController<void>.broadcast();
+
+  /// Phát sau mỗi lần dữ liệu đổi trên máy này (mỗi `_commit`).
+  /// Bộ đồng bộ nghe để gửi lên server.
+  Stream<void> get localChanges => _localChanges.stream;
+
+  /// Ghi dữ liệu nhận từ máy khác. [partial] chỉ chứa các khoá cần thay;
+  /// khoá khác giữ nguyên. Có lưu xuống máy nhưng không phát
+  /// [localChanges], nên không sinh thao tác gửi ngược.
+  void applyRemoteJson(Map<String, dynamic> partial) {
+    _applyJson(partial, partial: true);
     _invalidateComputedCaches();
     _schedulePersist();
     notifyListeners();
@@ -12406,7 +12426,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     };
   }
 
-  void _applyJson(Map<String, dynamic> j) {
+  /// [partial]: chỉ chạm vào các khoá có trong [j] (dùng cho đồng bộ).
+  void _applyJson(Map<String, dynamic> j, {bool partial = false}) {
     if (j['activeSpace'] is String) {
       _activeSpace = AppSpace.values.firstWhere(
         (s) => s.name == j['activeSpace'],
@@ -12454,7 +12475,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           currentFam.copyWith(enabledModules: nextMap);
     }
 
-    _clanEnabled = j['clanEnabled'] as bool? ?? true;
+    if (!partial || j.containsKey('clanEnabled')) {
+      _clanEnabled = j['clanEnabled'] as bool? ?? true;
+    }
     if (j['spaceInstances'] is List<dynamic>) {
       final rawInstances = j['spaceInstances'] as List<dynamic>;
       if (rawInstances.isNotEmpty) {
@@ -12465,7 +12488,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             return SpaceInstance.fromJson(map, defaults);
           }));
       }
-    } else {
+    } else if (!partial) {
       _spaceInstances.clear();
       _initDefaultSpaceInstances();
     }

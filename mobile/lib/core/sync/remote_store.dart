@@ -29,6 +29,13 @@ class IncrementOp extends RemoteOp {
   final num delta;
 }
 
+/// Nem ra khi không gửi được vì mất mạng (ví dụ MemoryRemoteStore.offline).
+class RemoteOfflineException implements Exception {
+  const RemoteOfflineException();
+  @override
+  String toString() => 'RemoteOfflineException: không có kết nối';
+}
+
 /// Một thay đổi nhận từ xa. [data] null nghĩa là bản ghi đã bị xoá.
 class RemoteChange {
   const RemoteChange({
