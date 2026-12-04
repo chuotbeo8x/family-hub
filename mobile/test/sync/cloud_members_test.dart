@@ -1,0 +1,208 @@
+import 'package:family_hub/core/auth/auth_service.dart';
+import 'package:family_hub/core/cloud/cloud_family_service.dart';
+import 'package:family_hub/core/state/app_state.dart';
+import 'package:family_hub/core/storage/local_database.dart';
+import 'package:family_hub/core/sync/cloud_member_info.dart';
+import 'package:family_hub/core/sync/memory_remote_store.dart';
+import 'package:family_hub/core/sync/remote_store.dart';
+import 'package:family_hub/core/sync/sync_engine.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _Clock {
+  DateTime now = DateTime.utc(2026, 12, 4, 9);
+  DateTime call() => now;
+}
+
+/// Một máy: sổ mới trống, kho trên máy riêng, nối chung một server.
+class _Device {
+  _Device(this.id, this.backend, this.clock)
+      : user = AuthUser(uid: 'uid_$id', displayName: 'Người $id') {
+    state = FamilyHubState(storage: store);
+    state.completeOnboardingCreateNew(
+      fullName: 'Người $id',
+      familyName: 'Nhà $id',
+      quickRelatives: const [],
+    );
+    remote = MemoryRemoteStore.client(backend, id);
+    engine =
+        SyncEngine(state: state, remote: remote, local: store, deviceId: id);
+    cloud = CloudFamilyService(
+      remote: remote,
+      state: state,
+      sync: engine,
+      now: clock.call,
+    );
+  }
+
+  final String id;
+  final MemoryBackend backend;
+  final _Clock clock;
+  final AuthUser user;
+  final store = MemoryKeyValueStore();
+  late final FamilyHubState state;
+  late final MemoryRemoteStore remote;
+  late final SyncEngine engine;
+  late final CloudFamilyService cloud;
+
+  List<SpaceMember> get family =>
+      state.spaceSettings(AppSpace.family).members;
+
+  SpaceMember? memberOf(String personId) =>
+      family.where((m) => m.effectivePersonId == personId).firstOrNull;
+}
+
+Future<void> _settle() async {
+  for (var i = 0; i < 20; i++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+}
+
+void main() {
+  late MemoryBackend backend;
+  late _Clock clock;
+  late _Device a;
+  late _Device b;
+  late _Device c;
+
+  setUp(() {
+    clock = _Clock();
+    backend = MemoryBackend(clock: clock.call);
+    a = _Device('A', backend, clock);
+    b = _Device('B', backend, clock);
+    c = _Device('C', backend, clock);
+  });
+
+  tearDown(() async {
+    await a.engine.stop();
+    await b.engine.stop();
+    await c.engine.stop();
+  });
+
+  /// A tạo nhà, B vào bằng mã. Trả mã nhà.
+  Future<String> aCreatesBJoins() async {
+    final fid = await a.cloud.createFamily(a.user);
+    final code = await a.cloud.createInviteCode();
+    await b.cloud.joinWithCode(b.user, code);
+    await _settle();
+    return fid;
+  }
+
+  test('máy B vào nhà thì máy A thấy B trong danh sách thành viên',
+      () async {
+    final bPerson = b.state.currentActorPersonId;
+    await aCreatesBJoins();
+
+    final m = a.memberOf(bPerson);
+    expect(m, isNotNull);
+    expect(m!.id, 'cm_uid_B');
+    expect(m.name, 'Người B');
+    expect(m.accessLevel, SpaceAccessLevel.member);
+    expect(m.role, SpaceAccessLevel.member.shortLabelFor(AppSpace.family));
+    // A không bị thêm trùng chính mình.
+    final aPerson = a.state.currentActorPersonId;
+    expect(a.family.where((x) => x.effectivePersonId == aPerson).length, 1);
+  });
+
+  test(
+      'máy A là quản trị thì thành viên mới được lưu và gửi lên spaceSettings',
+      () async {
+    final bPerson = b.state.currentActorPersonId;
+    final fid = await aCreatesBJoins();
+    await a.engine.flush();
+    await _settle();
+
+    final doc =
+        await a.remote.getDoc('families/$fid/spaceSettings', 'value');
+    expect(doc.toString(), contains(bPerson));
+    expect(doc.toString(), contains('cm_uid_B'));
+
+    // Máy thứ ba vào sau thấy B qua spaceSettings (dù chưa nghe members).
+    final code = await a.cloud.createInviteCode();
+    await c.cloud.joinWithCode(c.user, code);
+    await _settle();
+    expect(c.memberOf(bPerson), isNotNull);
+    // B cũng thấy chính mình trong danh sách nhà.
+    expect(b.memberOf(bPerson), isNotNull);
+  });
+
+  test('máy không phải quản trị chỉ hiện trên máy, không gửi spaceSettings',
+      () async {
+    final cPerson = c.state.currentActorPersonId;
+    final fid = await aCreatesBJoins();
+    await a.engine.flush();
+    final code = await a.cloud.createInviteCode();
+    // A tắt đồng bộ: không ai quản trị nghe lúc C vào.
+    await a.engine.stop();
+    final before =
+        await b.remote.getDoc('families/$fid/spaceSettings', 'value');
+
+    await c.cloud.joinWithCode(c.user, code);
+    await _settle();
+    await b.engine.flush();
+    await _settle();
+
+    expect(b.memberOf(cPerson), isNotNull);
+    expect(b.memberOf(cPerson)!.accessLevel, SpaceAccessLevel.member);
+    final after =
+        await b.remote.getDoc('families/$fid/spaceSettings', 'value');
+    expect(after, before);
+    expect(after!['_by'], isNot('B'));
+    expect(after.toString(), isNot(contains(cPerson)));
+  });
+
+  test('rời nhà thì biến mất; thành viên tự thêm vẫn giữ', () async {
+    final bPerson = b.state.currentActorPersonId;
+    await aCreatesBJoins();
+    a.state.addSpaceMember(
+      AppSpace.family,
+      const SpaceMember(
+        id: 'mem_ong',
+        personId: 'p_ong',
+        name: 'Ông',
+        relation: 'Ông',
+        role: 'Thành viên',
+      ),
+    );
+    expect(a.memberOf(bPerson), isNotNull);
+
+    await b.cloud.leaveFamily();
+    await _settle();
+
+    expect(a.memberOf(bPerson), isNull);
+    expect(a.memberOf('p_ong'), isNotNull);
+    expect(a.memberOf(a.state.currentActorPersonId), isNotNull);
+  });
+
+  test('level admin/member/senior thành admin/member/viewer', () async {
+    final bPerson = b.state.currentActorPersonId;
+    final fid = await aCreatesBJoins();
+    Future<void> setLevel(String level) async {
+      await a.remote.apply([
+        UpsertOp('families/$fid/members', 'uid_B', {'level': level},
+            merge: true),
+      ], deviceId: 'server');
+      await _settle();
+    }
+
+    await setLevel('senior');
+    expect(a.memberOf(bPerson)!.accessLevel, SpaceAccessLevel.viewer);
+    await setLevel('admin');
+    expect(a.memberOf(bPerson)!.accessLevel, SpaceAccessLevel.admin);
+    await setLevel('member');
+    expect(a.memberOf(bPerson)!.accessLevel, SpaceAccessLevel.member);
+  });
+
+  test('applyCloudMembers không đổi gì thì không báo thay đổi', () {
+    var notified = 0;
+    a.state.addListener(() => notified++);
+    a.state.applyCloudMembers([
+      CloudMemberInfo(
+        uid: 'uid_A',
+        personId: a.state.currentActorPersonId,
+        name: 'Người A',
+        level: 'admin',
+      ),
+    ]);
+    expect(notified, 0);
+  });
+}

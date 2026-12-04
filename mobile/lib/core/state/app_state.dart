@@ -6,6 +6,7 @@ import '../notifications/local_alarm_service.dart';
 import '../security/vault_crypto_service.dart';
 import '../services/location_weather_service.dart';
 import '../storage/local_database.dart';
+import '../sync/cloud_member_info.dart';
 import '../sync/sync_diff.dart' show mergeUndo;
 import '../sync/sync_routes.dart';
 import '../theme/seasonal_theme.dart';
@@ -2071,6 +2072,62 @@ class FamilyHubState extends ChangeNotifier {
   /// Quyền trong Gia đình khi đã gắn tài khoản trên server.
   SpaceAccessLevel get cloudAccessLevel =>
       accessLevelOfCloud(_authAccount.cloudLevel);
+
+  /// Mức hiển thị trong danh sách thành viên của một mức trên server.
+  /// 'senior' (người cần chăm sóc) hiện như "Chỉ xem".
+  static SpaceAccessLevel displayLevelOfCloud(String level) => switch (level) {
+        'admin' => SpaceAccessLevel.admin,
+        'senior' => SpaceAccessLevel.viewer,
+        _ => SpaceAccessLevel.member,
+      };
+
+  /// Đưa người trong nhà trên server (`families/{fid}/members`) vào danh
+  /// sách thành viên Gia đình. Người chưa có (so theo người) được thêm với
+  /// mã `cm_<uid>`; mức của phần tử `cm_*` theo server; phần tử `cm_*` không
+  /// còn trên server bị bỏ. Thành viên người dùng tự thêm giữ nguyên.
+  ///
+  /// Máy quản trị lưu và gửi lên; máy khác chỉ hiện trên máy.
+  void applyCloudMembers(List<CloudMemberInfo> members) {
+    final current = spaceSettings(AppSpace.family);
+    final onServer = {for (final m in members) 'cm_${m.uid}'};
+    var changed = false;
+    final next = <SpaceMember>[];
+    for (final m in current.members) {
+      if (m.id.startsWith('cm_') && !onServer.contains(m.id)) {
+        changed = true;
+        continue;
+      }
+      next.add(m);
+    }
+    for (final cm in members) {
+      if (cm.personId.isEmpty) continue;
+      final level = displayLevelOfCloud(cm.level);
+      final role = level.shortLabelFor(AppSpace.family);
+      final i = next.indexWhere((m) => m.effectivePersonId == cm.personId);
+      if (i == -1) {
+        next.add(SpaceMember(
+          id: 'cm_${cm.uid}',
+          personId: cm.personId,
+          name: cm.name,
+          relation: '',
+          role: role,
+          accessLevel: level,
+        ));
+        changed = true;
+      } else if (next[i].id.startsWith('cm_') &&
+          next[i].accessLevel != level) {
+        next[i] = next[i].copyWith(accessLevel: level, role: role);
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    _spaceSettings[AppSpace.family] = current.copyWith(members: next);
+    if (_authAccount.cloudLevel == 'admin') {
+      _commit();
+    } else {
+      _changedWithoutSync();
+    }
+  }
 
   /// Máy có ít nhất một bản ghi thuộc Gia đình (danh sách hoặc bảng theo
   /// mã), tức là có thứ sẽ mất khi [clearFamilyData]. Cài đặt Gia đình,

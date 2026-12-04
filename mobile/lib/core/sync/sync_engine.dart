@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 
 import '../state/app_state.dart';
 import '../storage/local_database.dart';
+import 'cloud_member_info.dart';
 import 'remote_store.dart';
 import 'sync_diff.dart';
 import 'sync_routes.dart';
@@ -235,11 +236,19 @@ class SyncEngine {
   /// Đã tải và trộn dữ liệu server lần đầu chưa.
   bool _pulled = false;
 
-  final Map<SyncRoute, StreamSubscription<void>> _watchSubs = {};
+  /// Khoá là [SyncRoute], hoặc [_membersWatch] cho danh sách người trong
+  /// nhà.
+  final Map<Object, StreamSubscription<void>> _watchSubs = {};
 
   /// watch đã chết, đang chờ nghe lại.
-  final Map<SyncRoute, Timer> _watchRetry = {};
-  final Map<SyncRoute, Duration> _watchBackoff = {};
+  final Map<Object, Timer> _watchRetry = {};
+  final Map<Object, Duration> _watchBackoff = {};
+
+  /// Khoá watch của `families/{fid}/members` (chỉ đọc, không qua diff).
+  static const _membersWatch = 'members';
+
+  /// Người trong nhà trên server theo uid. null: chưa tải được lần nào.
+  Map<String, CloudMemberInfo>? _members;
 
   /// Hẹn tải lại khi lần tải trước lỗi vì mất mạng.
   Timer? _pullRetryTimer;
@@ -276,6 +285,7 @@ class SyncEngine {
       for (final r in _routes) {
         _listen(r);
       }
+      _listen(_membersWatch);
       await _pull();
     } catch (_) {
       if (gen == _gen) _status.value = SyncStatus.error;
@@ -317,21 +327,27 @@ class SyncEngine {
     _debounceTimer = null;
     _pulled = false;
     _shadow = {};
+    _members = null;
     _queued = 0;
     _status.value = SyncStatus.off;
   }
 
   /// Nghe thay đổi của route [r]. Lỗi thì nghe lại sau (xem
   /// [_onWatchError]). Nem nếu watch nem ngay (start báo lỗi).
-  void _listen(SyncRoute r) {
+  void _listen(Object r) {
     final gen = _gen;
     _watchRetry.remove(r)?.cancel();
     unawaited(_watchSubs.remove(r)?.cancel());
-    _watchSubs[r] = _remote.watch('$_base/${r.collection}').listen(
+    final collection = r is SyncRoute ? r.collection : '$r';
+    _watchSubs[r] = _remote.watch('$_base/$collection').listen(
           (changes) {
             final recovered = _watchBackoff.remove(r) != null;
             if (recovered) _onWatchRecovered();
-            _onRemote(r, changes);
+            if (r is SyncRoute) {
+              _onRemote(r, changes);
+            } else {
+              _onMembers(changes);
+            }
           },
           onError: (Object _) => _onWatchError(r, gen),
           cancelOnError: true,
@@ -340,7 +356,7 @@ class SyncEngine {
 
   /// watch lỗi: bỏ lượt nghe đó, chờ (1 s, 2 s, 4 s, ... tối đa 60 s) rồi
   /// nghe lại, chừng nào bộ đồng bộ còn chạy.
-  void _onWatchError(SyncRoute r, int gen) {
+  void _onWatchError(Object r, int gen) {
     if (gen != _gen || _familyId == null) return;
     _status.value = SyncStatus.error;
     _watchSubs.remove(r); // cancelOnError: đã tự huỷ
@@ -770,6 +786,52 @@ class SyncEngine {
     _pullRetryTimer?.cancel();
     _pullRetryTimer = null;
     _reattachDeadWatches();
+    await _fetchMembers(gen);
+  }
+
+  // ------------------------------------------------ Người trong nhà
+
+  /// Tải danh sách người trong nhà rồi đưa vào danh sách thành viên. Lỗi
+  /// thì bỏ qua (giữ danh sách đang có; watch sẽ báo khi có thay đổi).
+  Future<void> _fetchMembers(int gen) async {
+    final Map<String, Map<String, dynamic>> docs;
+    try {
+      docs = await _remote.fetchAll('$_base/$_membersWatch', serverOnly: true);
+    } catch (_) {
+      return;
+    }
+    if (gen != _gen || _familyId == null) return;
+    _members = {
+      for (final e in docs.entries)
+        if (CloudMemberInfo.fromDoc(e.key, _strip(e.value)) case final m?)
+          e.key: m,
+    };
+    _applyMembers();
+  }
+
+  void _onMembers(List<RemoteChange> changes) {
+    if (_familyId == null) return;
+    final members = _members;
+    // Chưa tải lần đầu: lần tải sẽ lấy đủ.
+    if (members == null) return;
+    for (final c in changes) {
+      final m =
+          c.data == null ? null : CloudMemberInfo.fromDoc(c.id, _strip(c.data!));
+      if (m == null) {
+        members.remove(c.id);
+      } else {
+        members[c.id] = m;
+      }
+    }
+    _applyMembers();
+  }
+
+  void _applyMembers() {
+    final members = _members;
+    if (members == null || _familyId == null || !_pulled) return;
+    try {
+      _state.applyCloudMembers(members.values.toList());
+    } catch (_) {}
   }
 
   /// Có dữ liệu server không đọc được: áp từng khoá, với danh sách thì
@@ -862,8 +924,7 @@ class SyncEngine {
   /// bản đó giữ nguyên, nên không sinh lệnh xoá gửi ngược.
   void _applyRemote(SyncRoute r, List<RemoteChange> changes) {
     try {
-      if (_applyBatch(r, changes)) return;
-      if (changes.length > 1) {
+      if (!_applyBatch(r, changes) && changes.length > 1) {
         for (final c in changes) {
           _applyBatch(r, [c]);
         }
@@ -871,6 +932,9 @@ class SyncEngine {
     } catch (_) {
       _status.value = SyncStatus.error;
     }
+    // Cài đặt nhà từ máy khác thay cả danh sách thành viên: đưa lại người
+    // trong nhà trên server vào (máy không phải quản trị không gửi lên).
+    if (r.jsonKey == 'spaceSettings') _applyMembers();
   }
 
   /// false: dữ liệu nhận về không đọc được; không đổi gì.
