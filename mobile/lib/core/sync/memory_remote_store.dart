@@ -9,6 +9,17 @@ class RemoteOfflineException implements Exception {
   String toString() => 'RemoteOfflineException: không có kết nối';
 }
 
+dynamic _deepCopy(dynamic v) {
+  if (v is Map) {
+    return <String, dynamic>{
+      for (final e in v.entries) e.key as String: _deepCopy(e.value),
+    };
+  }
+  if (v is List) return [for (final x in v) _deepCopy(x)];
+  if (v is Set) return {for (final x in v) _deepCopy(x)};
+  return v;
+}
+
 /// "Máy chủ" giả trong bộ nhớ, dùng chung cho nhiều client.
 class MemoryBackend {
   MemoryBackend({DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
@@ -26,6 +37,7 @@ class MemoryBackend {
         () => StreamController<List<_Event>>.broadcast(),
       );
 
+  /// Nhiều op trên cùng một id trong một lô gộp thành một RemoteChange.
   void _apply(List<RemoteOp> ops, String deviceId) {
     final at = _clock().toUtc().toIso8601String();
     // Bước 1: tính bản ghi mới trên bản nháp (lỗi thì chưa ghi gì).
@@ -40,11 +52,17 @@ class MemoryBackend {
       final coll = staged.putIfAbsent(op.path, () => {});
       switch (op) {
         case UpsertOp():
-          coll[op.id] = {...op.data, '_by': deviceId, '_at': at};
+          coll[op.id] = {
+            ..._deepCopy(op.data) as Map<String, dynamic>,
+            '_by': deviceId,
+            '_at': at
+          };
         case DeleteOp():
           coll[op.id] = null;
         case IncrementOp():
-          final doc = {...?current(op.path, op.id)};
+          final doc = <String, dynamic>{
+            ...?_deepCopy(current(op.path, op.id)) as Map<String, dynamic>?,
+          };
           final old = doc[op.field] ?? 0;
           if (old is! num) {
             throw ArgumentError(
@@ -110,7 +128,7 @@ class MemoryRemoteStore implements RemoteStore {
               RemoteChange(
                 path: c.path,
                 id: c.id,
-                data: c.data == null ? null : Map<String, dynamic>.of(c.data!),
+                data: _deepCopy(c.data) as Map<String, dynamic>?,
                 fromThisDevice: c.by == _deviceId,
               ),
           ],
@@ -123,7 +141,8 @@ class MemoryRemoteStore implements RemoteStore {
   ) async {
     final coll = _backend._docs[collectionPath] ?? const {};
     return {
-      for (final e in coll.entries) e.key: Map<String, dynamic>.of(e.value),
+      for (final e in coll.entries)
+        e.key: _deepCopy(e.value) as Map<String, dynamic>,
     };
   }
 }

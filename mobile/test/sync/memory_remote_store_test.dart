@@ -135,4 +135,28 @@ void main() {
     expect((await a.fetchAll('c')).keys, ['x']);
     expect(backend.opsApplied, 1);
   });
+
+  test(
+      'ban sao sau: sua list long nhau o dau vao, fetch, watch khong anh huong',
+      () async {
+    final input = {
+      'tags': ['a'],
+      'sub': {
+        'ids': [1]
+      },
+    };
+    final events = <List<RemoteChange>>[];
+    final sub = b.watch('c').listen(events.add);
+    await a.apply([UpsertOp('c', 'x', input)], deviceId: 'A');
+    (input['tags'] as List).add('hack');
+    ((input['sub'] as Map)['ids'] as List).add(2);
+    final fetched = await a.fetchAll('c');
+    (fetched['x']!['tags'] as List).add('hack2');
+    await Future<void>.delayed(Duration.zero);
+    (events.single.single.data!['tags'] as List).add('hack3');
+    final fresh = (await a.fetchAll('c'))['x']!;
+    expect(fresh['tags'], ['a']);
+    expect((fresh['sub'] as Map)['ids'], [1]);
+    await sub.cancel();
+  });
 }
