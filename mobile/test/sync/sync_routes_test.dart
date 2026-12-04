@@ -86,8 +86,16 @@ void main() {
     expect(scopeOfItem(m, {'channel': 'family'}), SyncScope.family);
   });
 
-  test('persons la localOnly', () {
-    expect(syncRoutes['persons']!.defaultScope, SyncScope.localOnly);
+  test('persons thuoc gia dinh, chi them va sua', () {
+    final r = syncRoutes['persons']!;
+    expect(r.defaultScope, SyncScope.family);
+    expect(r.upsertOnly, isTrue);
+  });
+
+  test('spaceSettings va categoryBudgets chi gui khoa con family', () {
+    expect(syncRoutes['spaceSettings']!.familySubKey, isTrue);
+    expect(syncRoutes['categoryBudgets']!.familySubKey, isTrue);
+    expect(syncRoutes['categoryBudgets']!.defaultScope, SyncScope.family);
   });
 
   test('guard: khoa danh dau khong gian trong ban ghi mau khop spaceField', () {

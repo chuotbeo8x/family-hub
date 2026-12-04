@@ -440,6 +440,8 @@ void main() {
       a.state.addExpense(_expense('e_me', 'Cà phê', family: false));
       a.state.markCareContacted('p_x');
       a.state.setMealSlots(['sang', 'toi']);
+      a.state.setCategoryBudget('Ăn uống', 5000000, space: AppSpace.family);
+      a.state.setCategoryBudget('Cà phê', 700000, space: AppSpace.personal);
       final before = a.state.toJson();
       var emitted = 0;
       final sub = a.state.localChanges.listen((_) => emitted++);
@@ -462,6 +464,10 @@ void main() {
       expect(
           jsonEncode(spaces['personal']), jsonEncode(spacesBefore['personal']));
       expect(jsonEncode(spaces['clan']), jsonEncode(spacesBefore['clan']));
+      // Sổ người chung giữ nguyên; ngân sách Gia đình về trống, Cá nhân giữ.
+      expect(jsonEncode(after['persons']), jsonEncode(before['persons']));
+      expect(a.state.categoryBudgetsFor(AppSpace.family), isEmpty);
+      expect(a.state.categoryBudgetsFor(AppSpace.personal)['Cà phê'], 700000);
     });
 
     test('leaveFamily: xoá members/{uid}, dọn dữ liệu Gia đình trên máy',

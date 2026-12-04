@@ -87,6 +87,7 @@ void _diffList(SyncRoute r, String path, Object? before, Object? after,
   final a = _indexList(r, after);
   // Xoá: có trước (thuộc scope) mà không còn, hoặc đã đổi scope.
   for (final e in b.entries) {
+    if (r.upsertOnly) break;
     if (scopeOfItem(r, e.value) != scope) continue;
     final now = a[e.key];
     if (now == null || scopeOfItem(r, now) != scope) {
@@ -132,6 +133,7 @@ void _diffMap(SyncRoute r, String path, Object? before, Object? after,
   SyncScope scopeOf(Object? v) =>
       v is Map ? scopeOfItem(r, _asMap(v)) : r.defaultScope;
   for (final e in b.entries) {
+    if (r.upsertOnly) break;
     if (!_validId(e.key) || scopeOf(e.value) != scope) continue;
     if (!a.containsKey(e.key) || scopeOf(a[e.key]) != scope) {
       ops.add(DeleteOp(path, e.key));
@@ -153,7 +155,7 @@ void _diffSingle(SyncRoute r, String path, Object? before, Object? after,
   if (r.defaultScope != scope) return;
   var b = before;
   var a = after;
-  if (r.jsonKey == 'spaceSettings') {
+  if (r.familySubKey) {
     // Chỉ phần của gia đình; cá nhân và dòng họ không đi đường này.
     a = a is Map ? a['family'] : null;
     b = b is Map ? b['family'] : null;

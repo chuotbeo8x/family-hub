@@ -16,6 +16,8 @@ class SyncRoute {
     this.idField = 'id',
     this.counterFields = const [],
     this.spaceField = 'spaceOwner',
+    this.familySubKey = false,
+    this.upsertOnly = false,
   });
 
   final String jsonKey;
@@ -27,6 +29,13 @@ class SyncRoute {
   /// Trường đánh dấu không gian của bản ghi. 'channel' là trường đặc biệt:
   /// chỉ clanBroadcast thuộc dòng họ.
   final String spaceField;
+
+  /// Giá trị trên máy là Map theo không gian (personal / family / clan):
+  /// chỉ khoá con `'family'` được gửi và nhận; phần khác giữ trên máy.
+  final bool familySubKey;
+
+  /// Chỉ thêm và sửa: không gửi lệnh xoá, nhận lệnh xoá từ xa thì bỏ qua.
+  final bool upsertOnly;
 
   /// Tên collection Firestore: dùng chính khoá JSON.
   String get collection => jsonKey;
@@ -76,7 +85,8 @@ const syncRoutes = <String, SyncRoute>{
   'userProfile': SyncRoute('userProfile', _l, RouteShape.singleDoc),
   'careMutedPersonIds':
       SyncRoute('careMutedPersonIds', _l, RouteShape.singleDoc),
-  'categoryBudgets': SyncRoute('categoryBudgets', _l, RouteShape.singleDoc),
+  'categoryBudgets': SyncRoute('categoryBudgets', _f, RouteShape.singleDoc,
+      familySubKey: true),
   'menu': SyncRoute('menu', _f, RouteShape.mapOfDocs),
   'dietTags': SyncRoute('dietTags', _f, RouteShape.mapOfDocs),
   'careLastContactedIso':
@@ -85,10 +95,13 @@ const syncRoutes = <String, SyncRoute>{
       SyncRoute('careSnoozedUntilIso', _f, RouteShape.mapOfDocs),
   'mealSlots': SyncRoute('mealSlots', _f, RouteShape.singleDoc),
   'fundAccount': SyncRoute('fundAccount', _f, RouteShape.singleDoc),
-  'spaceSettings': SyncRoute('spaceSettings', _f, RouteShape.singleDoc),
+  'spaceSettings': SyncRoute('spaceSettings', _f, RouteShape.singleDoc,
+      familySubKey: true),
   'medicineStocks': SyncRoute('medicineStocks', _f, RouteShape.list,
       idField: 'alarmId', counterFields: ['pillsLeft']),
-  'persons': SyncRoute('persons', _l, RouteShape.list),
+  // Chỉ người trong danh sách thành viên Gia đình được gửi (lọc ở
+  // _projectFamily của engine); người chỉ thuộc dòng họ ở lại máy.
+  'persons': SyncRoute('persons', _f, RouteShape.list, upsertOnly: true),
   'spaceInvites': SyncRoute('spaceInvites', _f, RouteShape.list, spaceField: 'spaceType'),
   'claimRequests': SyncRoute('claimRequests', _f, RouteShape.list, spaceField: 'spaceType'),
   'familyMessages': SyncRoute('familyMessages', _f, RouteShape.list, spaceField: 'channel'),

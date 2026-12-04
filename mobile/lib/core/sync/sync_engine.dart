@@ -105,18 +105,45 @@ bool _remoteInScope(SyncRoute r, Map<String, dynamic> data) {
   }
 }
 
+/// Mã người (effectivePersonId) của các thành viên Gia đình trong
+/// `spaceSettings.family.members` của một bản JSON FamilyHubState.
+Set<String> _familyPersonIds(Map<String, dynamic> json) {
+  final spaces = json['spaceSettings'];
+  final family = spaces is Map ? spaces['family'] : null;
+  final members = family is Map ? family['members'] : null;
+  final out = <String>{};
+  if (members is! List) return out;
+  for (final m in members) {
+    if (m is! Map) continue;
+    final pid = m['personId']?.toString() ?? '';
+    final id = pid.isNotEmpty ? pid : (m['id']?.toString() ?? '');
+    if (id.isNotEmpty) out.add(id);
+  }
+  return out;
+}
+
 /// Phần Gia đình của một bản JSON FamilyHubState (bản sao sâu).
+///
+/// `persons`: chỉ người trong danh sách thành viên Gia đình. Người chỉ thuộc
+/// dòng họ (có thể có số điện thoại) không bao giờ lên server.
 Map<String, dynamic> _projectFamily(Map<String, dynamic> json) {
   final out = <String, dynamic>{};
+  Set<String>? familyPersons;
   for (final r in _routes) {
     if (!json.containsKey(r.jsonKey)) continue;
     final v = json[r.jsonKey];
     switch (r.shape) {
       case RouteShape.list:
         if (v is! List) continue;
+        final onlyIds = r.jsonKey == 'persons'
+            ? (familyPersons ??= _familyPersonIds(json))
+            : null;
         out[r.jsonKey] = [
           for (final item in v)
-            if (_idOf(r, item) != null && _inScope(r, item)) _deepCopy(item),
+            if (_idOf(r, item) case final id?)
+              if (_inScope(r, item) &&
+                  (onlyIds == null || onlyIds.contains(id)))
+                _deepCopy(item),
         ];
       case RouteShape.mapOfDocs:
         if (v is! Map) continue;
@@ -126,7 +153,7 @@ Map<String, dynamic> _projectFamily(Map<String, dynamic> json) {
               e.key.toString(): _deepCopy(e.value),
         };
       case RouteShape.singleDoc:
-        if (r.jsonKey == 'spaceSettings') {
+        if (r.familySubKey) {
           if (v is Map && v['family'] != null) {
             out[r.jsonKey] = {'family': _deepCopy(v['family'])};
           }
@@ -138,9 +165,9 @@ Map<String, dynamic> _projectFamily(Map<String, dynamic> json) {
   return out;
 }
 
-/// Giá trị singleDoc (với spaceSettings: phần 'family').
+/// Giá trị singleDoc (với route [SyncRoute.familySubKey]: phần 'family').
 Object? _singleValue(SyncRoute r, Object? v) {
-  if (r.jsonKey != 'spaceSettings') return v;
+  if (!r.familySubKey) return v;
   return v is Map ? v['family'] : null;
 }
 
@@ -722,7 +749,12 @@ class SyncEngine {
             }
             final v = resolve(r, item, shadowById[id], remote[id],
                 hasRemote: remote.containsKey(id));
-            if (v != null) out.add(v);
+            // Chỉ thêm và sửa: bản đã bị xoá ở nơi khác vẫn giữ trên máy.
+            if (v != null) {
+              out.add(v);
+            } else if (r.upsertOnly) {
+              out.add(item);
+            }
           }
           final fresh = [
             for (final e in remote.entries)
@@ -747,7 +779,11 @@ class SyncEngine {
             final v = resolve(
                 r, e.value, sm[e.key], has ? _unwrap(remote[e.key]!) : null,
                 hasRemote: has);
-            if (v != null) out[e.key] = v;
+            if (v != null) {
+              out[e.key] = v;
+            } else if (r.upsertOnly) {
+              out[e.key] = e.value;
+            }
           }
           for (final e in remote.entries) {
             if (lm.containsKey(e.key)) continue;
@@ -765,7 +801,7 @@ class SyncEngine {
           final l = _singleValue(r, lv);
           final s = _singleValue(r, sv);
           final v = resolve(r, l, s, rem, hasRemote: true);
-          if (r.jsonKey == 'spaceSettings') {
+          if (r.familySubKey) {
             shadow[r.jsonKey] = {'family': _deepCopy(rem)};
             if (v != null && !_deepEq(v, l)) {
               partial[r.jsonKey] = {
@@ -1013,7 +1049,7 @@ class SyncEngine {
             continue;
           }
           if (rem == null) {
-            if (li != -1) {
+            if (li != -1 && !r.upsertOnly) {
               list.removeAt(li);
               localChanged = true;
             }
@@ -1055,7 +1091,7 @@ class SyncEngine {
             continue;
           }
           if (c.data == null) {
-            if (map.remove(c.id) != null) localChanged = true;
+            if (!r.upsertOnly && map.remove(c.id) != null) localChanged = true;
           } else {
             map[c.id] = _deepCopy(rem);
             localChanged = true;
@@ -1067,7 +1103,7 @@ class SyncEngine {
         for (final c in changes) {
           if (c.id != _singleDocId || c.data == null) continue;
           final rem = _unwrap(_strip(c.data!));
-          newShadow = key == 'spaceSettings'
+          newShadow = r.familySubKey
               ? {'family': _deepCopy(rem)}
               : _deepCopy(rem);
           final l = _singleValue(r, json[key]);
@@ -1075,7 +1111,7 @@ class SyncEngine {
             if (!_deepEq(l, rem)) pendingLeft = true;
             continue;
           }
-          newLocal = key == 'spaceSettings'
+          newLocal = r.familySubKey
               ? {
                   if (json[key] is Map)
                     ...Map<String, dynamic>.from(json[key] as Map),

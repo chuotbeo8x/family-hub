@@ -172,6 +172,30 @@ void main() {
     expect((op.data['value'] as Map)['x'], 'ok');
   });
 
+  test('categoryBudgets: chi lay phan family', () {
+    final a = clone(before);
+    a['categoryBudgets'] = {
+      ...(a['categoryBudgets'] as Map),
+      'personal': {'BiMat': 1},
+    };
+    expect(diff(before, a), isEmpty);
+    (a['categoryBudgets'] as Map)['family'] = {'An uong': 5};
+    final op = diff(before, a).single as UpsertOp;
+    expect(op.path, 'families/F1/categoryBudgets');
+    expect(jsonEncode(op.data), isNot(contains('BiMat')));
+    expect((op.data['value'] as Map)['An uong'], 5);
+  });
+
+  test('persons: chi them va sua, khong xoa', () {
+    final a = clone(before);
+    final b = clone(before);
+    b['persons'] = [
+      {'id': 'p1', 'fullName': 'X'}
+    ];
+    a['persons'] = <dynamic>[];
+    expect(diff(b, a).whereType<DeleteOp>(), isEmpty);
+  });
+
   test('khoa thieu o after la khong doi; thieu o before la rong', () {
     final a = clone(before)..remove('shoppingList');
     expect(diff(before, a), isEmpty);
@@ -183,9 +207,7 @@ void main() {
   test('chi route o may khong bao gio phat ra, ke ca khi doi', () {
     final a = clone(before);
     a['isSeniorMode'] = true;
-    a['persons'] = [
-      {'id': 'x', 'name': 'BI_MAT'}
-    ];
+    a['userProfile'] = {'fullName': 'BI_MAT'};
     a['vaultDocs'] = ['BI_MAT'];
     expect(diff(before, a), isEmpty);
     expect(diff(before, a, SyncScope.localOnly), isEmpty);

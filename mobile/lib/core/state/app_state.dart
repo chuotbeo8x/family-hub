@@ -2131,11 +2131,13 @@ class FamilyHubState extends ChangeNotifier {
 
   /// Máy có ít nhất một bản ghi thuộc Gia đình (danh sách hoặc bảng theo
   /// mã), tức là có thứ sẽ mất khi [clearFamilyData]. Cài đặt Gia đình,
-  /// bữa ăn và quỹ (luôn có) không tính.
+  /// bữa ăn và quỹ (luôn có) không tính. Hồ sơ người (`persons`) là sổ
+  /// người chung của mọi không gian, không tính và không bị xoá.
   bool get hasFamilyRecords {
     final json = toJson();
     for (final r in syncRoutes.values) {
       if (r.defaultScope != SyncScope.family) continue;
+      if (r.jsonKey == 'persons') continue;
       final v = json[r.jsonKey];
       final Iterable<Object?> items = switch (r.shape) {
         RouteShape.list => v is List ? v : const [],
@@ -2164,6 +2166,7 @@ class FamilyHubState extends ChangeNotifier {
     final partial = <String, dynamic>{};
     for (final r in syncRoutes.values) {
       if (r.defaultScope != SyncScope.family) continue;
+      if (r.jsonKey == 'persons') continue; // sổ người chung, giữ nguyên
       final v = json[r.jsonKey];
       switch (r.shape) {
         case RouteShape.list:
@@ -2204,6 +2207,11 @@ class FamilyHubState extends ChangeNotifier {
     partial['spaceSettings'] = {
       ...json['spaceSettings'] as Map<String, dynamic>,
       AppSpace.family.name: family.toJson(),
+    };
+    // Ngân sách theo mục của Gia đình về trống; của Cá nhân giữ nguyên.
+    partial['categoryBudgets'] = {
+      for (final e in (json['categoryBudgets'] as Map).entries)
+        if (e.key != AppSpace.family.name) e.key: e.value,
     };
     final dosesBefore = [for (final d in _medicineDoses) d.alarmId];
     final tasksBefore = [for (final t in _tasks) t.id];
@@ -2794,7 +2802,7 @@ class FamilyHubState extends ChangeNotifier {
     final cleanFam = familyName.trim().isNotEmpty
         ? familyName.trim()
         : 'Gia đình $cleanNick';
-    final selfPersonId = 'p_self_${DateTime.now().millisecondsSinceEpoch}';
+    final selfPersonId = 'p_self_${DateTime.now().microsecondsSinceEpoch}';
     final parsedBirthYear = int.tryParse(birthDate.split('/').last);
 
     // Clear all sample domain records so real user starts clean
@@ -2905,7 +2913,7 @@ class FamilyHubState extends ChangeNotifier {
     var seq = 1;
     for (final rel in quickRelatives) {
       if (rel.name.trim().isEmpty) continue;
-      final pid = 'p_rel_${DateTime.now().millisecondsSinceEpoch}_$seq';
+      final pid = 'p_rel_${DateTime.now().microsecondsSinceEpoch}_$seq';
       seq++;
       final relLower = rel.relation.toLowerCase();
       final isSpouse = relLower.contains('vợ') || relLower.contains('chồng');
