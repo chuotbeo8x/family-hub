@@ -58,10 +58,17 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid
         && getAfter(memberPath(fid, request.auth.uid)).data.level == 'admin';
 
-      allow update, delete: if isAdmin(fid);
+      allow update: if isAdmin(fid);
+      // Không xoá nhà: xoá rồi tạo lại cùng mã sẽ chiếm được nhà cũ
+      // (dữ liệu con vẫn còn).
+      allow delete: if false;
 
       match /members/{uid} {
-        allow read: if isMember(fid);
+        // Ai cũng get được bản ghi của chính mình (có hay chưa): app đọc
+        // trước khi vào nhà hoặc vào lại nhà để biết đã là thành viên chưa.
+        allow get: if isMember(fid)
+          || (signedIn() && uid == request.auth.uid);
+        allow list: if isMember(fid);
 
         // Quản trị ghi được mọi thành viên.
         allow create, update: if isAdmin(fid)
@@ -79,9 +86,14 @@ service cloud.firestore {
         allow create: if signedIn()
           && uid == request.auth.uid
           && request.resource.data.level == 'member'
+          && request.resource.data.keys().hasOnly(
+               ['personId', 'name', 'level', 'joinedAt', 'inviteCode', '_by', '_at'])
           && validJoin(fid, request.resource.data.inviteCode);
 
         // Rời nhà: tự xoá mình.
+        // Biết trước: ông bà (senior) có thể rời rồi vào lại bằng mã mời để
+        // thành 'member' (thoát giới hạn ghi). Chấp nhận: cần một mã mời còn
+        // hạn của nhà, và quản trị thấy và đổi lại được.
         allow delete: if signedIn() && uid == request.auth.uid;
       }
 

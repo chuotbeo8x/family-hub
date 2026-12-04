@@ -103,13 +103,14 @@ const joinBatch = (
   uid: string,
   code: string,
   fid: string,
-  opts: { level?: string; delta?: number } = {},
+  opts: { level?: string; delta?: number; extra?: Record<string, unknown> } = {},
 ) => {
   const b = writeBatch(f);
   b.update(doc(f, `invites/${code}`), { uses: increment(opts.delta ?? 1), ...stamp() });
   b.set(doc(f, `families/${fid}/members/${uid}`), {
     ...member(opts.level ?? 'member', `p_${uid}`),
     inviteCode: code,
+    ...opts.extra,
     ...stamp(),
   });
   b.set(doc(f, `users/${uid}`), { familyId: fid, ...stamp() });
@@ -209,6 +210,10 @@ describe('Quản trị', () => {
     await assertFails(updateDoc(doc(db('admin'), 'families/F1/members/member'), { level: 'owner' }));
   });
 
+  it('không xoá được nhà', async () => {
+    await assertFails(deleteDoc(doc(db('admin'), 'families/F1')));
+  });
+
   it('ghi được spaceSettings và sửa tài liệu nhà', async () => {
     const f = db('admin');
     await assertSucceeds(setDoc(doc(f, 'families/F1/spaceSettings/value'), { value: {}, ...stamp() }));
@@ -258,6 +263,10 @@ describe('Vào nhà bằng mã mời', () => {
 
   it('không tự vào với quyền quản trị', async () => {
     await assertFails(joinBatch(db('joiner'), 'joiner', 'GOOD', 'F1', { level: 'admin' }));
+  });
+
+  it('bản ghi thành viên có trường lạ: không được', async () => {
+    await assertFails(joinBatch(db('joiner'), 'joiner', 'GOOD', 'F1', { extra: { isOwner: true } }));
   });
 
   it('phải tăng uses đúng 1', async () => {
@@ -356,6 +365,35 @@ describe('Con trỏ users/{uid}', () => {
 
   it('trỏ lại tới nhà mình đang ở thì được', async () => {
     await assertSucceeds(setDoc(doc(db('member'), 'users/member'), { familyId: 'F1', ...stamp() }));
+  });
+});
+
+// Các lần đọc app làm khi chưa là thành viên (cloud_family_service.dart).
+describe('Đọc trước khi vào nhà', () => {
+  it('joinWithCode/resumeFamily: get bản ghi thành viên của chính mình (chưa có)', async () => {
+    const f = db('stranger');
+    await assertSucceeds(getDoc(doc(f, 'families/F1/members/stranger')));
+  });
+
+  it('nhưng không get được bản ghi người khác, không list được members', async () => {
+    const f = db('stranger');
+    await assertFails(getDoc(doc(f, 'families/F1/members/admin')));
+    await assertFails(getDocs(collection(f, 'families/F1/members')));
+    await assertFails(getDoc(doc(anon(), 'families/F1/members/stranger')));
+  });
+
+  it('resumeFamily: get users/{mình} (chưa có)', async () => {
+    await assertSucceeds(getDoc(doc(db('stranger'), 'users/stranger')));
+  });
+
+  it('joinWithCode: get invites/{code}, kể cả mã không có', async () => {
+    const f = db('stranger');
+    await assertSucceeds(getDoc(doc(f, 'invites/GOOD')));
+    await assertSucceeds(getDoc(doc(f, 'invites/NOPE')));
+  });
+
+  it('createInviteCode: quản trị get mã chưa có để chọn mã mới', async () => {
+    await assertSucceeds(getDoc(doc(db('admin'), 'invites/NOPE')));
   });
 });
 
