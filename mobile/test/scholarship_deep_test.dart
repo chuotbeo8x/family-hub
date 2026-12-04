@@ -1,0 +1,61 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:family_hub/core/state/app_state.dart';
+
+// Khuyến học: hết hạn thì không nộp, không nộp trùng, rút hồ sơ, quỹ đã
+// đóng sổ thì không trao qua quỹ, xoá suất đã trao trả lại tiền quỹ,
+// nhắc lễ trao thưởng.
+void main() {
+  test('no submission after the deadline; no duplicate in the round', () {
+    final s = FamilyHubState();
+    final r = s.openScholarshipRound!;
+    final due = FamilyHubState.parseDdMmYyyy(r.deadline)!;
+    expect(
+        s.scholarshipBlockReason(studentName: 'An', personId: 'm8', category: 'hsg_tinh',
+            now: due.add(const Duration(days: 1))),
+        contains('hết hạn'));
+    expect(s.submitScholarship(studentName: 'An', personId: 'm8', achievement: '', category: 'hsg_tinh'), isNotNull);
+    expect(s.submitScholarship(studentName: 'An', personId: 'm8', achievement: '', category: 'hsg_tinh'), isNull);
+    // Another achievement of the same child is fine.
+    expect(s.submitScholarship(studentName: 'An', personId: 'm8', achievement: '', category: 'dai_hoc'), isNotNull);
+  });
+
+  test('the sender can take back a submission not yet reviewed', () {
+    final s = FamilyHubState();
+    final sub = s.submitScholarship(studentName: 'Bắp', personId: 'p_x', achievement: '', category: 'hsg_truong')!;
+    expect(s.withdrawScholarship(sub.id), isTrue);
+    expect(s.scholarshipSubmissions.any((x) => x.id == sub.id), isFalse);
+    // And can send it again.
+    expect(s.submitScholarship(studentName: 'Bắp', personId: 'p_x', achievement: '', category: 'hsg_truong'), isNotNull);
+  });
+
+  test('closed fund: not handed over; removing a paid award returns the money', () {
+    final s = FamilyHubState();
+    final r = s.openScholarshipRound!;
+    final sub = s.submitScholarship(studentName: 'An', personId: 'm8', achievement: '', category: 'dai_hoc')!;
+    s.reviewScholarship(sub.id, approve: true, reward: 1000000);
+    final id = 'aw_${sub.id}';
+    final fund = s.fundCampaignById(r.fundCampaignId)!;
+    s.updateFundCampaign(fund.copyWith(closed: true));
+    final a = s.scholarshipAwards.firstWhere((x) => x.id == id);
+    expect(s.awardBlockReason(a), isNotNull);
+    expect(s.markScholarshipAwarded(id), isFalse);
+    s.updateFundCampaign(fund.copyWith(closed: false));
+    final spent0 = s.fundTotals(fund.id).spent;
+    expect(s.markScholarshipAwarded(id), isTrue);
+    expect(s.fundTotals(fund.id).spent, spent0 + 1000000);
+    expect(s.removeScholarshipAward(id), isTrue);
+    expect(s.fundTotals(fund.id).spent, spent0);
+  });
+
+  test('award day reminder for the family of a student still to be awarded', () {
+    final s = FamilyHubState();
+    final r = s.openScholarshipRound!;
+    final sub = s.submitScholarship(
+        studentName: 'Con tôi', personId: s.currentActorPersonId, achievement: '', category: 'hsg_truong')!;
+    s.reviewScholarship(sub.id, approve: true, reward: 200000);
+    final day = FamilyHubState.parseDdMmYyyy(r.awardDate)!;
+    final notes = s.scholarshipCeremonyNotes(day.subtract(const Duration(days: 2)));
+    expect(notes.single.body, contains('Con tôi'));
+    expect(s.scholarshipCeremonyNotes(day.subtract(const Duration(days: 10))), isEmpty);
+  });
+}

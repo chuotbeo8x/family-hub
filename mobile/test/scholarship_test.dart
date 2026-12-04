@@ -9,7 +9,7 @@ void main() {
     final round = s.openScholarshipRound!;
     expect(round.schoolYear, '2025–2026');
     final sub = s.submitScholarship(
-        studentName: 'Nguyễn Minh An', personId: 'm8', achievement: 'môn Văn', category: 'hsg_tinh');
+        studentName: 'Nguyễn Minh An', personId: 'm8', achievement: 'môn Văn', category: 'hsg_tinh')!;
     expect(sub.roundId, round.id);
     expect(sub.schoolYear, round.schoolYear);
     expect(sub.title, 'Học sinh giỏi cấp tỉnh · môn Văn');
@@ -23,7 +23,7 @@ void main() {
 
   test('returned with a reason, fixed and resent, sender is told', () {
     final s = FamilyHubState();
-    final sub = s.submitScholarship(studentName: 'Bé Bắp', personId: 'p_bap', achievement: '', category: 'khac');
+    final sub = s.submitScholarship(studentName: 'Bé Bắp', personId: 'p_bap', achievement: '', category: 'khac')!;
     s.reviewScholarship(sub.id, approve: false, note: 'Thiếu ảnh giấy khen');
     expect(s.computeInboxNotifications().any((n) => n.title.contains('được trả lại')), isTrue);
     final mine = s.myScholarshipSubmissions.firstWhere((x) => x.id == sub.id);
@@ -39,7 +39,7 @@ void main() {
     final s = FamilyHubState();
     final round = s.openScholarshipRound!;
     final before = s.fundTotals(round.fundCampaignId).spent;
-    final sub = s.submitScholarship(studentName: 'Nguyễn Minh An', personId: 'm8', achievement: '', category: 'dai_hoc');
+    final sub = s.submitScholarship(studentName: 'Nguyễn Minh An', personId: 'm8', achievement: '', category: 'dai_hoc')!;
     s.reviewScholarship(sub.id, approve: true, reward: 1000000);
     final id = 'aw_${sub.id}';
     expect(s.markScholarshipAwarded(id), isTrue);
@@ -56,7 +56,7 @@ void main() {
     final s = FamilyHubState();
     s.setActingMember('fm5'); // grandma: not on the clan board
     expect(s.canReviewScholarship, isFalse);
-    final sub = s.submitScholarship(studentName: 'Nguyễn Minh An', personId: 'm8', achievement: '', category: 'hsg_truong');
+    final sub = s.submitScholarship(studentName: 'Nguyễn Minh An', personId: 'm8', achievement: '', category: 'hsg_truong')!;
     expect(s.reviewScholarship(sub.id, approve: true), isFalse);
     expect(
         s.addScholarshipAward(const ScholarshipAward(

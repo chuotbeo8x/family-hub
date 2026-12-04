@@ -6224,6 +6224,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (hasClan) {
         fundNotifications(now).forEach(addItem);
       }
+      if (isModuleEnabled(OptionalModule.scholarship, AppSpace.clan)) {
+        scholarshipCeremonyNotes(now).forEach(addItem);
+      }
       // Scholarship round closing within a week.
       final round = openScholarshipRound;
       final due = round == null ? null : parseDdMmYyyy(round.deadline);
@@ -9794,7 +9797,34 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// The scholarship board: clan admins and editors.
   bool get canReviewScholarship => hasClanDuty(ClanDuty.scholarship);
 
-  ScholarshipSubmission submitScholarship({
+  /// Why a submission cannot be sent now, or null when it can: the open
+  /// round's deadline has passed, or the same person already has this
+  /// achievement waiting or approved in the round.
+  String? scholarshipBlockReason({
+    required String studentName,
+    String personId = '',
+    String category = '',
+    DateTime? now,
+  }) {
+    if (studentName.trim().isEmpty) return 'Chọn người được khen.';
+    final round = openScholarshipRound;
+    final d = now ?? DateTime.now();
+    final due = round == null ? null : parseDdMmYyyy(round.deadline);
+    if (due != null && DateTime(d.year, d.month, d.day).isAfter(due)) {
+      return 'Đợt ${round!.schoolYear} đã hết hạn nộp (${round.deadline}).';
+    }
+    final year = round?.schoolYear ?? schoolYearOf(d);
+    final same = _scholarshipSubmissions.any((x) =>
+        x.status != 'rejected' &&
+        (personId.isNotEmpty ? x.personId == personId : x.studentName == studentName.trim()) &&
+        x.category == category &&
+        (round != null ? x.roundId == round.id : x.schoolYear == year));
+    if (same) return '${studentName.trim()} đã được nộp thành tích này trong đợt rồi.';
+    return null;
+  }
+
+  /// Null when [scholarshipBlockReason] says no.
+  ScholarshipSubmission? submitScholarship({
     required String studentName,
     String personId = '',
     required String achievement,
@@ -9802,6 +9832,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     String category = '',
     String? photoPath,
   }) {
+    if (scholarshipBlockReason(studentName: studentName, personId: personId, category: category) != null) {
+      return null;
+    }
     final round = openScholarshipRound;
     final sub = ScholarshipSubmission(
       id: 'ss_${DateTime.now().microsecondsSinceEpoch}',
@@ -9832,6 +9865,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (sub.status != 'rejected' || !myScholarshipSubmissions.any((x) => x.id == id)) {
       return false;
     }
+    // The round has been closed: too late to send again.
+    if (scholarshipRoundById(sub.roundId)?.closed ?? false) return false;
     _scholarshipSubmissions[i] = sub.copyWith(
       achievement: achievement.trim(),
       category: category,
@@ -9894,6 +9929,57 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return true;
   }
 
+  /// The sender takes back a submission not yet reviewed.
+  bool withdrawScholarship(String id) {
+    final sub = _scholarshipSubmissions.where((x) => x.id == id).firstOrNull;
+    if (sub == null || sub.status != 'pending' || !myScholarshipSubmissions.any((x) => x.id == id)) {
+      return false;
+    }
+    _scholarshipSubmissions.removeWhere((x) => x.id == id);
+    _commit();
+    return true;
+  }
+
+  /// Why the reward cannot be handed over through the fund now.
+  String? awardBlockReason(ScholarshipAward a) {
+    final campaign = fundCampaignById(roundOfAward(a)?.fundCampaignId ?? '');
+    if (campaign == null || a.rewardAmount <= 0) return null;
+    if (campaign.closed) return 'Đợt quỹ ${campaign.title} đã đóng sổ. Mở lại đợt hoặc đổi quỹ của đợt khuyến học.';
+    return null;
+  }
+
+  /// "Lễ trao thưởng" within 3 days, for the family of each student still
+  /// to be awarded.
+  List<HubNotification> scholarshipCeremonyNotes(DateTime now) {
+    final out = <HubNotification>[];
+    final me = currentActorPersonId;
+    final today = DateTime(now.year, now.month, now.day);
+    for (final r in _scholarshipRounds) {
+      final day = parseDdMmYyyy(r.awardDate);
+      if (day == null) continue;
+      final left = day.difference(today).inDays;
+      if (left < 0 || left > 3) continue;
+      final mine = awardsInRound(r.id).where((a) {
+        if (a.claimed) return false;
+        if (a.memberIds.contains(me)) return true;
+        final sub = _scholarshipSubmissions.where((x) => 'aw_${x.id}' == a.id).firstOrNull;
+        return sub != null && sub.submittedById == me;
+      }).toList();
+      if (mine.isEmpty) continue;
+      out.add(HubNotification(
+        id: 'live_scholar_day_${r.id}',
+        space: AppSpace.clan,
+        priority: NotificationPriority.p2Reminder,
+        category: NotificationCategory.task,
+        title: 'Lễ trao khuyến học ${left == 0 ? 'hôm nay' : 'còn $left ngày'}',
+        body: '${mine.map((a) => a.studentName).toSet().join(', ')} được nhận thưởng ngày ${r.awardDate}.',
+        createdAtIso: now.toIso8601String(),
+        timeLabel: r.awardDate,
+      ));
+    }
+    return out;
+  }
+
   /// Hands the reward over: logged as an expense of the round's fund
   /// campaign (when it has one), so the clan fund balance follows.
   bool markScholarshipAwarded(String id) {
@@ -9901,6 +9987,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final i = _scholarshipAwards.indexWhere((a) => a.id == id);
     if (i == -1 || _scholarshipAwards[i].claimed) return false;
     final a = _scholarshipAwards[i];
+    if (awardBlockReason(a) != null) return false;
     final campaign = roundOfAward(a)?.fundCampaignId ?? '';
     var entryId = '';
     if (campaign.isNotEmpty && a.rewardAmount > 0 && fundCampaignById(campaign) != null) {
@@ -10884,6 +10971,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   bool removeScholarshipAward(String id) {
     if (!canReviewScholarship) return false;
+    // A reward already paid from the fund: take that spending back too.
+    final a = _scholarshipAwards.where((x) => x.id == id).firstOrNull;
+    if (a != null && a.claimed && a.fundEntryId.isNotEmpty) {
+      voidFundEntry(a.fundEntryId, reason: 'Xoá khuyến học ${a.studentName}');
+    }
     _scholarshipAwards.removeWhere((a) => a.id == id);
     _commit();
     return true;

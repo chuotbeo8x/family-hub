@@ -113,7 +113,7 @@ void main() {
       final s = FamilyHubState();
       final awards = s.scholarshipsForSpace(AppSpace.clan).length;
       final sub = s.submitScholarship(
-          studentName: 'Bé Bắp', achievement: 'Bé ngoan', schoolYear: '2026-2027');
+          studentName: 'Bé Bắp', achievement: 'Bé ngoan', schoolYear: '2026-2027')!;
       expect(s.pendingScholarships.any((x) => x.id == sub.id), isTrue);
       expect(s.reviewScholarship(sub.id, approve: true, reward: 500000), s.canReviewScholarship);
       if (s.canReviewScholarship) {

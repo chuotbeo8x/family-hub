@@ -177,7 +177,19 @@ class ScholarshipView extends StatelessWidget {
                     : 'Đang chờ duyệt',
                 trailing: s.status == 'rejected'
                     ? HubRowAction(label: 'Sửa, nộp lại', onPressed: () => showScholarshipSubmitForm(context, resubmit: s))
-                    : null,
+                    : HubRowAction(
+                        label: 'Rút lại',
+                        outlined: true,
+                        onPressed: () async {
+                          final ok = await confirmDeleteDialog(
+                            context,
+                            title: 'Rút hồ sơ của ${s.studentName}?',
+                            message: 'Ban khuyến học sẽ không thấy hồ sơ này nữa. Bạn nộp lại được khi còn hạn.',
+                            confirmLabel: 'Rút lại',
+                          );
+                          if (ok) state.withdrawScholarship(s.id);
+                        },
+                      ),
               ),
           ]),
         ],
@@ -379,6 +391,11 @@ class _AwardList extends StatelessWidget {
 }
 
 void _markAwarded(BuildContext context, FamilyHubState state, ScholarshipAward a) {
+  final block = state.awardBlockReason(a);
+  if (block != null) {
+    showHubSnackBar(context, block, icon: Icons.info_outline_rounded);
+    return;
+  }
   if (!state.markScholarshipAwarded(a.id)) return;
   final r = state.roundOfAward(a);
   showHubSnackBar(
@@ -533,8 +550,11 @@ Future<void> showScholarshipSubmitForm(BuildContext context,
     saveLabel: 'Gửi ban khuyến học',
     onSave: (pageCtx, _) {
       if (resubmit != null) {
-        state.resubmitScholarship(resubmit.id,
-            achievement: detailCtrl.text, category: category, photoPath: photo);
+        if (!state.resubmitScholarship(resubmit.id,
+            achievement: detailCtrl.text, category: category, photoPath: photo)) {
+          showHubSnackBar(pageCtx, 'Đợt khuyến học này đã đóng, không nộp lại được.');
+          return false;
+        }
       } else {
         if (ids.isEmpty) {
           showHubSnackBar(pageCtx, 'Chọn người được khen.');
@@ -542,6 +562,12 @@ Future<void> showScholarshipSubmitForm(BuildContext context,
         }
         if (category == 'khac' && detailCtrl.text.trim().isEmpty) {
           showHubSnackBar(pageCtx, 'Ghi rõ thành tích.');
+          return false;
+        }
+        final block = state.scholarshipBlockReason(
+            studentName: name, personId: ids.first, category: category);
+        if (block != null) {
+          showHubSnackBar(pageCtx, block);
           return false;
         }
         state.submitScholarship(
