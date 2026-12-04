@@ -118,4 +118,18 @@ void main() {
     expect(miniApps.first.isWeb, isTrue);
     expect(miniApps.length, 4);
   });
+
+  test('small bills never give a negative part; overpaid is flagged', () {
+    final a = splitAmounts(1500, [1, 1, 1]);
+    expect(a.reduce((x, y) => x + y), 1500);
+    expect(a.every((x) => x >= 0), isTrue);
+    expect(a, [500, 500, 500]);
+    final b = splitAmounts(100000, [1, 1, 1]);
+    expect(b.reduce((x, y) => x + y), 100000);
+    expect(b.every((x) => x % 1000 == 0 || x == b.first), isTrue);
+    final s = FamilyHubState();
+    final r = s.addSplit(title: 'Ăn', total: 300000, names: ['A', 'B']);
+    s.setSplitAdvanced(r.id, 0, 400000);
+    expect(s.splits.first.overpaid, 100000);
+  });
 }

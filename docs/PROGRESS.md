@@ -8,6 +8,7 @@
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
+- 04/12/2026 — Vòng B, Tiện ích: Chia tiền không còn phần âm khi hoá đơn nhỏ (trước đây 1.500 đ chia 3 có người -500 đ), phần lẻ chia cho người dư nhiều nhất thay vì dồn hết cho người đầu; cột Đã ứng cộng lại nhiều hơn tổng thì báo kiểm tra lại thay vì tính chuyển khoản sai; Tử vi ghi rõ "tuổi âm" (tuổi mụ) vì sao chiếu, kim lâu tính theo tuổi này. 1 test mới.
 - 04/12/2026 — Vòng B, Hồ sơ thành viên: tuổi tính đúng theo ngày sinh (trước đây chưa tới sinh nhật vẫn bị cộng 1 tuổi); người đã mất không còn hiện "Sinh nhật sau N ngày"; sinh ngày 29/02 thì năm không nhuận nhắc vào 28/02, ngày 31 không bị nhảy sang tháng sau. 2 test mới.
 - 04/12/2026 — Vòng B, Ghi chú: sửa ghi chú thì ghi lại người sửa (trước đây vẫn để tên người tạo) và giờ sửa; danh sách xếp ghim trước, rồi ghi chú mới sửa lên đầu; Wi-Fi kiểm tra mật khẩu trước khi lưu (WPA 8 đến 63 ký tự, WEP 5 hoặc 13) để mã QR vào được mạng; nút sao chép của ghi chú Wi-Fi chép cả tên mạng và mật khẩu. 2 test mới.
 - 04/12/2026 — Vòng B, SOS: khi chọn gọi 115 trước, nút gọi người thân đầu tiên không còn hiện hai lần; gọi không được thì màn sau ghi "Không gọi được …, gọi người khác bên dưới" thay vì "Đã gọi"; số điện thoại được làm sạch trước khi gọi (bỏ dấu cách, chấm, gạch), số trùng chỉ giữ một; lưu cài đặt SOS thì báo số thiếu chữ số (115, 113, 114, 112 vẫn hợp lệ); khi không lấy được vị trí mới, tin nhắn ghi rõ "vị trí lấy trước đó, có thể đã đổi". 4 test mới.

@@ -257,6 +257,11 @@ class SplitDetailScreen extends StatelessWidget {
           HubGap.xs,
           if (r.advancedTotal == 0)
             Text('Nhập cột Đã ứng để biết ai chuyển cho ai.', style: HubText.bodySmall(context))
+          else if (r.overpaid > 0)
+            Text(
+                'Cột Đã ứng cộng lại nhiều hơn tổng ${_vnd(state, r.overpaid)}. '
+                'Kiểm tra lại số đã ứng hoặc sửa tổng tiền.',
+                style: HubText.bodySmall(context).copyWith(color: HubColors.danger(context).fg))
           else if (transfers.isEmpty)
             Text(r.missing > 0 ? 'Chưa ai phải chuyển cho ai.' : 'Đã đủ, không ai phải chuyển thêm.',
                 style: HubText.bodySmall(context))
@@ -829,7 +834,7 @@ class _TuViScreenState extends State<TuViScreen> {
         children: [
           Text(p.name, style: HubText.title(context).copyWith(fontWeight: FontWeight.w700)),
           Text(
-            '${VietnameseLunarCalendar.getCanChiYear(p.year)} (${p.year}) · tuổi ${tvGiap[chiOfYear(p.year)]} · ${p.male ? 'nam' : 'nữ'}, $age tuổi',
+            '${VietnameseLunarCalendar.getCanChiYear(p.year)} (${p.year}) · tuổi ${tvGiap[chiOfYear(p.year)]} · ${p.male ? 'nam' : 'nữ'}, $age tuổi âm',
             style: HubText.caption(context),
           ),
           HubGap.xs,

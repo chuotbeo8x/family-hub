@@ -81,6 +81,9 @@ class SplitRecord {
   /// Part of the total nobody has put in yet.
   int get missing => total - advancedTotal;
 
+  /// Put in more than the total: a typo in "Đã ứng" or in the total.
+  int get overpaid => advancedTotal > total ? advancedTotal - total : 0;
+
   /// Everyone has paid in and nobody is owed anything.
   bool get settled => missing <= 0 && shares.every((s) => s.balance == 0);
 
@@ -129,17 +132,26 @@ class SplitRecord {
   }
 }
 
-/// Splits [total] by [weights] (1 = one full share). Amounts are rounded to
-/// 1.000 đ and the rounding is put on the first person so the sum matches.
+/// Splits [total] by [weights] (1 = one full share). Amounts are in
+/// steps of 1.000 đ when the bill is big enough (else to the đồng); the
+/// steps left over go to the largest leftovers, the last few đồng to the
+/// first person, so the sum always matches and nobody gets a negative part.
 List<int> splitAmounts(int total, List<double> weights) {
   if (weights.isEmpty) return const [];
   final sum = weights.fold<double>(0, (a, w) => a + w);
-  if (sum <= 0) return List.filled(weights.length, 0);
-  final out = [
-    for (final w in weights) ((total * w / sum) / 1000).round() * 1000,
-  ];
-  final diff = total - out.fold<int>(0, (a, v) => a + v);
-  out[0] += diff;
+  if (sum <= 0 || total <= 0) return List.filled(weights.length, 0);
+  final unit = total >= 1000 * weights.length ? 1000 : 1;
+  final exact = [for (final w in weights) total * w / sum];
+  final out = [for (final e in exact) (e / unit).floor() * unit];
+  var left = total - out.fold<int>(0, (a, v) => a + v);
+  final order = List<int>.generate(weights.length, (i) => i)
+    ..sort((a, b) => (exact[b] - out[b]).compareTo(exact[a] - out[a]));
+  for (final i in order) {
+    if (left < unit) break;
+    out[i] += unit;
+    left -= unit;
+  }
+  out[0] += left;
   return out;
 }
 
