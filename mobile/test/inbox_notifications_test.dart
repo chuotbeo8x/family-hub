@@ -45,6 +45,11 @@ void main() {
   testWidgets('tapping a bill reminder opens the finance module',
       (tester) async {
     final state = FamilyHubState();
+    // Due today whatever the date, so it is reminded.
+    state.addRecurringBill(RecurringBill(
+        id: 'bill_t', title: 'Internet Cáp Quang & Truyền Hình', estimatedAmount: 265000,
+        dueDayOfMonth: DateTime.now().day));
+    state.removeRecurringBill('bill_2');
     await openInbox(tester, state);
 
     final bill = find.text('Internet Cáp Quang & Truyền Hình');

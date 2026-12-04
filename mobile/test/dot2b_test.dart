@@ -47,12 +47,12 @@ void main() {
   group('DEC-011 loan installment', () {
     test('Đóng kỳ takes one payment off and logs an expense, again undoes', () {
       final s = FamilyHubState();
-      final loan = s.loans.firstWhere((l) => !l.paidThisMonth);
-      final before = s.expenses.length;
       final now = DateTime(2026, 11, 28);
+      final loan = s.loans.firstWhere((l) => !l.paidIn(now) && l.remainingAmount > 0);
+      final before = s.expenses.length;
       s.toggleLoanPaid(loan.id, now: now);
       final after = s.loans.firstWhere((l) => l.id == loan.id);
-      expect(after.paidThisMonth, isTrue);
+      expect(after.paidIn(now), isTrue);
       expect(after.remainingAmount,
           loan.remainingAmount - (loan.monthlyPayment < loan.remainingAmount ? loan.monthlyPayment : loan.remainingAmount));
       expect(s.expenses.length, before + 1);

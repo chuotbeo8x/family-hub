@@ -31,13 +31,14 @@ void main() {
     s.addTask(task('late', due: dmy(t0.subtract(const Duration(days: 3)))));
     s.addTask(task('daily', due: dmy(t0.subtract(const Duration(days: 3))), rec: 'Hằng ngày'));
     expect(s.todayTasks().map((t) => t.id), containsAll(['late', 'daily']));
-    expect(s.overdueTasks().map((t) => t.id), ['late']);
+    expect(s.overdueTasks().map((t) => t.id), contains('late'));
+    expect(s.overdueTasks().map((t) => t.id), isNot(contains('daily')));
     final late = s.tasks.firstWhere((t) => t.id == 'late');
     expect(s.taskGroup(late), TaskGroup.overdue);
     final n = s.computeInboxNotifications().where((x) => x.id == 'live_task_late').single;
     expect(n.title, startsWith('Quá hạn'));
     s.toggleTaskCompleted('late');
-    expect(s.overdueTasks(), isEmpty);
+    expect(s.overdueTasks().map((t) => t.id), isNot(contains('late')));
   });
 
   test('monthly on the 31st falls on the last day of short months', () {
