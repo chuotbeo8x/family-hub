@@ -1,0 +1,119 @@
+# Bàn giao: đồng bộ Firebase (tạm dừng 2026-12-04)
+
+Tài liệu này dành cho phiên làm việc tiếp theo, để làm tiếp từ đúng chỗ dừng mà không cần lịch sử trò chuyện.
+
+## 1. Tình trạng
+
+| Phần | Kế hoạch | Tình trạng |
+|---|---|---|
+| Phần 1: đồng bộ gia đình | `docs/superpowers/plans/2026-12-04-dong-bo-firebase.md` | Xong, đã kiểm tra tổng, đã build bản thử |
+| Phần 1.5: vá sau kiểm tra | `docs/superpowers/plans/2026-12-04-dong-bo-1-5.md` | Xong bước 1, 2, 3a, 3, 4. **Còn bước 5, 6** |
+| Phần 2: Dòng họ | `docs/superpowers/plans/2026-12-04-dong-bo-dong-ho.md` | Kế hoạch xong, chưa làm |
+| Phần 3: Thông báo đẩy | (chưa có) | Chưa viết kế hoạch. Ý chính nằm cuối kế hoạch phần 1 ("Các phần sau") |
+| Phần 4: Ảnh, web, Két | (chưa có) | Như trên |
+
+Các commit của phần 1.5 (nhánh `claude/wonderful-sagan-es6zcz`, đã merge vào `main`):
+
+| Bước | Nội dung | Commit |
+|---|---|---|
+| 1 | Đặt và huỷ nhắc giờ theo dữ liệu từ máy khác; mã nhắc thuốc ngẫu nhiên | 9f7e4d0 |
+| 2 | Người vào nhà hiện trong danh sách thành viên (`cm_<uid>`); máy không được gửi thì lấy bản server khi mở lại | e9f9e60, fbad9bf |
+| 3a | Quỹ họ và khuyến học không còn gửi vào `families/` (`retiredFromFamily`) | c2106d1 |
+| 3 | Hồ sơ người trong gia đình (`persons`, chỉ thêm/sửa) và ngân sách gia đình (`familySubKey`) | 20f5e2f, 046aba4 |
+| 4 | Mở app lúc mất mạng vẫn gửi được, nhờ shadow đã lưu | 8402794 |
+
+Số test lúc dừng: 565, tất cả đều qua.
+
+### Ba lựa chọn người dùng đã chốt cho Dòng họ
+1. Quản trị và biên tập chi được tạo mã mời. Có mã là vào luôn, không chờ duyệt.
+2. Người trong nhà không tự vào họ theo nhau. Mỗi người tự nhập mã.
+3. Chỉ gửi lên phía của họ đó. Họ nội gửi bên nội, bản thân và vợ/chồng. Họ ngoại thì ngược lại.
+
+Kế hoạch Dòng họ đã viết theo đúng ba lựa chọn này. Việc cần sửa trong kế hoạch trước khi làm:
+- **Task 1:** phần "đổi quỹ và khuyến học sang `clan` + `retiredFromFamily`" đã làm ở bước 3a của 1.5. Task 1 chỉ còn bật phạm vi `clan` và `spaceSubKey`.
+- **Mục "Cần bạn quyết định":** đã có câu trả lời, ghi lại là "Đã chốt".
+
+## 2. Cách làm tiếp
+
+1. Cài môi trường (mục 3).
+2. Dùng skill `superpowers:subagent-driven-development` với `docs/superpowers/plans/2026-12-04-dong-bo-1-5.md` và làm **bước 5, rồi bước 6**.
+   - Sổ theo dõi (`.superpowers/sdd/...`) không có trên git. Tạo lại bằng cách chép mục 5 dưới đây vào `progress.md` của workspace.
+   - Bước 6: cập nhật README và PROGRESS, kiểm tra tổng cả 1.5 bằng model mạnh nhất (gộp các lỗi nhỏ ở mục 5 vào), sửa một lượt, rồi build bản v8.
+3. Sau đó làm phần 2 (Dòng họ) theo kế hoạch, cũng bằng cách đó.
+4. Phần 3 và 4: viết kế hoạch (skill `superpowers:writing-plans`) bằng model mạnh nhất. Đưa người dùng duyệt rồi mới làm.
+
+Chọn model:
+- Làm từng bước và kiểm tra từng bước: **Sonnet** (theo yêu cầu người dùng).
+- Kiểm tra tổng cuối mỗi phần và viết kế hoạch mới: model mạnh nhất.
+- Người điều hành không tự sửa code. Chỉ giao việc, đọc báo cáo, quyết chỗ chưa rõ (ghi "Ruling" vào sổ) và ghi tiến độ.
+
+## 3. Cài môi trường (phiên mới)
+
+Flutter và Android SDK của phiên trước nằm trong thư mục tạm, nên đã mất. Cần cài lại:
+- **Flutter 3.50.1** (stable, revision ae9b586f34): `git clone -b stable https://github.com/flutter/flutter.git` vào thư mục tạm, checkout đúng tag `3.50.1` nếu cần, rồi `export PATH=<thư mục>/flutter/bin:$PATH`.
+- **Android SDK** (chỉ cần để build APK): cài cmdline-tools, rồi `flutter config --android-sdk <đường dẫn>`. Java có sẵn trong container.
+- **Chạy test:** `cd mobile && flutter pub get && flutter test`. Phải in "All tests passed".
+- **Test luật Firestore** (khi sửa `firebase/firestore.rules`): `cd firebase && npm install && npm test`. Lệnh này cần Java cho emulator.
+
+## 4. Quy tắc dự án
+
+- Chỉ commit khi toàn bộ `flutter test` (trong `mobile/`) in "All tests passed".
+- Không chạy `dart format` cho file có sẵn.
+- `flutter analyze lib`: không thêm cảnh báo mới. Các cảnh báo đã chấp nhận:
+  - các deprecation của material.dart;
+  - `unnecessary_import` ở `kinship_lookup_screen.dart:5` và `vault_screen.dart:2`.
+- Chữ trên giao diện:
+  - tiếng Việt đơn giản, không emoji;
+  - ở chế độ người cao tuổi, chữ không xuống dòng;
+  - nút xoá có viền đỏ;
+  - menu "⋮" mở bottom sheet.
+- Dữ liệu cá nhân, dòng họ, Két, dữ liệu dùng thử và demo không bao giờ lên `families/`.
+- Commit viết bằng tiếng Việt, kết thúc bằng hai dòng:
+  ```
+  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+  Claude-Session: https://claude.ai/code/session_01GHXHECvfn3ahMhTavREWzd
+  ```
+  (Phiên mới dùng đúng dòng ghi công mà hệ thống của phiên đó đưa ra.)
+- Push: `git push -u origin <nhánh làm việc>`.
+- Build bản cho người dùng (chỉ bản v8, khoảng 33 MB):
+  `flutter build apk --release --split-per-abi --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols`
+  Gửi file `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`. Không gửi bản gộp (94 MB).
+- Firebase:
+  - project `gia-ky`, gói `com.giaky.familyhub`;
+  - khoá ký thử `mobile/android/app/familyhub-dev.jks`, mật khẩu `familyhub-dev`, alias `familyhub`.
+
+## 5. Sổ theo dõi phần 1.5 (chép vào `progress.md`)
+
+```
+# SDD ledger — plan: docs/superpowers/plans/2026-12-04-dong-bo-1-5.md
+Task 1: complete (a9c181c..9f7e4d0)
+Task 2: complete (9f7e4d0..fbad9bf)
+Task 3a: complete (5e65c56..c2106d1)
+Task 3: complete (c2106d1..046aba4)
+Task 4: complete (046aba4..8402794)
+Next: Task 5 (BASE = HEAD hiện tại), then Task 6.
+
+Rulings:
+- Phase-1 leak: fundCampaigns/fundEntries/scholarshipRounds/scholarshipSubmissions had no spaceOwner and synced into families/. Fixed by Task 3a (clan scope + retiredFromFamily, no DeleteOp).
+- clearFamilyData no longer wipes fund/scholarship (now clan-scoped); Phần 2 clearClanData handles clan wipe.
+- Non-writable routes (e.g. spaceSettings on non-admin) take the server copy on pull.
+- persons: upsertOnly; deleted/merged persons kept in shadow so they don't come back; only persons in the family member list are sent; the user's own record (with phone) is sent by design.
+- Offline start: push allowed before first pull only when a saved shadow exists; routes absent from the saved shadow wait for the first pull. sync_resilience_test "mất mạng lúc mở lại" updated to this behaviour.
+- T5 store test: only via MemoryKeyValueStore + migrateSyncKeys (sqflite not testable in flutter test). T5 must pass the new sync store to the engine.
+
+Minor deferred (để kiểm tra tổng của 1.5 phân loại):
+- T1: _scheduleTaskReminder/_scheduleEventReminder futures not catchError'd; duplicate alarmId in one remote list.
+- T2: members event during in-flight fetch dropped; _membersFetching cleared across stop/start; stale cm_* after watch outage; silent members fetch errors; a hand-deleted cm_* member comes back (hide delete for cm_* in UI).
+- T3a: fundAccount still reset by clearFamilyData while fund records stay.
+- T3: persons stay on server forever (upsertOnly); _familyPersonIds needs full JSON; undo treats categoryBudgets as one value; kept shadow persons never pruned.
+- T4: counter (pillsLeft) can double-count if app is killed inside the 8 s commit window (more likely when offline); a non-offline pull error is hidden behind "offline" after a pre-pull push; no test for a pull reading the server while queued writes are in flight; crash inside _clearLocal between data save and forgetShadow can queue mass DeleteOps (pre-existing).
+```
+
+## 6. Việc người dùng cần làm trên Firebase
+
+- **Ngay bây giờ (nếu chưa làm):** đưa luật lên.
+  - Cách 1: `cd firebase && npx firebase login && npx firebase deploy --only firestore:rules,firestore:indexes --project gia-ky`.
+  - Cách 2: dán nội dung `firebase/firestore.rules` vào Console → Firestore → Rules → Publish.
+- **Sau phần 2:** đưa luật mới lên bằng cùng lệnh.
+- **Trước phần 3:** bật Cloud Functions và Cloud Messaging.
+- **Trước phần 4:** bật Storage và đăng ký app web.
