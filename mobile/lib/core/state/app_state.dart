@@ -7942,9 +7942,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   Future<void> removeMedicine(String groupKey) async {
-    final ids = _medicineDoses.where((d) => d.groupKey == groupKey).map((d) => d.alarmId).toList();
+    final ids = _medicineDoses.where((d) => d.groupKey == groupKey).map((d) => d.alarmId).toSet();
+    // Xoá hết trong một lần (đồng bộ) rồi mới huỷ nhắc: hoàn tác chụp ảnh
+    // ngay sau lệnh xoá, nên mọi liều phải biến mất trước lần await đầu tiên.
+    _medicineDoses.removeWhere((d) => ids.contains(d.alarmId));
+    _medicineStocks.removeWhere((x) => ids.contains(x.alarmId));
+    _commit();
     for (final id in ids) {
-      await removeMedicineDose(id);
+      await alarmService.cancelReminder(id);
     }
   }
 
