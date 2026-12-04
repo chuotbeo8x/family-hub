@@ -61,6 +61,25 @@ void main() {
   });
 
   group('who', () {
+    test('numbers are cleaned, duplicates dropped, short ones flagged', () {
+      final s = stateWith([
+        const SosContact(name: 'Mai', phone: '0988 222.333'),
+        const SosContact(name: 'Mai 2', phone: '0988-222-333'),
+        hung,
+      ]);
+      expect(s.sosContacts.map((c) => c.phone), ['0988222333', hung.phone]);
+      expect(FamilyHubState.sosPhoneProblem('0988 22'), isNotNull);
+      expect(FamilyHubState.sosPhoneProblem('115'), isNull);
+      expect(FamilyHubState.sosPhoneProblem('+84 988 222 333'), isNull);
+    });
+
+    test('an old location is marked in the text', () {
+      final s = stateWith([mai]);
+      final m = s.buildSosMessage(at: DateTime(2026, 12, 4, 9), lat: 21.0, lng: 105.8, accuracyM: 12, locationIsOld: true);
+      expect(m, contains('có thể đã đổi'));
+      expect(m, isNot(contains('sai số')));
+    });
+
     test('configured people, in order, at most 3', () {
       final s = stateWith([hung, mai, an, tuan]);
       expect(s.sosContacts.map((c) => c.phone),
@@ -129,6 +148,24 @@ void main() {
       await t.pumpAndSettle();
       expect(s.sosLog.first.summary, contains('Đã gọi Trần Thị Mai'));
       expect(s.sosLog.first.isTest, isFalse);
+    });
+
+    testWidgets('115 first: each family member has one button; a failed call says so',
+        (t) async {
+      SosService.debugCallOverride = (n) async {
+        calls.add(n);
+        return SosCallResult.failed;
+      };
+      final s = stateWith([mai, hung], first: '115');
+      await pumpSos(t, s);
+      for (var i = 0; i < 5; i++) {
+        await t.pump(const Duration(seconds: 1));
+      }
+      await t.pump();
+      expect(calls, ['115']);
+      expect(find.textContaining('Không gọi được Cấp cứu 115'), findsOneWidget);
+      expect(find.text('Gọi Trần Thị Mai'), findsOneWidget);
+      expect(find.text('Gọi Nguyễn Hùng'), findsOneWidget);
     });
 
     testWidgets('cancel during the countdown calls nobody and is logged',

@@ -52,6 +52,8 @@ class _SosScreenState extends State<SosScreen> {
   final List<String> _done = [];
   bool _logged = false;
   bool _started = false;
+  bool _locFresh = false;
+  SosCallResult? _firstResult;
 
   @override
   void didChangeDependencies() {
@@ -74,7 +76,10 @@ class _SosScreenState extends State<SosScreen> {
     final battery = await SosService.batteryLevel();
     if (!mounted) return;
     setState(() {
-      if (loc != null) _loc = loc;
+      if (loc != null) {
+        _loc = loc;
+        _locFresh = !loc.isCachedLastKnown;
+      }
       _battery = battery;
     });
   }
@@ -97,6 +102,7 @@ class _SosScreenState extends State<SosScreen> {
       _done.add('thử: lúc thật sẽ gọi ${first.name}');
     } else {
       final r = await SosService.call(first.phone);
+      _firstResult = r;
       _done.add(switch (r) {
         SosCallResult.called => 'đã gọi ${first.name}',
         SosCallResult.dialer => 'đã mở cuộc gọi ${first.name}',
@@ -128,6 +134,7 @@ class _SosScreenState extends State<SosScreen> {
       accuracyM: _loc?.accuracyM,
       batteryPercent: _battery,
       isTest: widget.isTest,
+      locationIsOld: _loc != null && !_locFresh,
     );
     final ok = await NativeActionsService.sendSmsToMany(
       contacts.map((c) => c.phone).toList(),
@@ -288,7 +295,9 @@ class _SosScreenState extends State<SosScreen> {
 
   Widget _after() {
     final first = _state.sosFirstCall;
-    final others = _state.sosContacts.where((c) => c.phone != first.phone).toList();
+    final others = _state.sosContacts
+        .where((c) => FamilyHubState.sosDialable(c.phone) != FamilyHubState.sosDialable(first.phone))
+        .toList();
     final home = _state.userProfile.homeAddress.trim();
     final hasContacts = _state.sosContacts.isNotEmpty;
     // Built all at once (short list) so "Xong" is always reachable.
@@ -301,7 +310,9 @@ class _SosScreenState extends State<SosScreen> {
         Text(
           widget.isTest
               ? 'Đây là thử. Lúc thật, máy sẽ tự gọi ${first.name.split(' (').first}.'
-              : 'Đã gọi ${first.name.split(' (').first}',
+              : _firstResult == SosCallResult.failed
+                  ? 'Không gọi được ${first.name.split(' (').first}. Gọi người khác bên dưới.'
+                  : 'Đã gọi ${first.name.split(' (').first}',
           style: const TextStyle(
             fontSize: 26,
             fontWeight: FontWeight.w800,
@@ -332,13 +343,6 @@ class _SosScreenState extends State<SosScreen> {
             icon: Icons.local_hospital_rounded,
             label: 'Gọi cấp cứu 115',
             onTap: () => _call('115', '115'),
-          ),
-        if (first.phone == '115' && hasContacts)
-          _bigButton(
-            icon: Icons.call_rounded,
-            label: 'Gọi ${_state.sosContacts.first.name.split(' (').first}',
-            onTap: () => _call(
-                _state.sosContacts.first.name, _state.sosContacts.first.phone),
           ),
         const SizedBox(height: HubSpacing.sm),
         _addressCard(home),

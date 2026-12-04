@@ -2033,9 +2033,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
       saveLabel: 'Lưu',
       accentColor: AppTheme.loveRose,
       onSave: (pageCtx, setFormState) {
+        for (final c in sosList) {
+          final problem = FamilyHubState.sosPhoneProblem(c.phone.text);
+          if (problem != null) {
+            showHubSnackBar(pageCtx, '${c.name}: $problem');
+            return false;
+          }
+        }
+        final seen = <String>{};
         final contacts = [
           for (final c in sosList)
-            if (c.phone.text.trim().isNotEmpty)
+            if (c.phone.text.trim().isNotEmpty &&
+                seen.add(FamilyHubState.sosDialable(c.phone.text)))
               SosContact(name: c.name, phone: c.phone.text.trim()),
         ];
         state.updateUserProfile(p.copyWith(

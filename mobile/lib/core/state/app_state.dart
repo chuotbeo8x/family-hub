@@ -11255,22 +11255,43 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// People SOS calls (in order) and texts: the configured list, else the
   /// emergency contact, else the first quick-call contact. Max 3.
+  /// "0912 345.678" -> "0912345678"; a leading + is kept. What the phone
+  /// dials and what SOS compares.
+  static String sosDialable(String phone) {
+    final t = phone.trim();
+    final digits = t.replaceAll(RegExp(r'[^0-9]'), '');
+    return t.startsWith('+') ? '+$digits' : digits;
+  }
+
+  /// Why an SOS number would not work, or null. 115/113/114 are fine.
+  static String? sosPhoneProblem(String phone) {
+    final d = sosDialable(phone).replaceFirst('+', '');
+    if (d.isEmpty) return null;
+    if (const {'112', '113', '114', '115'}.contains(d)) return null;
+    if (d.length < 9 || d.length > 13) return 'Số "${phone.trim()}" chưa đủ số, kiểm tra lại.';
+    return null;
+  }
+
   List<SosContact> get sosContacts {
-    final configured =
-        _userProfile.sosContacts.where((c) => c.phone.trim().isNotEmpty).toList();
+    final seen = <String>{};
+    final configured = [
+      for (final c in _userProfile.sosContacts)
+        if (sosDialable(c.phone).isNotEmpty && seen.add(sosDialable(c.phone)))
+          SosContact(name: c.name, phone: sosDialable(c.phone)),
+    ];
     if (configured.isNotEmpty) return configured.take(3).toList();
     if (_userProfile.emergencyContactPhone.trim().isNotEmpty) {
       return [
         SosContact(
           name: _userProfile.emergencyContactName,
-          phone: _userProfile.emergencyContactPhone,
+          phone: sosDialable(_userProfile.emergencyContactPhone),
         ),
       ];
     }
     final quick = _seniorContacts.where((c) => c.phone.trim().isNotEmpty);
     return quick.isEmpty
         ? const []
-        : [SosContact(name: quick.first.name, phone: quick.first.phone)];
+        : [SosContact(name: quick.first.name, phone: sosDialable(quick.first.phone))];
   }
 
   /// Whom the countdown calls: the first family contact (default) or 115.
@@ -11298,6 +11319,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     double? accuracyM,
     int? batteryPercent,
     bool isTest = false,
+    bool locationIsOld = false,
   }) {
     final hh = at.hour.toString().padLeft(2, '0');
     final mm = at.minute.toString().padLeft(2, '0');
@@ -11307,7 +11329,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (lat != null && lng != null) {
       b.write(' Vị trí: https://maps.google.com/?q='
           '${lat.toStringAsFixed(6)},${lng.toStringAsFixed(6)}');
-      if (accuracyM != null) b.write(' (sai số ~${accuracyM.round()}m)');
+      if (locationIsOld) {
+        b.write(' (vị trí lấy trước đó, có thể đã đổi)');
+      } else if (accuracyM != null) {
+        b.write(' (sai số ~${accuracyM.round()}m)');
+      }
       b.write('.');
     } else {
       b.write(' Chưa lấy được vị trí.');
