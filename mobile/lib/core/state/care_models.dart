@@ -101,7 +101,11 @@ class MedTake {
     this.pills = 1,
   });
 
+  /// Mã để đồng bộ: mỗi liều mỗi ngày một lần đánh dấu (suy ra, không đọc lại).
+  String get id => '${alarmId}_$day';
+
   Map<String, dynamic> toJson() => {
+        'id': id,
         'alarmId': alarmId,
         'groupKey': groupKey,
         'day': day,

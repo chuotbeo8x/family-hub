@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
+import 'package:family_hub/core/sync/remote_store.dart';
 import 'package:family_hub/core/sync/sync_engine.dart';
 import 'package:family_hub/core/sync/sync_routes.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,6 +50,19 @@ class _Device {
     await state.flushPersistence();
     state.dispose();
   }
+}
+
+/// Kho trên máy không phải MemoryKeyValueStore: FamilyHubState khi đó
+/// chờ 300 ms mới lưu, giống SQLite thật.
+class _DebouncedStore implements LocalKeyValueStore {
+  final _inner = MemoryKeyValueStore();
+  @override
+  Future<Map<String, dynamic>?> readJson(String key) => _inner.readJson(key);
+  @override
+  Future<void> writeJson(String key, Map<String, dynamic> data) =>
+      _inner.writeJson(key, data);
+  @override
+  Future<void> deleteKey(String key) => _inner.deleteKey(key);
 }
 
 /// Cho các sự kiện từ server tới hết các máy.
@@ -286,5 +300,207 @@ void main() {
     await _settle();
     expect(b.state.tasks.map((t) => t.id).take(3), ['a1', 'b2', 'b1']);
     expect(_taskOf(b.state, 'b1').title, 'Việc B1 sửa');
+  });
+
+  test('Cài đặt Gia đình từ máy khác còn nguyên sau khi mở lại app', () async {
+    final before = b.state
+        .spaceSettings(AppSpace.family)
+        .enabledModules[OptionalModule.vehicles];
+    final next = !(before ?? false);
+    a.state.toggleModule(OptionalModule.vehicles, next, AppSpace.family);
+    await a.engine.flush();
+    await _settle();
+    expect(
+        b.state
+            .spaceSettings(AppSpace.family)
+            .enabledModules[OptionalModule.vehicles],
+        next);
+
+    // Bản sao cài đặt trong không gian đang dùng cũng khớp ngay.
+    final active = b.state.spacesOfType(AppSpace.family).firstWhere(
+        (i) => i.id == b.state.activeSpaceInstanceId(AppSpace.family));
+    expect(active.settings.enabledModules[OptionalModule.vehicles], next);
+
+    final ops = backend.opsApplied;
+    await b.close();
+    await b.reopen();
+    await b.start();
+    await _settle();
+    await b.engine.flush();
+    await _settle();
+
+    expect(
+        b.state
+            .spaceSettings(AppSpace.family)
+            .enabledModules[OptionalModule.vehicles],
+        next);
+    expect(
+        a.state
+            .spaceSettings(AppSpace.family)
+            .enabledModules[OptionalModule.vehicles],
+        next);
+    expect(backend.opsApplied, ops, reason: 'không gửi lại bản cũ');
+  });
+
+  test('Bản ghi hỏng từ server: danh sách trên máy còn nguyên, không xoá',
+      () async {
+    a.state.addTask(_task('t1', 'Việc tốt'));
+    await a.engine.flush();
+    await _settle();
+    expect(b.state.tasks.map((t) => t.id), contains('t1'));
+
+    // Máy C (phiên bản lỗi) ghi một việc thiếu tên đúng kiểu, cùng lô với
+    // một việc tốt.
+    final c = MemoryRemoteStore.client(backend, 'C');
+    await c.apply([
+      UpsertOp(
+          'families/$_family/tasks', 't2', _task('t2', 'Việc tốt 2').toJson()),
+      const UpsertOp(
+          'families/$_family/tasks', 'bad', {'id': 'bad', 'title': 123}),
+    ], deviceId: 'C');
+    await _settle();
+
+    for (final d in [a, b]) {
+      expect(d.state.tasks.map((t) => t.id), containsAll(['t1', 't2']),
+          reason: d.id);
+      expect(d.state.tasks.map((t) => t.id), isNot(contains('bad')));
+    }
+    final ops = backend.opsApplied;
+    await a.engine.flush();
+    await b.engine.flush();
+    await _settle();
+    expect(backend.opsApplied, ops, reason: 'không có lệnh xoá gửi đi');
+    expect((await c.fetchAll('families/$_family/tasks')).keys,
+        containsAll(['t1', 't2', 'bad']));
+
+    // Máy mới tải lần đầu khi server đang có bản hỏng.
+    final d = _Device('D', backend)..createFresh();
+    await d.start();
+    await _settle();
+    expect(d.state.tasks.map((t) => t.id), containsAll(['t1', 't2']));
+    expect(d.state.tasks.map((t) => t.id), isNot(contains('bad')));
+    expect(backend.opsApplied, ops);
+    expect(d.engine.status.value, SyncStatus.synced);
+    await d.engine.stop();
+  });
+
+  test('Chế độ dùng thử: không gửi gì, không khởi động được', () async {
+    a.state.completeOnboardingExploreMode();
+    final ops = backend.opsApplied;
+    a.state.addShoppingText('Dữ liệu mẫu');
+    a.state.addTask(_task('demo', 'Việc mẫu'));
+    await a.engine.flush();
+    await _settle();
+    expect(backend.opsApplied, ops);
+    expect(b.state.tasks.map((t) => t.id), isNot(contains('demo')));
+
+    await a.engine.stop();
+    expect(() => a.engine.start(familyId: _family), throwsStateError);
+  });
+
+  test('Đánh dấu uống thuốc ở A thì B thấy; bỏ đánh dấu cũng sang B', () async {
+    await a.state.addMedicineDose(
+      title: 'Thuốc huyết áp',
+      timeLabel: '08:00',
+      dosage: '1 viên',
+      memberName: 'Người A',
+    );
+    await a.engine.flush();
+    await _settle();
+    final alarmId = a.state.medicineDoses.single.alarmId;
+    expect(b.state.medicineDoses.map((d) => d.alarmId), contains(alarmId));
+
+    await a.state.toggleMedicineTaken(alarmId);
+    await a.engine.flush();
+    await _settle();
+    expect(a.state.medTakes, hasLength(1));
+    expect(b.state.medTakes.map((m) => m.alarmId), [alarmId]);
+
+    await a.state.toggleMedicineTaken(alarmId);
+    expect(a.state.medTakes, isEmpty);
+    await a.engine.flush();
+    await _settle();
+    expect(b.state.medTakes, isEmpty);
+  });
+
+  test('stop() khi start() đang chạy: không nghe, không gửi', () async {
+    final c = _Device('C', backend)..createFresh();
+    c.state.addTask(_task('c1', 'Việc của C'));
+    final starting = c.start();
+    await c.engine.stop();
+    await starting;
+    final ops = backend.opsApplied;
+    c.state.addTask(_task('c2', 'Việc C sau khi dừng'));
+    await c.engine.flush();
+    await _settle();
+    expect(backend.opsApplied, ops);
+    expect(c.engine.status.value, SyncStatus.off);
+
+    // Khởi động lại vẫn chạy đúng (bộ đếm giữ thay đổi không bị lệch):
+    // ô đếm không bị trừ hai lần khi bản vọng lại về sớm.
+    await c.start();
+    await _settle();
+    expect(b.state.tasks.map((t) => t.id), containsAll(['c1', 'c2']));
+    final at = DateTime(2026, 12, 1);
+    c.state.setMedicineStock(303, 10, 1, at: at);
+    await c.engine.flush();
+    await _settle();
+    c.state.setMedicineStock(303, 9, 1, at: at);
+    await c.engine.flush();
+    await _settle();
+    expect(c.state.medicineStockFor(303)?.pillsLeft, 9);
+    expect(b.state.medicineStockFor(303)?.pillsLeft, 9);
+    await c.engine.stop();
+  });
+
+  test('Bản ghi không thuộc Gia đình trên server bị bỏ qua', () async {
+    final c = MemoryRemoteStore.client(backend, 'C');
+    await c.apply([
+      UpsertOp(
+          'families/$_family/sharedNotes',
+          'n_personal',
+          const SharedNote(
+            id: 'n_personal',
+            title: 'Ghi chú riêng lọt lên',
+            content: 'x',
+            updatedBy: 'C',
+            spaceOwner: 'PERSONAL',
+          ).toJson()),
+    ], deviceId: 'C');
+    await _settle();
+    expect(a.state.sharedNotes.map((n) => n.id), isNot(contains('n_personal')));
+
+    final d = _Device('D', backend)..createFresh();
+    await d.start();
+    await _settle();
+    expect(d.state.sharedNotes.map((n) => n.id), isNot(contains('n_personal')));
+    await d.engine.stop();
+  });
+
+  test('Tắt app ngay sau khi nhận: mở lại không ghi đè máy khác', () async {
+    final e = _Device('E', backend, store: _DebouncedStore())..createFresh();
+    await e.start();
+    await _settle();
+
+    b.state.addTask(_task('k1', 'Bản đầu'));
+    await b.engine.flush();
+    await _settle();
+    b.state.updateTask(_taskOf(b.state, 'k1').copyWith(title: 'Bản mới'));
+    await b.engine.flush();
+    await _settle();
+    expect(_taskOf(e.state, 'k1').title, 'Bản mới');
+
+    // App bị tắt ngay: không kịp chờ 300 ms để lưu.
+    e.state.dispose();
+    await e.engine.stop();
+    await e.reopen();
+    await e.start();
+    await _settle();
+    await e.engine.flush();
+    await _settle();
+
+    expect(_taskOf(e.state, 'k1').title, 'Bản mới');
+    expect(_taskOf(b.state, 'k1').title, 'Bản mới');
+    await e.engine.stop();
   });
 }

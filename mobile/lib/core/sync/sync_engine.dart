@@ -83,6 +83,19 @@ bool _mapValueInScope(SyncRoute r, Object? v) => v is Map
     ? scopeOfItem(r, Map<String, dynamic>.from(v)) == _family
     : r.defaultScope == _family;
 
+/// Bản ghi server có thuộc Gia đình không (phòng thủ: server chỉ nên có
+/// dữ liệu Gia đình).
+bool _remoteInScope(SyncRoute r, Map<String, dynamic> data) {
+  switch (r.shape) {
+    case RouteShape.list:
+      return _inScope(r, data);
+    case RouteShape.mapOfDocs:
+      return _mapValueInScope(r, _unwrap(data));
+    case RouteShape.singleDoc:
+      return true;
+  }
+}
+
 /// Phần Gia đình của một bản JSON FamilyHubState (bản sao sâu).
 Map<String, dynamic> _projectFamily(Map<String, dynamic> json) {
   final out = <String, dynamic>{};
@@ -184,14 +197,23 @@ class SyncEngine {
 
   /// > 0: đang khởi động hoặc đang gửi; thay đổi từ server phải chờ.
   int _hold = 0;
+
+  /// Tăng mỗi lần start/stop, để start đang chạy dở biết mình đã bị huỷ.
+  int _gen = 0;
   final List<(SyncRoute, List<RemoteChange>)> _held = [];
 
   String get _base => 'families/$_familyId';
   String get _shadowKey => 'sync_shadow_$_familyId';
 
   /// Tải hết, trộn, gửi phần còn thiếu, rồi nghe thay đổi.
+  ///
+  /// Không chạy ở chế độ dùng thử: dữ liệu mẫu không bao giờ lên server.
   Future<void> start({required String familyId}) async {
+    if (_state.isExploreMode) {
+      throw StateError('Không đồng bộ ở chế độ dùng thử');
+    }
     if (_familyId != null) await stop();
+    final gen = ++_gen;
     _familyId = familyId;
     _status.value = SyncStatus.syncing;
     _hold++;
@@ -204,13 +226,16 @@ class SyncEngine {
       }
       await _pull();
     } finally {
-      _release();
+      if (gen == _gen) _release();
     }
+    // stop() (hoặc start khác) chen vào lúc đang tải: dừng ở đây.
+    if (gen != _gen || _familyId != familyId) return;
     _localSub = _state.localChanges.listen((_) => _schedulePush());
     await _push();
   }
 
   Future<void> stop() async {
+    _gen++;
     _debounceTimer?.cancel();
     _debounceTimer = null;
     await _localSub?.cancel();
@@ -220,6 +245,7 @@ class SyncEngine {
     }
     _watchSubs.clear();
     await _pushChain;
+    await _saveChain;
     _held.clear();
     _hold = 0;
     _familyId = null;
@@ -255,6 +281,8 @@ class SyncEngine {
 
   Future<void> _pushNow() async {
     if (_familyId == null) return;
+    // Dữ liệu mẫu (dùng thử) không bao giờ gửi lên.
+    if (_state.isExploreMode) return;
     if (!_pulled) {
       _hold++;
       try {
@@ -280,8 +308,11 @@ class SyncEngine {
     _hold++;
     try {
       await _remote.apply(ops, deviceId: _deviceId);
+      // Còn một khe rất nhỏ: app bị tắt sau khi server đã nhận mà trước khi
+      // shadow kịp lưu thì lần mở sau gửi lại cùng thao tác; IncrementOp khi
+      // đó bị cộng hai lần. Chấp nhận ở giai đoạn này.
       _shadow = after;
-      await _saveShadow();
+      await _persistThenSaveShadow();
       _lastSyncedAt = DateTime.now();
       _status.value = SyncStatus.synced;
     } on RemoteOfflineException {
@@ -301,10 +332,28 @@ class SyncEngine {
     } catch (_) {}
   }
 
+  /// Lưu dữ liệu trên máy TRƯỚC, rồi mới lưu shadow. Nếu shadow được lưu
+  /// trước mà app bị tắt ngay sau đó, lần mở sau sẽ coi dữ liệu cũ trên
+  /// máy là "sửa chưa gửi" và ghi đè thay đổi của máy khác.
+  Future<void> _persistThenSaveShadow() async {
+    try {
+      await _state.flushPersistence();
+    } catch (_) {}
+    await _saveShadow();
+  }
+
+  Future<void> _saveChain = Future.value();
+
+  /// Lưu nối đuôi nhau (không chờ), dùng khi nhận thay đổi từ server.
+  void _saveAll() {
+    _saveChain = _saveChain.then((_) => _persistThenSaveShadow());
+  }
+
   // ---------------------------------------------------------------- Tải về
 
   /// Tải hết dữ liệu Gia đình từ server rồi trộn với dữ liệu trên máy.
   Future<void> _pull() async {
+    final gen = _gen;
     Map<String, dynamic>? saved;
     final remoteAll = <String, Map<String, Map<String, dynamic>>>{};
     try {
@@ -312,7 +361,8 @@ class SyncEngine {
       for (final r in _routes) {
         final docs = await _remote.fetchAll('$_base/${r.collection}');
         remoteAll[r.jsonKey] = {
-          for (final e in docs.entries) e.key: _strip(e.value),
+          for (final e in docs.entries)
+            if (_remoteInScope(r, _strip(e.value))) e.key: _strip(e.value),
         };
       }
     } on RemoteOfflineException {
@@ -322,7 +372,7 @@ class SyncEngine {
       _status.value = SyncStatus.error;
       return;
     }
-    if (_familyId == null) return;
+    if (gen != _gen || _familyId == null) return;
 
     final hasShadow = saved != null;
     final prev = saved ?? const <String, dynamic>{};
@@ -432,11 +482,70 @@ class SyncEngine {
       }
     }
 
+    if (partial.isNotEmpty) {
+      try {
+        _state.applyRemoteJson(partial);
+      } catch (_) {
+        _applyPulledOneByOne(partial, local, shadow);
+      }
+    }
     _shadow = shadow;
-    if (partial.isNotEmpty) _state.applyRemoteJson(partial);
-    await _saveShadow();
+    await _persistThenSaveShadow();
     _pulled = true;
     _lastSyncedAt = DateTime.now();
+  }
+
+  /// Có dữ liệu server không đọc được: áp từng khoá, với danh sách thì
+  /// từng bản ghi. Bản hỏng giữ bản trên máy (nếu có) và bị bỏ khỏi
+  /// [shadow], nên không sinh lệnh xoá; bản trên máy sẽ được gửi đè lên.
+  void _applyPulledOneByOne(
+    Map<String, dynamic> partial,
+    Map<String, dynamic> local,
+    Map<String, dynamic> shadow,
+  ) {
+    for (final e in partial.entries) {
+      final r = syncRoutes[e.key]!;
+      try {
+        _state.applyRemoteJson({e.key: e.value});
+        continue;
+      } catch (_) {}
+      if (r.shape != RouteShape.list) {
+        final proj = _projectFamily({e.key: local[e.key]});
+        if (proj.containsKey(e.key)) {
+          shadow[e.key] = proj[e.key];
+        } else {
+          shadow.remove(e.key);
+        }
+        continue;
+      }
+      final localList = local[e.key] is List ? local[e.key] as List : const [];
+      final good = <dynamic>[];
+      final bad = <String>{};
+      for (final rec in e.value as List) {
+        try {
+          _state.applyRemoteJson({
+            e.key: [...good, rec]
+          });
+          good.add(rec);
+          continue;
+        } catch (_) {}
+        final id = _idOf(r, rec);
+        if (id == null) continue;
+        bad.add(id);
+        final mine = localList.where((x) => _idOf(r, x) == id).firstOrNull;
+        if (mine != null) good.add(_deepCopy(mine));
+      }
+      try {
+        _state.applyRemoteJson({e.key: good});
+      } catch (_) {}
+      final sl = shadow[e.key];
+      if (sl is List) {
+        shadow[e.key] = [
+          for (final x in sl)
+            if (!bad.contains(_idOf(r, x))) x,
+        ];
+      }
+    }
   }
 
   // ------------------------------------------------------- Nhận thay đổi
@@ -451,7 +560,7 @@ class SyncEngine {
   }
 
   void _release() {
-    _hold--;
+    if (_hold > 0) _hold--;
     if (_hold > 0) return;
     while (_held.isNotEmpty && _hold == 0 && _familyId != null) {
       final (r, changes) = _held.removeAt(0);
@@ -459,12 +568,30 @@ class SyncEngine {
     }
   }
 
+  /// Áp một lô thay đổi. Lô có bản ghi hỏng (máy đọc lỗi) thì áp từng
+  /// thay đổi một và bỏ qua riêng bản hỏng: dữ liệu trên máy và shadow của
+  /// bản đó giữ nguyên, nên không sinh lệnh xoá gửi ngược.
   void _applyRemote(SyncRoute r, List<RemoteChange> changes) {
+    try {
+      if (_applyBatch(r, changes)) return;
+      if (changes.length > 1) {
+        for (final c in changes) {
+          _applyBatch(r, [c]);
+        }
+      }
+    } catch (_) {
+      _status.value = SyncStatus.error;
+    }
+  }
+
+  /// false: dữ liệu nhận về không đọc được; không đổi gì.
+  bool _applyBatch(SyncRoute r, List<RemoteChange> changes) {
     final key = r.jsonKey;
     final json = _state.toJson();
     var localChanged = false;
     var pendingLeft = false;
     Object? newLocal;
+    Object? newShadow = _shadow[key];
 
     switch (r.shape) {
       case RouteShape.list:
@@ -476,6 +603,8 @@ class SyncEngine {
         var insertAt = 0;
         for (final c in changes) {
           final rem = c.data == null ? null : _strip(c.data!);
+          // Server chỉ nên có dữ liệu Gia đình; bản khác thì bỏ qua.
+          if (rem != null && !_inScope(r, rem)) continue;
           final si = indexIn(sList, c.id);
           final s =
               si == -1 ? null : Map<String, dynamic>.from(sList[si] as Map);
@@ -524,7 +653,7 @@ class SyncEngine {
           }
           localChanged = true;
         }
-        _shadow[key] = sList;
+        newShadow = sList;
         newLocal = list;
       case RouteShape.mapOfDocs:
         final map =
@@ -533,6 +662,7 @@ class SyncEngine {
             Map<String, dynamic>.from(_shadow[key] as Map? ?? const {});
         for (final c in changes) {
           final rem = c.data == null ? null : _unwrap(_strip(c.data!));
+          if (c.data != null && !_mapValueInScope(r, rem)) continue;
           if (c.data == null) {
             sMap.remove(c.id);
           } else {
@@ -552,13 +682,13 @@ class SyncEngine {
             localChanged = true;
           }
         }
-        _shadow[key] = sMap;
+        newShadow = sMap;
         newLocal = map;
       case RouteShape.singleDoc:
         for (final c in changes) {
           if (c.id != _singleDocId || c.data == null) continue;
           final rem = _unwrap(_strip(c.data!));
-          _shadow[key] = key == 'spaceSettings'
+          newShadow = key == 'spaceSettings'
               ? {'family': _deepCopy(rem)}
               : _deepCopy(rem);
           final l = _singleValue(r, json[key]);
@@ -578,12 +708,22 @@ class SyncEngine {
     }
 
     if (localChanged && newLocal != null) {
-      _state.applyRemoteJson({key: newLocal});
+      try {
+        _state.applyRemoteJson({key: newLocal});
+      } catch (_) {
+        return false; // shadow chưa đổi
+      }
     }
-    unawaited(_saveShadow());
+    if (newShadow == null) {
+      _shadow.remove(key);
+    } else {
+      _shadow[key] = newShadow;
+    }
+    _saveAll();
     _lastSyncedAt = DateTime.now();
     // Sau khi trộn mà máy vẫn khác server (ví dụ hai máy sửa cùng lúc),
     // gửi lại để hai bên khớp nhau.
     if (pendingLeft) _schedulePush();
+    return true;
   }
 }

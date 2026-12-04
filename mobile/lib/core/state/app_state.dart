@@ -1948,8 +1948,26 @@ class FamilyHubState extends ChangeNotifier {
   /// Ghi dữ liệu nhận từ máy khác. [partial] chỉ chứa các khoá cần thay;
   /// khoá khác giữ nguyên. Có lưu xuống máy nhưng không phát
   /// [localChanges], nên không sinh thao tác gửi ngược.
+  ///
+  /// Dữ liệu hỏng (đọc lỗi) thì trả lại như cũ rồi ném lỗi tiếp cho bên gọi.
   void applyRemoteJson(Map<String, dynamic> partial) {
-    _applyJson(partial, partial: true);
+    final now = toJson();
+    final backup = jsonDecode(jsonEncode({
+      for (final k in partial.keys)
+        if (now.containsKey(k)) k: now[k],
+    })) as Map<String, dynamic>;
+    try {
+      _applyJson(partial, partial: true);
+    } catch (_) {
+      try {
+        _applyJson(backup, partial: true);
+      } catch (_) {}
+      _invalidateComputedCaches();
+      rethrow;
+    }
+    // Giữ bản sao cài đặt trong SpaceInstance khớp, kẻo mở lại app thì
+    // bản cũ ghi đè lên cài đặt vừa nhận.
+    _syncActiveSpaceInstance();
     _invalidateComputedCaches();
     _schedulePersist();
     notifyListeners();
@@ -12514,6 +12532,16 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     ) {
       final raw = j[key] as List<dynamic>?;
       if (raw != null) {
+        if (partial) {
+          // Đọc hết trước; một bản ghi hỏng thì danh sách cũ còn nguyên.
+          final parsed = [
+            for (final e in raw) parser(e as Map<String, dynamic>),
+          ];
+          target
+            ..clear()
+            ..addAll(parsed);
+          return;
+        }
         target
           ..clear()
           ..addAll(raw.map((e) => parser(e as Map<String, dynamic>)));
