@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../notifications/local_alarm_service.dart';
 import '../security/vault_crypto_service.dart';
@@ -1958,6 +1959,7 @@ class FamilyHubState extends ChangeNotifier {
       for (final k in partial.keys)
         if (now.containsKey(k)) k: now[k],
     })) as Map<String, dynamic>;
+    final alarmsBefore = _alarmSnapshot(partial.keys);
     try {
       _applyJson(partial, partial: true);
     } catch (_) {
@@ -1967,12 +1969,64 @@ class FamilyHubState extends ChangeNotifier {
       _invalidateComputedCaches();
       rethrow;
     }
+    _reconcileAlarms(alarmsBefore, partial.keys);
     // Giữ bản sao cài đặt trong SpaceInstance khớp, kẻo mở lại app thì
     // bản cũ ghi đè lên cài đặt vừa nhận.
     _syncActiveSpaceInstance();
     _invalidateComputedCaches();
     _schedulePersist();
     notifyListeners();
+  }
+
+  /// Chuỗi JSON của từng liều/việc/sự kiện, chỉ cho các khoá có trong
+  /// [keys]. Khoá: 'd:<alarmId>', 't:<id>', 'e:<id>'.
+  Map<String, String> _alarmSnapshot(Iterable<String> keys) {
+    final k = keys.toSet();
+    return {
+      if (k.contains('medicineDoses'))
+        for (final d in _medicineDoses) 'd:${d.alarmId}': jsonEncode(d.toJson()),
+      if (k.contains('tasks'))
+        for (final t in _tasks) 't:${t.id}': jsonEncode(t.toJson()),
+      if (k.contains('customEvents'))
+        for (final e in _customEvents) 'e:${e.id}': jsonEncode(e.toJson()),
+    };
+  }
+
+  /// So với [before]: mục mất thì huỷ nhắc; mục mới hoặc đổi thì đặt lại.
+  /// Lỗi của bộ nhắc bị bỏ qua.
+  void _reconcileAlarms(Map<String, String> before, Iterable<String> keys) {
+    final after = _alarmSnapshot(keys);
+    void swallow(Future<void> f) => unawaited(f.catchError((Object _) {}));
+    for (final key in before.keys) {
+      if (after.containsKey(key)) continue;
+      final id = key.substring(2);
+      final alarmId = switch (key[0]) {
+        'd' => int.tryParse(id),
+        't' => _taskAlarmId(id),
+        _ => _eventAlarmId(id),
+      };
+      if (alarmId != null) swallow(alarmService.cancelReminder(alarmId));
+    }
+    for (final entry in after.entries) {
+      if (before[entry.key] == entry.value) continue;
+      final id = entry.key.substring(2);
+      try {
+        switch (entry.key[0]) {
+          case 'd':
+            for (final d in _medicineDoses) {
+              if ('${d.alarmId}' == id) swallow(_rescheduleDose(d));
+            }
+          case 't':
+            for (final t in _tasks) {
+              if (t.id == id) _scheduleTaskReminder(t);
+            }
+          default:
+            for (final e in _customEvents) {
+              if (e.id == id) _scheduleEventReminder(e);
+            }
+        }
+      } catch (_) {}
+    }
   }
 
   // ==================== NHÀ TRÊN SERVER ====================
@@ -7829,10 +7883,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   int _nextAlarmId() {
-    var id = DateTime.now().millisecondsSinceEpoch % 100000 + 200;
-    while (_medicineDoses.any((d) => d.alarmId == id)) {
-      id++;
-    }
+    // Ngẫu nhiên: hai máy cùng tạo liều thì ít khi trùng mã nhắc. Khoảng
+    // này không đụng _taskAlarmId (từ 700000000) và _eventAlarmId (800000000).
+    final rnd = math.Random();
+    int id;
+    do {
+      id = 1000 + rnd.nextInt(600000000 - 1000);
+    } while (_medicineDoses.any((d) => d.alarmId == id));
     return id;
   }
 
