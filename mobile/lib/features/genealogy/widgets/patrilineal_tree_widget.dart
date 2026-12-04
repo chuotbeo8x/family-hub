@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../data/genealogy_state.dart';
+import 'spouse_palette.dart';
 
 /// Dynamic Patrilineal Clan Tree with smooth Bezier connectors, spouse pills,
 /// and highlight support for search/branch filtering.
@@ -115,17 +116,26 @@ class PatrilinealTreeWidget extends StatelessWidget {
     BuildContext context,
     ClanMember node,
     List<ClanMember> all,
-    Set<String> visited,
-  ) {
+    Set<String> visited, {
+    Color? motherColor,
+  }) {
     if (!visited.add(node.id)) return const SizedBox.shrink();
     final children = GenealogyState.sortSiblings(all.where((m) => m.parentId == node.id).toList());
     final cardWidth = largeText ? 216.0 : 192.0;
     final folded = collapsedIds.contains(node.id);
+    final lineColor = AppTheme.isDark(context) ? AppTheme.inkSecondary : AppTheme.darkInkMuted;
+    // With two or more wives, each child is marked in its mother's colour.
+    final wives = marriagesOf?.call(node.id) ?? const [];
+    final motherColors = <String?, Color>{
+      if (wives.length > 1)
+        for (var k = 0; k < wives.length; k++)
+          wives[k].person.id: spouseColors(context, k).onTint,
+    };
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _buildNodeCard(context, node, cardWidth),
+        _buildNodeCard(context, node, cardWidth, motherColor: motherColor),
         if (children.isNotEmpty && onToggleCollapse != null)
           Padding(
             padding: const EdgeInsets.only(top: 6),
@@ -163,31 +173,36 @@ class PatrilinealTreeWidget extends StatelessWidget {
             ),
           ),
         if (children.isNotEmpty && !folded) ...[
-          SizedBox(
-            height: 36,
-            width: children.length == 1
-                ? 40
-                : (children.length * (cardWidth + 20) - 20),
-            child: CustomPaint(
-              painter: _TreeBranchPainter(
-                childCount: children.length,
-                adopted: [
-                  for (final c in children) isAdopted?.call(c.id) ?? false,
-                ],
-                color: AppTheme.isDark(context)
-                    ? AppTheme.inkSecondary
-                    : AppTheme.darkInkMuted,
-              ),
-            ),
+          // A stem down from the parent, then each child draws its own
+          // piece of the bar above it, so the lines meet every child even
+          // when the branches below are of different widths.
+          CustomPaint(
+            size: const Size(2, 16),
+            painter: _LinkPainter(color: lineColor, first: true, last: true),
           ),
           Row(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (var i = 0; i < children.length; i++) ...[
-                if (i > 0) const SizedBox(width: 20),
-                _buildSubTree(context, children[i], all, Set<String>.from(visited)),
-              ],
+              for (var i = 0; i < children.length; i++)
+                CustomPaint(
+                  painter: _LinkPainter(
+                    color: lineColor,
+                    first: i == 0,
+                    last: i == children.length - 1,
+                    dotted: isAdopted?.call(children[i].id) ?? false,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 20, 10, 0),
+                    child: _buildSubTree(
+                      context,
+                      children[i],
+                      all,
+                      Set<String>.from(visited),
+                      motherColor: motherColors[children[i].motherId],
+                    ),
+                  ),
+                ),
             ],
           ),
         ],
@@ -195,17 +210,22 @@ class PatrilinealTreeWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildNodeCard(BuildContext context, ClanMember member, double cardWidth) {
+  Widget _buildNodeCard(BuildContext context, ClanMember member, double cardWidth,
+      {Color? motherColor}) {
     final isRoot = member.generation == 1;
     final isSelf = member.side == 'SELF';
     final spouse = _findSpouse(member);
-    final marriages = marriagesOf != null
+    final allMarriages = marriagesOf != null
         ? marriagesOf!(member.id)
-            .where((m) => !(hideDivorced && m.status == 'divorced'))
-            .toList()
         : [
             if (spouse != null) (person: spouse, status: ''),
           ];
+    // Keep each spouse's place (and colour) even when divorces are hidden.
+    final marriages = [
+      for (var k = 0; k < allMarriages.length; k++)
+        if (!(hideDivorced && allMarriages[k].status == 'divorced'))
+          (person: allMarriages[k].person, status: allMarriages[k].status, index: k),
+    ];
     final isHighlighted =
         highlightedIds == null || highlightedIds!.contains(member.id);
 
@@ -277,6 +297,15 @@ class PatrilinealTreeWidget extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (motherColor != null)
+                Container(
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: HubSpacing.xs),
+                  decoration: BoxDecoration(
+                    color: motherColor,
+                    borderRadius: HubRadius.pillAll,
+                  ),
+                ),
               Row(
                 children: [
                   PersonMonogramAvatar(
@@ -359,7 +388,14 @@ class PatrilinealTreeWidget extends StatelessWidget {
                   onTap: onSelectMember == null
                       ? null
                       : () => onSelectMember!(mar.person),
-                  child: _SpousePill(name: mar.person.name, status: mar.status),
+                  child: _SpousePill(
+                    name: mar.person.name,
+                    status: mar.status,
+                    label: allMarriages.length > 1
+                        ? spouseOrdinal(mar.index, allMarriages.length, female: mar.person.isFemale)
+                        : null,
+                    colors: spouseColors(context, mar.index),
+                  ),
                 ),
               ],
             ],
@@ -371,28 +407,22 @@ class PatrilinealTreeWidget extends StatelessWidget {
   }
 }
 
-class _TreeBranchPainter extends CustomPainter {
-  final int childCount;
+/// One child's share of the connector: a piece of the horizontal bar
+/// (to the left unless [first], to the right unless [last]) and a drop
+/// down to the child, dotted for an adopted child. With [first] and [last]
+/// both set it is just the vertical line (the parent's stem).
+class _LinkPainter extends CustomPainter {
   final Color color;
-  final List<bool> adopted;
+  final bool first;
+  final bool last;
+  final bool dotted;
 
-  const _TreeBranchPainter({
-    required this.childCount,
+  const _LinkPainter({
     required this.color,
-    this.adopted = const [],
+    required this.first,
+    required this.last,
+    this.dotted = false,
   });
-
-  /// Draws [path] dotted (adopted child).
-  void _drawDotted(Canvas canvas, Path path, Paint paint) {
-    for (final metric in path.computeMetrics()) {
-      var d = 0.0;
-      while (d < metric.length) {
-        final seg = metric.extractPath(d, (d + 2).clamp(0, metric.length));
-        canvas.drawPath(seg, paint);
-        d += 6;
-      }
-    }
-  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -401,60 +431,46 @@ class _TreeBranchPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.0
       ..strokeCap = StrokeCap.round;
-
-    final topCenter = Offset(size.width / 2, 0);
-    bool isAdopted(int i) => i < adopted.length && adopted[i];
-    if (childCount == 1) {
-      final line = Path()
-        ..moveTo(topCenter.dx, 0)
-        ..lineTo(size.width / 2, size.height);
-      isAdopted(0)
-          ? _drawDotted(canvas, line, paint)
-          : canvas.drawPath(line, paint);
-      return;
+    final cx = size.width / 2;
+    final drop = size.height < 20 ? size.height : 20.0;
+    if (!(first && last)) {
+      canvas.drawLine(Offset(first ? cx : 0, 0), Offset(last ? cx : size.width, 0), paint);
     }
-
-    final slotWidth = size.width / childCount;
-    for (var i = 0; i < childCount; i++) {
-      final childX = slotWidth * i + slotWidth / 2;
-      final path = Path()
-        ..moveTo(topCenter.dx, topCenter.dy)
-        ..cubicTo(
-          topCenter.dx,
-          size.height * 0.55,
-          childX,
-          size.height * 0.45,
-          childX,
-          size.height,
-        );
-      isAdopted(i)
-          ? _drawDotted(canvas, path, paint)
-          : canvas.drawPath(path, paint);
+    if (dotted) {
+      for (var y = 0.0; y < drop; y += 6) {
+        canvas.drawLine(Offset(cx, y), Offset(cx, (y + 2).clamp(0, drop)), paint);
+      }
+    } else {
+      canvas.drawLine(Offset(cx, 0), Offset(cx, drop), paint);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _TreeBranchPainter oldDelegate) =>
-      oldDelegate.childCount != childCount ||
-      oldDelegate.color != color ||
-      oldDelegate.adopted.toString() != adopted.toString();
+  bool shouldRepaint(covariant _LinkPainter old) =>
+      old.color != color || old.first != first || old.last != last || old.dotted != dotted;
 }
-
 
 /// Spouse under a person: solid for the current marriage, muted for a
 /// spouse who has died, dashed outline for a divorce (DEC-006).
 class _SpousePill extends StatelessWidget {
   final String name;
   final String status;
-  const _SpousePill({required this.name, required this.status});
+
+  /// "Vợ cả", "Vợ hai"… when there is more than one spouse.
+  final String? label;
+  final ({Color tint, Color onTint}) colors;
+  const _SpousePill({
+    required this.name,
+    required this.status,
+    required this.colors,
+    this.label,
+  });
 
   @override
   Widget build(BuildContext context) {
     final divorced = status == 'divorced';
     final widowed = status == 'widowed';
-    final fg = divorced || widowed
-        ? AppTheme.muted(context)
-        : AppTheme.onTintRose(context);
+    final fg = divorced || widowed ? AppTheme.muted(context) : colors.onTint;
     final pill = Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(
@@ -462,7 +478,7 @@ class _SpousePill extends StatelessWidget {
       decoration: BoxDecoration(
         color: divorced
             ? Colors.transparent
-            : (widowed ? AppTheme.subtleBg(context) : AppTheme.tintRose(context)),
+            : (widowed ? AppTheme.subtleBg(context) : colors.tint),
         borderRadius: HubRadius.xsAll,
       ),
       child: Row(
@@ -475,12 +491,12 @@ class _SpousePill extends StatelessWidget {
                     ? Icons.favorite_border_rounded
                     : Icons.favorite_rounded),
             size: 12,
-            color: divorced || widowed ? fg : AppTheme.loveRose,
+            color: fg,
           ),
           const SizedBox(width: HubSpacing.xxs),
           Flexible(
             child: Text(
-              name,
+              label == null ? name : '$label · $name',
               style: TextStyle(
                 fontSize: HubFontSize.caption,
                 fontWeight: FontWeight.w700,

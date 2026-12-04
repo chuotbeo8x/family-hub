@@ -914,10 +914,38 @@ class GenealogyState extends ChangeNotifier {
       final other = findMember(me.spouseId!);
       if (other != null) out.add((person: other, status: ''));
     }
-    out.sort((a, b) => a.status.isEmpty == b.status.isEmpty
-        ? 0
-        : (a.status.isEmpty ? -1 : 1));
-    return out;
+    // Current marriages first, otherwise in the order they were added
+    // (vợ cả before vợ hai); List.sort is not stable, so split instead.
+    return [
+      ...out.where((m) => m.status.isEmpty),
+      ...out.where((m) => m.status.isNotEmpty),
+    ];
+  }
+
+  /// Children of [id] with each spouse, in the order of [marriagesOf];
+  /// the last group (spouse null) holds children whose other parent is
+  /// not recorded. A woman's children are found through `motherId` too.
+  List<({ClanMember? spouse, List<ClanMember> kids})> childrenBySpouse(String id) {
+    final me = findMember(id);
+    if (me == null) return const [];
+    final kids = sortSiblings([
+      for (final m in _members)
+        if (m.parentId == id || m.motherId == id) m,
+    ]);
+    final spouses = spousesOf(id);
+    final groups = <({ClanMember? spouse, List<ClanMember> kids})>[];
+    final placed = <String>{};
+    for (final sp in spouses) {
+      final mine = [
+        for (final k in kids)
+          if (k.motherId == sp.id || k.parentId == sp.id) k,
+      ];
+      placed.addAll(mine.map((k) => k.id));
+      if (mine.isNotEmpty) groups.add((spouse: sp, kids: mine));
+    }
+    final rest = [for (final k in kids) if (!placed.contains(k.id)) k];
+    if (rest.isNotEmpty) groups.add((spouse: null, kids: rest));
+    return groups;
   }
 
   /// Adds or changes the marriage between [a] and [b]. Married becomes the

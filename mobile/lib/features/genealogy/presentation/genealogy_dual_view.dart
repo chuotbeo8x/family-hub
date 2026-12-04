@@ -18,6 +18,7 @@ import 'branch_merge_screen.dart';
 import 'kinship_lookup_screen.dart';
 import 'tomb_journey_screen.dart';
 import 'genealogy_table_screens.dart';
+import '../widgets/spouse_palette.dart';
 import '../widgets/patrilineal_tree_widget.dart';
 
 enum GenealogyViewMode {
@@ -326,13 +327,189 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
     );
   }
 
+  /// "Gia đình" in a person's details: father, mother, each spouse in
+  /// order and colour (Vợ cả, Vợ hai…), and the children, grouped by
+  /// mother when there is more than one. Every name opens that person.
+  List<Widget> _familySection(BuildContext ctx, GenealogyState state, ClanMember member) {
+    final father = member.parentId != null ? state.findMember(member.parentId!) : null;
+    final mother = member.motherId != null ? state.findMember(member.motherId!) : null;
+    final marriages = state.marriagesOf(member.id);
+    final groups = state.childrenBySpouse(member.id);
+    final kidCount = groups.fold<int>(0, (n, g) => n + g.kids.length);
+    if (father == null && mother == null && marriages.isEmpty && kidCount == 0) return const [];
+    final adopted = state.isAdopted(member.id) && father != null;
+
+    void open(ClanMember other) {
+      Navigator.pop(ctx);
+      _showMemberDetails(state, other);
+    }
+
+    int spouseIndex(String id) => marriages.indexWhere((m) => m.person.id == id);
+
+    Widget line(String label, ClanMember who, {Color? dot, String? note}) => InkWell(
+          borderRadius: HubRadius.smAll,
+          onTap: () => open(who),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: HubSpacing.xs),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 92,
+                  child: Row(
+                    children: [
+                      if (dot != null) ...[
+                        Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+                        ),
+                        const SizedBox(width: HubSpacing.xxs),
+                      ],
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(ctx)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(children: [
+                      TextSpan(
+                        text: who.name,
+                        style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.ink(ctx)),
+                      ),
+                      if (note != null && note.isNotEmpty)
+                        TextSpan(
+                          text: ' · $note',
+                          style: TextStyle(color: AppTheme.muted(ctx), fontSize: HubFontSize.caption),
+                        ),
+                    ]),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: HubFontSize.small),
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, size: 18, color: AppTheme.muted(ctx)),
+              ],
+            ),
+          ),
+        );
+
+    Widget kidChip(ClanMember k, ({Color tint, Color onTint})? c) => InkWell(
+          borderRadius: HubRadius.pillAll,
+          onTap: () => open(k),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: 6),
+            decoration: BoxDecoration(
+              color: c?.tint ?? AppTheme.tintEmerald(ctx),
+              borderRadius: HubRadius.pillAll,
+            ),
+            child: Text(
+              [
+                k.name,
+                if (k.birthYear != null) '${k.birthYear}',
+                if (state.isAdopted(k.id)) 'con nuôi',
+                if (!k.isAlive) 'đã mất',
+              ].join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: HubFontSize.caption,
+                fontWeight: FontWeight.w700,
+                color: c?.onTint ?? AppTheme.onTintEmerald(ctx),
+              ),
+            ),
+          ),
+        );
+
+    final byMother = groups.length > 1 || (groups.length == 1 && marriages.length > 1 && groups.first.spouse != null);
+    return [
+      Text(
+        'Gia đình',
+        style: TextStyle(fontSize: HubFontSize.caption, fontWeight: FontWeight.w700, color: AppTheme.muted(ctx)),
+      ),
+      if (father != null) line(adopted ? 'Cha nuôi' : 'Cha', father),
+      if (mother != null) line('Mẹ', mother),
+      for (var k = 0; k < marriages.length; k++)
+        line(
+          spouseOrdinal(k, marriages.length, female: marriages[k].person.isFemale),
+          marriages[k].person,
+          dot: marriages.length > 1 ? spouseColors(ctx, k).onTint : null,
+          note: [
+            if (marriages[k].status.isNotEmpty) marriageStatusLabels[marriages[k].status] ?? '',
+            if (groups.any((g) => g.spouse?.id == marriages[k].person.id))
+              '${groups.firstWhere((g) => g.spouse?.id == marriages[k].person.id).kids.length} con',
+          ].where((x) => x.isNotEmpty).join(' · '),
+        ),
+      if (kidCount > 0) ...[
+        const SizedBox(height: HubSpacing.xs),
+        Text(
+          'Con ($kidCount)',
+          style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(ctx)),
+        ),
+        const SizedBox(height: HubSpacing.xs),
+        for (final g in groups) ...[
+          if (byMother) ...[
+            Row(
+              children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: g.spouse == null
+                        ? AppTheme.muted(ctx)
+                        : spouseColors(ctx, spouseIndex(g.spouse!.id).clamp(0, 99)).onTint,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: HubSpacing.xs),
+                Expanded(
+                  child: Text(
+                    g.spouse == null
+                        ? '${member.isFemale ? 'Chưa ghi cha' : 'Chưa ghi mẹ'} (${g.kids.length})'
+                        : 'Với ${g.spouse!.isFemale ? 'bà' : 'ông'} ${g.spouse!.name} (${g.kids.length})',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: HubFontSize.caption,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.inkSecondaryOf(ctx),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: HubSpacing.xxs),
+          ],
+          Wrap(
+            spacing: HubSpacing.xs,
+            runSpacing: HubSpacing.xs,
+            children: [
+              for (final k in g.kids)
+                kidChip(
+                  k,
+                  byMother && g.spouse != null
+                      ? spouseColors(ctx, spouseIndex(g.spouse!.id).clamp(0, 99))
+                      : null,
+                ),
+            ],
+          ),
+          const SizedBox(height: HubSpacing.sm),
+        ],
+      ],
+      const SizedBox(height: HubSpacing.xs),
+    ];
+  }
+
   void _showMemberDetails(GenealogyState state, ClanMember member) {
     final appState = FamilyHubScope.maybeOf(context);
     final currentYear = DateTime.now().year;
     final computedSolar = member.computeSolarAnniversaryForYear(currentYear);
-    final parent = member.parentId != null ? state.findMember(member.parentId!) : null;
-    final spouse = member.spouseId != null ? state.findMember(member.spouseId!) : null;
-    final children = state.childrenOf(member.id);
     final displayPhone = appState != null
         ? appState.maskPhone(member.phone)
         : member.phone;
@@ -448,54 +625,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                   ),
                   const SizedBox(height: HubSpacing.sm),
                 ],
-                if (parent != null ||
-                    spouse != null ||
-                    children.isNotEmpty ||
-                    state.marriagesOf(member.id).isNotEmpty) ...[
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      if (parent != null)
-                        StatusPill(
-                          label: 'Con của: ${parent.name}',
-                          backgroundColor: AppTheme.tintSky(ctx),
-                          textColor: AppTheme.onTintSky(ctx),
-                        ),
-                      if (member.motherId != null && state.findMember(member.motherId!) != null)
-                        StatusPill(
-                          label: 'Mẹ: ${state.findMember(member.motherId!)!.name}',
-                          backgroundColor: AppTheme.tintSky(ctx),
-                          textColor: AppTheme.onTintSky(ctx),
-                        ),
-                      for (final mar in state.marriagesOf(member.id))
-                        StatusPill(
-                          label: mar.status.isEmpty
-                              ? 'Vợ/Chồng: ${mar.person.name}'
-                              : '${mar.person.name} (${marriageStatusLabels[mar.status]})',
-                          backgroundColor: mar.status.isEmpty
-                              ? AppTheme.tintRose(ctx)
-                              : AppTheme.subtleBg(ctx),
-                          textColor: mar.status.isEmpty
-                              ? AppTheme.onTintRose(ctx)
-                              : AppTheme.muted(ctx),
-                        ),
-                      if (state.isAdopted(member.id) && parent != null)
-                        StatusPill(
-                          label: 'Con nuôi',
-                          backgroundColor: AppTheme.subtleBg(ctx),
-                          textColor: AppTheme.inkSecondaryOf(ctx),
-                        ),
-                      if (children.isNotEmpty)
-                        StatusPill(
-                          label: 'Con: ${children.map((c) => c.name).join(", ")}',
-                          backgroundColor: AppTheme.tintEmerald(ctx),
-                          textColor: AppTheme.onTintEmerald(ctx),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: HubSpacing.sm),
-                ],
+                ..._familySection(ctx, state, member),
                 if (!member.isAlive && member.deathAnniversaryLunar != null) ...[
                   SoftSurfaceCard(
                     padding: const EdgeInsets.all(HubSpacing.md),
@@ -844,21 +974,24 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                           },
                         ),
                       ),
-                      if (member.parentId == null && member.side != 'SPOUSE') ...[
-                        const SizedBox(width: HubSpacing.xs),
-                        Expanded(
-                          child: FilledButton.tonalIcon(
-                            icon: const Icon(Icons.elderly_rounded, size: 18),
-                            label: _fitLabel('Thêm cha'),
-                            onPressed: () {
-                              Navigator.pop(ctx);
-                              _showQuickAdd(state, member, 'parent');
-                            },
-                          ),
-                        ),
-                      ],
                     ],
                   ),
+                  // A third button on the same row squeezed every label
+                  // too small: "Thêm cha" gets its own row.
+                  if (member.parentId == null && member.side != 'SPOUSE') ...[
+                    const SizedBox(height: HubSpacing.xs),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                        icon: const Icon(Icons.elderly_rounded, size: 18),
+                        label: _fitLabel('Thêm cha'),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _showQuickAdd(state, member, 'parent');
+                        },
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: HubSpacing.xs),
                   Row(
                     children: [
