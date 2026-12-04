@@ -63,7 +63,8 @@ class HeritageModuleView extends StatefulWidget {
     final summaryCtrl = TextEditingController(text: existing?.summary ?? '');
     final contentCtrl = TextEditingController(text: existing?.content ?? '');
     String category = existing?.category ?? 'Văn cúng';
-    String? imagePath = existing?.imagePath;
+    // Photos in order (an old book's pages, several pictures).
+    final photos = <String>[...?existing?.photos];
     // Which occasions this văn khấn is read at (assigned here, never guessed).
     final occasions = <String>[...?existing?.occasions];
 
@@ -108,7 +109,8 @@ class HeritageModuleView extends StatefulWidget {
             summary: autoSummary,
             content: contentCtrl.text.trim(),
             updatedAt: dateStr,
-            imagePath: imagePath,
+            imagePath: photos.isEmpty ? null : photos.first,
+            imagePaths: List.of(photos),
             spaceOwner: spaceOwner,
           ));
         } else {
@@ -120,8 +122,9 @@ class HeritageModuleView extends StatefulWidget {
             summary: autoSummary,
             content: contentCtrl.text.trim(),
             updatedAt: dateStr,
-            imagePath: imagePath,
-            clearImage: imagePath == null,
+            imagePath: photos.isEmpty ? null : photos.first,
+            clearImage: photos.isEmpty,
+            imagePaths: photos.isEmpty ? null : List.of(photos),
             spaceOwner: spaceOwner,
             occasions: keep,
           ));
@@ -333,40 +336,101 @@ class HeritageModuleView extends StatefulWidget {
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.photo_library_outlined, size: 18),
-                    label: hubButtonLabel('Chọn ảnh'),
-                    onPressed: () async {
-                      try {
-                        final f = await picker.pickImage(
-                          source: ImageSource.gallery,
-                          imageQuality: 85,
-                        );
-                        if (f != null) setFormState(() => imagePath = f.path);
-                      } catch (_) {}
-                    },
+                    label: hubButtonLabel('Thêm ảnh'),
+                    onPressed: photos.length >= _kMaxPhotos
+                        ? null
+                        : () async {
+                            try {
+                              final files = await picker.pickMultiImage(imageQuality: 85);
+                              setFormState(() => photos.addAll(files
+                                  .map((f) => f.path)
+                                  .take(_kMaxPhotos - photos.length)));
+                            } catch (_) {}
+                          },
                   ),
                 ),
-                if (imagePath != null) ...[
-                  const SizedBox(width: HubSpacing.xs),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTheme.loveRoseDark,
-                    ),
-                    icon: const Icon(Icons.close_rounded, size: 18),
-                    label: const Text('Bỏ ảnh'),
-                    onPressed: () => setFormState(() => imagePath = null),
+                const SizedBox(width: HubSpacing.xs),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                    label: hubButtonLabel('Chụp ảnh'),
+                    onPressed: photos.length >= _kMaxPhotos
+                        ? null
+                        : () async {
+                            try {
+                              final f = await picker.pickImage(
+                                source: ImageSource.camera,
+                                imageQuality: 85,
+                              );
+                              if (f != null) setFormState(() => photos.add(f.path));
+                            } catch (_) {}
+                          },
                   ),
-                ],
+                ),
               ],
             ),
-            if (imagePath != null && File(imagePath!).existsSync()) ...[
-              const SizedBox(height: HubSpacing.sm),
-              ClipRRect(
-                borderRadius: HubRadius.smAll,
-                child: Image.file(
-                  File(imagePath!),
-                  height: 170,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
+            if (photos.isNotEmpty) ...[
+              const SizedBox(height: HubSpacing.xs),
+              Text(
+                '${photos.length}/$_kMaxPhotos ảnh. Ảnh đầu hiện trước.',
+                style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
+              ),
+              const SizedBox(height: HubSpacing.xs),
+              SizedBox(
+                height: 150,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: photos.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: HubSpacing.xs),
+                  itemBuilder: (_, i) => SizedBox(
+                    width: 110,
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: HubRadius.smAll,
+                            child: File(photos[i]).existsSync()
+                                ? Image.file(File(photos[i]), width: 110, fit: BoxFit.cover)
+                                : Container(
+                                    width: 110,
+                                    color: AppTheme.divider(context),
+                                    child: const Icon(Icons.broken_image_outlined),
+                                  ),
+                          ),
+                        ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            IconButton(
+                              tooltip: 'Đưa lên trước',
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.chevron_left_rounded, size: 20),
+                              onPressed: i == 0
+                                  ? null
+                                  : () => setFormState(
+                                      () => photos.insert(i - 1, photos.removeAt(i))),
+                            ),
+                            IconButton(
+                              tooltip: 'Bỏ ảnh',
+                              visualDensity: VisualDensity.compact,
+                              color: AppTheme.loveRoseDark,
+                              icon: const Icon(Icons.close_rounded, size: 20),
+                              onPressed: () => setFormState(() => photos.removeAt(i)),
+                            ),
+                            IconButton(
+                              tooltip: 'Đưa ra sau',
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.chevron_right_rounded, size: 20),
+                              onPressed: i == photos.length - 1
+                                  ? null
+                                  : () => setFormState(
+                                      () => photos.insert(i + 1, photos.removeAt(i))),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -554,6 +618,18 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
                           if (art.pinned) ...[
                             const SizedBox(width: HubSpacing.xs),
                             Icon(Icons.push_pin_rounded, size: 15, color: c),
+                          ],
+                          if (art.photos.isNotEmpty) ...[
+                            const SizedBox(width: HubSpacing.xs),
+                            Icon(Icons.photo_outlined, size: 15, color: AppTheme.muted(context)),
+                            const SizedBox(width: 2),
+                            Text(
+                              '${art.photos.length} ảnh',
+                              style: TextStyle(
+                                fontSize: HubFontSize.caption,
+                                color: AppTheme.muted(context),
+                              ),
+                            ),
                           ],
                           const Spacer(),
                           Text(
@@ -773,16 +849,13 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                     color: AppTheme.muted(context),
                   ),
                 ),
-                if (article.imagePath != null &&
-                    File(article.imagePath!).existsSync()) ...[
+                if (article.photos.any((f) => File(f).existsSync())) ...[
                   const SizedBox(height: HubSpacing.md),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(18),
-                    child: Image.file(
-                      File(article.imagePath!),
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                    ),
+                  HeritagePhotos(
+                    paths: [
+                      for (final f in article.photos)
+                        if (File(f).existsSync()) f
+                    ],
                   ),
                 ],
                 const Divider(height: 28),
@@ -886,4 +959,108 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
       },
     );
   }
+}
+
+/// Most photos one article keeps.
+const _kMaxPhotos = 10;
+
+/// An article's photos: one fills the width; several swipe sideways with
+/// "2/5". Tap one to see it full screen and zoom in.
+class HeritagePhotos extends StatefulWidget {
+  final List<String> paths;
+  const HeritagePhotos({super.key, required this.paths});
+
+  @override
+  State<HeritagePhotos> createState() => _HeritagePhotosState();
+}
+
+class _HeritagePhotosState extends State<HeritagePhotos> {
+  int _page = 0;
+
+  void _open(int start) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => _PhotoViewer(paths: widget.paths, start: start),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final paths = widget.paths;
+    if (paths.length == 1) {
+      return GestureDetector(
+        onTap: () => _open(0),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: Image.file(File(paths.first), width: double.infinity, fit: BoxFit.cover),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 260,
+          child: PageView.builder(
+            itemCount: paths.length,
+            onPageChanged: (i) => setState(() => _page = i),
+            itemBuilder: (_, i) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: GestureDetector(
+                onTap: () => _open(i),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Image.file(File(paths[i]), fit: BoxFit.cover),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: HubSpacing.xs),
+        Text(
+          'Ảnh ${_page + 1}/${paths.length} · vuốt ngang để xem tiếp',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
+        ),
+      ],
+    );
+  }
+}
+
+class _PhotoViewer extends StatefulWidget {
+  final List<String> paths;
+  final int start;
+  const _PhotoViewer({required this.paths, required this.start});
+
+  @override
+  State<_PhotoViewer> createState() => _PhotoViewerState();
+}
+
+class _PhotoViewerState extends State<_PhotoViewer> {
+  late int _page = widget.start;
+  late final _ctrl = PageController(initialPage: widget.start);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+          title: Text('${_page + 1}/${widget.paths.length}'),
+        ),
+        body: PageView.builder(
+          controller: _ctrl,
+          itemCount: widget.paths.length,
+          onPageChanged: (i) => setState(() => _page = i),
+          itemBuilder: (_, i) => InteractiveViewer(
+            maxScale: 5,
+            child: Center(child: Image.file(File(widget.paths[i]))),
+          ),
+        ),
+      );
 }

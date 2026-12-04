@@ -6355,6 +6355,32 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _commit();
   }
 
+  /// Marks a batch (one group or one section) as read with one save.
+  void markNotificationsRead(Iterable<String> ids) {
+    final set = ids.toSet();
+    if (set.isEmpty) return;
+    _readNotificationIds.addAll(set);
+    for (var i = 0; i < _savedNotifications.length; i++) {
+      if (set.contains(_savedNotifications[i].id)) {
+        _savedNotifications[i] = _savedNotifications[i].copyWith(isRead: true);
+      }
+    }
+    _commit();
+  }
+
+  /// Undo for [markNotificationsRead].
+  void markNotificationsUnread(Iterable<String> ids) {
+    final set = ids.toSet();
+    if (set.isEmpty) return;
+    _readNotificationIds.removeAll(set);
+    for (var i = 0; i < _savedNotifications.length; i++) {
+      if (set.contains(_savedNotifications[i].id)) {
+        _savedNotifications[i] = _savedNotifications[i].copyWith(isRead: false);
+      }
+    }
+    _commit();
+  }
+
   void markAllNotificationsRead() {
     for (final n in computeInboxNotifications()) {
       _readNotificationIds.add(n.id);

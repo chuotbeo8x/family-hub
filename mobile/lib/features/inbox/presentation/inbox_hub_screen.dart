@@ -229,10 +229,12 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
       HubGap.lg,
       SectionHeader(
         title: '${section.title} (${list.length})',
-        actionLabel: isRead ? (collapsed ? 'Hiện' : 'Thu gọn') : null,
+        actionLabel: isRead
+            ? (collapsed ? 'Hiện' : 'Thu gọn')
+            : (list.any((n) => !n.isRead) ? 'Đọc hết' : null),
         onAction: isRead
             ? () => setState(() => _showReadNotifs = !_showReadNotifs)
-            : null,
+            : () => _readBatch(context, state, list),
       ),
       if (!collapsed) ...[
         HubGap.xs,
@@ -340,6 +342,25 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
   }
 
   /// "Uống thuốc · 3 cữ" — one line that opens to show each item.
+  /// Marks every unread note in [items] (a group or a section) as read,
+  /// with a way back.
+  void _readBatch(
+    BuildContext context,
+    FamilyHubState state,
+    List<HubNotification> items,
+  ) {
+    final ids = [for (final n in items) if (!n.isRead) n.id];
+    if (ids.isEmpty) return;
+    HubHaptics.light();
+    state.markNotificationsRead(ids);
+    showHubSnackBar(
+      context,
+      'Đã đọc ${ids.length} nhắc.',
+      icon: Icons.done_all_rounded,
+      onUndo: () => state.markNotificationsUnread(ids),
+    );
+  }
+
   Widget _buildNotificationGroupRow(
     BuildContext context,
     FamilyHubState state,
@@ -397,6 +418,16 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                     ],
                   ),
                 ),
+                if (group.unreadCount > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: HubSpacing.xxs),
+                    child: HubRowAction(
+                      label: 'Đọc hết',
+                      outlined: true,
+                      onPressed: () =>
+                          _readBatch(context, state, group.items),
+                    ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.all(HubSpacing.xs),
                   child: Icon(

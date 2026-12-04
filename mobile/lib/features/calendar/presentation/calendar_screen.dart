@@ -25,6 +25,9 @@ class CalendarScreen extends StatefulWidget {
 class _CalendarScreenState extends State<CalendarScreen> {
   late DateTime _selectedDate;
   late DateTime _focusedMonth;
+  /// A crowded day lists the first few, then "Xem thêm N mục".
+  static const _kDayFold = 5;
+  DateTime? _openDay; // the day whose full list is open
   bool _isWeekView = true; // Default: Week view as requested
   AppSpace? _spaceFilter; // null = Tất cả không gian
   CalendarSourceType? _typeFilter; // null = Tất cả loại
@@ -151,6 +154,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         )
         .where(sideOk)
         .toList();
+    final dayOpen = _openDay == _selectedDate;
     // A task that repeats every day would fill the week summary with the same
     // line seven times: list each repeating task once (its first day).
     final seenTasks = <String>{};
@@ -416,12 +420,33 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ),
             )
           else
-            ...dayItems.map((item) => _buildCalendarItemCard(
-                  context,
-                  state,
-                  item,
-                  showDateBadge: false,
-                )),
+          ...[
+            ...(dayOpen || dayItems.length <= _kDayFold + 1
+                    ? dayItems
+                    : dayItems.take(_kDayFold))
+                .map((item) => _buildCalendarItemCard(
+                      context,
+                      state,
+                      item,
+                      showDateBadge: false,
+                    )),
+            if (dayItems.length > _kDayFold + 1)
+              Center(
+                child: TextButton.icon(
+                  icon: Icon(
+                    dayOpen ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                    size: 18,
+                  ),
+                  label: Text(dayOpen
+                      ? 'Thu gọn'
+                      : 'Xem thêm ${dayItems.length - _kDayFold} mục'),
+                  onPressed: () {
+                    HubHaptics.selection();
+                    setState(() => _openDay = dayOpen ? null : _selectedDate);
+                  },
+                ),
+              ),
+          ],
 
           // 5. Full Week Overview List (so user sees entire week at a glance!)
           const SizedBox(height: HubSpacing.md),
@@ -636,28 +661,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ),
                   const SizedBox(height: HubSpacing.xxs),
                   SizedBox(
-                    height: 6,
-                    child: dotSpaces.isEmpty
-                        ? null
-                        : Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: dotSpaces
-                                .map((sp) => Container(
-                                      width: 5,
-                                      height: 5,
-                                      margin: const EdgeInsets.symmetric(
-                                          horizontal: 1),
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: selected
-                                            ? Colors.white
-                                            : state
-                                                .spaceSettings(sp)
-                                                .accentColor,
-                                      ),
-                                    ))
-                                .toList(),
-                          ),
+                    height: 10,
+                    child: _dayMarks(state, dotSpaces, items.length, selected, 5),
                   ),
                 ],
               ),
@@ -745,24 +750,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           ),
                         ),
                         if (dotSpaces.isNotEmpty)
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: dotSpaces
-                                .map((sp) => Container(
-                                      width: 4,
-                                      height: 4,
-                                      margin: const EdgeInsets.symmetric(
-                                          horizontal: 1),
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: selected
-                                            ? Colors.white
-                                            : state
-                                                .spaceSettings(sp)
-                                                .accentColor,
-                                      ),
-                                    ))
-                                .toList(),
+                          SizedBox(
+                            height: 10,
+                            child: _dayMarks(state, dotSpaces, items.length, selected, 4),
                           ),
                       ],
                     ),
@@ -773,6 +763,44 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ),
         );
       }),
+    );
+  }
+
+  /// Up to 3 coloured dots (one per space) under a day; a day with more
+  /// than 3 things also gets a tiny "+N" so a crowded day stands out.
+  Widget _dayMarks(FamilyHubState state, List<AppSpace> spaces, int count,
+      bool selected, double dot) {
+    if (spaces.isEmpty) return const SizedBox.shrink();
+    final extra = count - 3;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (final sp in spaces)
+          Container(
+            width: dot,
+            height: dot,
+            margin: const EdgeInsets.symmetric(horizontal: 1),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: selected ? Colors.white : state.spaceSettings(sp).accentColor,
+            ),
+          ),
+        if (extra > 0)
+          Padding(
+            padding: const EdgeInsets.only(left: 1),
+            child: Text(
+              '+$extra',
+              maxLines: 1,
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                fontSize: 9,
+                height: 1,
+                fontWeight: FontWeight.w700,
+                color: selected ? Colors.white : AppTheme.muted(context),
+              ),
+            ),
+          ),
+      ],
     );
   }
 

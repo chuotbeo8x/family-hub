@@ -5,10 +5,10 @@
 
 ## Việc tiếp theo
 - Duyệt đặc tả đăng nhập & dùng chung giữa các máy (`docs/features/dang-nhap-dong-bo.md`), xác nhận 5 giả định ở mục 14. Đây là điều kiện trước của gói Cá nhân · Gia đình · Dòng họ (đặc tả đã duyệt).
-- Còn lại sau đợt rà sâu: Lịch gộp "+3 mục" khi một ngày quá dày; Hộp thư "đọc hết theo nhóm"; Nếp nhà ảnh nhiều trang cho bài viết.
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
+- 04/12/2026 — Làm nốt 3 phần sau đợt rà sâu. Lịch: ngày có hơn 6 mục chỉ hiện 5 mục đầu kèm "Xem thêm N mục" / "Thu gọn"; ô ngày trên lịch tuần và tháng có hơn 3 mục thì thêm "+N" cạnh chấm màu. Hộp thư: nút "Đọc hết" trên từng nhóm nhắc và trên từng mục (Cần làm ngay, Sắp tới, Gắn kết), có Hoàn tác. Nếp nhà: bài viết giữ tối đa 10 ảnh (chọn nhiều ảnh một lần hoặc chụp, đổi thứ tự, bỏ từng ảnh); khi đọc thì vuốt ngang xem ảnh "2/5", bấm vào để xem toàn màn hình và phóng to; danh sách bài ghi "N ảnh"; bài cũ một ảnh vẫn giữ nguyên. 3 test mới.
 - 04/12/2026 — Hôm nay: khung "Cần làm ngay" trên cùng gom thuốc quên, việc quá hạn, đầu việc kế hoạch quá hạn, hoá đơn và kỳ vay trễ, giấy tờ hết hạn; mỗi dòng có nút làm luôn (Đã uống, Xong, Đã đóng) hoặc bấm mở chi tiết; không có gì thì ẩn. Sắp lại thứ tự theo mức cần làm: lời mời, việc hôm nay, thuốc, lịch hôm nay, đầu việc kế hoạch, 7 ngày tới, rồi Nhịp cầu yêu thương, Bếp và tiện ích. Hết đợt rà sâu nghiệp vụ 10 module. 1 test mới.
 - 04/12/2026 — Nếp nhà & Tư liệu họ: mục "Dịp lễ sắp tới của họ" (giỗ trong 4 tháng tới, ai lo lễ theo Ban lễ nghi, văn khấn đã gán, bấm mở bài); bài viết ghi người sửa gần nhất; ở Dòng họ chỉ Ban lễ nghi và Quản trị sửa, xoá được (chặn cả trong dữ liệu); chọn dịp cho văn khấn bằng một kiểu chọn chung. 2 test mới.
 - 04/12/2026 — Màn Người cao tuổi: khung "Hôm nay có" chữ to (sự kiện của ông bà hoặc cả nhà, hẹn tái khám, tiêm, việc giao cho ông bà; theo giờ); thuốc quên xếp lên đầu, viền đỏ, ghi "Chưa uống, đã quá 20:00", thuốc chưa tới giờ ghi buổi (Sáng/Tối) và lúc uống; gọi nhanh: người hay gọi nhất lên đầu. 2 test mới.

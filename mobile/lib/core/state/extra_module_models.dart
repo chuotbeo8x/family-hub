@@ -517,8 +517,16 @@ class HeritageArticle {
   final String content;
   final String updatedAt;
   final bool pinned;
+  /// First photo (older saves had only this one).
   final String? imagePath;
+
+  /// All photos, in order (scanned pages of an old book, several pictures).
+  final List<String> imagePaths;
   final AppSpace spaceOwner;
+
+  /// Photos to show: [imagePaths], or the single old [imagePath].
+  List<String> get photos =>
+      imagePaths.isNotEmpty ? imagePaths : [if (imagePath != null) imagePath!];
 
   /// Occasions this prayer is assigned to (văn khấn only): a kind such as
   /// 'Giỗ' or 'Rằm' (see [prayerOccasionLabels]), or one event:
@@ -539,6 +547,7 @@ class HeritageArticle {
     required this.updatedAt,
     this.pinned = false,
     this.imagePath,
+    this.imagePaths = const [],
     this.spaceOwner = AppSpace.clan,
     this.occasions = const [],
     this.editedBy = '',
@@ -555,6 +564,7 @@ class HeritageArticle {
     bool? pinned,
     String? imagePath,
     bool clearImage = false,
+    List<String>? imagePaths,
     AppSpace? spaceOwner,
     List<String>? occasions,
     String? editedBy,
@@ -571,6 +581,7 @@ class HeritageArticle {
         updatedAt: updatedAt ?? this.updatedAt,
         pinned: pinned ?? this.pinned,
         imagePath: clearImage ? null : (imagePath ?? this.imagePath),
+        imagePaths: clearImage ? const [] : (imagePaths ?? this.imagePaths),
         spaceOwner: spaceOwner ?? this.spaceOwner,
         occasions: occasions ?? this.occasions,
       );
@@ -587,6 +598,7 @@ class HeritageArticle {
         'updatedAt': updatedAt,
         'pinned': pinned,
         'imagePath': imagePath,
+        if (imagePaths.isNotEmpty) 'imagePaths': imagePaths,
         'spaceOwner': spaceOwner.name,
         if (editedBy.isNotEmpty) 'editedBy': editedBy,
       };
@@ -602,6 +614,9 @@ class HeritageArticle {
         updatedAt: j['updatedAt'] as String? ?? '',
         pinned: j['pinned'] as bool? ?? false,
         imagePath: j['imagePath'] as String?,
+        imagePaths: [
+          for (final p in (j['imagePaths'] as List? ?? const [])) p.toString()
+        ],
         spaceOwner: _parseSpaceSafe(j['spaceOwner'], AppSpace.clan),
         occasions: [
           for (final o in (j['occasions'] as List? ?? const [])) o.toString()
