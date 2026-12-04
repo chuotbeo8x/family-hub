@@ -55,9 +55,8 @@ class MemberProfileScreen extends StatelessWidget {
         .firstWhere((p) => p != null && p.trim().isNotEmpty, orElse: () => '')!;
     final birthDate =
         member?.birthDate ?? person?.birthDate ?? treeMember?.birthDate;
-    final birthYear = person?.birthYear ?? treeMember?.birthYear ??
-        _yearOf(birthDate);
-    final age = birthYear == null ? null : DateTime.now().year - birthYear;
+    final birthYear = person?.birthYear ?? treeMember?.birthYear;
+    final age = FamilyHubState.ageOn(birthDate, birthYear, DateTime.now());
     final isAlive = person?.isAlive ?? treeMember?.isAlive ?? true;
     final canEdit = member != null &&
         memberSpace != null &&
@@ -70,7 +69,7 @@ class MemberProfileScreen extends StatelessWidget {
     final tasks = state.openTasksForPerson(pid);
     final exams = state.examsForPerson(pid);
     final awards = state.scholarshipsForPerson(pid);
-    final nextBirthday = _daysToBirthday(birthDate);
+    final nextBirthday = isAlive ? FamilyHubState.daysToBirthday(birthDate, DateTime.now()) : null;
 
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
@@ -296,30 +295,6 @@ class MemberProfileScreen extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  static int? _yearOf(String? ddmmyyyy) {
-    if (ddmmyyyy == null) return null;
-    final parts = ddmmyyyy.split('/');
-    if (parts.length != 3) return null;
-    return int.tryParse(parts[2]);
-  }
-
-  /// Days until the next birthday from "dd/mm" or "dd/mm/yyyy".
-  static int? _daysToBirthday(String? date) {
-    if (date == null) return null;
-    final parts = date.split('/');
-    if (parts.length < 2) return null;
-    final d = int.tryParse(parts[0]);
-    final m = int.tryParse(parts[1]);
-    if (d == null || m == null || m < 1 || m > 12 || d < 1 || d > 31) {
-      return null;
-    }
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    var next = DateTime(now.year, m, d);
-    if (next.isBefore(today)) next = DateTime(now.year + 1, m, d);
-    return next.difference(today).inDays;
   }
 }
 

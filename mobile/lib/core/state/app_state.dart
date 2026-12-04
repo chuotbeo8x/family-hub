@@ -11341,6 +11341,39 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return nick.isNotEmpty ? nick : _userProfile.fullName.trim();
   }
 
+  /// Age in full years on [now]: exact when the day and month are known
+  /// ("dd/mm/yyyy"), else from the year alone. Null when unknown or the
+  /// date is in the future.
+  static int? ageOn(String? birthDate, int? birthYear, DateTime now) {
+    final parts = (birthDate ?? '').split('/');
+    final d = parts.length == 3 ? int.tryParse(parts[0]) : null;
+    final m = parts.length == 3 ? int.tryParse(parts[1]) : null;
+    final y = parts.length == 3 ? int.tryParse(parts[2]) : birthYear;
+    final year = y ?? birthYear;
+    if (year == null) return null;
+    var age = now.year - year;
+    if (d != null && m != null && (now.month < m || (now.month == m && now.day < d))) age--;
+    return age < 0 ? null : age;
+  }
+
+  /// Days until the next birthday from "dd/mm" or "dd/mm/yyyy"; 29/02 is
+  /// kept on 28/02 in other years. Null when the date is not valid.
+  static int? daysToBirthday(String? date, DateTime now) {
+    final parts = (date ?? '').split('/');
+    if (parts.length < 2) return null;
+    final d = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (d == null || m == null || m < 1 || m > 12 || d < 1 || d > 31) return null;
+    final today = DateTime(now.year, now.month, now.day);
+    DateTime on(int y) {
+      final last = DateTime(y, m + 1, 0).day;
+      return DateTime(y, m, d > last ? last : d);
+    }
+    var next = on(now.year);
+    if (next.isBefore(today)) next = on(now.year + 1);
+    return next.difference(today).inDays;
+  }
+
   /// SOS text: who, when, where (with accuracy), home address, battery.
   /// Short and in this order so the most useful facts survive truncation.
   String buildSosMessage({
