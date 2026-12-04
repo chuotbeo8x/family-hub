@@ -157,16 +157,47 @@ Map<String, dynamic> _withCounters(
   return out;
 }
 
+/// Collection ông bà (mức 'senior') được ghi. Giống firebase/firestore.rules.
+const seniorWritableCollections = {'medTakes', 'familyMessages', 'eventRsvps'};
+
+/// Collection chỉ quản trị được ghi. Giống firebase/firestore.rules.
+const adminOnlyCollections = {'spaceSettings', 'members'};
+
+/// Mức [level] trên server có được ghi [collection] không. Chưa biết mức
+/// (null) thì không chặn: server tự quyết.
+bool cloudLevelCanWrite(String? level, String collection) {
+  switch (level) {
+    case null:
+    case 'admin':
+      return true;
+    case 'senior':
+      return seniorWritableCollections.contains(collection);
+    default:
+      return !adminOnlyCollections.contains(collection);
+  }
+}
+
 class SyncEngine {
+  /// [canWrite]: collection nào máy này được gửi lên. Mặc định theo mức
+  /// trên server của người dùng máy (đọc lúc gửi). Thay đổi ở collection
+  /// không được ghi chỉ nằm trên máy, không gửi.
   SyncEngine({
     required FamilyHubState state,
     required RemoteStore remote,
     required LocalKeyValueStore local,
     required String deviceId,
+    bool Function(String collection)? canWrite,
   })  : _state = state,
         _remote = remote,
         _local = local,
-        _deviceId = deviceId;
+        _deviceId = deviceId,
+        _canWrite = canWrite;
+
+  final bool Function(String collection)? _canWrite;
+
+  bool _writable(String collection) =>
+      _canWrite?.call(collection) ??
+      cloudLevelCanWrite(_state.authAccount.cloudLevel, collection);
 
   final FamilyHubState _state;
   final RemoteStore _remote;
@@ -268,6 +299,13 @@ class SyncEngine {
   Future<void> forgetShadow(String familyId) =>
       _local.deleteKey('sync_shadow_$familyId');
 
+  /// Server từ chối một lô đã coi là gửi (ví dụ lỗi đến muộn sau khi quá
+  /// hạn chờ). Không thử lại; lần đổi sau trên máy sẽ gửi lại.
+  void reportLateError(Object error) {
+    if (_familyId == null) return;
+    _status.value = SyncStatus.error;
+  }
+
   /// Gửi ngay (bỏ thời gian chờ gom).
   Future<void> flush() {
     _debounceTimer?.cancel();
@@ -303,7 +341,7 @@ class SyncEngine {
       }
       if (!_pulled) return;
     }
-    final after = _projectFamily(_state.toJson());
+    final after = _writableOnly(_projectFamily(_state.toJson()));
     final ops = diffForScope(
       before: _shadow,
       after: after,
@@ -328,11 +366,28 @@ class SyncEngine {
       _status.value = SyncStatus.synced;
     } on RemoteOfflineException {
       _status.value = SyncStatus.offline;
+    } on RemotePermissionException {
+      // Gửi lại cũng bị từ chối: không thử lại, chờ lần đổi sau trên máy.
+      _status.value = SyncStatus.error;
     } catch (_) {
       _status.value = SyncStatus.error;
     } finally {
       _release();
     }
+  }
+
+  /// Bỏ phần máy này không được ghi: khoá đó giữ đúng như shadow (bản
+  /// server), nên không sinh thao tác và thay đổi chỉ nằm trên máy.
+  Map<String, dynamic> _writableOnly(Map<String, dynamic> after) {
+    for (final r in _routes) {
+      if (_writable(r.collection)) continue;
+      if (_shadow.containsKey(r.jsonKey)) {
+        after[r.jsonKey] = _deepCopy(_shadow[r.jsonKey]);
+      } else {
+        after.remove(r.jsonKey);
+      }
+    }
+    return after;
   }
 
   Future<void> _saveShadow() async {

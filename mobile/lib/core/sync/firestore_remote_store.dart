@@ -1,0 +1,195 @@
+/// Kho dữ liệu từ xa thật: Cloud Firestore.
+library;
+
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import 'remote_store.dart';
+
+/// Chờ gửi lô tối đa chừng này. Quá hạn thì coi như đã gửi: Firestore
+/// (có lưu tạm offline) đã giữ lô trên máy và sẽ tự gửi khi có mạng.
+const defaultCommitTimeout = Duration(seconds: 8);
+
+/// Đổi lỗi Firestore sang lỗi chung của RemoteStore.
+Object mapFirestoreError(Object e) {
+  if (e is FirebaseException) {
+    switch (e.code) {
+      case 'unavailable':
+        return const RemoteOfflineException();
+      case 'permission-denied':
+        return RemotePermissionException(e.message);
+    }
+  }
+  return e;
+}
+
+/// Chờ [commit] trong [timeout].
+///
+/// - Xong trong hạn: xong.
+/// - Quá hạn: coi như thành công (lô đã nằm trong hàng đợi của Firestore).
+///   Nếu sau đó server vẫn từ chối thì báo qua [onLateError].
+/// - Lỗi trong hạn: 'unavailable' thành [RemoteOfflineException],
+///   'permission-denied' thành [RemotePermissionException], lỗi khác giữ nguyên.
+Future<void> commitOrQueue(
+  Future<void> commit, {
+  Duration timeout = defaultCommitTimeout,
+  void Function(Object error)? onLateError,
+}) async {
+  var timedOut = false;
+  final guarded = commit.then<void>((_) {}, onError: (Object e) {
+    if (timedOut) {
+      onLateError?.call(mapFirestoreError(e));
+      return;
+    }
+    throw mapFirestoreError(e);
+  });
+  try {
+    await guarded.timeout(timeout);
+  } on TimeoutException {
+    timedOut = true;
+  }
+}
+
+/// Đổi giá trị Firestore sang dạng JSON của app (bản sao sâu):
+/// Timestamp thành chuỗi ISO-8601 UTC; số nguyên và số thực giữ nguyên kiểu.
+dynamic _fromFirestore(dynamic v) {
+  if (v is Timestamp) return v.toDate().toUtc().toIso8601String();
+  if (v is Map) {
+    return <String, dynamic>{
+      for (final e in v.entries) e.key.toString(): _fromFirestore(e.value),
+    };
+  }
+  if (v is List) return [for (final x in v) _fromFirestore(x)];
+  return v;
+}
+
+Map<String, dynamic> _docData(Map<String, dynamic>? data) =>
+    _fromFirestore(data ?? const <String, dynamic>{}) as Map<String, dynamic>;
+
+class FirestoreRemoteStore implements RemoteStore {
+  FirestoreRemoteStore(
+    this._db, {
+    required String deviceId,
+    this.commitTimeout = defaultCommitTimeout,
+    this.onLateError,
+  }) : _deviceId = deviceId;
+
+  /// Cài đặt Firestore lúc mở app: lưu tạm offline, bộ nhớ đệm 100 MB.
+  /// Phải gán trước mọi lần dùng Firestore khác.
+  static const Settings settings = Settings(
+    persistenceEnabled: true,
+    cacheSizeBytes: 100 * 1024 * 1024,
+  );
+
+  final FirebaseFirestore _db;
+  final String _deviceId;
+  final Duration commitTimeout;
+
+  /// Lô đã coi là gửi (quá hạn chờ) nhưng sau đó server từ chối.
+  void Function(Object error)? onLateError;
+
+  CollectionReference<Map<String, dynamic>> _coll(String path) =>
+      _db.collection(path);
+
+  @override
+  Future<void> apply(List<RemoteOp> ops, {required String deviceId}) async {
+    if (ops.isEmpty) return;
+    final batch = _db.batch();
+    for (final op in ops) {
+      final ref = _coll(op.path).doc(op.id);
+      switch (op) {
+        case UpsertOp():
+          batch.set(
+            ref,
+            {
+              ...op.data,
+              '_by': deviceId,
+              '_at': FieldValue.serverTimestamp(),
+            },
+            SetOptions(merge: op.merge),
+          );
+        case DeleteOp():
+          batch.delete(ref);
+        case IncrementOp():
+          batch.set(
+            ref,
+            {
+              op.field: FieldValue.increment(op.delta),
+              '_by': deviceId,
+              '_at': FieldValue.serverTimestamp(),
+            },
+            SetOptions(merge: true),
+          );
+      }
+    }
+    final Future<void> commit;
+    try {
+      commit = batch.commit();
+    } catch (e) {
+      throw mapFirestoreError(e);
+    }
+    await commitOrQueue(
+      commit,
+      timeout: commitTimeout,
+      onLateError: (e) => onLateError?.call(e),
+    );
+  }
+
+  @override
+  Stream<List<RemoteChange>> watch(String collectionPath) {
+    return _coll(collectionPath)
+        .snapshots(includeMetadataChanges: false)
+        .handleError((Object e) => throw mapFirestoreError(e))
+        .map(
+          (snap) => [
+            for (final c in snap.docChanges)
+              if (c.type == DocumentChangeType.removed)
+                // Bản ghi bị xoá: `_by` cũ không nói ai xoá, nên không coi
+                // là của máy này (kẻo bộ đồng bộ gửi lại bản đã bị xoá).
+                RemoteChange(
+                  path: collectionPath,
+                  id: c.doc.id,
+                  data: null,
+                  fromThisDevice: false,
+                )
+              else
+                _change(collectionPath, c.doc.id, c.doc.data()),
+          ],
+        )
+        .where((changes) => changes.isNotEmpty);
+  }
+
+  RemoteChange _change(String path, String id, Map<String, dynamic>? raw) {
+    final data = _docData(raw);
+    return RemoteChange(
+      path: path,
+      id: id,
+      data: data,
+      fromThisDevice: data['_by'] == _deviceId,
+    );
+  }
+
+  @override
+  Future<Map<String, Map<String, dynamic>>> fetchAll(
+    String collectionPath,
+  ) async {
+    try {
+      final snap = await _coll(collectionPath).get();
+      return {for (final d in snap.docs) d.id: _docData(d.data())};
+    } catch (e) {
+      throw mapFirestoreError(e);
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>?> getDoc(String collectionPath, String id) async {
+    try {
+      final snap = await _coll(collectionPath).doc(id).get();
+      if (!snap.exists) return null;
+      return _docData(snap.data());
+    } catch (e) {
+      throw mapFirestoreError(e);
+    }
+  }
+}

@@ -36,6 +36,16 @@ class RemoteOfflineException implements Exception {
   String toString() => 'RemoteOfflineException: không có kết nối';
 }
 
+/// Nem ra khi server từ chối vì không đủ quyền (luật Firestore).
+/// Gửi lại cũng không được, nên bộ đồng bộ không tự thử lại.
+class RemotePermissionException implements Exception {
+  const RemotePermissionException([this.message]);
+  final String? message;
+  @override
+  String toString() =>
+      'RemotePermissionException: không đủ quyền${message == null ? '' : ' ($message)'}';
+}
+
 /// Một thay đổi nhận từ xa. [data] null nghĩa là bản ghi đã bị xoá.
 class RemoteChange {
   const RemoteChange({

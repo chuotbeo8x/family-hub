@@ -50,3 +50,25 @@ File APK đầu ra trong `mobile/build/app/outputs/flutter-apk/`:
 - `app-x86_64-release.apk` — máy ảo trên máy tính
 
 `build/symbols` giữ bảng ký hiệu để đọc báo lỗi của bản đã làm rối mã; không commit, nhưng nên lưu lại cho mỗi bản phát hành.
+
+### 3. Cài Firebase (đăng nhập và đồng bộ Gia đình)
+
+Project Firebase `gia-ky` đã tạo sẵn: Firestore ở `asia-southeast1`, đăng nhập Google và Email/Mật khẩu đã bật, app Android `com.giaky.familyhub` đã thêm. File cấu hình nằm ở `mobile/android/app/google-services.json`. Thiếu file này thì app vẫn chạy bình thường, chỉ không có đăng nhập và đồng bộ.
+
+**Quan trọng:** Firestore được tạo ở chế độ production, nghĩa là chặn mọi lượt đọc ghi cho tới khi đưa luật lên. Trước khi thử đồng bộ lần đầu (và mỗi lần sửa `firebase/firestore.rules`), đưa luật lên:
+
+```bash
+cd firebase
+npm ci
+npx firebase login
+npx firebase deploy --only firestore:rules,firestore:indexes --project gia-ky
+```
+
+Chạy test luật (trên máy giả lập, cần Java):
+
+```bash
+cd firebase
+npm test
+```
+
+Cách dữ liệu nằm trên server và quyền của từng mức (quản trị, thành viên, ông bà) ghi ở đầu file `firebase/firestore.rules`.

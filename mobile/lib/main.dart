@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,7 +10,7 @@ import 'core/cloud/firebase_bootstrap.dart';
 import 'core/notifications/local_alarm_service.dart';
 import 'core/state/app_state.dart';
 import 'core/storage/local_database.dart';
-import 'core/sync/remote_store.dart';
+import 'core/sync/firestore_remote_store.dart';
 import 'core/sync/sync_engine.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/hub_components.dart';
@@ -59,9 +60,14 @@ Future<void> main() async {
   runApp(FamilyHubApp(initialState: state, showIntro: true, cloud: cloud));
 }
 
-// Task 10: trả FirestoreRemoteStore ở đây. Khi chưa có kho dữ liệu từ xa,
-// app không có đăng nhập hay đồng bộ, chạy y như trước.
-RemoteStore? _remoteStore() => null;
+/// Kho dữ liệu từ xa: Firestore khi Firebase đã sẵn sàng (đọc lúc gọi),
+/// không thì null (app không có đăng nhập hay đồng bộ, chạy y như trước).
+FirestoreRemoteStore? _remoteStore(String deviceId) {
+  if (!FirebaseBootstrap.isReady) return null;
+  final db = FirebaseFirestore.instance;
+  db.settings = FirestoreRemoteStore.settings;
+  return FirestoreRemoteStore(db, deviceId: deviceId);
+}
 
 /// Dịch vụ máy chủ khi Firebase đã sẵn sàng và có kho dữ liệu từ xa.
 Future<CloudServices?> _buildCloudServices(
@@ -69,14 +75,16 @@ Future<CloudServices?> _buildCloudServices(
   LocalKeyValueStore storage,
 ) async {
   if (!FirebaseBootstrap.isReady) return null;
-  final remote = _remoteStore();
+  final deviceId = await loadOrCreateDeviceId(storage);
+  final remote = _remoteStore(deviceId);
   if (remote == null) return null;
   final sync = SyncEngine(
     state: state,
     remote: remote,
     local: storage,
-    deviceId: await loadOrCreateDeviceId(storage),
+    deviceId: deviceId,
   );
+  remote.onLateError = sync.reportLateError;
   return CloudServices(
     auth: FirebaseAuthService(),
     family: CloudFamilyService(remote: remote, state: state, sync: sync),
