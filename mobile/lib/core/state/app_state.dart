@@ -6228,10 +6228,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         addItem(saved);
       }
 
+      // Late things first within the same priority.
+      bool late(HubNotification n) =>
+          n.timeLabel.startsWith('Quá hạn') || n.title.startsWith('Quá hạn') || n.title.contains('chưa uống');
       list.sort((a, b) {
         final byPrio = a.priority.sortWeight.compareTo(b.priority.sortWeight);
         if (byPrio != 0) return byPrio;
         if (a.isRead != b.isRead) return a.isRead ? 1 : -1;
+        final la = late(a), lb = late(b);
+        if (la != lb) return la ? -1 : 1;
         return b.createdAtIso.compareTo(a.createdAtIso);
       });
 
@@ -6345,6 +6350,43 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _snoozedNotificationUntilIso[id] =
         DateTime.now().add(duration).toIso8601String();
     _commit();
+  }
+
+  /// Settings switch that turns a kind of reminder off, or null when that
+  /// kind cannot be muted from here.
+  String? muteLabelFor(NotificationCategory c) => switch (c) {
+        NotificationCategory.medicine => 'Tắt nhắc thuốc, tiêm, khám',
+        NotificationCategory.anniversary => 'Tắt nhắc ngày giỗ',
+        NotificationCategory.finance => 'Tắt nhắc hoá đơn, xe, giấy tờ',
+        NotificationCategory.care => 'Tắt nhắc hỏi thăm',
+        _ => null,
+      };
+
+  void muteNotificationCategory(NotificationCategory c, {bool mute = true}) {
+    final s0 = _appSettings;
+    final next = switch (c) {
+      NotificationCategory.medicine => s0.copyWith(notifyMedicine: !mute),
+      NotificationCategory.anniversary => s0.copyWith(notifyAnniversary: !mute),
+      NotificationCategory.finance => s0.copyWith(notifyBillsAndVehicles: !mute),
+      NotificationCategory.care => s0.copyWith(notifyCareCircle: !mute),
+      _ => s0,
+    };
+    updateAppSettings(next);
+  }
+
+  /// Messages of a conversation (threads included) containing [query].
+  List<FamilyMessage> searchConversation(String key, String query) {
+    final q = query.trim();
+    if (q.isEmpty) return const [];
+    final roots = {for (final r in threadRoots(key)) r.id};
+    final list = _familyMessages
+        .where((m) =>
+            (m.conversationKey == key || (m.threadRootId != null && roots.contains(m.threadRootId))) &&
+            _visibleToActor(m) &&
+            matchesVietnameseQuery('${m.content} ${m.senderName}', q))
+        .toList()
+      ..sort((a, b) => b.createdAtIso.compareTo(a.createdAtIso));
+    return list;
   }
 
   void archiveNotification(String id) {

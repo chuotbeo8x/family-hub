@@ -5,10 +5,11 @@
 
 ## Việc tiếp theo
 - Duyệt đặc tả đăng nhập & dùng chung giữa các máy (`docs/features/dang-nhap-dong-bo.md`), xác nhận 5 giả định ở mục 14. Đây là điều kiện trước của gói Cá nhân · Gia đình · Dòng họ (đặc tả đã duyệt).
-- Rà sâu nghiệp vụ lần lượt: Hộp thư → Người cao tuổi → Nếp nhà → Hôm nay.
+- Rà sâu nghiệp vụ lần lượt: Người cao tuổi → Nếp nhà → Hôm nay.
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
+- 04/12/2026 — Hộp thư & Tin nhắn: nhắc quá hạn (việc trễ, hoá đơn trễ, quên thuốc) xếp lên đầu trong cùng mức; menu "⋮" của mỗi nhắc có "Tắt nhắc thuốc / giỗ / hoá đơn / hỏi thăm" (hoàn tác được, bật lại trong Cài đặt); tìm chữ trong một cuộc trò chuyện (không cần dấu), bấm kết quả mở đúng luồng. Mục Cần duyệt đã gom đủ người xin vào họ, đề nghị sửa cây, quỹ chờ xác nhận, hồ sơ khuyến học theo quyền. 3 test mới.
 - 04/12/2026 — Lịch: sự kiện có giờ bắt đầu/kết thúc (để trống là cả ngày), địa điểm (bấm "Chỉ đường" mở bản đồ), người tham gia, kéo dài nhiều ngày ("Đến ngày"), lặp hằng năm theo dương lịch (sinh nhật, ngày cưới; 29/02 rơi vào 28/02), nhắc trước 1 giờ / 1 ngày / 3 ngày bằng thông báo máy và trong Hộp thư. Trên Lịch hiện giờ trước tên, dòng phụ ghi giờ, nơi, người dự. 4 test mới.
 - 30/11/2026 — Két giấy tờ: ghi giấy tờ của ai, số giấy tờ (hiện che giữa, nút "Chép số" có ghi nhật ký), nhiều trang ảnh (CCCD 2 mặt, sổ đỏ nhiều trang; vuốt ngang để xem), bỏ ảnh cũ để chụp lại, gửi ảnh giấy tờ (hỏi lại trước, ghi nhật ký), ngày hết hạn bằng bộ chọn chung, loại giấy tờ không điền sẵn; danh sách hiện chủ giấy tờ và hạn. Xoá giấy tờ xoá cả các trang ảnh đã khoá. 1 test mới.
 - 30/11/2026 — Thu chi & Vay rà sâu nghiệp vụ (cả 3 không gian). Sửa lỗi nghiêm trọng: hoá đơn định kỳ và kỳ vay "đã đóng tháng này" không tự mở lại sang tháng sau; nay tính theo từng tháng. Hoá đơn: đóng theo số tiền thật của tháng (nhớ lần trước), bỏ đóng thì xoá luôn khoản chi đã ghi, chỉ nhắc khi còn 3 ngày hoặc quá hạn (ghi số ngày), sửa được hoá đơn, form không điền sẵn ngày 15. Vay: thêm "Mình cho vay" (nhận kỳ ghi khoản thu), lãi suất %/năm (tiền lãi tháng này), ngày đóng hằng tháng có nhắc, tổng "Mình còn nợ / Người khác nợ mình", chia mục đi vay / cho vay / đã xong, xem chi tiết trước khi sửa. Thu chi: chọn ngày cho khoản thu chi (trước đây luôn là hôm nay), ghi nhanh hiểu "hôm qua"/"hôm kia"; Gia đình ghi "ai chi / ai góp" và có khung tổng theo người; báo cáo năm (từng tháng, theo danh mục) và xuất Excel (CSV). Dòng họ: tiền họ thu chi qua Quỹ họ, bỏ thanh ghi nhanh ở Thu chi họ để không thành hai sổ. 7 test mới.

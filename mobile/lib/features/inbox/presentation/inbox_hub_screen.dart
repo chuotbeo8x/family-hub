@@ -298,12 +298,25 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
               final choice = await showHubActionSheet<String>(
                 context: context,
                 title: shortNotificationTitle(item),
-                actions: const [
-                  HubSheetAction('snooze', 'Nhắc lại sau 30 phút', Icons.snooze_rounded),
-                  HubSheetAction('hide', 'Ẩn thông báo', Icons.visibility_off_outlined),
+                actions: [
+                  const HubSheetAction('snooze', 'Nhắc lại sau 30 phút', Icons.snooze_rounded),
+                  const HubSheetAction('hide', 'Ẩn thông báo', Icons.visibility_off_outlined),
+                  if (state.muteLabelFor(item.category) != null)
+                    HubSheetAction('mute', state.muteLabelFor(item.category)!, Icons.notifications_off_outlined),
                 ],
               );
               if (choice == null || !context.mounted) return;
+              if (choice == 'mute') {
+                state.muteNotificationCategory(item.category);
+                showHubSnackBar(
+                  context,
+                  'Đã tắt loại nhắc này. Bật lại trong Cài đặt, mục Thông báo.',
+                  icon: Icons.notifications_off_outlined,
+                  undoLabel: 'Bật lại',
+                  onUndo: () => state.muteNotificationCategory(item.category, mute: false),
+                );
+                return;
+              }
               if (choice == 'snooze') {
                 state.snoozeNotification(item.id, const Duration(minutes: 30));
                 showHubSnackBar(

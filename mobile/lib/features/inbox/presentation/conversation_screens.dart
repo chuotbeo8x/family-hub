@@ -282,6 +282,11 @@ class _ConversationScreenState extends State<ConversationScreen> {
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Tìm trong tin nhắn',
+            icon: const Icon(Icons.search_rounded),
+            onPressed: () => _showSearch(context, state, key),
+          ),
           if (peerMember != null && peerMember.phone.isNotEmpty)
             IconButton(
               tooltip: 'Gọi ${peerMember.name}',
@@ -1109,4 +1114,70 @@ class _MessageComposerState extends State<MessageComposer> {
       ),
     );
   }
+}
+
+
+/// Search the messages of a conversation; a result opens its thread.
+void _showSearch(BuildContext context, FamilyHubState state, String key) {
+  var query = '';
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: AppTheme.cardColor(context),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setSheet) {
+        final results = state.searchConversation(key, query);
+        return Padding(
+          padding: EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.sm, HubSpacing.md,
+              HubSpacing.md + MediaQuery.viewInsetsOf(ctx).bottom),
+          child: SizedBox(
+            height: MediaQuery.sizeOf(ctx).height * 0.7,
+            child: Column(
+              children: [
+                const HubSheetHandle(),
+                const SizedBox(height: HubSpacing.sm),
+                TextField(
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search_rounded),
+                    labelText: 'Tìm chữ trong tin nhắn',
+                  ),
+                  onChanged: (v) => setSheet(() => query = v),
+                ),
+                const SizedBox(height: HubSpacing.sm),
+                Expanded(
+                  child: query.trim().isEmpty
+                      ? const SizedBox.shrink()
+                      : (results.isEmpty
+                          ? Text('Không thấy tin nào có chữ này.', style: HubText.bodySmall(ctx))
+                          : ListView(
+                              children: [
+                                HubListGroup(children: [
+                                  for (final m in results.take(50))
+                                    HubListRow(
+                                      icon: m.isPinned ? Icons.push_pin_rounded : Icons.chat_bubble_outline_rounded,
+                                      iconColor: AppTheme.primaryEmerald,
+                                      title: m.content,
+                                      titleMaxLines: 2,
+                                      subtitle: '${m.senderName} · ${m.timeLabel}',
+                                      onTap: () {
+                                        Navigator.pop(ctx);
+                                        Navigator.of(context).push(HubPageRoute<void>(
+                                          builder: (_) => ThreadScreen(rootId: m.threadRootId ?? m.id),
+                                        ));
+                                      },
+                                    ),
+                                ]),
+                              ],
+                            )),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
 }
