@@ -24,6 +24,20 @@ void main() {
     expect(all['p1']!['_at'], isA<String>());
   });
 
+  test('UpsertOp merge giu truong cu va gop truong moi', () async {
+    await a.apply([
+      UpsertOp('c', 'x', {'name': 'A', 'pillsLeft': 10}),
+    ], deviceId: 'A');
+    await a.apply([
+      UpsertOp('c', 'x', {'name': 'B'}, merge: true),
+      UpsertOp('c', 'y', {'name': 'moi'}, merge: true),
+    ], deviceId: 'A');
+    final all = await a.fetchAll('c');
+    expect(all['x']!['name'], 'B');
+    expect(all['x']!['pillsLeft'], 10);
+    expect(all['y']!['name'], 'moi');
+  });
+
   test('IncrementOp tru 2 tu 10 ra 8', () async {
     await a.apply([
       UpsertOp('c', 'x', {'pillsLeft': 10}),

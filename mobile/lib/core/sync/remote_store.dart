@@ -9,10 +9,12 @@ sealed class RemoteOp {
   final String id;
 }
 
-/// Ghi đè (hoặc tạo) cả bản ghi.
+/// Ghi đè (hoặc tạo) cả bản ghi. Với [merge] bật thì chỉ gộp các trường
+/// cấp trên cùng vào bản ghi đang có (giữ nguyên các trường khác).
 class UpsertOp extends RemoteOp {
-  const UpsertOp(super.path, super.id, this.data);
+  const UpsertOp(super.path, super.id, this.data, {this.merge = false});
   final Map<String, dynamic> data;
+  final bool merge;
 }
 
 /// Xoá bản ghi.

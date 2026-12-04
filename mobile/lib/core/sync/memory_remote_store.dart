@@ -53,6 +53,7 @@ class MemoryBackend {
       switch (op) {
         case UpsertOp():
           coll[op.id] = {
+            if (op.merge) ...?_deepCopy(current(op.path, op.id)) as Map<String, dynamic>?,
             ..._deepCopy(op.data) as Map<String, dynamic>,
             '_by': deviceId,
             '_at': at
