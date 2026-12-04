@@ -1429,6 +1429,25 @@ class CustomCalendarEvent {
   /// Comes back every year on the same lunar day (giỗ, mừng thọ…).
   final bool repeatYearlyLunar;
 
+  /// Comes back every year on the same solar day (sinh nhật, ngày cưới).
+  final bool repeatYearlySolar;
+
+  /// 'HH:mm' or '' (all day).
+  final String startTime;
+  final String endTime;
+  final String place;
+
+  /// Last day of a multi-day event (null: one day).
+  final SolarDate? endDate;
+
+  /// Minutes before the start to remind (null: no reminder). All-day
+  /// events count from 08:00.
+  final int? remindBefore;
+
+  /// Who takes part (member ids and names).
+  final List<String> attendeeIds;
+  final List<String> attendeeNames;
+
   const CustomCalendarEvent({
     required this.id,
     required this.title,
@@ -1443,16 +1462,43 @@ class CustomCalendarEvent {
     this.lunarMonth,
     this.lunarLeap = false,
     this.repeatYearlyLunar = false,
+    this.repeatYearlySolar = false,
+    this.startTime = '',
+    this.endTime = '',
+    this.place = '',
+    this.endDate,
+    this.remindBefore,
+    this.attendeeIds = const [],
+    this.attendeeNames = const [],
   }) : spaceOwner =
             spaceOwner ?? (isClanAnniversary ? AppSpace.clan : AppSpace.family);
 
   bool get isLunarYearly =>
       repeatYearlyLunar && lunarDay != null && lunarMonth != null;
 
+  /// "08:00–10:30", "08:00" or '' (cả ngày).
+  String get timeLabel => startTime.isEmpty
+      ? ''
+      : (endTime.isEmpty ? startTime : '$startTime–$endTime');
+
   /// Whether the event falls on [date] (yearly lunar events every year
   /// from their first year on).
   bool occursOn(SolarDate date) {
-    if (!isLunarYearly) return solarDate == date;
+    final d = date.toDateTime();
+    final start = solarDate.toDateTime();
+    if (repeatYearlySolar && !isLunarYearly) {
+      if (d.isBefore(start)) return false;
+      // 29/02 falls on 28/02 in other years.
+      final day = solarDate.month == 2 && solarDate.day == 29 && DateTime(d.year, 3, 0).day == 28 ? 28 : solarDate.day;
+      return d.month == solarDate.month && d.day == day;
+    }
+    if (!isLunarYearly) {
+      if (endDate != null) {
+        final end = endDate!.toDateTime();
+        return !d.isBefore(start) && !d.isAfter(end);
+      }
+      return solarDate == date;
+    }
     if (date.toDateTime().isBefore(solarDate.toDateTime())) return false;
     final lunarYear = VietnameseLunarCalendar.solarToLunar(date).year;
     final s = lunarToSolarSafe(LunarDate(
@@ -1482,8 +1528,26 @@ class CustomCalendarEvent {
     bool? lunarLeap,
     bool? repeatYearlyLunar,
     bool clearLunar = false,
+    bool? repeatYearlySolar,
+    String? startTime,
+    String? endTime,
+    String? place,
+    SolarDate? endDate,
+    bool clearEndDate = false,
+    int? remindBefore,
+    bool clearRemind = false,
+    List<String>? attendeeIds,
+    List<String>? attendeeNames,
   }) =>
       CustomCalendarEvent(
+        repeatYearlySolar: repeatYearlySolar ?? this.repeatYearlySolar,
+        startTime: startTime ?? this.startTime,
+        endTime: endTime ?? this.endTime,
+        place: place ?? this.place,
+        endDate: clearEndDate ? null : (endDate ?? this.endDate),
+        remindBefore: clearRemind ? null : (remindBefore ?? this.remindBefore),
+        attendeeIds: attendeeIds ?? this.attendeeIds,
+        attendeeNames: attendeeNames ?? this.attendeeNames,
         id: id,
         title: title ?? this.title,
         solarDate: solarDate ?? this.solarDate,
@@ -1514,6 +1578,14 @@ class CustomCalendarEvent {
         if (lunarMonth != null) 'lunarMonth': lunarMonth,
         if (lunarLeap) 'lunarLeap': true,
         if (repeatYearlyLunar) 'repeatYearlyLunar': true,
+        if (repeatYearlySolar) 'repeatYearlySolar': true,
+        if (startTime.isNotEmpty) 'startTime': startTime,
+        if (endTime.isNotEmpty) 'endTime': endTime,
+        if (place.isNotEmpty) 'place': place,
+        if (endDate != null) 'endDate': '${endDate!.day}/${endDate!.month}/${endDate!.year}',
+        if (remindBefore != null) 'remindBefore': remindBefore,
+        if (attendeeIds.isNotEmpty) 'attendeeIds': attendeeIds,
+        if (attendeeNames.isNotEmpty) 'attendeeNames': attendeeNames,
       };
 
   factory CustomCalendarEvent.fromJson(Map<String, dynamic> j) {
@@ -1538,6 +1610,18 @@ class CustomCalendarEvent {
       lunarMonth: (j['lunarMonth'] as num?)?.toInt(),
       lunarLeap: j['lunarLeap'] as bool? ?? false,
       repeatYearlyLunar: j['repeatYearlyLunar'] as bool? ?? false,
+      repeatYearlySolar: j['repeatYearlySolar'] as bool? ?? false,
+      startTime: j['startTime'] as String? ?? '',
+      endTime: j['endTime'] as String? ?? '',
+      place: j['place'] as String? ?? '',
+      endDate: () {
+        final parts = (j['endDate'] as String? ?? '').split('/');
+        if (parts.length != 3) return null;
+        return SolarDate(day: int.parse(parts[0]), month: int.parse(parts[1]), year: int.parse(parts[2]));
+      }(),
+      remindBefore: (j['remindBefore'] as num?)?.toInt(),
+      attendeeIds: (j['attendeeIds'] as List<dynamic>? ?? const []).map((e) => '$e').toList(),
+      attendeeNames: (j['attendeeNames'] as List<dynamic>? ?? const []).map((e) => '$e').toList(),
     );
   }
 }
@@ -5984,6 +6068,22 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           body: '${plan.title}${step.assignee.isNotEmpty ? ' · ${resolveMemberName(step.assigneeId, step.assignee)}' : ''}',
           createdAtIso: nowIso,
           timeLabel: step.dueDate,
+        ));
+      }
+
+      // 5b. Events with a reminder.
+      for (final r in eventsToRemind(now)) {
+        final ev = r.event;
+        final when = _isSameDay(r.day, now) ? 'Hôm nay' : '${r.day.day}/${r.day.month}';
+        addItem(HubNotification(
+          id: 'live_event_${ev.id}',
+          space: ev.spaceOwner,
+          priority: NotificationPriority.p2Reminder,
+          category: NotificationCategory.task,
+          title: 'Sắp tới: ${ev.title}',
+          body: [when, if (ev.timeLabel.isNotEmpty) ev.timeLabel, if (ev.place.isNotEmpty) ev.place].join(' · '),
+          createdAtIso: nowIso,
+          timeLabel: when,
         ));
       }
 
@@ -10673,6 +10773,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   void addCustomEvent(CustomCalendarEvent event) {
     _customEvents.add(event);
+    _scheduleEventReminder(event);
     _commit();
   }
 
@@ -10680,12 +10781,93 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final idx = _customEvents.indexWhere((e) => e.id == updated.id);
     if (idx != -1) {
       _customEvents[idx] = updated;
+      _scheduleEventReminder(updated);
       _commit();
     }
   }
 
+  String _eventSubtitle(CustomCalendarEvent ev) {
+    final t = [
+      if (ev.timeLabel.isNotEmpty) ev.timeLabel,
+      if (ev.place.isNotEmpty) ev.place,
+      if (ev.attendeeNames.isNotEmpty) ev.attendeeNames.join(', '),
+      if (ev.endDate != null)
+        'đến ${ev.endDate!.day.toString().padLeft(2, '0')}/${ev.endDate!.month.toString().padLeft(2, '0')}',
+      if (ev.note.isNotEmpty) ev.note,
+    ].join(' • ');
+    return t.isEmpty ? ev.branch : t;
+  }
+
+  /// Next day (from [from]) the event happens, within about a year.
+  DateTime? nextEventDay(CustomCalendarEvent ev, DateTime from) {
+    final start = DateTime(from.year, from.month, from.day);
+    for (var i = 0; i <= 400; i++) {
+      final d = start.add(Duration(days: i));
+      if (ev.occursOn(SolarDate.fromDateTime(d))) {
+        // A multi-day event counts from its first day only.
+        if (ev.endDate != null && !ev.repeatYearlySolar && !ev.isLunarYearly) {
+          return d == ev.solarDate.toDateTime() ? d : null;
+        }
+        return d;
+      }
+    }
+    return null;
+  }
+
+  /// When the next reminder of [ev] goes off, or null.
+  DateTime? eventReminderTime(CustomCalendarEvent ev, [DateTime? now]) {
+    final t = now ?? DateTime.now();
+    if (ev.remindBefore == null) return null;
+    final parts = (ev.startTime.isEmpty ? '08:00' : ev.startTime).split(':');
+    final h = int.tryParse(parts.first) ?? 8;
+    final m = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+    var from = t.subtract(Duration(minutes: ev.remindBefore!));
+    for (var i = 0; i < 3; i++) {
+      final day = nextEventDay(ev, from);
+      if (day == null) return null;
+      final at = DateTime(day.year, day.month, day.day, h, m).subtract(Duration(minutes: ev.remindBefore!));
+      if (at.isAfter(t)) return at;
+      from = day.add(const Duration(days: 1));
+    }
+    return null;
+  }
+
+  static int _eventAlarmId(String id) => 800000000 + (id.hashCode & 0x0FFFFFFF);
+
+  void _scheduleEventReminder(CustomCalendarEvent ev) {
+    final id = _eventAlarmId(ev.id);
+    alarmService.cancelReminder(id);
+    final at = eventReminderTime(ev);
+    if (at == null) return;
+    alarmService.scheduleOneShotReminder(
+      id: id,
+      title: ev.remindBefore == 0 ? 'Đến giờ: ${ev.title}' : 'Sắp tới: ${ev.title}',
+      body: [if (ev.timeLabel.isNotEmpty) ev.timeLabel, if (ev.place.isNotEmpty) ev.place].join(' · '),
+      time: at,
+    );
+  }
+
+  /// Events with a reminder whose reminder time has come and that have not
+  /// started yet (shown in Hộp thư).
+  List<({CustomCalendarEvent event, DateTime day})> eventsToRemind([DateTime? now]) {
+    final t = now ?? DateTime.now();
+    final out = <({CustomCalendarEvent event, DateTime day})>[];
+    for (final ev in _customEvents) {
+      if (ev.remindBefore == null) continue;
+      final day = nextEventDay(ev, t);
+      if (day == null) continue;
+      final parts = (ev.startTime.isEmpty ? '08:00' : ev.startTime).split(':');
+      final startAt = DateTime(day.year, day.month, day.day, int.tryParse(parts.first) ?? 8,
+          parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0);
+      final remindAt = startAt.subtract(Duration(minutes: ev.remindBefore!));
+      if (!t.isBefore(remindAt) && t.isBefore(startAt)) out.add((event: ev, day: day));
+    }
+    return out;
+  }
+
   void removeCustomEvent(String id) {
     _customEvents.removeWhere((e) => e.id == id);
+    alarmService.cancelReminder(_eventAlarmId(id));
     _commit();
   }
 
@@ -10846,8 +11028,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             sourceType: type,
             space: ev.spaceOwner,
             date: date,
-            title: ev.title,
-            subtitle: ev.note.isNotEmpty ? ev.note : ev.branch,
+            title: ev.timeLabel.isEmpty ? ev.title : '${ev.startTime} ${ev.title}',
+            subtitle: _eventSubtitle(ev),
             lunarLabel: ev.lunarLabelOn(solar),
             familySide: ev.isClanAnniversary && ev.spaceOwner == AppSpace.clan
                 ? (spaceSettings(AppSpace.clan).clanSide.isEmpty

@@ -1,3 +1,4 @@
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import '../../vehicles/presentation/vehicle_screens.dart';
 import '../../../core/services/native_actions_service.dart';
@@ -37,6 +38,7 @@ void showUnifiedCalendarItemDetailSheet(
   final hasBurialRoute = burialMember != null && burialMember.hasBurialInfo;
   // Invitations attach to custom events and family-tree giỗ, one per
   // occurrence.
+  final customEv = isCustom ? state.customEvents.where((e) => e.id == item.sourceId).firstOrNull : null;
   final inviteKey = state.invitationKeyForItem(item);
   final invitation = state.invitationForEventKey(inviteKey);
   final now = DateTime.now();
@@ -105,6 +107,39 @@ void showUnifiedCalendarItemDetailSheet(
                 color: AppTheme.onTintAmber(ctx),
               ),
             ),
+            if (customEv != null && customEv.place.isNotEmpty) ...[
+              const SizedBox(height: HubSpacing.xs),
+              InkWell(
+                onTap: () => launchUrl(
+                  Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(customEv.place)}'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.place_outlined, size: 18, color: AppTheme.muted(ctx)),
+                    const SizedBox(width: HubSpacing.xxs),
+                    Expanded(
+                      child: Text(customEv.place,
+                          style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.ink(ctx))),
+                    ),
+                    Text('Chỉ đường',
+                        style: TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w700, color: AppTheme.primaryEmerald)),
+                  ],
+                ),
+              ),
+            ],
+            if (customEv != null && customEv.attendeeNames.isNotEmpty) ...[
+              const SizedBox(height: HubSpacing.xs),
+              Text('Người dự: ${customEv.attendeeNames.join(', ')}',
+                  style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.ink(ctx))),
+            ],
+            if (customEv != null && customEv.remindBefore != null) ...[
+              const SizedBox(height: HubSpacing.xxs),
+              Text(
+                'Nhắc trước ${customEv.remindBefore! >= 1440 ? '${customEv.remindBefore! ~/ 1440} ngày' : '${customEv.remindBefore! ~/ 60} giờ'}',
+                style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(ctx)),
+              ),
+            ],
             if (item.amountVnd != null) ...[
               const SizedBox(height: HubSpacing.xs),
               Text(

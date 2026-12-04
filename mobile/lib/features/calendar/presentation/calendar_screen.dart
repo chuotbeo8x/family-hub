@@ -6,6 +6,8 @@ import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_lunar_date_picker.dart';
 import '../../../core/widgets/hub_select.dart';
+import '../../../core/widgets/hub_date_time_picker.dart';
+import '../../../core/widgets/member_picker.dart';
 import 'calendar_item_detail_sheet.dart';
 import '../../../core/utils/money_format.dart';
 
@@ -998,6 +1000,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
         existing?.spaceOwner ?? _spaceFilter ?? state.activeSpace;
     bool isAnniv = existing?.isClanAnniversary ?? false;
     bool repeatYearly = existing?.repeatYearlyLunar ?? false;
+    bool repeatSolar = existing?.repeatYearlySolar ?? false;
+    String startTime = existing?.startTime ?? '';
+    String endTime = existing?.endTime ?? '';
+    final placeCtrl = TextEditingController(text: existing?.place ?? '');
+    String endDate = existing?.endDate == null
+        ? ''
+        : '${existing!.endDate!.day.toString().padLeft(2, '0')}/${existing.endDate!.month.toString().padLeft(2, '0')}/${existing.endDate!.year}';
+    int remind = existing?.remindBefore ?? -1;
+    List<String> attendeeIds = [...?existing?.attendeeIds];
+    String attendeeText = existing?.attendeeNames.join(', ') ?? '';
 
     openFullScreenForm(
       context: context,
@@ -1014,8 +1026,20 @@ class _CalendarScreenState extends State<CalendarScreen> {
         final solar = pick.solar;
         final lunar = pick.lunar;
         final yearly = pick.byLunar && repeatYearly;
+        final yearlySolar = !pick.byLunar && repeatSolar;
         final annivFlag = isAnniv && chosenSpace != AppSpace.personal;
         final pickedDate = solar.toDateTime();
+        final end = FamilyHubState.parseDdMmYyyy(endDate);
+        if (end != null && end.isBefore(pickedDate)) {
+          showHubSnackBar(pageCtx, 'Ngày kết thúc phải sau ngày bắt đầu.');
+          return false;
+        }
+        if (startTime.isNotEmpty && endTime.isNotEmpty && endTime.compareTo(startTime) <= 0 && end == null) {
+          showHubSnackBar(pageCtx, 'Giờ kết thúc phải sau giờ bắt đầu.');
+          return false;
+        }
+        final endSolar = end == null || yearly || yearlySolar ? null : SolarDate.fromDateTime(end);
+        final names = attendeeText.split(',').map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
         if (existing == null) {
           state.addCustomEvent(CustomCalendarEvent(
             id: 'ev_${DateTime.now().millisecondsSinceEpoch}',
@@ -1030,6 +1054,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
             lunarMonth: pick.byLunar ? lunar.month : null,
             lunarLeap: pick.byLunar && lunar.leap,
             repeatYearlyLunar: yearly,
+            repeatYearlySolar: yearlySolar,
+            startTime: startTime,
+            endTime: startTime.isEmpty ? '' : endTime,
+            place: placeCtrl.text.trim(),
+            endDate: endSolar,
+            remindBefore: remind < 0 ? null : remind,
+            attendeeIds: attendeeIds,
+            attendeeNames: names,
           ));
         } else {
           state.updateCustomEvent(existing.copyWith(
@@ -1045,6 +1077,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
             lunarMonth: pick.byLunar ? lunar.month : null,
             lunarLeap: pick.byLunar && lunar.leap,
             repeatYearlyLunar: yearly,
+            repeatYearlySolar: yearlySolar,
+            startTime: startTime,
+            endTime: startTime.isEmpty ? '' : endTime,
+            place: placeCtrl.text.trim(),
+            endDate: endSolar,
+            clearEndDate: endSolar == null,
+            remindBefore: remind < 0 ? null : remind,
+            clearRemind: remind < 0,
+            attendeeIds: attendeeIds,
+            attendeeNames: names,
           ));
         }
         setState(() {
@@ -1111,13 +1153,99 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   title: const Text('Lặp lại hằng năm theo âm lịch'),
                   value: repeatYearly,
                   onChanged: (v) => setFormState(() => repeatYearly = v),
+                )
+              else
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Lặp lại hằng năm (sinh nhật, ngày cưới)'),
+                  value: repeatSolar,
+                  onChanged: (v) => setFormState(() => repeatSolar = v),
                 ),
+              if (!(pick.byLunar && repeatYearly) && !repeatSolar) ...[
+                const SizedBox(height: HubSpacing.xs),
+                HubDatePickerField(
+                  label: 'Đến ngày (nếu kéo dài nhiều ngày)',
+                  placeholder: 'Trong một ngày',
+                  value: endDate,
+                  allowClear: true,
+                  onChanged: (v) => setFormState(() => endDate = v),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: HubSpacing.sm),
           HubFormSection(
-            title: 'Chi tiết & Địa điểm',
+            title: 'Giờ và nhắc',
             children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: HubTimePickerField(
+                      label: 'Từ giờ',
+                      value: startTime,
+                      allowClear: true,
+                      showQuickPresets: false,
+                      onChanged: (v) => setFormState(() => startTime = v),
+                    ),
+                  ),
+                  if (startTime.isNotEmpty) ...[
+                    const SizedBox(width: HubSpacing.sm),
+                    Expanded(
+                      child: HubTimePickerField(
+                        label: 'Đến giờ',
+                        value: endTime,
+                        allowClear: true,
+                        showQuickPresets: false,
+                        onChanged: (v) => setFormState(() => endTime = v),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              if (startTime.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: HubSpacing.xxs),
+                  child: Text('Để trống là cả ngày.',
+                      style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(pageCtx))),
+                ),
+              const SizedBox(height: HubSpacing.sm),
+              HubChoiceChips<int>(
+                label: 'Nhắc trước',
+                value: remind,
+                options: const [
+                  HubSelectOption(value: -1, label: 'Không nhắc'),
+                  HubSelectOption(value: 60, label: '1 giờ'),
+                  HubSelectOption(value: 1440, label: '1 ngày'),
+                  HubSelectOption(value: 4320, label: '3 ngày'),
+                ],
+                onChanged: (v) => setFormState(() => remind = v),
+              ),
+            ],
+          ),
+          const SizedBox(height: HubSpacing.sm),
+          HubFormSection(
+            title: 'Địa điểm, người dự, ghi chú',
+            children: [
+              TextField(
+                controller: placeCtrl,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(labelText: 'Địa điểm (nếu có)'),
+              ),
+              const SizedBox(height: HubSpacing.sm),
+              HubMemberPicker(
+                state: state,
+                space: chosenSpace == AppSpace.personal ? AppSpace.family : chosenSpace,
+                label: 'Ai tham gia',
+                multiSelect: true,
+                allowClear: true,
+                selectedIds: attendeeIds,
+                fallbackSelectedText: attendeeText,
+                onSelected: (picked) => setFormState(() {
+                  attendeeIds = picked.map((c) => c.id).toList();
+                  attendeeText = picked.map((c) => c.name).join(', ');
+                }),
+              ),
+              const SizedBox(height: HubSpacing.sm),
               TextField(
                 controller: noteCtrl,
                 maxLines: 5,

@@ -1418,6 +1418,45 @@ extension _DemoExtras on FamilyHubState {
       ));
     }
 
+    // Events with time, place, people, reminders; yearly birthday;
+    // a three-day trip.
+    {
+      final d = today.add(const Duration(days: 2));
+      _customEvents.add(CustomCalendarEvent(
+        id: 'demo_ev_kham',
+        title: 'Đưa bà đi khám mắt',
+        solarDate: sd(d),
+        lunarLabel: lunarOf(d),
+        spaceOwner: AppSpace.family,
+        startTime: '08:30',
+        endTime: '10:00',
+        place: 'Bệnh viện Mắt Hà Nội, 85 Bà Triệu',
+        remindBefore: 1440,
+        attendeeIds: const ['fm1', 'fm5'],
+        attendeeNames: const ['Nguyễn Hùng', 'Bà Nguyễn Thị Hoa'],
+      ));
+      final b = DateTime(today.year - 10, today.month, today.day).add(const Duration(days: 12));
+      _customEvents.add(CustomCalendarEvent(
+        id: 'demo_ev_sn_an',
+        title: 'Sinh nhật An',
+        solarDate: sd(b),
+        lunarLabel: lunarOf(b),
+        spaceOwner: AppSpace.family,
+        repeatYearlySolar: true,
+        remindBefore: 4320,
+      ));
+      final t0 = today.add(const Duration(days: 20));
+      _customEvents.add(CustomCalendarEvent(
+        id: 'demo_ev_dulich',
+        title: 'Cả nhà đi Hạ Long',
+        solarDate: sd(t0),
+        lunarLabel: lunarOf(t0),
+        endDate: sd(t0.add(const Duration(days: 2))),
+        spaceOwner: AppSpace.family,
+        place: 'Bãi Cháy, Hạ Long',
+        attendeeNames: const ['Cả nhà'],
+      ));
+    }
     add('Họp phụ huynh lớp An', 3, AppSpace.family, note: '19:00 tại trường');
     add('Sinh nhật Mai', 8, AppSpace.family);
     add('Du lịch Đà Nẵng (ngày 1)', 30, AppSpace.family, note: 'Bay sáng sớm');
