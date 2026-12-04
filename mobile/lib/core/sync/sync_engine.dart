@@ -27,9 +27,14 @@ const _singleDocId = 'value';
 const _family = SyncScope.family;
 
 /// Các route có thể thuộc Gia đình. Route chỉ ở máy không bao giờ chạm tới.
+/// Khoá đã rút khỏi nhà ([retiredFromFamily]) không còn trong danh sách nên
+/// không được chiếu, tải, nghe hay so: shadow cũ của chúng rơi đi lúc nạp mà
+/// không sinh lệnh xoá, và thay đổi từ máy cũ ở `families/` bị bỏ qua.
 final List<SyncRoute> _routes = [
   for (final r in syncRoutes.values)
-    if (r.defaultScope == SyncScope.family) r,
+    if (r.defaultScope == SyncScope.family &&
+        !retiredFromFamily.contains(r.jsonKey))
+      r,
 ];
 
 dynamic _deepCopy(dynamic v) {

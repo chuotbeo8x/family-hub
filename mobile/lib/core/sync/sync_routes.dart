@@ -34,6 +34,16 @@ class SyncRoute {
 
 const _f = SyncScope.family;
 const _l = SyncScope.localOnly;
+const _c = SyncScope.clan;
+
+/// Dữ liệu dòng họ từng bị gửi nhầm vào nhà (phần 1). Engine nhà bỏ qua các
+/// khoá này: không gửi, không nhận, không xoá gì trên máy hay server.
+const retiredFromFamily = {
+  'fundCampaigns',
+  'fundEntries',
+  'scholarshipRounds',
+  'scholarshipSubmissions',
+};
 
 const syncRoutes = <String, SyncRoute>{
   'activeSpace': SyncRoute('activeSpace', _l, RouteShape.singleDoc),
@@ -92,8 +102,8 @@ const syncRoutes = <String, SyncRoute>{
   'expenses': SyncRoute('expenses', _f, RouteShape.list),
   'recurringBills': SyncRoute('recurringBills', _f, RouteShape.list),
   'loans': SyncRoute('loans', _f, RouteShape.list),
-  'fundCampaigns': SyncRoute('fundCampaigns', _f, RouteShape.list),
-  'fundEntries': SyncRoute('fundEntries', _f, RouteShape.list),
+  'fundCampaigns': SyncRoute('fundCampaigns', _c, RouteShape.list),
+  'fundEntries': SyncRoute('fundEntries', _c, RouteShape.list),
   'medicalVisits': SyncRoute('medicalVisits', _f, RouteShape.list),
   'medTakes': SyncRoute('medTakes', _f, RouteShape.list),
   'vitals': SyncRoute('vitals', _f, RouteShape.list),
@@ -106,8 +116,8 @@ const syncRoutes = <String, SyncRoute>{
   'appliances': SyncRoute('appliances', _f, RouteShape.list),
   'applianceRepairs': SyncRoute('applianceRepairs', _f, RouteShape.list),
   'scholarshipSubmissions':
-      SyncRoute('scholarshipSubmissions', _f, RouteShape.list),
-  'scholarshipRounds': SyncRoute('scholarshipRounds', _f, RouteShape.list),
+      SyncRoute('scholarshipSubmissions', _c, RouteShape.list),
+  'scholarshipRounds': SyncRoute('scholarshipRounds', _c, RouteShape.list),
   'vaccines': SyncRoute('vaccines', _f, RouteShape.list),
   'vehicles': SyncRoute('vehicles', _f, RouteShape.list),
   'sharedNotes': SyncRoute('sharedNotes', _f, RouteShape.list),
