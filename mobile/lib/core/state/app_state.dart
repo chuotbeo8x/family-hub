@@ -6221,6 +6221,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           ));
         }
       }
+      if (hasClan) {
+        fundNotifications(now).forEach(addItem);
+      }
       // Scholarship round closing within a week.
       final round = openScholarshipRound;
       final due = round == null ? null : parseDdMmYyyy(round.deadline);
@@ -10126,7 +10129,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         pending += e.amount;
       } else if (e.isIn) {
         collected += e.amount;
-        people.add(e.personId ?? e.personName);
+        if (e.personId != fundCarryId) people.add(e.personId ?? e.personName);
       } else if (e.isOut) {
         spent += e.amount;
       }
@@ -10178,6 +10181,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   void updateFundCampaign(FundCampaign c) {
+    if (!canManageFund) return;
     final i = _fundCampaigns.indexWhere((x) => x.id == c.id);
     if (i == -1) return;
     _fundCampaigns[i] = c;
@@ -10191,7 +10195,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// A contribution. Recorded by the treasurer it counts at once; sent by
   /// a relative after a transfer it waits for confirmation.
-  FundEntry recordFundContribution({
+  /// Null when the amount is not above zero, the name is empty or the
+  /// campaign is closed (đã đóng sổ).
+  FundEntry? recordFundContribution({
     required String campaignId,
     required String personName,
     String? personId,
@@ -10201,6 +10207,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     bool byTransfer = false,
     DateTime? at,
   }) {
+    final c = fundCampaignById(campaignId);
+    if (c == null || c.closed || amount <= 0 || personName.trim().isEmpty) return null;
     final confirmed = canManageFund && !byTransfer;
     final e = FundEntry(
       id: 'fe_${DateTime.now().microsecondsSinceEpoch}',
@@ -10229,7 +10237,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     String? receiptPath,
     DateTime? at,
   }) {
-    if (!canManageFund || amount <= 0) return null;
+    final c = fundCampaignById(campaignId);
+    if (!canManageFund || amount <= 0 || c == null || c.closed) return null;
     final e = FundEntry(
       id: 'fe_${DateTime.now().microsecondsSinceEpoch}',
       campaignId: campaignId,
@@ -10274,6 +10283,134 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _fundEntries.add(e);
     _commit();
     return e;
+  }
+
+  /// Marks money carried from another campaign (not a person).
+  static const fundCarryId = 'carry';
+
+  /// Treasurer did not see a transfer arrive: the pending entry is voided
+  /// with the reason, and the sender is told in Hộp thư.
+  bool rejectFundEntry(String id, {required String reason}) {
+    final e = fundEntryById(id);
+    if (e == null || !e.isIn || e.confirmed) return false;
+    return voidFundEntry(id, reason: reason.trim().isEmpty ? 'Chưa nhận được tiền' : reason) != null;
+  }
+
+  /// What the campaign should collect: per đinh × living đinh in the tree.
+  /// Null when it cannot be known (per hộ or tuỳ tâm).
+  int? fundExpected(FundCampaign c) {
+    if (c.mode != 'dinh' || c.perUnit <= 0) return null;
+    return c.perUnit * genealogy.dinhCount();
+  }
+
+  /// Đinh already paid for (sum of units on counted contributions).
+  int fundUnitsPaid(String campaignId) {
+    var n = 0;
+    for (final e in _fundEntries) {
+      if (e.campaignId != campaignId || !e.isIn || !e.confirmed) continue;
+      if (e.personId == fundCarryId || isFundEntryVoided(e.id)) continue;
+      n += e.units;
+    }
+    return n;
+  }
+
+  /// Did [personId] give to this campaign (counted or waiting)?
+  bool hasGivenToFund(String campaignId, String personId) => _fundEntries.any((e) =>
+      e.campaignId == campaignId && e.isIn && e.personId == personId && !isFundEntryVoided(e.id));
+
+  /// Moves what is left of [fromId] into [toId]: an expense on one side,
+  /// a counted contribution on the other, both in the ledgers.
+  bool carryFundBalance(String fromId, String toId) {
+    final from = fundCampaignById(fromId);
+    final to = fundCampaignById(toId);
+    if (!canManageFund || from == null || to == null || fromId == toId || to.closed) return false;
+    final left = fundTotals(fromId).balance;
+    if (left <= 0) return false;
+    final now = DateTime.now();
+    final t = now.microsecondsSinceEpoch;
+    _fundEntries.add(FundEntry(
+      id: 'fe_${t}_out',
+      campaignId: fromId,
+      kind: 'out',
+      personName: actingDisplayName,
+      amount: left,
+      note: 'Chuyển số dư sang đợt ${to.title}',
+      atIso: now.toIso8601String(),
+      recordedBy: actingDisplayName,
+    ));
+    _fundEntries.add(FundEntry(
+      id: 'fe_${t}_in',
+      campaignId: toId,
+      kind: 'in',
+      personName: 'Số dư đợt ${from.title}',
+      personId: fundCarryId,
+      amount: left,
+      atIso: now.toIso8601String(),
+      confirmed: true,
+      confirmedBy: actingDisplayName,
+      recordedBy: actingDisplayName,
+    ));
+    _commit();
+    return true;
+  }
+
+  /// Notes for Hộp thư: the sender hears back on a transfer; members who
+  /// have not given yet hear of a deadline within 7 days.
+  List<HubNotification> fundNotifications(DateTime now) {
+    final out = <HubNotification>[];
+    final me = currentActorPersonId;
+    final today = DateTime(now.year, now.month, now.day);
+    for (final e in _fundEntries) {
+      if (!e.isIn || e.personId != me || e.recordedBy != actingDisplayName) continue;
+      final c = fundCampaignById(e.campaignId);
+      if (c == null) continue;
+      final v = voidOfFundEntry(e.id);
+      if (v != null && !e.confirmed) {
+        if (now.difference(v.at).inDays > 14) continue;
+        out.add(HubNotification(
+          id: 'live_fund_reject_${e.id}',
+          space: AppSpace.clan,
+          priority: NotificationPriority.p1Action,
+          category: NotificationCategory.approval,
+          title: 'Thủ quỹ chưa nhận được khoản ${formatKm(e.amount)}đ',
+          body: '${c.title}: ${v.note}',
+          createdAtIso: v.atIso,
+          timeLabel: 'Kiểm tra lại',
+        ));
+      } else if (e.confirmed && e.confirmedBy.isNotEmpty && e.confirmedBy != e.recordedBy) {
+        if (now.difference(e.at).inDays > 14) continue;
+        out.add(HubNotification(
+          id: 'live_fund_ok_${e.id}',
+          space: AppSpace.clan,
+          priority: NotificationPriority.p3Social,
+          category: NotificationCategory.approval,
+          title: 'Thủ quỹ đã nhận ${formatKm(e.amount)}đ',
+          body: '${c.title} · ${e.confirmedBy} xác nhận',
+          createdAtIso: e.atIso,
+          timeLabel: 'Đã vào sổ',
+        ));
+      }
+    }
+    for (final c in _fundCampaigns) {
+      if (c.closed || c.deadline.isEmpty || hasGivenToFund(c.id, me)) continue;
+      final due = parseDdMmYyyy(c.deadline);
+      if (due == null) continue;
+      final left = due.difference(today).inDays;
+      if (left < 0 || left > 7) continue;
+      out.add(HubNotification(
+        id: 'live_fund_due_${c.id}',
+        space: AppSpace.clan,
+        priority: NotificationPriority.p2Reminder,
+        category: NotificationCategory.task,
+        title: 'Quỹ họ: ${c.title}',
+        body: left == 0
+            ? 'Hôm nay là hạn đóng góp.'
+            : 'Còn $left ngày tới hạn đóng góp (${c.deadline}).',
+        createdAtIso: now.toIso8601String(),
+        timeLabel: 'Hạn ${c.deadline}',
+      ));
+    }
+    return out;
   }
 
   // ==================== VAULT & EMERGENCY ACCESS ====================

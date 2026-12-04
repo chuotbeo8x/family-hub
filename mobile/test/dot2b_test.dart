@@ -97,7 +97,7 @@ void main() {
       final t0 = s.fundTotals('fund_gioto');
       final e = s.recordFundContribution(
           campaignId: 'fund_gioto', personName: 'Hùng', amount: 500000, units: 1, byTransfer: true);
-      expect(e.confirmed, isFalse);
+      expect(e!.confirmed, isFalse);
       expect(s.fundTotals('fund_gioto').collected, t0.collected);
       expect(s.fundTotals('fund_gioto').pending, t0.pending + 500000);
       expect(s.confirmFundEntry(e.id), isTrue);

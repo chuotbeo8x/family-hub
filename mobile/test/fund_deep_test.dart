@@ -1,0 +1,68 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:family_hub/core/state/app_state.dart';
+
+// Quỹ họ: chặn số sai và đợt đã đóng sổ, thủ quỹ báo chưa nhận được tiền,
+// người đóng được báo lại, nhắc hạn, chuyển số dư, dự kiến theo đinh.
+void main() {
+  test('no zero amounts, nothing new on a closed campaign', () {
+    final s = FamilyHubState();
+    final c = s.createFundCampaign(title: 'Giỗ Tổ 2027');
+    expect(s.recordFundContribution(campaignId: c.id, personName: 'An', amount: 0), isNull);
+    expect(s.recordFundContribution(campaignId: c.id, personName: ' ', amount: 1000), isNull);
+    expect(s.recordFundContribution(campaignId: c.id, personName: 'An', amount: 1000), isNotNull);
+    s.updateFundCampaign(s.fundCampaignById(c.id)!.copyWith(closed: true));
+    expect(s.recordFundContribution(campaignId: c.id, personName: 'Bình', amount: 1000), isNull);
+    expect(s.recordFundExpense(campaignId: c.id, title: 'Hương', amount: 500), isNull);
+  });
+
+  test('a transfer the treasurer never saw is sent back to the sender', () {
+    final s = FamilyHubState();
+    final c = s.createFundCampaign(title: 'Tu sửa từ đường');
+    final e = s.recordFundContribution(
+        campaignId: c.id,
+        personName: s.actingDisplayName,
+        personId: s.currentActorPersonId,
+        amount: 300000,
+        byTransfer: true)!;
+    expect(s.pendingFundEntries.any((x) => x.id == e.id), isTrue);
+    expect(s.rejectFundEntry(e.id, reason: 'Chưa thấy tiền về'), isTrue);
+    expect(s.pendingFundEntries.any((x) => x.id == e.id), isFalse);
+    expect(s.fundTotals(c.id).pending, 0);
+    final notes = s.fundNotifications(DateTime.now());
+    expect(notes.any((n) => n.id == 'live_fund_reject_${e.id}'), isTrue);
+  });
+
+  test('deadline reminder only for those who have not given', () {
+    final s = FamilyHubState();
+    final now = DateTime.now();
+    final d = now.add(const Duration(days: 3));
+    final dl = '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+    final c = s.createFundCampaign(title: 'Tảo mộ', deadline: dl);
+    expect(s.fundNotifications(now).any((n) => n.id == 'live_fund_due_${c.id}'), isTrue);
+    s.recordFundContribution(
+        campaignId: c.id, personName: s.actingDisplayName, personId: s.currentActorPersonId, amount: 200000);
+    expect(s.fundNotifications(now).any((n) => n.id == 'live_fund_due_${c.id}'), isFalse);
+  });
+
+  test('carry what is left into the next campaign', () {
+    final s = FamilyHubState();
+    final a = s.createFundCampaign(title: 'Giỗ Tổ 2026');
+    final b = s.createFundCampaign(title: 'Giỗ Tổ 2027');
+    s.recordFundContribution(campaignId: a.id, personName: 'An', amount: 1000000);
+    s.recordFundExpense(campaignId: a.id, title: 'Cỗ', amount: 700000);
+    expect(s.carryFundBalance(a.id, b.id), isTrue);
+    expect(s.fundTotals(a.id).balance, 0);
+    expect(s.fundTotals(b.id).collected, 300000);
+    expect(s.fundTotals(b.id).contributors, 0); // not a person
+    expect(s.carryFundBalance(a.id, b.id), isFalse); // nothing left
+  });
+
+  test('per đinh: expected from the tree, đinh paid counted', () {
+    final s = FamilyHubState();
+    final c = s.createFundCampaign(title: 'Đóng đinh', mode: 'dinh', perUnit: 100000);
+    expect(s.fundExpected(c), 100000 * s.genealogy.dinhCount());
+    s.recordFundContribution(campaignId: c.id, personName: 'An', amount: 300000, units: 3);
+    expect(s.fundUnitsPaid(c.id), 3);
+    expect(s.fundExpected(s.createFundCampaign(title: 'Tuỳ tâm')), isNull);
+  });
+}

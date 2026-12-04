@@ -246,6 +246,14 @@ class FundCampaignScreen extends StatelessWidget {
                   HubGap.xxs,
                   Text('Mục tiêu ${state.maskMoney(_vnd(c.goal))}', style: HubText.caption(context)),
                 ],
+                if (seeAll && state.fundExpected(c) != null) ...[
+                  HubGap.xs,
+                  Text(
+                    'Dự kiến ${state.maskMoney(_vnd(state.fundExpected(c)!))} '
+                    '(${state.genealogy.dinhCount()} đinh) · đã đóng cho ${state.fundUnitsPaid(c.id)} đinh',
+                    style: HubText.caption(context),
+                  ),
+                ],
                 if (!seeAll) ...[
                   HubGap.xs,
                   Text('Số tiền chỉ thủ quỹ và ban kiểm soát xem được.',
@@ -298,6 +306,11 @@ class FundCampaignScreen extends StatelessWidget {
           const HubSheetAction('in', 'Ghi khoản thu tiền mặt', Icons.add_card_rounded),
           const HubSheetAction('out', 'Ghi khoản chi', Icons.receipt_long_rounded),
         ],
+        if (state.canManageFund)
+          const HubSheetAction('edit', 'Sửa đợt quỹ', Icons.edit_outlined),
+        if (state.canManageFund && state.fundTotals(c.id).balance > 0 &&
+            state.fundCampaigns.any((x) => x.id != c.id && !x.closed))
+          const HubSheetAction('carry', 'Chuyển số dư sang đợt khác', Icons.move_down_rounded),
         const HubSheetAction('pdf', 'Xuất báo cáo PDF', Icons.picture_as_pdf_outlined),
         if (state.canManageFund)
           HubSheetAction(
@@ -320,7 +333,36 @@ class FundCampaignScreen extends StatelessWidget {
           voidedIds: {for (final e in entries) if (state.isFundEntryVoided(e.id)) e.id},
           showAmounts: state.canSeeFundAmount(c),
         );
+      case 'edit':
+        showFundCampaignForm(context, existing: c);
+      case 'carry':
+        final left = state.fundTotals(c.id).balance;
+        final pick = await showHubSelectSheet<String>(
+          context: context,
+          title: 'Chuyển ${_vnd(left)} sang đợt',
+          options: [
+            for (final x in state.fundCampaigns)
+              if (x.id != c.id && !x.closed) HubSelectOption(value: x.id, label: x.title),
+          ],
+          selectedValue: null,
+        );
+        final to = pick?.value;
+        if (to == null || !context.mounted) return;
+        if (state.carryFundBalance(c.id, to)) {
+          showHubSnackBar(context, 'Đã chuyển ${_vnd(left)} sang đợt ${state.fundCampaignById(to)!.title}.',
+              icon: Icons.check_rounded);
+        }
       case 'close':
+        final waiting = state.pendingFundEntries.where((e) => e.campaignId == c.id).length;
+        if (!c.closed && waiting > 0) {
+          final go = await showHubDialog(
+            context: context,
+            title: 'Còn $waiting khoản chờ xác nhận',
+            message: 'Đóng sổ thì không ghi thêm được. Các khoản chờ vẫn xác nhận được sau.',
+            confirmLabel: 'Vẫn đóng sổ',
+          );
+          if (!go || !context.mounted) return;
+        }
         state.updateFundCampaign(c.copyWith(closed: !c.closed));
     }
   }
@@ -376,6 +418,24 @@ class _PendingRow extends StatelessWidget {
               icon: Icons.check_rounded);
         },
       ),
+      onTap: () async {
+        final pick = await showHubActionSheet<String>(
+          context: context,
+          title: '${entry.personName} · ${_vnd(entry.amount)}',
+          actions: const [
+            HubSheetAction('ok', 'Đã nhận được tiền', Icons.check_circle_outline_rounded),
+            HubSheetAction('no', 'Chưa thấy tiền về', Icons.report_gmailerrorred_rounded),
+          ],
+        );
+        if (!context.mounted) return;
+        if (pick == 'ok') {
+          state.confirmFundEntry(entry.id);
+          showHubSnackBar(context, 'Đã xác nhận khoản của ${entry.personName}.', icon: Icons.check_rounded);
+        } else if (pick == 'no') {
+          state.rejectFundEntry(entry.id, reason: 'Thủ quỹ chưa thấy tiền về tài khoản');
+          showHubSnackBar(context, 'Đã báo ${entry.personName} kiểm tra lại.', icon: Icons.info_outline_rounded);
+        }
+      },
     );
   }
 }
@@ -541,13 +601,17 @@ Future<void> showContributeForm(BuildContext context, FundCampaign c, {bool cash
         return false;
       }
       if (cash) {
-        state.recordFundContribution(
+        final e = state.recordFundContribution(
           campaignId: c.id,
           personName: name,
           amount: amount(),
           units: perUnit > 0 ? units : 0,
           note: noteCtrl.text,
         );
+        if (e == null) {
+          showHubSnackBar(pageCtx, 'Đợt này đã đóng sổ, không ghi thêm được.');
+          return false;
+        }
         showHubSnackBar(pageCtx, 'Đã ghi khoản của $name.', icon: Icons.check_rounded);
         return true;
       }
@@ -685,7 +749,7 @@ Future<void> showFundQrSheet(
               FilledButton(
                 style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
                 onPressed: () {
-                  state.recordFundContribution(
+                  final sent = state.recordFundContribution(
                     campaignId: c.id,
                     personName: personName,
                     personId: state.currentActorPersonId,
@@ -695,8 +759,12 @@ Future<void> showFundQrSheet(
                     byTransfer: true,
                   );
                   Navigator.pop(ctx);
-                  showHubSnackBar(context, 'Đã báo thủ quỹ. Khoản này vào sổ khi thủ quỹ xác nhận.',
-                      icon: Icons.check_rounded);
+                  showHubSnackBar(
+                      context,
+                      sent == null
+                          ? 'Đợt này đã đóng sổ. Hỏi thủ quỹ trước khi chuyển.'
+                          : 'Đã báo thủ quỹ. Khoản này vào sổ khi thủ quỹ xác nhận.',
+                      icon: sent == null ? Icons.info_outline_rounded : Icons.check_rounded);
                 },
                 child: const Text('Tôi đã chuyển khoản'),
               ),
@@ -708,18 +776,21 @@ Future<void> showFundQrSheet(
   );
 }
 
-Future<void> showFundCampaignForm(BuildContext context) {
+Future<void> showFundCampaignForm(BuildContext context, {FundCampaign? existing}) {
   final state = FamilyHubScope.of(context);
-  final titleCtrl = TextEditingController();
-  final goalCtrl = TextEditingController();
-  final perCtrl = TextEditingController();
-  var mode = 'household';
-  var hide = true;
-  DateTime? deadline;
+  final titleCtrl = TextEditingController(text: existing?.title ?? '');
+  final goalCtrl = TextEditingController(text: (existing?.goal ?? 0) > 0 ? '${existing!.goal}' : '');
+  final perCtrl = TextEditingController(text: (existing?.perUnit ?? 0) > 0 ? '${existing!.perUnit}' : '');
+  var mode = existing?.mode ?? 'household';
+  var hide = existing?.hideAmounts ?? true;
+  DateTime? deadline =
+      existing == null || existing.deadline.isEmpty ? null : FamilyHubState.parseDdMmYyyy(existing.deadline);
+  // Once money is in, the way of sharing stays as it was.
+  final lockMode = existing != null && state.fundEntriesFor(existing.id).isNotEmpty;
   return openFullScreenForm(
     context: context,
-    title: 'Tạo đợt quỹ',
-    saveLabel: 'Tạo đợt',
+    title: existing == null ? 'Tạo đợt quỹ' : 'Sửa đợt quỹ',
+    saveLabel: existing == null ? 'Tạo đợt' : 'Lưu',
     onSave: (pageCtx, _) {
       if (titleCtrl.text.trim().isEmpty) {
         showHubSnackBar(pageCtx, 'Nhập tên đợt quỹ.');
@@ -728,6 +799,17 @@ Future<void> showFundCampaignForm(BuildContext context) {
       if (mode != 'free' && _digits(perCtrl.text) <= 0) {
         showHubSnackBar(pageCtx, 'Nhập số tiền mỗi ${mode == 'dinh' ? 'đinh' : 'hộ'}.');
         return false;
+      }
+      if (existing != null) {
+        state.updateFundCampaign(existing.copyWith(
+          title: titleCtrl.text.trim(),
+          goal: _digits(goalCtrl.text),
+          deadline: deadline == null ? '' : _day(deadline!),
+          mode: mode,
+          perUnit: mode == 'free' ? 0 : _digits(perCtrl.text),
+          hideAmounts: hide,
+        ));
+        return true;
       }
       final c = state.createFundCampaign(
         title: titleCtrl.text,
@@ -751,7 +833,7 @@ Future<void> showFundCampaignForm(BuildContext context) {
             decoration: const InputDecoration(labelText: 'Tên đợt (Giỗ Tổ, Khuyến học…)'),
           ),
           HubGap.sm,
-          HubChoiceChips<String>(
+          if (!lockMode) HubChoiceChips<String>(
             label: 'Cách đóng',
             value: mode,
             options: [
@@ -812,14 +894,29 @@ Future<void> showFundExpenseForm(BuildContext context, FundCampaign c) {
     context: context,
     title: 'Ghi khoản chi',
     saveLabel: 'Ghi vào sổ',
-    onSave: (pageCtx, _) {
+    onSave: (pageCtx, _) async {
       final amount = _digits(amountCtrl.text);
       if (titleCtrl.text.trim().isEmpty || amount <= 0) {
         showHubSnackBar(pageCtx, 'Nhập nội dung và số tiền.');
         return false;
       }
-      state.recordFundExpense(
+      final left = state.fundTotals(c.id).balance;
+      if (amount > left) {
+        final go = await showHubDialog(
+          context: pageCtx,
+          title: 'Chi vượt số còn lại?',
+          message: 'Đợt này còn ${_vnd(left < 0 ? 0 : left)}, khoản chi ${_vnd(amount)}. '
+              'Số còn lại sẽ âm, cần thu thêm để bù.',
+          confirmLabel: 'Vẫn ghi',
+        );
+        if (!go) return false;
+      }
+      final e = state.recordFundExpense(
           campaignId: c.id, title: titleCtrl.text, amount: amount, receiptPath: receipt);
+      if (e == null) {
+        showHubSnackBar(pageCtx, 'Đợt này đã đóng sổ, không ghi thêm được.');
+        return false;
+      }
       return true;
     },
     builder: (ctx, setForm) => [
