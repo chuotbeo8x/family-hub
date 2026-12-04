@@ -172,10 +172,17 @@ class FirestoreRemoteStore implements RemoteStore {
 
   @override
   Future<Map<String, Map<String, dynamic>>> fetchAll(
-    String collectionPath,
-  ) async {
+    String collectionPath, {
+    bool serverOnly = false,
+  }) async {
     try {
-      final snap = await _coll(collectionPath).get();
+      final snap = await _coll(collectionPath).get(
+            serverOnly ? const GetOptions(source: Source.server) : null,
+          );
+      // Phòng thủ: đòi server mà nhận bản từ bộ nhớ đệm thì coi như mất mạng.
+      if (serverOnly && snap.metadata.isFromCache) {
+        throw const RemoteOfflineException();
+      }
       return {for (final d in snap.docs) d.id: _docData(d.data())};
     } catch (e) {
       throw mapFirestoreError(e);

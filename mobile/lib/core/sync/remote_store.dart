@@ -68,7 +68,13 @@ abstract class RemoteStore {
   /// Mỗi sự kiện là danh sách thay đổi của bộ sưu tập từ một lần apply.
   Stream<List<RemoteChange>> watch(String collectionPath);
 
-  Future<Map<String, Map<String, dynamic>>> fetchAll(String collectionPath);
+  /// Đọc cả bộ sưu tập. [serverOnly]: chỉ nhận dữ liệu từ server (không
+  /// lấy bộ nhớ đệm trên máy); không tới được server thì nem
+  /// [RemoteOfflineException].
+  Future<Map<String, Map<String, dynamic>>> fetchAll(
+    String collectionPath, {
+    bool serverOnly = false,
+  });
 
   /// Đọc một bản ghi. Không có thì null. Dùng cho nơi không được liệt kê cả
   /// bộ sưu tập (ví dụ `invites`).

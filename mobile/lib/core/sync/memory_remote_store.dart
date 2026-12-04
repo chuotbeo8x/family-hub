@@ -107,7 +107,8 @@ class MemoryRemoteStore implements RemoteStore {
   final MemoryBackend _backend;
   final String _deviceId;
 
-  /// Bật để giả lập mất mạng: apply nem [RemoteOfflineException].
+  /// Bật để giả lập mất mạng: apply, fetchAll, getDoc nem
+  /// [RemoteOfflineException].
   bool offline = false;
 
   @override
@@ -133,8 +134,11 @@ class MemoryRemoteStore implements RemoteStore {
 
   @override
   Future<Map<String, Map<String, dynamic>>> fetchAll(
-    String collectionPath,
-  ) async {
+    String collectionPath, {
+    bool serverOnly = false,
+  }) async {
+    // Bộ nhớ không có bộ nhớ đệm: mất mạng thì luôn nem.
+    if (offline) throw const RemoteOfflineException();
     final coll = _backend._docs[collectionPath] ?? const {};
     return {
       for (final e in coll.entries)

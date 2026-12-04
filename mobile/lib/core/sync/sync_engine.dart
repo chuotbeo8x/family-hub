@@ -14,6 +14,9 @@ import 'sync_routes.dart';
 
 enum SyncStatus { off, syncing, synced, offline, error }
 
+/// Số thao tác tối đa trong một lần gửi (Firestore cho tối đa 500).
+const maxOpsPerBatch = 400;
+
 /// Gom các lần đổi liên tiếp trong khoảng này rồi mới gửi.
 const _debounce = Duration(milliseconds: 800);
 
@@ -187,13 +190,23 @@ class SyncEngine {
     required LocalKeyValueStore local,
     required String deviceId,
     bool Function(String collection)? canWrite,
+    Duration pullRetryInterval = const Duration(seconds: 30),
+    Duration watchRetryBase = const Duration(seconds: 1),
   })  : _state = state,
+        _pullRetryInterval = pullRetryInterval,
+        _watchRetryBase = watchRetryBase,
         _remote = remote,
         _local = local,
         _deviceId = deviceId,
         _canWrite = canWrite;
 
   final bool Function(String collection)? _canWrite;
+
+  /// Tải về lỗi vì mất mạng thì thử lại sau mỗi khoảng này.
+  final Duration _pullRetryInterval;
+
+  /// watch lỗi thì nghe lại sau khoảng này, gấp đôi mỗi lần, tối đa 60 giây.
+  final Duration _watchRetryBase;
 
   bool _writable(String collection) =>
       _canWrite?.call(collection) ??
@@ -222,7 +235,15 @@ class SyncEngine {
   /// Đã tải và trộn dữ liệu server lần đầu chưa.
   bool _pulled = false;
 
-  final List<StreamSubscription<void>> _watchSubs = [];
+  final Map<SyncRoute, StreamSubscription<void>> _watchSubs = {};
+
+  /// watch đã chết, đang chờ nghe lại.
+  final Map<SyncRoute, Timer> _watchRetry = {};
+  final Map<SyncRoute, Duration> _watchBackoff = {};
+
+  /// Hẹn tải lại khi lần tải trước lỗi vì mất mạng.
+  Timer? _pullRetryTimer;
+  bool _retryQueued = false;
   StreamSubscription<void>? _localSub;
   Timer? _debounceTimer;
 
@@ -253,10 +274,7 @@ class SyncEngine {
     _hold++;
     try {
       for (final r in _routes) {
-        _watchSubs.add(_remote.watch('$_base/${r.collection}').listen(
-              (changes) => _onRemote(r, changes),
-              onError: (_) => _status.value = SyncStatus.error,
-            ));
+        _listen(r);
       }
       await _pull();
     } catch (_) {
@@ -277,10 +295,18 @@ class SyncEngine {
     _debounceTimer = null;
     await _localSub?.cancel();
     _localSub = null;
-    for (final s in _watchSubs) {
+    _pullRetryTimer?.cancel();
+    _pullRetryTimer = null;
+    for (final t in _watchRetry.values) {
+      t.cancel();
+    }
+    _watchRetry.clear();
+    _watchBackoff.clear();
+    final subs = [..._watchSubs.values];
+    _watchSubs.clear();
+    for (final s in subs) {
       await s.cancel();
     }
-    _watchSubs.clear();
     await _pushChain;
     await _saveChain;
     _held.clear();
@@ -292,6 +318,76 @@ class SyncEngine {
     _pulled = false;
     _shadow = {};
     _status.value = SyncStatus.off;
+  }
+
+  /// Nghe thay đổi của route [r]. Lỗi thì nghe lại sau (xem
+  /// [_onWatchError]). Nem nếu watch nem ngay (start báo lỗi).
+  void _listen(SyncRoute r) {
+    final gen = _gen;
+    _watchRetry.remove(r)?.cancel();
+    unawaited(_watchSubs.remove(r)?.cancel());
+    _watchSubs[r] = _remote.watch('$_base/${r.collection}').listen(
+          (changes) {
+            _watchBackoff.remove(r);
+            _onRemote(r, changes);
+          },
+          onError: (Object _) => _onWatchError(r, gen),
+          cancelOnError: true,
+        );
+  }
+
+  /// watch lỗi: bỏ lượt nghe đó, chờ (1 s, 2 s, 4 s, ... tối đa 60 s) rồi
+  /// nghe lại, chừng nào bộ đồng bộ còn chạy.
+  void _onWatchError(SyncRoute r, int gen) {
+    if (gen != _gen || _familyId == null) return;
+    _status.value = SyncStatus.error;
+    _watchSubs.remove(r); // cancelOnError: đã tự huỷ
+    final delay = _watchBackoff[r] ?? _watchRetryBase;
+    final next = delay * 2;
+    const cap = Duration(seconds: 60);
+    _watchBackoff[r] = next > cap ? cap : next;
+    _watchRetry[r]?.cancel();
+    _watchRetry[r] = Timer(delay, () {
+      _watchRetry.remove(r);
+      if (gen != _gen || _familyId == null) return;
+      try {
+        _listen(r);
+      } catch (_) {
+        _onWatchError(r, gen);
+      }
+    });
+  }
+
+  /// Sau một lần tải về thành công: nghe lại ngay các watch đã chết.
+  void _reattachDeadWatches() {
+    if (_watchRetry.isEmpty) return;
+    if (_status.value == SyncStatus.error) _status.value = SyncStatus.syncing;
+    for (final r in [..._watchRetry.keys]) {
+      try {
+        _listen(r);
+      } catch (_) {
+        _onWatchError(r, _gen);
+      }
+    }
+  }
+
+  /// Tải lại (rồi gửi phần chưa gửi) sau khi lần tải trước không tới được
+  /// server. Mỗi lúc chỉ một lần.
+  void _retryPull() {
+    if (_familyId == null || _pulled || _retryQueued) return;
+    _retryQueued = true;
+    _push().catchError((Object _) {}).whenComplete(() => _retryQueued = false);
+  }
+
+  void _schedulePullRetry() {
+    _pullRetryTimer ??= Timer.periodic(_pullRetryInterval, (t) {
+      if (_familyId == null || _pulled) {
+        t.cancel();
+        if (identical(_pullRetryTimer, t)) _pullRetryTimer = null;
+        return;
+      }
+      _retryPull();
+    });
   }
 
   /// Xoá shadow đã lưu của nhà [familyId] (khi rời nhà hoặc đăng xuất).
@@ -349,18 +445,34 @@ class SyncEngine {
       basePath: _base,
     );
     if (ops.isEmpty) {
-      if (_status.value == SyncStatus.syncing) {
+      if (_status.value == SyncStatus.syncing ||
+          _status.value == SyncStatus.offline) {
         _status.value = SyncStatus.synced;
       }
       return;
     }
     _hold++;
+    var sentSome = false;
     try {
-      await _remote.apply(ops, deviceId: _deviceId);
+      // Gửi từng lô (Firestore nhận tối đa 500 thao tác một lô). Lô nào xong
+      // thì shadow của các route đã gửi hết đi theo ngay, nên khi một lô sau
+      // lỗi, lần gửi lại không gửi lặp các route đó (IncrementOp không bị
+      // cộng hai lần). Một route quá lớn bị chia nhiều lô thì chỉ đi theo
+      // khi lô cuối của nó xong: nếu lỗi giữa chừng, các lô đầu của route đó
+      // được gửi lại (ghi đè y hệt; chỉ ô đếm của route đó có thể bị cộng
+      // lặp, mà route có ô đếm thì không bao giờ lớn tới vậy).
+      for (final (chunk, doneKeys) in _chunks(ops)) {
+        await _remote.apply(chunk, deviceId: _deviceId);
+        sentSome = true;
+        for (final key in doneKeys) {
+          if (after.containsKey(key)) _shadow[key] = _deepCopy(after[key]);
+        }
+      }
       // Còn một khe rất nhỏ: app bị tắt sau khi server đã nhận mà trước khi
       // shadow kịp lưu thì lần mở sau gửi lại cùng thao tác; IncrementOp khi
       // đó bị cộng hai lần. Chấp nhận ở giai đoạn này.
       _shadow = after;
+      sentSome = false;
       await _persistThenSaveShadow();
       _lastSyncedAt = DateTime.now();
       _status.value = SyncStatus.synced;
@@ -368,12 +480,53 @@ class SyncEngine {
       _status.value = SyncStatus.offline;
     } on RemotePermissionException {
       // Gửi lại cũng bị từ chối: không thử lại, chờ lần đổi sau trên máy.
+      //
+      // Biết trước: Firestore trả bản ghi bị từ chối về bản trên server, và
+      // bộ đồng bộ nhận đó như thay đổi từ máy khác, nên sửa đổi trên máy
+      // của bản ghi đó bị ghi đè (mất). Thường xảy ra khi quyền vừa bị hạ
+      // mà máy chưa biết: app chưa theo dõi bản ghi thành viên của mình để
+      // cập nhật quyền (bộ lọc [_writable] dùng mức đã lưu trên máy).
       _status.value = SyncStatus.error;
     } catch (_) {
       _status.value = SyncStatus.error;
     } finally {
+      if (sentSome) await _persistThenSaveShadow();
       _release();
     }
+  }
+
+  /// Chia [ops] thành các lô tối đa [maxOpsPerBatch] thao tác, không tách
+  /// một route ra nhiều lô trừ khi riêng route đó đã quá lớn. Mỗi lô kèm
+  /// các khoá JSON (route) có thao tác cuối cùng nằm trong lô đó.
+  List<(List<RemoteOp>, List<String>)> _chunks(List<RemoteOp> ops) {
+    final groups = <(String, List<RemoteOp>)>[];
+    for (final op in ops) {
+      final key = op.path.split('/').last;
+      if (groups.isEmpty || groups.last.$1 != key) groups.add((key, []));
+      groups.last.$2.add(op);
+    }
+    final out = <(List<RemoteOp>, List<String>)>[];
+    var cur = <RemoteOp>[];
+    var done = <String>[];
+    void close() {
+      if (cur.isEmpty) return;
+      out.add((cur, done));
+      cur = [];
+      done = [];
+    }
+
+    for (final (key, group) in groups) {
+      if (cur.length + group.length > maxOpsPerBatch) close();
+      var rest = group;
+      while (rest.length > maxOpsPerBatch) {
+        out.add((rest.sublist(0, maxOpsPerBatch), const []));
+        rest = rest.sublist(maxOpsPerBatch);
+      }
+      cur.addAll(rest);
+      done.add(key);
+    }
+    close();
+    return out;
   }
 
   /// Bỏ phần máy này không được ghi: khoá đó giữ đúng như shadow (bản
@@ -426,14 +579,19 @@ class SyncEngine {
     try {
       saved = await _local.readJson(_shadowKey);
       for (final r in _routes) {
-        final docs = await _remote.fetchAll('$_base/${r.collection}');
+        // Không tin bộ nhớ đệm: bản thiếu sẽ bị coi là đã xoá ở nơi khác.
+        final docs = await _remote.fetchAll('$_base/${r.collection}',
+            serverOnly: true);
         remoteAll[r.jsonKey] = {
           for (final e in docs.entries)
             if (_remoteInScope(r, _strip(e.value))) e.key: _strip(e.value),
         };
       }
     } on RemoteOfflineException {
-      _status.value = SyncStatus.offline;
+      if (gen == _gen && _familyId != null) {
+        _status.value = SyncStatus.offline;
+        _schedulePullRetry();
+      }
       return;
     } catch (_) {
       _status.value = SyncStatus.error;
@@ -563,6 +721,9 @@ class SyncEngine {
     if (gen != _gen || _familyId == null) return;
     _pulled = true;
     _lastSyncedAt = DateTime.now();
+    _pullRetryTimer?.cancel();
+    _pullRetryTimer = null;
+    _reattachDeadWatches();
   }
 
   /// Có dữ liệu server không đọc được: áp từng khoá, với danh sách thì
@@ -622,6 +783,12 @@ class SyncEngine {
 
   void _onRemote(SyncRoute r, List<RemoteChange> changes) {
     if (_familyId == null) return;
+    if (_hold == 0 && !_pulled) {
+      // Chưa tải được từ server: chưa trộn gì (shadow chưa đúng). Có sự kiện
+      // nghĩa là có thể đã có mạng: tải lại; lần tải sẽ lấy đủ mọi thứ.
+      _retryPull();
+      return;
+    }
     if (_hold > 0) {
       _held.add((r, changes));
       return;
@@ -632,6 +799,12 @@ class SyncEngine {
   void _release() {
     if (_hold > 0) _hold--;
     if (_hold > 0) return;
+    if (!_pulled && _held.isNotEmpty) {
+      // Tải về chưa được: bỏ các thay đổi đang chờ, lần tải sau lấy đủ.
+      _held.clear();
+      _retryPull();
+      return;
+    }
     while (_held.isNotEmpty && _hold == 0 && _familyId != null) {
       final (r, changes) = _held.removeAt(0);
       _applyRemote(r, changes);
@@ -692,7 +865,11 @@ class SyncEngine {
           }
 
           if (l != null && !_inScope(r, l)) continue; // phạm vi khác: để yên
-          if (c.fromThisDevice) {
+          // "Của máy này" mà máy lẫn shadow đều không có (ví dụ cài lại app
+          // hay vào lại nhà với cùng mã máy): coi như bản ghi mới từ nơi
+          // khác, không phải lệnh xoá đang chờ gửi.
+          final foreignAdd = l == null && s == null && rem != null;
+          if (c.fromThisDevice && !foreignAdd) {
             // Bản vọng lại của chính máy này: chỉ ô đếm cần tính lại.
             if (r.counterFields.isEmpty || rem == null || l == null) {
               if (!_deepEq(l, rem)) pendingLeft = true;
@@ -733,6 +910,9 @@ class SyncEngine {
         for (final c in changes) {
           final rem = c.data == null ? null : _unwrap(_strip(c.data!));
           if (c.data != null && !_mapValueInScope(r, rem)) continue;
+          final foreignAdd = c.data != null &&
+              !map.containsKey(c.id) &&
+              !sMap.containsKey(c.id);
           if (c.data == null) {
             sMap.remove(c.id);
           } else {
@@ -741,7 +921,7 @@ class SyncEngine {
           if (map.containsKey(c.id) && !_mapValueInScope(r, map[c.id])) {
             continue;
           }
-          if (c.fromThisDevice) {
+          if (c.fromThisDevice && !foreignAdd) {
             if (!_deepEq(map[c.id], rem)) pendingLeft = true;
             continue;
           }

@@ -34,8 +34,9 @@ class _RecordingRemote implements RemoteStore {
   Stream<List<RemoteChange>> watch(String collectionPath) =>
       _inner.watch(collectionPath);
   @override
-  Future<Map<String, Map<String, dynamic>>> fetchAll(String path) =>
-      _inner.fetchAll(path);
+  Future<Map<String, Map<String, dynamic>>> fetchAll(String path,
+      {bool serverOnly = false}) =>
+      _inner.fetchAll(path, serverOnly: serverOnly);
   @override
   Future<Map<String, dynamic>?> getDoc(String path, String id) =>
       _inner.getDoc(path, id);

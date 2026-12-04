@@ -294,7 +294,12 @@ class CloudFamilyService {
       });
 
   /// Rời nhà: gửi nốt thay đổi chưa gửi, bỏ mình khỏi nhà trên server, rồi
-  /// dọn máy như [signOutAndClear]. Mất mạng thì ném lỗi và máy giữ nguyên.
+  /// dọn máy như [signOutAndClear].
+  ///
+  /// Mất mạng: với Firestore (có lưu tạm offline) lệnh rời nhà được xếp
+  /// hàng, quá 8 giây thì coi như đã gửi và máy vẫn được dọn; Firestore tự
+  /// gửi khi có mạng. Chỉ khi kho nem [RemoteOfflineException] ngay (ví dụ
+  /// MemoryRemoteStore.offline) thì lỗi được ném ra và máy giữ nguyên.
   Future<void> leaveFamily() => _exclusive(() async {
         final fid = _state.cloudFamilyId;
         final uid = _state.authAccount.cloudUid;

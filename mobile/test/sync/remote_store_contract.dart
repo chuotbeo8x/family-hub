@@ -97,6 +97,15 @@ void remoteStoreContract(
       expect(x['d'], isA<double>());
     });
 
+    test('fetchAll serverOnly doc tu server, cung du lieu', () async {
+      await a.apply([
+        const UpsertOp('c', 'x', {'v': 1}),
+      ], deviceId: 'A');
+      final all = await b.fetchAll('c', serverOnly: true);
+      expect(all['x']!['v'], 1);
+      expect(all['x']!['_by'], 'A');
+    });
+
     test('DeleteOp xoa ban ghi', () async {
       await a.apply([
         const UpsertOp('c', 'x', {'v': 1}),

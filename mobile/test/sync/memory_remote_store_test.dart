@@ -72,6 +72,13 @@ void main() {
     expect(backend.opsApplied, 1);
   });
 
+  test('fetchAll mat mang thi nem (ca serverOnly lan thuong)', () async {
+    b.offline = true;
+    expect(() => b.fetchAll('c'), throwsA(isA<RemoteOfflineException>()));
+    expect(() => b.fetchAll('c', serverOnly: true),
+        throwsA(isA<RemoteOfflineException>()));
+  });
+
   test('getDoc mat mang thi nem', () async {
     b.offline = true;
     expect(() => b.getDoc('invites', 'ABC234'),
