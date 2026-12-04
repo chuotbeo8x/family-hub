@@ -75,4 +75,34 @@ void main() {
       expect(syncRoutes[k]!.shape, RouteShape.singleDoc, reason: k);
     }
   });
+
+  test('spaceField rieng: space, spaceType, channel', () {
+    expect(scopeOfItem(syncRoutes['eventRsvps']!, {'space': 'clan'}), SyncScope.clan);
+    expect(scopeOfItem(syncRoutes['spaceInvites']!, {'spaceType': 'personal'}),
+        SyncScope.localOnly);
+    final m = syncRoutes['familyMessages']!;
+    expect(scopeOfItem(m, {'channel': 'clanBroadcast'}), SyncScope.clan);
+    expect(scopeOfItem(m, {'channel': 'direct'}), SyncScope.family);
+    expect(scopeOfItem(m, {'channel': 'family'}), SyncScope.family);
+  });
+
+  test('persons la localOnly', () {
+    expect(syncRoutes['persons']!.defaultScope, SyncScope.localOnly);
+  });
+
+  test('guard: khoa danh dau khong gian trong ban ghi mau khop spaceField', () {
+    const markers = ['spaceOwner', 'space', 'spaceType'];
+    final bad = <String>{};
+    for (final r in syncRoutes.values) {
+      if (r.shape != RouteShape.list || r.defaultScope != SyncScope.family) continue;
+      for (final rec in json[r.jsonKey] as List) {
+        for (final m in markers) {
+          if ((rec as Map).containsKey(m) && m != r.spaceField) {
+            bad.add('${r.jsonKey} co $m nhung spaceField=${r.spaceField}');
+          }
+        }
+      }
+    }
+    expect(bad, isEmpty);
+  });
 }

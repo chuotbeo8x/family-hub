@@ -15,6 +15,7 @@ class SyncRoute {
     this.shape, {
     this.idField = 'id',
     this.counterFields = const [],
+    this.spaceField = 'spaceOwner',
   });
 
   final String jsonKey;
@@ -22,6 +23,10 @@ class SyncRoute {
   final RouteShape shape;
   final String idField;
   final List<String> counterFields;
+
+  /// Trường đánh dấu không gian của bản ghi. 'channel' là trường đặc biệt:
+  /// chỉ clanBroadcast thuộc dòng họ.
+  final String spaceField;
 
   /// Tên collection Firestore: dùng chính khoá JSON.
   String get collection => jsonKey;
@@ -73,12 +78,12 @@ const syncRoutes = <String, SyncRoute>{
   'spaceSettings': SyncRoute('spaceSettings', _f, RouteShape.singleDoc),
   'medicineStocks': SyncRoute('medicineStocks', _f, RouteShape.list,
       idField: 'alarmId', counterFields: ['pillsLeft']),
-  'persons': SyncRoute('persons', _f, RouteShape.list),
-  'spaceInvites': SyncRoute('spaceInvites', _f, RouteShape.list),
-  'claimRequests': SyncRoute('claimRequests', _f, RouteShape.list),
-  'familyMessages': SyncRoute('familyMessages', _f, RouteShape.list),
-  'eventRsvps': SyncRoute('eventRsvps', _f, RouteShape.list),
-  'eventInvitations': SyncRoute('eventInvitations', _f, RouteShape.list),
+  'persons': SyncRoute('persons', _l, RouteShape.list),
+  'spaceInvites': SyncRoute('spaceInvites', _f, RouteShape.list, spaceField: 'spaceType'),
+  'claimRequests': SyncRoute('claimRequests', _f, RouteShape.list, spaceField: 'spaceType'),
+  'familyMessages': SyncRoute('familyMessages', _f, RouteShape.list, spaceField: 'channel'),
+  'eventRsvps': SyncRoute('eventRsvps', _f, RouteShape.list, spaceField: 'space'),
+  'eventInvitations': SyncRoute('eventInvitations', _f, RouteShape.list, spaceField: 'space'),
   'loveMessages': SyncRoute('loveMessages', _f, RouteShape.list),
   'medicineDoses':
       SyncRoute('medicineDoses', _f, RouteShape.list, idField: 'alarmId'),
@@ -120,7 +125,11 @@ const syncRoutes = <String, SyncRoute>{
 /// Route chỉ ở máy luôn trả localOnly. Thiếu trường thì theo defaultScope.
 SyncScope scopeOfItem(SyncRoute r, Map<String, dynamic> item) {
   if (r.defaultScope == SyncScope.localOnly) return SyncScope.localOnly;
-  final raw = item['spaceOwner'];
+  final raw = item[r.spaceField];
+  if (r.spaceField == 'channel') {
+    // MessageChannelType.clanBroadcast.name
+    return raw == 'clanBroadcast' ? SyncScope.clan : SyncScope.family;
+  }
   if (raw is String) {
     switch (raw.toLowerCase()) {
       case 'family':
