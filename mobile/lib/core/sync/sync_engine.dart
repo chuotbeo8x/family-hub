@@ -354,6 +354,7 @@ class SyncEngine {
   /// Tải hết dữ liệu Gia đình từ server rồi trộn với dữ liệu trên máy.
   Future<void> _pull() async {
     final gen = _gen;
+    _pulled = false;
     Map<String, dynamic>? saved;
     final remoteAll = <String, Map<String, Map<String, dynamic>>>{};
     try {
@@ -491,6 +492,9 @@ class SyncEngine {
     }
     _shadow = shadow;
     await _persistThenSaveShadow();
+    // stop() có thể chen vào lúc đang lưu: khi đó không được đánh dấu là
+    // đã tải, kẻo lần start sau (tải lỗi) so với shadow rỗng và gửi hết.
+    if (gen != _gen || _familyId == null) return;
     _pulled = true;
     _lastSyncedAt = DateTime.now();
   }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:family_hub/core/state/app_state.dart';
@@ -63,6 +64,40 @@ class _DebouncedStore implements LocalKeyValueStore {
       _inner.writeJson(key, data);
   @override
   Future<void> deleteKey(String key) => _inner.deleteKey(key);
+}
+
+/// Kho trên máy có thể chặn việc ghi dữ liệu app (không chặn shadow).
+class _GatedStore implements LocalKeyValueStore {
+  final _inner = MemoryKeyValueStore();
+  Completer<void>? gate;
+  @override
+  Future<Map<String, dynamic>?> readJson(String key) => _inner.readJson(key);
+  @override
+  Future<void> writeJson(String key, Map<String, dynamic> data) async {
+    if (!key.startsWith('sync_shadow_')) await gate?.future;
+    await _inner.writeJson(key, data);
+  }
+
+  @override
+  Future<void> deleteKey(String key) => _inner.deleteKey(key);
+}
+
+/// Server có thể làm lỗi fetchAll (lỗi không phải mất mạng).
+class _FlakyRemote implements RemoteStore {
+  _FlakyRemote(this._inner);
+  final MemoryRemoteStore _inner;
+  bool failFetch = false;
+  @override
+  Future<void> apply(List<RemoteOp> ops, {required String deviceId}) =>
+      _inner.apply(ops, deviceId: deviceId);
+  @override
+  Stream<List<RemoteChange>> watch(String collectionPath) =>
+      _inner.watch(collectionPath);
+  @override
+  Future<Map<String, Map<String, dynamic>>> fetchAll(String path) async {
+    if (failFetch) throw StateError('server lỗi');
+    return _inner.fetchAll(path);
+  }
 }
 
 /// Cho các sự kiện từ server tới hết các máy.
@@ -502,5 +537,36 @@ void main() {
     expect(_taskOf(e.state, 'k1').title, 'Bản mới');
     expect(_taskOf(b.state, 'k1').title, 'Bản mới');
     await e.engine.stop();
+  });
+
+  test('stop() lúc start đang lưu: lần start sau tải lỗi thì không gửi hết',
+      () async {
+    final store = _GatedStore();
+    final state = FamilyHubState(storage: store);
+    state.completeOnboardingCreateNew(fullName: 'Người G', familyName: 'Nhà');
+    await state.flushPersistence();
+    final remote = _FlakyRemote(MemoryRemoteStore.client(backend, 'G'));
+    final engine =
+        SyncEngine(state: state, remote: remote, local: store, deviceId: 'G');
+
+    store.gate = Completer<void>();
+    final starting = engine.start(familyId: _family);
+    await _settle(); // start đang chờ lưu dữ liệu app
+    await engine.stop();
+    store.gate!.complete();
+    store.gate = null;
+    await starting;
+    expect(engine.lastSyncedAt, isNull);
+    expect(engine.status.value, SyncStatus.off);
+
+    final ops = backend.opsApplied;
+    remote.failFetch = true;
+    await engine.start(familyId: _family);
+    await engine.flush();
+    await _settle();
+    expect(backend.opsApplied, ops, reason: 'không gửi so với shadow rỗng');
+    expect(engine.status.value, SyncStatus.error);
+    await engine.stop();
+    state.dispose();
   });
 }
