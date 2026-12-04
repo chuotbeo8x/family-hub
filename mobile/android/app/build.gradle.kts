@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.familyhub.app"
+    namespace = "com.giaky.familyhub"
     compileSdk = 37
 
     compileOptions {
@@ -16,7 +16,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.familyhub.app"
+        applicationId = "com.giaky.familyhub"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -24,9 +24,23 @@ android {
         multiDexEnabled = true
     }
 
+    // Fixed dev key so every APK has the same SHA-1 (Firebase Google sign-in).
+    // A separate private release key will replace this before store release.
+    signingConfigs {
+        create("dev") {
+            storeFile = file("familyhub-dev.jks")
+            storePassword = "familyhub-dev"
+            keyAlias = "familyhub"
+            keyPassword = "familyhub-dev"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("dev")
+        }
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("dev")
         }
     }
 }

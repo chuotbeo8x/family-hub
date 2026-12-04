@@ -408,11 +408,11 @@
 - [ ] **Step 2:** Chạy test. Mong đợi FAIL.
 - [ ] **Step 3:** Viết `FirestoreRemoteStore`.
 - [ ] **Step 4:** Chạy toàn bộ `flutter test`. Mong đợi PASS.
-- [ ] **Step 5:** Cần người dùng:
+- [x] **Step 5:** Người dùng đã làm xong (project `gia-ky`, file đã đặt ở `mobile/android/app/google-services.json`, khoá ký cố định `mobile/android/app/familyhub-dev.jks`):
   - Tạo project Firebase, chuyển sang gói Blaze, đặt cảnh báo ngân sách.
   - Tạo Firestore ở `asia-southeast1`.
   - Bật đăng nhập Google và Email/Password.
-  - Thêm app Android `com.familyhub.app` (kèm SHA-1 của khoá ký).
+  - Thêm app Android `com.giaky.familyhub` (kèm SHA-1 của khoá ký).
   - Gửi `google-services.json`.
 - [ ] **Step 6:** Khi người dùng cho phép, build APK. Người dùng thử trên hai điện thoại theo danh sách:
   - Thêm món đi chợ: máy kia thấy trong vài giây.

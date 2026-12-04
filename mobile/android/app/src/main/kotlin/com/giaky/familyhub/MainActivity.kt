@@ -1,4 +1,4 @@
-package com.familyhub.app
+package com.giaky.familyhub
 
 import android.Manifest
 import android.content.Intent
