@@ -5,6 +5,7 @@ import '../notifications/local_alarm_service.dart';
 import '../security/vault_crypto_service.dart';
 import '../services/location_weather_service.dart';
 import '../storage/local_database.dart';
+import '../sync/sync_diff.dart' show mergeUndo;
 import '../sync/sync_routes.dart';
 import '../theme/seasonal_theme.dart';
 import '../utils/kinship_resolver.dart';
@@ -12517,7 +12518,32 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   String takeUndoSnapshot() => jsonEncode(toJson());
 
   /// Restores a snapshot from [takeUndoSnapshot].
-  void restoreUndoSnapshot(String snapshot) => importBackupJson(snapshot);
+  ///
+  /// [after]: a second snapshot taken right after the action. When the
+  /// phone is bound to a family on the server, other phones may have changed
+  /// data since the action: then only records that still look exactly as the
+  /// action left them go back (see [mergeUndo]); everything else stays.
+  /// Without [after], or when not bound, the whole snapshot comes back.
+  void restoreUndoSnapshot(String snapshot, {String? after}) {
+    if (after == null || !isCloudBound) {
+      importBackupJson(snapshot);
+      return;
+    }
+    final Map<String, dynamic> before;
+    final Map<String, dynamic> done;
+    try {
+      before = jsonDecode(snapshot) as Map<String, dynamic>;
+      done = jsonDecode(after) as Map<String, dynamic>;
+    } catch (_) {
+      return;
+    }
+    final merged = mergeUndo(
+      before: before,
+      after: done,
+      current: jsonDecode(jsonEncode(toJson())) as Map<String, dynamic>,
+    );
+    importBackupJson(jsonEncode(merged));
+  }
 
   String exportBackupJson() =>
       const JsonEncoder.withIndent('  ').convert(toJson());

@@ -574,4 +574,67 @@ void main() {
     await engine.stop();
     state.dispose();
   });
+
+  test('Hoàn tác khi đã gắn nhà: trả lại mục đã xoá, giữ việc của máy khác',
+      () async {
+    a.state.bindCloudIdentity(
+      uid: 'uA',
+      personId: 'pA',
+      level: SpaceAccessLevel.admin,
+      familyId: _family,
+    );
+    a.state.addTask(_task('t1', 'Rửa bát'));
+    a.state.addTask(_task('t2', 'Quét nhà'));
+    await a.engine.flush();
+    await _settle();
+    expect(b.state.tasks.map((t) => t.id), containsAll(['t1', 't2']));
+
+    // A xoá t1 (như deleteWithUndo: chụp trước và sau).
+    final before = a.state.takeUndoSnapshot();
+    a.state.removeTask('t1');
+    final after = a.state.takeUndoSnapshot();
+    await a.engine.flush();
+    await _settle();
+    expect(b.state.tasks.map((t) => t.id), isNot(contains('t1')));
+
+    // Trong lúc đó B thêm đồ cần mua và sửa t2.
+    b.state.addShoppingText('Rau muống');
+    b.state.updateTask(_taskOf(b.state, 't2').copyWith(title: 'Quét nhà (B)'));
+    await b.engine.flush();
+    await _settle();
+    expect(_taskOf(a.state, 't2').title, 'Quét nhà (B)');
+
+    // A bấm Hoàn tác.
+    a.state.restoreUndoSnapshot(before, after: after);
+    await a.engine.flush();
+    await _settle();
+    await b.engine.flush();
+    await _settle();
+
+    for (final d in [a, b]) {
+      expect(d.state.tasks.map((t) => t.id), contains('t1'), reason: d.id);
+      expect(_taskOf(d.state, 't2').title, 'Quét nhà (B)', reason: d.id);
+      expect(d.state.shoppingList.map((s) => s.name).join(' '),
+          contains('Rau muống'),
+          reason: d.id);
+    }
+    final tasks = await a.remote.fetchAll('families/$_family/tasks');
+    expect(tasks.keys, containsAll(['t1', 't2']));
+    expect(tasks['t2']!['title'], 'Quét nhà (B)');
+    final shopping = await a.remote.fetchAll('families/$_family/shoppingList');
+    expect(shopping.values.map((s) => s['name']).join(' '),
+        contains('Rau muống'));
+  });
+
+  test('Hoàn tác khi chưa gắn nhà: trả lại y nguyên bản chụp trước', () async {
+    a.state.addTask(_task('t1', 'Rửa bát'));
+    final before = a.state.takeUndoSnapshot();
+    a.state.removeTask('t1');
+    final after = a.state.takeUndoSnapshot();
+    a.state.addShoppingText('Rau muống');
+    a.state.restoreUndoSnapshot(before, after: after);
+    expect(a.state.tasks.map((t) => t.id), contains('t1'));
+    expect(a.state.shoppingList.map((s) => s.name).join(' '),
+        isNot(contains('Rau muống')));
+  });
 }

@@ -1287,13 +1287,16 @@ void deleteWithUndo(
   final snapshot = state.takeUndoSnapshot();
   HubHaptics.light();
   delete();
+  // Chụp cả bản ngay sau khi xoá: khi đang đồng bộ, hoàn tác chỉ trả lại
+  // phần xoá này, không xoá thay đổi của máy khác.
+  final after = state.takeUndoSnapshot();
   showHubSnackBar(
     context,
     message,
     icon: Icons.delete_outline_rounded,
     accentColor: const Color(0xFFFDA4AF),
     duration: const Duration(seconds: 5),
-    onUndo: () => state.restoreUndoSnapshot(snapshot),
+    onUndo: () => state.restoreUndoSnapshot(snapshot, after: after),
   );
 }
 

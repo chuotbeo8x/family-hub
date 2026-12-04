@@ -1876,9 +1876,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           }
           return false;
         }
+        final after = state.takeUndoSnapshot();
         if (context.mounted) {
           showHubSnackBar(context, 'Đã khôi phục dữ liệu.',
-              onUndo: () => state.restoreUndoSnapshot(snap));
+              onUndo: () => state.restoreUndoSnapshot(snap, after: after));
         }
         return true;
       },

@@ -637,8 +637,10 @@ class _ShoppingListViewState extends State<ShoppingListView> {
             onPressed: () {
               final snap = state.takeUndoSnapshot();
               state.clearBoughtShopping();
+              final after = state.takeUndoSnapshot();
               showHubSnackBar(context, 'Đã dọn ${bought.length} món đã mua.',
-                  icon: Icons.cleaning_services_outlined, onUndo: () => state.restoreUndoSnapshot(snap));
+                  icon: Icons.cleaning_services_outlined,
+                  onUndo: () => state.restoreUndoSnapshot(snap, after: after));
             },
             child: const Text('Chỉ dọn danh sách, không ghi tiền'),
           ),
@@ -783,8 +785,10 @@ Future<void> showShoppingCheckout(BuildContext context) {
       }
       final snap = state.takeUndoSnapshot();
       state.checkoutShopping(total: total, note: noteCtrl.text);
+      final after = state.takeUndoSnapshot();
       showHubSnackBar(context, 'Đã ghi ${formatVndDigits(total)} đ vào Thu chi.',
-          icon: Icons.check_rounded, onUndo: () => state.restoreUndoSnapshot(snap));
+          icon: Icons.check_rounded,
+          onUndo: () => state.restoreUndoSnapshot(snap, after: after));
       return true;
     },
     builder: (ctx, setForm) => [

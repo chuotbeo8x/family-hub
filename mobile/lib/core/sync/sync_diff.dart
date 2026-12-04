@@ -162,3 +162,82 @@ void _diffSingle(SyncRoute r, String path, Object? before, Object? after,
   if (_deepEq(a, b)) return;
   ops.add(UpsertOp(path, _singleDocId, {'value': a}));
 }
+
+/// Hoàn tác khi máy đang gắn nhà trên server: trộn ba bản cho từng bản ghi
+/// của các route có thể thuộc Gia đình.
+///
+/// [before]: bản chụp ngay trước thao tác; [after]: ngay sau thao tác;
+/// [current]: bây giờ (có thể đã có thay đổi từ máy khác). Bản ghi nào
+/// bây giờ vẫn y như [after] thì trả về như [before] (kể cả thêm lại bản đã
+/// xoá, bỏ bản thao tác vừa thêm); bản ghi đã đổi từ đó giữ như [current].
+/// Các khoá khác lấy theo [before], như hoàn tác thường.
+Map<String, dynamic> mergeUndo({
+  required Map<String, dynamic> before,
+  required Map<String, dynamic> after,
+  required Map<String, dynamic> current,
+}) {
+  final out = <String, dynamic>{...before};
+  for (final r in syncRoutes.values) {
+    if (r.defaultScope == SyncScope.localOnly) continue;
+    final k = r.jsonKey;
+    if (!current.containsKey(k)) continue;
+    switch (r.shape) {
+      case RouteShape.list:
+        out[k] = _mergeUndoList(r, before[k], after[k], current[k]);
+      case RouteShape.mapOfDocs:
+        out[k] = _mergeUndoMap(before[k], after[k], current[k]);
+      case RouteShape.singleDoc:
+        out[k] = _deepEq(current[k], after[k]) ? before[k] : current[k];
+    }
+  }
+  return out;
+}
+
+Object? _mergeUndoList(SyncRoute r, Object? b, Object? a, Object? c) {
+  if (c is! List) return c;
+  final bi = _indexList(r, b);
+  final ai = _indexList(r, a);
+  final out = <dynamic>[];
+  final seen = <String>{};
+  for (final item in c) {
+    final id = item is Map ? item[r.idField]?.toString() ?? '' : '';
+    if (!_validId(id)) {
+      out.add(item);
+      continue;
+    }
+    seen.add(id);
+    if (!ai.containsKey(id) || !_deepEq(ai[id], item)) {
+      out.add(item); // thêm hoặc sửa sau thao tác: giữ
+    } else if (bi.containsKey(id)) {
+      out.add(bi[id]); // chưa ai đụng: về như trước
+    } // không có trước thao tác: thao tác vừa thêm, bỏ
+  }
+  // Bản thao tác đã xoá (có trước, không có sau, giờ cũng không có):
+  // thêm lại ở chỗ cũ.
+  final bList = b is List ? b : const [];
+  for (var i = 0; i < bList.length; i++) {
+    final item = bList[i];
+    final id = item is Map ? item[r.idField]?.toString() ?? '' : '';
+    if (!_validId(id) || ai.containsKey(id) || seen.contains(id)) continue;
+    out.insert(i < out.length ? i : out.length, item);
+  }
+  return out;
+}
+
+Object? _mergeUndoMap(Object? b, Object? a, Object? c) {
+  if (c is! Map) return c;
+  final bm = b is Map ? _asMap(b) : <String, dynamic>{};
+  final am = a is Map ? _asMap(a) : <String, dynamic>{};
+  final out = <String, dynamic>{};
+  for (final e in _asMap(c).entries) {
+    if (!am.containsKey(e.key) || !_deepEq(am[e.key], e.value)) {
+      out[e.key] = e.value;
+    } else if (bm.containsKey(e.key)) {
+      out[e.key] = bm[e.key];
+    }
+  }
+  for (final e in bm.entries) {
+    if (!am.containsKey(e.key) && !c.containsKey(e.key)) out[e.key] = e.value;
+  }
+  return out;
+}
