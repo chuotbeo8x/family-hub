@@ -59,4 +59,8 @@ abstract class RemoteStore {
   Stream<List<RemoteChange>> watch(String collectionPath);
 
   Future<Map<String, Map<String, dynamic>>> fetchAll(String collectionPath);
+
+  /// Đọc một bản ghi. Không có thì null. Dùng cho nơi không được liệt kê cả
+  /// bộ sưu tập (ví dụ `invites`).
+  Future<Map<String, dynamic>?> getDoc(String collectionPath, String id);
 }

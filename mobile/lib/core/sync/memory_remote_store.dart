@@ -141,4 +141,11 @@ class MemoryRemoteStore implements RemoteStore {
         e.key: _deepCopy(e.value) as Map<String, dynamic>,
     };
   }
+
+  @override
+  Future<Map<String, dynamic>?> getDoc(String collectionPath, String id) async {
+    if (offline) throw const RemoteOfflineException();
+    final doc = _backend._docs[collectionPath]?[id];
+    return doc == null ? null : _deepCopy(doc) as Map<String, dynamic>;
+  }
 }

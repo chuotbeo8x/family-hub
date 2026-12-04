@@ -5,6 +5,7 @@ import '../notifications/local_alarm_service.dart';
 import '../security/vault_crypto_service.dart';
 import '../services/location_weather_service.dart';
 import '../storage/local_database.dart';
+import '../sync/sync_routes.dart';
 import '../theme/seasonal_theme.dart';
 import '../utils/kinship_resolver.dart';
 import '../utils/lunar_calendar.dart';
@@ -1973,6 +1974,100 @@ class FamilyHubState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ==================== NHÀ TRÊN SERVER ====================
+
+  /// Đã vào một nhà trên server (CloudFamilyService).
+  bool get isCloudBound => _authAccount.cloudFamilyId != null;
+  String? get cloudFamilyId => _authAccount.cloudFamilyId;
+
+  /// Gắn máy với tài khoản trên server: từ giờ người dùng máy là [personId]
+  /// và không đổi "Ai đang dùng máy" được nữa. Chỉ lưu trên máy.
+  void bindCloudIdentity({
+    required String uid,
+    required String personId,
+    required SpaceAccessLevel level,
+    required String familyId,
+  }) {
+    _authAccount = _authAccount.copyWith(
+      cloudUid: uid,
+      cloudPersonId: personId,
+      cloudFamilyId: familyId,
+      cloudLevel: cloudLevelOf(level),
+    );
+    _actingMemberId = null;
+    _changedWithoutSync();
+  }
+
+  void unbindCloudIdentity() {
+    _authAccount = _authAccount.copyWith(clearCloud: true);
+    _changedWithoutSync();
+  }
+
+  /// Quyền trong app đổi sang quyền lưu trên server.
+  static String cloudLevelOf(SpaceAccessLevel level) =>
+      level == SpaceAccessLevel.admin ? 'admin' : 'member';
+
+  /// Xoá mọi bản ghi thuộc Gia đình trên máy (Cá nhân, Dòng họ, Két và dữ
+  /// liệu chỉ ở máy giữ nguyên). Cài đặt Gia đình về mặc định của một nhà
+  /// trống. Không phát [localChanges], nên bộ đồng bộ không gửi lệnh xoá.
+  void clearFamilyData() {
+    final json = toJson();
+    final partial = <String, dynamic>{};
+    for (final r in syncRoutes.values) {
+      if (r.defaultScope != SyncScope.family) continue;
+      final v = json[r.jsonKey];
+      switch (r.shape) {
+        case RouteShape.list:
+          if (v is! List) continue;
+          partial[r.jsonKey] = [
+            for (final item in v)
+              if (item is Map &&
+                  scopeOfItem(r, Map<String, dynamic>.from(item)) !=
+                      SyncScope.family)
+                item,
+          ];
+        case RouteShape.mapOfDocs:
+          if (v is! Map) continue;
+          partial[r.jsonKey] = <String, dynamic>{
+            for (final e in v.entries)
+              if (e.value is Map &&
+                  scopeOfItem(r, Map<String, dynamic>.from(e.value as Map)) !=
+                      SyncScope.family)
+                e.key.toString(): e.value,
+          };
+        case RouteShape.singleDoc:
+          break; // làm riêng bên dưới
+      }
+    }
+    // Giá trị của một nhà mới trống (như completeOnboardingCreateNew).
+    partial['mealSlots'] = ['toi'];
+    partial['fundAccount'] = const FundAccount().toJson();
+    final me = _authAccount.cloudPersonId ??
+        _authAccount.claimedPersonId ??
+        _userProfile.linkedGenealogyMemberId;
+    final family = SpaceSettings.createDefaults()[AppSpace.family]!.copyWith(
+      name: 'Gia đình',
+      members: [
+        for (final m in spaceSettings(AppSpace.family).members)
+          if (m.effectivePersonId == me) m,
+      ],
+    );
+    partial['spaceSettings'] = {
+      ...json['spaceSettings'] as Map<String, dynamic>,
+      AppSpace.family.name: family.toJson(),
+    };
+    _applyJson(partial, partial: true);
+    _changedWithoutSync();
+  }
+
+  /// Như [_commit] nhưng không phát [localChanges].
+  void _changedWithoutSync() {
+    _syncActiveSpaceInstance();
+    _invalidateComputedCaches();
+    _schedulePersist();
+    notifyListeners();
+  }
+
   // ==================== CROSS-TAB DEEP-LINK INTENTS ====================
   CalendarNavIntent? _pendingCalendarIntent;
   int _navIntentNonce = 0;
@@ -3547,6 +3642,8 @@ class FamilyHubState extends ChangeNotifier {
   String? get actingMemberId => _actingMemberId;
 
   void setActingMember(String? memberId) {
+    // Đã gắn tài khoản trên server: người dùng máy là chủ tài khoản.
+    if (isCloudBound) return;
     _actingMemberId = memberId;
     _commit();
   }
@@ -5926,6 +6023,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   List<HubNotification>? _cachedInboxNotifications;
 
   String get currentActorPersonId {
+    final cloud = _authAccount.cloudPersonId;
+    if (isCloudBound && cloud != null) return cloud;
     final acting = actingMemberForSpace();
     return acting?.effectivePersonId ??
         _authAccount.claimedPersonId ??

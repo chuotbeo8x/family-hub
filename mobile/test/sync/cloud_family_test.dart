@@ -1,0 +1,490 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:family_hub/core/auth/auth_service.dart';
+import 'package:family_hub/core/cloud/cloud_family_service.dart';
+import 'package:family_hub/core/state/app_state.dart';
+import 'package:family_hub/core/storage/local_database.dart';
+import 'package:family_hub/core/sync/memory_remote_store.dart';
+import 'package:family_hub/core/sync/sync_engine.dart';
+import 'package:family_hub/core/sync/sync_routes.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Giờ giả dùng chung cho mọi máy trong một test.
+class _Clock {
+  DateTime now = DateTime.utc(2026, 12, 4, 9);
+  DateTime call() => now;
+}
+
+/// Random trả lần lượt các số cho trước (hết thì lặp lại số cuối).
+class _ScriptedRandom implements Random {
+  _ScriptedRandom(this._values);
+  final List<int> _values;
+  var _i = 0;
+  @override
+  int nextInt(int max) {
+    final v = _values[_i < _values.length ? _i : _values.length - 1];
+    _i++;
+    return v % max;
+  }
+
+  @override
+  bool nextBool() => false;
+  @override
+  double nextDouble() => 0;
+}
+
+/// Một máy: dữ liệu thật trống, kho trên máy riêng, nối chung một server.
+class _Device {
+  _Device(this.id, this.backend, this.clock)
+      : user = AuthUser(uid: 'uid_$id', displayName: 'Người $id');
+
+  final String id;
+  final MemoryBackend backend;
+  final _Clock clock;
+  final AuthUser user;
+  final store = MemoryKeyValueStore();
+  late FamilyHubState state;
+  late MemoryRemoteStore remote;
+  late SyncEngine engine;
+  late CloudFamilyService cloud;
+
+  void _wire({Random? random}) {
+    remote = MemoryRemoteStore.client(backend, id);
+    engine =
+        SyncEngine(state: state, remote: remote, local: store, deviceId: id);
+    cloud = CloudFamilyService(
+      remote: remote,
+      state: state,
+      sync: engine,
+      now: clock.call,
+      random: random,
+    );
+  }
+
+  /// Máy mới: tạo gia đình trống.
+  void createFresh({Random? random}) {
+    state = FamilyHubState(storage: store);
+    state.completeOnboardingCreateNew(
+        fullName: 'Người $id', familyName: 'Nhà $id');
+    _wire(random: random);
+  }
+
+  /// Máy còn dữ liệu mẫu (chưa bấm "Bắt đầu sổ mới").
+  void createDemo() {
+    state = FamilyHubState(storage: store);
+    _wire();
+  }
+
+  Future<void> reopen() async {
+    state = FamilyHubState(storage: store);
+    await state.loadFromStorage();
+    _wire();
+  }
+}
+
+/// Cho các sự kiện từ server tới hết các máy.
+Future<void> _settle() async {
+  for (var i = 0; i < 20; i++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+}
+
+HouseholdTask _task(String id, String title,
+        {AppSpace space = AppSpace.family}) =>
+    HouseholdTask(
+      id: id,
+      title: title,
+      assignee: '',
+      dueDate: '',
+      spaceOwner: space,
+    );
+
+ExpenseRecord _expense(String id, String title, {required bool family}) =>
+    ExpenseRecord(
+      id: id,
+      title: title,
+      amount: 100000,
+      category: 'Sinh hoạt',
+      isShared: family,
+      date: 'Hôm nay',
+      spaceOwner: family ? AppSpace.family : AppSpace.personal,
+    );
+
+final _codePattern = RegExp(r'^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$');
+
+/// Các khoá phải giữ nguyên từng byte khi xoá dữ liệu Gia đình: route chỉ ở
+/// máy (trừ spaceInstances, vốn chứa bản sao cài đặt Gia đình).
+final _keptKeys = [
+  for (final r in syncRoutes.values)
+    if (r.defaultScope == SyncScope.localOnly && r.jsonKey != 'spaceInstances')
+      r.jsonKey,
+];
+
+void main() {
+  late MemoryBackend backend;
+  late _Clock clock;
+  late _Device a;
+  late _Device b;
+
+  setUp(() {
+    clock = _Clock();
+    backend = MemoryBackend(clock: clock.call);
+    a = _Device('A', backend, clock)..createFresh();
+    b = _Device('B', backend, clock)..createFresh();
+  });
+
+  tearDown(() async {
+    await a.engine.stop();
+    await b.engine.stop();
+  });
+
+  group('Tạo nhà', () {
+    test(
+        'A tạo nhà: có nhà, có members/{uidA} quyền admin, dữ liệu Gia đình lên server',
+        () async {
+      a.state.addShoppingText('Cà chua 1kg');
+      final me = a.state.currentActorPersonId;
+      final fid = await a.cloud.createFamily(a.user);
+      await _settle();
+
+      expect(fid, matches(RegExp(r'^f_[a-z0-9]{20}$')));
+      final fam = await a.remote.getDoc('families', fid);
+      expect(fam!['name'], 'Nhà A');
+      expect(fam['createdBy'], 'uid_A');
+      expect(fam['createdAt'], '2026-12-04T09:00:00.000Z');
+
+      final member = await a.remote.getDoc('families/$fid/members', 'uid_A');
+      expect(member!['level'], 'admin');
+      expect(member['personId'], me);
+      expect(member['name'], 'Người A');
+      expect(member['joinedAt'], '2026-12-04T09:00:00.000Z');
+
+      expect(a.state.isCloudBound, isTrue);
+      expect(a.state.cloudFamilyId, fid);
+      expect(a.state.authAccount.cloudUid, 'uid_A');
+      expect(a.state.authAccount.cloudLevel, 'admin');
+      expect(a.state.currentActorPersonId, me);
+
+      final shopping = await a.remote.fetchAll('families/$fid/shoppingList');
+      expect(jsonEncode(shopping), contains('Cà chua'));
+      expect(a.engine.status.value, SyncStatus.synced);
+    });
+
+    test('Không có tên hiển thị thì dùng email', () async {
+      const u = AuthUser(uid: 'uid_mail', email: 'a@nha.vn');
+      final fid = await a.cloud.createFamily(u);
+      final member = await a.remote.getDoc('families/$fid/members', 'uid_mail');
+      expect(member!['name'], 'a@nha.vn');
+    });
+
+    test('Tạo nhà lần hai khi đã có nhà: StateError', () async {
+      await a.cloud.createFamily(a.user);
+      await expectLater(a.cloud.createFamily(a.user), throwsStateError);
+    });
+  });
+
+  group('Dữ liệu mẫu', () {
+    test('createFamily trên dữ liệu mẫu ném StateError, không ghi gì',
+        () async {
+      final demo = _Device('D', backend, clock)..createDemo();
+      expect(demo.state.expenses.map((e) => e.id), contains('exp_1'));
+      await expectLater(demo.cloud.createFamily(demo.user), throwsStateError);
+      expect(backend.opsApplied, 0);
+      expect(demo.state.isCloudBound, isFalse);
+    });
+
+    test('createFamily ở chế độ dùng thử ném StateError', () async {
+      a.state.completeOnboardingExploreMode();
+      await expectLater(a.cloud.createFamily(a.user), throwsStateError);
+      expect(backend.opsApplied, 0);
+    });
+  });
+
+  group('Mã mời và vào nhà', () {
+    test('A tạo mã, B vào được (joined) và thấy dữ liệu Gia đình của A',
+        () async {
+      a.state.addShoppingText('Cà chua 1kg');
+      a.state.addTask(_task('t_a', 'Rửa bát'));
+      final fid = await a.cloud.createFamily(a.user);
+      final code = await a.cloud.createInviteCode();
+      expect(code, matches(_codePattern));
+
+      final invite = await a.remote.getDoc('invites', code);
+      expect(invite!['familyId'], fid);
+      expect(invite['createdBy'], 'uid_A');
+      expect(invite['maxUses'], 10);
+      expect(invite['uses'], 0);
+      expect(invite['expiresAt'], '2026-12-11T09:00:00.000Z');
+
+      // Dữ liệu Gia đình riêng của B lúc tạo sổ không được lẫn vào nhà A.
+      b.state.addTask(_task('t_b', 'Việc riêng nhà B'));
+      final bPerson = b.state.currentActorPersonId;
+      final r = await b.cloud.joinWithCode(b.user, ' ${code.toLowerCase()} ');
+      await _settle();
+
+      expect(r, JoinResult.joined);
+      expect(b.state.shoppingList.map((s) => s.name).join(' '),
+          contains('Cà chua'));
+      expect(b.state.tasks.map((t) => t.id), ['t_a']);
+      expect(jsonEncode(await a.remote.fetchAll('families/$fid/tasks')),
+          isNot(contains('t_b')));
+
+      expect((await a.remote.getDoc('invites', code))!['uses'], 1);
+      final member = await a.remote.getDoc('families/$fid/members', 'uid_B');
+      expect(member!['level'], 'member');
+      expect(member['personId'], bPerson);
+      expect(member['name'], 'Người B');
+
+      expect(b.state.cloudFamilyId, fid);
+      expect(b.state.authAccount.cloudLevel, 'member');
+      expect(b.state.currentActorPersonId, bPerson);
+
+      // Sau khi vào, hai máy đồng bộ với nhau.
+      b.state.addShoppingText('Hành lá');
+      await b.engine.flush();
+      await _settle();
+      expect(a.state.shoppingList.map((s) => s.name).join(' '),
+          contains('Hành lá'));
+    });
+
+    test('Mã sai: notFound', () async {
+      await a.cloud.createFamily(a.user);
+      expect(await b.cloud.joinWithCode(b.user, 'ZZZZZZ'), JoinResult.notFound);
+      expect(b.state.isCloudBound, isFalse);
+    });
+
+    test('Mã quá hạn (giờ giả): expired', () async {
+      await a.cloud.createFamily(a.user);
+      final code = await a.cloud.createInviteCode(ttl: const Duration(days: 1));
+      clock.now = clock.now.add(const Duration(days: 2));
+      expect(await b.cloud.joinWithCode(b.user, code), JoinResult.expired);
+      expect(b.state.isCloudBound, isFalse);
+    });
+
+    test('Mã maxUses 1 dùng lần hai: used', () async {
+      await a.cloud.createFamily(a.user);
+      final code = await a.cloud.createInviteCode(maxUses: 1);
+      expect(await b.cloud.joinWithCode(b.user, code), JoinResult.joined);
+      final c = _Device('C', backend, clock)..createFresh();
+      expect(await c.cloud.joinWithCode(c.user, code), JoinResult.used);
+      expect(c.state.isCloudBound, isFalse);
+      await c.engine.stop();
+    });
+
+    test('Vào lại khi đã là thành viên: alreadyMember (trước cả used)',
+        () async {
+      final fid = await a.cloud.createFamily(a.user);
+      final code = await a.cloud.createInviteCode(maxUses: 1);
+      expect(await b.cloud.joinWithCode(b.user, code), JoinResult.joined);
+      final ops = backend.opsApplied;
+      expect(
+          await b.cloud.joinWithCode(b.user, code), JoinResult.alreadyMember);
+      expect(backend.opsApplied, ops);
+      expect((await a.remote.getDoc('invites', code))!['uses'], 1);
+      expect(b.state.cloudFamilyId, fid);
+      // Chủ nhà dùng mã của chính nhà mình cũng là alreadyMember.
+      final code2 = await a.cloud.createInviteCode();
+      expect(
+          await a.cloud.joinWithCode(a.user, code2), JoinResult.alreadyMember);
+    });
+
+    test('Mất mạng khi vào nhà: ném RemoteOfflineException, máy giữ nguyên',
+        () async {
+      await a.cloud.createFamily(a.user);
+      final code = await a.cloud.createInviteCode();
+      b.state.addTask(_task('t_b', 'Việc nhà B'));
+      final before = jsonEncode(b.state.toJson());
+      b.remote.offline = true;
+      await expectLater(b.cloud.joinWithCode(b.user, code),
+          throwsA(isA<RemoteOfflineException>()));
+      expect(jsonEncode(b.state.toJson()), before);
+      expect(b.state.isCloudBound, isFalse);
+    });
+
+    test('Chỉ admin của nhà tạo được mã', () async {
+      await expectLater(a.cloud.createInviteCode(), throwsStateError);
+      await a.cloud.createFamily(a.user);
+      final code = await a.cloud.createInviteCode();
+      await b.cloud.joinWithCode(b.user, code);
+      await expectLater(b.cloud.createInviteCode(), throwsStateError);
+    });
+
+    test('Mã trùng với mã đã có thì tạo mã khác', () async {
+      final fid = await a.cloud.createFamily(a.user);
+      final first = CloudFamilyService(
+        remote: a.remote,
+        state: a.state,
+        sync: a.engine,
+        now: clock.call,
+        random: _ScriptedRandom([0]),
+      );
+      expect(await first.createInviteCode(), 'AAAAAA');
+      final second = CloudFamilyService(
+        remote: a.remote,
+        state: a.state,
+        sync: a.engine,
+        now: clock.call,
+        random: _ScriptedRandom([0, 0, 0, 0, 0, 0, 1]),
+      );
+      expect(await second.createInviteCode(), 'BBBBBB');
+      expect((await a.remote.getDoc('invites', 'AAAAAA'))!['familyId'], fid);
+    });
+  });
+
+  group('Đăng xuất và rời nhà', () {
+    test(
+        'signOutAndClear: Gia đình trên máy rỗng; Cá nhân, Két còn nguyên; '
+        'xoá shadow; không xoá gì trên server', () async {
+      final fid = await a.cloud.createFamily(a.user);
+      a.state.addShoppingText('Cà chua 1kg');
+      a.state.addTask(_task('t_fam', 'Rửa bát'));
+      a.state.addTask(_task('t_clan', 'Giỗ họ', space: AppSpace.clan));
+      a.state.addExpense(_expense('e_fam', 'Đi chợ', family: true));
+      a.state.addExpense(_expense('e_me', 'Cà phê', family: false));
+      a.state.addSharedNote('Mật khẩu riêng', 'chỉ mình tôi',
+          spaceOwner: 'PERSONAL');
+      a.state.addVaultDocument(const VaultDocument(
+        id: 'v1',
+        title: 'CCCD',
+        type: 'CCCD',
+        encryptedSize: '',
+        updatedAt: '',
+        spaceOwner: 'FAMILY',
+      ));
+      await a.engine.flush();
+      await _settle();
+      expect(await a.store.readJson('sync_shadow_$fid'), isNotNull);
+      final serverTasks = await a.remote.fetchAll('families/$fid/tasks');
+      final before = a.state.toJson();
+      final ops = backend.opsApplied;
+
+      await a.cloud.signOutAndClear();
+      await _settle();
+
+      expect(a.state.shoppingList, isEmpty);
+      expect(a.state.tasks.map((t) => t.id), ['t_clan']);
+      expect(a.state.expenses.map((e) => e.id), ['e_me']);
+      expect(a.state.sharedNotes.map((n) => n.title), ['Mật khẩu riêng']);
+      expect(a.state.vaultDocs.map((d) => d.id), ['v1']);
+      expect(a.state.isCloudBound, isFalse);
+      expect(a.state.cloudFamilyId, isNull);
+      expect(a.state.authAccount.cloudUid, isNull);
+      expect(a.engine.status.value, SyncStatus.off);
+      expect(await a.store.readJson('sync_shadow_$fid'), isNull);
+
+      // Server không bị xoá gì.
+      expect(backend.opsApplied, ops);
+      expect(await a.remote.fetchAll('families/$fid/tasks'), serverTasks);
+
+      final after = a.state.toJson();
+      for (final k in _keptKeys) {
+        if (k == 'authAccount') continue; // đã bỏ gắn nhà
+        expect(jsonEncode(after[k]), jsonEncode(before[k]), reason: k);
+      }
+      // Dữ liệu đã lưu xuống máy.
+      await a.reopen();
+      expect(a.state.shoppingList, isEmpty);
+      expect(a.state.isCloudBound, isFalse);
+    });
+
+    test(
+        'clearFamilyData: khoá chỉ ở máy giữ nguyên từng byte, không phát localChanges',
+        () async {
+      a.state.addShoppingText('Cà chua 1kg');
+      a.state.addExpense(_expense('e_me', 'Cà phê', family: false));
+      a.state.markCareContacted('p_x');
+      a.state.setMealSlots(['sang', 'toi']);
+      final before = a.state.toJson();
+      var emitted = 0;
+      final sub = a.state.localChanges.listen((_) => emitted++);
+
+      a.state.clearFamilyData();
+      await _settle();
+      await sub.cancel();
+
+      expect(emitted, 0);
+      final after = a.state.toJson();
+      for (final k in _keptKeys) {
+        expect(jsonEncode(after[k]), jsonEncode(before[k]), reason: k);
+      }
+      expect(a.state.shoppingList, isEmpty);
+      expect(after['careLastContactedIso'], isEmpty);
+      expect(after['menu'], isEmpty);
+      expect(after['mealSlots'], ['toi']);
+      final spaces = after['spaceSettings'] as Map;
+      final spacesBefore = before['spaceSettings'] as Map;
+      expect(
+          jsonEncode(spaces['personal']), jsonEncode(spacesBefore['personal']));
+      expect(jsonEncode(spaces['clan']), jsonEncode(spacesBefore['clan']));
+    });
+
+    test('leaveFamily: xoá members/{uid}, dọn dữ liệu Gia đình trên máy',
+        () async {
+      final fid = await a.cloud.createFamily(a.user);
+      a.state.addShoppingText('Cà chua 1kg');
+      await a.engine.flush();
+      final code = await a.cloud.createInviteCode();
+      await b.cloud.joinWithCode(b.user, code);
+      await _settle();
+      expect(b.state.shoppingList, isNotEmpty);
+
+      await b.cloud.leaveFamily();
+      await _settle();
+
+      expect(await a.remote.getDoc('families/$fid/members', 'uid_B'), isNull);
+      expect(
+          await a.remote.getDoc('families/$fid/members', 'uid_A'), isNotNull);
+      expect(b.state.shoppingList, isEmpty);
+      expect(b.state.isCloudBound, isFalse);
+      expect(await b.store.readJson('sync_shadow_$fid'), isNull);
+      // A vẫn còn dữ liệu.
+      expect(a.state.shoppingList, isNotEmpty);
+    });
+  });
+
+  group('Gắn danh tính', () {
+    test(
+        'bindCloudIdentity: người đang dùng là personId; setActingMember không tác dụng; mở lại vẫn gắn',
+        () async {
+      final members = a.state.spaceSettings(AppSpace.family).members;
+      a.state.bindCloudIdentity(
+        uid: 'uid_A',
+        personId: 'p_cloud',
+        level: SpaceAccessLevel.admin,
+        familyId: 'f_x',
+      );
+      expect(a.state.currentActorPersonId, 'p_cloud');
+      a.state.setActingMember(members.first.id);
+      expect(a.state.actingMemberId, isNull);
+      expect(a.state.currentActorPersonId, 'p_cloud');
+
+      await a.state.flushPersistence();
+      await a.reopen();
+      expect(a.state.isCloudBound, isTrue);
+      expect(a.state.cloudFamilyId, 'f_x');
+      expect(a.state.currentActorPersonId, 'p_cloud');
+
+      a.state.unbindCloudIdentity();
+      expect(a.state.isCloudBound, isFalse);
+      expect(a.state.currentActorPersonId, isNot('p_cloud'));
+    });
+
+    test('AuthAccount: các trường cloud qua toJson/fromJson; clearCloud xoá',
+        () {
+      const acc =
+          AuthAccount(cloudUid: 'u', cloudFamilyId: 'f', cloudLevel: 'member');
+      final back = AuthAccount.fromJson(acc.toJson());
+      expect(back.cloudUid, 'u');
+      expect(back.cloudFamilyId, 'f');
+      expect(back.cloudLevel, 'member');
+      final cleared = back.copyWith(clearCloud: true);
+      expect(cleared.cloudUid, isNull);
+      expect(cleared.cloudFamilyId, isNull);
+      expect(cleared.cloudLevel, isNull);
+      expect(back.copyWith(displayName: 'X').cloudUid, 'u');
+      expect(
+          AuthAccount.fromJson(const AuthAccount().toJson()).cloudUid, isNull);
+    });
+  });
+}

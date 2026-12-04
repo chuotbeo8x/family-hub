@@ -173,4 +173,25 @@ void main() {
     expect((fresh['sub'] as Map)['ids'], [1]);
     await sub.cancel();
   });
+
+  test('getDoc: doc mot ban ghi (ban sao sau), thieu thi null, mat mang thi nem',
+      () async {
+    await a.apply([
+      UpsertOp('invites', 'ABC234', {
+        'familyId': 'f1',
+        'tags': ['x'],
+      }),
+    ], deviceId: 'A');
+    final doc = await b.getDoc('invites', 'ABC234');
+    expect(doc!['familyId'], 'f1');
+    expect(doc['_by'], 'A');
+    expect(doc['_at'], isA<String>());
+    (doc['tags'] as List).add('hack');
+    expect((await b.getDoc('invites', 'ABC234'))!['tags'], ['x']);
+    expect(await b.getDoc('invites', 'KHONGCO'), isNull);
+    expect(await b.getDoc('chua_co_bo_suu_tap', 'x'), isNull);
+    b.offline = true;
+    expect(() => b.getDoc('invites', 'ABC234'),
+        throwsA(isA<RemoteOfflineException>()));
+  });
 }

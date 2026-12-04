@@ -173,6 +173,9 @@ class SyncEngine {
   final LocalKeyValueStore _local;
   final String _deviceId;
 
+  /// Mã máy dùng khi ghi lên server.
+  String get deviceId => _deviceId;
+
   final ValueNotifier<SyncStatus> _status = ValueNotifier(SyncStatus.off);
   ValueListenable<SyncStatus> get status => _status;
 
@@ -256,6 +259,11 @@ class SyncEngine {
     _shadow = {};
     _status.value = SyncStatus.off;
   }
+
+  /// Xoá shadow đã lưu của nhà [familyId] (khi rời nhà hoặc đăng xuất).
+  /// Gọi sau [stop].
+  Future<void> forgetShadow(String familyId) =>
+      _local.deleteKey('sync_shadow_$familyId');
 
   /// Gửi ngay (bỏ thời gian chờ gom).
   Future<void> flush() {

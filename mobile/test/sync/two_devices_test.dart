@@ -98,6 +98,10 @@ class _FlakyRemote implements RemoteStore {
     if (failFetch) throw StateError('server lỗi');
     return _inner.fetchAll(path);
   }
+
+  @override
+  Future<Map<String, dynamic>?> getDoc(String path, String id) =>
+      _inner.getDoc(path, id);
 }
 
 /// Cho các sự kiện từ server tới hết các máy.

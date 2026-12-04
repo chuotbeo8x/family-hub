@@ -111,6 +111,17 @@ class AuthAccount {
   final bool isExploreMode;
   final String? lastLoginAtIso;
 
+  /// Nhà trên server mà tài khoản này đang ở (null: chưa vào nhà nào).
+  /// Chỉ lưu trên máy, không đồng bộ.
+  final String? cloudUid;
+  final String? cloudFamilyId;
+
+  /// Người (PersonRecord id) của tài khoản trong nhà trên server.
+  final String? cloudPersonId;
+
+  /// 'admin' | 'member' | 'senior'.
+  final String? cloudLevel;
+
   const AuthAccount({
     this.id = 'acc_local_primary',
     this.provider = AuthProviderType.localGuest,
@@ -122,6 +133,10 @@ class AuthAccount {
     this.onboardingCompleted = true,
     this.isExploreMode = false,
     this.lastLoginAtIso,
+    this.cloudUid,
+    this.cloudFamilyId,
+    this.cloudPersonId,
+    this.cloudLevel,
   });
 
   bool get isCloudAuthenticated =>
@@ -146,6 +161,11 @@ class AuthAccount {
     bool? onboardingCompleted,
     bool? isExploreMode,
     String? lastLoginAtIso,
+    String? cloudUid,
+    String? cloudFamilyId,
+    String? cloudPersonId,
+    String? cloudLevel,
+    bool clearCloud = false,
   }) {
     return AuthAccount(
       id: id ?? this.id,
@@ -160,6 +180,12 @@ class AuthAccount {
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
       isExploreMode: isExploreMode ?? this.isExploreMode,
       lastLoginAtIso: lastLoginAtIso ?? this.lastLoginAtIso,
+      cloudUid: clearCloud ? null : (cloudUid ?? this.cloudUid),
+      cloudFamilyId:
+          clearCloud ? null : (cloudFamilyId ?? this.cloudFamilyId),
+      cloudPersonId:
+          clearCloud ? null : (cloudPersonId ?? this.cloudPersonId),
+      cloudLevel: clearCloud ? null : (cloudLevel ?? this.cloudLevel),
     );
   }
 
@@ -174,6 +200,10 @@ class AuthAccount {
         'onboardingCompleted': onboardingCompleted,
         'isExploreMode': isExploreMode,
         'lastLoginAtIso': lastLoginAtIso,
+        'cloudUid': cloudUid,
+        'cloudFamilyId': cloudFamilyId,
+        'cloudPersonId': cloudPersonId,
+        'cloudLevel': cloudLevel,
       };
 
   factory AuthAccount.fromJson(Map<String, dynamic> json) => AuthAccount(
@@ -190,6 +220,10 @@ class AuthAccount {
         onboardingCompleted: json['onboardingCompleted'] as bool? ?? true,
         isExploreMode: json['isExploreMode'] as bool? ?? false,
         lastLoginAtIso: json['lastLoginAtIso'] as String?,
+        cloudUid: json['cloudUid'] as String?,
+        cloudFamilyId: json['cloudFamilyId'] as String?,
+        cloudPersonId: json['cloudPersonId'] as String?,
+        cloudLevel: json['cloudLevel'] as String?,
       );
 }
 
