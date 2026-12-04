@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'core/cloud/firebase_bootstrap.dart';
 import 'core/notifications/local_alarm_service.dart';
 import 'core/state/app_state.dart';
 import 'core/storage/local_database.dart';
@@ -34,6 +35,10 @@ Future<void> main() async {
       statusBarIconBrightness: Brightness.dark,
     ),
   );
+  // Firebase is optional: a missing config or a slow start never blocks launch.
+  await FirebaseBootstrap.init()
+      .timeout(const Duration(seconds: 3), onTimeout: () => false)
+      .catchError((_) => false);
   final state = FamilyHubState(
     storage: SqliteKeyValueStore(),
     alarmService: NativeLocalAlarmService(),
