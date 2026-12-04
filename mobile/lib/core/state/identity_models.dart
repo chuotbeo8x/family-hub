@@ -5,6 +5,7 @@ enum AuthProviderType {
   localGuest,
   phoneOtp,
   google,
+  email,
   apple,
   seniorQr,
 }
@@ -18,6 +19,8 @@ extension AuthProviderTypeX on AuthProviderType {
         return 'Số điện thoại';
       case AuthProviderType.google:
         return 'Tài khoản Google';
+      case AuthProviderType.email:
+        return 'Email';
       case AuthProviderType.apple:
         return 'Tài khoản Apple';
       case AuthProviderType.seniorQr:

@@ -1,0 +1,152 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart' as fb;
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:google_sign_in/google_sign_in.dart';
+
+import '../cloud/firebase_bootstrap.dart';
+import 'auth_service.dart';
+
+/// Web OAuth client id of the Firebase project (client_type 3 in
+/// google-services.json). google_sign_in needs it to return an idToken.
+const String kGoogleServerClientId =
+    '1008634321046-oercg75tlj7cb3sn6fjdfspdbtmk6dd8.apps.googleusercontent.com';
+
+/// Real [AuthService]. Touches Firebase only when called and only if
+/// [FirebaseBootstrap.isReady].
+class FirebaseAuthService implements AuthService {
+  FirebaseAuthService();
+
+  bool _googleInitialized = false;
+
+  fb.FirebaseAuth get _auth {
+    if (!FirebaseBootstrap.isReady) {
+      throw const AuthFailure(authNotReadyMessage);
+    }
+    return fb.FirebaseAuth.instance;
+  }
+
+  static AuthUser? _map(fb.User? u) {
+    if (u == null) return null;
+    return AuthUser(
+      uid: u.uid,
+      email: u.email,
+      displayName: u.displayName,
+      providers: u.providerData.map((p) => p.providerId).toList(),
+      emailVerified: u.emailVerified,
+    );
+  }
+
+  @override
+  Stream<AuthUser?> get userChanges {
+    if (!FirebaseBootstrap.isReady) return const Stream<AuthUser?>.empty();
+    return _auth.userChanges().map(_map);
+  }
+
+  @override
+  AuthUser? get currentUser =>
+      FirebaseBootstrap.isReady ? _map(_auth.currentUser) : null;
+
+  Future<T> _guard<T>(Future<T> Function() body) async {
+    try {
+      return await body();
+    } on AuthFailure {
+      rethrow;
+    } on AuthCancelled {
+      rethrow;
+    } on fb.FirebaseAuthException catch (e) {
+      if (e.code == 'popup-closed-by-user' ||
+          e.code == 'cancelled-popup-request' ||
+          e.code == 'web-context-canceled') {
+        throw const AuthCancelled();
+      }
+      throw AuthFailure(mapFirebaseAuthCode(e.code));
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled ||
+          e.code == GoogleSignInExceptionCode.interrupted) {
+        throw const AuthCancelled();
+      }
+      throw AuthFailure(mapFirebaseAuthCode('unknown'));
+    }
+  }
+
+  Future<fb.AuthCredential> _googleCredential() async {
+    final gsi = GoogleSignIn.instance;
+    if (!_googleInitialized) {
+      await gsi.initialize(serverClientId: kGoogleServerClientId);
+      _googleInitialized = true;
+    }
+    final account = await gsi.authenticate();
+    final idToken = account.authentication.idToken;
+    if (idToken == null) throw AuthFailure(mapFirebaseAuthCode('unknown'));
+    return fb.GoogleAuthProvider.credential(idToken: idToken);
+  }
+
+  AuthUser _required(fb.User? u) {
+    final m = _map(u);
+    if (m == null) throw AuthFailure(mapFirebaseAuthCode('unknown'));
+    return m;
+  }
+
+  @override
+  Future<AuthUser> signInWithGoogle() => _guard(() async {
+        final auth = _auth;
+        if (kIsWeb) {
+          final r = await auth.signInWithPopup(fb.GoogleAuthProvider());
+          return _required(r.user);
+        }
+        final cred = await _googleCredential();
+        final r = await auth.signInWithCredential(cred);
+        return _required(r.user);
+      });
+
+  @override
+  Future<AuthUser> signInWithEmail(String email, String password) =>
+      _guard(() async {
+        final r = await _auth.signInWithEmailAndPassword(
+            email: email.trim(), password: password);
+        return _required(r.user);
+      });
+
+  @override
+  Future<AuthUser> registerWithEmail(String email, String password,
+          {required String displayName}) =>
+      _guard(() async {
+        final r = await _auth.createUserWithEmailAndPassword(
+            email: email.trim(), password: password);
+        final user = r.user;
+        if (user != null && displayName.trim().isNotEmpty) {
+          await user.updateDisplayName(displayName.trim());
+          await user.reload();
+        }
+        return _required(_auth.currentUser ?? user);
+      });
+
+  @override
+  Future<void> sendPasswordReset(String email) =>
+      _guard(() => _auth.sendPasswordResetEmail(email: email.trim()));
+
+  @override
+  Future<AuthUser> linkGoogle() => _guard(() async {
+        final user = _auth.currentUser;
+        if (user == null) throw AuthFailure(mapFirebaseAuthCode('unknown'));
+        if (kIsWeb) {
+          final r = await user.linkWithPopup(fb.GoogleAuthProvider());
+          return _required(r.user);
+        }
+        final cred = await _googleCredential();
+        final r = await user.linkWithCredential(cred);
+        return _required(r.user);
+      });
+
+  @override
+  Future<void> signOut() => _guard(() async {
+        final auth = _auth;
+        if (!kIsWeb && _googleInitialized) {
+          try {
+            await GoogleSignIn.instance.signOut();
+          } catch (_) {}
+        }
+        await auth.signOut();
+      });
+}
