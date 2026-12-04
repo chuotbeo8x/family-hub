@@ -21,25 +21,41 @@ class _QueueRemote implements RemoteStore {
   bool get offline => _inner.offline;
   set offline(bool v) {
     _inner.offline = v;
-    if (!v && firestoreLike) {
+    if (!v && firestoreLike && !deferFlush) {
       for (final ops in queued) {
         _inner.apply(ops, deviceId: _queuedBy);
         batches.add(ops);
+        onLateDone?.call();
       }
       queued.clear();
     }
   }
 
   bool firestoreLike = false;
+  bool deferFlush = false;
+  bool failPermission = false;
+  void Function()? onQueued;
+  void Function()? onLateDone;
   final List<List<RemoteOp>> queued = [];
   String _queuedBy = '';
   final List<List<RemoteOp>> batches = [];
+
+  Future<void> flushQueued() async {
+    final pending = [...queued];
+    queued.clear();
+    for (final ops in pending) {
+      await _inner.apply(ops, deviceId: _queuedBy);
+      batches.add(ops);
+      onLateDone?.call();
+    }
+  }
 
   @override
   Future<void> apply(List<RemoteOp> ops, {required String deviceId}) async {
     if (offline && firestoreLike) {
       queued.add(ops);
       _queuedBy = deviceId;
+      onQueued?.call();
       return;
     }
     await _inner.apply(ops, deviceId: deviceId);
@@ -53,6 +69,9 @@ class _QueueRemote implements RemoteStore {
   @override
   Future<Map<String, Map<String, dynamic>>> fetchAll(String path,
       {bool serverOnly = false}) {
+    if (failPermission) {
+      return Future.error(const RemotePermissionException());
+    }
     if (offline && firestoreLike && !serverOnly) return Future.value({});
     return _inner.fetchAll(path, serverOnly: serverOnly);
   }
@@ -80,6 +99,8 @@ class _Device {
       deviceId: id,
       pullRetryInterval: const Duration(milliseconds: 50),
     );
+    remote.onQueued = engine.reportQueued;
+    remote.onLateDone = engine.reportLateDone;
   }
 
   void createFresh() {
@@ -241,5 +262,64 @@ void main() {
     expect(c.engine.status.value, SyncStatus.synced);
     expect(_taskIds(b.state), contains('tc'));
     await c.engine.stop();
+  });
+
+  test('lỗi tải không phải mất mạng không bị che thành offline', () async {
+    await a.close();
+    await a.reopen();
+    a.remote.failPermission = true;
+    await a.start();
+    await _settle();
+    expect(a.engine.status.value, SyncStatus.error);
+
+    a.state.addTask(_task('ta'));
+    await a.engine.flush();
+    await _settle();
+    expect(a.engine.status.value, SyncStatus.error);
+    expect(a.remote.batches, isEmpty);
+    expect(a.remote.queued, isEmpty);
+  });
+
+  test(
+      'có lô đang xếp hàng chưa lên server: tải lại chờ lô xong, không ghi đè sửa đổi trên máy',
+      () async {
+    a.state.addTask(const HouseholdTask(
+      id: 't1',
+      title: 'Tiêu đề cũ',
+      assignee: '',
+      dueDate: '',
+    ));
+    await a.engine.flush();
+    await _settle();
+
+    await a.close();
+    await a.reopen();
+    a.remote.firestoreLike = true;
+    a.remote.deferFlush = true;
+    a.remote.offline = true;
+    await a.start();
+    await _settle();
+
+    final old = a.state.tasks.firstWhere((t) => t.id == 't1');
+    a.state.updateTask(old.copyWith(title: 'Tiêu đề mới'));
+    await a.engine.flush();
+    await _settle();
+    expect(_opIds(a.remote.queued), ['t1']);
+    expect(a.engine.status.value, SyncStatus.offline);
+
+    // Mạng mở lại cho fetchAll nhưng lô xếp hàng chưa đẩy lên server:
+    // _pull phải hoãn, không lấy 'Tiêu đề cũ' từ server đè lên máy.
+    a.remote.offline = false;
+    await a.engine.flush();
+    await _settle();
+    expect(a.state.tasks.firstWhere((t) => t.id == 't1').title, 'Tiêu đề mới');
+    expect(a.engine.status.value, SyncStatus.offline);
+
+    // Lô xếp hàng hoàn tất lên server -> engine tự tải và chuyển synced.
+    await a.remote.flushQueued();
+    await _settle();
+    expect(a.state.tasks.firstWhere((t) => t.id == 't1').title, 'Tiêu đề mới');
+    expect(b.state.tasks.firstWhere((t) => t.id == 't1').title, 'Tiêu đề mới');
+    expect(a.engine.status.value, SyncStatus.synced);
   });
 }

@@ -48,6 +48,7 @@ const _c = SyncScope.clan;
 /// Dữ liệu dòng họ từng bị gửi nhầm vào nhà (phần 1). Engine nhà bỏ qua các
 /// khoá này: không gửi, không nhận, không xoá gì trên máy hay server.
 const retiredFromFamily = {
+  'fundAccount',
   'fundCampaigns',
   'fundEntries',
   'scholarshipRounds',
@@ -94,7 +95,7 @@ const syncRoutes = <String, SyncRoute>{
   'careSnoozedUntilIso':
       SyncRoute('careSnoozedUntilIso', _f, RouteShape.mapOfDocs),
   'mealSlots': SyncRoute('mealSlots', _f, RouteShape.singleDoc),
-  'fundAccount': SyncRoute('fundAccount', _f, RouteShape.singleDoc),
+  'fundAccount': SyncRoute('fundAccount', _c, RouteShape.singleDoc),
   'spaceSettings': SyncRoute('spaceSettings', _f, RouteShape.singleDoc,
       familySubKey: true),
   'medicineStocks': SyncRoute('medicineStocks', _f, RouteShape.list,

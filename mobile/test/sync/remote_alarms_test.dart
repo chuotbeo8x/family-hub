@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 class _RecAlarms extends MockLocalAlarmService {
   final List<int> scheduled = [];
   final List<int> cancelled = [];
+  bool failAsync = false;
 
   @override
   Future<void> scheduleMedicineReminder({
@@ -15,6 +16,7 @@ class _RecAlarms extends MockLocalAlarmService {
     required DateTime time,
   }) {
     scheduled.add(id);
+    if (failAsync) return Future<void>.error(StateError('alarm error'));
     return super.scheduleMedicineReminder(
         id: id, title: title, body: body, time: time);
   }
@@ -28,6 +30,7 @@ class _RecAlarms extends MockLocalAlarmService {
     bool isEmergency = false,
   }) {
     scheduled.add(id);
+    if (failAsync) return Future<void>.error(StateError('alarm error'));
     return super.scheduleOneShotReminder(
         id: id, title: title, body: body, time: time);
   }
@@ -35,6 +38,7 @@ class _RecAlarms extends MockLocalAlarmService {
   @override
   Future<void> cancelReminder(int id) {
     cancelled.add(id);
+    if (failAsync) return Future<void>.error(StateError('alarm error'));
     return super.cancelReminder(id);
   }
 
@@ -214,5 +218,50 @@ void main() {
     expect(ids.toSet().length, ids.length);
     final mine = ids.skip(ids.length - 200);
     expect(mine.every((i) => i >= 1000 && i < 600000000), isTrue);
+  });
+
+  test('lỗi bất đồng bộ của alarm khi đặt hoặc huỷ không làm văng lỗi',
+      () async {
+    await _settle();
+    alarms.clear();
+    alarms.failAsync = true;
+    s.applyRemoteJson({
+      'medicineDoses': [..._list(s, 'medicineDoses'), _dose(4242)],
+      'tasks': [..._list(s, 'tasks'), _task('tx')],
+      'customEvents': [..._list(s, 'customEvents'), _event('ex')],
+    });
+    await _settle();
+    s.applyRemoteJson({
+      'medicineDoses': [
+        for (final d in _list(s, 'medicineDoses'))
+          if ((d as Map)['alarmId'] != 4242) d,
+      ],
+      'tasks': [
+        for (final t in _list(s, 'tasks'))
+          if ((t as Map)['id'] != 'tx') t,
+      ],
+      'customEvents': [
+        for (final e in _list(s, 'customEvents'))
+          if ((e as Map)['id'] != 'ex') e,
+      ],
+    });
+    await _settle();
+    final taskId = 700000000 + ('tx'.hashCode & 0x0FFFFFFF);
+    final eventId = 800000000 + ('ex'.hashCode & 0x0FFFFFFF);
+    expect(alarms.scheduled, containsAll([taskId, eventId]));
+    expect(alarms.cancelled, containsAll([4242, taskId, eventId]));
+  });
+
+  test('danh sách liều từ xa trùng alarmId chỉ đặt nhắc một lần', () async {
+    final doses = _list(s, 'medicineDoses');
+    s.applyRemoteJson({
+      'medicineDoses': [
+        ...doses,
+        _dose(4242, time: '08:00'),
+        _dose(4242, time: '20:00'),
+      ],
+    });
+    await _settle();
+    expect(alarms.scheduled.where((id) => id == 4242).length, 1);
   });
 }

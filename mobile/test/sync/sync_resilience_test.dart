@@ -233,11 +233,11 @@ void main() {
       }
     });
 
-    test('vào nhà mà mất mạng trước khi tải: không đè fundAccount/mealSlots',
+    test('vào nhà mà mất mạng trước khi tải: không đè spaceSettings/mealSlots',
         () async {
       Future<Map<String, dynamic>?> doc(String coll) =>
           a.remote.getDoc('$_base/$coll', 'value');
-      expect((await doc('fundAccount'))?['_by'], 'A');
+      expect((await doc('spaceSettings'))?['_by'], 'A');
       expect((await doc('mealSlots'))?['_by'], 'A');
 
       b = _Device('B', backend)..createFresh();
@@ -256,7 +256,7 @@ void main() {
       await a.engine.flush();
       await _wait(20);
       expect(b.engine.status.value, SyncStatus.synced);
-      expect((await doc('fundAccount'))?['_by'], 'A');
+      expect((await doc('spaceSettings'))?['_by'], 'A');
       expect((await doc('mealSlots'))?['_by'], 'A');
       expect(_taskIds(b.state), contains('ta'));
     });

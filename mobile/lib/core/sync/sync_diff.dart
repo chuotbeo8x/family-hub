@@ -189,7 +189,9 @@ Map<String, dynamic> mergeUndo({
       case RouteShape.mapOfDocs:
         out[k] = _mergeUndoMap(before[k], after[k], current[k]);
       case RouteShape.singleDoc:
-        out[k] = _deepEq(current[k], after[k]) ? before[k] : current[k];
+        out[k] = r.familySubKey
+            ? _mergeUndoMap(before[k], after[k], current[k])
+            : (_deepEq(current[k], after[k]) ? before[k] : current[k]);
     }
   }
   return out;

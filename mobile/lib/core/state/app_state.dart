@@ -2014,16 +2014,25 @@ class FamilyHubState extends ChangeNotifier {
       try {
         switch (entry.key[0]) {
           case 'd':
-            for (final d in _medicineDoses) {
-              if ('${d.alarmId}' == id) swallow(_rescheduleDose(d));
+            for (final d in _medicineDoses.reversed) {
+              if ('${d.alarmId}' == id) {
+                swallow(_rescheduleDose(d));
+                break;
+              }
             }
           case 't':
-            for (final t in _tasks) {
-              if (t.id == id) _scheduleTaskReminder(t);
+            for (final t in _tasks.reversed) {
+              if (t.id == id) {
+                _scheduleTaskReminder(t);
+                break;
+              }
             }
           default:
-            for (final e in _customEvents) {
-              if (e.id == id) _scheduleEventReminder(e);
+            for (final e in _customEvents.reversed) {
+              if (e.id == id) {
+                _scheduleEventReminder(e);
+                break;
+              }
             }
         }
       } catch (_) {}
@@ -2130,8 +2139,8 @@ class FamilyHubState extends ChangeNotifier {
   }
 
   /// Máy có ít nhất một bản ghi thuộc Gia đình (danh sách hoặc bảng theo
-  /// mã), tức là có thứ sẽ mất khi [clearFamilyData]. Cài đặt Gia đình,
-  /// bữa ăn và quỹ (luôn có) không tính; ngân sách theo mục của Gia đình có
+  /// mã), tức là có thứ sẽ mất khi [clearFamilyData]. Cài đặt Gia đình và
+  /// bữa ăn (luôn có) không tính; ngân sách theo mục của Gia đình có
   /// thì tính. Hồ sơ người (`persons`) là sổ
   /// người chung của mọi không gian, không tính và không bị xoá.
   bool get hasFamilyRecords {
@@ -2200,7 +2209,6 @@ class FamilyHubState extends ChangeNotifier {
     }
     // Giá trị của một nhà mới trống (như completeOnboardingCreateNew).
     partial['mealSlots'] = ['toi'];
-    partial['fundAccount'] = const FundAccount().toJson();
     final me = _authAccount.cloudPersonId ??
         _authAccount.claimedPersonId ??
         _userProfile.linkedGenealogyMemberId;
@@ -3828,8 +3836,7 @@ class FamilyHubState extends ChangeNotifier {
     _commit();
   }
 
-  /// Ensures at least 1 admin always remains in Family / Clan space.
-  bool canRemoveSpaceMember(AppSpace space, String memberId) {
+  bool _hasAnotherAdmin(AppSpace space, String memberId) {
     final members = spaceSettings(space).members;
     final target = members.where((m) => m.id == memberId).toList();
     if (target.isEmpty) return true;
@@ -3839,13 +3846,20 @@ class FamilyHubState extends ChangeNotifier {
     return adminCount > 1;
   }
 
+  /// Ensures at least 1 admin always remains in Family / Clan space, and
+  /// hides manual deletion for cloud-synced members (`cm_*`).
+  bool canRemoveSpaceMember(AppSpace space, String memberId) {
+    if (memberId.startsWith('cm_')) return false;
+    return _hasAnotherAdmin(space, memberId);
+  }
+
   bool canChangeMemberAccessLevel(
     AppSpace space,
     String memberId,
     SpaceAccessLevel nextLevel,
   ) {
     if (nextLevel == SpaceAccessLevel.admin) return true;
-    return canRemoveSpaceMember(space, memberId);
+    return _hasAnotherAdmin(space, memberId);
   }
 
   bool updateSpaceMember(AppSpace space, SpaceMember updated) {
@@ -4816,15 +4830,16 @@ class FamilyHubState extends ChangeNotifier {
 
   void _scheduleTaskReminder(HouseholdTask t) {
     final id = _taskAlarmId(t.id);
-    alarmService.cancelReminder(id);
+    void swallow(Future<void> f) => unawaited(f.catchError((Object _) {}));
+    swallow(alarmService.cancelReminder(id));
     final at = taskReminderTime(t);
     if (at == null) return;
-    alarmService.scheduleOneShotReminder(
+    swallow(alarmService.scheduleOneShotReminder(
       id: id,
       title: t.remindBefore == 0 ? 'Đến giờ: ${t.title}' : 'Sắp đến giờ: ${t.title}',
       body: '${t.dueTime} · ${resolveMemberNames(t.assigneeIds, t.assignee)}',
       time: at,
-    );
+    ));
   }
 
   void toggleTaskCompleted(String id) {
@@ -11960,15 +11975,16 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   void _scheduleEventReminder(CustomCalendarEvent ev) {
     final id = _eventAlarmId(ev.id);
-    alarmService.cancelReminder(id);
+    void swallow(Future<void> f) => unawaited(f.catchError((Object _) {}));
+    swallow(alarmService.cancelReminder(id));
     final at = eventReminderTime(ev);
     if (at == null) return;
-    alarmService.scheduleOneShotReminder(
+    swallow(alarmService.scheduleOneShotReminder(
       id: id,
       title: ev.remindBefore == 0 ? 'Đến giờ: ${ev.title}' : 'Sắp tới: ${ev.title}',
       body: [if (ev.timeLabel.isNotEmpty) ev.timeLabel, if (ev.place.isNotEmpty) ev.place].join(' · '),
       time: at,
-    );
+    ));
   }
 
   /// Events with a reminder whose reminder time has come and that have not

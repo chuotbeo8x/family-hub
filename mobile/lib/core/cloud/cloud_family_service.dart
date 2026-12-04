@@ -358,8 +358,8 @@ class CloudFamilyService {
 
   Future<void> _clearLocal(String? fid) async {
     await _sync.stop();
-    _state.clearFamilyData();
     if (fid != null) await _sync.forgetShadow(fid);
+    _state.clearFamilyData();
     _state.unbindCloudIdentity();
     await _state.flushPersistence();
   }

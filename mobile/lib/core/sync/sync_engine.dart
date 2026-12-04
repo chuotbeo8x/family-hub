@@ -287,6 +287,7 @@ class SyncEngine {
   /// Người trong nhà trên server theo uid. null: chưa tải được lần nào.
   Map<String, CloudMemberInfo>? _members;
   bool _membersFetching = false;
+  bool _membersDirty = false;
 
   /// Hẹn tải lại khi lần tải trước lỗi vì mất mạng.
   Timer? _pullRetryTimer;
@@ -369,6 +370,7 @@ class SyncEngine {
     _shadowFromDisk = false;
     _members = null;
     _membersFetching = false;
+    _membersDirty = false;
     _queued = 0;
     _status.value = SyncStatus.off;
   }
@@ -401,6 +403,9 @@ class SyncEngine {
     if (gen != _gen || _familyId == null) return;
     _status.value = SyncStatus.error;
     _watchSubs.remove(r); // cancelOnError: đã tự huỷ
+    if (r == _membersWatch) {
+      _members = null;
+    }
     final delay = _watchBackoff[r] ?? _watchRetryBase;
     final next = delay * 2;
     const cap = Duration(seconds: 60);
@@ -411,6 +416,9 @@ class SyncEngine {
       if (gen != _gen || _familyId == null) return;
       try {
         _listen(r);
+        if (r == _membersWatch && _pulled) {
+          unawaited(_fetchMembers(gen));
+        }
       } catch (_) {
         _onWatchError(r, gen);
       }
@@ -492,9 +500,15 @@ class SyncEngine {
   void reportLateDone() {
     if (_familyId == null || _queued == 0) return;
     _queued--;
-    if (_queued == 0 && _status.value == SyncStatus.offline && _pulled) {
-      _lastSyncedAt = DateTime.now();
-      _status.value = SyncStatus.synced;
+    if (_queued == 0) {
+      if (_pulled) {
+        if (_status.value == SyncStatus.offline) {
+          _lastSyncedAt = DateTime.now();
+          _status.value = SyncStatus.synced;
+        }
+      } else if (_status.value == SyncStatus.offline) {
+        _retryPull();
+      }
     }
   }
 
@@ -550,7 +564,10 @@ class SyncEngine {
       } finally {
         _release();
       }
-      if (!_pulled && !_shadowFromDisk) return;
+      if (_familyId == null) return;
+      if (!_pulled && (!_shadowFromDisk || _status.value != SyncStatus.offline)) {
+        return;
+      }
     }
     final after = _writableOnly(_projectFamily(_state.toJson()));
     if (!_pulled) {
@@ -739,6 +756,13 @@ class SyncEngine {
   Future<void> _pull() async {
     final gen = _gen;
     _pulled = false;
+    if (_queued > 0) {
+      if (gen == _gen && _familyId != null) {
+        _status.value = SyncStatus.offline;
+        _schedulePullRetry();
+      }
+      return;
+    }
     Map<String, dynamic>? saved;
     final remoteAll = <String, Map<String, Map<String, dynamic>>>{};
     try {
@@ -910,15 +934,20 @@ class SyncEngine {
   /// Tải danh sách người trong nhà rồi đưa vào danh sách thành viên. Lỗi
   /// thì bỏ qua (giữ danh sách đang có; watch sẽ báo khi có thay đổi).
   Future<void> _fetchMembers(int gen) async {
-    if (_membersFetching) return;
+    if (gen != _gen || _familyId == null) return;
+    if (_membersFetching) {
+      _membersDirty = true;
+      return;
+    }
     _membersFetching = true;
+    _membersDirty = false;
     final Map<String, Map<String, dynamic>> docs;
     try {
       docs = await _remote.fetchAll('$_base/$_membersWatch', serverOnly: true);
     } catch (_) {
       return;
     } finally {
-      _membersFetching = false;
+      if (gen == _gen) _membersFetching = false;
     }
     if (gen != _gen || _familyId == null) return;
     _members = {
@@ -927,10 +956,18 @@ class SyncEngine {
           e.key: m,
     };
     _applyMembers();
+    if (_membersDirty) {
+      _membersDirty = false;
+      unawaited(_fetchMembers(gen));
+    }
   }
 
   void _onMembers(List<RemoteChange> changes) {
     if (_familyId == null) return;
+    if (_membersFetching) {
+      _membersDirty = true;
+      return;
+    }
     final members = _members;
     if (members == null) {
       // Chưa có danh sách (lần tải trước lỗi): tải lại cả danh sách. Chưa

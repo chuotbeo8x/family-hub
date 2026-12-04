@@ -152,12 +152,24 @@ void main() {
 
   test('singleDoc: boc value, chi phat khi doi', () {
     final a = clone(before);
-    (a['fundAccount'] as Map)['zzz'] = 1;
+    a['mealSlots'] = ['sang', 'toi'];
     final ops = diff(before, a);
     final op = ops.single as UpsertOp;
-    expect(op.path, 'families/F1/fundAccount');
+    expect(op.path, 'families/F1/mealSlots');
     expect(op.id, 'value');
-    expect((op.data['value'] as Map)['zzz'], 1);
+    expect(op.data['value'], ['sang', 'toi']);
+
+    // fundAccount đã chuyển sang phạm vi clan.
+    final aFund = clone(before);
+    (aFund['fundAccount'] as Map)['bankBin'] = '970415';
+    expect(diff(before, aFund), isEmpty);
+    final clanOps = diffForScope(
+      before: before,
+      after: aFund,
+      scope: SyncScope.clan,
+      basePath: 'clans/C1',
+    );
+    expect(clanOps.single.path, 'clans/C1/fundAccount');
   });
 
   test('spaceSettings: chi lay phan family', () {
@@ -287,5 +299,29 @@ void main() {
             basePath: 'clans/C1')
         .single
         .path, 'clans/C1/sharedNotes');
+  });
+
+  test('mergeUndo: route familySubKey hoan tac rieng tung khong gian', () {
+    final b = clone(before);
+    b['categoryBudgets'] = {
+      'personal': {'Ca phe': 100000},
+      'family': {'An uong': 3000000},
+    };
+    final a = clone(b);
+    a['categoryBudgets'] = {
+      'personal': {'Ca phe': 250000},
+      'family': {'An uong': 3000000},
+    };
+    // Máy khác sửa ngân sách gia đình trong lúc đó.
+    final c = clone(a);
+    c['categoryBudgets'] = {
+      'personal': {'Ca phe': 250000},
+      'family': {'An uong': 5000000},
+    };
+
+    final merged = mergeUndo(before: b, after: a, current: c);
+    final budgets = merged['categoryBudgets'] as Map<String, dynamic>;
+    expect(budgets['personal'], {'Ca phe': 100000});
+    expect(budgets['family'], {'An uong': 5000000});
   });
 }

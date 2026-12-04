@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:family_hub/core/auth/auth_service.dart';
 import 'package:family_hub/core/cloud/cloud_family_service.dart';
 import 'package:family_hub/core/state/app_state.dart';
@@ -51,21 +53,33 @@ class _Device {
       family.where((m) => m.effectivePersonId == personId).firstOrNull;
 }
 
-/// Đọc `members` lỗi khi [fail] bật.
+/// Đọc `members` lỗi hoặc giữ in-flight, và điều khiển stream watch `members`.
 class _FlakyMembers implements RemoteStore {
   _FlakyMembers(this._inner);
   final RemoteStore _inner;
   bool fail = true;
+  Completer<void>? membersFetchGate;
+  final Map<String, StreamController<List<RemoteChange>>> live = {};
+
   @override
   Future<void> apply(List<RemoteOp> ops, {required String deviceId}) =>
       _inner.apply(ops, deviceId: deviceId);
+
   @override
-  Stream<List<RemoteChange>> watch(String path) => _inner.watch(path);
+  Stream<List<RemoteChange>> watch(String path) {
+    final c = StreamController<List<RemoteChange>>();
+    final sub = _inner.watch(path).listen(c.add, onError: c.addError);
+    c.onCancel = sub.cancel;
+    live[path] = c;
+    return c.stream;
+  }
+
   @override
   Future<Map<String, Map<String, dynamic>>> fetchAll(String path,
       {bool serverOnly = false}) async {
-    if (fail && path.endsWith('/members')) {
-      throw const RemotePermissionException();
+    if (path.endsWith('/members')) {
+      if (membersFetchGate != null) await membersFetchGate!.future;
+      if (fail) throw const RemotePermissionException();
     }
     return _inner.fetchAll(path, serverOnly: serverOnly);
   }
@@ -276,5 +290,80 @@ void main() {
       ),
     ]);
     expect(notified, 0);
+  });
+
+  test('sự kiện members đến lúc đang tải danh sách không bị rơi', () async {
+    final bPerson = b.state.currentActorPersonId;
+    final cPerson = c.state.currentActorPersonId;
+    final fid = await aCreatesBJoins();
+    await a.engine.flush();
+    final code = await a.cloud.createInviteCode();
+    await a.engine.stop();
+
+    final raced = _FlakyMembers(a.remote)..fail = false;
+    final gate = Completer<void>();
+    raced.membersFetchGate = gate;
+    final engine = SyncEngine(
+      state: a.state,
+      remote: raced,
+      local: a.store,
+      deviceId: 'A',
+    );
+    addTearDown(engine.stop);
+
+    final starting = engine.start(familyId: fid);
+    await _settle();
+
+    // Trong lúc fetchAll('.../members') đang chờ gate, C vào nhà -> watch báo vào _onMembers.
+    await c.cloud.joinWithCode(c.user, code);
+    await _settle();
+
+    raced.membersFetchGate = null;
+    gate.complete();
+    await starting;
+    await _settle();
+
+    expect(a.memberOf(bPerson), isNotNull);
+    expect(a.memberOf(cPerson), isNotNull);
+  });
+
+  test('watch members lỗi rồi nối lại sau khi thành viên rời nhà thì biến mất',
+      () async {
+    final bPerson = b.state.currentActorPersonId;
+    final fid = await aCreatesBJoins();
+    await a.engine.stop();
+
+    final flaky = _FlakyMembers(a.remote)..fail = false;
+    final engine = SyncEngine(
+      state: a.state,
+      remote: flaky,
+      local: a.store,
+      deviceId: 'A',
+      watchRetryBase: const Duration(milliseconds: 20),
+    );
+    addTearDown(engine.stop);
+    await engine.start(familyId: fid);
+    await _settle();
+    expect(a.memberOf(bPerson), isNotNull);
+
+    // Watch members bị ngắt, trong lúc đó B rời nhà.
+    flaky.live['families/$fid/members']!.addError(StateError('mất kết nối'));
+    await _settle();
+    await b.cloud.leaveFamily();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await _settle();
+
+    expect(a.memberOf(bPerson), isNull);
+  });
+
+  test('không cho xoá thủ công thành viên đồng bộ cm_* trên máy', () async {
+    final bPerson = b.state.currentActorPersonId;
+    await aCreatesBJoins();
+    final m = a.memberOf(bPerson)!;
+    expect(m.id, startsWith('cm_'));
+
+    expect(a.state.canRemoveSpaceMember(AppSpace.family, m.id), isFalse);
+    expect(a.state.removeSpaceMember(AppSpace.family, m.id), isFalse);
+    expect(a.memberOf(bPerson), isNotNull);
   });
 }
