@@ -1737,19 +1737,24 @@ class SeniorContact {
   final String relation;
   final String phone;
 
+  /// Times called from the senior screen (most called first).
+  final int callCount;
+
   const SeniorContact({
     required this.id,
     required this.name,
     required this.relation,
     required this.phone,
+    this.callCount = 0,
   });
 
-  SeniorContact copyWith({String? name, String? relation, String? phone}) =>
+  SeniorContact copyWith({String? name, String? relation, String? phone, int? callCount}) =>
       SeniorContact(
         id: id,
         name: name ?? this.name,
         relation: relation ?? this.relation,
         phone: phone ?? this.phone,
+        callCount: callCount ?? this.callCount,
       );
 
   Map<String, dynamic> toJson() => {
@@ -1757,6 +1762,7 @@ class SeniorContact {
         'name': name,
         'relation': relation,
         'phone': phone,
+        if (callCount > 0) 'callCount': callCount,
       };
 
   factory SeniorContact.fromJson(Map<String, dynamic> j) => SeniorContact(
@@ -1764,6 +1770,7 @@ class SeniorContact {
         name: j['name'] as String,
         relation: j['relation'] as String,
         phone: j['phone'] as String,
+        callCount: (j['callCount'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -7341,6 +7348,43 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     ];
   }
 
+  /// What the person using the phone has today, by time: events (theirs
+  /// or the family's), visits, shots, tasks given to them. Medicines are
+  /// shown on their own.
+  List<({String time, String title, String detail, IconData icon})> seniorAgendaToday([DateTime? now]) {
+    final t = now ?? DateTime.now();
+    final day = SolarDate.fromDateTime(t);
+    final me = actingDisplayName.toLowerCase();
+    final out = <({String time, String title, String detail, IconData icon})>[];
+    bool mine(List<String> names) => names.isEmpty || names.any((n) => n.toLowerCase() == me || n == 'Cả nhà');
+    for (final ev in _customEvents) {
+      if (ev.spaceOwner == AppSpace.clan || !ev.occursOn(day) || !mine(ev.attendeeNames)) continue;
+      out.add((
+        time: ev.startTime,
+        title: ev.title,
+        detail: [if (ev.place.isNotEmpty) ev.place, if (ev.note.isNotEmpty) ev.note].join(' · '),
+        icon: Icons.event_rounded,
+      ));
+    }
+    final key = formatDdMmYyyy(t);
+    for (final v in _medicalVisits) {
+      if (v.nextVisit == key && v.personName.toLowerCase() == me) {
+        out.add((time: '', title: 'Đi tái khám', detail: v.place, icon: Icons.local_hospital_outlined));
+      }
+    }
+    for (final v in _vaccines) {
+      if (!v.completed && v.scheduledDate == key && v.memberName.toLowerCase() == me) {
+        out.add((time: '', title: 'Tiêm ${v.name}', detail: v.clinicNote, icon: Icons.vaccines_outlined));
+      }
+    }
+    for (final task in todayTasks(now: t)) {
+      if (task.isCompletedAt(t) || !isTaskAssignedToActingMember(task)) continue;
+      out.add((time: task.dueTime ?? '', title: task.title, detail: task.note, icon: Icons.task_alt_rounded));
+    }
+    out.sort((a, b) => (a.time.isEmpty ? '99' : a.time).compareTo(b.time.isEmpty ? '99' : b.time));
+    return out;
+  }
+
   /// Senior screen: today's doses of the person using the phone, or all
   /// of today's doses when none are theirs.
   List<MedicineDose> seniorDosesToday() {
@@ -10658,7 +10702,23 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     ),
   ];
 
-  List<SeniorContact> get seniorContacts => List.unmodifiable(_seniorContacts);
+  /// Most called first (order kept for ties).
+  List<SeniorContact> get seniorContacts {
+    final list = [..._seniorContacts];
+    final order = {for (var i = 0; i < list.length; i++) list[i].id: i};
+    list.sort((a, b) {
+      final c = b.callCount.compareTo(a.callCount);
+      return c != 0 ? c : order[a.id]!.compareTo(order[b.id]!);
+    });
+    return List.unmodifiable(list);
+  }
+
+  void noteSeniorCall(String contactId) {
+    final i = _seniorContacts.indexWhere((c) => c.id == contactId);
+    if (i == -1) return;
+    _seniorContacts[i] = _seniorContacts[i].copyWith(callCount: _seniorContacts[i].callCount + 1);
+    _commit();
+  }
 
   // ==================== SOS (DEC-029) ====================
   final List<SosLogEntry> _sosLog = [];

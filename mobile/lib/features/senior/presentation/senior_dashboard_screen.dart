@@ -588,11 +588,67 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
 
             const SizedBox(height: HubSpacing.md),
 
-            // 4. BIG TACTILE MEDICINE REMINDER CARDS
-            ...state.seniorDosesToday().map((dose) => Padding(
+            // 3b. TODAY'S APPOINTMENTS, BIG AND PLAIN
+            Builder(builder: (_) {
+              final agenda = state.seniorAgendaToday();
+              if (agenda.isEmpty) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: HubSpacing.md),
+                child: SoftSurfaceCard(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Hôm nay có',
+                        style: TextStyle(fontSize: HubFontSize.heading, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: HubSpacing.sm),
+                      for (final a in agenda)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: HubSpacing.sm),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SoftIconBadge(icon: a.icon, color: AppTheme.primaryEmerald, size: 44),
+                              const SizedBox(width: HubSpacing.sm),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      a.time.isEmpty ? a.title : '${a.time}  ${a.title}',
+                                      style: const TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w700),
+                                    ),
+                                    if (a.detail.isNotEmpty)
+                                      Text(a.detail,
+                                          style: const TextStyle(fontSize: HubFontSize.body, color: AppTheme.inkSecondary)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+
+            // 4. BIG TACTILE MEDICINE REMINDER CARDS (forgotten first)
+            ...(state.seniorDosesToday()
+                  ..sort((a, b) {
+                    final ma = state.missedDoses().any((d) => d.alarmId == a.alarmId) ? 0 : 1;
+                    final mb = state.missedDoses().any((d) => d.alarmId == b.alarmId) ? 0 : 1;
+                    return ma != mb ? ma - mb : a.minuteOfDay.compareTo(b.minuteOfDay);
+                  }))
+                .map((dose) {
+              final missed = state.missedDoses().any((d) => d.alarmId == dose.alarmId);
+              return Padding(
                   padding: const EdgeInsets.only(bottom: HubSpacing.md),
                   child: SoftSurfaceCard(
                     padding: const EdgeInsets.all(20),
+                    border: missed ? Border.all(color: AppTheme.loveRose, width: 2) : null,
                     color: dose.taken ? const Color(0xFFF0FDF8) : Colors.white,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -626,14 +682,17 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                   Text(
                                     dose.taken
                                         ? 'Đã uống lúc ${dose.takenAtLabel ?? ""}'
-                                        : '${dose.timeLabel} · ${dose.dosage}',
+                                        : (missed
+                                            ? 'Chưa uống, đã quá ${dose.timeLabel}'
+                                            : '${dose.partOfDay} ${dose.timeLabel} · ${dose.mealTiming}'),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: HubFontSize.body,
+                                      fontWeight: missed ? FontWeight.w700 : FontWeight.w400,
                                       color: dose.taken
                                           ? AppTheme.primaryEmeraldDark
-                                          : AppTheme.inkSecondary,
+                                          : (missed ? AppTheme.loveRoseDark : AppTheme.inkSecondary),
                                     ),
                                   ),
                                 ],
@@ -676,7 +735,8 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                       ],
                     ),
                   ),
-                )),
+                );
+            }),
 
             const SizedBox(height: HubSpacing.xs),
 
@@ -795,7 +855,10 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
   ) {
     return SoftSurfaceCard(
       padding: const EdgeInsets.all(HubSpacing.md),
-      onTap: () => _dial(contact.name, contact.phone),
+      onTap: () {
+        state.noteSeniorCall(contact.id);
+        _dial(contact.name, contact.phone);
+      },
       child: Stack(
         clipBehavior: Clip.none,
         children: [
