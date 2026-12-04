@@ -255,6 +255,9 @@ void main() {
       expect(invite['maxUses'], 10);
       expect(invite['uses'], 0);
       expect(invite['expiresAt'], '2026-12-11T09:00:00.000Z');
+      // Luật Firestore so hạn bằng số mili giây (không đọc được chuỗi ISO).
+      expect(invite['expiresAtMs'],
+          DateTime.utc(2026, 12, 11, 9).millisecondsSinceEpoch);
 
       // Dữ liệu Gia đình riêng của B lúc tạo sổ không được lẫn vào nhà A.
       b.state.addTask(_task('t_b', 'Việc riêng nhà B'));
@@ -274,6 +277,8 @@ void main() {
       expect(member!['level'], 'member');
       expect(member['personId'], bPerson);
       expect(member['name'], 'Người B');
+      // Luật Firestore kiểm mã mời qua trường này.
+      expect(member['inviteCode'], code);
 
       expect(b.state.cloudFamilyId, fid);
       expect(b.state.authAccount.cloudLevel, 'member');

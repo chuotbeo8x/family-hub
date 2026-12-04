@@ -2,8 +2,11 @@
 ///
 /// Dữ liệu trên server:
 /// - `families/{fid}`: `{name, createdBy, createdAt}`
-/// - `families/{fid}/members/{uid}`: `{personId, name, level, joinedAt}`
-/// - `invites/{code}`: `{familyId, createdBy, expiresAt, maxUses, uses}`
+/// - `families/{fid}/members/{uid}`: `{personId, name, level, joinedAt}`;
+///   người vào bằng mã mời có thêm `inviteCode` (luật Firestore kiểm mã qua
+///   trường này)
+/// - `invites/{code}`: `{familyId, createdBy, expiresAt, expiresAtMs,
+///   maxUses, uses}`; `expiresAtMs` (mili giây) để luật Firestore so hạn
 /// - `users/{uid}`: `{familyId}`: nhà của tài khoản, để vào lại sau khi
 ///   đăng xuất hoặc trên máy mới.
 library;
@@ -184,11 +187,13 @@ class CloudFamilyService {
       if (await _remote.getDoc(_invites, c) == null) code = c;
     }
     if (code == null) throw StateError('Không tạo được mã mời');
+    final expiresAt = _now().add(ttl).toUtc();
     await _remote.apply([
       UpsertOp(_invites, code, {
         'familyId': fid,
         'createdBy': uid,
-        'expiresAt': _now().add(ttl).toUtc().toIso8601String(),
+        'expiresAt': expiresAt.toIso8601String(),
+        'expiresAtMs': expiresAt.millisecondsSinceEpoch,
         'maxUses': maxUses,
         'uses': 0,
       }),
@@ -245,6 +250,7 @@ class CloudFamilyService {
             'name': _nameOf(user),
             'level': 'member',
             'joinedAt': _nowIso(),
+            'inviteCode': c,
           }),
           UpsertOp(_users, user.uid, {'familyId': fid}),
         ], deviceId: _sync.deviceId);

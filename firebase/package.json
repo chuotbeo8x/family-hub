@@ -1,0 +1,16 @@
+{
+  "name": "familyhub-firebase",
+  "private": true,
+  "description": "Luật Firestore của Family Hub và test luật trên emulator.",
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-familyhub \"vitest run\"",
+    "test:only": "vitest run"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "^12.19.0",
+    "firebase-tools": "^15.38.1",
+    "vitest": "^5.1.2"
+  }
+}

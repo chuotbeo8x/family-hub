@@ -1,0 +1,146 @@
+rules_version = '2';
+
+// Luật Firestore của Family Hub. Test: firebase/tests/rules.test.ts.
+//
+// Dữ liệu (xem mobile/lib/core/cloud/cloud_family_service.dart):
+// - families/{fid}: {name, createdBy, createdAt}
+// - families/{fid}/members/{uid}: {personId, name, level, joinedAt, inviteCode?}
+// - families/{fid}/{collection}/{docId}: dữ liệu đồng bộ
+// - users/{uid}: {familyId}
+// - invites/{code}: {familyId, createdBy, expiresAt, expiresAtMs, maxUses, uses}
+// Mọi bản ghi app gửi lên đều kèm `_by` (mã máy) và `_at`.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function memberPath(fid, uid) {
+      return /databases/$(database)/documents/families/$(fid)/members/$(uid);
+    }
+
+    function invitePath(code) {
+      return /databases/$(database)/documents/invites/$(code);
+    }
+
+    function isMember(fid) {
+      return signedIn() && exists(memberPath(fid, request.auth.uid));
+    }
+
+    function levelOf(fid) {
+      return get(memberPath(fid, request.auth.uid)).data.level;
+    }
+
+    function isAdmin(fid) {
+      return isMember(fid) && levelOf(fid) == 'admin';
+    }
+
+    function validLevel(level) {
+      return level in ['admin', 'member', 'senior'];
+    }
+
+    // Ông bà chỉ ghi được các collection này.
+    function seniorWritable(coll) {
+      return coll in ['medTakes', 'familyMessages', 'eventRsvps'];
+    }
+
+    // Chỉ quản trị ghi được các collection này.
+    function adminOnly(coll) {
+      return coll == 'spaceSettings';
+    }
+
+    match /families/{fid} {
+      allow read: if isMember(fid);
+
+      // Tạo nhà: cùng lô với members/{mình} (level admin).
+      allow create: if signedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && getAfter(memberPath(fid, request.auth.uid)).data.level == 'admin';
+
+      allow update, delete: if isAdmin(fid);
+
+      match /members/{uid} {
+        allow read: if isMember(fid);
+
+        // Quản trị ghi được mọi thành viên.
+        allow create, update: if isAdmin(fid)
+          && validLevel(request.resource.data.level);
+        allow delete: if isAdmin(fid);
+
+        // Người tạo nhà tự thêm mình làm quản trị, cùng lô tạo nhà.
+        allow create: if signedIn()
+          && uid == request.auth.uid
+          && request.resource.data.level == 'admin'
+          && !exists(/databases/$(database)/documents/families/$(fid))
+          && getAfter(/databases/$(database)/documents/families/$(fid)).data.createdBy == uid;
+
+        // Vào nhà bằng mã mời: cùng lô tăng invites/{code}.uses đúng 1.
+        allow create: if signedIn()
+          && uid == request.auth.uid
+          && request.resource.data.level == 'member'
+          && validJoin(fid, request.resource.data.inviteCode);
+
+        // Rời nhà: tự xoá mình.
+        allow delete: if signedIn() && uid == request.auth.uid;
+      }
+
+      // Dữ liệu đồng bộ. Không có collection lồng sâu hơn.
+      match /{coll}/{docId} {
+        allow read: if coll != 'members' && isMember(fid);
+        allow write: if coll != 'members'
+          && isMember(fid)
+          && (!adminOnly(coll) || levelOf(fid) == 'admin')
+          && (levelOf(fid) != 'senior' || seniorWritable(coll));
+      }
+    }
+
+    function validJoin(fid, code) {
+      let before = get(invitePath(code)).data;
+      let after = getAfter(invitePath(code)).data;
+      return code is string
+        && exists(invitePath(code))
+        && before.familyId == fid
+        && request.time.toMillis() < before.expiresAtMs
+        && after.uses == before.uses + 1
+        && after.uses <= before.maxUses;
+    }
+
+    match /users/{uid} {
+      allow read, delete: if signedIn() && uid == request.auth.uid;
+
+      // Con trỏ tới nhà của mình: phải là thành viên nhà đó sau lô ghi.
+      allow create, update: if signedIn()
+        && uid == request.auth.uid
+        && request.resource.data.familyId is string
+        && existsAfter(memberPath(request.resource.data.familyId, uid));
+    }
+
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+
+      allow create: if isAdmin(request.resource.data.familyId)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.uses == 0
+        && request.resource.data.maxUses is int
+        && request.resource.data.maxUses > 0
+        && request.resource.data.expiresAtMs is int;
+
+      // Chỉ tăng uses lên 1, khi mình vào nhà trong cùng lô.
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['uses', '_by', '_at'])
+        && request.resource.data.uses == resource.data.uses + 1
+        && request.resource.data.uses <= resource.data.maxUses
+        && request.time.toMillis() < resource.data.expiresAtMs
+        && !exists(memberPath(resource.data.familyId, request.auth.uid))
+        && getAfter(memberPath(resource.data.familyId, request.auth.uid))
+             .data.inviteCode == code;
+
+      allow delete: if isAdmin(resource.data.familyId);
+    }
+
+    // Mọi đường dẫn khác: chặn (mặc định).
+  }
+}

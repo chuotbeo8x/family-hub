@@ -24,3 +24,9 @@ Thumbs.db
 *.lock
 .idea/
 .vscode/
+
+# Firebase emulator
+firebase/node_modules/
+firebase/.firebase/
+firebase/*-debug.log
+firebase/*-debug.*.log
