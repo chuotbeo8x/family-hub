@@ -1844,19 +1844,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
           },
         ),
       ],
-      onSave: (pageCtx, setFormState) {
-        final ok = state.importBackupJson(ctrl.text);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            content: Text(
-              ok
-                  ? 'Khôi phục dữ liệu thành công.'
-                  : 'Không đọc được bản sao lưu này.',
-            ),
-          ),
+      onSave: (pageCtx, setFormState) async {
+        if (ctrl.text.trim().isEmpty) {
+          showHubSnackBar(pageCtx, 'Dán nội dung bản sao lưu vào ô bên dưới.');
+          return false;
+        }
+        final go = await showHubDialog(
+          context: pageCtx,
+          title: 'Thay toàn bộ dữ liệu?',
+          message: 'Dữ liệu đang có trên máy sẽ được thay bằng bản sao lưu này.',
+          confirmLabel: 'Khôi phục',
         );
-        return ok;
+        if (!go) return false;
+        final snap = state.takeUndoSnapshot();
+        final ok = state.importBackupJson(ctrl.text);
+        if (!ok) {
+          if (pageCtx.mounted) {
+            showHubSnackBar(pageCtx,
+                'Không đọc được bản sao lưu này. Dữ liệu trên máy vẫn giữ nguyên.');
+          }
+          return false;
+        }
+        if (context.mounted) {
+          showHubSnackBar(context, 'Đã khôi phục dữ liệu.',
+              onUndo: () => state.restoreUndoSnapshot(snap));
+        }
+        return true;
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(

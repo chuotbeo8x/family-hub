@@ -12281,14 +12281,31 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   String exportBackupJson() =>
       const JsonEncoder.withIndent('  ').convert(toJson());
 
+  /// Replaces the data with a backup. A file that is not a Family Hub
+  /// backup is refused; one that breaks halfway leaves the data as it was.
   bool importBackupJson(String rawJson) {
+    Map<String, dynamic> decoded;
     try {
-      final decoded = jsonDecode(rawJson);
-      if (decoded is! Map<String, dynamic>) return false;
+      final d = jsonDecode(rawJson.trim());
+      if (d is! Map<String, dynamic>) return false;
+      decoded = d;
+    } catch (_) {
+      return false;
+    }
+    if (!decoded.containsKey('spaceSettings') && !decoded.containsKey('authAccount')) {
+      return false;
+    }
+    final before = toJson();
+    try {
       _applyJson(decoded);
       _commit();
       return true;
     } catch (_) {
+      try {
+        _applyJson(jsonDecode(jsonEncode(before)) as Map<String, dynamic>);
+      } catch (_) {}
+      _invalidateComputedCaches();
+      notifyListeners();
       return false;
     }
   }

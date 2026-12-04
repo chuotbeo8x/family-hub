@@ -8,6 +8,7 @@
 - Chuỗi hiển thị vẫn viết thẳng trong code (chưa có đa ngôn ngữ).
 
 ## Đã xong
+- 04/12/2026 — Vòng B, Cài đặt & bắt đầu dùng app: khôi phục sao lưu hỏng giữa chừng không còn làm mất một phần dữ liệu đang có (lỗi thì trả lại nguyên như cũ); tệp không phải bản sao lưu Family Hub bị từ chối; trước khi khôi phục hỏi "Thay toàn bộ dữ liệu?", khôi phục xong có Hoàn tác; ô trống thì nhắc dán nội dung. Bắt đầu dùng app: đã kiểm tra tạo mới xoá sạch mọi dữ liệu mẫu. 2 test mới. Hết vòng B (11 chức năng).
 - 04/12/2026 — Vòng B, Tiện ích: Chia tiền không còn phần âm khi hoá đơn nhỏ (trước đây 1.500 đ chia 3 có người -500 đ), phần lẻ chia cho người dư nhiều nhất thay vì dồn hết cho người đầu; cột Đã ứng cộng lại nhiều hơn tổng thì báo kiểm tra lại thay vì tính chuyển khoản sai; Tử vi ghi rõ "tuổi âm" (tuổi mụ) vì sao chiếu, kim lâu tính theo tuổi này. 1 test mới.
 - 04/12/2026 — Vòng B, Hồ sơ thành viên: tuổi tính đúng theo ngày sinh (trước đây chưa tới sinh nhật vẫn bị cộng 1 tuổi); người đã mất không còn hiện "Sinh nhật sau N ngày"; sinh ngày 29/02 thì năm không nhuận nhắc vào 28/02, ngày 31 không bị nhảy sang tháng sau. 2 test mới.
 - 04/12/2026 — Vòng B, Ghi chú: sửa ghi chú thì ghi lại người sửa (trước đây vẫn để tên người tạo) và giờ sửa; danh sách xếp ghim trước, rồi ghi chú mới sửa lên đầu; Wi-Fi kiểm tra mật khẩu trước khi lưu (WPA 8 đến 63 ký tự, WEP 5 hoặc 13) để mã QR vào được mạng; nút sao chép của ghi chú Wi-Fi chép cả tên mạng và mật khẩu. 2 test mới.
