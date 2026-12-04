@@ -1346,6 +1346,9 @@ class SharedNote {
 
   bool get isWifi => wifiSsid.trim().isNotEmpty;
 
+  /// When it was last saved (ISO), '' for old notes.
+  final String updatedAtIso;
+
   const SharedNote({
     required this.id,
     required this.title,
@@ -1357,6 +1360,7 @@ class SharedNote {
     this.wifiSsid = '',
     this.wifiPassword = '',
     this.wifiSecurity = 'WPA',
+    this.updatedAtIso = '',
   });
 
   SharedNote copyWith({
@@ -1369,6 +1373,7 @@ class SharedNote {
     String? wifiSsid,
     String? wifiPassword,
     String? wifiSecurity,
+    String? updatedAtIso,
   }) =>
       SharedNote(
         id: id,
@@ -1381,6 +1386,7 @@ class SharedNote {
         wifiSsid: wifiSsid ?? this.wifiSsid,
         wifiPassword: wifiPassword ?? this.wifiPassword,
         wifiSecurity: wifiSecurity ?? this.wifiSecurity,
+        updatedAtIso: updatedAtIso ?? this.updatedAtIso,
       );
 
   Map<String, dynamic> toJson() => {
@@ -1388,6 +1394,7 @@ class SharedNote {
         'title': title,
         'content': content,
         'updatedBy': updatedBy,
+        'updatedAtIso': updatedAtIso,
         'spaceOwner': spaceOwner,
         'pinned': pinned,
         'isSensitive': isSensitive,
@@ -1407,7 +1414,21 @@ class SharedNote {
         wifiSsid: j['wifiSsid'] as String? ?? '',
         wifiPassword: j['wifiPassword'] as String? ?? '',
         wifiSecurity: j['wifiSecurity'] as String? ?? 'WPA',
+        updatedAtIso: j['updatedAtIso'] as String? ?? '',
       );
+}
+
+/// Why a Wi-Fi password would not work, or null: WPA needs 8 to 63
+/// characters, WEP 5 or 13 (or 10/26 hex digits).
+String? wifiPasswordProblem(String password, String security) {
+  if (security == 'nopass') return null;
+  final n = password.length;
+  if (n == 0) return 'Nhập mật khẩu Wi-Fi, hoặc chọn "Không mật khẩu".';
+  if (security == 'WEP') {
+    return const {5, 10, 13, 26}.contains(n) ? null : 'Mật khẩu WEP có 5 hoặc 13 ký tự.';
+  }
+  if (n < 8 || n > 63) return 'Mật khẩu Wi-Fi (WPA) có từ 8 đến 63 ký tự.';
+  return null;
 }
 
 class CustomCalendarEvent {
@@ -11059,7 +11080,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   List<SharedNote> notesForSpace([AppSpace? space]) {
     final code = spaceToOwnerCode(space ?? _activeSpace);
     final filtered = _sharedNotes.where((n) => n.spaceOwner == code).toList();
-    filtered.sort((a, b) => (b.pinned ? 1 : 0).compareTo(a.pinned ? 1 : 0));
+    // Pinned first, then the latest saved; old notes keep their order.
+    final order = {for (var i = 0; i < filtered.length; i++) filtered[i].id: i};
+    filtered.sort((a, b) {
+      final p = (b.pinned ? 1 : 0).compareTo(a.pinned ? 1 : 0);
+      if (p != 0) return p;
+      final t = b.updatedAtIso.compareTo(a.updatedAtIso);
+      return t != 0 ? t : order[a.id]!.compareTo(order[b.id]!);
+    });
     return filtered;
   }
 
@@ -11087,15 +11115,18 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         wifiSsid: wifiSsid.trim(),
         wifiPassword: wifiPassword,
         wifiSecurity: wifiSecurity,
+        updatedAtIso: DateTime.now().toIso8601String(),
       ),
     );
     _commit();
   }
 
+  /// Saves an edit; the note shows who changed it last, and when.
   void updateSharedNote(SharedNote updated) {
     final idx = _sharedNotes.indexWhere((n) => n.id == updated.id);
     if (idx != -1) {
-      _sharedNotes[idx] = updated;
+      _sharedNotes[idx] = updated.copyWith(
+          updatedBy: actingDisplayName, updatedAtIso: DateTime.now().toIso8601String());
       _commit();
     }
   }

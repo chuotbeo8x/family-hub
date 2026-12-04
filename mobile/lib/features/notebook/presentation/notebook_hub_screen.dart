@@ -1223,7 +1223,14 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                     tooltip: 'Sao chép nội dung',
                     icon: const Icon(Icons.copy_rounded, size: 20),
                     onPressed: () async {
-                      await Clipboard.setData(ClipboardData(text: note.content));
+                      await Clipboard.setData(ClipboardData(
+                          text: note.isWifi
+                              ? [
+                                  'Wi-Fi: ${note.wifiSsid}',
+                                  if (note.wifiSecurity != 'nopass') 'Mật khẩu: ${note.wifiPassword}',
+                                  if (note.content.trim().isNotEmpty) note.content.trim(),
+                                ].join('\n')
+                              : note.content));
                       if (!ctx.mounted) return;
                       showHubSnackBar(ctx, 'Đã sao chép nội dung ghi chú.');
                     },
@@ -1384,6 +1391,13 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             (!isWifi && bodyCtrl.text.trim().isEmpty)) {
           showHubSnackBar(pageCtx, 'Nhập đầy đủ tiêu đề và nội dung.');
           return false;
+        }
+        if (isWifi) {
+          final problem = wifiPasswordProblem(passCtrl.text, wifiSecurity);
+          if (problem != null) {
+            showHubSnackBar(pageCtx, problem);
+            return false;
+          }
         }
         final ssid = isWifi ? ssidCtrl.text.trim() : '';
         final pass = isWifi ? passCtrl.text : '';
