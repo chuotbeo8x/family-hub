@@ -205,11 +205,14 @@ class _CountBadge extends StatelessWidget {
   }
 }
 
-/// "09:15" for today's labels ("Hôm nay, 09:15"), else the label itself.
+/// Short time for the conversation list: "09:15" today, "Hôm qua",
+/// "03/12" this year, "03/12/2025" before.
 String _shortTime(FamilyMessage m) {
-  final label = m.timeLabel;
+  final label = FamilyHubState.messageTimeLabel(m);
   if (label.startsWith('Hôm nay, ')) return label.substring(9);
-  return label;
+  if (label.startsWith('Hôm qua')) return 'Hôm qua';
+  final comma = label.indexOf(',');
+  return comma == -1 ? label : label.substring(0, comma);
 }
 
 // ===========================================================================
@@ -637,7 +640,7 @@ class MessageCard extends StatelessWidget {
                       ],
                     ),
                     Text(
-                      msg.timeLabel,
+                      FamilyHubState.messageTimeLabel(msg),
                       style: TextStyle(
                         fontSize: HubFontSize.caption,
                         color: AppTheme.muted(context),
@@ -825,8 +828,13 @@ class MessageCard extends StatelessWidget {
               'task', 'Tạo việc nhà từ tin này', Icons.task_alt_rounded),
         const HubSheetAction(
             'share', 'Chuyển tiếp sang Zalo / SMS', Icons.share_rounded),
-        const HubSheetAction('delete', 'Xoá tin nhắn', Icons.delete_outline_rounded,
-            danger: true),
+        if (state.canDeleteMessage(msg))
+          HubSheetAction('delete',
+              !msg.isThreadReply && state.threadReplies(msg.id).isNotEmpty
+                  ? 'Xoá tin nhắn và ${state.threadReplies(msg.id).length} trả lời'
+                  : 'Xoá tin nhắn',
+              Icons.delete_outline_rounded,
+              danger: true),
       ],
     );
     if (act == null || !context.mounted) return;
@@ -1161,7 +1169,7 @@ void _showSearch(BuildContext context, FamilyHubState state, String key) {
                                       iconColor: AppTheme.primaryEmerald,
                                       title: m.content,
                                       titleMaxLines: 2,
-                                      subtitle: '${m.senderName} · ${m.timeLabel}',
+                                      subtitle: '${m.senderName} · ${FamilyHubState.messageTimeLabel(m)}',
                                       onTap: () {
                                         Navigator.pop(ctx);
                                         Navigator.of(context).push(HubPageRoute<void>(

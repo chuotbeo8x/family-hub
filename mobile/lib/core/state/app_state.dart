@@ -6811,9 +6811,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             directPeerId != null
         ? ([actorId, directPeerId]..sort())
         : const <String>[];
-    if (channel == MessageChannelType.direct && participants.isEmpty) {
+    if (channel == MessageChannelType.direct &&
+        (participants.isEmpty || directPeerId == actorId)) {
       return null;
     }
+    // Only the clan board admins start posts there; anyone may reply.
+    if (rootId == null && !canPostToChannel(channel)) return null;
 
     final msg = FamilyMessage(
       id: 'fmsg_${now.microsecondsSinceEpoch}',
@@ -6946,10 +6949,36 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _commit();
   }
 
-  void deleteFamilyMessage(String messageId) {
-    _familyMessages.removeWhere((m) => m.id == messageId);
-    _loveMessages.removeWhere((m) => m.id == messageId);
+  /// Your own messages; on the clan board the admins may also remove any.
+  bool canDeleteMessage(FamilyMessage m) =>
+      m.senderPersonId == currentActorPersonId ||
+      (m.channel == MessageChannelType.clanBroadcast && canManageMembers(AppSpace.clan));
+
+  /// "Hôm nay, 09:15", "Hôm qua, 20:30", "03/12, 08:00", "03/12/2025":
+  /// worked out from when it was sent, so yesterday's message does not
+  /// still say "Hôm nay".
+  static String messageTimeLabel(FamilyMessage m, {DateTime? now}) {
+    final at = DateTime.tryParse(m.createdAtIso);
+    if (at == null) return m.timeLabel;
+    final t = now ?? DateTime.now();
+    final days = DateTime(t.year, t.month, t.day).difference(DateTime(at.year, at.month, at.day)).inDays;
+    String two(int x) => x.toString().padLeft(2, '0');
+    final hm = '${two(at.hour)}:${two(at.minute)}';
+    if (days == 0) return 'Hôm nay, $hm';
+    if (days == 1) return 'Hôm qua, $hm';
+    if (at.year == t.year) return '${two(at.day)}/${two(at.month)}, $hm';
+    return '${two(at.day)}/${two(at.month)}/${at.year}';
+  }
+
+  /// Deletes a message (only if [canDeleteMessage]); a thread's first
+  /// message takes its replies with it.
+  bool deleteFamilyMessage(String messageId) {
+    final m = messageById(messageId);
+    if (m != null && !canDeleteMessage(m)) return false;
+    _familyMessages.removeWhere((x) => x.id == messageId || x.threadRootId == messageId);
+    _loveMessages.removeWhere((x) => x.id == messageId);
     _commit();
+    return true;
   }
 
   bool convertMessageToExpense(String messageId) {
@@ -7197,10 +7226,46 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     updateInvitation(inv.copyWith(locked: locked));
   }
 
-  void cancelInvitation(String id) {
+  /// Cancels and tells everyone in the invitation's thread; the "Trả lời"
+  /// notification goes away.
+  void cancelInvitation(String id, {String reason = ''}) {
     final inv = invitationById(id);
-    if (inv == null) return;
+    if (inv == null || inv.cancelled) return;
+    _savedNotifications.removeWhere((n) => n.id == 'notif_inv_$id');
+    final why = reason.trim().isEmpty ? '' : ' ${reason.trim()}';
+    final text = 'Huỷ lời mời: ${inv.title}, ${inv.dateLabel}.$why';
+    if (inv.messageId != null && messageById(inv.messageId!) != null) {
+      sendFamilyMessage(
+        channel: inv.space == AppSpace.clan ? MessageChannelType.clanBroadcast : MessageChannelType.familyChat,
+        content: text,
+        threadRootId: inv.messageId,
+      );
+    } else {
+      sendFamilyMessage(
+        channel: inv.space == AppSpace.clan ? MessageChannelType.clanBroadcast : MessageChannelType.familyChat,
+        content: text,
+      );
+    }
     updateInvitation(inv.copyWith(cancelled: true));
+  }
+
+  /// Changing the date or the deadline posts a note in the invitation's
+  /// thread so people who already answered see it.
+  void updateInvitationWithNotice(EventInvitation updated) {
+    final old = invitationById(updated.id);
+    updateInvitation(updated);
+    if (old == null || old.messageId == null || messageById(old.messageId!) == null) return;
+    final changes = <String>[
+      if (old.deadlineLabel != updated.deadlineLabel)
+        updated.deadlineLabel.isEmpty ? 'bỏ hạn trả lời' : 'hạn trả lời mới ${updated.deadlineLabel}',
+      if (old.note != updated.note && updated.note.isNotEmpty) updated.note,
+    ];
+    if (changes.isEmpty) return;
+    sendFamilyMessage(
+      channel: old.space == AppSpace.clan ? MessageChannelType.clanBroadcast : MessageChannelType.familyChat,
+      content: 'Cập nhật lời mời ${updated.title}: ${changes.join('; ')}.',
+      threadRootId: old.messageId,
+    );
   }
 
   /// Private nudge to someone who has not answered yet.
@@ -7264,8 +7329,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       personId: actorId,
       personName: actorName,
       status: status,
-      adultsCount: status == RsvpStatus.going ? adultsCount : 0,
-      childrenCount: status == RsvpStatus.going ? childrenCount : 0,
+      // "Đi" counts at least the person answering.
+      adultsCount: status == RsvpStatus.going
+          ? (adultsCount < 0 ? 0 : adultsCount) + ((adultsCount <= 0 && childrenCount <= 0) ? 1 : 0)
+          : 0,
+      childrenCount: status == RsvpStatus.going ? (childrenCount < 0 ? 0 : childrenCount) : 0,
       note: note.trim(),
       updatedAtIso: nowIso,
     );

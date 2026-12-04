@@ -347,7 +347,7 @@ class InvitationScreen extends StatelessWidget {
                       final ok = await showHubDialog(
                         context: context,
                         title: 'Huỷ lời mời?',
-                        message: 'Mọi người sẽ không trả lời được nữa.',
+                        message: 'Một tin báo huỷ sẽ gửi vào cuộc trò chuyện. Mọi người không trả lời được nữa.',
                         confirmLabel: 'Huỷ lời mời',
                         cancelLabel: 'Giữ lại',
                         danger: true,
@@ -807,7 +807,7 @@ void showInvitationForm(
           if (context.mounted) openInvitation(context, inv.id);
         });
       } else {
-        state.updateInvitation(existing.copyWith(
+        state.updateInvitationWithNotice(existing.copyWith(
           inviteeIds: selected.toList(),
           deadlineIso: dl?.toIso8601String(),
           clearDeadline: dl == null,
