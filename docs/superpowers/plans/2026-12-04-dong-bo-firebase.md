@@ -16,14 +16,17 @@
 
 ## Quyết định (thay cho spec)
 
-- **Nền tảng:** Firebase gói Spark (miễn phí). Dữ liệu đặt ở `asia-southeast1` (Singapore). Không dùng Supabase, không dùng Cloud SQL.
+- **Nền tảng:** chỉ dùng Firebase, gói Blaze (trả theo mức dùng, vẫn có phần miễn phí như Spark).
+  - Dữ liệu đặt ở `asia-southeast1` (Singapore).
+  - Không dùng Supabase, Cloud SQL hay Cloud Run.
+  - Đặt cảnh báo ngân sách 50.000 đ/tháng. Cảnh báo chỉ báo, không tự chặn chi.
 - **Đăng nhập:** ưu tiên Google. Có thêm email và mật khẩu. Tài khoản email liên kết Google được về sau, trong Cài đặt.
 - **Web:** làm bằng Flutter, dùng chung code. Phần 1 không làm web, nhưng không dùng gì chỉ chạy được trên Android.
 - **Phạm vi phần 1:** dữ liệu của không gian Gia đình, đăng nhập, tạo nhà, mời bằng mã, trạng thái đồng bộ.
 - **Để các phần sau:**
   - Phần 2: Dòng họ (gia phả, quỹ họ, khuyến học, lời mời họ).
-  - Phần 3: Thông báo đẩy. Cần server gửi; Cloud Functions không chạy trên gói Spark, nên sẽ dùng Cloud Run.
-  - Phần 4: bản web và đồng bộ Két (mã hoá).
+  - Phần 3: Thông báo đẩy và nhắc từ server, dùng Cloud Functions.
+  - Phần 4: ảnh lên Cloud Storage, bản web trên Firebase Hosting, đồng bộ Két (mã hoá).
 - **Khi hai người cùng sửa một bản ghi:** ai ghi sau thì giữ bản đó, trừ các ô đếm (xem Task 4).
 
 ## Global Constraints
@@ -405,7 +408,12 @@
 - [ ] **Step 2:** Chạy test. Mong đợi FAIL.
 - [ ] **Step 3:** Viết `FirestoreRemoteStore`.
 - [ ] **Step 4:** Chạy toàn bộ `flutter test`. Mong đợi PASS.
-- [ ] **Step 5:** Cần người dùng: tạo project Firebase ở `asia-southeast1`, bật đăng nhập Google và Email/Password, thêm app Android `com.familyhub.app` (kèm SHA-1 của khoá ký), gửi `google-services.json`.
+- [ ] **Step 5:** Cần người dùng:
+  - Tạo project Firebase, chuyển sang gói Blaze, đặt cảnh báo ngân sách.
+  - Tạo Firestore ở `asia-southeast1`.
+  - Bật đăng nhập Google và Email/Password.
+  - Thêm app Android `com.familyhub.app` (kèm SHA-1 của khoá ký).
+  - Gửi `google-services.json`.
 - [ ] **Step 6:** Khi người dùng cho phép, build APK. Người dùng thử trên hai điện thoại theo danh sách:
   - Thêm món đi chợ: máy kia thấy trong vài giây.
   - Bật chế độ máy bay, thêm việc, tắt chế độ máy bay: máy kia thấy.
@@ -424,8 +432,10 @@
   - Khuyến học, lời mời họ.
   - Luật theo ban và nhiệm vụ (thủ quỹ, thư ký, trưởng chi).
 - **Phần 3, Thông báo đẩy:**
-  - Cloud Run (gói miễn phí) nghe thay đổi và gửi qua FCM: SOS, tin nhắn, lời mời, việc được giao.
-  - Nhắc theo lịch, ví dụ giỗ và hạn đăng kiểm, gửi từ server.
-- **Phần 4, Web và Két:**
+  - Cloud Functions bắt sự kiện Firestore và gửi qua FCM: SOS, tin nhắn, lời mời, việc được giao.
+  - Hàm chạy theo lịch nhắc giỗ, hạn đăng kiểm.
+  - Nhân tiện chuyển kiểm tra mã mời (Task 7) sang một hàm `callable`, để luật đơn giản hơn.
+- **Phần 4, Ảnh, Web và Két:**
+  - Ảnh (khuyến học, gia phả, nếp nhà, thiết bị) lên Cloud Storage. Ảnh được nén trước khi gửi.
   - Build Flutter web, Firebase Hosting.
   - Đồng bộ Két: chỉ gửi bản đã mã hoá, khoá không rời máy.
