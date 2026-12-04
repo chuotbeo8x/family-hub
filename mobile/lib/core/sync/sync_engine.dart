@@ -228,6 +228,9 @@ class SyncEngine {
             ));
       }
       await _pull();
+    } catch (_) {
+      if (gen == _gen) _status.value = SyncStatus.error;
+      rethrow;
     } finally {
       if (gen == _gen) _release();
     }

@@ -4,6 +4,8 @@
 /// - `families/{fid}`: `{name, createdBy, createdAt}`
 /// - `families/{fid}/members/{uid}`: `{personId, name, level, joinedAt}`
 /// - `invites/{code}`: `{familyId, createdBy, expiresAt, maxUses, uses}`
+/// - `users/{uid}`: `{familyId}`: nhà của tài khoản, để vào lại sau khi
+///   đăng xuất hoặc trên máy mới.
 library;
 
 import 'dart:math';
@@ -43,8 +45,12 @@ class CloudFamilyService {
   final DateTime Function() _now;
   final Random _random;
 
+  /// Đang tạo, vào, vào lại hoặc rời nhà.
+  bool _busy = false;
+
   static const _families = 'families';
   static const _invites = 'invites';
+  static const _users = 'users';
   static String _members(String fid) => 'families/$fid/members';
 
   String _nowIso() => _now().toUtc().toIso8601String();
@@ -59,46 +65,97 @@ class CloudFamilyService {
     return name.isNotEmpty ? name : (user.email ?? '');
   }
 
+  /// Người của chủ tài khoản trên máy (không phải người đang xem thử).
+  String _myPersonId() {
+    final claimed = _state.authAccount.claimedPersonId;
+    if (claimed != null && claimed.isNotEmpty) return claimed;
+    final linked = _state.userProfile.linkedGenealogyMemberId;
+    if (linked.isNotEmpty) return linked;
+    return _state.currentActorPersonId;
+  }
+
+  /// Mỗi lúc chỉ một việc tạo/vào/rời nhà; việc thứ hai ném [StateError].
+  Future<T> _exclusive<T>(Future<T> Function() run) async {
+    if (_busy) throw StateError('Đang xử lý một yêu cầu khác');
+    _busy = true;
+    try {
+      return await run();
+    } finally {
+      _busy = false;
+    }
+  }
+
+  /// Bật đồng bộ. Lỗi thì máy vẫn gắn nhà; trạng thái đồng bộ báo lỗi để
+  /// màn hình mời thử lại.
+  Future<void> _startSync(String fid) async {
+    try {
+      await _sync.start(familyId: fid);
+    } catch (_) {}
+  }
+
+  /// Bỏ dữ liệu Gia đình đang có trên máy, gắn tài khoản, nhận dữ liệu nhà.
+  Future<void> _enter(
+    AuthUser user,
+    String fid, {
+    required String personId,
+    required String level,
+  }) async {
+    await _sync.stop();
+    _state.clearFamilyData();
+    _state.bindCloudIdentity(
+      uid: user.uid,
+      personId: personId,
+      level: FamilyHubState.accessLevelOfCloud(level),
+      familyId: fid,
+      cloudLevel: level,
+    );
+    await _startSync(fid);
+  }
+
+  static String _levelOf(Object? raw) =>
+      raw == 'admin' || raw == 'senior' ? raw as String : 'member';
+
   /// Tạo nhà mới với mình là quản trị, rồi gửi dữ liệu Gia đình đang có lên.
   /// Trả mã nhà.
   ///
   /// Ném [StateError] khi đang dùng thử, khi dữ liệu vẫn là dữ liệu mẫu,
-  /// hoặc khi đã ở trong một nhà.
-  Future<String> createFamily(AuthUser user) async {
-    if (_state.isExploreMode) {
-      throw StateError('Đang dùng thử: không tạo nhà trên server');
-    }
-    if (_state.expenses.any((e) => e.id == _demoExpenseId)) {
-      throw StateError('Còn dữ liệu mẫu: bắt đầu sổ mới trước');
-    }
-    if (_state.isCloudBound) {
-      throw StateError('Đã ở trong một nhà');
-    }
-    final fid = 'f_${_pick(_idAlphabet, 20)}';
-    final at = _nowIso();
-    final personId = _state.currentActorPersonId;
-    await _remote.apply([
-      UpsertOp(_families, fid, {
-        'name': _state.spaceSettings(AppSpace.family).name,
-        'createdBy': user.uid,
-        'createdAt': at,
-      }),
-      UpsertOp(_members(fid), user.uid, {
-        'personId': personId,
-        'name': _nameOf(user),
-        'level': 'admin',
-        'joinedAt': at,
-      }),
-    ], deviceId: _sync.deviceId);
-    _state.bindCloudIdentity(
-      uid: user.uid,
-      personId: personId,
-      level: SpaceAccessLevel.admin,
-      familyId: fid,
-    );
-    await _sync.start(familyId: fid);
-    return fid;
-  }
+  /// khi đã ở trong một nhà, hoặc khi đang xử lý việc khác.
+  Future<String> createFamily(AuthUser user) => _exclusive(() async {
+        if (_state.isExploreMode) {
+          throw StateError('Đang dùng thử: không tạo nhà trên server');
+        }
+        if (_state.expenses.any((e) => e.id == _demoExpenseId)) {
+          throw StateError('Còn dữ liệu mẫu: bắt đầu sổ mới trước');
+        }
+        if (_state.isCloudBound) {
+          throw StateError('Đã ở trong một nhà');
+        }
+        final fid = 'f_${_pick(_idAlphabet, 20)}';
+        final at = _nowIso();
+        final personId = _myPersonId();
+        await _remote.apply([
+          UpsertOp(_families, fid, {
+            'name': _state.spaceSettings(AppSpace.family).name,
+            'createdBy': user.uid,
+            'createdAt': at,
+          }),
+          UpsertOp(_members(fid), user.uid, {
+            'personId': personId,
+            'name': _nameOf(user),
+            'level': 'admin',
+            'joinedAt': at,
+          }),
+          UpsertOp(_users, user.uid, {'familyId': fid}),
+        ], deviceId: _sync.deviceId);
+        _state.bindCloudIdentity(
+          uid: user.uid,
+          personId: personId,
+          level: SpaceAccessLevel.admin,
+          familyId: fid,
+        );
+        await _startSync(fid);
+        return fid;
+      });
 
   /// Tạo mã mời vào nhà đang ở. Chỉ quản trị của nhà mới tạo được.
   Future<String> createInviteCode({
@@ -132,75 +189,128 @@ class CloudFamilyService {
   }
 
   /// Vào nhà bằng mã mời. Khi vào được: dữ liệu Gia đình đang có trên máy
-  /// bị bỏ (không gửi lên), rồi nhận dữ liệu của nhà.
+  /// bị bỏ (không gửi lên), rồi nhận dữ liệu của nhà. Đã là thành viên mà
+  /// máy chưa gắn nhà (máy mới, cài lại) thì vào lại nhà đó và trả
+  /// [JoinResult.alreadyMember].
   ///
   /// Mất mạng thì ném [RemoteOfflineException] và máy giữ nguyên.
-  Future<JoinResult> joinWithCode(AuthUser user, String code) async {
-    final c = code.trim().toUpperCase();
-    if (c.isEmpty || c.contains('/')) return JoinResult.notFound;
-    final invite = await _remote.getDoc(_invites, c);
-    final fid = invite?['familyId'];
-    if (invite == null || fid is! String || fid.isEmpty) {
-      return JoinResult.notFound;
-    }
-    if (await _remote.getDoc(_members(fid), user.uid) != null) {
-      return JoinResult.alreadyMember;
-    }
-    final expiresAt = DateTime.tryParse('${invite['expiresAt']}');
-    if (expiresAt == null || expiresAt.isBefore(_now())) {
-      return JoinResult.expired;
-    }
-    final uses = invite['uses'];
-    final maxUses = invite['maxUses'];
-    if (uses is! num || maxUses is! num || uses >= maxUses) {
-      return JoinResult.used;
-    }
+  Future<JoinResult> joinWithCode(AuthUser user, String code) =>
+      _exclusive(() async {
+        final c = code.trim().toUpperCase();
+        if (c.isEmpty || c.contains('/')) return JoinResult.notFound;
+        final invite = await _remote.getDoc(_invites, c);
+        final fid = invite?['familyId'];
+        if (invite == null || fid is! String || fid.isEmpty) {
+          return JoinResult.notFound;
+        }
+        final member = await _remote.getDoc(_members(fid), user.uid);
+        if (member != null) {
+          if (!_state.isCloudBound) {
+            _checkCanEnter();
+            await _enter(
+              user,
+              fid,
+              personId: _personIdOf(member),
+              level: _levelOf(member['level']),
+            );
+          }
+          return JoinResult.alreadyMember;
+        }
+        final expiresAt = DateTime.tryParse('${invite['expiresAt']}');
+        if (expiresAt == null || expiresAt.isBefore(_now())) {
+          return JoinResult.expired;
+        }
+        final uses = invite['uses'];
+        final maxUses = invite['maxUses'];
+        if (uses is! num || maxUses is! num || uses >= maxUses) {
+          return JoinResult.used;
+        }
+        _checkCanEnter();
+        if (_state.isCloudBound) {
+          throw StateError('Đang ở một nhà khác: rời nhà đó trước');
+        }
+        final personId = _myPersonId();
+        await _remote.apply([
+          IncrementOp(_invites, c, 'uses', 1),
+          UpsertOp(_members(fid), user.uid, {
+            'personId': personId,
+            'name': _nameOf(user),
+            'level': 'member',
+            'joinedAt': _nowIso(),
+          }),
+          UpsertOp(_users, user.uid, {'familyId': fid}),
+        ], deviceId: _sync.deviceId);
+        await _enter(user, fid, personId: personId, level: 'member');
+        return JoinResult.joined;
+      });
+
+  void _checkCanEnter() {
     if (_state.isExploreMode) {
       throw StateError('Đang dùng thử: không vào nhà trên server');
     }
-    if (_state.isCloudBound) {
-      throw StateError('Đang ở một nhà khác: rời nhà đó trước');
-    }
-    final personId = _state.currentActorPersonId;
-    await _remote.apply([
-      IncrementOp(_invites, c, 'uses', 1),
-      UpsertOp(_members(fid), user.uid, {
-        'personId': personId,
-        'name': _nameOf(user),
-        'level': 'member',
-        'joinedAt': _nowIso(),
-      }),
-    ], deviceId: _sync.deviceId);
-    await _sync.stop();
-    _state.clearFamilyData();
-    _state.bindCloudIdentity(
-      uid: user.uid,
-      personId: personId,
-      level: SpaceAccessLevel.member,
-      familyId: fid,
-    );
-    await _sync.start(familyId: fid);
-    return JoinResult.joined;
   }
 
-  /// Rời nhà: bỏ mình khỏi danh sách thành viên trên server, rồi dọn máy
-  /// như [signOutAndClear]. Mất mạng thì ném lỗi và máy giữ nguyên.
-  Future<void> leaveFamily() async {
-    final fid = _state.cloudFamilyId;
-    final uid = _state.authAccount.cloudUid;
-    if (fid == null || uid == null) {
-      throw StateError('Chưa ở trong nhà nào');
-    }
-    await _remote
-        .apply([DeleteOp(_members(fid), uid)], deviceId: _sync.deviceId);
-    await signOutAndClear();
+  String _personIdOf(Map<String, dynamic> member) {
+    final p = member['personId'];
+    return p is String && p.isNotEmpty ? p : _myPersonId();
   }
 
-  /// Dừng đồng bộ, xoá dữ liệu Gia đình trên máy (Cá nhân và Két giữ
-  /// nguyên), quên shadow của nhà, bỏ gắn tài khoản. Không xoá gì trên
-  /// server. Việc đăng xuất Firebase do bên gọi làm (AuthService.signOut).
+  /// Vào lại nhà của tài khoản (sau khi đăng xuất, hoặc trên máy mới).
+  /// false: tài khoản chưa ở nhà nào.
+  Future<bool> resumeFamily(AuthUser user) => _exclusive(() async {
+        final pointer = await _remote.getDoc(_users, user.uid);
+        final fid = pointer?['familyId'];
+        if (fid is! String || fid.isEmpty) return false;
+        final member = await _remote.getDoc(_members(fid), user.uid);
+        if (member == null) return false;
+        if (_state.isCloudBound) {
+          if (_state.cloudFamilyId != fid) {
+            throw StateError('Đang ở một nhà khác: rời nhà đó trước');
+          }
+          return true;
+        }
+        _checkCanEnter();
+        await _enter(
+          user,
+          fid,
+          personId: _personIdOf(member),
+          level: _levelOf(member['level']),
+        );
+        return true;
+      });
+
+  /// Rời nhà: gửi nốt thay đổi chưa gửi, bỏ mình khỏi nhà trên server, rồi
+  /// dọn máy như [signOutAndClear]. Mất mạng thì ném lỗi và máy giữ nguyên.
+  Future<void> leaveFamily() => _exclusive(() async {
+        final fid = _state.cloudFamilyId;
+        final uid = _state.authAccount.cloudUid;
+        if (fid == null || uid == null) {
+          throw StateError('Chưa ở trong nhà nào');
+        }
+        await _flush();
+        await _remote.apply([
+          DeleteOp(_members(fid), uid),
+          DeleteOp(_users, uid),
+        ], deviceId: _sync.deviceId);
+        await _clearLocal(fid);
+      });
+
+  /// Gửi nốt thay đổi chưa gửi (lỗi thì bỏ qua), dừng đồng bộ, xoá dữ liệu
+  /// Gia đình trên máy (Cá nhân và Két giữ nguyên), quên shadow của nhà,
+  /// bỏ gắn tài khoản. Không xoá gì trên server. Việc đăng xuất Firebase do
+  /// bên gọi làm (AuthService.signOut).
   Future<void> signOutAndClear() async {
-    final fid = _state.cloudFamilyId;
+    await _flush();
+    await _clearLocal(_state.cloudFamilyId);
+  }
+
+  Future<void> _flush() async {
+    try {
+      await _sync.flush();
+    } catch (_) {}
+  }
+
+  Future<void> _clearLocal(String? fid) async {
     await _sync.stop();
     _state.clearFamilyData();
     if (fid != null) await _sync.forgetShadow(fid);

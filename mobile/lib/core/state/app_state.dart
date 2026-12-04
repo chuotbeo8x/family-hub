@@ -1987,12 +1987,13 @@ class FamilyHubState extends ChangeNotifier {
     required String personId,
     required SpaceAccessLevel level,
     required String familyId,
+    String? cloudLevel,
   }) {
     _authAccount = _authAccount.copyWith(
       cloudUid: uid,
       cloudPersonId: personId,
       cloudFamilyId: familyId,
-      cloudLevel: cloudLevelOf(level),
+      cloudLevel: cloudLevel ?? cloudLevelOf(level),
     );
     _actingMemberId = null;
     _changedWithoutSync();
@@ -2006,6 +2007,15 @@ class FamilyHubState extends ChangeNotifier {
   /// Quyền trong app đổi sang quyền lưu trên server.
   static String cloudLevelOf(SpaceAccessLevel level) =>
       level == SpaceAccessLevel.admin ? 'admin' : 'member';
+
+  /// Quyền lưu trên server đổi sang quyền trong app. App chưa có mức riêng
+  /// cho 'senior' nên coi như thành viên.
+  static SpaceAccessLevel accessLevelOfCloud(String? level) =>
+      level == 'admin' ? SpaceAccessLevel.admin : SpaceAccessLevel.member;
+
+  /// Quyền trong Gia đình khi đã gắn tài khoản trên server.
+  SpaceAccessLevel get cloudAccessLevel =>
+      accessLevelOfCloud(_authAccount.cloudLevel);
 
   /// Xoá mọi bản ghi thuộc Gia đình trên máy (Cá nhân, Dòng họ, Két và dữ
   /// liệu chỉ ở máy giữ nguyên). Cài đặt Gia đình về mặc định của một nhà
@@ -2056,7 +2066,25 @@ class FamilyHubState extends ChangeNotifier {
       ...json['spaceSettings'] as Map<String, dynamic>,
       AppSpace.family.name: family.toJson(),
     };
+    final dosesBefore = [for (final d in _medicineDoses) d.alarmId];
+    final tasksBefore = [for (final t in _tasks) t.id];
+    final eventsBefore = [for (final e in _customEvents) e.id];
     _applyJson(partial, partial: true);
+    // Tắt nhắc giờ của các bản ghi vừa xoá.
+    final dosesLeft = {for (final d in _medicineDoses) d.alarmId};
+    final tasksLeft = {for (final t in _tasks) t.id};
+    final eventsLeft = {for (final e in _customEvents) e.id};
+    final alarms = [
+      for (final id in dosesBefore)
+        if (!dosesLeft.contains(id)) id,
+      for (final id in tasksBefore)
+        if (!tasksLeft.contains(id)) _taskAlarmId(id),
+      for (final id in eventsBefore)
+        if (!eventsLeft.contains(id)) _eventAlarmId(id),
+    ];
+    for (final id in alarms) {
+      unawaited(alarmService.cancelReminder(id).catchError((Object _) {}));
+    }
     _changedWithoutSync();
   }
 
@@ -3661,6 +3689,14 @@ class FamilyHubState extends ChangeNotifier {
     final target = space ?? _activeSpace;
     if (target == AppSpace.personal) return null;
     final members = spaceSettings(target).members;
+    if (target == AppSpace.family && isCloudBound) {
+      // Gắn tài khoản trên server: chính là người của tài khoản đó.
+      final me = _authAccount.cloudPersonId;
+      for (final m in members) {
+        if (m.effectivePersonId == me) return m;
+      }
+      return null;
+    }
     if (_actingMemberId != null) {
       for (final m in members) {
         if (m.id == _actingMemberId) return m;
@@ -3716,6 +3752,7 @@ class FamilyHubState extends ChangeNotifier {
   SpaceAccessLevel currentAccessLevel([AppSpace? space]) {
     final target = space ?? _activeSpace;
     if (target == AppSpace.personal) return SpaceAccessLevel.admin;
+    if (target == AppSpace.family && isCloudBound) return cloudAccessLevel;
     final member = actingMemberForSpace(target);
     if (member != null) return member.accessLevel;
     return _actingMemberId == null
