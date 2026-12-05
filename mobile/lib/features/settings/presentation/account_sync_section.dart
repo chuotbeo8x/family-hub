@@ -48,9 +48,10 @@ Future<void> reSignInExpiredSession(
     await cloud.auth.signOut().catchError((Object _) {});
   }
   if (!context.mounted) return;
-  final user = await Navigator.of(context).push<AuthUser>(
-    HubPageRoute<AuthUser>(builder: (_) => SignInScreen(auth: cloud.auth)),
+  final outcome = await Navigator.of(context).push<SignInOutcome>(
+    HubPageRoute<SignInOutcome>(builder: (_) => SignInScreen(auth: cloud.auth)),
   );
+  final user = outcome?.user;
   if (user == null || !context.mounted) return;
   final expectedUid = state.authAccount.cloudUid;
   if (expectedUid != null &&

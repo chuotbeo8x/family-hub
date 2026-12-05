@@ -4025,7 +4025,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (profileChanged) {
       _userProfile = _userProfile.copyWith(email: email);
     }
-    _changedWithoutSync();
+    if (!_authAccount.onboardingCompleted && !isCloudBound) {
+      _syncActiveSpaceInstance();
+      _invalidateComputedCaches();
+      notifyListeners();
+    } else {
+      _changedWithoutSync();
+    }
   }
 
   void unbindCloudIdentity() {

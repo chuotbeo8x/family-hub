@@ -36,24 +36,47 @@ String displayNameOf(AuthUser user) {
   return at > 0 ? email.substring(0, at) : email;
 }
 
+/// Kết quả đăng nhập: tài khoản và việc vừa đăng ký email đã nhập tên.
+class SignInOutcome {
+  const SignInOutcome(this.user, {this.registeredWithName = false});
+  final AuthUser user;
+  final bool registeredWithName;
+}
+
 /// Mở màn đăng nhập. Đã đăng nhập sẵn thì dùng luôn tài khoản đó.
 /// Trả null khi người dùng quay lại mà chưa đăng nhập.
-Future<AuthUser?> signInForCloud(BuildContext context, AuthService auth) {
+Future<SignInOutcome?> signInForCloudOutcome(
+  BuildContext context,
+  AuthService auth, {
+  bool initialRegister = false,
+}) {
   final current = auth.currentUser;
-  if (current != null) return Future.value(current);
-  return Navigator.of(context).push<AuthUser>(
-    HubPageRoute<AuthUser>(builder: (_) => SignInScreen(auth: auth)),
+  if (current != null) return Future.value(SignInOutcome(current));
+  return Navigator.of(context).push<SignInOutcome>(
+    HubPageRoute<SignInOutcome>(
+      builder: (_) =>
+          SignInScreen(auth: auth, initialRegister: initialRegister),
+    ),
   );
 }
 
-/// Màn "Vào nhà bằng mã mời". [onJoined] chạy khi đã vào được nhà
-/// (vào mới hoặc đã là thành viên). [replacesLocalData]: nói trước rằng
-/// dữ liệu gia đình đang có trên máy sẽ được thay.
+/// Mở màn đăng nhập và trả tài khoản khi thành công.
+Future<AuthUser?> signInForCloud(
+  BuildContext context,
+  AuthService auth,
+) async =>
+    (await signInForCloudOutcome(context, auth))?.user;
+
+/// Màn "Vào nhà bằng mã mời". [onJoined] / [onJoinedDetails] chạy khi đã
+/// vào được nhà (vào mới hoặc đã là thành viên). [replacesLocalData]: nói
+/// trước rằng dữ liệu gia đình đang có trên máy sẽ được thay.
 Future<void> openJoinWithCode(
   BuildContext context, {
   required CloudServices cloud,
   required AuthUser user,
-  required VoidCallback onJoined,
+  String? displayName,
+  VoidCallback? onJoined,
+  void Function(JoinOutcome outcome)? onJoinedDetails,
   bool replacesLocalData = false,
 }) {
   final codeCtrl = TextEditingController();
@@ -69,12 +92,18 @@ Future<void> openJoinWithCode(
         return false;
       }
       try {
-        final result = await cloud.family.joinWithCode(user, code);
-        if (result == JoinResult.joined || result == JoinResult.alreadyMember) {
-          onJoined();
+        final outcome = await cloud.family.joinWithCodeDetails(
+          user,
+          code,
+          displayName: displayName,
+        );
+        if (outcome.result == JoinResult.joined ||
+            outcome.result == JoinResult.alreadyMember) {
+          onJoinedDetails?.call(outcome);
+          onJoined?.call();
           return true;
         }
-        setFormState(() => error = joinResultMessage(result));
+        setFormState(() => error = joinResultMessage(outcome.result));
       } catch (e) {
         setFormState(() => error = cloudErrorMessage(e));
       }
@@ -127,11 +156,16 @@ Future<void> openJoinWithCode(
 }
 
 /// Đăng nhập: Google là cách chính, email là cách phụ.
-/// Đóng lại và trả [AuthUser] khi đăng nhập được.
+/// Đóng lại và trả [SignInOutcome] khi đăng nhập được.
 class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key, required this.auth});
+  const SignInScreen({
+    super.key,
+    required this.auth,
+    this.initialRegister = false,
+  });
 
   final AuthService auth;
+  final bool initialRegister;
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
@@ -143,7 +177,7 @@ class _SignInScreenState extends State<SignInScreen> {
   final _passwordCtrl = TextEditingController();
 
   /// Đang tạo tài khoản mới (cần thêm ô tên).
-  bool _register = false;
+  late bool _register = widget.initialRegister;
   bool _busy = false;
   String? _error;
 
@@ -176,8 +210,11 @@ class _SignInScreenState extends State<SignInScreen> {
     }
   }
 
-  void _done(AuthUser user) {
-    if (mounted) Navigator.of(context).pop(user);
+  void _done(AuthUser user, {bool registeredWithName = false}) {
+    if (mounted) {
+      Navigator.of(context)
+          .pop(SignInOutcome(user, registeredWithName: registeredWithName));
+    }
   }
 
   Future<void> _google() =>
@@ -189,8 +226,11 @@ class _SignInScreenState extends State<SignInScreen> {
         if (_register) {
           final name = _nameCtrl.text.trim();
           if (name.isEmpty) throw const AuthFailure('Nhập tên của bạn.');
-          _done(await widget.auth
-              .registerWithEmail(email, password, displayName: name));
+          _done(
+            await widget.auth
+                .registerWithEmail(email, password, displayName: name),
+            registeredWithName: true,
+          );
         } else {
           _done(await widget.auth.signInWithEmail(email, password));
         }

@@ -1,19 +1,21 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../../core/auth/auth_service.dart';
+import '../../../core/cloud/cloud_family_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_select.dart';
-import 'account_identity_sheets.dart';
 import 'sign_in_screen.dart';
 
-/// First-run Onboarding Wizard with 4 clear paths:
-/// 1) Create new real Family/Clan workspace (zero sample data)
-/// 2) Redeem Invite Code / QR
-/// 3) Senior Companion QR Pairing (passwordless setup straight into Senior Mode)
-/// 4) Explore Mode with sample data
+enum _OnboardingFlow { create, join }
+
+/// Màn chào lần đầu:
+/// - Có Firebase: Đăng nhập / Tạo gia đình mới / Vào nhà bằng mã mời / Dùng thử.
+/// - Không có Firebase: Dùng một mình trên máy này / Dùng thử.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -22,25 +24,29 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  // 0 = Welcome chooser, 1 = Step 1 Personal profile, 2 = Step 2 Family & quick relatives
+  // 0 = Màn chào, 1 = Hồ sơ của bạn, 2 = Tổ ấm & người thân,
+  // 3 = Chọn "Tạo gia đình mới" hay "Vào nhà bằng mã" (sau khi Đăng nhập chưa có nhà).
   int _step = 0;
+  _OnboardingFlow _flow = _OnboardingFlow.create;
 
   final _nameCtrl = TextEditingController();
   final _nickCtrl = TextEditingController();
   final _birthCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
-  final _provinceCtrl = TextEditingController();
   final _familyNameCtrl = TextEditingController();
 
-  PersonGender _gender = PersonGender.male;
+  PersonGender? _gender;
+  String _province = '';
+  bool _skipNameField = false;
+  bool _registeredWithName = false;
   final List<_QuickRelativeDraft> _relatives = [];
 
-  /// Tài khoản đã đăng nhập cho "Tạo sổ gia đình mới": xong bước 2 thì tạo
-  /// nhà trên server bằng tài khoản này.
+  /// Tài khoản đã đăng nhập trên Firebase ở màn chào.
   AuthUser? _cloudUser;
 
   /// Đang đăng nhập hay vào nhà: bấm thêm lần nữa không mở thêm màn.
   bool _cloudBusy = false;
+  bool _confirmingBack = false;
 
   @override
   void dispose() {
@@ -48,7 +54,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _nickCtrl.dispose();
     _birthCtrl.dispose();
     _phoneCtrl.dispose();
-    _provinceCtrl.dispose();
     _familyNameCtrl.dispose();
     for (final r in _relatives) {
       r.dispose();
@@ -56,31 +61,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
-  void _addRelativeRow({String relation = 'Vợ', PersonGender gender = PersonGender.female}) {
+  void _resetDraftState() {
+    _cloudUser = null;
+    _registeredWithName = false;
+    _skipNameField = false;
+    _flow = _OnboardingFlow.create;
+    _gender = null;
+    _province = '';
+    _nameCtrl.clear();
+    _nickCtrl.clear();
+    _birthCtrl.clear();
+    _phoneCtrl.clear();
+    _familyNameCtrl.clear();
+    for (final r in _relatives) {
+      r.dispose();
+    }
+    _relatives.clear();
+  }
+
+  void _addRelativeRow({
+    String relation = 'Vợ',
+    PersonGender gender = PersonGender.female,
+  }) {
     HubHaptics.selection();
     setState(() {
       _relatives.add(_QuickRelativeDraft(relation: relation, gender: gender));
     });
-  }
-
-  /// Đăng nhập rồi thử vào lại nhà của tài khoản.
-  /// Trả tài khoản khi cần đi tiếp (chưa có nhà); null khi đã vào lại nhà,
-  /// khi người dùng quay lại, hoặc khi có lỗi (đã báo).
-  Future<AuthUser?> _signInAndResume(
-      CloudServices cloud, FamilyHubState state) async {
-    HubHaptics.selection();
-    final user = await signInForCloud(context, cloud.auth);
-    if (user == null || !mounted) return null;
-    try {
-      if (await cloud.family.resumeFamily(user)) {
-        state.completeOnboardingCloud();
-        return null;
-      }
-    } catch (e) {
-      if (mounted) showHubSnackBar(context, cloudErrorMessage(e));
-      return null;
-    }
-    return mounted ? user : null;
   }
 
   /// Mỗi lúc chỉ một việc đăng nhập/vào nhà.
@@ -94,30 +100,77 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
-  Future<void> _startCloudCreate(CloudServices cloud, FamilyHubState state) =>
+  void _enterProfileStep(SignInOutcome outcome, _OnboardingFlow flow) {
+    final fbName = outcome.user.displayName?.trim() ?? '';
+    _nameCtrl.text = fbName;
+    _skipNameField = outcome.registeredWithName && fbName.isNotEmpty;
+    _gender = null;
+    _province = '';
+    _flow = flow;
+    _cloudUser = outcome.user;
+    _registeredWithName = outcome.registeredWithName;
+    _step = 1;
+  }
+
+  Future<void> _signInFlow(
+    CloudServices cloud,
+    FamilyHubState state, {
+    _OnboardingFlow? targetFlow,
+  }) =>
       _once(() async {
-        final user = await _signInAndResume(cloud, state);
-        if (user == null || !mounted) return;
-        if (_nameCtrl.text.trim().isEmpty) {
-          _nameCtrl.text = displayNameOf(user);
+        HubHaptics.selection();
+        final navigator = Navigator.of(context);
+        final outcome = await signInForCloudOutcome(context, cloud.auth);
+        if (outcome == null || !mounted) return;
+
+        final FamilyMembership? found;
+        try {
+          found = await cloud.family.findFamily(outcome.user);
+        } catch (e) {
+          if (mounted) showHubSnackBar(context, cloudErrorMessage(e));
+          return;
         }
+        if (!mounted) return;
+
+        if (found != null) {
+          try {
+            await cloud.family.enterFamily(outcome.user, found);
+          } catch (e) {
+            if (mounted) showHubSnackBar(context, cloudErrorMessage(e));
+            return;
+          }
+          state.completeOnboardingCloud();
+          if (navigator.mounted) {
+            showHubSnackBar(
+              navigator.context,
+              'Đã vào lại nhà ${found.familyName}',
+            );
+          }
+          return;
+        }
+
+        if (targetFlow == null) {
+          setState(() {
+            _cloudUser = outcome.user;
+            _registeredWithName = outcome.registeredWithName;
+            _step = 3;
+          });
+          return;
+        }
+
         setState(() {
-          _cloudUser = user;
-          _step = 1;
+          _enterProfileStep(outcome, targetFlow);
         });
       });
 
+  Future<void> _startCloudSignIn(CloudServices cloud, FamilyHubState state) =>
+      _signInFlow(cloud, state);
+
+  Future<void> _startCloudCreate(CloudServices cloud, FamilyHubState state) =>
+      _signInFlow(cloud, state, targetFlow: _OnboardingFlow.create);
+
   Future<void> _startCloudJoin(CloudServices cloud, FamilyHubState state) =>
-      _once(() async {
-        final user = await _signInAndResume(cloud, state);
-        if (user == null || !mounted) return;
-        await openJoinWithCode(
-          context,
-          cloud: cloud,
-          user: user,
-          onJoined: state.completeOnboardingCloud,
-        );
-      });
+      _signInFlow(cloud, state, targetFlow: _OnboardingFlow.join);
 
   Future<void> _explore(FamilyHubState state) async {
     HubHaptics.selection();
@@ -126,6 +179,92 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       return;
     }
     await state.enterExploreMode();
+  }
+
+  Future<void> _handleBackToWelcome() async {
+    if (_confirmingBack) return;
+    final cloud = CloudScope.maybeOf(context);
+    if (_cloudUser != null && cloud != null) {
+      _confirmingBack = true;
+      try {
+        final ok = await showHubDialog(
+          context: context,
+          title: 'Thoát và đăng xuất?',
+          message: 'Thông tin vừa nhập sẽ không được lưu.',
+          confirmLabel: 'Thoát và đăng xuất',
+          danger: true,
+        );
+        if (!ok || !mounted) return;
+        try {
+          await cloud.auth.signOut();
+        } catch (_) {}
+        if (!mounted) return;
+      } finally {
+        _confirmingBack = false;
+      }
+    }
+    setState(() {
+      _resetDraftState();
+      _step = 0;
+    });
+  }
+
+  Future<void> _submitProfileStep(FamilyHubState state) async {
+    final cleanName = _nameCtrl.text.trim();
+    if (cleanName.isEmpty) {
+      showHubSnackBar(
+        context,
+        'Nhập họ và tên.',
+        icon: Icons.info_outline_rounded,
+        accentColor: AppTheme.primaryAmber,
+      );
+      return;
+    }
+    if (_flow == _OnboardingFlow.create) {
+      HubHaptics.selection();
+      setState(() => _step = 2);
+      return;
+    }
+    await _once(() async {
+      final cloud = CloudScope.maybeOf(context);
+      final cloudUser = _cloudUser;
+      if (cloud == null || cloudUser == null) return;
+      HubHaptics.selection();
+      final navigator = Navigator.of(context);
+      final cleanNick = _nickCtrl.text.trim();
+      final selectedGender = _gender;
+      final cleanBirth = _birthCtrl.text.trim();
+      final cleanPhone = _phoneCtrl.text.trim();
+      final selectedProvince = _province;
+      await openJoinWithCode(
+        context,
+        cloud: cloud,
+        user: cloudUser,
+        displayName: cleanName,
+        onJoinedDetails: (outcome) {
+          if (outcome.result == JoinResult.joined) {
+            state.updateUserProfile(
+              state.userProfile.copyWith(
+                fullName: cleanName,
+                nickname: cleanNick,
+                gender: selectedGender,
+                clearGender: selectedGender == null,
+                birthDate: cleanBirth,
+                phone: cleanPhone,
+                province: selectedProvince,
+              ),
+            );
+          }
+          state.completeOnboardingCloud();
+          if (navigator.mounted) {
+            final msg = outcome.result == JoinResult.alreadyMember
+                ? 'Đã vào lại nhà ${outcome.familyName}'
+                : 'Đã vào nhà ${outcome.familyName} (${outcome.memberCount} thành viên)';
+            showHubSnackBar(navigator.context, msg);
+          }
+        },
+      );
+    });
   }
 
   Future<void> _finishCreateNew(FamilyHubState state) async {
@@ -154,7 +293,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       gender: _gender,
       birthDate: _birthCtrl.text.trim(),
       phone: _phoneCtrl.text.trim(),
-      province: _provinceCtrl.text.trim(),
+      province: _province,
       familyName: familyName,
       quickRelatives: _relatives
           .where((r) => r.nameCtrl.text.trim().isNotEmpty)
@@ -170,7 +309,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     // Màn chào đã đóng; báo lỗi qua Navigator của app.
     if (cloudUser != null && cloud != null) {
       try {
-        await cloud.family.createFamily(cloudUser);
+        await cloud.family.createFamily(cloudUser, displayName: cleanName);
       } catch (e) {
         if (navigator.mounted) {
           showHubSnackBar(
@@ -185,16 +324,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
-    return Scaffold(
-      backgroundColor: AppTheme.canvasColor(context),
-      body: SafeArea(
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 220),
-          child: switch (_step) {
-            0 => _buildWelcomeChooser(context, state),
-            1 => _buildStepOne(context),
-            _ => _buildStepTwo(context, state),
-          },
+    return PopScope(
+      canPop: _step == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_step == 2) {
+          setState(() => _step = 1);
+        } else if (_step == 1 || _step == 3) {
+          unawaited(_handleBackToWelcome());
+        }
+      },
+      child: Scaffold(
+        backgroundColor: AppTheme.canvasColor(context),
+        body: SafeArea(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            child: switch (_step) {
+              0 => _buildWelcomeChooser(context, state),
+              1 => _buildStepOne(context, state),
+              2 => _buildStepTwo(context, state),
+              _ => _buildChooseCloudFlow(context),
+            },
+          ),
         ),
       ),
     );
@@ -202,9 +353,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   List<Widget> _cloudChoices(CloudServices cloud, FamilyHubState state) => [
         _OnboardingChoiceCard(
+          icon: Icons.login_rounded,
+          color: AppTheme.primaryEmerald,
+          title: 'Đăng nhập',
+          subtitle: 'Đã có tài khoản hoặc muốn vào lại sổ gia đình.',
+          onTap: () => _startCloudSignIn(cloud, state),
+        ),
+        const SizedBox(height: HubSpacing.sm),
+        _OnboardingChoiceCard(
           icon: Icons.add_home_work_rounded,
           color: AppTheme.primaryEmerald,
-          title: 'Tạo sổ gia đình mới',
+          title: 'Tạo gia đình mới',
           subtitle: 'Đăng nhập, đặt tên gia đình và thêm người thân.',
           badge: 'Khuyên dùng',
           onTap: () => _startCloudCreate(cloud, state),
@@ -212,31 +371,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: HubSpacing.sm),
         _OnboardingChoiceCard(
           icon: Icons.qr_code_scanner_rounded,
-          color: AppTheme.accentIndigo,
+          color: AppTheme.primaryEmerald,
           title: 'Vào nhà bằng mã mời',
           subtitle: 'Đăng nhập rồi nhập mã người nhà gửi cho bạn.',
           onTap: () => _startCloudJoin(cloud, state),
-        ),
-        const SizedBox(height: HubSpacing.sm),
-        _OnboardingChoiceCard(
-          icon: Icons.elderly_rounded,
-          color: AppTheme.primaryAmber,
-          title: 'Máy của ông bà',
-          subtitle: 'Nhập mã là dùng được, chữ lớn dễ nhìn.',
-          onTap: () async {
-            HubHaptics.selection();
-            await showRedeemInviteSheet(
-              context,
-              state,
-              seniorModeOnly: true,
-            );
-          },
         ),
         const SizedBox(height: HubSpacing.md),
         Center(
           child: TextButton.icon(
             icon: const Icon(Icons.explore_outlined, size: 19),
-            label: hubButtonLabel('Dùng thử, không cần tài khoản'),
+            label: hubButtonLabel('Dùng thử'),
             onPressed: () => _explore(state),
           ),
         ),
@@ -317,91 +461,155 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           if (cloud != null)
             ..._cloudChoices(cloud, state)
           else ...[
-          _OnboardingChoiceCard(
-            icon: Icons.add_home_work_rounded,
-            color: AppTheme.primaryEmerald,
-            title: 'Tạo gia đình mới',
-            subtitle:
-                'Đặt tên gia đình và thêm người thân.',
-            badge: 'Khuyên dùng',
-            onTap: () {
-              HubHaptics.selection();
-              setState(() => _step = 1);
-            },
-          ),
-          const SizedBox(height: HubSpacing.sm),
-          _OnboardingChoiceCard(
-            icon: Icons.qr_code_scanner_rounded,
-            color: AppTheme.accentIndigo,
-            title: 'Tôi có mã mời',
-            subtitle:
-                'Vào gia đình hoặc dòng họ người thân đã tạo.',
-            onTap: () async {
-              HubHaptics.selection();
-              await showRedeemInviteSheet(context, state);
-            },
-          ),
-          const SizedBox(height: HubSpacing.sm),
-          _OnboardingChoiceCard(
-            icon: Icons.elderly_rounded,
-            color: AppTheme.primaryAmber,
-            title: 'Máy của ông bà',
-            subtitle:
-                'Nhập mã là dùng được, chữ lớn dễ nhìn.',
-            onTap: () async {
-              HubHaptics.selection();
-              await showRedeemInviteSheet(
-                context,
-                state,
-                seniorModeOnly: true,
-              );
-            },
-          ),
-          const SizedBox(height: HubSpacing.md),
-          Center(
-            child: TextButton.icon(
-              icon: const Icon(Icons.explore_outlined, size: 19),
-              label: const Text(
-                'Xem thử trước với dữ liệu mẫu',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              onPressed: () => _explore(state),
+            _OnboardingChoiceCard(
+              icon: Icons.add_home_work_rounded,
+              color: AppTheme.primaryEmerald,
+              title: 'Dùng một mình trên máy này',
+              subtitle: 'Lưu dữ liệu ngay trên máy này, không cần tài khoản.',
+              badge: 'Khuyên dùng',
+              onTap: () {
+                HubHaptics.selection();
+                setState(() {
+                  _cloudUser = null;
+                  _registeredWithName = false;
+                  _flow = _OnboardingFlow.create;
+                  _skipNameField = false;
+                  _gender = null;
+                  _province = '';
+                  _step = 1;
+                });
+              },
             ),
-          ),
+            const SizedBox(height: HubSpacing.md),
+            Center(
+              child: TextButton.icon(
+                icon: const Icon(Icons.explore_outlined, size: 19),
+                label: hubButtonLabel('Dùng thử'),
+                onPressed: () => _explore(state),
+              ),
+            ),
           ],
         ],
       ),
     );
   }
 
-  Widget _buildStepOne(BuildContext context) {
+  Widget _buildChooseCloudFlow(BuildContext context) {
+    final user = _cloudUser;
+    return Column(
+      key: const ValueKey('onboarding_choose_flow'),
+      children: [
+        _stepHeader(
+          context,
+          title: 'Chọn cách bắt đầu',
+          subtitle: 'Tài khoản này chưa tham gia gia đình nào.',
+          onBack: _handleBackToWelcome,
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            physics: AppTheme.scrollPhysics,
+            padding: const EdgeInsets.fromLTRB(20, HubSpacing.sm, 20, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _OnboardingChoiceCard(
+                  icon: Icons.add_home_work_rounded,
+                  color: AppTheme.primaryEmerald,
+                  title: 'Tạo gia đình mới',
+                  subtitle: 'Đặt tên gia đình và thêm người thân.',
+                  onTap: () {
+                    if (user == null) return;
+                    HubHaptics.selection();
+                    setState(() {
+                      _enterProfileStep(
+                        SignInOutcome(
+                          user,
+                          registeredWithName: _registeredWithName,
+                        ),
+                        _OnboardingFlow.create,
+                      );
+                    });
+                  },
+                ),
+                const SizedBox(height: HubSpacing.sm),
+                _OnboardingChoiceCard(
+                  icon: Icons.qr_code_scanner_rounded,
+                  color: AppTheme.primaryEmerald,
+                  title: 'Vào nhà bằng mã',
+                  subtitle: 'Nhập mã 6 ký tự người nhà gửi cho bạn.',
+                  onTap: () {
+                    if (user == null) return;
+                    HubHaptics.selection();
+                    setState(() {
+                      _enterProfileStep(
+                        SignInOutcome(
+                          user,
+                          registeredWithName: _registeredWithName,
+                        ),
+                        _OnboardingFlow.join,
+                      );
+                    });
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStepOne(BuildContext context, FamilyHubState state) {
     return Column(
       key: const ValueKey('onboarding_step1'),
       children: [
         _stepHeader(
           context,
-          stepIndex: 1,
+          stepLabel: _flow == _OnboardingFlow.create ? 'Bước 1 / 2' : null,
           title: 'Hồ sơ của bạn',
-          onBack: () => setState(() => _step = 0),
+          onBack: _handleBackToWelcome,
         ),
         Expanded(
           child: SingleChildScrollView(
             physics: AppTheme.scrollPhysics,
-            padding: const EdgeInsets.fromLTRB(20, HubSpacing.xs, 20, HubSpacing.lg),
+            padding:
+                const EdgeInsets.fromLTRB(20, HubSpacing.xs, 20, HubSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 HubFormSection(
                   title: 'Thông tin cơ bản',
                   children: [
-                    TextField(
-                      controller: _nameCtrl,
-                      textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(
-                        labelText: 'Họ và tên',
-                        prefixIcon: Icon(Icons.person_rounded),
+                    if (_skipNameField)
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.person_rounded,
+                            size: 20,
+                            color: AppTheme.primaryEmerald,
+                          ),
+                          const SizedBox(width: HubSpacing.xs),
+                          Expanded(
+                            child: Text(
+                              _nameCtrl.text.trim(),
+                              style: TextStyle(
+                                fontSize: HubFontSize.body,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.ink(context),
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      TextField(
+                        controller: _nameCtrl,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: const InputDecoration(
+                          labelText: 'Họ và tên',
+                          prefixIcon: Icon(Icons.person_rounded),
+                        ),
                       ),
-                    ),
                     const SizedBox(height: HubSpacing.sm),
                     TextField(
                       controller: _nickCtrl,
@@ -453,12 +661,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ),
                     ),
                     const SizedBox(height: HubSpacing.sm),
-                    TextField(
-                      controller: _provinceCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Tỉnh, thành phố',
-                        prefixIcon: Icon(Icons.location_on_outlined),
-                      ),
+                    HubProvincePicker(
+                      label: 'Tỉnh, thành phố',
+                      value: _province,
+                      onChanged: (v) => setState(() => _province = v),
                     ),
                   ],
                 ),
@@ -468,20 +674,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     minimumSize: const Size(double.infinity, 52),
                   ),
                   icon: const Icon(Icons.arrow_forward_rounded),
-                  label: const Text('Tiếp tục'),
-                  onPressed: () {
-                    if (_nameCtrl.text.trim().isEmpty) {
-                      showHubSnackBar(
-                        context,
-                        'Nhập họ và tên.',
-                        icon: Icons.info_outline_rounded,
-                        accentColor: AppTheme.primaryAmber,
-                      );
-                      return;
-                    }
-                    HubHaptics.selection();
-                    setState(() => _step = 2);
-                  },
+                  label: hubButtonLabel('Tiếp tục'),
+                  onPressed: () => _submitProfileStep(state),
                 ),
               ],
             ),
@@ -497,7 +691,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       children: [
         _stepHeader(
           context,
-          stepIndex: 2,
+          stepLabel: 'Bước 2 / 2',
           title: 'Tổ ấm & người thân',
           subtitle: 'Thêm sau cũng được.',
           onBack: () => setState(() => _step = 1),
@@ -529,21 +723,29 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        ActionChip(
-                          avatar: const Icon(Icons.favorite_rounded, size: 16),
-                          label: Text(_gender == PersonGender.male
-                              ? '+ Thêm Vợ'
-                              : '+ Thêm Chồng'),
-                          onPressed: () => _addRelativeRow(
-                            relation:
-                                _gender == PersonGender.male ? 'Vợ' : 'Chồng',
-                            gender: _gender == PersonGender.male
-                                ? PersonGender.female
-                                : PersonGender.male,
+                        if (_gender == null || _gender == PersonGender.male)
+                          ActionChip(
+                            avatar:
+                                const Icon(Icons.favorite_rounded, size: 16),
+                            label: const Text('+ Thêm Vợ'),
+                            onPressed: () => _addRelativeRow(
+                              relation: 'Vợ',
+                              gender: PersonGender.female,
+                            ),
                           ),
-                        ),
+                        if (_gender == null || _gender == PersonGender.female)
+                          ActionChip(
+                            avatar:
+                                const Icon(Icons.favorite_rounded, size: 16),
+                            label: const Text('+ Thêm Chồng'),
+                            onPressed: () => _addRelativeRow(
+                              relation: 'Chồng',
+                              gender: PersonGender.male,
+                            ),
+                          ),
                         ActionChip(
-                          avatar: const Icon(Icons.child_care_rounded, size: 16),
+                          avatar:
+                              const Icon(Icons.child_care_rounded, size: 16),
                           label: const Text('+ Thêm con'),
                           onPressed: () => _addRelativeRow(
                             relation: 'Con',
@@ -585,10 +787,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     minimumSize: const Size(double.infinity, 54),
                   ),
                   icon: const Icon(Icons.check_circle_rounded),
-                  label: const Text(
-                    'Hoàn tất',
-                    style: TextStyle(fontSize: HubFontSize.body, fontWeight: FontWeight.w700),
-                  ),
+                  label: hubButtonLabel('Hoàn tất'),
                   onPressed: () => _finishCreateNew(state),
                 ),
               ],
@@ -613,8 +812,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           Row(
             children: [
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.xxs),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: HubSpacing.sm, vertical: HubSpacing.xxs),
                 decoration: BoxDecoration(
                   color: AppTheme.tintSurface(context, AppTheme.primaryEmerald),
                   borderRadius: HubRadius.pillAll,
@@ -629,7 +828,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
               ),
               const Spacer(),
-              IconButton(tooltip: 'Bỏ người này', 
+              IconButton(
+                tooltip: 'Bỏ người này',
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.close_rounded, size: 18),
                 onPressed: () {
@@ -666,33 +866,36 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _stepHeader(
     BuildContext context, {
-    required int stepIndex,
+    String? stepLabel,
     required String title,
     String? subtitle,
     required VoidCallback onBack,
   }) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(HubSpacing.sm, HubSpacing.xs, 20, HubSpacing.xs),
+      padding: const EdgeInsets.fromLTRB(
+          HubSpacing.sm, HubSpacing.xs, 20, HubSpacing.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              IconButton(tooltip: 'Quay lại', 
+              IconButton(
+                tooltip: 'Quay lại',
                 onPressed: onBack,
                 icon: const Icon(Icons.arrow_back_rounded),
               ),
               const SizedBox(width: HubSpacing.xxs),
-              Expanded(
-                child: Text(
-                  'Bước $stepIndex / 2',
-                  style: TextStyle(
-                    fontSize: HubFontSize.small,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.primaryEmerald,
+              if (stepLabel != null)
+                Expanded(
+                  child: Text(
+                    stepLabel,
+                    style: const TextStyle(
+                      fontSize: HubFontSize.small,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.primaryEmerald,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
           Padding(
@@ -792,12 +995,18 @@ class _OnboardingChoiceCard extends StatelessWidget {
                   ),
                   const SizedBox(height: HubSpacing.xxs),
                 ],
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: HubFontSize.body,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.ink(context),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: HubFontSize.body,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.ink(context),
+                    ),
                   ),
                 ),
                 const SizedBox(height: HubSpacing.xxs),

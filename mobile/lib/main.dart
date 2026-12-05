@@ -143,7 +143,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     final cloud = widget.cloud;
     if (cloud != null) {
       final current = cloud.auth.currentUser;
-      if (current != null) {
+      if (current != null && (!_state.needsOnboarding || _state.isCloudBound)) {
         final expectedUid = _state.authAccount.cloudUid;
         if (!_state.isCloudBound ||
             expectedUid == null ||
@@ -164,7 +164,9 @@ class _FamilyHubAppState extends State<FamilyHubApp>
             unawaited(cloud.sync.stop());
             return;
           }
-          _state.syncFromFirebaseUser(user);
+          if (!_state.needsOnboarding || _state.isCloudBound) {
+            _state.syncFromFirebaseUser(user);
+          }
           if (_state.isCloudBound && _state.cloudSessionExpired) {
             _state.setCloudSessionExpired(false);
             unawaited(_resumeSync());

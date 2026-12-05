@@ -20,11 +20,28 @@ import '../sync/sync_engine.dart';
 
 enum JoinResult { joined, notFound, expired, used, alreadyMember }
 
-/// Nhà của một tài khoản trên server: mã nhà và bản ghi thành viên.
+/// Nhà của một tài khoản trên server: mã nhà, bản ghi thành viên và tên nhà.
 class FamilyMembership {
-  const FamilyMembership(this.familyId, this.member);
+  const FamilyMembership(
+    this.familyId,
+    this.member, {
+    this.familyName = 'Gia đình',
+  });
   final String familyId;
   final Map<String, dynamic> member;
+  final String familyName;
+}
+
+/// Kết quả chi tiết khi vào nhà bằng mã mời.
+class JoinOutcome {
+  const JoinOutcome(
+    this.result, {
+    this.familyName = 'Gia đình',
+    this.memberCount = 0,
+  });
+  final JoinResult result;
+  final String familyName;
+  final int memberCount;
 }
 
 /// Chữ dùng cho mã mời: bỏ 0 O 1 I cho khỏi nhầm.
@@ -220,14 +237,24 @@ class CloudFamilyService {
     AuthUser user,
     String code, {
     String? displayName,
+  }) async =>
+      (await joinWithCodeDetails(user, code, displayName: displayName)).result;
+
+  /// Vào nhà bằng mã mời và trả kèm tên nhà cùng số thành viên trên server.
+  Future<JoinOutcome> joinWithCodeDetails(
+    AuthUser user,
+    String code, {
+    String? displayName,
   }) =>
       _exclusive(() async {
         final c = code.trim().toUpperCase();
-        if (c.isEmpty || c.contains('/')) return JoinResult.notFound;
+        if (c.isEmpty || c.contains('/')) {
+          return const JoinOutcome(JoinResult.notFound);
+        }
         final invite = await _remote.getDoc(_invites, c);
         final fid = invite?['familyId'];
         if (invite == null || fid is! String || fid.isEmpty) {
-          return JoinResult.notFound;
+          return const JoinOutcome(JoinResult.notFound);
         }
         final member = await _remote.getDoc(_members(fid), user.uid);
         if (member != null) {
@@ -241,16 +268,21 @@ class CloudFamilyService {
               memberName: member['name'] as String?,
             );
           }
-          return JoinResult.alreadyMember;
+          final summary = await _readFamilySummary(fid);
+          return JoinOutcome(
+            JoinResult.alreadyMember,
+            familyName: summary.name,
+            memberCount: summary.memberCount,
+          );
         }
         final expiresAt = DateTime.tryParse('${invite['expiresAt']}');
         if (expiresAt == null || expiresAt.isBefore(_now())) {
-          return JoinResult.expired;
+          return const JoinOutcome(JoinResult.expired);
         }
         final uses = invite['uses'];
         final maxUses = invite['maxUses'];
         if (uses is! num || maxUses is! num || uses >= maxUses) {
-          return JoinResult.used;
+          return const JoinOutcome(JoinResult.used);
         }
         _checkCanEnter();
         if (_state.isCloudBound) {
@@ -276,8 +308,32 @@ class CloudFamilyService {
           level: 'member',
           memberName: name,
         );
-        return JoinResult.joined;
+        final summary = await _readFamilySummary(fid);
+        return JoinOutcome(
+          JoinResult.joined,
+          familyName: summary.name,
+          memberCount: summary.memberCount,
+        );
       });
+
+  Future<({String name, int memberCount})> _readFamilySummary(String fid) async {
+    var name = 'Gia đình';
+    var memberCount = _state.spaceSettings(AppSpace.family).members.length;
+    try {
+      final fam = await _remote.getDoc(_families, fid);
+      final rawName = fam?['name'];
+      if (rawName is String && rawName.trim().isNotEmpty) {
+        name = rawName.trim();
+      }
+    } catch (_) {}
+    try {
+      final members = await _remote.fetchAll(_members(fid));
+      if (members.isNotEmpty) {
+        memberCount = members.length;
+      }
+    } catch (_) {}
+    return (name: name, memberCount: memberCount);
+  }
 
   void _checkCanEnter() {
     if (_state.isExploreMode) {
@@ -301,7 +357,15 @@ class CloudFamilyService {
     if (fid is! String || fid.isEmpty) return null;
     final member = await _remote.getDoc(_members(fid), user.uid);
     if (member == null) return null;
-    return FamilyMembership(fid, member);
+    var familyName = 'Gia đình';
+    try {
+      final fam = await _remote.getDoc(_families, fid);
+      final rawName = fam?['name'];
+      if (rawName is String && rawName.trim().isNotEmpty) {
+        familyName = rawName.trim();
+      }
+    } catch (_) {}
+    return FamilyMembership(fid, member, familyName: familyName);
   }
 
   /// Vào nhà đã tra được bằng [findFamily]: dữ liệu Gia đình trên máy bị
