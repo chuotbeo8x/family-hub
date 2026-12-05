@@ -543,7 +543,7 @@ class CloudClanService {
     'rites',
   };
 
-  (String cid, String myUid) _requireAdmin(String targetUid) {
+  (String cid, String targetUid) _requireAdmin(String targetUid) {
     final cid = _state.cloudClanId;
     final myUid = _state.authAccount.cloudUid;
     if (cid == null || myUid == null) {
@@ -552,15 +552,16 @@ class CloudClanService {
     if (_state.authAccount.cloudClanLevel != 'admin') {
       throw StateError('Chỉ quản trị viên số mới đổi được quyền thành viên');
     }
-    if (targetUid.trim().isEmpty || targetUid.contains('/')) {
+    final cleanUid = targetUid.trim();
+    if (cleanUid.isEmpty || cleanUid.contains('/')) {
       throw ArgumentError.value(targetUid, 'uid', 'Mã thành viên không hợp lệ');
     }
-    return (cid, myUid);
+    return (cid, cleanUid);
   }
 
   /// Giao hoặc gỡ nhiệm vụ trong họ cho thành viên [uid] (chỉ `admin`).
   Future<void> setMemberDuties(String uid, List<String> duties) async {
-    final (cid, _) = _requireAdmin(uid);
+    final (cid, cleanUid) = _requireAdmin(uid);
     final clean = <String>[];
     for (final raw in duties) {
       if (!_validDuties.contains(raw)) {
@@ -569,7 +570,7 @@ class CloudClanService {
       if (!clean.contains(raw)) clean.add(raw);
     }
     await _remote.apply([
-      UpsertOp(_members(cid), uid, {'duties': clean}, merge: true),
+      UpsertOp(_members(cid), cleanUid, {'duties': clean}, merge: true),
     ], deviceId: _clanSync.deviceId);
   }
 
@@ -579,14 +580,14 @@ class CloudClanService {
     String level, {
     String branchKey = '',
   }) async {
-    final (cid, _) = _requireAdmin(uid);
+    final (cid, cleanUid) = _requireAdmin(uid);
     if (!_validLevels.contains(level)) {
       throw ArgumentError.value(level, 'level', 'Cấp quyền không hợp lệ');
     }
     await _remote.apply([
       UpsertOp(
         _members(cid),
-        uid,
+        cleanUid,
         {
           'level': level,
           'branchKey': branchKeyOf(branchKey),
@@ -598,11 +599,11 @@ class CloudClanService {
 
   /// Đổi chi phụ trách của thành viên [uid] trong họ (chỉ `admin`).
   Future<void> setMemberBranch(String uid, String branchKey) async {
-    final (cid, _) = _requireAdmin(uid);
+    final (cid, cleanUid) = _requireAdmin(uid);
     await _remote.apply([
       UpsertOp(
         _members(cid),
-        uid,
+        cleanUid,
         {'branchKey': branchKeyOf(branchKey)},
         merge: true,
       ),
@@ -612,13 +613,13 @@ class CloudClanService {
   /// Gắn mã người trên cây (`personId`) cho thành viên [uid] khi duyệt nhận
   /// hồ sơ `ProfileClaimRequest` phạm vi họ (chỉ `admin`).
   Future<void> setMemberPersonId(String uid, String personId) async {
-    final (cid, _) = _requireAdmin(uid);
+    final (cid, cleanUid) = _requireAdmin(uid);
     final cleanPid = personId.trim();
     if (cleanPid.isEmpty || cleanPid.contains('/')) {
       throw ArgumentError.value(personId, 'personId', 'Mã người không hợp lệ');
     }
     await _remote.apply([
-      UpsertOp(_members(cid), uid, {'personId': cleanPid}, merge: true),
+      UpsertOp(_members(cid), cleanUid, {'personId': cleanPid}, merge: true),
     ], deviceId: _clanSync.deviceId);
   }
 

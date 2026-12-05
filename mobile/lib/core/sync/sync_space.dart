@@ -14,6 +14,10 @@ typedef ItemWriteCheck = bool Function(
   Map<String, dynamic>? after,
 );
 
+typedef ShadowItemWriteCheck = ItemWriteCheck Function(
+  Map<String, dynamic> shadow,
+);
+
 /// Collection ông bà (mức 'senior') được ghi. Giống firebase/firestore.rules.
 const seniorWritableCollections = {'medTakes', 'familyMessages', 'eventRsvps'};
 
@@ -180,6 +184,7 @@ class SyncSpaceConfig {
     required this.project,
     required this.canWriteCollection,
     this.canWriteItem,
+    this.canWriteItemWithShadow,
     required this.blocksDirectSelfWrite,
     required this.selfPersonId,
     required this.selfDocKey,
@@ -194,6 +199,7 @@ class SyncSpaceConfig {
   final Map<String, dynamic> Function(Map<String, dynamic> stateJson) project;
   final bool Function(String collection) canWriteCollection;
   final ItemWriteCheck? canWriteItem;
+  final ShadowItemWriteCheck? canWriteItemWithShadow;
   final bool Function() blocksDirectSelfWrite;
   final String Function() selfPersonId;
   final String selfDocKey;
@@ -224,6 +230,43 @@ class SyncSpaceConfig {
     return !state.canEditTreePerson(state.myClanPersonId);
   }
 
+  static String _clanBranchOfPerson(
+    FamilyHubState state,
+    Map<String, dynamic> shadow,
+    String pid,
+  ) {
+    final local = branchKeyOf(state.clanBranchOf(pid));
+    if (local.isNotEmpty) return local;
+    final persons = shadow['clanPersons'];
+    if (persons is List) {
+      for (final item in persons) {
+        if (item is Map && item['id']?.toString() == pid) {
+          final key = branchKeyOf(item['branchKey']?.toString() ?? '');
+          if (key.isNotEmpty) return key;
+          final branch = branchKeyOf(item['branch']?.toString() ?? '');
+          if (branch.isNotEmpty) return branch;
+        }
+      }
+    }
+    return '';
+  }
+
+  static ItemWriteCheck _clanItemWriteCheck(
+    FamilyHubState state, {
+    Map<String, dynamic> shadow = const {},
+  }) =>
+      (collection, before, after) => (!state.isClanCloudBound ||
+              state.authAccount.cloudClanLevel == null)
+          ? true
+          : clanCanWriteItem(
+              state.clanRole,
+              collection,
+              before,
+              after,
+              branchOfPerson: (pid) =>
+                  _clanBranchOfPerson(state, shadow, pid),
+            );
+
   static SyncSpaceConfig clan(
     FamilyHubState state, {
     required String Function() clanSide,
@@ -244,18 +287,10 @@ class SyncSpaceConfig {
                     state.authAccount.cloudClanLevel == null)
                 ? true
                 : clanLevelCanWrite(state.clanRole, collection),
-        canWriteItem: canWriteItem ??
-            (collection, before, after) => (!state.isClanCloudBound ||
-                    state.authAccount.cloudClanLevel == null)
-                ? true
-                : clanCanWriteItem(
-                    state.clanRole,
-                    collection,
-                    before,
-                    after,
-                    branchOfPerson: (pid) =>
-                        branchKeyOf(state.clanBranchOf(pid)),
-                  ),
+        canWriteItem: canWriteItem ?? _clanItemWriteCheck(state),
+        canWriteItemWithShadow: canWriteItem != null
+            ? null
+            : (shadow) => _clanItemWriteCheck(state, shadow: shadow),
         blocksDirectSelfWrite:
             blocksDirectSelfWrite ?? () => _clanBlocksDirectSelfWrite(state),
         selfPersonId: selfPersonId ?? () => state.myClanPersonId,

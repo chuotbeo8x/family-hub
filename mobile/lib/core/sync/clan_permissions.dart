@@ -139,7 +139,7 @@ bool clanCanWriteItem(
       if (me.hasDuty('treasurer')) return true;
       final kind = after['kind'];
       if (me.hasDuty('scholarship') && kind == 'out') return true;
-      return kind == 'in' && after['confirmed'] != true;
+      return kind == 'in' && after['confirmed'] == false;
     }
     if (!me.hasDuty('treasurer')) return false;
     if (before['confirmed'] == true || after['confirmed'] != true) return false;
@@ -199,13 +199,13 @@ bool clanCanWriteItem(
             after['requesterId'] == me.personId;
       }
       final pid = before['personId']?.toString();
-      if (pid == null ||
-          pid.isEmpty ||
-          pid != after['personId']?.toString()) {
-        return false;
-      }
-      if (me.hasDuty('secretary')) return true;
-      return me.isManager && branchMatchesPerson(pid);
+      if (pid == null || pid.isEmpty) return false;
+      final canResolve = me.hasDuty('secretary') ||
+          (me.isManager && branchMatchesPerson(pid));
+      if (!canResolve) return false;
+      return before['status'] == 'pending' &&
+          (after['status'] == 'approved' || after['status'] == 'rejected') &&
+          _onlyChangedKeys(before, after, const {'status'});
 
     case 'claimRequests':
       if (after == null) return false;
@@ -215,14 +215,13 @@ bool clanCanWriteItem(
             after['requesterAccountId'] == me.uid;
       }
       final pid = before['targetPersonId']?.toString();
-      if (pid == null ||
-          pid.isEmpty ||
-          pid != after['targetPersonId']?.toString() ||
-          before['requesterAccountId'] != after['requesterAccountId']) {
-        return false;
-      }
-      if (me.hasDuty('secretary')) return true;
-      return me.isManager && branchMatchesPerson(pid);
+      if (pid == null || pid.isEmpty) return false;
+      final canResolve = me.hasDuty('secretary') ||
+          (me.isManager && branchMatchesPerson(pid));
+      if (!canResolve) return false;
+      return before['status'] == 'pending' &&
+          (after['status'] == 'approved' || after['status'] == 'rejected') &&
+          _onlyChangedKeys(before, after, const {'status'});
 
     case 'scholarshipSubmissions':
       if (before == null && after != null) {

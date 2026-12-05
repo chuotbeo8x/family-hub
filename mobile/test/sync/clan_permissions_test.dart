@@ -8,7 +8,6 @@ import 'package:family_hub/core/sync/clan_permissions.dart';
 import 'package:family_hub/core/sync/cloud_member_info.dart';
 import 'package:family_hub/core/sync/genealogy_projection.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
-import 'package:family_hub/core/sync/remote_store.dart';
 import 'package:family_hub/core/sync/sync_engine.dart';
 import 'package:family_hub/core/sync/sync_space.dart';
 import 'package:family_hub/features/genealogy/data/genealogy_state.dart';
@@ -85,15 +84,6 @@ class _Device {
         state,
         clanSide: () => state.spaceSettings(AppSpace.clan).clanSide,
       ),
-      canWriteItem: (c, b, a) => !state.isClanCloudBound
-          ? true
-          : clanCanWriteItem(
-              state.clanRole,
-              c,
-              b,
-              a,
-              branchOfPerson: (pid) => branchKeyOf(state.clanBranchOf(pid)),
-            ),
     );
     familyCloud = CloudFamilyService(
       remote: remote,
@@ -337,16 +327,22 @@ void main() {
         'id': 'tcr_1',
         'personId': 'p_c2_a',
         'requesterId': 'p_mem',
+        'kind': 'structure',
+        'note': 'Sửa cha/mẹ',
         'status': 'pending',
       };
       final tcChi2Approved = {...tcChi2Pending, 'status': 'approved'};
+      final tcChi2Rejected = {...tcChi2Pending, 'status': 'rejected'};
       final tcChi3Pending = {
         'id': 'tcr_2',
         'personId': 'p_c3_a',
         'requesterId': 'p_mem',
+        'kind': 'remove',
+        'note': 'Trùng',
         'status': 'pending',
       };
       final tcChi3Approved = {...tcChi3Pending, 'status': 'approved'};
+      final tcChi3Rejected = {...tcChi3Pending, 'status': 'rejected'};
 
       expect(
         clanCanWriteItem(memberRole, 'treeChanges', null, tcChi2Pending,
@@ -388,6 +384,12 @@ void main() {
       );
       expect(
         clanCanWriteItem(
+            managerChi2, 'treeChanges', tcChi2Pending, tcChi2Rejected,
+            branchOfPerson: branchOf),
+        isTrue,
+      );
+      expect(
+        clanCanWriteItem(
             managerChi2, 'treeChanges', tcChi3Pending, tcChi3Approved,
             branchOfPerson: branchOf),
         isFalse,
@@ -398,22 +400,79 @@ void main() {
             branchOfPerson: branchOf),
         isTrue,
       );
+      expect(
+        clanCanWriteItem(
+            secretaryRole, 'treeChanges', tcChi3Pending, tcChi3Rejected,
+            branchOfPerson: branchOf),
+        isTrue,
+      );
+      // manager/secretary chỉ được đổi status từ pending -> approved/rejected, không sửa trường khác hay bản đã xử lý.
+      for (final role in [managerChi2, secretaryRole]) {
+        final pending = role == managerChi2 ? tcChi2Pending : tcChi3Pending;
+        final approved = role == managerChi2 ? tcChi2Approved : tcChi3Approved;
+        final rejected = role == managerChi2 ? tcChi2Rejected : tcChi3Rejected;
+        expect(
+          clanCanWriteItem(role, 'treeChanges', pending, {
+            ...approved,
+            'kind': 'other',
+          }, branchOfPerson: branchOf),
+          isFalse,
+        );
+        expect(
+          clanCanWriteItem(role, 'treeChanges', pending, {
+            ...approved,
+            'requesterId': 'p_spoof',
+          }, branchOfPerson: branchOf),
+          isFalse,
+        );
+        expect(
+          clanCanWriteItem(role, 'treeChanges', pending, {
+            ...approved,
+            'note': 'Ghi chú giả',
+          }, branchOfPerson: branchOf),
+          isFalse,
+        );
+        expect(
+          clanCanWriteItem(role, 'treeChanges', approved, rejected,
+              branchOfPerson: branchOf),
+          isFalse,
+        );
+        expect(
+          clanCanWriteItem(role, 'treeChanges', approved, approved,
+              branchOfPerson: branchOf),
+          isFalse,
+        );
+      }
+      // admin vẫn sửa được mọi trường của treeChanges.
+      expect(
+        clanCanWriteItem(adminRole, 'treeChanges', tcChi3Pending, {
+          ...tcChi3Approved,
+          'note': 'Admin chỉnh lại',
+        }),
+        isTrue,
+      );
 
       // claimRequests
       final claimChi2Pending = {
         'id': 'claim_1',
+        'spaceType': 'clan',
         'targetPersonId': 'p_c2_a',
         'requesterAccountId': 'uid_mem',
+        'matchReason': 'Khớp SĐT',
         'status': 'pending',
       };
       final claimChi2Approved = {...claimChi2Pending, 'status': 'approved'};
+      final claimChi2Rejected = {...claimChi2Pending, 'status': 'rejected'};
       final claimChi3Pending = {
         'id': 'claim_2',
+        'spaceType': 'clan',
         'targetPersonId': 'p_c3_a',
         'requesterAccountId': 'uid_mem',
+        'matchReason': 'Khớp SĐT',
         'status': 'pending',
       };
       final claimChi3Approved = {...claimChi3Pending, 'status': 'approved'};
+      final claimChi3Rejected = {...claimChi3Pending, 'status': 'rejected'};
 
       expect(
         clanCanWriteItem(memberRole, 'claimRequests', null, claimChi2Pending,
@@ -450,6 +509,12 @@ void main() {
       );
       expect(
         clanCanWriteItem(
+            managerChi2, 'claimRequests', claimChi2Pending, claimChi2Rejected,
+            branchOfPerson: branchOf),
+        isTrue,
+      );
+      expect(
+        clanCanWriteItem(
             managerChi2, 'claimRequests', claimChi3Pending, claimChi3Approved,
             branchOfPerson: branchOf),
         isFalse,
@@ -458,6 +523,60 @@ void main() {
         clanCanWriteItem(
             secretaryRole, 'claimRequests', claimChi3Pending, claimChi3Approved,
             branchOfPerson: branchOf),
+        isTrue,
+      );
+      expect(
+        clanCanWriteItem(
+            secretaryRole, 'claimRequests', claimChi3Pending, claimChi3Rejected,
+            branchOfPerson: branchOf),
+        isTrue,
+      );
+      // manager/secretary không sửa được spaceType, note/matchReason hay bản claim đã xử lý.
+      for (final role in [managerChi2, secretaryRole]) {
+        final pending =
+            role == managerChi2 ? claimChi2Pending : claimChi3Pending;
+        final approved =
+            role == managerChi2 ? claimChi2Approved : claimChi3Approved;
+        final rejected =
+            role == managerChi2 ? claimChi2Rejected : claimChi3Rejected;
+        expect(
+          clanCanWriteItem(role, 'claimRequests', pending, {
+            ...approved,
+            'spaceType': 'family',
+          }, branchOfPerson: branchOf),
+          isFalse,
+        );
+        expect(
+          clanCanWriteItem(role, 'claimRequests', pending, {
+            ...approved,
+            'note': 'Thêm note',
+          }, branchOfPerson: branchOf),
+          isFalse,
+        );
+        expect(
+          clanCanWriteItem(role, 'claimRequests', pending, {
+            ...approved,
+            'matchReason': 'Lý do giả',
+          }, branchOfPerson: branchOf),
+          isFalse,
+        );
+        expect(
+          clanCanWriteItem(role, 'claimRequests', approved, rejected,
+              branchOfPerson: branchOf),
+          isFalse,
+        );
+        expect(
+          clanCanWriteItem(role, 'claimRequests', approved, approved,
+              branchOfPerson: branchOf),
+          isFalse,
+        );
+      }
+      // admin vẫn sửa được mọi trường của claimRequests.
+      expect(
+        clanCanWriteItem(adminRole, 'claimRequests', claimChi3Pending, {
+          ...claimChi3Approved,
+          'matchReason': 'Admin xác minh tay',
+        }),
         isTrue,
       );
     });
@@ -754,6 +873,15 @@ void main() {
 
       expect(clanCanWriteItem(memberRole, 'fundEntries', null, pendingIn),
           isTrue);
+      expect(
+        clanCanWriteItem(
+          memberRole,
+          'fundEntries',
+          null,
+          {...pendingIn}..remove('confirmed'),
+        ),
+        isFalse,
+      );
       expect(clanCanWriteItem(memberRole, 'fundEntries', null, confirmedIn),
           isFalse);
       expect(
@@ -799,6 +927,74 @@ void main() {
       expect(
         clanCanWriteItem(treasurerRole, 'fundEntries', confirmedIn, null),
         isFalse,
+      );
+    });
+
+    test('SyncSpaceConfig.clan dùng shadow clanPersons khi người đã bị xoá trên cây',
+        () {
+      final s = FamilyHubState()
+        ..completeOnboardingCreateNew(fullName: 'Biên tập', familyName: 'Nhà');
+      addTearDown(s.dispose);
+      s.bindCloudClan(
+        uid: 'u_mgr',
+        clanId: 'c1',
+        personId: 'p_mgr',
+        level: SpaceAccessLevel.manager,
+        branchKey: 'chi 2',
+      );
+      final cfg = SyncSpaceConfig.clan(
+        s,
+        clanSide: () => s.spaceSettings(AppSpace.clan).clanSide,
+      );
+      expect(cfg.canWriteItemWithShadow, isNotNull);
+
+      final check = cfg.canWriteItemWithShadow!({
+        'clanPersons': [
+          {'id': 'p_shadow_key', 'branchKey': 'chi 2'},
+          {'id': 'p_shadow_branch', 'branch': 'Chi 2 (Thứ)'},
+          {'id': 'p_shadow_chi3', 'branch': 'Chi 3'},
+        ],
+      });
+      final tcKeyPending = {
+        'id': 'tcr_k',
+        'personId': 'p_shadow_key',
+        'requesterId': 'p_other',
+        'status': 'pending',
+      };
+      final tcBranchPending = {
+        'id': 'tcr_b',
+        'personId': 'p_shadow_branch',
+        'requesterId': 'p_other',
+        'status': 'pending',
+      };
+      final tcChi3Pending = {
+        'id': 'tcr_3',
+        'personId': 'p_shadow_chi3',
+        'requesterId': 'p_other',
+        'status': 'pending',
+      };
+      expect(
+        check('treeChanges', tcKeyPending, {...tcKeyPending, 'status': 'approved'}),
+        isTrue,
+      );
+      expect(
+        check('treeChanges', tcBranchPending,
+            {...tcBranchPending, 'status': 'approved'}),
+        isTrue,
+      );
+      expect(
+        check('treeChanges', tcChi3Pending,
+            {...tcChi3Pending, 'status': 'approved'}),
+        isFalse,
+      );
+      expect(
+        check('clanEdges', {
+          'id': 'PC_p_shadow_branch_p_kid',
+          'from': 'p_shadow_branch',
+          'to': 'p_kid',
+          'type': 'PARENT_CHILD',
+        }, null),
+        isTrue,
       );
     });
   });
@@ -858,9 +1054,13 @@ void main() {
       expect(b.state.clanRole.duties, contains('treasurer'));
 
       // Admin gán branch cho B và kiểm tra CloudMemberInfo giữ duties/branchKey (T3-M1).
-      await a.clanCloud.setMemberBranch('uid_B', 'Chi 2 (Thứ)');
+      await a.clanCloud.setMemberBranch('  uid_B  ', 'Chi 2 (Thứ)');
+      await a.clanCloud.setMemberDuties('  uid_B  ', ['treasurer']);
+      await a.clanCloud.setMemberLevel('  uid_B  ', 'member', branchKey: 'Chi 2 (Thứ)');
+      await a.clanCloud.setMemberPersonId('  uid_B  ', '  p_trimmed_b  ');
       await _settle();
       expect(b.state.myClanBranch, 'chi 2');
+      expect(b.state.myClanPersonId, 'p_trimmed_b');
 
       final rawMember = await a.remote.getDoc('clans/$cid/members', 'uid_B');
       final parsed = CloudMemberInfo.fromDoc('uid_B', rawMember!);
@@ -868,6 +1068,7 @@ void main() {
       expect(parsed!.duties, ['treasurer']);
       expect(parsed.branchKey, 'chi 2');
       expect(parsed.level, 'member');
+      expect(parsed.personId, 'p_trimmed_b');
     });
 
     test('hạ cấp thì sửa không có quyền nằm lại trên máy (không error)',
@@ -1185,6 +1386,115 @@ void main() {
       await devB.clanSync.flush();
       await _settle();
       expect(backend.opsApplied, opsBefore);
+    });
+
+    test(
+        'biên tập chi (không phải thư ký) duyệt đề nghị xoá người cùng chi có cạnh đi ra đồng bộ xoá sang server và admin',
+        () async {
+      a.state.genealogy.addMember(const ClanMember(
+        id: 'p_chi2_dup',
+        name: 'Chú Trùng Chi 2',
+        relation: 'Chú',
+        branch: 'Chi 2',
+        generation: 2,
+        side: 'PATERNAL',
+      ));
+      a.state.genealogy.addMember(const ClanMember(
+        id: 'p_chi2_child',
+        name: 'Em Con Chi 2',
+        relation: 'Em',
+        branch: 'Chi 2',
+        generation: 3,
+        parentId: 'p_chi2_dup',
+        side: 'PATERNAL',
+      ));
+      a.state.genealogy.addMember(const ClanMember(
+        id: 'p_chi2_spouse',
+        name: 'Thím Chi 2',
+        relation: 'Thím',
+        branch: 'Chi 2',
+        generation: 2,
+        spouseId: 'p_chi2_dup',
+        side: 'SPOUSE',
+      ));
+      final cid = await a.clanCloud.createClan(a.user);
+      final code = await a.clanCloud.createClanInvite();
+      await b.clanCloud.joinClanWithCode(b.user, code);
+      await a.clanCloud.setMemberLevel('uid_B', 'manager', branchKey: 'Chi 2');
+      await _settle();
+
+      expect(b.state.currentAccessLevel(AppSpace.clan), SpaceAccessLevel.manager);
+      expect(b.state.hasClanDuty(ClanDuty.secretary), isFalse);
+      expect(
+        b.state.genealogy.edges.any((e) => e.from == 'p_chi2_dup'),
+        isTrue,
+      );
+
+      final outgoingIds = [
+        for (final e in b.state.genealogy.edges)
+          if (e.from == 'p_chi2_dup') edgeDocId(e.toJson()),
+      ];
+      expect(outgoingIds, isNotEmpty);
+
+      // Admin tạo đề nghị xoá người thuộc chi 2.
+      final req = a.state.requestTreeChange(
+        personId: 'p_chi2_dup',
+        kind: 'remove',
+        note: 'Trùng hồ sơ chi 2',
+      );
+      await a.clanSync.flush();
+      await _settle();
+
+      expect(
+        b.state.pendingTreeChanges.any((r) => r.id == req.id),
+        isTrue,
+      );
+
+      // Manager chi 2 duyệt đề nghị xoá và flush().
+      b.state.resolveTreeChange(req.id, approve: true);
+      await b.clanSync.flush();
+      await _settle();
+
+      expect(b.clanSync.status.value, SyncStatus.synced);
+
+      final serverReq =
+          await a.remote.getDoc('clans/$cid/treeChanges', req.id);
+      expect(serverReq, isNotNull);
+      expect(serverReq!['status'], 'approved');
+
+      final serverDeletedPerson =
+          await a.remote.getDoc('clans/$cid/clanPersons', 'p_chi2_dup');
+      expect(serverDeletedPerson, isNull);
+
+      final serverEdges = await a.remote.fetchAll('clans/$cid/clanEdges');
+      for (final edgeId in outgoingIds) {
+        expect(serverEdges.containsKey(edgeId), isFalse, reason: edgeId);
+      }
+
+      // Admin nhận thay đổi: người bị xoá và đề nghị đã duyệt.
+      expect(a.state.genealogy.findMember('p_chi2_dup'), isNull);
+      expect(
+        a.state.genealogy.edges.any(
+          (e) => e.from == 'p_chi2_dup' || e.to == 'p_chi2_dup',
+        ),
+        isFalse,
+      );
+      expect(a.state.pendingTreeChanges.any((r) => r.id == req.id), isFalse);
+      final adminTreeChanges =
+          a.state.toJson()['treeChanges'] as List<dynamic>;
+      expect(
+        adminTreeChanges.firstWhere((r) => (r as Map)['id'] == req.id)['status'],
+        'approved',
+      );
+
+      // Flush lại không sinh op thừa hay kẹt.
+      final opsAfter = backend.opsApplied;
+      await b.clanSync.flush();
+      await a.clanSync.flush();
+      await _settle();
+      expect(b.clanSync.status.value, SyncStatus.synced);
+      expect(a.clanSync.status.value, SyncStatus.synced);
+      expect(backend.opsApplied, opsAfter);
     });
   });
 

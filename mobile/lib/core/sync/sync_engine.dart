@@ -18,6 +18,7 @@ import 'sync_space.dart';
 export 'sync_space.dart'
     show
         ItemWriteCheck,
+        ShadowItemWriteCheck,
         adminOnlyCollections,
         cloudLevelCanWrite,
         seniorWritableCollections;
@@ -160,7 +161,7 @@ class SyncEngine {
         _local = local,
         _deviceId = deviceId,
         _canWrite = canWrite,
-        _canWriteItem = canWriteItem ?? (space?.canWriteItem);
+        _canWriteItem = canWriteItem;
 
   final SyncSpaceConfig _space;
   final bool Function(String collection)? _canWrite;
@@ -741,7 +742,9 @@ class SyncEngine {
   /// Bỏ phần máy này không được ghi: khoá hay bản ghi đó giữ đúng như shadow
   /// (bản server), nên không sinh thao tác và thay đổi chỉ nằm trên máy.
   Map<String, dynamic> _writableOnly(Map<String, dynamic> after) {
-    final check = _canWriteItem;
+    final check = _canWriteItem ??
+        _space.canWriteItemWithShadow?.call(_shadow) ??
+        _space.canWriteItem;
     for (final r in _space.routes) {
       if (!_writable(r.collection)) {
         if (_shadow.containsKey(r.jsonKey)) {
