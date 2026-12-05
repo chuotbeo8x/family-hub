@@ -53,9 +53,9 @@ File APK đầu ra trong `mobile/build/app/outputs/flutter-apk/`:
 
 ### 3. Cài Firebase (đăng nhập và đồng bộ Gia đình)
 
-Project Firebase `gia-ky` đã tạo sẵn: Firestore ở `asia-southeast1`, đăng nhập Google và Email/Mật khẩu đã bật, app Android `com.giaky.familyhub` đã thêm. File cấu hình nằm ở `mobile/android/app/google-services.json`. Thiếu file này thì app vẫn chạy bình thường, chỉ không có đăng nhập và đồng bộ.
+Project Firebase `gia-ky` đã tạo sẵn: Firestore ở `asia-southeast1`, đăng nhập Google và Email/Mật khẩu đã bật, app Android `com.giaky.familyhub` đã thêm. File cấu hình nằm ở `mobile/android/app/google-services.json`. Thiếu file này thì app vẫn chạy bình thường, chỉ không có đăng nhập và đồng bộ (màn chào chỉ có dùng trên máy và dùng thử).
 
-**Quan trọng:** Firestore được tạo ở chế độ production, nghĩa là chặn mọi lượt đọc ghi cho tới khi đưa luật lên. Trước khi thử đồng bộ lần đầu (và mỗi lần sửa `firebase/firestore.rules`), đưa luật lên:
+**Quan trọng:** Firestore được tạo ở chế độ production, nghĩa là chặn mọi lượt đọc ghi cho tới khi đưa luật lên. Trước khi thử đồng bộ lần đầu và sau mỗi lần sửa `firebase/firestore.rules` (bao gồm bản luật mới cho thành viên và ông bà tự đổi tên trong `members/{uid}`), cần đưa luật lên máy chủ:
 
 ```bash
 cd firebase
@@ -73,7 +73,11 @@ npm test
 
 Cách dữ liệu nằm trên server và quyền của từng mức (quản trị, thành viên, ông bà) ghi ở đầu file `firebase/firestore.rules`.
 
-**Đồng bộ Gia đình hiện hỗ trợ:**
+**Tài khoản, hồ sơ và đồng bộ Gia đình hiện hỗ trợ:**
+- Tài khoản mới bắt đầu bằng sổ trống; chế độ "Dùng thử" chạy trên kho mẫu riêng (`family_hub_demo`), không gửi lên máy chủ và thoát ra không ảnh hưởng sổ thật hay Két.
+- Một hệ đăng nhập Firebase duy nhất (Google hoặc Email/mật khẩu), tự kiểm tra lại phiên khi mở app và hiện thanh báo đăng nhập lại khi phiên hết hạn.
+- Danh tính thống nhất qua `myPersonId`, tự đồng bộ hồ sơ cá nhân, thẻ thành viên, cây gia phả và `families/{fid}/members/{uid}.name` (hỗ trợ cả thành viên thường và ông bà tự sửa tên theo `firebase/firestore.rules`).
+- Tách rõ "Rời nhà" (rời khỏi nhà trên máy chủ, giữ lại Cá nhân, Két và phiên Firebase) và "Đăng xuất" (xoá sạch mọi dữ liệu tài khoản, tệp két mã hoá, PIN và nhắc giờ trên máy kèm đăng xuất Google).
 - Tự đặt và huỷ nhắc giờ thuốc, việc nhà, sự kiện khi nhận dữ liệu từ máy khác.
 - Người vào nhà hoặc rời nhà bằng tài khoản tự hiện hoặc biến mất trong danh sách thành viên.
 - Đồng bộ hồ sơ người trong nhà và ngân sách gia đình (ngân sách cá nhân, quỹ họ và khuyến học vẫn ở lại máy, không lẫn lên dữ liệu nhà).
