@@ -1326,8 +1326,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     )
                                   : null,
                               if (canManageMembers ||
-                                  (state.myPersonId.isNotEmpty &&
-                                      m.effectivePersonId == state.myPersonId))
+                                  (state
+                                          .actorPersonIdFor(_editingSpace)
+                                          .isNotEmpty &&
+                                      m.effectivePersonId ==
+                                          state
+                                              .actorPersonIdFor(_editingSpace)))
                                 const Icon(Icons.chevron_right_rounded,
                                     size: 20, color: AppTheme.inkMuted),
                             ],

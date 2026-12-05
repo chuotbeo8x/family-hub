@@ -3373,6 +3373,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
                   (rawAuth!['cloudUid'] as String).isNotEmpty) ||
               (rawAuth?['cloudFamilyId'] is String &&
                   (rawAuth!['cloudFamilyId'] as String).isNotEmpty) ||
+              (rawAuth?['cloudClanId'] is String &&
+                  (rawAuth!['cloudClanId'] as String).isNotEmpty) ||
               (rawAuth?['familyId'] is String &&
                   (rawAuth!['familyId'] as String).isNotEmpty);
           final wasExplore = rawAuth?['isExploreMode'] == true;
@@ -3813,6 +3815,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         removedEdges: removedEdges,
         clanSide: clanSide,
       );
+      final clanPid = myClanPersonId;
+      if (isClanCloudBound &&
+          genealogy.egoMemberId.isEmpty &&
+          clanPid.isNotEmpty &&
+          genealogy.findMember(clanPid) != null) {
+        genealogy.setEgoMember(clanPid);
+      }
     } finally {
       _suppressGenealogyListener = false;
     }
@@ -3991,11 +4000,19 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
   }
 
-  // ==================== NHÀ TRÊN SERVER ====================
+  // ==================== NHÀ & HỌ TRÊN SERVER ====================
 
   /// Đã vào một nhà trên server (CloudFamilyService).
   bool get isCloudBound => _authAccount.cloudFamilyId != null;
   String? get cloudFamilyId => _authAccount.cloudFamilyId;
+
+  /// Đã vào một họ trên server (CloudClanService).
+  bool get isClanCloudBound =>
+      _authAccount.cloudClanId != null && _authAccount.cloudClanId!.isNotEmpty;
+  String? get cloudClanId => _authAccount.cloudClanId;
+
+  /// Đã gắn với ít nhất một không gian trên server (nhà hoặc họ).
+  bool get isAnyCloudBound => isCloudBound || isClanCloudBound;
 
   /// Nguồn chuẩn duy nhất cho mã người của chủ tài khoản trên máy.
   String get myPersonId {
@@ -4003,7 +4020,33 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (cloud != null && cloud.isNotEmpty) return cloud;
     final claimed = _authAccount.claimedPersonId;
     if (claimed != null && claimed.isNotEmpty) return claimed;
-    return _userProfile.linkedGenealogyMemberId;
+    if (_userProfile.linkedGenealogyMemberId.isNotEmpty) {
+      return _userProfile.linkedGenealogyMemberId;
+    }
+    final fmSelfPid = _spaceSettings[AppSpace.family]
+        ?.members
+        .where((m) => m.id == 'fm_self')
+        .firstOrNull
+        ?.personId;
+    if (fmSelfPid != null && fmSelfPid.isNotEmpty) return fmSelfPid;
+    if (!isCloudBound &&
+        isClanCloudBound &&
+        (_authAccount.cloudClanPersonId?.isNotEmpty ?? false)) {
+      return _authAccount.cloudClanPersonId!;
+    }
+    return '';
+  }
+
+  /// Mã người của chủ tài khoản trong Dòng họ.
+  String get myClanPersonId {
+    if (isClanCloudBound &&
+        (_authAccount.cloudClanPersonId?.isNotEmpty ?? false)) {
+      return _authAccount.cloudClanPersonId!;
+    }
+    if (_userProfile.linkedGenealogyMemberId.isNotEmpty) {
+      return _userProfile.linkedGenealogyMemberId;
+    }
+    return myPersonId;
   }
 
   /// Gắn máy với tài khoản trên server: từ giờ người dùng máy là [personId]
@@ -4088,6 +4131,186 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _changedWithoutSync();
   }
 
+  /// Gắn máy với Dòng họ trên server (cô lập hoàn toàn với thông tin nhà).
+  void bindCloudClan({
+    required String uid,
+    required String clanId,
+    String? personId,
+    required SpaceAccessLevel level,
+    List<String> duties = const [],
+    String branchKey = '',
+    String? memberName,
+  }) {
+    final trimmedPid =
+        (personId != null && personId.isNotEmpty) ? personId : null;
+    final trimmedMemberName = memberName?.trim() ?? '';
+    final nextAuthDisplay = _authAccount.displayName.trim().isEmpty &&
+            trimmedMemberName.isNotEmpty
+        ? trimmedMemberName
+        : null;
+    _authAccount = _authAccount.copyWith(
+      cloudUid: uid,
+      cloudClanId: clanId,
+      cloudClanPersonId: trimmedPid,
+      cloudClanLevel: cloudClanLevelOf(level),
+      cloudClanDuties: List<String>.unmodifiable(duties),
+      cloudClanBranchKey: branchKey,
+      displayName: nextAuthDisplay,
+    );
+    final nextProfileName =
+        _userProfile.fullName.trim().isEmpty && trimmedMemberName.isNotEmpty
+            ? trimmedMemberName
+            : null;
+    final nextLinkedId =
+        _userProfile.linkedGenealogyMemberId.isEmpty && trimmedPid != null
+            ? trimmedPid
+            : null;
+    if (nextProfileName != null || nextLinkedId != null) {
+      _userProfile = _userProfile.copyWith(
+        fullName: nextProfileName,
+        linkedGenealogyMemberId: nextLinkedId,
+      );
+    }
+    _clanEnabled = true;
+    if (spacesOfType(AppSpace.clan).isEmpty) {
+      final clanInstanceId =
+          _activeSpaceInstanceIds[AppSpace.clan] ?? 'clan_default';
+      _activeSpaceInstanceIds[AppSpace.clan] = clanInstanceId;
+      _spaceInstances.add(SpaceInstance(
+        id: clanInstanceId,
+        type: AppSpace.clan,
+        settings: _spaceSettings[AppSpace.clan]!,
+      ));
+    }
+    final clanPid = myClanPersonId;
+    if (clanPid.isNotEmpty &&
+        genealogy.egoMemberId.isEmpty &&
+        genealogy.findMember(clanPid) != null) {
+      _suppressGenealogyListener = true;
+      try {
+        genealogy.setEgoMember(clanPid);
+      } finally {
+        _suppressGenealogyListener = false;
+      }
+    }
+    final seedName = _userProfile.fullName.trim().isNotEmpty
+        ? _userProfile.fullName.trim()
+        : trimmedMemberName;
+    if (clanPid.isNotEmpty &&
+        !_persons.containsKey(clanPid) &&
+        seedName.isNotEmpty) {
+      _persons[clanPid] = PersonRecord(
+        id: clanPid,
+        fullName: seedName,
+        nickname: _userProfile.nickname,
+        gender: _userProfile.gender ?? PersonGender.other,
+        birthDate:
+            _userProfile.birthDate.isEmpty ? null : _userProfile.birthDate,
+        birthYear: int.tryParse(_userProfile.birthDate.split('/').last),
+        phone: _userProfile.phone,
+        province: _userProfile.province,
+        bloodType: _userProfile.bloodType,
+        isAlive: true,
+        lifecycleStatus: PersonLifecycleStatus.claimed,
+        claimedByAccountId: _authAccount.id,
+      );
+    }
+    _actingMemberId = null;
+    _changedWithoutSync();
+  }
+
+  /// Đặt "Tôi trên cây gia phả" sang [myClanPersonId] khi cây họ vừa tải mà
+  /// chưa có egoMemberId, không phát [localChanges].
+  void ensureClanEgoIfEmpty() {
+    final clanPid = myClanPersonId;
+    if (!isClanCloudBound ||
+        genealogy.egoMemberId.isNotEmpty ||
+        clanPid.isEmpty ||
+        genealogy.findMember(clanPid) == null) {
+      return;
+    }
+    _suppressGenealogyListener = true;
+    try {
+      genealogy.setEgoMember(clanPid);
+    } finally {
+      _suppressGenealogyListener = false;
+    }
+    _changedWithoutSync();
+  }
+
+  /// Gỡ nút đại diện rỗng do máy tự tạo lúc lập sổ khi vừa ghép vào đúng
+  /// người có sẵn trên cây gia phả của họ trên server. Không phát [localChanges].
+  void removeLocalSoloGenealogyMember(String personId) {
+    final m = genealogy.findMember(personId);
+    if (m == null) return;
+    if (m.parentId != null ||
+        m.motherId != null ||
+        m.spouseId != null ||
+        m.childrenIds.isNotEmpty) {
+      return;
+    }
+    if (genealogy.edges.any((e) => e.from == personId || e.to == personId)) {
+      return;
+    }
+    final gJson = genealogy.toJson();
+    final members = (gJson['members'] as List<dynamic>?)
+            ?.where((x) => x is Map && x['id']?.toString() != personId)
+            .toList() ??
+        const [];
+    final history = (gJson['history'] as List<dynamic>?)
+            ?.where((h) => h is Map && h['personId']?.toString() != personId)
+            .toList() ??
+        const [];
+    _suppressGenealogyListener = true;
+    try {
+      genealogy.loadFromJson({
+        ...gJson,
+        'egoMemberId':
+            genealogy.egoMemberId == personId ? '' : genealogy.egoMemberId,
+        'members': members,
+        'history': history,
+      });
+    } finally {
+      _suppressGenealogyListener = false;
+    }
+    _changedWithoutSync();
+  }
+
+  /// Gửi yêu cầu nhận hồ sơ trên cây gia phả của họ để quản trị duyệt.
+  ProfileClaimRequest submitClanClaimRequest({
+    required String targetPersonId,
+    required String targetPersonName,
+    required String requesterAccountId,
+    required String requesterName,
+    String requesterPhone = '',
+    String matchReason = '',
+  }) {
+    final existing = _claimRequests.where((c) =>
+        c.spaceType == AppSpace.clan &&
+        c.status == ClaimRequestStatus.pending &&
+        c.targetPersonId == targetPersonId &&
+        c.requesterAccountId == requesterAccountId);
+    if (existing.isNotEmpty) return existing.first;
+    final req = ProfileClaimRequest(
+      id: _newUniqueId('claim', _claimRequests.map((c) => c.id)),
+      spaceInstanceId: activeSpaceInstanceId(AppSpace.clan),
+      spaceType: AppSpace.clan,
+      targetPersonId: targetPersonId,
+      targetPersonName: targetPersonName,
+      requesterName: requesterName.trim(),
+      requesterPhone: requesterPhone.trim(),
+      requesterAccountId: requesterAccountId,
+      matchReason: matchReason.isNotEmpty
+          ? matchReason
+          : 'Khớp hồ sơ "$targetPersonName" trên cây gia phả — chờ Quản trị duyệt',
+      status: ClaimRequestStatus.pending,
+      createdAtIso: DateTime.now().toIso8601String(),
+    );
+    _claimRequests.insert(0, req);
+    _commit();
+    return req;
+  }
+
   bool _cloudSessionExpired = false;
   bool get cloudSessionExpired => _cloudSessionExpired;
 
@@ -4099,7 +4322,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   void syncFromFirebaseUser(AuthUser? user) {
     if (user == null) return;
-    if (isCloudBound &&
+    if (isAnyCloudBound &&
         _authAccount.cloudUid != null &&
         _authAccount.cloudUid!.isNotEmpty &&
         _authAccount.cloudUid != user.uid) {
@@ -4138,7 +4361,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (profileChanged) {
       _userProfile = _userProfile.copyWith(email: email);
     }
-    if (!_authAccount.onboardingCompleted && !isCloudBound) {
+    if (!_authAccount.onboardingCompleted && !isAnyCloudBound) {
       _syncActiveSpaceInstance();
       _invalidateComputedCaches();
       notifyListeners();
@@ -4148,8 +4371,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   void unbindCloudIdentity() {
-    _cloudSessionExpired = false;
-    _authAccount = _authAccount.copyWith(clearCloud: true);
+    _authAccount = _authAccount.copyWith(clearFamilyCloud: true);
+    if (!isAnyCloudBound) _cloudSessionExpired = false;
+    _changedWithoutSync();
+  }
+
+  void unbindCloudClanIdentity() {
+    _authAccount = _authAccount.copyWith(clearClanCloud: true);
+    if (!isAnyCloudBound) _cloudSessionExpired = false;
     _changedWithoutSync();
   }
 
@@ -4161,6 +4390,23 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// cho 'senior' nên coi như thành viên.
   static SpaceAccessLevel accessLevelOfCloud(String? level) =>
       level == 'admin' ? SpaceAccessLevel.admin : SpaceAccessLevel.member;
+
+  /// Quyền của Dòng họ đổi sang chuỗi lưu trên server.
+  static String cloudClanLevelOf(SpaceAccessLevel level) => switch (level) {
+        SpaceAccessLevel.admin => 'admin',
+        SpaceAccessLevel.manager => 'manager',
+        SpaceAccessLevel.viewer => 'viewer',
+        SpaceAccessLevel.member => 'member',
+      };
+
+  /// Quyền Dòng họ trên server đổi sang quyền trong app.
+  static SpaceAccessLevel clanAccessLevelOfCloud(String? level) =>
+      switch (level) {
+        'admin' => SpaceAccessLevel.admin,
+        'manager' => SpaceAccessLevel.manager,
+        'viewer' => SpaceAccessLevel.viewer,
+        _ => SpaceAccessLevel.member,
+      };
 
   /// Quyền trong Gia đình khi đã gắn tài khoản trên server.
   SpaceAccessLevel get cloudAccessLevel =>
@@ -4376,6 +4622,153 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final alarms = [
       for (final id in dosesBefore)
         if (!dosesLeft.contains(id)) id,
+      for (final id in tasksBefore)
+        if (!tasksLeft.contains(id)) _taskAlarmId(id),
+      for (final id in eventsBefore)
+        if (!eventsLeft.contains(id)) _eventAlarmId(id),
+    ];
+    for (final id in alarms) {
+      unawaited(alarmService.cancelReminder(id).catchError((Object _) {}));
+    }
+    _changedWithoutSync();
+  }
+
+  /// Xoá mọi bản ghi thuộc Dòng họ trên máy (Gia đình, Cá nhân, Két và dữ
+  /// liệu không thuộc phía họ giữ nguyên). Đặt lại Dòng họ về trạng thái chưa
+  /// bật (`hasClan == false`). Không phát [localChanges].
+  void clearClanData() {
+    final json = toJson();
+    final clanSide = spaceSettings(AppSpace.clan).clanSide;
+    final partial = <String, dynamic>{};
+    for (final r in SyncRoutes.forScope(SyncScope.clan)) {
+      if (r.spaceSubKey) continue;
+      final v = json[r.jsonKey];
+      switch (r.shape) {
+        case RouteShape.list:
+          if (v is! List) continue;
+          if (r.defaultScope == SyncScope.clan) {
+            partial[r.jsonKey] = const <dynamic>[];
+          } else {
+            partial[r.jsonKey] = [
+              for (final item in v)
+                if (item is Map &&
+                    scopeOfItem(r, Map<String, dynamic>.from(item)) !=
+                        SyncScope.clan)
+                  item,
+            ];
+          }
+        case RouteShape.mapOfDocs:
+          if (v is! Map) continue;
+          partial[r.jsonKey] = <String, dynamic>{
+            for (final e in v.entries)
+              if (e.value is Map &&
+                  scopeOfItem(r, Map<String, dynamic>.from(e.value as Map)) !=
+                      SyncScope.clan)
+                e.key.toString(): e.value,
+          };
+        case RouteShape.singleDoc:
+          if (r.jsonKey == 'fundAccount') {
+            partial['fundAccount'] = const FundAccount().toJson();
+          }
+      }
+    }
+    final clanDefaults =
+        SpaceSettings.createDefaults()[AppSpace.clan]!.copyWith(
+      name: '',
+      clanHeadName: '',
+      clanBranch: '',
+      members: const [],
+    );
+    partial['spaceSettings'] = {
+      ...json['spaceSettings'] as Map<String, dynamic>,
+      AppSpace.clan.name: clanDefaults.toJson(),
+    };
+    partial['categoryBudgets'] = {
+      for (final e in (json['categoryBudgets'] as Map).entries)
+        if (e.key != AppSpace.clan.name) e.key: e.value,
+    };
+
+    final familyKeepIds = <String>{
+      if (myPersonId.isNotEmpty) myPersonId,
+      for (final m in spaceSettings(AppSpace.family).members)
+        m.effectivePersonId,
+      for (final inst in _spaceInstances)
+        if (inst.type == AppSpace.family)
+          for (final m in inst.settings.members) m.effectivePersonId,
+    };
+    final toRemoveFromTree = <String>{
+      for (final m in genealogy.members)
+        if (isClanSide(m.side, clanSide) && !familyKeepIds.contains(m.id)) m.id,
+    };
+
+    final tasksBefore = [for (final t in _tasks) t.id];
+    final eventsBefore = [for (final e in _customEvents) e.id];
+    _applyJson(partial, partial: true);
+
+    if (toRemoveFromTree.isNotEmpty) {
+      _suppressGenealogyListener = true;
+      try {
+        genealogy.mergeRemote(
+          removedPersons: toRemoveFromTree,
+          clanSide: clanSide,
+        );
+        final curEgo = genealogy.egoMemberId;
+        final fallbackEgo =
+            (myPersonId.isNotEmpty && genealogy.findMember(myPersonId) != null)
+                ? myPersonId
+                : '';
+        if (curEgo.isNotEmpty && genealogy.findMember(curEgo) == null) {
+          final gJson = genealogy.toJson();
+          final history = (gJson['history'] as List<dynamic>?)
+                  ?.where((h) =>
+                      h is Map &&
+                      !toRemoveFromTree.contains(h['personId']?.toString()))
+                  .toList() ??
+              const [];
+          genealogy.loadFromJson({
+            ...gJson,
+            'egoMemberId': fallbackEgo,
+            'history': history,
+          });
+        } else {
+          final gJson = genealogy.toJson();
+          final rawHistory = gJson['history'] as List<dynamic>?;
+          if (rawHistory != null &&
+              rawHistory.any((h) =>
+                  h is Map &&
+                  toRemoveFromTree.contains(h['personId']?.toString()))) {
+            genealogy.loadFromJson({
+              ...gJson,
+              'history': rawHistory
+                  .where((h) =>
+                      h is Map &&
+                      !toRemoveFromTree.contains(h['personId']?.toString()))
+                  .toList(),
+            });
+          }
+        }
+        if (_userProfile.linkedGenealogyMemberId.isNotEmpty &&
+            toRemoveFromTree.contains(_userProfile.linkedGenealogyMemberId)) {
+          _userProfile = _userProfile.copyWith(
+            linkedGenealogyMemberId: fallbackEgo,
+          );
+        }
+      } finally {
+        _suppressGenealogyListener = false;
+      }
+    }
+
+    _spaceInstances.removeWhere((s) => s.type == AppSpace.clan);
+    _activeSpaceInstanceIds[AppSpace.clan] = 'clan_default';
+    _spaceSettings[AppSpace.clan] = clanDefaults;
+    _clanEnabled = false;
+    if (_activeSpace == AppSpace.clan) {
+      _activeSpace = AppSpace.family;
+    }
+
+    final tasksLeft = {for (final t in _tasks) t.id};
+    final eventsLeft = {for (final e in _customEvents) e.id};
+    final alarms = [
       for (final id in tasksBefore)
         if (!tasksLeft.contains(id)) _taskAlarmId(id),
       for (final id in eventsBefore)
@@ -4934,7 +5327,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Vào chế độ "Dùng thử" tách riêng trong [demoStorageKey], không chạm
   /// [storageKey], không đặt nhắc giờ và không phát [localChanges].
   Future<void> enterExploreMode({bool? withDemoExtras}) async {
-    if (isCloudBound) {
+    if (isAnyCloudBound) {
       throw StateError('Đăng xuất trước khi dùng dữ liệu mẫu.');
     }
     _persistDebounceTimer?.cancel();
@@ -6000,13 +6393,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
     final oldIds = <String>{
       _userProfile.linkedGenealogyMemberId,
-      if (!isCloudBound && _authAccount.claimedPersonId != null)
+      if (!isAnyCloudBound && _authAccount.claimedPersonId != null)
         _authAccount.claimedPersonId!,
     };
     final primaryCloudId = myPersonId;
     for (final oldId in oldIds) {
       if (oldId.isEmpty || oldId == targetMemberId) continue;
-      if (isCloudBound && oldId == primaryCloudId) continue;
+      if (isAnyCloudBound && oldId == primaryCloudId) continue;
       final prev = _persons[oldId];
       if (prev != null && prev.lifecycleStatus == PersonLifecycleStatus.claimed) {
         _persons[oldId] = prev.copyWith(
@@ -6018,7 +6411,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       }
     }
     _userProfile = _userProfile.copyWith(linkedGenealogyMemberId: targetMemberId);
-    if (!isCloudBound) {
+    if (!isAnyCloudBound) {
       _authAccount = _authAccount.copyWith(claimedPersonId: targetMemberId);
     }
     _suppressGenealogyListener = true;
@@ -6147,7 +6540,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   void setActingMember(String? memberId) {
     // Đã gắn tài khoản trên server: người dùng máy là chủ tài khoản.
-    if (isCloudBound) return;
+    if (isAnyCloudBound) return;
     _actingMemberId = memberId;
     _commit();
   }
@@ -6170,6 +6563,18 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final me = myPersonId;
       for (final m in members) {
         if (m.effectivePersonId == me) return m;
+      }
+      return null;
+    }
+    if (target == AppSpace.clan && isClanCloudBound) {
+      final uid = _authAccount.cloudUid;
+      final cmId = (uid != null && uid.isNotEmpty) ? 'cm_$uid' : null;
+      final me = myClanPersonId;
+      for (final m in members) {
+        if (cmId != null && m.id == cmId) return m;
+      }
+      for (final m in members) {
+        if (me.isNotEmpty && m.effectivePersonId == me) return m;
       }
       return null;
     }
@@ -6229,6 +6634,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final target = space ?? _activeSpace;
     if (target == AppSpace.personal) return SpaceAccessLevel.admin;
     if (target == AppSpace.family && isCloudBound) return cloudAccessLevel;
+    if (target == AppSpace.clan && isClanCloudBound) {
+      return clanAccessLevelOfCloud(_authAccount.cloudClanLevel);
+    }
     final member = actingMemberForSpace(target);
     if (member != null) return member.accessLevel;
     return _actingMemberId == null
@@ -6340,7 +6748,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// A claimed member edits their own photo, phone and story, and those of
   /// their young children, without an admin (DEC-006).
   bool canSelfEditTreePerson(String personId) {
-    final me = currentActorPersonId;
+    final me = actorPersonIdFor(AppSpace.clan);
     if (personId == me) return true;
     final m = genealogy.findMember(personId);
     if (m == null || m.parentId != me) return false;
@@ -6461,7 +6869,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       id: _newUniqueId('tcr', _treeChanges.map((r) => r.id)),
       personId: personId,
       personName: genealogy.findMember(personId)?.name ?? '',
-      requesterId: currentActorPersonId,
+      requesterId: actorPersonIdFor(AppSpace.clan),
       requesterName: actingDisplayName,
       kind: kind,
       note: note.trim(),
@@ -6945,7 +7353,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             ...task.toJson(),
             'id': nextId,
             if (task.createdById.isEmpty) ...{
-              'createdById': currentActorPersonId,
+              'createdById': actorPersonIdFor(task.spaceOwner),
               'createdByName': actingDisplayName,
             },
           });
@@ -6969,7 +7377,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// "Việc mới giao cho bạn" in Hộp thư for the people given a task
   /// (not for giving it to yourself).
   void _notifyAssigned(HouseholdTask t, List<String> newIds) {
-    final me = currentActorPersonId;
+    final me = actorPersonIdFor(t.spaceOwner);
     final ids = newIds.where((id) => id != me && id != (actingMemberForSpace(t.spaceOwner)?.id ?? '')).toList();
     if (ids.isEmpty) return;
     final names = resolveMemberNames(ids, '');
@@ -7047,7 +7455,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final now = DateTime.now();
       final history = nowDone
           ? [
-              TaskDone(byId: currentActorPersonId, byName: actingDisplayName, atIso: now.toIso8601String()),
+              TaskDone(byId: actorPersonIdFor(t.spaceOwner), byName: actingDisplayName, atIso: now.toIso8601String()),
               ...t.history,
             ].take(20).toList()
           : (t.history.isNotEmpty ? t.history.sublist(1) : t.history);
@@ -8059,11 +8467,23 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   List<HubNotification>? _cachedInboxNotifications;
 
   String get currentActorPersonId {
-    if (isCloudBound) return myPersonId;
+    if (isAnyCloudBound) {
+      return (_activeSpace == AppSpace.clan && isClanCloudBound)
+          ? myClanPersonId
+          : myPersonId;
+    }
     if (_actingMemberId != null) {
       return actingMemberForSpace()?.effectivePersonId ?? myPersonId;
     }
     return myPersonId;
+  }
+
+  /// Mã người đại diện cho tài khoản trong từng không gian (`family` / `clan` / `personal`),
+  /// độc lập với tab đang mở (`_activeSpace`).
+  String actorPersonIdFor(AppSpace space) {
+    if (space == AppSpace.clan && isClanCloudBound) return myClanPersonId;
+    if (isAnyCloudBound) return myPersonId;
+    return currentActorPersonId;
   }
 
   /// Dynamically aggregates actionable notifications from all modules + saved history.
@@ -8853,12 +9273,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       threadRoots(key).where((m) => m.isPinned).toList().reversed.toList();
 
   int unreadInConversation(String key) {
-    final actor = currentActorPersonId;
+    final actor = actorPersonIdFor(channelForConversation(key).space);
     return _messagesInConversation(key).where((m) => !m.isReadBy(actor)).length;
   }
 
   int unreadInThread(String rootId) {
-    final actor = currentActorPersonId;
+    final root = messageById(rootId);
+    final actor = root != null
+        ? actorPersonIdFor(root.channel.space)
+        : currentActorPersonId;
     return threadReplies(rootId).where((m) => !m.isReadBy(actor)).length;
   }
 
@@ -8918,7 +9341,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       canPostToChannel(channelForConversation(key));
 
   void markConversationRead(String key) {
-    final actor = currentActorPersonId;
+    final actor = actorPersonIdFor(channelForConversation(key).space);
     var changed = false;
     for (var i = 0; i < _familyMessages.length; i++) {
       final m = _familyMessages[i];
@@ -8936,7 +9359,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   void markThreadRead(String rootId) {
-    final actor = currentActorPersonId;
+    final root = messageById(rootId);
+    final actor = root != null
+        ? actorPersonIdFor(root.channel.space)
+        : currentActorPersonId;
     var changed = false;
     for (var i = 0; i < _familyMessages.length; i++) {
       final m = _familyMessages[i];
@@ -8984,7 +9410,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final now = DateTime.now();
     final hh = now.hour.toString().padLeft(2, '0');
     final mm = now.minute.toString().padLeft(2, '0');
-    final actorId = currentActorPersonId;
+    final actorId = actorPersonIdFor(channel.space);
     final actorName = actingDisplayName;
 
     // Smart Expense Hint detection for Family Chat!
@@ -9102,7 +9528,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   void markChannelMessagesRead(MessageChannelType channel) {
-    final actor = currentActorPersonId;
+    final actor = actorPersonIdFor(channel.space);
     var changed = false;
     for (var i = 0; i < _familyMessages.length; i++) {
       final m = _familyMessages[i];
@@ -9126,8 +9552,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   void toggleReactionOnMessage(String messageId, String emoji) {
     final idx = _familyMessages.indexWhere((m) => m.id == messageId);
     if (idx == -1) return;
-    final actor = currentActorPersonId;
     final msg = _familyMessages[idx];
+    final actor = actorPersonIdFor(msg.channel.space);
     final nextMap = <String, List<String>>{
       for (final e in msg.reactions.entries) e.key: List<String>.from(e.value),
     };
@@ -9144,7 +9570,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Your own messages; on the clan board the admins may also remove any.
   bool canDeleteMessage(FamilyMessage m) =>
-      m.senderPersonId == currentActorPersonId ||
+      m.senderPersonId == actorPersonIdFor(m.channel.space) ||
       (m.channel == MessageChannelType.clanBroadcast && canManageMembers(AppSpace.clan));
 
   /// "Hôm nay, 09:15", "Hôm qua, 20:30", "03/12, 08:00", "03/12/2025":
@@ -9276,7 +9702,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// People who can be invited from [space] (everyone but the host).
   List<SpaceMember> inviteCandidates(AppSpace space) {
-    final me = currentActorPersonId;
+    final me = actorPersonIdFor(space);
     final seen = <String>{};
     return [
       for (final m in spaceSettings(space).members)
@@ -9285,31 +9711,30 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   bool isInvitationHost(EventInvitation inv) =>
-      inv.hostPersonId == currentActorPersonId;
+      inv.hostPersonId == actorPersonIdFor(inv.space);
 
   bool canAnswerInvitation(EventInvitation inv, [DateTime? now]) =>
       !inv.locked && !inv.cancelled && !inv.isPastDeadline(now ?? DateTime.now());
 
   /// Invitations I host or am invited to, soonest first.
   List<EventInvitation> invitationsForMe() {
-    final me = currentActorPersonId;
-    final list = invitations
-        .where((i) => i.hostPersonId == me || i.inviteeIds.contains(me))
-        .toList()
+    final list = invitations.where((i) {
+      final me = actorPersonIdFor(i.space);
+      return i.hostPersonId == me || i.inviteeIds.contains(me);
+    }).toList()
       ..sort((a, b) => a.eventDateIso.compareTo(b.eventDateIso));
     return list;
   }
 
   /// Invitations waiting for my answer.
   List<EventInvitation> pendingInvitationsForMe([DateTime? now]) {
-    final me = currentActorPersonId;
-    return invitationsForMe()
-        .where((i) =>
-            i.inviteeIds.contains(me) &&
-            i.hostPersonId != me &&
-            canAnswerInvitation(i, now) &&
-            myRsvpForEvent(i.id) == null)
-        .toList();
+    return invitationsForMe().where((i) {
+      final me = actorPersonIdFor(i.space);
+      return i.inviteeIds.contains(me) &&
+          i.hostPersonId != me &&
+          canAnswerInvitation(i, now) &&
+          myRsvpForEvent(i.id, space: i.space) == null;
+    }).toList();
   }
 
   List<String> notAnsweredIds(EventInvitation inv) {
@@ -9357,7 +9782,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       eventDateIso: eventDate.toIso8601String(),
       dateLabel: dateLabel,
       space: space,
-      hostPersonId: currentActorPersonId,
+      hostPersonId: actorPersonIdFor(space),
       hostName: actingDisplayName,
       inviteeIds: inviteeIds,
       deadlineIso: deadlineIso,
@@ -9487,8 +9912,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return b.toString().trim();
   }
 
-  EventRsvp? myRsvpForEvent(String eventId) {
-    final actor = currentActorPersonId;
+  EventRsvp? myRsvpForEvent(String eventId, {AppSpace? space}) {
+    final targetSpace =
+        space ?? invitationById(eventId)?.space ?? _activeSpace;
+    final actor = actorPersonIdFor(targetSpace);
     for (final r in _eventRsvps) {
       if (r.eventId == eventId && r.personId == actor) return r;
     }
@@ -9506,7 +9933,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }) {
     final inv = invitationById(eventId);
     if (inv != null && !canAnswerInvitation(inv)) return;
-    final actorId = currentActorPersonId;
+    final actorId = actorPersonIdFor(space);
     final actorName = actingDisplayName;
     final nowIso = DateTime.now().toIso8601String();
     final idx = _eventRsvps.indexWhere(
@@ -11813,11 +12240,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       scholarshipSubmissions.where((s) => s.status == 'pending').toList();
 
   /// What the acting person sent (to follow and resubmit).
-  List<ScholarshipSubmission> get myScholarshipSubmissions => scholarshipSubmissions
-      .where((s) => s.submittedById.isNotEmpty
-          ? s.submittedById == currentActorPersonId
-          : s.submittedBy == actingDisplayName)
-      .toList();
+  List<ScholarshipSubmission> get myScholarshipSubmissions {
+    final actor = actorPersonIdFor(AppSpace.clan);
+    return scholarshipSubmissions
+        .where((s) => s.submittedById.isNotEmpty
+            ? s.submittedById == actor
+            : s.submittedBy == actingDisplayName)
+        .toList();
+  }
 
   /// The scholarship board: clan admins and editors.
   bool get canReviewScholarship => hasClanDuty(ClanDuty.scholarship);
@@ -11871,7 +12301,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           : (round?.schoolYear ?? schoolYearOf(DateTime.now())),
       photoPath: photoPath,
       submittedBy: actingDisplayName,
-      submittedById: currentActorPersonId,
+      submittedById: actorPersonIdFor(AppSpace.clan),
       submittedAtIso: DateTime.now().toIso8601String(),
       category: category,
       roundId: round?.id ?? '',
@@ -11977,7 +12407,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// to be awarded.
   List<HubNotification> scholarshipCeremonyNotes(DateTime now) {
     final out = <HubNotification>[];
-    final me = currentActorPersonId;
+    final me = actorPersonIdFor(AppSpace.clan);
     final today = DateTime(now.year, now.month, now.day);
     for (final r in _scholarshipRounds) {
       final day = parseDdMmYyyy(r.awardDate);
@@ -12191,7 +12621,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   bool canSeeFundAmount(FundCampaign c, [FundEntry? e]) {
     if (!c.hideAmounts || canManageFund) return true;
     if (e == null) return false;
-    return e.personId != null && e.personId == currentActorPersonId;
+    return e.personId != null && e.personId == actorPersonIdFor(AppSpace.clan);
   }
 
   String fundTransferMessage(FundCampaign c, String name) =>
@@ -12425,7 +12855,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// have not given yet hear of a deadline within 7 days.
   List<HubNotification> fundNotifications(DateTime now) {
     final out = <HubNotification>[];
-    final me = currentActorPersonId;
+    final me = actorPersonIdFor(AppSpace.clan);
     final today = DateTime(now.year, now.month, now.day);
     for (final e in _fundEntries) {
       if (!e.isIn || e.personId != me || e.recordedBy != actingDisplayName) continue;
@@ -13719,7 +14149,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// my own family space, close family on the tree, or they share it with
   /// the whole clan.
   bool canSeeContactOf(String personId) {
-    if (personId == currentActorPersonId) return true;
+    if (personId == currentActorPersonId ||
+        personId == actorPersonIdFor(AppSpace.clan)) {
+      return true;
+    }
     final inMyFamily = spaceSettings(AppSpace.family)
         .members
         .any((m) => m.effectivePersonId == personId);
@@ -13780,7 +14213,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// action left them go back (see [mergeUndo]); everything else stays.
   /// Without [after], or when not bound, the whole snapshot comes back.
   void restoreUndoSnapshot(String snapshot, {String? after}) {
-    if (after == null || !isCloudBound) {
+    if (after == null || !isAnyCloudBound) {
       importBackupJson(snapshot);
       return;
     }
@@ -13828,6 +14261,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             cloudFamilyId: cloud.cloudFamilyId,
             cloudPersonId: cloud.cloudPersonId,
             cloudLevel: cloud.cloudLevel,
+            cloudClanId: cloud.cloudClanId,
+            cloudClanPersonId: cloud.cloudClanPersonId,
+            cloudClanLevel: cloud.cloudClanLevel,
+            cloudClanDuties: cloud.cloudClanDuties,
+            cloudClanBranchKey: cloud.cloudClanBranchKey,
           );
       _commit();
       return true;

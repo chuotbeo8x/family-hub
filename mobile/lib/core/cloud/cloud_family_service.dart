@@ -199,7 +199,7 @@ class CloudFamilyService {
             'level': 'admin',
             'joinedAt': at,
           }),
-          UpsertOp(_users, user.uid, {'familyId': fid}),
+          UpsertOp(_users, user.uid, {'familyId': fid}, merge: true),
         ], deviceId: _sync.deviceId);
         _state.bindCloudIdentity(
           uid: user.uid,
@@ -324,7 +324,7 @@ class CloudFamilyService {
             'joinedAt': _nowIso(),
             'inviteCode': c,
           }),
-          UpsertOp(_users, user.uid, {'familyId': fid}),
+          UpsertOp(_users, user.uid, {'familyId': fid}, merge: true),
         ], deviceId: _sync.deviceId);
         await _enter(
           user,
@@ -439,9 +439,18 @@ class CloudFamilyService {
           throw StateError('Chưa ở trong nhà nào');
         }
         await _flush();
+        var keepUserDoc = _state.isClanCloudBound;
+        if (!keepUserDoc) {
+          final userDoc = await _remote.getDoc(_users, uid);
+          final cid = userDoc?['clanId'];
+          keepUserDoc = cid is String && cid.isNotEmpty;
+        }
         await _remote.apply([
           DeleteOp(_members(fid), uid),
-          DeleteOp(_users, uid),
+          if (keepUserDoc)
+            UpsertOp(_users, uid, const {'familyId': null}, merge: true)
+          else
+            DeleteOp(_users, uid),
         ], deviceId: _sync.deviceId);
         await _clearLocal(fid);
       });

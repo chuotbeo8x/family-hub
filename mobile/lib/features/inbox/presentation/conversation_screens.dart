@@ -584,7 +584,7 @@ class MessageCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final msg = message;
-    final actor = state.currentActorPersonId;
+    final actor = state.actorPersonIdFor(msg.channel.space);
     final isMine = msg.senderPersonId == actor;
     final hasExpenseHint =
         msg.detectedExpenseAmount != null && msg.detectedExpenseAmount! > 0;

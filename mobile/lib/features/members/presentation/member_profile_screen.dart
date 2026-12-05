@@ -45,7 +45,8 @@ class MemberProfileScreen extends StatelessWidget {
       fallback: member?.relation ?? treeMember?.relation ?? 'Thành viên',
     );
     final isSelf = pid == state.currentActorPersonId ||
-        (state.myPersonId.isNotEmpty && pid == state.myPersonId);
+        (state.myPersonId.isNotEmpty && pid == state.myPersonId) ||
+        (state.myClanPersonId.isNotEmpty && pid == state.myClanPersonId);
     // Phone only for close family or when shared with the clan (DEC-006).
     final phone = state.canSeeContactOf(pid)
         ? [person?.phone, member?.phone, treeMember?.phone].firstWhere(

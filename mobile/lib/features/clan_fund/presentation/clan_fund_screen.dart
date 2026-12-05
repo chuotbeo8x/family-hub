@@ -752,7 +752,7 @@ Future<void> showFundQrSheet(
                   final sent = state.recordFundContribution(
                     campaignId: c.id,
                     personName: personName,
-                    personId: state.currentActorPersonId,
+                    personId: state.actorPersonIdFor(AppSpace.clan),
                     amount: amount,
                     units: units,
                     note: 'Chuyển khoản qua mã QR',

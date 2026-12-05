@@ -1,0 +1,579 @@
+/// Dòng họ trên server: tạo họ, mã mời, vào họ, vào lại họ, rời họ, đăng xuất.
+///
+/// Dữ liệu trên server:
+/// - `clans/{cid}`: `{name, createdBy, createdAt}`
+/// - `clans/{cid}/members/{uid}`: `{personId, name, level, duties, branchKey,
+///   joinedAt, inviteCode?}`
+/// - `clanInvites/{code}`: `{clanId, createdBy, expiresAt, expiresAtMs,
+///   maxUses, uses, presetLevel, targetPersonId?}`
+/// - `users/{uid}`: `{familyId?, clanId?}` (ghi kiểu `merge: true` để cô lập
+///   hoàn toàn với nhà).
+library;
+
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+
+import '../../features/genealogy/data/genealogy_state.dart';
+import '../auth/auth_service.dart';
+import '../state/app_state.dart';
+import '../sync/genealogy_projection.dart';
+import '../sync/remote_store.dart';
+import '../sync/sync_engine.dart';
+import 'cloud_family_service.dart'
+    show JoinResult, inviteCodeAlphabet, inviteCodeLength;
+
+export 'cloud_family_service.dart' show JoinResult;
+
+class ActiveClanInvite {
+  const ActiveClanInvite({
+    required this.code,
+    required this.expiresAt,
+    required this.presetLevel,
+  });
+
+  final String code;
+  final DateTime expiresAt;
+  final String presetLevel;
+}
+
+const _idAlphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+class CloudClanService {
+  CloudClanService({
+    required RemoteStore remote,
+    required FamilyHubState state,
+    required SyncEngine clanSync,
+    DateTime Function()? now,
+    Random? random,
+  })  : _remote = remote,
+        _state = state,
+        _clanSync = clanSync,
+        _now = now ?? DateTime.now,
+        _random = random ?? Random.secure();
+
+  final RemoteStore _remote;
+  final FamilyHubState _state;
+  final SyncEngine _clanSync;
+  final DateTime Function() _now;
+  final Random _random;
+
+  bool _busy = false;
+  String? _activeInviteClanId;
+  final ValueNotifier<ActiveClanInvite?> _activeInvite = ValueNotifier(null);
+
+  ValueListenable<ActiveClanInvite?> get activeInviteListenable =>
+      _activeInvite;
+
+  ActiveClanInvite? get activeInvite {
+    final inv = _activeInvite.value;
+    final cid = _state.cloudClanId;
+    if (inv == null ||
+        cid == null ||
+        _activeInviteClanId != cid ||
+        inv.expiresAt.isBefore(_now())) {
+      return null;
+    }
+    return inv;
+  }
+
+  static const _clans = 'clans';
+  static const _clanInvites = 'clanInvites';
+  static const _users = 'users';
+  static String _members(String cid) => 'clans/$cid/members';
+
+  String _nowIso() => _now().toUtc().toIso8601String();
+
+  String _pick(String alphabet, int n) => String.fromCharCodes([
+        for (var i = 0; i < n; i++)
+          alphabet.codeUnitAt(_random.nextInt(alphabet.length)),
+      ]);
+
+  String _memberNameOf(AuthUser user, {String? overrideName}) {
+    final override = overrideName?.trim() ?? '';
+    if (override.isNotEmpty) return override;
+    final profileName = _state.userProfile.fullName.trim();
+    if (profileName.isNotEmpty) return profileName;
+    final fbName = user.displayName?.trim() ?? '';
+    if (fbName.isNotEmpty) return fbName;
+    return user.email?.trim() ?? '';
+  }
+
+  String _resolveMyPersonId() {
+    final existing = _state.myPersonId;
+    if (existing.isNotEmpty) return existing;
+    return 'p_self_${_now().microsecondsSinceEpoch}';
+  }
+
+  Future<T> _exclusive<T>(Future<T> Function() run) async {
+    if (_busy) throw StateError('Đang xử lý một yêu cầu khác');
+    _busy = true;
+    try {
+      return await run();
+    } finally {
+      _busy = false;
+    }
+  }
+
+  void _checkCanEnter() {
+    if (_state.isExploreMode) {
+      throw StateError('Đang dùng thử: không vào họ trên server');
+    }
+  }
+
+  void _clearActiveInvite() {
+    _activeInviteClanId = null;
+    _activeInvite.value = null;
+  }
+
+  Future<void> _startSync(String cid) async {
+    try {
+      await _clanSync.startSpace(cid);
+    } catch (_) {}
+  }
+
+  Future<void> _flush() async {
+    try {
+      await _clanSync.flush();
+    } catch (_) {}
+  }
+
+  static String _levelOf(Object? raw) =>
+      raw == 'admin' || raw == 'manager' || raw == 'viewer'
+          ? raw as String
+          : 'member';
+
+  static List<String> _dutiesOf(Object? raw) => raw is List
+      ? [for (final d in raw) if (d != null && '$d'.isNotEmpty) '$d']
+      : const [];
+
+  static String _branchKeyOf(Object? raw) => raw is String ? raw : '';
+
+  String _personIdOf(Map<String, dynamic> member) {
+    final p = member['personId'];
+    return p is String && p.isNotEmpty ? p : _resolveMyPersonId();
+  }
+
+  Future<void> _enter(
+    AuthUser user,
+    String cid, {
+    required String personId,
+    required String level,
+    List<String> duties = const [],
+    String branchKey = '',
+    String? memberName,
+    Future<void> Function()? beforeStartSync,
+  }) async {
+    _clearActiveInvite();
+    await _clanSync.stop();
+    _state.clearClanData();
+    _state.bindCloudClan(
+      uid: user.uid,
+      clanId: cid,
+      personId: personId,
+      level: FamilyHubState.clanAccessLevelOfCloud(level),
+      duties: duties,
+      branchKey: branchKey,
+      memberName: memberName,
+    );
+    _state.syncFromFirebaseUser(user);
+    _state.setCloudSessionExpired(false);
+    if (beforeStartSync != null) {
+      await beforeStartSync();
+    }
+    await _startSync(cid);
+  }
+
+  /// Tạo họ mới trên server với mình là quản trị viên số, rồi gửi cây phía họ
+  /// và dữ liệu họ đang có lên. Trả mã họ (`c_` + 20 ký tự).
+  Future<String> createClan(AuthUser user, {String? displayName}) =>
+      _exclusive(() async {
+        if (_state.isExploreMode) {
+          throw StateError('Đang dùng thử: không tạo họ trên server');
+        }
+        if (_state.isClanCloudBound) {
+          throw StateError('Đã ở trong một họ');
+        }
+        final cid = 'c_${_pick(_idAlphabet, 20)}';
+        final at = _nowIso();
+        final personId = _resolveMyPersonId();
+        final name = _memberNameOf(user, overrideName: displayName);
+        final rawBranch = _state.clanBranchOf(personId);
+        final branchKey = branchKeyOf(rawBranch.isNotEmpty
+            ? rawBranch
+            : _state.spaceSettings(AppSpace.clan).clanBranch);
+        final rawClanName = _state.spaceSettings(AppSpace.clan).name.trim();
+        final clanName = rawClanName.isNotEmpty ? rawClanName : 'Dòng họ';
+        await _remote.apply([
+          UpsertOp(_clans, cid, {
+            'name': clanName,
+            'createdBy': user.uid,
+            'createdAt': at,
+          }),
+          UpsertOp(_members(cid), user.uid, {
+            'personId': personId,
+            'name': name,
+            'level': 'admin',
+            'duties': const <String>[],
+            'branchKey': branchKey,
+            'joinedAt': at,
+          }),
+          UpsertOp(_users, user.uid, {'clanId': cid}, merge: true),
+        ], deviceId: _clanSync.deviceId);
+        _state.bindCloudClan(
+          uid: user.uid,
+          clanId: cid,
+          personId: personId,
+          level: SpaceAccessLevel.admin,
+          duties: const [],
+          branchKey: branchKey,
+          memberName: name,
+        );
+        _state.syncFromFirebaseUser(user);
+        _state.setCloudSessionExpired(false);
+        await _startSync(cid);
+        return cid;
+      });
+
+  /// Tạo mã mời vào họ đang ở. Chỉ `admin` hoặc `manager` mới tạo được.
+  Future<String> createClanInvite({
+    Duration ttl = const Duration(days: 14),
+    int maxUses = 30,
+    String presetLevel = 'member',
+    String? targetPersonId,
+  }) async {
+    final cid = _state.cloudClanId;
+    final uid = _state.authAccount.cloudUid;
+    if (cid == null || uid == null) {
+      throw StateError('Chưa ở trong họ nào');
+    }
+    final level = _state.authAccount.cloudClanLevel;
+    if (level != 'admin' && level != 'manager') {
+      throw StateError(
+        'Chỉ quản trị hoặc biên tập viên chi mới tạo được mã mời',
+      );
+    }
+    if (presetLevel != 'member' && presetLevel != 'viewer') {
+      throw ArgumentError.value(
+        presetLevel,
+        'presetLevel',
+        'Chỉ hỗ trợ member hoặc viewer',
+      );
+    }
+    String? code;
+    for (var i = 0; i < 20 && code == null; i++) {
+      final c = _pick(inviteCodeAlphabet, inviteCodeLength);
+      if (await _remote.getDoc(_clanInvites, c) == null) code = c;
+    }
+    if (code == null) throw StateError('Không tạo được mã mời');
+    final expiresAt = _now().add(ttl).toUtc();
+    await _remote.apply([
+      UpsertOp(_clanInvites, code, {
+        'clanId': cid,
+        'createdBy': uid,
+        'expiresAt': expiresAt.toIso8601String(),
+        'expiresAtMs': expiresAt.millisecondsSinceEpoch,
+        'maxUses': maxUses,
+        'uses': 0,
+        'presetLevel': presetLevel,
+        if (targetPersonId != null && targetPersonId.isNotEmpty)
+          'targetPersonId': targetPersonId,
+      }),
+    ], deviceId: _clanSync.deviceId);
+    _activeInviteClanId = cid;
+    _activeInvite.value = ActiveClanInvite(
+      code: code,
+      expiresAt: _now().add(ttl),
+      presetLevel: presetLevel,
+    );
+    return code;
+  }
+
+  /// Vào họ bằng mã mời. Giữ nguyên dữ liệu nhà và cá nhân trên máy.
+  Future<JoinResult> joinClanWithCode(
+    AuthUser user,
+    String code, {
+    String? displayName,
+  }) =>
+      _exclusive(() async {
+        _checkCanEnter();
+        final c = code.trim().toUpperCase();
+        if (c.isEmpty || c.contains('/')) {
+          return JoinResult.notFound;
+        }
+        final invite = await _remote.getDoc(_clanInvites, c);
+        final cid = invite?['clanId'];
+        if (invite == null || cid is! String || cid.isEmpty) {
+          return JoinResult.notFound;
+        }
+        final member = await _remote.getDoc(_members(cid), user.uid);
+        if (member != null) {
+          if (!_state.isClanCloudBound) {
+            await _enter(
+              user,
+              cid,
+              personId: _personIdOf(member),
+              level: _levelOf(member['level']),
+              duties: _dutiesOf(member['duties']),
+              branchKey: _branchKeyOf(member['branchKey']),
+              memberName: member['name'] as String?,
+            );
+            _state.ensureClanEgoIfEmpty();
+            return JoinResult.alreadyMember;
+          }
+          if (_state.cloudClanId == cid) {
+            return JoinResult.alreadyMember;
+          }
+          throw StateError('Đang ở một họ khác: rời họ đó trước');
+        }
+        final rawExpMs = invite['expiresAtMs'];
+        final rawExpIso = invite['expiresAt'];
+        DateTime? expiresAt;
+        if (rawExpMs is num) {
+          expiresAt = DateTime.fromMillisecondsSinceEpoch(
+            rawExpMs.toInt(),
+            isUtc: true,
+          );
+        } else if (rawExpIso is String) {
+          expiresAt = DateTime.tryParse(rawExpIso);
+        }
+        if (expiresAt == null || expiresAt.isBefore(_now())) {
+          return JoinResult.expired;
+        }
+        final uses = invite['uses'];
+        final maxUses = invite['maxUses'];
+        if (uses is! num || maxUses is! num || uses >= maxUses) {
+          return JoinResult.used;
+        }
+        if (_state.isClanCloudBound) {
+          throw StateError('Đang ở một họ khác: rời họ đó trước');
+        }
+        final presetLevel =
+            invite['presetLevel'] == 'viewer' ? 'viewer' : 'member';
+        final rawTarget = invite['targetPersonId'];
+        final targetPersonId =
+            rawTarget is String && rawTarget.isNotEmpty ? rawTarget : null;
+        final localSelfId = _resolveMyPersonId();
+        final personId = targetPersonId ?? localSelfId;
+        final name = _memberNameOf(user, overrideName: displayName);
+        final branchKey = targetPersonId != null
+            ? branchKeyOf(_state.clanBranchOf(targetPersonId))
+            : '';
+        await _remote.apply([
+          IncrementOp(_clanInvites, c, 'uses', 1),
+          UpsertOp(_members(cid), user.uid, {
+            'personId': personId,
+            'name': name,
+            'level': presetLevel,
+            'duties': const <String>[],
+            'branchKey': branchKey,
+            'joinedAt': _nowIso(),
+            'inviteCode': c,
+          }),
+          UpsertOp(_users, user.uid, {'clanId': cid}, merge: true),
+        ], deviceId: _clanSync.deviceId);
+
+        Map<String, Map<String, dynamic>> remotePersonDocs = const {};
+        await _enter(
+          user,
+          cid,
+          personId: personId,
+          level: presetLevel,
+          duties: const [],
+          branchKey: branchKey,
+          memberName: name,
+          beforeStartSync: () async {
+            try {
+              remotePersonDocs = await _remote.fetchAll('clans/$cid/clanPersons');
+            } catch (_) {}
+            if (remotePersonDocs.isEmpty) return;
+            final preMatch = _findMatchedPersonId(
+              candidates: _parseMembers(remotePersonDocs.values),
+              targetPersonId: targetPersonId,
+              fallbackName: name,
+            );
+            if (preMatch != null &&
+                preMatch != localSelfId &&
+                !remotePersonDocs.containsKey(localSelfId)) {
+              _state.removeLocalSoloGenealogyMember(localSelfId);
+            }
+          },
+        );
+        _state.ensureClanEgoIfEmpty();
+
+        final serverIds = remotePersonDocs.keys.toSet();
+        final treeCandidates = serverIds.isNotEmpty
+            ? [
+                for (final m in _state.genealogy.members)
+                  if (serverIds.contains(m.id)) m,
+              ]
+            : _state.genealogy.members;
+        final matchedId = _findMatchedPersonId(
+          candidates: treeCandidates,
+          targetPersonId: targetPersonId,
+          fallbackName: name,
+        );
+        if (matchedId != null) {
+          _state.linkMyGenealogyMember(matchedId);
+          if (targetPersonId == null &&
+              matchedId != personId &&
+              presetLevel != 'viewer') {
+            final alreadyPending = _state.claimRequests.any((r) =>
+                r.spaceType == AppSpace.clan &&
+                r.status == ClaimRequestStatus.pending &&
+                r.targetPersonId == matchedId &&
+                r.requesterAccountId == user.uid);
+            if (!alreadyPending) {
+              final targetMember = _state.genealogy.findMember(matchedId);
+              _state.submitClanClaimRequest(
+                targetPersonId: matchedId,
+                targetPersonName: targetMember?.name ?? '',
+                requesterAccountId: user.uid,
+                requesterName: name,
+                requesterPhone: _state.userProfile.phone.trim(),
+              );
+              await _flush();
+            }
+          }
+        }
+        return JoinResult.joined;
+      });
+
+  static List<ClanMember> _parseMembers(
+    Iterable<Map<String, dynamic>> docs,
+  ) {
+    final out = <ClanMember>[];
+    for (final raw in docs) {
+      try {
+        out.add(ClanMember.fromJson(raw));
+      } catch (_) {}
+    }
+    return out;
+  }
+
+  static int? _birthYearOf(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    final lastPart = trimmed.split('/').last.trim();
+    if (RegExp(r'^\d{4}$').hasMatch(lastPart)) {
+      return int.tryParse(lastPart);
+    }
+    return null;
+  }
+
+  String? _findMatchedPersonId({
+    required List<ClanMember> candidates,
+    required String? targetPersonId,
+    required String fallbackName,
+  }) {
+    if (targetPersonId != null && targetPersonId.isNotEmpty) {
+      for (final m in candidates) {
+        if (m.id == targetPersonId) return m.id;
+      }
+      return null;
+    }
+    final myPhone = normalizePhoneNumber(_state.userProfile.phone);
+    if (myPhone.isNotEmpty) {
+      for (final m in candidates) {
+        if (m.isAlive && normalizePhoneNumber(m.phone) == myPhone) {
+          return m.id;
+        }
+      }
+    }
+    final rawName = _state.userProfile.fullName.trim().isNotEmpty
+        ? _state.userProfile.fullName
+        : fallbackName;
+    final myName = normalizeVietnamese(rawName);
+    if (myName.isEmpty) return null;
+    final myBirthYear = _birthYearOf(_state.userProfile.birthDate);
+    if (myBirthYear != null) {
+      for (final m in candidates) {
+        if (!m.isAlive) continue;
+        final mYear = m.birthYear ?? _birthYearOf(m.birthDate ?? '');
+        if (mYear == myBirthYear && normalizeVietnamese(m.name) == myName) {
+          return m.id;
+        }
+      }
+    }
+    for (final m in candidates) {
+      if (!m.isAlive) continue;
+      final mYear = m.birthYear ?? _birthYearOf(m.birthDate ?? '');
+      if (normalizeVietnamese(m.name) == myName &&
+          (myBirthYear == null || mYear == null)) {
+        return m.id;
+      }
+    }
+    return null;
+  }
+
+  /// Vào lại họ của tài khoản (đọc `users/{uid}.clanId`).
+  Future<bool> resumeClan(AuthUser user) => _exclusive(() async {
+        final pointer = await _remote.getDoc(_users, user.uid);
+        final cid = pointer?['clanId'];
+        if (cid is! String || cid.isEmpty) return false;
+        final member = await _remote.getDoc(_members(cid), user.uid);
+        if (member == null) return false;
+        if (_state.isClanCloudBound) {
+          if (_state.cloudClanId != cid) {
+            throw StateError('Đang ở một họ khác: rời họ đó trước');
+          }
+          return true;
+        }
+        _checkCanEnter();
+        await _enter(
+          user,
+          cid,
+          personId: _personIdOf(member),
+          level: _levelOf(member['level']),
+          duties: _dutiesOf(member['duties']),
+          branchKey: _branchKeyOf(member['branchKey']),
+          memberName: member['name'] as String?,
+        );
+        _state.ensureClanEgoIfEmpty();
+        return true;
+      });
+
+  /// Rời họ: giữ nguyên dữ liệu nhà, Cá nhân, Két và `users/{uid}.familyId`
+  /// nếu còn gắn nhà.
+  Future<void> leaveClan() => _exclusive(() async {
+        final cid = _state.cloudClanId;
+        final uid = _state.authAccount.cloudUid;
+        if (cid == null || uid == null) {
+          throw StateError('Chưa ở trong họ nào');
+        }
+        await _flush();
+        var keepUserDoc = _state.isCloudBound;
+        if (!keepUserDoc) {
+          final userDoc = await _remote.getDoc(_users, uid);
+          final fid = userDoc?['familyId'];
+          keepUserDoc = fid is String && fid.isNotEmpty;
+        }
+        await _remote.apply([
+          DeleteOp(_members(cid), uid),
+          if (keepUserDoc)
+            UpsertOp(_users, uid, const {'clanId': null}, merge: true)
+          else
+            DeleteOp(_users, uid),
+        ], deviceId: _clanSync.deviceId);
+        await _clearLocal(cid);
+      });
+
+  /// Gửi nốt thay đổi chưa gửi của họ (lỗi thì bỏ qua), dừng bộ đồng bộ họ,
+  /// quên shadow + memberName của họ, và xoá mã mời đang hiển thị.
+  Future<void> signOutAndClearClan() async {
+    _clearActiveInvite();
+    await _flush();
+    final cid = _state.cloudClanId;
+    await _clanSync.stop();
+    if (cid != null) await _clanSync.forgetShadow(cid);
+  }
+
+  Future<void> _clearLocal(String? cid) async {
+    _clearActiveInvite();
+    await _clanSync.stop();
+    if (cid != null) await _clanSync.forgetShadow(cid);
+    _state.clearClanData();
+    _state.unbindCloudClanIdentity();
+    await _state.flushPersistence();
+  }
+}

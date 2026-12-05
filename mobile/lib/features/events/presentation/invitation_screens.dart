@@ -98,7 +98,7 @@ class InvitationScreen extends StatelessWidget {
     final responses = state.rsvpsForEvent(inv.id);
     final mine = state.myRsvpForEvent(inv.id);
     final notAnswered = state.notAnsweredIds(inv);
-    final invitedMe = inv.inviteeIds.contains(state.currentActorPersonId);
+    final invitedMe = inv.inviteeIds.contains(state.actorPersonIdFor(inv.space));
 
     List<EventRsvp> by(RsvpStatus s) =>
         responses.where((r) => r.status == s).toList();
@@ -548,7 +548,7 @@ class _NotAnsweredRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
-    final isMe = personId == state.currentActorPersonId;
+    final isMe = personId == state.actorPersonIdFor(invitation.space);
     final name = isMe ? 'Bạn' : state.personDisplayName(personId);
     final phone = state.spaceMemberForPerson(personId)?.phone ?? '';
     return HubListRow(

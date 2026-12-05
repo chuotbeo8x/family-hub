@@ -122,6 +122,22 @@ class AuthAccount {
   /// 'admin' | 'member' | 'senior'.
   final String? cloudLevel;
 
+  /// Họ trên server mà tài khoản này đang ở (null: chưa vào họ nào).
+  /// Chỉ lưu trên máy, không đồng bộ.
+  final String? cloudClanId;
+
+  /// Người trên cây/hồ sơ của tài khoản trong họ trên server.
+  final String? cloudClanPersonId;
+
+  /// 'admin' | 'manager' | 'member' | 'viewer'.
+  final String? cloudClanLevel;
+
+  /// Danh sách nhiệm vụ trong họ ('treasurer', 'scholarship', 'secretary', 'rites').
+  final List<String> cloudClanDuties;
+
+  /// Khoá chi chuẩn hoá của biên tập viên chi (vd: 'chi 2').
+  final String cloudClanBranchKey;
+
   const AuthAccount({
     this.id = 'acc_local_primary',
     this.provider = AuthProviderType.localGuest,
@@ -137,6 +153,11 @@ class AuthAccount {
     this.cloudFamilyId,
     this.cloudPersonId,
     this.cloudLevel,
+    this.cloudClanId,
+    this.cloudClanPersonId,
+    this.cloudClanLevel,
+    this.cloudClanDuties = const [],
+    this.cloudClanBranchKey = '',
   });
 
   const AuthAccount.sample({
@@ -154,6 +175,11 @@ class AuthAccount {
     this.cloudFamilyId,
     this.cloudPersonId,
     this.cloudLevel,
+    this.cloudClanId,
+    this.cloudClanPersonId,
+    this.cloudClanLevel,
+    this.cloudClanDuties = const [],
+    this.cloudClanBranchKey = '',
   });
 
   bool get isCloudAuthenticated =>
@@ -184,8 +210,26 @@ class AuthAccount {
     String? cloudFamilyId,
     String? cloudPersonId,
     String? cloudLevel,
+    String? cloudClanId,
+    String? cloudClanPersonId,
+    String? cloudClanLevel,
+    List<String>? cloudClanDuties,
+    String? cloudClanBranchKey,
     bool clearCloud = false,
+    bool clearFamilyCloud = false,
+    bool clearClanCloud = false,
   }) {
+    final clearFam = clearCloud || clearFamilyCloud;
+    final clearClan = clearCloud || clearClanCloud;
+    final nextFamilyId =
+        clearFam ? null : (cloudFamilyId ?? this.cloudFamilyId);
+    final nextClanId = clearClan ? null : (cloudClanId ?? this.cloudClanId);
+    final nextUid = clearCloud
+        ? null
+        : ((clearFamilyCloud && nextClanId == null) ||
+                (clearClanCloud && nextFamilyId == null)
+            ? null
+            : (cloudUid ?? this.cloudUid));
     return AuthAccount(
       id: id ?? this.id,
       provider: provider ?? this.provider,
@@ -199,12 +243,22 @@ class AuthAccount {
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
       isExploreMode: isExploreMode ?? this.isExploreMode,
       lastLoginAtIso: lastLoginAtIso ?? this.lastLoginAtIso,
-      cloudUid: clearCloud ? null : (cloudUid ?? this.cloudUid),
-      cloudFamilyId:
-          clearCloud ? null : (cloudFamilyId ?? this.cloudFamilyId),
-      cloudPersonId:
-          clearCloud ? null : (cloudPersonId ?? this.cloudPersonId),
-      cloudLevel: clearCloud ? null : (cloudLevel ?? this.cloudLevel),
+      cloudUid: nextUid,
+      cloudFamilyId: nextFamilyId,
+      cloudPersonId: clearFam ? null : (cloudPersonId ?? this.cloudPersonId),
+      cloudLevel: clearFam ? null : (cloudLevel ?? this.cloudLevel),
+      cloudClanId: nextClanId,
+      cloudClanPersonId:
+          clearClan ? null : (cloudClanPersonId ?? this.cloudClanPersonId),
+      cloudClanLevel:
+          clearClan ? null : (cloudClanLevel ?? this.cloudClanLevel),
+      cloudClanDuties: clearClan
+          ? const []
+          : (cloudClanDuties != null
+              ? List<String>.unmodifiable(cloudClanDuties)
+              : this.cloudClanDuties),
+      cloudClanBranchKey:
+          clearClan ? '' : (cloudClanBranchKey ?? this.cloudClanBranchKey),
     );
   }
 
@@ -223,6 +277,11 @@ class AuthAccount {
         'cloudFamilyId': cloudFamilyId,
         'cloudPersonId': cloudPersonId,
         'cloudLevel': cloudLevel,
+        'cloudClanId': cloudClanId,
+        'cloudClanPersonId': cloudClanPersonId,
+        'cloudClanLevel': cloudClanLevel,
+        'cloudClanDuties': cloudClanDuties,
+        'cloudClanBranchKey': cloudClanBranchKey,
       };
 
   factory AuthAccount.fromJson(Map<String, dynamic> json) => AuthAccount(
@@ -243,6 +302,15 @@ class AuthAccount {
         cloudFamilyId: json['cloudFamilyId'] as String?,
         cloudPersonId: json['cloudPersonId'] as String?,
         cloudLevel: json['cloudLevel'] as String?,
+        cloudClanId: json['cloudClanId'] as String?,
+        cloudClanPersonId: json['cloudClanPersonId'] as String?,
+        cloudClanLevel: json['cloudClanLevel'] as String?,
+        cloudClanDuties: json['cloudClanDuties'] is List
+            ? List<String>.unmodifiable(
+                (json['cloudClanDuties'] as List).map((e) => e.toString()),
+              )
+            : const [],
+        cloudClanBranchKey: json['cloudClanBranchKey'] as String? ?? '',
       );
 }
 
