@@ -4578,7 +4578,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final defaults = SpaceSettings.createDefaults()[type]!;
     final selfPersonId = myPersonId;
     final selfMember = SpaceMember(
-      id: 'mem_self_${DateTime.now().millisecondsSinceEpoch}',
+      id: _newUniqueId('mem_self', defaults.members.map((m) => m.id)),
       personId: selfPersonId,
       name: _userProfile.fullName,
       relation: 'Bản thân',
@@ -5006,7 +5006,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final cleanFam = familyName.trim().isNotEmpty
         ? familyName.trim()
         : 'Gia đình $cleanNick';
-    final selfPersonId = 'p_self_${DateTime.now().microsecondsSinceEpoch}';
+    final selfPersonId = _newUniqueId('p_self', _persons.keys);
     final parsedBirthYear = int.tryParse(birthDate.split('/').last);
 
     if (_medicineDoses.isNotEmpty ||
@@ -5132,7 +5132,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     var seq = 1;
     for (final rel in quickRelatives) {
       if (rel.name.trim().isEmpty) continue;
-      final pid = 'p_rel_${DateTime.now().microsecondsSinceEpoch}_$seq';
+      final pid = _newUniqueId('p_rel', _persons.keys);
       seq++;
       final relLower = rel.relation.toLowerCase();
       final isSpouse = relLower.contains('vợ') || relLower.contains('chồng');
@@ -5299,13 +5299,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   // ==================== INVITES, SENIOR QR PAIRING, CLAIM & MERGE ====================
   String _generateInviteCode(String prefix) {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    var seed = DateTime.now().microsecondsSinceEpoch ^ (_spaceInvites.length * 7919);
-    final buf = StringBuffer('$prefix-');
-    for (var i = 0; i < 4; i++) {
-      buf.write(chars[seed.abs() % chars.length]);
-      seed = (seed ~/ 31) ^ (seed * 17 + i * 131);
+    final used = {for (final i in _spaceInvites) i.code};
+    while (true) {
+      final buf = StringBuffer('$prefix-');
+      for (var i = 0; i < 4; i++) {
+        buf.write(chars[_fundIdRandom.nextInt(chars.length)]);
+      }
+      final code = buf.toString();
+      if (!used.contains(code)) return code;
     }
-    return buf.toString();
   }
 
   SpaceInvite createSpaceInvite({
@@ -5323,7 +5325,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         : (space == AppSpace.clan ? 'CL' : 'FH');
     final code = _generateInviteCode(prefix);
     final invite = SpaceInvite(
-      id: 'inv_${now.microsecondsSinceEpoch}',
+      id: _newUniqueId('inv', _spaceInvites.map((i) => i.id)),
       spaceInstanceId: activeSpaceInstanceId(space),
       spaceType: space,
       spaceName: spaceTitleFor(space),
@@ -5578,7 +5580,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (shadowCandidate != null) {
       consumeInvite();
       final req = ProfileClaimRequest(
-        id: 'claim_${DateTime.now().microsecondsSinceEpoch}',
+        id: _newUniqueId('claim', _claimRequests.map((c) => c.id)),
         spaceInstanceId: invite.spaceInstanceId,
         spaceType: invite.spaceType,
         targetPersonId: shadowCandidate.id,
@@ -5625,7 +5627,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         addSpaceMember(
           invite.spaceType,
           SpaceMember(
-            id: 'mem_join_${DateTime.now().millisecondsSinceEpoch}',
+            id: _newUniqueId(
+              'mem_join',
+              spaceSettings(invite.spaceType).members.map((m) => m.id),
+            ),
             personId: mine,
             name: me.fullName,
             relation: 'Thành viên',
@@ -5643,7 +5648,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         message: 'Đã gia nhập ${invite.spaceName} bằng hồ sơ của bạn.',
       );
     }
-    final newPid = 'p_join_${DateTime.now().millisecondsSinceEpoch}';
+    final newPid = _newUniqueId('p_join', _persons.keys);
     final cleanName = requesterName.trim().isNotEmpty
         ? requesterName.trim()
         : _userProfile.fullName;
@@ -5658,7 +5663,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     addSpaceMember(
       invite.spaceType,
       SpaceMember(
-        id: 'mem_join_${DateTime.now().millisecondsSinceEpoch}',
+        id: _newUniqueId(
+          'mem_join',
+          spaceSettings(invite.spaceType).members.map((m) => m.id),
+        ),
         personId: newPid,
         name: cleanName,
         relation: 'Thành viên',
@@ -6391,7 +6399,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         addSpaceMember(
           AppSpace.clan,
           SpaceMember(
-            id: 'mem_merge_${now.microsecondsSinceEpoch}',
+            id: _newUniqueId(
+              'mem_merge',
+              clan.members.map((m) => m.id),
+            ),
             personId: senderMine,
             name: genealogy.findMember(senderMine)?.name ??
                 plan.package.senderName,
@@ -6447,7 +6458,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }) {
     final now = DateTime.now();
     final req = TreeChangeRequest(
-      id: 'tcr_${now.microsecondsSinceEpoch}',
+      id: _newUniqueId('tcr', _treeChanges.map((r) => r.id)),
       personId: personId,
       personName: genealogy.findMember(personId)?.name ?? '',
       requesterId: currentActorPersonId,
@@ -6925,12 +6936,18 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   void addTask(HouseholdTask task) {
-    final t = task.createdById.isNotEmpty
+    final nextId = task.id.isEmpty
+        ? _newUniqueId('task', _tasks.map((x) => x.id))
+        : task.id;
+    final t = (task.createdById.isNotEmpty && task.id.isNotEmpty)
         ? task
         : HouseholdTask.fromJson({
             ...task.toJson(),
-            'createdById': currentActorPersonId,
-            'createdByName': actingDisplayName,
+            'id': nextId,
+            if (task.createdById.isEmpty) ...{
+              'createdById': currentActorPersonId,
+              'createdByName': actingDisplayName,
+            },
           });
     _tasks.insert(0, t);
     _notifyAssigned(t, t.assigneeIds);
@@ -7062,7 +7079,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   void addPlan(FamilyPlan plan) {
-    _plans.insert(0, plan);
+    final p = plan.id.isEmpty
+        ? FamilyPlan.fromJson({
+            ...plan.toJson(),
+            'id': _newUniqueId('plan', _plans.map((x) => x.id)),
+          })
+        : plan;
+    _plans.insert(0, p);
     _commit();
   }
 
@@ -7097,9 +7120,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
     String fmt(DateTime d) =>
         '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final planId = _newUniqueId('plan_${t.id}', _plans.map((p) => p.id));
+    final stepSuffix = planId.substring('plan_${t.id}_'.length);
     final plan = FamilyPlan(
-      id: 'plan_${t.id}_$stamp',
+      id: planId,
       title: title,
       startDate: fmt(start),
       endDate: fmt(end),
@@ -7107,7 +7131,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       steps: [
         for (var i = 0; i < t.steps.length; i++)
           PlanStep(
-            id: 'st_${stamp}_$i',
+            id: 'st_${stepSuffix}_$i',
             title: t.steps[i],
             dueDate: fmt(_templateStepDue(t, i, start, end)),
           ),
@@ -7205,7 +7229,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     } else {
       final now = DateTime.now();
       addExpense(ExpenseRecord(
-        id: 'exp_plan_${now.microsecondsSinceEpoch}',
+        id: _newUniqueId('exp_plan', _expenses.map((e) => e.id)),
         title: label,
         amount: amount,
         category: 'Kế hoạch',
@@ -7364,7 +7388,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   void addHeritageArticle(HeritageArticle article) {
-    _heritageArticles.insert(0, article);
+    final a = article.id.isEmpty
+        ? HeritageArticle.fromJson({
+            ...article.toJson(),
+            'id': _newUniqueId('her', _heritageArticles.map((x) => x.id)),
+          })
+        : article;
+    _heritageArticles.insert(0, a);
     _commit();
   }
 
@@ -7975,7 +8005,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final hh = now.hour.toString().padLeft(2, '0');
     final mm = now.minute.toString().padLeft(2, '0');
     final cleanMsg = message.trim();
-    final id = 'lm_${now.millisecondsSinceEpoch}';
+    final id = _newUniqueId('lm', _loveMessages.map((m) => m.id));
     _loveMessages.insert(
       0,
       LoveMessage(
@@ -8982,7 +9012,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (rootId == null && !canPostToChannel(channel)) return null;
 
     final msg = FamilyMessage(
-      id: 'fmsg_${now.microsecondsSinceEpoch}',
+      id: _newUniqueId('fmsg', _familyMessages.map((m) => m.id)),
       channel: channel,
       threadRootId: rootId,
       participantIds: participants,
@@ -9031,7 +9061,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final mm = now.minute.toString().padLeft(2, '0');
     final senderName = _userProfile.fullName;
     final msg = FamilyMessage(
-      id: 'sreply_${now.microsecondsSinceEpoch}',
+      id: _newUniqueId('sreply', _familyMessages.map((m) => m.id)),
       channel: MessageChannelType.seniorMailbox,
       senderPersonId: currentActorPersonId,
       senderName: senderName,
@@ -9152,7 +9182,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       return false;
     }
     addExpense(ExpenseRecord(
-      id: 'exp_msg_${DateTime.now().millisecondsSinceEpoch}',
+      id: _newUniqueId('exp_msg', _expenses.map((e) => e.id)),
       title: msg.detectedExpenseTitle ?? msg.content,
       amount: msg.detectedExpenseAmount!.round(),
       category: 'Mua sắm',
@@ -9173,7 +9203,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final msg = _familyMessages[idx];
     if (msg.convertedToTask) return false;
     addTask(HouseholdTask(
-      id: 'task_msg_${DateTime.now().millisecondsSinceEpoch}',
+      id: _newUniqueId('task_msg', _tasks.map((t) => t.id)),
       title: msg.content.length > 72
           ? '${msg.content.substring(0, 72)}...'
           : msg.content,
@@ -9314,7 +9344,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     String note = '',
   }) {
     final now = DateTime.now();
-    final id = 'inv_${now.microsecondsSinceEpoch}';
+    final id = _newUniqueId('inv', _invitations.map((i) => i.id));
     final dateLabel = invitationDateLabel(eventDate);
     final deadlineIso = deadline == null
         ? null
@@ -9485,7 +9515,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final record = EventRsvp(
       id: idx != -1
           ? _eventRsvps[idx].id
-          : 'rsvp_${DateTime.now().microsecondsSinceEpoch}',
+          : _newUniqueId('rsvp', _eventRsvps.map((r) => r.id)),
       eventId: eventId,
       eventTitle: eventTitle,
       space: space,
@@ -10185,7 +10215,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         .join(', ');
     final now = DateTime.now();
     final record = ExpenseRecord(
-      id: 'exp_shop_${now.microsecondsSinceEpoch}',
+      id: _newUniqueId('exp_shop', _expenses.map((e) => e.id)),
       title: title,
       amount: total,
       category: 'Sinh hoạt',
@@ -10392,7 +10422,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   void addExpense(ExpenseRecord record) {
-    _expenses.insert(0, record);
+    final r = record.id.isEmpty
+        ? ExpenseRecord.fromJson({
+            ...record.toJson(),
+            'id': _newUniqueId('exp', _expenses.map((e) => e.id)),
+          })
+        : record;
+    _expenses.insert(0, r);
     _commit();
   }
 
@@ -10706,7 +10742,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
     if (toFinance && costAdded) {
       addExpense(ExpenseRecord(
-        id: 'exp_visit_${v.id}_${DateTime.now().microsecondsSinceEpoch}',
+        id: _newUniqueId('exp_visit_${v.id}', _expenses.map((e) => e.id)),
         title: 'Khám bệnh: ${v.personName}${v.diagnosis.isNotEmpty ? ' (${v.diagnosis})' : ''}',
         amount: v.cost,
         category: 'Y tế',
@@ -10722,7 +10758,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   HouseholdTask? addRevisitTask(MedicalVisit v, {List<String> assigneeIds = const [], String assignee = ''}) {
     if (parseDdMmYyyy(v.nextVisit) == null) return null;
     final t = HouseholdTask(
-      id: 'task_revisit_${v.id}_${DateTime.now().millisecondsSinceEpoch}',
+      id: _newUniqueId('task_revisit_${v.id}', _tasks.map((t) => t.id)),
       title: 'Đưa ${v.personName} đi tái khám${v.place.isNotEmpty ? ' ở ${v.place}' : ''}',
       assignee: assignee.isEmpty ? 'Chưa giao' : assignee,
       assigneeIds: assigneeIds,
@@ -11407,7 +11443,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   ExpenseRecord _assetExpense(String title, int cost, AppSpace space, String category) {
     final e = ExpenseRecord(
-      id: 'exp_${DateTime.now().microsecondsSinceEpoch}',
+      id: _newUniqueId('exp', _expenses.map((e) => e.id)),
       title: title,
       amount: cost,
       category: category,
@@ -11751,11 +11787,17 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   bool saveScholarshipRound(ScholarshipRound r) {
     if (!canReviewScholarship) return false;
-    final i = _scholarshipRounds.indexWhere((x) => x.id == r.id);
+    final round = r.id.isEmpty
+        ? ScholarshipRound.fromJson({
+            ...r.toJson(),
+            'id': _newUniqueId('sr', _scholarshipRounds.map((x) => x.id)),
+          })
+        : r;
+    final i = _scholarshipRounds.indexWhere((x) => x.id == round.id);
     if (i == -1) {
-      _scholarshipRounds.add(r);
+      _scholarshipRounds.add(round);
     } else {
-      _scholarshipRounds[i] = r;
+      _scholarshipRounds[i] = round;
     }
     _commit();
     return true;
@@ -11820,7 +11862,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
     final round = openScholarshipRound;
     final sub = ScholarshipSubmission(
-      id: 'ss_${DateTime.now().microsecondsSinceEpoch}',
+      id: _newUniqueId('ss', _scholarshipSubmissions.map((s) => s.id)),
       studentName: studentName.trim(),
       personId: personId,
       achievement: achievement.trim(),
@@ -12158,7 +12200,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   static final math.Random _fundIdRandom = math.Random.secure();
   static const _fundIdChars = '0123456789abcdefghijklmnopqrstuvwxyz';
 
-  String _newFundId(String prefix) {
+  String _newUniqueId(
+    String prefix, [
+    Iterable<String> existingIds = const [],
+  ]) {
+    final existing =
+        existingIds is Set<String> ? existingIds : existingIds.toSet();
     while (true) {
       final us = DateTime.now().microsecondsSinceEpoch;
       final suffix = String.fromCharCodes([
@@ -12166,12 +12213,17 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           _fundIdChars.codeUnitAt(_fundIdRandom.nextInt(_fundIdChars.length)),
       ]);
       final id = '${prefix}_${us}_$suffix';
-      if (!_fundEntries.any((e) => e.id == id) &&
-          !_fundCampaigns.any((c) => c.id == id)) {
-        return id;
-      }
+      if (!existing.contains(id)) return id;
     }
   }
+
+  String _newFundId(String prefix) => _newUniqueId(
+        prefix,
+        [
+          for (final e in _fundEntries) e.id,
+          for (final c in _fundCampaigns) c.id,
+        ],
+      );
 
   FundCampaign createFundCampaign({
     required String title,
@@ -12622,7 +12674,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _sharedNotes.insert(
       0,
       SharedNote(
-        id: 'note_${DateTime.now().millisecondsSinceEpoch}',
+        id: _newUniqueId('note', _sharedNotes.map((n) => n.id)),
         title: title.trim(),
         content: content.trim(),
         updatedBy: actingDisplayName,
@@ -12700,7 +12752,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// The board writes straight onto the golden board (no submission).
   bool addScholarshipAward(ScholarshipAward award) {
     if (!canReviewScholarship) return false;
-    _scholarshipAwards.insert(0, award);
+    final a = award.id.isEmpty
+        ? ScholarshipAward.fromJson({
+            ...award.toJson(),
+            'id': _newUniqueId('aw', _scholarshipAwards.map((x) => x.id)),
+          })
+        : award;
+    _scholarshipAwards.insert(0, a);
     _commit();
     return true;
   }
@@ -12916,8 +12974,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       List.unmodifiable(_customEvents);
 
   void addCustomEvent(CustomCalendarEvent event) {
-    _customEvents.add(event);
-    unawaited(_scheduleEventReminder(event));
+    final e = event.id.isEmpty
+        ? CustomCalendarEvent.fromJson({
+            ...event.toJson(),
+            'id': _newUniqueId('ev', _customEvents.map((x) => x.id)),
+          })
+        : event;
+    _customEvents.add(e);
+    unawaited(_scheduleEventReminder(e));
     _commit();
   }
 
