@@ -1391,6 +1391,9 @@ class SyncEngine {
             // Bản vọng lại của chính máy này: chỉ ô đếm cần tính lại.
             if (r.counterFields.isEmpty || rem == null || l == null) {
               if (!_deepEq(l, rem)) pendingLeft = true;
+              if (key == 'clanEdges' && rem == null && s != null && l == null) {
+                localChanged = true;
+              }
               continue;
             }
             final n =
@@ -1404,6 +1407,8 @@ class SyncEngine {
           if (rem == null) {
             if (li != -1 && !r.upsertOnly) {
               list.removeAt(li);
+              localChanged = true;
+            } else if (key == 'clanEdges' && s != null && !r.upsertOnly) {
               localChanged = true;
             }
             continue;
@@ -1491,11 +1496,56 @@ class SyncEngine {
     } else {
       _shadow[key] = newShadow;
     }
+    if (localChanged &&
+        !pendingLeft &&
+        _hasGenealogyCascadePush(key, json, newLocal)) {
+      pendingLeft = true;
+    }
     _saveAll();
     _lastSyncedAt = DateTime.now();
     // Sau khi trộn mà máy vẫn khác server (ví dụ hai máy sửa cùng lúc),
     // gửi lại để hai bên khớp nhau.
     if (pendingLeft) _schedulePush();
     return true;
+  }
+
+  /// Khi xoá một người trong `clanPersons`, `mergeRemote` có thể tự gỡ
+  /// `parentId`/`motherId`/`spouseId` của thành viên khác hoặc bỏ cạnh liên quan
+  /// làm bản chiếu trên máy lệch khỏi `_shadow`: khi đó cần hẹn gửi lại.
+  bool _hasGenealogyCascadePush(
+    String key,
+    Map<String, dynamic> beforeWorking,
+    Object? appliedLocal,
+  ) {
+    if (key != 'clanPersons') return false;
+    final r = _routeFor('clanPersons');
+    if (r == null || appliedLocal is! List) return false;
+    final beforeList = beforeWorking['clanPersons'];
+    if (beforeList is! List) return false;
+    final nextIds = <String>{
+      for (final item in appliedLocal)
+        if (_idOf(r, item) case final id?) id,
+    };
+    final hadRemoval = beforeList.any((item) {
+      if (!_inScope(_space.scope, r, item)) return false;
+      final id = _idOf(r, item);
+      return id != null && !nextIds.contains(id);
+    });
+    if (!hadRemoval) return false;
+    final cascadeRoutes = [
+      for (final route in _space.routes)
+        if (route.jsonKey == 'clanPersons' || route.jsonKey == 'clanEdges')
+          route,
+    ];
+    if (cascadeRoutes.isEmpty) return false;
+    final after = _writableOnly(_space.project(_state.toJson()));
+    final ops = diffForScope(
+      before: _shadow,
+      after: after,
+      scope: _space.scope,
+      basePath: _base,
+      routes: cascadeRoutes,
+    );
+    return ops.isNotEmpty;
   }
 }

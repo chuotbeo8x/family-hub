@@ -949,6 +949,9 @@ class GenealogyState extends ChangeNotifier {
       if (m.parentId == id) {
         m = m.copyWith(clearParent: true);
       }
+      if (m.motherId == id) {
+        m = m.copyWith(clearMother: true);
+      }
       if (m.spouseId == id) {
         m = m.copyWith(clearSpouse: true);
       }
@@ -1548,6 +1551,11 @@ class GenealogyState extends ChangeNotifier {
           m = m.copyWith(clearParent: true);
           changed = true;
         }
+        if (m.motherId != null &&
+            effectiveRemovedPersons.contains(m.motherId)) {
+          m = m.copyWith(clearMother: true);
+          changed = true;
+        }
         if (m.spouseId != null &&
             effectiveRemovedPersons.contains(m.spouseId)) {
           m = m.copyWith(clearSpouse: true);
@@ -1577,6 +1585,10 @@ class GenealogyState extends ChangeNotifier {
             protectedLocalIds.contains(incoming.to)) {
           continue;
         }
+        if (effectiveRemovedPersons.contains(incoming.from) ||
+            effectiveRemovedPersons.contains(incoming.to)) {
+          continue;
+        }
         final docId = edgeDocId(incoming.toJson());
         final idx = edgeIndexById[docId];
         if (idx == null) {
@@ -1586,6 +1598,17 @@ class GenealogyState extends ChangeNotifier {
           _edges[idx] = incoming;
         }
       }
+    }
+
+    if (parsedPersons != null) {
+      final memberIds = {for (final m in _members) m.id};
+      _edges.removeWhere((e) {
+        if (protectedLocalIds.contains(e.from) &&
+            protectedLocalIds.contains(e.to)) {
+          return false;
+        }
+        return !memberIds.contains(e.from) || !memberIds.contains(e.to);
+      });
     }
 
     if (parsedEdits != null && parsedEdits.isNotEmpty) {

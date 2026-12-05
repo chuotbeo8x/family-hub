@@ -478,18 +478,139 @@ void main() {
     await _settle();
     await a.engine.flush();
     await _settle();
-    await b.engine.flush();
+    // Chờ vượt qua debounce 800 ms để B tự đẩy lại p_kid_b (parentId: null)
+    // sau khi xử lý cascade xoá p_del2 từ A mà không cần flush thủ công.
+    await Future<void>.delayed(const Duration(milliseconds: 950));
     await _settle();
 
     expect(a.state.genealogy.findMember('p_del2'), isNull);
     expect(b.state.genealogy.findMember('p_del2'), isNull);
+    expect(
+      await a.remote.getDoc('clans/$_clanId/clanPersons', 'p_del2'),
+      isNull,
+    );
     expect(b.state.genealogy.findMember('p_kid_b')!.parentId, isNull);
     expect(a.state.genealogy.findMember('p_kid_b')!.parentId, isNull);
+    expect(
+      (await a.remote.getDoc('clans/$_clanId/clanPersons', 'p_kid_b'))![
+          'parentId'],
+      isNull,
+    );
+    expect(
+      a.state.genealogy.edges
+          .any((e) => e.from == 'p_del2' || e.to == 'p_del2'),
+      isFalse,
+    );
     expect(
       b.state.genealogy.edges
           .any((e) => e.from == 'p_del2' || e.to == 'p_del2'),
       isFalse,
     );
+    final serverEdges = await a.remote.fetchAll('clans/$_clanId/clanEdges');
+    expect(
+      serverEdges.values
+          .any((e) => e['from'] == 'p_del2' || e['to'] == 'p_del2'),
+      isFalse,
+    );
+  });
+
+  test(
+      'xoá người khi máy kia tắt app: mở lại (_pull rồi _push) không giữ cạnh lơ lửng của người đã xoá',
+      () async {
+    seedSharedTree();
+    a.state.genealogy.addMember(_member(
+      'p_del2',
+      'Người Sẽ Xoá 2',
+      parentId: 'p_root',
+    ));
+    await a.engine.flush();
+    await _settle();
+    expect(b.state.genealogy.findMember('p_del2'), isNotNull);
+
+    // B tắt app (không còn watch), ở offline thêm con p_kid_b và vợ/chồng cho p_del2 rồi lưu máy.
+    await b.engine.stop();
+    b.state.genealogy.addChildOf(
+      b.state.genealogy.findMember('p_del2')!,
+      id: 'p_kid_b',
+      name: 'Con Thêm Lúc Tắt',
+      gender: 'male',
+    );
+    b.state.genealogy.addSpouseOf(
+      b.state.genealogy.findMember('p_del2')!,
+      name: 'Vợ Thêm Lúc Tắt',
+    );
+    expect(
+      b.state.genealogy.edges.any(
+        (e) =>
+            e.type == 'PARENT_CHILD' &&
+            e.from == 'p_del2' &&
+            e.to == 'p_kid_b',
+      ),
+      isTrue,
+    );
+    expect(
+      b.state.genealogy.edges
+          .any((e) => e.type == 'SPOUSE' && (e.from == 'p_del2' || e.to == 'p_del2')),
+      isTrue,
+    );
+    await b.state.flushPersistence();
+    b.state.dispose();
+
+    // Trong lúc B tắt app, A xoá p_del2 và đẩy lên server.
+    a.state.genealogy.removeMember('p_del2');
+    await a.engine.flush();
+    await _settle();
+
+    // B mở lại app từ dữ liệu lưu trên máy: startSpace chạy _pull() rồi _push().
+    await b.reopen();
+    await b.start();
+    await _settle();
+
+    expect(a.state.genealogy.findMember('p_del2'), isNull);
+    expect(b.state.genealogy.findMember('p_del2'), isNull);
+    expect(
+      await a.remote.getDoc('clans/$_clanId/clanPersons', 'p_del2'),
+      isNull,
+    );
+    expect(b.state.genealogy.findMember('p_kid_b')!.parentId, isNull);
+    expect(a.state.genealogy.findMember('p_kid_b')!.parentId, isNull);
+    expect(
+      (await a.remote.getDoc('clans/$_clanId/clanPersons', 'p_kid_b'))![
+          'parentId'],
+      isNull,
+    );
+    expect(
+      b.state.genealogy.edges
+          .any((e) => e.from == 'p_del2' || e.to == 'p_del2'),
+      isFalse,
+    );
+    expect(
+      a.state.genealogy.edges
+          .any((e) => e.from == 'p_del2' || e.to == 'p_del2'),
+      isFalse,
+    );
+    final serverEdges = await a.remote.fetchAll('clans/$_clanId/clanEdges');
+    expect(
+      serverEdges.values
+          .any((e) => e['from'] == 'p_del2' || e['to'] == 'p_del2'),
+      isFalse,
+    );
+    expect(
+      serverEdges.keys.any((id) => id.contains('p_del2')),
+      isFalse,
+    );
+    final spouseOnB = b.state.genealogy.members
+        .singleWhere((m) => m.name == 'Vợ Thêm Lúc Tắt');
+    final spouseOnA = a.state.genealogy.findMember(spouseOnB.id);
+    expect(spouseOnA, isNotNull);
+    expect(spouseOnB.spouseId, isNull);
+    expect(spouseOnA!.spouseId, isNull);
+
+    final opsAfter = backend.opsApplied;
+    await a.engine.flush();
+    await b.engine.flush();
+    await _settle();
+    expect(backend.opsApplied, opsAfter);
   });
 
   test('người tôi không đổi và không ghi đè hồ sơ cá nhân', () async {

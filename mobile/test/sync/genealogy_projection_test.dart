@@ -273,6 +273,46 @@ void main() {
         g.edges.any((e) => e.from == 'm7' && e.to == 'm6'),
         isTrue,
       );
+
+      // Khi parsedEdges vẫn chứa cạnh nối tới người trong removedPersons thì không thêm lại cạnh lơ lửng,
+      // đồng thời clear motherId khi mẹ bị xoá từ xa hoặc trực tiếp bằng removeMember.
+      final g2 = GenealogyState.sample();
+      g2.addMember(const ClanMember(
+        id: 'm_kid',
+        name: 'Con Của Mai',
+        relation: 'Con',
+        branch: 'Chi 2 (Thứ)',
+        generation: 4,
+        parentId: 'm5',
+        motherId: 'm6',
+        side: 'PATERNAL',
+      ));
+      g2.mergeRemote(
+        removedPersons: {'m6'},
+        edges: [
+          {'from': 'm5', 'to': 'm6', 'type': 'SPOUSE'},
+          {'from': 'm7', 'to': 'm6', 'type': 'PARENT_CHILD'},
+        ],
+        clanSide: 'noi',
+      );
+      expect(g2.findMember('m6'), isNull);
+      expect(g2.findMember('m_kid')!.motherId, isNull);
+      expect(g2.findMember('m5')!.spouseId, isNull);
+      expect(g2.edges.any((e) => e.from == 'm6' || e.to == 'm6'), isFalse);
+
+      final g3 = GenealogyState.sample();
+      g3.addMember(const ClanMember(
+        id: 'm_kid2',
+        name: 'Con Của Mai 2',
+        relation: 'Con',
+        branch: 'Chi 2 (Thứ)',
+        generation: 4,
+        parentId: 'm5',
+        motherId: 'm6',
+        side: 'PATERNAL',
+      ));
+      g3.removeMember('m6');
+      expect(g3.findMember('m_kid2')!.motherId, isNull);
     });
 
     test('mergeRemote lỗi giữa chừng giữ nguyên toàn bộ cây cũ', () {
@@ -493,9 +533,19 @@ void main() {
         state.spaceSettings(AppSpace.clan).copyWith(clanSide: 'ngoai'),
       );
 
-      // Server gửi họ ngoại (m6, m7) + cạnh SPOUSE đảo chiều m6->m5 (divorced).
+      // Server gửi họ ngoại (m5 SELF, m6 SPOUSE, m7 MATERNAL) + cạnh SPOUSE đảo chiều m6->m5 (divorced).
       state.applyRemoteJson({
         'clanPersons': [
+          {
+            'id': 'm5',
+            'name': 'Nguyễn Hùng',
+            'relation': 'Tôi (Chủ hộ)',
+            'branch': 'Chi 2 (Thứ)',
+            'generation': 3,
+            'parentId': 'm3',
+            'spouseId': 'm6',
+            'side': 'SELF',
+          },
           {
             'id': 'm6',
             'name': 'Trần Thị Mai',
