@@ -51,11 +51,11 @@ File APK đầu ra trong `mobile/build/app/outputs/flutter-apk/`:
 
 `build/symbols` giữ bảng ký hiệu để đọc báo lỗi của bản đã làm rối mã; không commit, nhưng nên lưu lại cho mỗi bản phát hành.
 
-### 3. Cài Firebase (đăng nhập và đồng bộ Gia đình)
+### 3. Cài Firebase (đăng nhập, đồng bộ Gia đình và Dòng họ)
 
 Project Firebase `gia-ky` đã tạo sẵn: Firestore ở `asia-southeast1`, đăng nhập Google và Email/Mật khẩu đã bật, app Android `com.giaky.familyhub` đã thêm. File cấu hình nằm ở `mobile/android/app/google-services.json`. Thiếu file này thì app vẫn chạy bình thường, chỉ không có đăng nhập và đồng bộ (màn chào chỉ có dùng trên máy và dùng thử).
 
-**Quan trọng:** Firestore được tạo ở chế độ production, nghĩa là chặn mọi lượt đọc ghi cho tới khi đưa luật lên. Trước khi thử đồng bộ lần đầu và sau mỗi lần sửa `firebase/firestore.rules` (bao gồm bản luật mới cho thành viên và ông bà tự đổi tên trong `members/{uid}`), cần đưa luật lên máy chủ:
+**Quan trọng:** Firestore được tạo ở chế độ production, nghĩa là chặn mọi lượt đọc ghi cho tới khi đưa luật lên. Trước khi thử nghiệm và sau mỗi lần sửa `firebase/firestore.rules`, cần chạy `npx firebase deploy --only firestore:rules,firestore:indexes --project gia-ky` để đưa bản luật mới nhất (bao gồm cả `families/{fid}` và 23 collection dưới `clans/{cid}`, `clanInvites/{code}`, `users/{uid}`, phân quyền 4 cấp + 4 nhiệm vụ + chi) lên máy chủ:
 
 ```bash
 cd firebase
@@ -71,7 +71,7 @@ cd firebase
 npm test
 ```
 
-Cách dữ liệu nằm trên server và quyền của từng mức (quản trị, thành viên, ông bà) ghi ở đầu file `firebase/firestore.rules`.
+Cách dữ liệu nằm trên server và quyền của từng mức ở Gia đình (quản trị, thành viên, ông bà) lẫn Dòng họ (4 cấp, 4 nhiệm vụ và chi) ghi ở đầu file `firebase/firestore.rules`.
 
 **Tài khoản, hồ sơ và đồng bộ Gia đình hiện hỗ trợ:**
 - Tài khoản mới bắt đầu bằng sổ trống; chế độ "Dùng thử" chạy trên kho mẫu riêng (`family_hub_demo`), không gửi lên máy chủ và thoát ra không ảnh hưởng sổ thật hay Két.
@@ -83,3 +83,12 @@ Cách dữ liệu nằm trên server và quyền của từng mức (quản tr�
 - Đồng bộ hồ sơ người trong nhà và ngân sách gia đình (ngân sách cá nhân, quỹ họ và khuyến học vẫn ở lại máy, không lẫn lên dữ liệu nhà).
 - Mở app lúc mất mạng vẫn lưu được thay đổi, xếp hàng gửi khi có mạng và giữ nguyên sửa đổi chưa gửi.
 - Mã máy và trạng thái đồng bộ lưu ở kho riêng (`family_hub_sync.db`), tách khỏi bản sao lưu Android để đổi máy không bị trùng mã máy.
+
+**Đồng bộ Dòng họ hiện hỗ trợ:**
+- Lập họ trên máy chủ qua `clans/{cid}`, tạo mã mời có hạn và lượt dùng cho cấp `member` hoặc `viewer` (`clanInvites/{code}`), vào họ bằng mã (tự khớp hồ sơ sẵn có hoặc gửi yêu cầu chờ duyệt gán `personId`).
+- Tách rõ "Rời họ" (chỉ rời khỏi họ trên máy chủ, giữ nguyên Gia đình, Cá nhân, Két và phiên Firebase) và "Đăng xuất" (xoá sạch cả hai không gian Gia đình và Dòng họ trên máy); dữ liệu Dùng thử (`family_hub_demo`) tách biệt hoàn toàn.
+- Đồng bộ gia phả theo từng người (`clanPersons`) và từng cạnh (`clanEdges`): chỉ gửi đúng phía đang gắn (Nội hoặc Ngoại), giữ nguyên nhánh còn lại và `egoMemberId` của từng máy, không chép tên hay số điện thoại sang hồ sơ người khác.
+- Quỹ họ theo từng đợt (`fundCampaigns`, `fundEntries`): chỉ thêm và giữ nguyên số tiền đã ghi, thủ quỹ xác nhận khoản chờ, giữ chế độ ẩn/hiện số tiền.
+- Khuyến học (`scholarshipRounds`, `scholarshipSubmissions`, `scholarshipAwards`), đề nghị sửa cây (`treeChanges`), bảng tin họ (`clanBroadcast`) và sinh mã ID ngẫu nhiên tránh trùng.
+- Phân quyền 4 cấp (`admin`, `manager` theo chi, `member`, `viewer` chỉ đọc) và 4 nhiệm vụ (`treasurer`, `scholarship`, `secretary`, `rites`) thống nhất giữa app và `firebase/firestore.rules`.
+- Màn Cài đặt → Dòng họ và tự khôi phục dữ liệu họ khi mở lại app hay đăng nhập trên máy mới (kể cả tài khoản chỉ gắn Dòng họ).

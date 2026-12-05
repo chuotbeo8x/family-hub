@@ -7,10 +7,11 @@ Tài liệu này dành cho phiên làm việc tiếp theo, để làm tiếp t�
 | Phần | Kế hoạch | Tình trạng |
 |---|---|---|
 | Phần 1: đồng bộ gia đình | `docs/superpowers/plans/2026-12-04-dong-bo-firebase.md` | Xong, đã kiểm tra tổng, đã build bản thử |
-| Phần 1.5: vá sau kiểm tra | `docs/superpowers/plans/2026-12-04-dong-bo-1-5.md` | Xong bước 1, 2, 3a, 3, 4. **Còn bước 5, 6** |
-| Phần 2: Dòng họ | `docs/superpowers/plans/2026-12-04-dong-bo-dong-ho.md` | Kế hoạch xong, chưa làm |
-| Phần 3: Thông báo đẩy | (chưa có) | Chưa viết kế hoạch. Ý chính nằm cuối kế hoạch phần 1 ("Các phần sau") |
-| Phần 4: Ảnh, web, Két | (chưa có) | Như trên |
+| Phần 1.5: vá sau kiểm tra | `docs/superpowers/plans/2026-12-04-dong-bo-1-5.md` | **Xong** (đã merge `main`) |
+| Tài khoản & Hồ sơ | `docs/superpowers/plans/2026-12-05-tai-khoan-ho-so.md` | **Xong** (669 test Flutter, đã merge `main`) |
+| Phần 2: Dòng họ | `docs/superpowers/plans/2026-12-04-dong-bo-dong-ho.md` | **Xong** (795 test Flutter + 81 test luật Firestore, không thêm cảnh báo mới; commit `04bcfb3`) |
+| Phần 3: Thông báo đẩy | (chưa có) | Bước tiếp theo. Ý chính nằm cuối kế hoạch phần 1 ("Các phần sau") |
+| Phần 4: Ảnh, web, Két | (chưa có) | Bước tiếp theo |
 
 Các commit của phần 1.5 (nhánh `claude/wonderful-sagan-es6zcz`, đã merge vào `main`):
 
@@ -29,9 +30,7 @@ Số test lúc dừng: 565, tất cả đều qua.
 2. Người trong nhà không tự vào họ theo nhau. Mỗi người tự nhập mã.
 3. Chỉ gửi lên phía của họ đó. Họ nội gửi bên nội, bản thân và vợ/chồng. Họ ngoại thì ngược lại.
 
-Kế hoạch Dòng họ đã viết theo đúng ba lựa chọn này. Việc cần sửa trong kế hoạch trước khi làm:
-- **Task 1:** phần "đổi quỹ và khuyến học sang `clan` + `retiredFromFamily`" đã làm ở bước 3a của 1.5. Task 1 chỉ còn bật phạm vi `clan` và `spaceSubKey`.
-- **Mục "Cần bạn quyết định":** đã có câu trả lời, ghi lại là "Đã chốt".
+Kế hoạch Dòng họ đã viết theo đúng ba lựa chọn này. Phần sửa kế hoạch (Task 1 thu gọn về bật phạm vi `clan` + `spaceSubKey` và ghi "Đã chốt" mục "Cần bạn quyết định") đã hoàn tất triển khai cùng toàn bộ Phần 2 Dòng họ (commit `04bcfb3`).
 
 ## 2. Cách làm tiếp
 
@@ -111,9 +110,8 @@ Minor deferred (để kiểm tra tổng của 1.5 phân loại):
 
 ## 6. Việc người dùng cần làm trên Firebase
 
-- **Ngay bây giờ (nếu chưa làm):** đưa luật lên.
+- **Cần làm ngay (trước khi thử trên điện thoại):** đưa bản luật `firebase/firestore.rules` mới nhất (đã gồm Phần 1, Tài khoản/Hồ sơ và Phần 2 Dòng họ) lên dự án `gia-ky`.
   - Cách 1: `cd firebase && npx firebase login && npx firebase deploy --only firestore:rules,firestore:indexes --project gia-ky`.
   - Cách 2: dán nội dung `firebase/firestore.rules` vào Console → Firestore → Rules → Publish.
-- **Sau phần 2:** đưa luật mới lên bằng cùng lệnh.
 - **Trước phần 3:** bật Cloud Functions và Cloud Messaging.
 - **Trước phần 4:** bật Storage và đăng ký app web.

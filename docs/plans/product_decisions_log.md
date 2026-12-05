@@ -42,6 +42,7 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - Nếu thành viên mới đã tự tạo Gia đình riêng trước đó, khi quét mã mời vào Dòng họ sẽ sử dụng cơ chế khớp & liên kết `Person` toàn cục (giữ nguyên dữ liệu Gia đình riêng, chỉ nối hồ sơ vào cây Dòng họ).
 
 - **Đã làm (28/11/2026, v15 nấc 1a):** vào họ chỉ bằng mã mời/QR; người đã có hồ sơ riêng (Gia đình riêng) vào họ thì dùng lại đúng hồ sơ đó, không tạo người mới; khớp số điện thoại / tên vẫn như trước.
+- **Đã làm (05/12/2026, đồng bộ Dòng họ — phần 2):** đưa luồng lập họ và tham gia họ lên Firestore (`clans/{cid}`, `clanInvites/{code}`); cấp `admin` hoặc `manager` (biên tập chi) tạo được mã mời có hạn và lượt dùng cho `member` hoặc `viewer`; vào họ bằng mã tự khớp `personId` hoặc gửi yêu cầu chờ duyệt gán hồ sơ, giữ nguyên dữ liệu Gia đình, Cá nhân và Két; tách riêng nút "Rời họ" không ảnh hưởng không gian nhà.
 ---
 
 ## DEC-004: Cơ chế Sáp nhập / Ghép nhánh Dòng họ khi nhiều người lỡ tự lập riêng
@@ -102,7 +103,7 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
     - *Gia phả:* Optimistic Locking (`version`) + **Lịch sử chỉnh sửa (Audit Log / Revision History)** để đối chiếu và khôi phục 1 chạm, không âm thầm mất dữ liệu.
   - **Ảnh & Két sắt:** Nén ảnh phía client (WebP/JPEG ~200–400KB) lưu Object Storage + cache thumbnail offline; tài liệu **Két sắt mã hóa đầu cuối (E2EE) ngay trên thiết bị trước khi upload**.
 
-
+- **Đã làm (05/12/2026, đồng bộ Dòng họ — phần 2):** nối chung bộ đồng bộ offline-first cho cả không gian Dòng họ (`clans/{cid}`) song song với Gia đình (`families/{fid}`) theo từng thực thể kèm shadow tách riêng (`family_hub_sync.db`), giữ nguyên Két và dữ liệu dùng thử (`family_hub_demo`) trên máy; riêng gia phả được chiếu thành từng người (`clanPersons`), từng cạnh (`clanEdges`) và lịch sử sửa cây (`treeEdits`) chỉ gửi đúng phía đang gắn (Nội hoặc Ngoại), giữ nguyên nhánh còn lại và `egoMemberId` của từng máy, không chép tên hay số điện thoại sang hồ sơ người khác; sinh mã ID ngẫu nhiên tránh trùng và hỗ trợ khôi phục khi đổi máy (kể cả tài khoản chỉ gắn họ). Phần ảnh và Két mã hoá đầu cuối làm ở Phần 4.
 ---
 
 ## DEC-008: Minh bạch Quỹ Họ & Đóng góp công đức (VietQR + Sổ cái không xóa dấu)
@@ -114,6 +115,7 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - **Không xóa trắng giao dịch quỹ:** Mọi khoản chi cho phép đính kèm ảnh hóa đơn; ghi nhầm chỉ được tạo **bút toán điều chỉnh (Void/Hoàn)** lưu vĩnh viễn trong lịch sử; hỗ trợ xuất **Báo cáo Thu–Chi PDF** 1 chạm để in dán tại Từ đường.
 
 - **Đã làm (28/11/2026, v16 nấc 2b):** Quỹ họ theo đợt (mục tiêu, hạn chót, đóng theo hộ / đinh / tuỳ tâm). Nút "Đóng góp" tạo mã VietQR động chuẩn Napas (EMVCo, có mã kiểm tra CRC) với số tài khoản thủ quỹ, số tiền và nội dung "Tên + Đợt" không dấu. Người chuyển bấm "Tôi đã chuyển khoản", khoản vào mục chờ để thủ quỹ xác nhận (cả trong Hộp thư > Cần duyệt). Mặc định ẩn số tiền với người ngoài. Sổ cái không xoá: ghi nhầm thì huỷ bằng bút toán điều chỉnh có lý do, khoản gốc vẫn còn và bị gạch. Khoản chi đính kèm ảnh hoá đơn. Xuất báo cáo Thu–Chi PDF để in. Mở từ thẻ "Quỹ họ theo đợt" ở Thu chi của Dòng họ. Dữ liệu chỉ nằm trên máy cho tới khi nối máy chủ.
+- **Đã làm (05/12/2026, đồng bộ Dòng họ — phần 2):** nối đồng bộ Firestore cho `fundAccount`, `fundCampaigns` và `fundEntries` dưới `clans/{cid}` (tách hẳn khỏi `families/`); sổ quỹ trên máy chủ chỉ cho phép thêm mới, khoá sửa/xoá khoản đã ghi để giữ nguyên số tiền, thủ quỹ xác nhận khoản chờ duyệt, hỗ trợ Ban khuyến học ghi chi trao thưởng và giữ chế độ ẩn/hiện số tiền công khai đồng bộ giữa app và `firebase/firestore.rules`.
 ---
 
 ## DEC-009: Tính kế thừa tài khoản (Digital Legacy) & Chống khóa chết dữ liệu
