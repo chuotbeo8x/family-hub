@@ -48,23 +48,12 @@
 
 ---
 
-## Cần người dùng quyết định
+## Đã chốt (chọn Lựa chọn A cho cả 4 mục)
 
-1. **Chính sách dùng Két giấy tờ trên bản Web:**
-   - **(Khuyên dùng) Lựa chọn A:** **Ẩn Két trên bản Web**, hiện thẻ báo rõ *"Két giấy tờ chỉ mở trên điện thoại để bảo vệ an toàn"* — loại trừ hoàn toàn nguy cơ quên đăng xuất trên máy công cộng hoặc tiện ích mở rộng trình duyệt đọc bộ nhớ Web.
-   - **Lựa chọn B:** Cho phép mở Két trên bản Web bằng cách nhập Mật khẩu Két giữ tạm trong RAM, tự khoá sau 5 phút hoặc khi đóng tab, tuyệt đối không lưu khoá xuống trình duyệt.
-
-2. **Cách mở Két trên máy thứ hai (an toàn và dễ dùng cho người lớn tuổi):**
-   - **(Khuyên dùng) Lựa chọn A:** Dùng **Mật khẩu Két riêng** (tối thiểu 8 ký tự, độc lập với mật khẩu Google, suy khoá bằng PBKDF2-HMAC-SHA256) **kèm Mã dự phòng 24 ký tự / mã QR** để in hoặc chép cất tủ (khôi phục được Két trên máy mới nếu lỡ quên mật khẩu Két; kèm cảnh báo đỏ ngay lúc bật).
-   - **Lựa chọn B:** Chỉ dùng Mật khẩu Két riêng, không tạo Mã dự phòng — gọn hơn 1 bước nhưng quên mật khẩu sẽ mất Két vĩnh viễn.
-
-3. **Phạm vi đồng bộ Két trong Phần 4:**
-   - **(Khuyên dùng) Lựa chọn A:** **Chỉ đồng bộ Két riêng theo tài khoản (`users/{uid}`)** — không gửi lên `families/` hay `clans/`, chỉ đúng chủ Két giải mã được (giấy tờ gia đình dùng chung tạm giữ chia sẻ khi xuất/in từng tờ).
-   - **Lựa chọn B:** Đồng bộ Két riêng ở Phần 4 và bổ sung phần chia sẻ Két gia đình bằng trao đổi khoá công khai giữa các thành viên ở giai đoạn sau.
-
-4. **Đồng bộ Ảnh đại diện giữa Hồ sơ cá nhân và Cây gia phả Dòng họ:**
-   - **(Khuyên dùng) Lựa chọn A:** Chọn 1 ảnh đại diện trong Hồ sơ cá nhân (nén tối đa 512x512px) → tự đồng bộ trong Gia đình (`families/{fid}/media/avatars/...`) và tự cập nhật sang ảnh chân dung `portraitPath` của chính mình trên cây Dòng họ nếu đã nối tài khoản; khi chưa có ảnh giữ vòng tròn chữ cái `PersonMonogramAvatar`.
-   - **Lựa chọn B:** Ảnh đại diện hồ sơ chỉ đồng bộ trong Gia đình; ảnh chân dung trên cây gia phả chỉnh riêng.
+1. **Chính sách dùng Két giấy tờ trên bản Web — Lựa chọn A:** **Ẩn Két trên bản Web**, hiện thẻ báo rõ *"Két giấy tờ chỉ mở trên điện thoại để bảo vệ an toàn"* — loại trừ hoàn toàn nguy cơ lộ bộ nhớ trên máy công cộng.
+2. **Cách mở Két trên máy thứ hai — Lựa chọn A:** Dùng **Mật khẩu Két riêng** (tối thiểu 8 ký tự, độc lập với mật khẩu Google, suy khoá bằng PBKDF2-HMAC-SHA256) **kèm Mã dự phòng 24 ký tự / mã QR** để in hoặc chép cất tủ (có cảnh báo đỏ ngay lúc bật).
+3. **Phạm vi đồng bộ Két trong Phần 4 — Lựa chọn A:** **Chỉ đồng bộ Két riêng theo tài khoản (`users/{uid}/vault*`)** — không gửi lên `families/` hay `clans/`, chỉ đúng chủ Két giải mã được.
+4. **Đồng bộ Ảnh đại diện giữa Hồ sơ cá nhân và Cây gia phả Dòng họ — Lựa chọn A:** Chọn 1 ảnh đại diện trong Hồ sơ cá nhân (nén tối đa 512x512px) → tự đồng bộ trong Gia đình (`families/{fid}/media/avatars/...`) và tự cập nhật sang ảnh chân dung `portraitPath` của chính mình trên cây Dòng họ nếu đã nối tài khoản; khi chưa có ảnh giữ vòng tròn chữ cái `PersonMonogramAvatar`.
 
 ---
 
@@ -227,7 +216,7 @@
   - `mobile/test/media/media_features_sync_test.dart`
 - Modify:
   - `firebase/functions/src/index.ts` (export triggers dọn ảnh khi xoá/cập nhật document trên các collection có ảnh dưới `families/{fid}/...` và `clans/{cid}/...`, **trừ** `fundEntries`)
-  - **Ảnh đại diện:** `mobile/lib/core/state/settings_models.dart` (`UserProfileSettings` thêm `String? avatarPath`, `SpaceMember` thêm `String? avatarPath`), `mobile/lib/core/state/identity_models.dart` (`PersonRecord` thêm `String? avatarPath`), `mobile/lib/core/state/app_state.dart` (`syncPersonFields`, `updateUserProfile`, `applyCloudMembers`, `clearFamilyData`/`clearClanData`/`clearAllAccountData` dọn cache ảnh; nếu quyết định mục 4 chốt Lựa chọn A và máy đang gắn họ, tự động gọi `copyOrReuploadRef` chép bản riêng sang `clans/{cid}/media/genealogy/{myClanPersonId}/...` để cập nhật `portraitPath` mà người họ khác nhà vẫn đọc được; chặn nút đổi ảnh đại diện khi `cloudLevel == 'senior'` khớp `storage.rules` và `firestore.rules:204`), `mobile/lib/core/widgets/hub_components.dart` (`PersonMonogramAvatar` dùng `HubRemoteImage` khi có `avatarPath` và giữ monogram khi rỗng), `mobile/lib/features/settings/presentation/settings_screen.dart` & `mobile/lib/features/members/presentation/member_profile_screen.dart` (nút chọn/đổi/xoá ảnh đại diện).
+  - **Ảnh đại diện:** `mobile/lib/core/state/settings_models.dart` (`UserProfileSettings` thêm `String? avatarPath`, `SpaceMember` thêm `String? avatarPath`), `mobile/lib/core/state/identity_models.dart` (`PersonRecord` thêm `String? avatarPath`), `mobile/lib/core/state/app_state.dart` (`syncPersonFields`, `updateUserProfile`, `applyCloudMembers`, `clearFamilyData`/`clearClanData`/`clearAllAccountData` dọn cache ảnh; theo Lựa chọn A đã chốt, khi máy đang gắn họ tự động gọi `copyOrReuploadRef` chép bản riêng sang `clans/{cid}/media/genealogy/{myClanPersonId}/...` để cập nhật `portraitPath` mà người họ khác nhà vẫn đọc được; chặn nút đổi ảnh đại diện khi `cloudLevel == 'senior'` khớp `storage.rules` và `firestore.rules:204`), `mobile/lib/core/widgets/hub_components.dart` (`PersonMonogramAvatar` dùng `HubRemoteImage` khi có `avatarPath` và giữ monogram khi rỗng), `mobile/lib/features/settings/presentation/settings_screen.dart` & `mobile/lib/features/members/presentation/member_profile_screen.dart` (nút chọn/đổi/xoá ảnh đại diện).
   - **Toàn bộ màn chọn & hiển thị ảnh còn lại (gỡ sạch `dart:io File`, `File(...).existsSync()` và `Image.file` ở cả 7 màn này; màn thứ 8 là `vault_screen.dart` xử lý ở Task 5):**
     - `mobile/lib/features/genealogy/presentation/genealogy_dual_view.dart` (`portraitPath`, `burialPhotoPath`, kể cả `File(...).existsSync()` dòng `532`, `741`)
     - `mobile/lib/features/notebook/presentation/heritage_module_view.dart` (`imagePath` / `imagePaths` qua getter `photos` của `HeritageArticle` ở `extra_module_models.dart:521-529`, kể cả `File(...).existsSync()` dòng `396`, `856`; chép sang đường dẫn không gian đích khi đổi `spaceOwner` giữa Gia đình/Dòng họ)
@@ -268,7 +257,7 @@
   - `mobile/lib/core/security/vault_file_store_web.dart`
 - Modify:
   - `mobile/pubspec.yaml` (thêm `flutter_secure_storage` cho Android/iOS)
-  - `mobile/lib/core/security/vault_crypto_service.dart` (bỏ `import 'dart:io'` và `path_provider` để biên dịch sạch trên Web; uỷ quyền đọc/ghi tệp `.enc` qua `VaultFileStore`; đổi kiểm tra sinh trắc học từ `Platform.is*` sang `!kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS)` từ `package:flutter/foundation.dart`; thêm `encryptBytesAndStore(Uint8List plainBytes, String docId)` và giữ giải mã v1 chỉ để nâng cấp tệp `.enc` cũ sang v2 bằng `DEK` ngẫu nhiên rồi xoá tệp v1)
+  - `mobile/lib/core/security/vault_crypto_service.dart` (bỏ `import 'dart:io'` và `path_provider` để biên dịch sạch trên Web; uỷ quyền đọc/ghi tệp `.enc` qua `VaultFileStore`; đổi kiểm tra sinh trắc học từ `Platform.is*` sang `!kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS)` từ `package:flutter/foundation.dart`; thêm `encryptBytesAndStore(Uint8List plainBytes, String docId)` và nâng cấp v1 → v2 theo đúng thứ tự chống mất dữ liệu khi tắt app giữa chừng: (1) giải mã tệp v1, (2) mã hoá ghi ra tệp v2 khoá/tên tách biệt, (3) đọc lại tệp v2 và giải mã xác minh khớp dữ liệu gốc, (4) cập nhật tham chiếu giấy tờ và lưu trạng thái, (5) chỉ sau khi bước 3 và 4 thành công mới xoá tệp v1 cũ — nếu ngắt/lỗi trước đó thì giữ nguyên tệp v1 và dọn tệp v2 dở để lần mở sau vẫn đọc được và nâng cấp lại)
   - `mobile/lib/core/state/app_state.dart` (`clearAllAccountData()` gọi `vaultKeyStorage.clearDek()` và dọn sạch toàn bộ tệp còn sót trong `VaultFileStore`)
   - `mobile/lib/features/vault/presentation/vault_screen.dart` (đọc ảnh từ `XFile.readAsBytes()` truyền `Uint8List` thay vì `File(path)`; vá 2 lỗi cũ: (1) dòng `911-913` `"Mở két khẩn cấp"` phải kiểm tra quyền admin hoặc xác thực PIN hợp lệ, không được mở thẳng khi Két đang khoá; (2) dòng `553-561` bọc `try/finally` xoá ngay tệp tạm `giay_to_*.jpg` sau khi chia sẻ xong, và sẽ bỏ hẳn `dart:io` / `path_provider` ở Task 7 qua `PlatformFileShare`)
 - Test:
@@ -287,7 +276,7 @@
     - `Uint8List decryptBytes(VaultEncryptedBytes encrypted, Uint8List dek, {required String aad})`
     - `VaultEncryptedBytes encryptJson(Map<String, dynamic> json, Uint8List dek, {required String aad})` & `Map<String, dynamic> decryptJson(...)`
 - Produces trong `vault_key_storage.dart`:
-  - `abstract class VaultKeyStorage`: `Future<void> saveDek(Uint8List dek)`, `Future<Uint8List?> readDek()`, `Future<void> clearDek()`. (Bản IO lưu vào `flutter_secure_storage` Android Keystore; bản Web chỉ giữ trong RAM hoặc theo quyết định mục 1).
+  - `abstract class VaultKeyStorage`: `Future<void> saveDek(Uint8List dek)`, `Future<Uint8List?> readDek()`, `Future<void> clearDek()`. (Bản IO lưu vào `flutter_secure_storage` Android Keystore; bản Web chỉ giữ trong RAM — Két bị ẩn trên Web theo Lựa chọn A đã chốt).
 - Produces trong `vault_file_store.dart`:
   - `abstract class VaultFileStore`: `writeEncryptedBytes(String fileId, Uint8List bytes)`, `readEncryptedBytes(String fileRef)`, `deleteEncryptedFile(String? fileRef)`, `clearAll()`.
 
@@ -296,7 +285,8 @@
   - `test('sửa 1 byte ciphertext hoặc sai AAD hoặc sai mật khẩu Két ném lỗi xác thực, không giải mã được')`
   - `test('đổi mật khẩu Két chỉ bọc lại DEK (unwrap bằng mã cũ, wrap bằng KEK mới), không phải mã hoá lại từng giấy tờ')`
   - `test('Mã dự phòng 24 ký tự mở được đúng DEK khi người dùng quên mật khẩu Két')`
-  - `test('chuyển đổi ngược tệp mã hoá v1 sang v2 dùng DEK mới thành công')`
+  - `test('nâng cấp Két v1 lên v2 mở được đầy đủ toàn bộ giấy tờ cũ (nội dung và ảnh trang)')`
+  - `test('nâng cấp Két v1 lên v2 bị ngắt giữa chừng trước khi xác minh mở được v2: giữ nguyên tệp v1, không mất giấy tờ, mở lại vẫn đọc được và nâng cấp lại thành công')`
   - `test('nút Mở két khẩn cấp ở màn Két khi đang khoá không tự mở được cho người không có quyền / chưa xác thực PIN')`
 - [ ] **Step 2:** Chạy `cd mobile && flutter test test/vault/vault_crypto_v2_test.dart`. Mong đợi FAIL.
 - [ ] **Step 3:** Thêm `flutter_secure_storage`, viết `vault_crypto_v2.dart`, `vault_key_storage*.dart`, `vault_file_store*.dart`, cập nhật `vault_crypto_service.dart`, `app_state.dart` và vá 2 lỗi trong `vault_screen.dart`.
@@ -409,7 +399,7 @@
   - `mobile/lib/core/cloud/firebase_bootstrap.dart` (dùng conditional import để bỏ `dart:io` trực tiếp, truyền `options: DefaultFirebaseOptions.currentPlatform` khi `kIsWeb`)
   - `mobile/lib/features/settings/presentation/settings_screen.dart` (trên Web ẩn các công tắc chuông báo thức cục bộ và sinh trắc học, hiện dòng giải thích ngắn gọn `"Nhắc giờ trên máy và mở khoá vân tay chỉ dùng trên điện thoại."`)
   - `mobile/lib/features/senior/presentation/emergency_card.dart` & `senior_dashboard_screen.dart` & `sos_screen.dart` (trên Web nút SOS không tự gọi điện thoại, thay bằng mở Thẻ khẩn cấp kèm lời nhắc `"Gọi 115 hoặc số người thân trực tiếp bằng điện thoại."`)
-  - `mobile/lib/features/vault/presentation/vault_screen.dart` & `mobile/lib/features/notebook/presentation/notebook_hub_screen.dart` (áp dụng chính xác quyết định Mục 1: nếu Lựa chọn A thì ẩn Két trên Web và hiện thẻ thông báo rõ *"Két giấy tờ chỉ mở trên điện thoại để bảo vệ an toàn"*; nếu Lựa chọn B thì mở bằng mật khẩu RAM-only và khoá sau 5 phút)
+  - `mobile/lib/features/vault/presentation/vault_screen.dart` & `mobile/lib/features/notebook/presentation/notebook_hub_screen.dart` (theo Lựa chọn A đã chốt: ẩn Két trên Web và hiện thẻ thông báo rõ *"Két giấy tờ chỉ mở trên điện thoại để bảo vệ an toàn"*)
   - `firebase/firebase.json` (thêm `"hosting": { "public": "../mobile/build/web", "ignore": ["firebase.json", "**/.*", "**/node_modules/**"], "rewrites": [{ "source": "**", "destination": "/index.html" }] }`)
 - Test:
   - `mobile/test/web/web_ui_guards_test.dart` (Create)

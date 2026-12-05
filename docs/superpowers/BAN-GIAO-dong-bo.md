@@ -10,8 +10,8 @@ Tài liệu này dành cho phiên làm việc tiếp theo, để làm tiếp t�
 | Phần 1.5: vá sau kiểm tra | `docs/superpowers/plans/2026-12-04-dong-bo-1-5.md` | **Xong** (đã merge `main`) |
 | Tài khoản & Hồ sơ | `docs/superpowers/plans/2026-12-05-tai-khoan-ho-so.md` | **Xong** (669 test Flutter, đã merge `main`) |
 | Phần 2: Dòng họ | `docs/superpowers/plans/2026-12-04-dong-bo-dong-ho.md` | **Xong** (795 test Flutter + 81 test luật Firestore, không thêm cảnh báo mới; commit `04bcfb3`) |
-| Phần 3: Thông báo đẩy | `docs/superpowers/plans/2026-12-06-thong-bao-day.md` | Kế hoạch xong, đang chờ chủ dự án duyệt (nhánh `claude/thong-bao-day`) |
-| Phần 4: Ảnh, web, Két | `docs/superpowers/plans/2026-12-06-anh-web-ket.md` | Kế hoạch xong, đang chờ chủ dự án duyệt (làm sau Phần 3 trên nhánh `claude/anh-web-ket`) |
+| Phần 3: Thông báo đẩy | `docs/superpowers/plans/2026-12-06-thong-bao-day.md` | **Đang triển khai** (đã duyệt, chọn A cho tất cả; nhánh `claude/thong-bao-day`) |
+| Phần 4: Ảnh, web, Két | `docs/superpowers/plans/2026-12-06-anh-web-ket.md` | **Đã duyệt** (chọn A cho tất cả; làm sau Phần 3 trên nhánh `claude/anh-web-ket`) |
 
 Các commit của phần 1.5 (nhánh `claude/wonderful-sagan-es6zcz`, đã merge vào `main`):
 
@@ -36,7 +36,7 @@ Kế hoạch Dòng họ đã viết theo đúng ba lựa chọn này. Phần s�
 
 1. Kiểm tra và cài đặt môi trường theo Mục 3 (`flutter`, Android SDK, Node 22 và Java cho Firebase Emulator).
 2. **Trước khi thử Phần 2 trên điện thoại:** đưa bản `firebase/firestore.rules` mới nhất lên dự án `gia-ky` theo Mục 6.
-3. **Phần 3 (Thông báo đẩy):** chờ chủ dự án duyệt `docs/superpowers/plans/2026-12-06-thong-bao-day.md` và trả lời mục "Cần người dùng quyết định", sau đó triển khai lần lượt từng task trên nhánh `claude/thong-bao-day` (mỗi task 1 agent mới làm, 1 agent mới kiểm tra; xong toàn nhánh thì kiểm tra tổng bằng model mạnh nhất, vá một lượt, cập nhật tài liệu, merge vào `main`, push và build APK v8). Lưu sổ tiến độ tại `.superpowers/sdd/2026-12-06-thong-bao-day/progress.md`.
+3. **Phần 3 (Thông báo đẩy):** đã duyệt `docs/superpowers/plans/2026-12-06-thong-bao-day.md` và chốt Lựa chọn A cho cả 4 mục; triển khai lần lượt từng task trên nhánh `claude/thong-bao-day` (mỗi task 1 agent mới làm, 1 agent mới kiểm tra; xong toàn nhánh thì kiểm tra tổng bằng model mạnh nhất, vá một lượt, cập nhật tài liệu, merge vào `main`, push và build APK v8). Lưu sổ tiến độ tại `.superpowers/sdd/2026-12-06-thong-bao-day/progress.md`.
 4. **Phần 4 (Ảnh, Web và Két):** chỉ bắt đầu **sau khi Phần 3 đã gộp vào `main`**. Tạo nhánh mới `claude/anh-web-ket` từ `main`, làm lần lượt từng task theo `docs/superpowers/plans/2026-12-06-anh-web-ket.md`, kiểm tra tổng bằng model mạnh nhất, vá một lượt, cập nhật tài liệu, merge vào `main`, push, build APK v8 và build web (`flutter build web --release`). Lưu sổ tiến độ tại `.superpowers/sdd/2026-12-06-anh-web-ket/progress.md`.
 
 Chọn model:
@@ -106,5 +106,5 @@ Minor deferred (để kiểm tra tổng của 1.5 phân loại):
 - **Cần làm ngay (trước khi thử trên điện thoại):** đưa bản luật `firebase/firestore.rules` mới nhất (đã gồm Phần 1, Tài khoản/Hồ sơ và Phần 2 Dòng họ) lên dự án `gia-ky`.
   - Cách 1: `cd firebase && npx firebase login && npx firebase deploy --only firestore:rules,firestore:indexes --project gia-ky`.
   - Cách 2: dán nội dung `firebase/firestore.rules` vào Console → Firestore → Rules → Publish.
-- **Trước phần 3:** bật Cloud Functions và Cloud Messaging.
+- **Khi đưa Phần 3 lên máy chủ (BẮT BUỘC làm CÙNG LÚC với cài APK v8 mới):** bật gói Blaze, Cloud Functions, Cloud Messaging và `iamcredentials.googleapis.com` (cho Custom Token `"Máy của ông bà"`), rồi deploy đồng thời `functions`, `firestore:rules` và `firestore:indexes` với lúc cài APK v8 mới (APK cũ sẽ không vào nhà/họ bằng mã mời được nữa).
 - **Trước phần 4:** bật Storage và đăng ký app web.

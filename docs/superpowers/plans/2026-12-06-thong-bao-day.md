@@ -50,23 +50,12 @@
 
 ---
 
-## Cần người dùng quyết định
+## Đã chốt (chọn Lựa chọn A cho cả 4 mục)
 
-1. **Cách đăng nhập không mật khẩu cho "Máy của ông bà" (mã mời cấp `senior`):**
-   - **(Khuyên dùng) Lựa chọn A:** Hàm callable `redeemSeniorInvite` dùng Firebase Admin SDK cấp **Custom Token** (gắn thẳng với tài khoản `senior_<familyId>_<id>`), app đăng nhập qua `signInWithCustomToken`. Không cần bật Anonymous Auth trên Firebase Console, dễ thu hồi và ghép lại đúng hồ sơ ông bà nếu đổi máy.
-   - **Lựa chọn B:** Bật nhà cung cấp Anonymous Auth trên Firebase Console để app gọi `signInAnonymously()` trước khi gọi hàm callable vào nhà.
-
-2. **Hiển thị nội dung tin nhắn riêng trên màn hình khoá:**
-   - **(Khuyên dùng) Lựa chọn A:** Mặc định ẩn nội dung chi tiết của tin nhắn riêng trên thông báo đẩy (chỉ hiện `"Tin nhắn mới từ <Tên người gửi>"`, bấm vào mở thẳng cuộc trò chuyện trong app); thêm công tắc trong Cài đặt nếu người dùng tự chọn bật xem trước.
-   - **Lựa chọn B:** Hiện sẵn 1 dòng nội dung rút gọn của cả tin nhóm và tin nhắn riêng trên thông báo đẩy.
-
-3. **Khung giờ và mốc ngày của hàm nhắc hằng ngày trên máy chủ:**
-   - **(Khuyên dùng) Lựa chọn A:** Chạy 1 lần/ngày lúc **07:30 giờ Việt Nam (`Asia/Ho_Chi_Minh`)**; nhắc ngày giỗ trước `anniversaryRemindDaysBefore` (mặc định **3 ngày**) và đúng ngày giỗ (**0 ngày**); nhắc hạn đăng kiểm, bảo hiểm và phí đường bộ xe trước **30 ngày, 7 ngày và 1 ngày**.
-   - **Lựa chọn B:** Chạy 1 lần/ngày lúc **08:00 giờ Việt Nam**, mỗi loại chỉ nhắc 1 mốc trước hạn (3 ngày cho ngày giỗ, 7 ngày cho hạn xe).
-
-4. **Cách áp dụng Giờ yên tĩnh (`quietHoursEnabled`, mặc định `22:00–06:30`) cho thông báo đẩy:**
-   - **(Khuyên dùng) Lựa chọn A:** Trong khung giờ yên tĩnh của từng máy (đồng bộ qua `users/{uid}/devices/{deviceId}`), Cloud Functions tạm không gửi các thông báo thường (tin nhắn, việc mới, lời mời, người mới vào); riêng **SOS luôn gửi ngay mức khẩn cấp, không bao giờ bị chặn**.
-   - **Lựa chọn B:** Cloud Functions vẫn gửi mọi thông báo đẩy theo từng công tắc bật/tắt, để chế độ Không làm phiền của điện thoại tự xử lý âm lượng theo giờ.
+1. **Cách đăng nhập không mật khẩu cho "Máy của ông bà" — Lựa chọn A:** Hàm callable `redeemSeniorInvite` dùng Firebase Admin SDK cấp **Custom Token** (gắn thẳng với tài khoản `senior_<familyId>_<id>`), app đăng nhập qua `signInWithCustomToken`. Không cần bật Anonymous Auth trên Firebase Console, dễ thu hồi và ghép lại đúng hồ sơ ông bà nếu đổi máy.
+2. **Hiển thị nội dung tin nhắn riêng trên màn hình khoá — Lựa chọn A:** Mặc định ẩn nội dung chi tiết của tin nhắn riêng trên thông báo đẩy (chỉ hiện `"Tin nhắn mới từ <Tên người gửi>"`, bấm vào mở thẳng cuộc trò chuyện trong app); thêm công tắc trong Cài đặt nếu người dùng tự chọn bật xem trước.
+3. **Khung giờ và mốc ngày của hàm nhắc hằng ngày trên máy chủ — Lựa chọn A:** Chạy 1 lần/ngày lúc **07:30 giờ Việt Nam (`Asia/Ho_Chi_Minh`)**; nhắc ngày giỗ trước `anniversaryRemindDaysBefore` (mặc định **3 ngày**) và đúng ngày giỗ (**0 ngày**); nhắc hạn đăng kiểm, bảo hiểm và phí đường bộ xe trước **30 ngày, 7 ngày và 1 ngày**.
+4. **Cách áp dụng Giờ yên tĩnh (`quietHoursEnabled`, mặc định `22:00–06:30`) — Lựa chọn A:** Trong khung giờ yên tĩnh của từng máy (đồng bộ qua `users/{uid}/devices/{deviceId}`), Cloud Functions tạm không gửi các thông báo thường; riêng **SOS luôn gửi ngay mức khẩn cấp, không bao giờ bị chặn**.
 
 ---
 
@@ -172,13 +161,14 @@
     - Thêm tham số tuỳ chọn `QueryFilter? Function(SyncRoute route)? queryFilterFor` trên `SyncSpaceConfig`; trong `SyncSpaceConfig.family(state)` trả `QueryFilter('participantIds', arrayContains: pid)` cho `route.jsonKey == 'directMessages'` (khi `state.myPersonId` không rỗng) và gắn `familyVirtualRoutes` vào `routes` của nhà.
     - Trong `SyncEngine._workingJson()` (`sync_engine.dart:195`): hỗ trợ khoá từ `familyVirtualRoutes` và ghi đè khoá `'familyMessages'` từ bản chiếu để `_applyBatch` không đọc nhầm tin `direct` từ `toJson()`. **Chỉ** khi `route.requiresFilter` là `true` mà `queryFilterFor` trả `null` (chưa có `myPersonId`), mới bỏ qua không gọi `fetchAll`/`watch`, không trộn kết quả rỗng ở `_pull()`, và không đẩy `_pushNow()` để tránh Firestore từ chối hay xoá nhầm tin riêng trên máy (không bỏ qua các route thường vốn không dùng filter!).
     - Truyền thêm `{SyncScope? scope}` từ `SyncEngine` vào `_state.applyRemoteJson(partial, scope: _space.scope)` (gồm cả ở `_pull()`, `_applyPulledOneByOne` và luồng realtime).
+    - **Chuyển tin nhắn riêng cũ (`channel == 'direct'`) từ `families/{fid}/familyMessages` sang `families/{fid}/directMessages` (cơ chế máy người gửi tự chuyển khi mở app):** mỗi khi `SyncScope.family` kéo `families/{fid}/familyMessages` thấy bản ghi cũ có `channel == 'direct'`, lọc bỏ khỏi danh sách `familyMessages` đưa vào `app_state`; đồng thời nếu `senderPersonId == myPersonId` (và `myPersonId` khác rỗng, đủ 2 người trong `participantIds` gồm `senderPersonId`), `SyncEngine` chép đầy đủ bản ghi đó (giữ nguyên `id`) sang `families/{fid}/directMessages/{id}` trước, **chỉ sau khi ghi sang `directMessages/{id}` thành công mới xoá `families/{fid}/familyMessages/{id}`** (an toàn nếu tắt app giữa chừng, mở lại chuyển tiếp không mất tin).
   - Trong `mobile/lib/core/state/app_state.dart`:
     - Cập nhật `_applyJson` và `applyRemoteJson(Map<String, dynamic> partial, {SyncScope? scope})` nhận khoá ảo `'directMessages'` và tham số tuỳ chọn `scope` (mặc định `null` để giữ tương thích test cũ):
       - Khi `partial` có `'directMessages'`: thay thế **chỉ** phần `channel == 'direct'` theo danh sách nhận về (để tin riêng bị xoá từ máy khác cũng mất trên máy này), đồng thời **bảo toàn** `familyChat`, `seniorMailbox` và `clanBroadcast`.
       - Khi `partial` có `'familyMessages'`: nếu `scope == SyncScope.family` chỉ thay `familyChat`/`seniorMailbox` và bảo toàn `direct` + `clanBroadcast`; nếu `scope == SyncScope.clan` chỉ thay `clanBroadcast` và bảo toàn `familyChat`/`seniorMailbox` + `direct`; nếu `scope == null` thay toàn bộ tin không phải `direct` (giữ `direct`), giữ nguyên rollback an toàn.
   - Trong `firebase/firestore.rules`:
     - `function myFamilyPerson(fid)` đọc `get(memberPath(fid, request.auth.uid)).data.get('personId', '')`.
-    - `match /families/{fid}/familyMessages/{id}`: trong `match /families/{fid}/{coll}/{docId}` đổi `coll != 'members'` thành `!(coll in ['members', 'directMessages', 'sosAlerts', 'sentReminders'])` và thêm vào điều kiện `allow write:` của block wildcard đó `&& (coll != 'familyMessages' || request.resource == null || request.resource.data.get('channel', '') != 'direct')` (tránh wildcard OR vô hiệu hoá lệnh chặn ghi `direct` và vẫn cho phép `delete` khi `request.resource == null`).
+    - `match /families/{fid}/familyMessages/{id}`: trong `match /families/{fid}/{coll}/{docId}` đổi `coll != 'members'` thành `!(coll in ['members', 'directMessages', 'sosAlerts', 'sentReminders'])`, thêm vào điều kiện `allow write:` của block wildcard đó `&& (coll != 'familyMessages' || request.resource == null || request.resource.data.get('channel', '') != 'direct')` (vẫn cho `admin`/`member` `delete` bản cũ khi `request.resource == null`), và bổ sung riêng cho `senior` quyền `allow delete` trên `families/{fid}/familyMessages/{id}` khi `resource.data.get('channel', '') == 'direct' && myFamilyPerson(fid) != '' && resource.data.get('senderPersonId', '') == myFamilyPerson(fid)` để máy ông bà tự dọn tin riêng cũ của mình sau khi chuyển xong.
     - `match /families/{fid}/directMessages/{id}`:
       - `allow read: if isMember(fid) && resource != null && myFamilyPerson(fid) != '' && myFamilyPerson(fid) in resource.data.participantIds;`
       - `allow create: if isMember(fid) && request.resource.data.get('channel', '') == 'direct' && myFamilyPerson(fid) != '' && myFamilyPerson(fid) in request.resource.data.participantIds && request.resource.data.get('senderPersonId', '') == myFamilyPerson(fid);`
@@ -196,18 +186,21 @@
     - `test('thành viên thứ 3 trong nhà không get và không list được directMessages của 2 người khác')`
     - `test('người gửi và người nhận đọc được directMessages bằng where array-contains đúng personId')`
     - `test('ông bà senior tham gia cuộc trò chuyện đọc và cập nhật được readByPersonIds trên directMessages')`
+    - `test('chuyển tin riêng cũ ở familyMessages sang directMessages rồi xoá bản cũ thành công cho cả member và senior, sau đó người thứ 3 không đọc được')`
     - `test('không được ghi channel direct vào familyMessages và không giả mạo senderPersonId')`
     - `test('ông bà senior tạo được sosAlerts của chính mình và không ai sửa xoá được sosAlerts')`
     - `test('người khác trong nhà không đọc ghi được users/{uid}/devices/{deviceId}')`
   - `mobile/test/sync/direct_message_sync_test.dart`:
     - `test('máy A gửi tin riêng cho máy B qua SyncEngine: B nhận đủ, máy C cùng nhà không nhận')`
+    - `test('tin riêng cũ trong families/{fid}/familyMessages được máy người gửi tự chuyển sang directMessages và xoá sạch bản cũ, người thứ 3 không đọc được')`
+    - `test('nếu bước xoá familyMessages gặp lỗi giữa chừng sau khi đã ghi directMessages, lần mở sau tự dọn sạch bản cũ mà không mất tin')`
     - `test('SyncEngine nhà và SyncEngine họ kéo familyMessages/directMessages không ghi đè mất kênh của nhau kể cả clanBroadcast')`
     - `test('FirestoreRemoteStore lọc QueryFilter arrayContains trên FakeFirebaseFirestore và bỏ qua route requiresFilter nếu myPersonId rỗng')`
     - `test('ông bà senior mở đọc directMessages gọi markConversationRead đồng bộ bình thường không bị lỗi quyền')`
 - [ ] **Step 2:** Chạy `cd firebase && npm test` và `cd mobile && flutter test test/sync/direct_message_sync_test.dart`. Mong đợi FAIL.
 - [ ] **Step 3:** Cập nhật `remote_store.dart`, `firestore_remote_store.dart`, `memory_remote_store.dart`, `sync_routes.dart`, `sync_space.dart`, `sync_engine.dart`, `app_state.dart` và `firebase/firestore.rules`. Chú ý cập nhật cả chỗ dọn dữ liệu/xoá thành viên không làm văng `permission-denied` khi `myPersonId` trống.
 - [ ] **Step 4:** Chạy `cd firebase && npm test` và `cd mobile && flutter test` (xác nhận toàn bộ `sync_routes_test.dart` và `sync_diff_test.dart` vẫn xanh). Mong đợi PASS hết.
-- [ ] **Step 5:** Commit `Thông báo đẩy: khoá tin nhắn riêng và mở luật devices, sosAlerts`.
+- [ ] **Step 5:** Commit `Thông báo đẩy: khoá tin nhắn riêng, chuyển tin riêng cũ và mở luật devices, sosAlerts`.
 
 ---
 
@@ -234,13 +227,13 @@
 - Produces trong `firebase/functions/src/invites.ts` (đều `onCall({ region: 'asia-southeast1' }, ...)` và kiểm `users/{uid}` ngay trong transaction để **từ chối `failed-precondition` nếu user đang thuộc nhà/họ khác còn thành viên bên đó**):
   - `redeemFamilyInvite({ code, personId, displayName }) -> { status: 'joined' | 'notFound' | 'expired' | 'used' | 'alreadyMember', familyId?, familyName?, memberCount?, personId?, level?, memberName? }`
   - `redeemClanInvite({ code, personId, displayName }) -> { status: 'joined' | 'notFound' | 'expired' | 'used' | 'alreadyMember', clanId?, clanName?, personId?, level?, duties?, branchKey?, memberName?, targetPersonId? }`
-  - `redeemSeniorInvite({ code }) -> { status: 'joined' | 'notFound' | 'expired' | 'used' | 'notSeniorInvite', customToken?, seniorUid?, familyId?, familyName?, personId?, memberName? }` (nếu người dùng chọn Lựa chọn B Anonymous Auth thì nhận `request.auth` có sẵn và không trả `customToken`; xác nhận chốt theo mục Quyết định).
+  - `redeemSeniorInvite({ code }) -> { status: 'joined' | 'notFound' | 'expired' | 'used' | 'notSeniorInvite', customToken?, seniorUid?, familyId?, familyName?, personId?, memberName? }` (cấp Custom Token theo Lựa chọn A đã chốt).
 - Produces trong `mobile/lib/core/cloud/invite_redeem_client.dart`:
   - `abstract class InviteRedeemClient` với 3 hàm:
     - `Future<FamilyInviteRedeemResponse> redeemFamilyInvite({required AuthUser user, required String code, required String fallbackPersonId, required String displayName})`
     - `Future<ClanInviteRedeemResponse> redeemClanInvite({required AuthUser user, required String code, required String fallbackPersonId, required String displayName})`
     - `Future<SeniorInviteRedeemResponse> redeemSeniorInvite({required String code})`
-  - `CloudFunctionsInviteClient implements InviteRedeemClient` (gọi `FirebaseFunctions.instanceFor(region: 'asia-southeast1')`).
+  - `CloudFunctionsInviteClient implements InviteRedeemClient` (gọi `FirebaseFunctions.instanceFor(region: 'asia-southeast1')`; bắt `FirebaseFunctionsException` và lỗi mạng/timeout để ánh xạ rõ ràng các mã `unimplemented`/`not-found` khi chưa deploy callable, `unavailable`/`deadline-exceeded` khi mất mạng, và lỗi server khác thành `InviteCallFailureException` với thông báo tiếng Việt dễ hiểu — không nuốt lỗi, không để treo spinner, không bao giờ chuyển sang tạo nhà/họ ngầm).
   - `MemoryInviteRedeemClient implements InviteRedeemClient` (chạy cùng logic transaction trên `RemoteStore` để unit/widget test Flutter không phụ thuộc mạng hay Cloud Functions thật).
 - Produces trong `mobile/lib/core/cloud/cloud_family_service.dart`:
   - `createInviteCode({Duration ttl = const Duration(days: 7), int maxUses = 10, String presetLevel = 'member', String? targetPersonId, String? targetName})` (sinh mã ngẫu nhiên 6 ký tự và ghi thẳng `UpsertOp` không gọi `_remote.getDoc` trước; `allow create` tự chặn ghi đè khi `allow update: if false`, thử lại tối đa vài lần nếu `apply` gặp từ chối do trùng hi hữu).
@@ -254,8 +247,9 @@
     - `test('redeemSeniorInvite chỉ chấp nhận mã presetLevel == senior, cấp level senior và không tăng uses khi nhập nhầm mã thường')`
   - Cập nhật `firebase/tests/rules.test.ts` & `firebase/tests/clan_rules.test.ts` (bao gồm các ca ở `Con trỏ users/{uid}` dòng `1733`, `1798`): test xác nhận client KHÔNG thể `get`/`update` `invites/{code}` hay `clanInvites/{code}`, KHÔNG thể tự tạo `members/{uid}` bằng mã mời nếu đi vòng qua callable, nhưng admin VẪN tạo trực tiếp được `invites/{code}` / `clanInvites/{code}` qua `create` mà không cần quyền `get`.
   - Test Dart kiểm tra `CloudFamilyService.joinWithCodeDetails` & `CloudClanService.joinClanWithCode` gọi qua `InviteRedeemClient`, và `createInviteCode` / `createClanInvite` thành công ngay cả khi `RemoteStore.getDoc` trên `invites`/`clanInvites` ném `RemotePermissionException`.
+  - Test Dart (unit + widget test luồng nhập mã mời vào nhà/họ) cho lỗi hàm callable: khi callable trả lỗi nội bộ, báo chưa deploy (`unimplemented`/`not-found`), hoặc mất mạng/timeout (`unavailable`/`deadline-exceeded`), màn hình nhập mã hết trạng thái loading ngay (không treo), hiện thông báo lỗi tiếng Việt dễ hiểu, và `cloudFamilyId`/`cloudClanId`/`onboardingCompleted` giữ nguyên không tạo nhà/họ ngầm.
 - [ ] **Step 2:** Chạy `cd firebase/functions && npm test` và `cd firebase && npm test`. Mong đợi FAIL.
-- [ ] **Step 3:** Cài `cloud_functions` trong `mobile/pubspec.yaml`, viết `firebase/functions/src/invites.ts`, đơn giản hoá `firebase/firestore.rules`, viết `invite_redeem_client.dart`, cập nhật `CloudFamilyService` (`createInviteCode` bỏ `_remote.getDoc` dòng `233`), `CloudClanService` (`createClanInvite` bỏ `_remote.getDoc` dòng `266`, giữ nguyên logic `_findMatchedPersonId` + `submitClanClaimRequest` sau khi `redeemClanInvite` trả `joined`), `cloud_scope.dart`, `main.dart` và các constructor trong test.
+- [ ] **Step 3:** Cài `cloud_functions` trong `mobile/pubspec.yaml`, viết `firebase/functions/src/invites.ts`, đơn giản hoá `firebase/firestore.rules`, viết `invite_redeem_client.dart`, cập nhật `CloudFamilyService` (`createInviteCode` bỏ `_remote.getDoc` dòng `233`), `CloudClanService` (`createClanInvite` bỏ `_remote.getDoc` dòng `266`, giữ nguyên logic `_findMatchedPersonId` + `submitClanClaimRequest` sau khi `redeemClanInvite` trả `joined`), `cloud_scope.dart`, `main.dart`, các màn nhập mã mời (`onboarding_screen.dart`, `account_identity_sheets.dart`, `settings_screen.dart` bắt lỗi callable dừng loading không tạo nhà/họ ngầm) và các constructor trong test.
 - [ ] **Step 4:** Chạy `cd firebase/functions && npm run build && npm test`, `cd firebase && npm test`, `cd mobile && flutter analyze lib && flutter test`. Mong đợi PASS hết.
 - [ ] **Step 5:** Commit `Thông báo đẩy: chuyển kiểm tra mã mời sang hàm callable và gọn luật Firestore`.
 
@@ -265,7 +259,7 @@
 
 **Files:**
 - Modify:
-  - `mobile/lib/core/auth/auth_service.dart` (thêm `Future<AuthUser> signInWithCustomToken(String token)` — hoặc `signInAnonymously()` tuỳ quyết định ở Mục 1; triển khai cả trong `FakeAuthService`)
+  - `mobile/lib/core/auth/auth_service.dart` (thêm `Future<AuthUser> signInWithCustomToken(String token)` theo Lựa chọn A đã chốt; triển khai cả trong `FakeAuthService`)
   - `mobile/lib/core/auth/firebase_auth_service.dart`
   - `mobile/lib/core/cloud/cloud_family_service.dart` (thêm `joinAsSeniorWithCode(AuthService auth, String code) -> Future<JoinOutcome>`, bật `isSeniorMode`, `launchInSeniorMode`, gắn `personId` được chọn hoặc mới, `cloudLevel: 'senior'`)
   - `mobile/lib/core/state/app_state.dart` (chắc chắn `enterSeniorFromCloudInvite` hoặc `bindCloudIdentity` đặt đúng `cloudLevel = 'senior'`, `_isSeniorMode = true`, `launchInSeniorMode = true`, nối `myPersonId` nếu admin đã gán `targetPersonId`, và hoàn tất onboarding không tạo sổ ngầm)
@@ -279,7 +273,7 @@
 
 **Interfaces:**
 - Produces:
-  - `AuthService.signInWithCustomToken(String token)` (hoặc `signInAnonymously()`)
+  - `AuthService.signInWithCustomToken(String token)`
   - `CloudFamilyService.joinAsSeniorWithCode(AuthService auth, String code) -> Future<JoinOutcome>`
 
 - [ ] **Step 1:** Viết test hỏng trong `mobile/test/sync/senior_invite_flow_test.dart` và cập nhật `onboarding_flow_test.dart`:
@@ -514,12 +508,13 @@
    - Ở góc dưới thanh menu trái, bấm **Upgrade / Modify plan** → chọn gói **Blaze** (Pay as you go; Cloud Functions cần gói Blaze mới deploy được).
    - Mở liên kết sang **Google Cloud Console → Billing → Budgets & alerts** → tạo cảnh báo chi tiêu (ví dụ mốc `5 USD / 15 USD`) để tránh phát sinh bất ngờ.
 
-2. **Bật Cloud Functions và Cloud Messaging:**
+2. **Bật Cloud Functions, Cloud Messaging và Custom Token:**
    - Trong Firebase Console (`gia-ky`), ở menu trái chọn **Build → Functions** → bấm **Get started** (nếu chưa bật API Cloud Functions / Cloud Build / Artifact Registry).
    - Ở menu trái chọn **Engage → Messaging** → kiểm tra **Firebase Cloud Messaging API (V1)** đã ở trạng thái bật.
-   - *(Tuỳ chọn theo quyết định mục 1)*: nếu chọn **Custom Token** (khuyên dùng), mở Google Cloud Console → **APIs & Services → Enable APIs** bật **IAM Service Account Credentials API (`iamcredentials.googleapis.com`)**, rồi vào **IAM & Admin → IAM** kiểm tra tài khoản dịch vụ runtime của Cloud Functions / Compute Engine của `gia-ky` (`...-compute@developer.gserviceaccount.com` và `...@appspot.gserviceaccount.com`) có vai trò **Service Account Token Creator**. Nếu chọn **Anonymous Auth**, vào Firebase Console → **Build → Authentication → Sign-in method** → bật **Anonymous**.
+   - Cho luồng **Custom Token (`"Máy của ông bà"`)**: mở Google Cloud Console → **APIs & Services → Enable APIs** bật **IAM Service Account Credentials API (`iamcredentials.googleapis.com`)**, rồi vào **IAM & Admin → IAM** kiểm tra tài khoản dịch vụ runtime của Cloud Functions / Compute Engine của `gia-ky` (`...-compute@developer.gserviceaccount.com` và `...@appspot.gserviceaccount.com`) có vai trò **Service Account Token Creator**.
 
-3. **Đưa Cloud Functions, luật Firestore mới và chỉ mục lên máy chủ:**
+3. **Đưa Cloud Functions, luật Firestore mới và chỉ mục lên máy chủ (BẮT BUỘC làm CÙNG LÚC với cài APK v8 mới):**
+   - **QUAN TRỌNG:** Do việc nhận mã mời chuyển sang hàm callable và luật cũ trên `invites`/`clanInvites` bị khoá, **phải deploy `functions` và `firestore:rules` mới CÙNG LÚC với cài APK v8 mới; APK cũ sẽ không vào nhà/họ bằng mã mời được nữa.**
    ```bash
    cd firebase/functions && npm ci && npm run build
    cd .. && npx firebase login
