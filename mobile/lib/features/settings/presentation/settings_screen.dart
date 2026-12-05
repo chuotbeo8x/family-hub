@@ -500,7 +500,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 subtitle: Text(
                   cfg.vaultPinInitialized
                       ? 'Để mở Két giấy tờ và ghi chú riêng tư'
-                      : 'Mã đang là 1234, nên đổi',
+                      : 'Chưa đặt mã PIN riêng cho Két giấy tờ',
                   style: const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),
@@ -1561,18 +1561,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       cfg.monthlyBudget <= 0
                           ? 'Chưa đặt'
                           : '${(cfg.monthlyBudget / 1000000).toStringAsFixed(1)} triệu đ',
+                      singleLineValue: true,
                     ),
-                    _kvRow('Ngày chốt sổ hàng tháng',
-                        'Ngày ${cfg.billingCutoffDay}'),
+                    _kvRow(
+                      'Ngày chốt sổ hàng tháng',
+                      'Ngày ${cfg.billingCutoffDay}',
+                      singleLineValue: true,
+                    ),
                     if (_editingSpace == AppSpace.family)
-                      _kvRow('Chu kỳ nhắc hỏi thăm người thân',
-                          'Mỗi ${cfg.careCycleDays} ngày'),
+                      _kvRow(
+                        'Chu kỳ nhắc hỏi thăm người thân',
+                        'Mỗi ${cfg.careCycleDays} ngày',
+                        singleLineValue: true,
+                      ),
                     const SizedBox(height: HubSpacing.xs),
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.tune_rounded, size: 18),
-                        label: const Text('Sửa ngân sách và lịch nhắc'),
+                        label: hubButtonLabel('Sửa ngân sách và lịch nhắc'),
                         onPressed: () =>
                             _showEditSpaceFinanceDialog(context, state, cfg),
                       ),
@@ -1653,7 +1660,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _kvRow(String label, String value) {
+  Widget _kvRow(String label, String value, {bool singleLineValue = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: HubSpacing.xs),
       child: Row(
@@ -1672,6 +1679,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Expanded(
             child: Text(
               value,
+              maxLines: singleLineValue ? 1 : null,
+              softWrap: singleLineValue ? false : null,
+              overflow: singleLineValue ? TextOverflow.ellipsis : null,
               style: TextStyle(
                 fontSize: HubFontSize.small,
                 fontWeight: FontWeight.w700,
@@ -1689,6 +1699,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // FULL-SCREEN FORMS & ACTIONS
   // =========================================================================
   void _showChangePinDialog(BuildContext context, FamilyHubState state) {
+    final needsInitial =
+        state.needsInitialPinSetup || state.appSettings.vaultPin.isEmpty;
     final oldCtrl = TextEditingController();
     final newCtrl = TextEditingController();
     final confirmCtrl = TextEditingController();
@@ -1697,13 +1709,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     openFullScreenForm(
       context: context,
-      title: state.appSettings.vaultPinInitialized
-          ? 'Đổi mã PIN'
-          : 'Đặt mã PIN',
+      title: needsInitial ? 'Đặt mã PIN' : 'Đổi mã PIN',
       saveLabel: 'Lưu PIN',
       accentColor: AppTheme.accentIndigo,
       onSave: (pageCtx, setFormState) {
-        if (!bypassOldViaBio && !state.verifyAppPin(oldCtrl.text.trim())) {
+        if (!needsInitial &&
+            !bypassOldViaBio &&
+            !state.verifyAppPin(oldCtrl.text.trim())) {
           setFormState(() => err = 'Mã PIN hiện tại không đúng.');
           return false;
         }
@@ -1733,16 +1745,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const SizedBox(height: HubSpacing.sm),
-            if (!bypassOldViaBio) ...[
+            if (!needsInitial && !bypassOldViaBio) ...[
               TextField(
                 controller: oldCtrl,
                 obscureText: true,
                 keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: state.appSettings.vaultPinInitialized
-                      ? 'Mã PIN hiện tại'
-                      : 'Mã PIN hiện tại',
-                  prefixIcon: const Icon(Icons.lock_outline_rounded),
+                decoration: const InputDecoration(
+                  labelText: 'Mã PIN hiện tại',
+                  prefixIcon: Icon(Icons.lock_outline_rounded),
                 ),
               ),
               const SizedBox(height: HubSpacing.xs),
@@ -1773,7 +1783,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 ),
               ),
-            ] else ...[
+            ] else if (!needsInitial) ...[
               StatusPill(
                 label: 'Đã nhận vân tay hoặc khuôn mặt. Nhập mã PIN mới bên dưới.',
                 backgroundColor: HubColors.success(context).tint,

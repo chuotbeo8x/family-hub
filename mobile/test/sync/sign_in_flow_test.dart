@@ -462,7 +462,7 @@ void main() {
   });
 
   testWidgets('Không có máy chủ: màn chào và Cài đặt như cũ', (t) async {
-    final state = FamilyHubState.sample()..restartOnboarding();
+    final state = FamilyHubState();
     await t.binding.setSurfaceSize(const Size(800, 1600));
     addTearDown(() => t.binding.setSurfaceSize(null));
     await t.pumpWidget(FamilyHubApp(initialState: state));
