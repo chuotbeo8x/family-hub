@@ -9,7 +9,7 @@
 - `SyncEngine` được tổng quát để chạy cho một "không gian" (`SyncSpaceConfig`). Chạy tối đa hai bản độc lập cùng lúc: một cho nhà (`families/{fid}`) như cũ, một cho họ (`clans/{cid}`).
 - Gia phả không còn là một khối JSON. Trên server mỗi người là một document (`clanPersons`), mỗi quan hệ là một document (`clanEdges`), lịch sử sửa là `treeEdits`. `childrenIds` không gửi lên, máy tự tính lại từ `parentId`.
 - Sổ quỹ chỉ thêm, không xoá. Sửa duy nhất được phép là thủ quỹ xác nhận khoản đang chờ. Tổng tiền luôn tính lại từ các khoản.
-- Danh tính người dùng lấy từ nguồn chuẩn `FamilyHubState.myPersonId` (đã có từ nhánh Tài khoản & Hồ sơ), tên hiển thị lấy từ `userProfile.fullName` trước (rồi mới tới `displayName`/email) và đồng bộ tự đổi tên qua `clans/{cid}/members/{uid}.name` giống cơ chế nhà.
+- Danh tính người dùng lấy từ nguồn chuẩn `FamilyHubState.myPersonId` (kèm `myClanPersonId` và `actorPersonIdFor(AppSpace)` để tách đúng danh tính từng không gian kể cả khi chỉ gắn họ trên máy mới hoặc khác `myPersonId` của nhà), tên hiển thị lấy từ `userProfile.fullName` trước (rồi mới tới `displayName`/email) và đồng bộ tự đổi tên qua `clans/{cid}/members/{uid}.name` giống cơ chế nhà.
 - Quyền trên server đọc từ `clans/{cid}/members/{uid}`: cấp (`admin`/`manager`/`member`/`viewer`), nhiệm vụ (`duties`) và chi (`branchKey`). Luật Firestore và bộ lọc trên máy dùng cùng một bảng.
 - Rời nhà (`leaveFamily`) và rời họ (`leaveClan`) cô lập hoàn toàn lẫn nhau (trên máy lẫn trường `familyId`/`clanId` trong `users/{uid}`). Đăng xuất (`signOutAndClear`) xoá sạch toàn bộ tài khoản trên máy (`clearAllAccountData`).
 
@@ -70,21 +70,22 @@
 | `mobile/lib/core/sync/sync_diff.dart` | `_diffSingle` kiểm `!r.spaceSubKey && r.defaultScope != scope` trước khi lấy `a[scope.name]`, `mergeUndo` dùng `spaceSubKey`, cho phép `diffForScope` nhận `routes` tuỳ chọn (để engine họ dùng kèm `clanVirtualRoutes`) |
 | `mobile/lib/core/sync/cloud_member_info.dart` | Nhận thêm cấp `'manager'`, `'viewer'`, trường `duties` và `branchKey` |
 | `mobile/lib/core/sync/genealogy_projection.dart` (mới) | Tách cây thành người (`clanPersons`), quan hệ (`clanEdges`), lịch sử (`treeEdits`). Ghép lại khi nhận từ server |
-| `mobile/lib/core/sync/sync_space.dart` (mới) | `SyncSpaceConfig` cho nhà và họ: đường gốc, phạm vi, cách chiếu dữ liệu, kiểm tra ghi từng bản ghi, xử lý danh sách thành viên và tự đổi tên |
-| `mobile/lib/core/sync/sync_engine.dart` | Chạy theo `SyncSpaceConfig` (kể cả `_sentShadow`, `_pull`, `_applyPulledOneByOne`, `_applyBatch` đọc từ `config.routes` & `config.project`), bộ lọc quyền từng bản ghi (`canWriteItem`), dùng chung cơ chế đồng bộ `members/{uid}.name` và chặn khi `isExploreMode` |
-| `mobile/lib/core/sync/clan_permissions.dart` (mới) | `ClanRole`, `clanLevelCanWrite`, `clanCanWriteItem` dùng chung cho bộ lọc trên máy, khớp với luật Firestore |
+| `mobile/lib/core/sync/sync_space.dart` (mới) | `SyncSpaceConfig` cho nhà và họ: đường gốc, phạm vi, cách chiếu dữ liệu, kiểm tra ghi từng bản ghi, xử lý danh sách thành viên, tra `selfPersonId`/`selfDocKey`/`selfNameField`/`applyRemoteSelfName` cho tự đổi tên |
+| `mobile/lib/core/sync/sync_engine.dart` | Chạy theo `SyncSpaceConfig` (kể cả `_sentShadow`, `_pull`, `_applyPulledOneByOne`, `_applyBatch` đọc từ `config.routes` & `config.project`), bộ lọc quyền từng bản ghi (`canWriteItem`), dùng chung cơ chế đồng bộ `members/{uid}.name` (hỗ trợ cả `persons.fullName` và `clanPersons.name` với `selfPersonId`) và chặn khi `isExploreMode` |
+| `mobile/lib/core/sync/clan_permissions.dart` (mới) | `ClanRole` (gồm `uid`, `level`, `duties`, `branchKey`, `personId`), `clanLevelCanWrite`, `clanCanWriteItem(..., {branchOfPerson})` dùng chung cho bộ lọc trên máy, khớp với luật Firestore |
 | `mobile/lib/core/cloud/cloud_clan_service.dart` (mới) | Tạo họ, mã mời họ (`clanInvites`), vào họ (nối `myPersonId` & khớp cây chỉ nối mã + `ProfileClaimRequest` khi mã chung), đổi `personId` khi admin duyệt, rời họ (giữ nhà), đổi cấp/nhiệm vụ/chi, dọn shadow khi đăng xuất |
 | `mobile/lib/core/cloud/cloud_family_service.dart` | Ghi `users/{uid}` kiểu `merge: true` để không đè `clanId`; `leaveFamily` giữ `clanId` khi còn gắn họ |
 | `mobile/lib/core/cloud/cloud_scope.dart` | `CloudServices` thêm `clan`, `clanSync` và `signOutAndClear()` (dọn họ trước khi dọn nhà & `clearAllAccountData`); `migrateSyncKeys` nhận cả `cloudClanId` |
-| `mobile/lib/core/state/app_state.dart` | Cập nhật `r.spaceSubKey`; áp gia phả từ xa giữ `egoMemberId`; `bindCloudClan`, `unbindCloudIdentity`/`unbindCloudClanIdentity` tách biệt, `clearClanData` (dọn `_spaceInstances`), `isClanCloudBound`, `isAnyCloudBound` (cho `linkMyGenealogyMember`, `setActingMember`, `actingMemberForSpace`, `currentActorPersonId`, `syncFromFirebaseUser`, `enterExploreMode`, `restoreUndoSnapshot`), `myClanPersonId`, quyền & thành viên họ theo server, bảo vệ `fundEntries`, giữ cloud họ trong `importBackupJson` |
-| `mobile/lib/features/genealogy/data/genealogy_state.dart` | `TreeEdit.id`, `rebuildChildren()`, `mergeRemote` giữ `egoMemberId` và phía không thuộc họ |
+| `mobile/lib/core/state/app_state.dart` | Cập nhật `r.spaceSubKey`; áp gia phả từ xa giữ `egoMemberId` và khôi phục an toàn `backup['genealogy']` trong `applyRemoteJson`; `bindCloudClan`, `unbindCloudIdentity`/`unbindCloudClanIdentity` tách biệt, `clearClanData` (dọn `_spaceInstances`), `isClanCloudBound`, `isAnyCloudBound`, `myPersonId` fallback sang `cloudClanPersonId`, `myClanPersonId`, `actorPersonIdFor(AppSpace)` cho mọi luồng họ/sự kiện/quỹ/khuyến học/sửa cây, `applyRemoteMemberSelfName` hỗ trợ `myClanPersonId != myPersonId`, quyền & thành viên họ theo server, bảo vệ `fundEntries`, giữ cloud họ trong `importBackupJson` |
+| `mobile/lib/features/genealogy/data/genealogy_state.dart` | `TreeEdit.id`, `rebuildChildren()`, `mergeRemote` kiểm tra/parse trọn vẹn trước khi đổi trạng thái, giữ `egoMemberId` và phía không thuộc họ |
 | `mobile/lib/core/state/identity_models.dart` | `AuthAccount` thêm `cloudClanId`, `cloudClanPersonId`, `cloudClanLevel`, `cloudClanDuties`, `cloudClanBranchKey`, và tách `clearFamilyCloud` / `clearClanCloud` trong `copyWith` |
 | `mobile/lib/features/settings/presentation/clan_cloud_section.dart` (mới) | Mục "Dòng họ trên máy chủ" trong Cài đặt → Không gian → Dòng họ |
-| `mobile/lib/features/settings/presentation/settings_screen.dart` | Gắn `ClanCloudSection` trong tab Không gian (Dòng họ); nối đổi cấp/nhiệm vụ ở `showSpaceMemberEditor`; dùng `isAnyCloudBound` trong `_blockSampleWhileCloud` |
+| `mobile/lib/features/settings/presentation/settings_screen.dart` | Gắn `ClanCloudSection` trong tab Không gian (Dòng họ); nối đổi cấp/nhiệm vụ ở `showSpaceMemberEditor`; dùng `isAnyCloudBound` trong `_blockSampleWhileCloud` và `actorPersonIdFor(_editingSpace)` ở danh sách thành viên |
 | `mobile/lib/features/settings/presentation/account_sync_section.dart` | Xử lý tài khoản chỉ gắn họ (`!isCloudBound && isClanCloudBound`) khi phiên hết hạn (`"Đăng nhập lại"` / `"Đăng xuất"`); `_signOut` gọi `cloud.signOutAndClear()`; `reSignInExpiredSession` nối lại cả `cloud.sync` và `cloud.clanSync` |
 | `mobile/lib/features/settings/presentation/clan_roles.dart` | `showClanDutySheet` gọi `CloudClanService.setMemberDuties` khi đã gắn họ |
-| `mobile/lib/features/hub/presentation/clan_start.dart`, `mobile/lib/features/onboarding/presentation/account_identity_sheets.dart`, `mobile/lib/features/hub/presentation/space_hub_screen.dart` | Chặn tạo/vào họ lúc đang Dùng thử; nối nút lập họ/nhập mã họ lên server khi đã đăng nhập; cập nhật nút "Tài khoản"/"Đăng nhập" theo `isAnyCloudBound` |
-| `mobile/lib/main.dart`, `mobile/lib/features/onboarding/presentation/onboarding_screen.dart` | Nối `clan`/`clanSync` vào app, kiểm tra phiên hết hạn & `_explore` theo `isAnyCloudBound`, `resumeClan` + `completeOnboardingCloud` khi chỉ có họ lúc mở app và sau đăng nhập |
+| `mobile/lib/features/clan_fund/presentation/clan_fund_screen.dart`, `mobile/lib/features/events/presentation/invitation_screens.dart`, `mobile/lib/features/members/presentation/member_profile_screen.dart` | Dùng `actorPersonIdFor(AppSpace.clan)` / `actorPersonIdFor(inv.space)` khi chuyển khoản QR quỹ họ, kiểm tra lời mời và hồ sơ tự sửa |
+| `mobile/lib/features/hub/presentation/clan_start.dart`, `mobile/lib/features/onboarding/presentation/account_identity_sheets.dart`, `mobile/lib/features/inbox/presentation/inbox_hub_screen.dart`, `mobile/lib/features/hub/presentation/space_hub_screen.dart` | Chặn tạo/vào họ lúc đang Dùng thử; nối nút lập họ/nhập mã họ lên server khi đã đăng nhập; nối `CloudClanService.setMemberPersonId` khi admin duyệt `ProfileClaimRequest` họ ở `showClaimAndMergeSheet` và `InboxHubScreen`; cập nhật nút "Tài khoản"/"Đăng nhập" theo `isAnyCloudBound` |
+| `mobile/lib/main.dart`, `mobile/lib/features/onboarding/presentation/onboarding_screen.dart` | Nối `clan`/`clanSync` vào app (kể cả dừng cả hai trong `dispose()`), kiểm tra phiên hết hạn & `_explore` theo `isAnyCloudBound`, `resumeClan` + đặt `egoMemberId` khi trống + `completeOnboardingCloud` khi chỉ có họ lúc mở app và sau đăng nhập |
 | `firebase/firestore.rules`, `firebase/tests/clan_rules.test.ts` | Luật `clans/`, `clanInvites/`, `users/{uid}` (hỗ trợ cả `familyId` và `clanId`, `existsAfter` chỉ kiểm khi thêm/đổi trường) và test luật |
 
 ---
@@ -153,12 +154,15 @@
   - `TreeEdit` có thêm trường `id` (`toJson`/`fromJson`). Bản ghi cũ không có `id` thì tạo id cố định từ `atIso|personId|action` (dùng hàm băm ổn định, không dùng `hashCode` vốn thay đổi theo phiên chạy Dart).
   - `GenealogyState.rebuildChildren()`: tính lại `childrenIds` của mọi người từ `parentId`. Giữ thứ tự cũ, con mới thêm vào cuối.
   - `GenealogyState.mergeRemote({List<Map<String, dynamic>>? persons, List<Map<String, dynamic>>? edges, List<Map<String, dynamic>>? edits, Set<String> removedPersons, Set<String> removedEdges, String clanSide = ''})`:
+    - **Kiểm tra và parse trọn vẹn trước khi sửa trạng thái:** parse toàn bộ `persons` (`ClanMember.fromJson`), `edges` (`RelationEdge.fromJson`), và `edits` (`TreeEdit.fromJson`) sang các danh sách tạm trước khi chạm vào `_members`, `_edges`, `_history`, để nếu một bản ghi hỏng thì cây cũ vẫn nguyên vẹn.
     - **Giữ nguyên `egoMemberId`** (không bao giờ để server ghi đè "Tôi trên cây gia phả").
     - **Giữ nguyên các thành viên không thuộc phía của họ** (`!isClanSide(m.side, clanSide)` — ví dụ phía `MATERNAL` khi `clanSide` là `''` hoặc `'noi'`).
     - Không áp quy tắc "danh sách rỗng thì bỏ qua" như `loadFromJson`.
     - Không ghi đè hồ sơ cá nhân (`userProfile`) hay hồ sơ người khác trong `_persons`.
     - Gọi `rebuildChildren()` ở cuối.
-  - `FamilyHubState.applyRemoteJson` nhận được khoá ảo `clanPersons`, `clanEdges`, `treeEdits`: chuyển vào `genealogy.mergeRemote(...)` trong khối `_suppressGenealogyListener = true` ... `false` (không phát `localChanges`, không gọi `_rebuildPersonRegistry` ghi đè `userProfile`).
+  - `FamilyHubState.applyRemoteJson` (`app_state.dart:3670-3693`):
+    - **An toàn hoàn tác (rollback) cho khoá ảo:** vì `clanPersons`, `clanEdges`, `treeEdits` là khoá ảo không có trong `toJson()` (`now`), khi `partial` chứa bất kỳ khoá nào trong 3 khoá ảo này, phải lưu kèm `'genealogy': now['genealogy']` vào `backup` ở `app_state.dart:3672-3675`, để nếu lô dữ liệu lỗi giữa chừng (ví dụ `clanPersons` hợp lệ nhưng `clanEdges` hoặc khoá đi kèm bị lỗi) thì `_applyJson(backup, partial: true)` khôi phục sạch cả cây gia phả trước đó.
+    - Khi nhận được `clanPersons`, `clanEdges`, `treeEdits`: chuyển vào `genealogy.mergeRemote(...)` trong khối `_suppressGenealogyListener = true` ... `false` (không phát `localChanges`, không gọi `_rebuildPersonRegistry` ghi đè `userProfile`). Nếu `isClanCloudBound && genealogy.egoMemberId.isEmpty && myClanPersonId.isNotEmpty && genealogy.findMember(myClanPersonId) != null` (tài khoản chỉ có họ vừa kéo xong cây lần đầu trên máy mới), đặt `genealogy.setEgoMember(myClanPersonId)` ngay trong khối `_suppressGenealogyListener = true` đó.
 - Lưu ý về `GenealogyState` trên `main`: `GenealogyState()` mặc định rỗng (`egoMemberId = ''`, `members = []`); cây mẫu `m1`..`m8` chỉ tồn tại trong `GenealogyState.sample()` (chế độ Dùng thử).
 - Quy tắc riêng tư (DEC-006): chiếu giữ nguyên `phone` trong `clanPersons`, vì luật Firestore không ẩn được từng trường; việc ẩn số điện thoại trên máy người khác vẫn do giao diện làm như hiện nay. Ghi rõ điều này trong comment.
 
@@ -170,6 +174,7 @@
   - `ghép từ xa tính lại con`: `mergeRemote` nhận 2 người có `parentId: 'p'` thì `findMember('p').childrenIds` có cả hai.
   - `ghép từ xa giữ người tôi và phía ngoại`: `egoMemberId` không đổi, người `MATERNAL` vẫn còn khi áp dữ liệu họ nội.
   - `xoá từ xa`: `removedPersons: {'x'}` thì không còn `x` và cạnh của `x`.
+  - `lỗi giữa lô không làm hỏng cây cũ`: `applyRemoteJson` nhận `clanPersons` mới kèm `clanEdges` hỏng (hoặc `mergeRemote` gặp phần tử hỏng) ném lỗi và khôi phục trọn vẹn `genealogy` trước đó (không bị nửa cây mới nửa cây cũ).
   - `TreeEdit cũ có id ổn định`: hai lần `fromJson` cùng dữ liệu cho cùng `id` (và ổn định giữa các lần gọi).
 - [ ] **Step 2:** Chạy test. Mong đợi FAIL.
 - [ ] **Step 3:** Viết `genealogy_projection.dart`, cập nhật `GenealogyState` và `FamilyHubState.applyRemoteJson`.
@@ -192,7 +197,11 @@
     final List<SyncRoute> routes;     // SyncRoutes.forScope(scope) (+ clanVirtualRoutes cho họ)
     final Map<String, dynamic> Function(Map<String, dynamic> stateJson) project;
     final bool Function(String collection) canWriteCollection;
-    final bool Function() blocksDirectSelfWrite; // senior ở nhà; ở họ là mọi vai trò không ghi được 'name' lên bản ghi clanPersons/{personId} của chính mình (member, viewer, và cả manager nếu ngoài myClanBranch / !canWriteItem)
+    final bool Function() blocksDirectSelfWrite; // senior ở nhà; ở họ là mọi vai trò không ghi được 'name' lên bản ghi clanPersons/{personId} của chính mình (member, viewer, và cả manager nếu ngoài myClanBranch / !canEditTreePerson)
+    final String Function() selfPersonId;        // family: () => state.myPersonId; clan: () => state.myClanPersonId
+    final String selfDocKey;                     // family: 'persons'; clan: 'clanPersons'
+    final String selfNameField;                  // family: 'fullName'; clan: 'name'
+    final void Function(String name) applyRemoteSelfName; // family: (n) => state.applyRemoteMemberSelfName(n); clan: (n) => state.applyRemoteMemberSelfName(n, space: AppSpace.clan)
     final void Function(List<CloudMemberInfo> members) applyMembers;
     static SyncSpaceConfig family(FamilyHubState state);
     static SyncSpaceConfig clan(FamilyHubState state, {required String Function() clanSide});
@@ -213,7 +222,12 @@
   - `_writableOnly` thêm bước kiểm từng bản ghi qua `canWriteItem`:
     - Bản ghi (`list` hoặc `mapOfDocs`) mà `canWriteItem` trả `false` thì lấy lại bản trong shadow. Nếu shadow không có bản đó thì bỏ khỏi `after`.
     - Như vậy chỉ bản ghi đó nằm lại trên máy. Cả lô vẫn gửi được.
-  - Tổng quát hoá đồng bộ tên thành viên (`sync_member_name_$spaceId`, `_syncedMemberName`, `serverSelfMember`, `applyRemoteMemberSelfName`, `_hasPendingLocalSelfName`) trong `SyncEngine` dùng `_space.blocksDirectSelfWrite()` (thay cho `!_writable('persons')` ở dòng `325, 865, 886, 1133`) để dùng cho cả `families/{fid}/members/{uid}.name` lẫn `clans/{cid}/members/{uid}.name` (hỗ trợ cả `member`, `viewer`, và `manager` ngoài chi tự đổi tên hồ sơ, kể cả khi đổi lúc mất mạng; đồng thời thay đổi dòng `976` để hỗ trợ cả `'persons'.fullName` lẫn `'clanPersons'.name`, và giữ nguyên `duties`/`branchKey` khi cập nhật `CloudMemberInfo` trong `_members` ở dòng `678, 1141`).
+  - Tổng quát hoá đồng bộ tên thành viên (`sync_member_name_$spaceId`, `_syncedMemberName`, `serverSelfMember`, `applyRemoteMemberSelfName`, `_hasPendingLocalSelfName`) trong `SyncEngine` dùng `_space.blocksDirectSelfWrite()` (thay cho `!_writable('persons')` ở dòng `325, 865, 886, 1133`) để dùng cho cả `families/{fid}/members/{uid}.name` lẫn `clans/{cid}/members/{uid}.name`:
+    - Ở `sync_engine.dart:882-884`: thay `_state.myPersonId` bằng `_space.selfPersonId()` (mặc định `state.myPersonId` cho nhà, `state.myClanPersonId` cho họ) để không đọc/ghi nhầm mã người khi `myClanPersonId != myPersonId`;
+    - Ở `sync_engine.dart:313-322, 891-892`: tổng quát `_personNameIn(Object? list, String personId, {String field = 'fullName'})` và đọc `local[_space.selfDocKey]` / `prev[_space.selfDocKey]` với `_space.selfNameField` (`'persons'`/`'fullName'` cho nhà, `'clanPersons'`/`'name'` cho họ — dùng bản làm việc `local` đã ghép khoá ảo từ `_space.project`);
+    - Ở `sync_engine.dart:976-991`: so khớp `r.jsonKey == _space.selfDocKey` và cập nhật `entry[_space.selfNameField]` theo `preferredSelfName` (đổi tên biến nội bộ từ `preferredSeniorName`);
+    - Ở `sync_engine.dart:1053, 1157`: gọi `_space.applyRemoteSelfName(...)`;
+    - Ở `sync_engine.dart:678, 1141`: giữ nguyên `duties` và `branchKey` khi dựng lại `CloudMemberInfo` trong `_members` / `adjusted`.
   - `forget(spaceId)` xoá cả `sync_shadow_$spaceId` lẫn `sync_member_name_$spaceId`.
   - Chặn dùng thử: `startSpace` ném `StateError` nếu `_state.isExploreMode`, và `_pushNow` không gửi gì khi `_state.isExploreMode`.
   - Hai engine (nhà và họ) dùng chung `deviceId` và `LocalKeyValueStore` (`family_hub_sync.db`), mỗi engine có shadow, `sync_member_name_*`, trạng thái và watch riêng.
@@ -266,7 +280,8 @@
 - Khi so bản trước và bản sau, engine họ dùng `clanPersons`, `clanEdges`, `treeEdits` như các route `list` bình thường (`diffForScope(..., routes: config.routes)`). `treeEdits` là `upsertOnly` và giữ tối đa 500 bản mới nhất trên máy như hiện nay; server không cắt bớt.
 - Ở `_sentShadow` (`sync_engine.dart:720`), `_pull` (`877`), `_applyPulledOneByOne` (`1177`) và `_applyBatch` (`1274`), tra route từ `SyncSpaceConfig.routes` (thay vì `syncRoutes[...]`, vốn thiếu `clanPersons`/`clanEdges`/`treeEdits` nên sẽ lỗi `!` hoặc sót `upsertOnly` ở `treeEdits`) và lấy giá trị 3 khoá ảo này từ `SyncSpaceConfig.project(_state.toJson())` (đảm bảo luôn có dữ liệu cây hiện tại khi trộn lô thay đổi và tính shadow).
 - Khi áp thay đổi từ xa (`_pull` hoặc `_onRemote`):
-  - Giữ nguyên `genealogy.egoMemberId`, `userProfile`, `myPersonId` (chỉ nối id, không ghi đè hồ sơ của người đang chọn trên cây).
+  - Giữ nguyên `genealogy.egoMemberId`, `userProfile`, `myPersonId` (chỉ nối id, không ghi đè hồ sơ của người đang chọn trên cây; riêng khi máy mới chỉ có họ và `egoMemberId` còn rỗng sau lần kéo đầu tiên, đặt `egoMemberId = myClanPersonId` nếu có trên cây trong `_suppressGenealogyListener = true`).
+  - Dựa vào bảo vệ `backup['genealogy']` trong `applyRemoteJson` (`app_state.dart:3670-3676`) và parse trước trong `mergeRemote` (Task 2), một bản ghi hỏng trong lô `clanPersons`/`clanEdges`/`treeEdits` không làm hỏng cây hiện tại.
   - Không làm `applyRemoteJson` phát ngược `localChanges`.
 
 - [ ] **Step 1:** Viết test hỏng. A và B đều là thư ký gia phả, cùng một cây đã đồng bộ:
@@ -317,16 +332,28 @@
 - Modify:
   - `mobile/lib/core/state/identity_models.dart`: `AuthAccount` thêm `cloudClanId`, `cloudClanPersonId`, `cloudClanLevel`, `cloudClanDuties`, `cloudClanBranchKey`, cùng `clearFamilyCloud` và `clearClanCloud` trong `copyWith` (giữ `clearCloud` xoá cả hai).
   - `mobile/lib/core/state/app_state.dart`:
-    - Thêm `bindCloudClan`, `unbindCloudClanIdentity`, `clearClanData`, `isClanCloudBound`, `cloudClanId`, `isAnyCloudBound`, `myClanPersonId` (`isClanCloudBound ? (_authAccount.cloudClanPersonId ?? myPersonId) : (_userProfile.linkedGenealogyMemberId.isNotEmpty ? _userProfile.linkedGenealogyMemberId : myPersonId)`).
+    - Thêm `bindCloudClan`, `unbindCloudClanIdentity`, `clearClanData`, `isClanCloudBound`, `cloudClanId`, `isAnyCloudBound`, `myClanPersonId` (`(isClanCloudBound && (_authAccount.cloudClanPersonId?.isNotEmpty ?? false)) ? _authAccount.cloudClanPersonId! : (_userProfile.linkedGenealogyMemberId.isNotEmpty ? _userProfile.linkedGenealogyMemberId : myPersonId)`), và **`String actorPersonIdFor(AppSpace space)`** (trả `isClanCloudBound ? myClanPersonId : currentActorPersonId` khi `space == AppSpace.clan`, còn lại trả `currentActorPersonId`).
+    - Fallback danh tính cho người dùng **chỉ gắn họ trên máy mới** (`!isCloudBound && isClanCloudBound`):
+      - Trong `myPersonId` (`app_state.dart:3889-3895`): nếu các nguồn gia đình trên máy (`_authAccount.cloudPersonId`, `claimedPersonId`, `_userProfile.linkedGenealogyMemberId`, và `fm_self.personId` trong `_spaceSettings[AppSpace.family]?.members`) đều rỗng, rơi về `_authAccount.cloudClanPersonId` khi khác rỗng;
+      - Trong `bindCloudClan`: nếu `_userProfile.linkedGenealogyMemberId.isEmpty` và `personId != null && personId.isNotEmpty`, đặt `linkedGenealogyMemberId: personId` (không ghi đè khi đã có giá trị khác rỗng);
+      - Sau khi tải gia phả họ lần đầu trong `joinClanWithCode` / `resumeClan` (và khi `applyRemoteJson` nhận `clanPersons` ở Task 2): nếu `genealogy.egoMemberId` vẫn rỗng và `myClanPersonId` tồn tại trên cây vừa tải, đặt `genealogy.setEgoMember(myClanPersonId)` bên trong `_suppressGenealogyListener = true` ... `false`.
+    - Cập nhật toàn bộ các điểm dùng mã người theo không gian sang `actorPersonIdFor(...)` (đặc biệt khi `myClanPersonId != myPersonId`):
+      - Đề nghị sửa cây & tự sửa cây: `canSelfEditTreePerson` (`app_state.dart:6226-6227`) và `requestTreeChange` (`app_state.dart:6345`) dùng `actorPersonIdFor(AppSpace.clan)`;
+      - Giao việc: `_notifyAssigned` (`app_state.dart:6847`) dùng `actorPersonIdFor(t.spaceOwner)`;
+      - Lời mời & RSVP: `inviteCandidates` (`app_state.dart:9141`), `isInvitationHost` (`9150`), `invitationsForMe` (`9157`, kiểm từng lời mời theo `actorPersonIdFor(i.space)`), `pendingInvitationsForMe` (`9167`, truyền `space: i.space` cho `myRsvpForEvent`), `createInvitation` (`9222`), `myRsvpForEvent(String eventId, {AppSpace? space})` (`9353`, suy từ `space ?? invitationById(eventId)?.space ?? _activeSpace`), `submitEventRsvp` (`9371`), cùng `mobile/lib/features/events/presentation/invitation_screens.dart:101, 551`;
+      - Khuyến học: `myScholarshipSubmissions` (`app_state.dart:11668`, kéo theo `resubmitScholarship` `11740` và `withdrawScholarship` `11810`), `submitScholarship` (`11724`), `scholarshipCeremonyNotes` (`11830`) dùng `actorPersonIdFor(AppSpace.clan)`;
+      - Quỹ họ: `canSeeFundAmount` (`app_state.dart:12044`), `fundNotifications` (`12251`), và `mobile/lib/features/clan_fund/presentation/clan_fund_screen.dart:755` (`showFundQrSheet`) dùng `actorPersonIdFor(AppSpace.clan)` (kiểm tra các chỗ gọi anh em `actingMemberForSpace(AppSpace.clan)` / `currentActorPersonId` trong UI quỹ & khuyến học: không còn điểm sót ngoài `clan_fund_screen.dart:755`);
+      - Riêng tư SĐT & hồ sơ bản thân: `canSeeContactOf` (`app_state.dart:13533`) kiểm cả `currentActorPersonId` và `actorPersonIdFor(AppSpace.clan)`; `settings_screen.dart:1329-1330` dùng `actorPersonIdFor(_editingSpace)`; `member_profile_screen.dart:47-48` kiểm thêm `myClanPersonId`.
     - Cập nhật các chỗ đang kiểm `isCloudBound` sang `isAnyCloudBound` (và nhánh `AppSpace.clan` khi `isClanCloudBound`):
       - `linkMyGenealogyMember` (`app_state.dart:5883, 5889, 5901`): kiểm `isAnyCloudBound` để vào/dùng họ khi chưa có nhà trên server **không bao giờ** ghi đè `_authAccount.claimedPersonId` (giữ nguyên `myPersonId`) hoặc xoá trạng thái `claimed` trái với `clans/{cid}/members/{uid}.personId` trên server;
       - `setActingMember` (`app_state.dart:6030`): kiểm `isAnyCloudBound` (chặn đổi sang thành viên khác khi đang gắn nhà hoặc gắn họ);
       - `actingMemberForSpace` (`app_state.dart:6048`): bổ sung nhánh `target == AppSpace.clan && isClanCloudBound` tra trong `spaceSettings(AppSpace.clan).members` theo `m.id == 'cm_${_authAccount.cloudUid}'` hoặc `m.effectivePersonId == myClanPersonId` (trả `null` nếu chưa có thay vì rơi về admin đầu tiên);
-      - `currentActorPersonId` (`app_state.dart:7924`): kiểm `isAnyCloudBound` (`if (isAnyCloudBound) return myPersonId;`);
+      - `currentActorPersonId` (`app_state.dart:7924`): kiểm `isAnyCloudBound` (`if (isAnyCloudBound) return (_activeSpace == AppSpace.clan && isClanCloudBound) ? myClanPersonId : myPersonId;`);
       - `syncFromFirebaseUser` (`app_state.dart:3990, 4029`), `enterExploreMode` (`app_state.dart:4825`), và `restoreUndoSnapshot` (`app_state.dart:13594`): kiểm `isAnyCloudBound` để tài khoản chỉ gắn họ không bị ghi đè bởi Firebase user khác UID, không thể vào Dùng thử, và dùng `mergeUndo` khi hoàn tác;
     - Cập nhật `unbindCloudIdentity` chỉ xoá phần cloud của nhà (`clearFamilyCloud: true`, giữ `cloudUid` và `cloudClan*` nếu `isClanCloudBound`);
     - Cập nhật `importBackupJson` (`app_state.dart:13634-13642`) giữ cả `cloudClanId`, `cloudClanPersonId`, `cloudClanLevel`, `cloudClanDuties`, `cloudClanBranchKey`.
   - `mobile/lib/core/cloud/cloud_family_service.dart`: dùng `merge: true` khi ghi `users/{uid}` trong `createFamily`/`joinWithCodeDetails`; trong `leaveFamily`, nếu `users/{uid}` còn `clanId` (hoặc `state.isClanCloudBound`) thì cập nhật `{'familyId': null}` với `merge: true` thay vì `DeleteOp(_users, uid)`.
+  - `mobile/lib/features/clan_fund/presentation/clan_fund_screen.dart` (dòng `755`), `mobile/lib/features/events/presentation/invitation_screens.dart` (dòng `101, 551`), `mobile/lib/features/members/presentation/member_profile_screen.dart` (dòng `47-48`), `mobile/lib/features/settings/presentation/settings_screen.dart` (dòng `1329-1330`).
 - Test: `mobile/test/sync/cloud_clan_test.dart`
 
 **Interfaces:**
@@ -398,9 +425,11 @@
   - `nối đúng hồ sơ chỉ nối id`: B có SĐT trùng với người `pX` (có tên khác trên cây của A). Sau khi vào, cây của B không có hai người trùng, `egoMemberId == pX`, và tên/SĐT/tỉnh của `pX` trên cây vẫn giữ nguyên, không bị ghi đè; nếu B đã gắn nhà thì `myPersonId` (của nhà) vẫn giữ nguyên.
   - `rời họ giữ nhà`: A/B gắn cả nhà F1 và họ C1; B `leaveClan()` thì không còn `clans/C1/members/{uidB}`, `users/{uidB}.clanId` bị xoá nhưng `familyId == F1` vẫn còn, `isCloudBound == true`, `isClanCloudBound == false`, `authAccount.cloudUid` vẫn còn, `familySync` vẫn chạy bình thường. Trên máy B: `tasks` của họ, `fundEntries`, người phía của họ trên cây đều mất; việc nhà, ghi chú Cá nhân, Két, người phía ngoại và người tôi vẫn còn.
   - `rời nhà giữ họ`: B gắn cả nhà F1 và họ C1; B `leaveFamily()` thì không còn `families/F1/members/{uidB}`, `users/{uidB}.familyId` bị xoá nhưng `clanId == C1` vẫn còn, `isCloudBound == false`, `isClanCloudBound == true`, `authAccount.cloudUid` vẫn còn, `tasks` của họ, cây gia phả họ và `clanSync` vẫn hoạt động bình thường.
+  - `chỉ gắn họ trên máy mới`: `!isCloudBound && isClanCloudBound` với tên/hồ sơ gia đình trống thì `myPersonId == cloudClanPersonId` (không rỗng), `linkedGenealogyMemberId == cloudClanPersonId` khi trước đó trống, và sau khi tải cây họ thì `genealogy.egoMemberId == myClanPersonId` mà không phát `localChanges`.
+  - `tách biệt actorPersonIdFor theo không gian`: tài khoản gắn cả nhà (`myPersonId == 'pF'`) và họ (`myClanPersonId == 'pC'`, `'pC' != 'pF'`) thì `requestTreeChange`, `submitScholarship`, `myScholarshipSubmissions`, `submitEventRsvp(space: clan)`, `myRsvpForEvent`, `canSeeFundAmount`, `fundNotifications` đều dùng `'pC'` ngay cả khi `_activeSpace == AppSpace.family`.
   - `dữ liệu dùng thử`: `createClan` trên state `isExploreMode` ném `StateError`.
 - [ ] **Step 2:** Chạy test. Mong đợi FAIL.
-- [ ] **Step 3:** Viết `CloudClanService` và sửa `identity_models.dart`, `app_state.dart`, `cloud_family_service.dart`.
+- [ ] **Step 3:** Viết `CloudClanService` và sửa `identity_models.dart`, `app_state.dart`, `cloud_family_service.dart` và các điểm UI dùng `actorPersonIdFor`.
 - [ ] **Step 4:** Chạy test và toàn bộ `flutter test`. Mong đợi PASS.
 - [ ] **Step 5:** Commit `Đồng bộ họ: tạo họ, mã mời, vào họ, rời họ`.
 
@@ -411,34 +440,56 @@
 - Modify:
   - `mobile/lib/core/sync/cloud_member_info.dart`: cập nhật `fromDoc` nhận đủ `'admin' | 'manager' | 'member' | 'viewer' | 'senior'`, thêm `duties` (`List<String>`) và `branchKey` (`String`).
   - `mobile/lib/core/sync/sync_engine.dart`: engine họ nghe `clans/{cid}/members`, truyền `applyCloudClanMembers`, xử lý đồng bộ tên tự đổi qua `clans/{cid}/members/{uid}.name` (`sync_member_name_$cid`).
-  - `mobile/lib/core/state/app_state.dart`: `currentAccessLevel(AppSpace.clan)`, `hasClanDuty`, `myClanBranch`, `setClanDuty`, `canSelfEditTreePerson` (`app_state.dart:6226`: khi `isClanCloudBound` dùng `myClanPersonId` thay cho `currentActorPersonId`), đổi cấp thành viên họ, `applyCloudClanMembers` (hỗ trợ 4 cấp họ `admin|manager|member|viewer`, cập nhật `cloudClanPersonId` nếu server đổi `personId` sau khi duyệt claim, đồng bộ tên thành viên không tự sửa được `name` sang `_persons`/`genealogy` khi `admin`/`secretary`/biên tập cùng chi nhận được mà không lặp vô hạn).
+  - `mobile/lib/core/state/app_state.dart`: `currentAccessLevel(AppSpace.clan)` (đọc từ `cloudClanLevel`), `hasClanDuty` (`cloudClanDuties`), `myClanBranch` (`cloudClanBranchKey`), `setClanDuty`, `canSelfEditTreePerson` (`app_state.dart:6226`: dùng `actorPersonIdFor(AppSpace.clan)` và từ chối nếu `currentAccessLevel(AppSpace.clan) == SpaceAccessLevel.viewer`), đổi cấp thành viên họ, `applyCloudClanMembers` (hỗ trợ 4 cấp họ `admin|manager|member|viewer`, cập nhật `cloudClanPersonId` nếu server đổi `personId` sau khi duyệt claim, đồng bộ tên thành viên không tự sửa được `name` sang `_persons`/`genealogy` khi `admin`/`secretary`/biên tập cùng chi nhận được mà không lặp vô hạn), và `applyRemoteMemberSelfName(name, {AppSpace space = AppSpace.family})` (`app_state.dart:4069-4095`: đồng bộ cả `_userProfile`/`_authAccount` lẫn `syncPersonFields` cho `myClanPersonId` và `myPersonId` khi hai mã khác nhau mà không phát `localChanges`).
   - `mobile/lib/core/cloud/cloud_clan_service.dart`: `setMemberLevel`, `setMemberDuties`, `setMemberBranch`, `setMemberPersonId` (chỉ `admin`, dùng khi duyệt `ProfileClaimRequest`).
+  - `mobile/lib/features/onboarding/presentation/account_identity_sheets.dart` (~dòng `863`, `showClaimAndMergeSheet`) và `mobile/lib/features/inbox/presentation/inbox_hub_screen.dart` (~dòng `532` và `699`): nối duyệt `ProfileClaimRequest` phạm vi họ lên `CloudClanService.setMemberPersonId` khi là `admin`.
 - Test: `mobile/test/sync/clan_permissions_test.dart`
 
 **Interfaces:**
 - Produces:
   ```dart
-  class ClanRole { final String level; final Set<String> duties; final String branchKey; final String personId; }
+  class ClanRole {
+    final String uid;       // authAccount.cloudUid ?? ''
+    final String level;
+    final Set<String> duties;
+    final String branchKey;
+    final String personId;  // state.myClanPersonId
+  }
   bool clanLevelCanWrite(ClanRole me, String collection); // lọc nhanh theo collection
-  bool clanCanWriteItem(ClanRole me, String collection, Map<String, dynamic>? before, Map<String, dynamic>? after);
+  bool clanCanWriteItem(
+    ClanRole me,
+    String collection,
+    Map<String, dynamic>? before,
+    Map<String, dynamic>? after, {
+    String Function(String personId)? branchOfPerson,
+  });
   void FamilyHubState.applyCloudClanMembers(List<CloudMemberInfo> members);
   Future<void> CloudClanService.setMemberDuties(String uid, List<String> duties); // chỉ admin
   Future<void> CloudClanService.setMemberLevel(String uid, String level, {String branchKey = ''});
   Future<void> CloudClanService.setMemberBranch(String uid, String branchKey);
   Future<void> CloudClanService.setMemberPersonId(String uid, String personId); // chỉ admin
   ```
-- **Bảng quyền** (dùng chung cho `clanCanWriteItem` và luật ở Task 9; `admin` ghi được mọi thứ trừ quy tắc bất biến của `fundEntries`; `me.personId` của máy dùng `state.myClanPersonId` để khớp `clans/{cid}/members/{uid}.personId` trên Firestore):
+- **Truyền `branchOfPerson` và kiểm chi trong `clanCanWriteItem`:**
+  - Khi nối `SyncSpaceConfig.clan`, truyền `branchOfPerson: (pid) => branchKeyOf(state.clanBranchOf(pid))` (dùng `state.clanBranchOf(pid)` tại `app_state.dart:6147`, vốn đọc `genealogy.findMember(pid)?.branch` rồi fallback ghi chú thành viên, chuẩn hoá qua `branchKeyOf`).
+  - Dùng `me.uid` và `branchOfPerson` trong `clanCanWriteItem`:
+    - `clanEdges`: `secretary`; hoặc `manager` khi `branchOfPerson?.call(from) == me.branchKey` (khi sửa kiểm `from` ở cả `before` lẫn `after`).
+    - `treeChanges`: tạo bởi mọi cấp trừ `viewer` khi `requesterId == me.personId && status == 'pending'`; đổi trạng thái bởi `secretary` hoặc `manager` khi `branchOfPerson?.call(personId) == me.branchKey` (cả `before` và `after`).
+    - `claimRequests`: tạo bởi mọi cấp trừ `viewer` khi `requesterAccountId == me.uid && status == 'pending'`; đổi trạng thái bởi `secretary` hoặc `manager` khi `branchOfPerson?.call(targetPersonId) == me.branchKey` (cả `before` và `after`).
+- **Duyệt nhận hồ sơ trên giao diện (`showClaimAndMergeSheet` & `InboxHubScreen`):**
+  - Hai caller thật của `approveClaimRequest` (`account_identity_sheets.dart:863`, `inbox_hub_screen.dart:532` trong `_executeNotificationAction` và `699` trong tab Duyệt): khi duyệt `req` có `req.spaceType == AppSpace.clan && req.requesterAccountId.isNotEmpty`, sau `state.approveClaimRequest(req.id)`, nếu `state.isClanCloudBound && state.canAssignRoles(AppSpace.clan)` và `CloudScope.maybeOf(context) != null`, gọi `await cloud.clan.setMemberPersonId(req.requesterAccountId, req.targetPersonId)` (bọc `try/catch` báo `cloudErrorMessage(e)` nếu lỗi, kiểm `context.mounted`).
+  - **Lưu ý phân quyền khi `manager` duyệt:** `canReviewClaim` cho phép biên tập viên chi (`manager`) duyệt cục bộ cho người chi mình và bản ghi `claimRequests` đồng bộ lên server bình thường, nhưng luật Firestore giữ `clans/{cid}/members/{uid}.personId` là **chỉ `admin`**, nên chỉ `admin` (`state.canAssignRoles(AppSpace.clan)`) mới gọi `setMemberPersonId`.
+- **Bảng quyền** (dùng chung cho `clanCanWriteItem` và luật ở Task 9; `admin` ghi được mọi thứ trừ quy tắc bất biến của `fundEntries`; `me.personId` của máy dùng `state.myClanPersonId` và `me.uid` dùng `authAccount.cloudUid ?? ''` để khớp `clans/{cid}/members/{uid}` trên Firestore):
 
 | Collection | Ai ghi |
 |---|---|
-| `clanPersons` | thư ký; biên tập chi khi `branchKey` cả trước lẫn sau đều là chi mình; chính chủ (`personId == me.personId`, hoặc cha/mẹ của người đó) chỉ sửa `phone`, `biography`, `portraitPath`, `shareContactWithClan` |
-| `clanEdges` | thư ký; biên tập chi khi người `from` thuộc chi mình |
+| `clanPersons` | thư ký; biên tập chi khi `branchKey` cả trước lẫn sau đều là chi mình; chính chủ không phải `viewer` (`me.level != 'viewer'` và `personId == me.personId` hoặc `parentId == me.personId`) chỉ sửa `phone`, `biography`, `portraitPath`, `shareContactWithClan` (`viewer` "Chỉ xem" hoàn toàn chỉ đọc trên `clanPersons`, chỉ tự sửa tên mình qua `members/{uid}.name`) |
+| `clanEdges` | thư ký; biên tập chi khi người `from` (cả trước lẫn sau khi sửa) thuộc chi mình (`branchOfPerson(from) == me.branchKey`) |
 | `treeEdits` | mọi cấp trừ viewer; chỉ tạo mới |
-| `treeChanges`, `claimRequests` | tạo: mọi cấp trừ viewer, và người yêu cầu phải là chính mình (`treeChanges.requesterId == me.personId`; `claimRequests.requesterAccountId == uid`); đổi trạng thái: thư ký hoặc biên tập chi của chi đó |
+| `treeChanges`, `claimRequests` | tạo: mọi cấp trừ viewer, `status == 'pending'`, và người yêu cầu là chính mình (`treeChanges.requesterId == me.personId`; `claimRequests.requesterAccountId == me.uid`); đổi trạng thái: thư ký hoặc biên tập chi của chi người đích (`branchOfPerson(personId / targetPersonId) == me.branchKey`) |
 | `fundCampaigns`, `expenses`, `categoryBudgets` | thủ quỹ |
 | `fundEntries` | thủ quỹ tạo mọi loại; ban khuyến học tạo khoản `out`; mọi cấp trừ viewer tạo khoản `in` với `confirmed: false`; sửa: thủ quỹ, chỉ `confirmed` (false → true) và `confirmedBy`; không ai sửa `amount` hay xoá |
 | `scholarshipRounds`, `scholarshipAwards` | ban khuyến học |
-| `scholarshipSubmissions` | tạo: mọi cấp trừ viewer, `submittedById` là mình; xoá: người gửi khi còn `pending`; sửa: ban khuyến học |
+| `scholarshipSubmissions` | tạo: mọi cấp trừ viewer, `submittedById == me.personId` và `status == 'pending'`; xoá: người gửi (trừ `viewer`) khi còn `pending`; sửa: ban khuyến học, **HOẶC** chính người gửi (trừ `viewer`, `submittedById == me.personId`) nộp lại hồ sơ bị trả lại (`before['status'] == 'rejected' && after['status'] == 'pending'`, giữ nguyên `submittedById`, `roundId`, `personId`, `studentName`, `schoolYear`) |
 | `heritageArticles`, `customEvents` | ban lễ nghi |
 | `tasks`, `plans`, `sharedNotes`, `eventInvitations`, `familyMessages`, `spaceInvites` | admin, manager |
 | `eventRsvps` | mọi cấp trừ viewer, chỉ bản của mình |
@@ -451,18 +502,21 @@
   - Khi chưa gắn họ, mọi thứ chạy như hiện nay.
 - **`blocksDirectSelfWrite` cho Dòng họ:** trả `true` cho mọi vai trò **không** ghi được trường `name` lên bản ghi `clanPersons/{myClanPersonId}` của chính mình — gồm `member`, `viewer`, và **cả `manager` (Biên tập viên chi) không giữ nhiệm vụ thư ký khi `clanPersons/{myClanPersonId}` nằm ngoài `myClanBranch` hoặc chưa có chi khớp (`!canEditTreePerson(myClanPersonId)`)**. Nhờ đó khi các vai trò này tự đổi tên lúc mất mạng rồi mở lại app, bản kéo `clanPersons` cũ không ghi đè mất tên mới sửa.
 - Người dùng app có trong `spaceSettings.clan.members` với id `cm_<uid>`. Cấp, chi, `personId` và nhiệm vụ của họ chỉ đổi qua `clans/{cid}/members/{uid}`. Người không dùng app (ông bà, cụ đã khuất) vẫn được quản trị sửa trong `spaceSettings.clan`.
-- Tự đổi tên trên máy (`updateUserProfile` / sửa tên mình trong `MemberProfileScreen`): đẩy `clans/{cid}/members/{uid}.name` lên server (kể cả với `member`, `viewer`, và `manager` ngoài chi, cả khi đổi lúc mất mạng rồi mở lại app); máy `admin` / `secretary` (hoặc `manager` của chính chi đó) nhận về cập nhật `spaceSettings.clan.members` và tên tương ứng trên cây/`_persons` mà không lặp vô hạn.
+- Tự đổi tên trên máy (`updateUserProfile` / sửa tên mình trong `MemberProfileScreen`): đẩy `clans/{cid}/members/{uid}.name` lên server (kể cả với `member`, `viewer`, và `manager` ngoài chi, cả khi đổi lúc mất mạng rồi mở lại app); máy `admin` / `secretary` (hoặc `manager` của chính chi đó) nhận về cập nhật `spaceSettings.clan.members` và tên tương ứng trên cây/`_persons` mà không lặp vô hạn. Khi `myClanPersonId != myPersonId`, `applyRemoteMemberSelfName(..., space: AppSpace.clan)` vẫn cập nhật nhất quán `_userProfile`/`_authAccount` cùng nút cây họ `myClanPersonId` (và `_persons[myPersonId]`) không gây vòng lặp gửi ngược.
 
 - [ ] **Step 1:** Viết test hỏng:
   - `biên tập chi chỉ sửa người chi mình`: `clanCanWriteItem(manager chi 2, 'clanPersons', X chi 2, X' chi 2) == true`. Với người chi 3 thì `false`. Chuyển một người từ chi 3 sang chi 2 thì `false`.
-  - `chính chủ chỉ sửa ô nhỏ`: đổi `phone` thì `true`, đổi `parentId` thì `false`.
+  - `biên tập chi trên clanEdges, treeChanges, claimRequests`: với `branchOfPerson`, `manager chi 2` tạo/sửa cạnh có `from` ở `chi 2` và duyệt `treeChanges`/`claimRequests` của người `chi 2` được `true`, người `chi 3` ra `false`; thành viên tạo `claimRequests` phải khớp `requesterAccountId == me.uid` và `status == 'pending'`.
+  - `chính chủ chỉ sửa ô nhỏ, viewer hoàn toàn chỉ đọc`: thành viên (`member`) đổi `phone` của mình thì `true`, đổi `parentId` thì `false`; `viewer` đổi `phone` trên `clanPersons` của chính mình cũng phải `false`.
+  - `thành viên nộp lại hồ sơ khuyến học bị trả lại`: `member` sửa `scholarshipSubmissions` của chính mình từ `rejected` sang `pending` ra `true`; tự đổi sang `approved` hoặc sửa bài người khác ra `false`.
   - `thành viên chỉ tạo khoản chờ`: khoản `in` chưa xác nhận thì `true`. Khoản `in` đã xác nhận, hoặc khoản `out`, thì `false`. Sửa `amount` thì `false` với mọi người, kể cả `admin`.
   - `nhiệm vụ từ server`: quản trị A `setMemberDuties(uidB, ['treasurer'])`. Trên B: `hasClanDuty(ClanDuty.treasurer) == true` và `canManageFund == true`.
   - `hạ cấp thì sửa không có quyền nằm lại trên máy`: B bị đổi từ `manager` sang `member`, rồi sửa một người trên cây. Server không nhận. Trạng thái không phải `error`.
   - `thành viên mới hiện trong danh sách họ`: B vào họ thì A có `cm_<uidB>` trong `spaceSettings(AppSpace.clan).members` với nhãn `"Thành viên họ"`.
-  - `thành viên và viewer tự đổi tên`: B (`viewer`) đổi tên `userProfile.fullName` (cả online lẫn offline lúc mở lại) → `clans/{cid}/members/{uidB}.name` cập nhật và máy khác thấy tên mới.
+  - `thành viên và viewer tự đổi tên (kể cả khi myClanPersonId != myPersonId)`: B (`viewer`) đổi tên `userProfile.fullName` (cả online lẫn offline lúc mở lại) → `clans/{cid}/members/{uidB}.name` cập nhật và máy khác thấy tên mới trên `clanPersons/{myClanPersonId}` mà không lặp thao tác.
+  - `admin duyệt claim họ gọi setMemberPersonId`: duyệt trong `showClaimAndMergeSheet` / `InboxHubScreen` gọi `setMemberPersonId` khi là `admin`; nếu là `manager` không phải `admin` thì chỉ cập nhật cục bộ và `claimRequests`, không gọi `setMemberPersonId`.
 - [ ] **Step 2:** Chạy test. Mong đợi FAIL.
-- [ ] **Step 3:** Viết theo Interfaces. Engine họ dùng `canWriteItem: (c, b, a) => clanCanWriteItem(state.clanRole, c, b, a)`.
+- [ ] **Step 3:** Viết theo Interfaces. Engine họ dùng `canWriteItem: (c, b, a) => clanCanWriteItem(state.clanRole, c, b, a, branchOfPerson: (pid) => branchKeyOf(state.clanBranchOf(pid)))`.
 - [ ] **Step 4:** Chạy test và toàn bộ `flutter test`. Mong đợi PASS.
 - [ ] **Step 5:** Commit `Đồng bộ họ: quyền theo cấp, nhiệm vụ và chi`.
 
@@ -487,9 +541,13 @@
   - Tạo lúc lập họ: cùng lô tạo `clans/{cid}` với `level == 'admin'`.
   - Vào bằng mã (`clanInvites`): `level == presetLevel`, `presetLevel` phải là `member` hoặc `viewer`. Nếu mã có `targetPersonId` thì `personId` phải khớp. Các khoá chỉ được nằm trong danh sách cho phép.
   - Tự xoá mình được (rời họ).
-- **`clans/{cid}/{coll}/{docId}`:** theo bảng quyền ở Task 8. Cụ thể:
+- **`clans/{cid}/{coll}/{docId}`:** theo bảng quyền ở Task 8 (mỗi luật ghi đọc thêm tối đa 2 document, gồm `members/{uid}` và một document liên kết nếu cần). Cụ thể:
+  - `clanPersons`: `viewer` ("Chỉ xem") hoàn toàn chỉ đọc; `secretary`, hoặc `manager` khi `branchKey` cả trước lẫn sau đều bằng `myBranch(cid)`, hoặc chính chủ có `clanLevel(cid) != 'viewer'` (`docId == myPerson(cid)` hoặc `resource.data.parentId == myPerson(cid)`) chỉ đổi `phone`, `biography`, `portraitPath`, `shareContactWithClan`.
+  - `clanEdges`: `secretary`, hoặc `manager` khi `get(/databases/$(database)/documents/clans/$(cid)/clanPersons/$(from)).data.branchKey == myBranch(cid)` (khi sửa kiểm `from` ở cả `resource.data` và `request.resource.data`).
+  - `treeChanges`: tạo bởi `clanLevel(cid) != 'viewer'` khi `requesterId == myPerson(cid) && status == 'pending'`; đổi trạng thái bởi `secretary` hoặc `manager` khi `get(.../clanPersons/$(resource.data.personId)).data.branchKey == myBranch(cid)` (không đổi `personId`).
+  - `claimRequests`: tạo bởi mọi cấp trừ `viewer` khi `request.resource.data.requesterAccountId == request.auth.uid && request.resource.data.status == 'pending'`; đổi trạng thái bởi `secretary` hoặc `manager` khi `get(.../clanPersons/$(resource.data.targetPersonId)).data.branchKey == myBranch(cid)` (không đổi `targetPersonId` hay `requesterAccountId`).
   - `fundEntries`: không có `delete`; sửa chỉ khi `diff().affectedKeys().hasOnly(['confirmed','confirmedBy','_by','_at']) && request.resource.data.confirmed == true`; tạo khoản `in` chưa xác nhận chỉ khi đợt quỹ chưa đóng (`get` đợt quỹ).
-  - `claimRequests`: tạo bởi mọi cấp trừ `viewer` khi `request.resource.data.requesterAccountId == request.auth.uid`; đổi trạng thái bởi `secretary` hoặc `manager` của chi đích.
+  - `scholarshipSubmissions`: tạo bởi `clanLevel(cid) != 'viewer'` khi `submittedById == myPerson(cid) && status == 'pending'`; xoá bởi `clanLevel(cid) != 'viewer' && resource.data.submittedById == myPerson(cid) && resource.data.status == 'pending'`; sửa bởi `hasDuty(cid, 'scholarship')`, **HOẶC** người gửi (`clanLevel(cid) != 'viewer' && resource.data.submittedById == myPerson(cid) && resource.data.status == 'rejected' && request.resource.data.status == 'pending' && request.resource.data.submittedById == resource.data.submittedById && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['achievement', 'category', 'photoPath', 'status', 'reviewNote', 'submittedAtIso', '_by', '_at'])`).
 - **`clanInvites/{code}`:**
   - `get`: người đã đăng nhập. `list`: không ai (`false`).
   - Tạo: `admin` hoặc `manager` của họ đó, `uses == 0`.
@@ -506,14 +564,15 @@
 
 - [ ] **Step 1:** Viết test luật:
   - **Người ngoài:** không đọc được `clans/C1/clanPersons`. Thành viên nhà F1 mà không ở họ C1 cũng không đọc được.
-  - **Thành viên họ:** đọc được cây. Không ghi được `clanPersons` của người khác. Sửa được `phone` của chính mình, không sửa được `parentId` của chính mình. Tự sửa `name` của chính mình trên `clans/C1/members/{uid}` (từ chối tên rỗng/khoảng trắng hoặc đổi kèm `level`/`duties`/`personId`). Không tự đổi được `personId` sau khi vào.
-  - **Biên tập chi:** ghi được người có `branchKey == 'chi 2'`. Không ghi được người `chi 3`. Không chuyển được người từ `chi 3` sang `chi 2`.
+  - **Thành viên họ và Chỉ xem (`viewer`):** đọc được cây. Thành viên không ghi được `clanPersons` của người khác; sửa được `phone` của chính mình, không sửa được `parentId` của chính mình. `viewer` bị chặn khi sửa `clanPersons` của chính mình (chỉ sửa được `name` của chính mình trên `clans/C1/members/{uid}`). Tự sửa `name` trên `members/{uid}` (từ chối tên rỗng/khoảng trắng hoặc đổi kèm `level`/`duties`/`personId`). Không tự đổi được `personId` sau khi vào.
+  - **Biên tập chi:** ghi được người có `branchKey == 'chi 2'`. Không ghi được người `chi 3`. Không chuyển được người từ `chi 3` sang `chi 2`. Tạo/duyệt được `clanEdges`/`treeChanges`/`claimRequests` của `chi 2`, bị chặn ở `chi 3`.
+  - **Nhận hồ sơ (`claimRequests`):** thành viên tạo được khi `requesterAccountId == uid` và `status == 'pending'`; bị chặn nếu tạo sẵn `status == 'approved'` hoặc giả `requesterAccountId`.
   - **Thư ký:** ghi được người mọi chi.
   - **Quỹ:**
     - Thành viên tạo được khoản `in` chưa xác nhận. Không tạo được khoản đã xác nhận, khoản `out`, hay khoản vào đợt đã đóng.
     - Thủ quỹ xác nhận được. Không đổi được `amount`. Không đặt lại được `confirmed: false`.
     - Không ai xoá được, kể cả admin.
-  - **Khuyến học:** thành viên tạo được hồ sơ của mình, không duyệt được. Ban khuyến học duyệt được.
+  - **Khuyến học:** thành viên (trừ `viewer`) tạo được hồ sơ `pending` của mình, nộp lại được hồ sơ đang `rejected` về `pending` (bị chặn tự đặt `approved` hay sửa hồ sơ người khác); `viewer` bị chặn tạo/sửa; ban khuyến học duyệt được.
   - **Nhiệm vụ:** thành viên không tự thêm `treasurer` vào `duties` của mình. Admin thêm được.
   - **Vào họ:** mã hợp lệ thì tự thêm mình được với cấp `member`. Không tự đặt `admin` hay `manager`. Mã `viewer` mà đặt `member` thì bị chặn. Mã hết hạn thì bị chặn.
   - **`users/{uid}`:** thêm `clanId` mà vẫn giữ `familyId` được; xoá `familyId: null` mà giữ `clanId` được; xoá `clanId: null` mà giữ `familyId` được; đặt cả hai `null` bằng `update` bị chặn; `clanId` của họ mình không thuộc bị chặn; khi `familyId` cũ bị admin nhà xoá khỏi `families/{fid}/members/{uid}`, user vẫn cập nhật/xoá được `clanId` qua `merge: true` (và ngược lại).
@@ -528,14 +587,16 @@
 **Files:**
 - Create: `mobile/lib/features/settings/presentation/clan_cloud_section.dart`
 - Modify:
-  - `mobile/lib/features/settings/presentation/settings_screen.dart`: gắn `ClanCloudSection` vào **Tab 2 (`Không gian`)** khi `_editingSpace == AppSpace.clan` (ngay đầu danh sách Dòng họ khi `CloudScope.maybeOf(context) != null`), nối `showSpaceMemberEditor` đổi cấp/nhiệm vụ/chi qua `CloudClanService` khi đã gắn họ, dùng `isAnyCloudBound` trong `_blockSampleWhileCloud` (dòng `1899`).
+  - `mobile/lib/features/settings/presentation/settings_screen.dart`: gắn `ClanCloudSection` vào **Tab 2 (`Không gian`)** khi `_editingSpace == AppSpace.clan` (ngay đầu danh sách Dòng họ khi `CloudScope.maybeOf(context) != null`), nối `showSpaceMemberEditor` đổi cấp/nhiệm vụ/chi qua `CloudClanService` khi đã gắn họ, dùng `isAnyCloudBound` trong `_blockSampleWhileCloud` (dòng `1899`) và `actorPersonIdFor(_editingSpace)` ở dòng `1329-1330`.
   - `mobile/lib/features/settings/presentation/account_sync_section.dart`:
     - `_signOut` gọi `cloud.signOutAndClear()`; `reSignInExpiredSession` khởi động lại cả `cloud.sync` (nếu có `cloudFamilyId`) và `cloud.clanSync` (nếu có `cloudClanId`).
     - Trong `build` (dòng `334`), xử lý sạch trường hợp chỉ gắn họ (`!state.isCloudBound && state.isClanCloudBound`): nếu phiên hết hạn (`state.cloudSessionExpired || user == null`), hiện thông tin tài khoản cùng cảnh báo hết phiên, nút `"Đăng nhập lại"` (`reSignInExpiredSession`) và nút `"Đăng xuất"` (`_signOut`) thay vì hiển thị nhầm `"Đăng nhập để đồng bộ"`; khi còn phiên, hiện tài khoản đã gắn dòng họ, nút `"Đồng bộ sổ gia đình"` (nếu chưa có nhà trên server) và nút `"Đăng xuất"`.
   - `mobile/lib/features/settings/presentation/clan_roles.dart`: `showClanDutySheet` gọi `CloudClanService.setMemberDuties` khi `state.isClanCloudBound` với thành viên `cm_*`.
-  - `mobile/lib/features/hub/presentation/clan_start.dart` (`ClanStartPanel` & `showCreateClanForm`) và `mobile/lib/features/onboarding/presentation/account_identity_sheets.dart` (`showRedeemInviteSheet`):
+  - `mobile/lib/features/hub/presentation/clan_start.dart` (`ClanStartPanel` & `showCreateClanForm`) và `mobile/lib/features/onboarding/presentation/account_identity_sheets.dart` (`showRedeemInviteSheet`, `showClaimAndMergeSheet`):
     - Khi `state.isExploreMode`, chạm nút tạo/vào họ trên máy chủ hỏi thoát dùng thử trước qua `exitExploreFromUi(context, state)`.
     - Khi có `CloudScope` và đã đăng nhập Firebase (không ở Dùng thử): `showCreateClanForm` tạo họ trên máy rồi gọi `cloud.clan.createClan(user)` (nếu chưa gắn họ); nhập mã họ 6 ký tự trên máy chủ gọi `cloud.clan.joinClanWithCode(user, code)` (giữ nguyên mã cục bộ `CL-XXXX` qua `redeemInviteCode` khi không có cloud / mã nội bộ).
+    - Trong `showClaimAndMergeSheet` (`account_identity_sheets.dart:863`) và `InboxHubScreen` (`mobile/lib/features/inbox/presentation/inbox_hub_screen.dart:532, 699`): khi bấm duyệt `ProfileClaimRequest` có `spaceType == AppSpace.clan && req.requesterAccountId.isNotEmpty`, sau `state.approveClaimRequest(req.id)`, nếu `state.isClanCloudBound && state.canAssignRoles(AppSpace.clan)` và `CloudScope.maybeOf(context) != null`, gọi `await cloud.clan.setMemberPersonId(req.requesterAccountId, req.targetPersonId)` (có `try/catch` báo `cloudErrorMessage(e)`, kiểm `context.mounted`); nếu người duyệt là `manager` ngoài quyền `admin`, chỉ duyệt cục bộ để đồng bộ `claimRequests`, còn `members/{uid}.personId` vẫn do `admin` cập nhật theo luật Firestore.
+  - `mobile/lib/features/clan_fund/presentation/clan_fund_screen.dart` (dòng `755`), `mobile/lib/features/events/presentation/invitation_screens.dart` (dòng `101, 551`), `mobile/lib/features/members/presentation/member_profile_screen.dart` (dòng `47-48`): dùng `actorPersonIdFor(...)` / `myClanPersonId`.
   - `mobile/lib/features/hub/presentation/space_hub_screen.dart` (dòng `119, 125`): nút `"Tài khoản"` / `"Đăng nhập"` ở Sổ Cá Nhân kiểm tra `(cloud.auth.currentUser != null || state.isAnyCloudBound)`.
   - `mobile/lib/features/onboarding/presentation/onboarding_screen.dart`: `_explore` (dòng `177`) dùng `state.isAnyCloudBound` để chặn vào Dùng thử khi đã gắn nhà hoặc gắn họ; giữ nguyên `OnboardingScreen` với 4 lựa chọn (có Firebase) / 2 lựa chọn (không có Firebase), không nhồi luồng lập họ vào màn chào (DEC-001).
   - Giữ nguyên `AccountSyncSection` ở Tab 0 (`Ứng dụng`) và Tab 1 (`Cá nhân`) của `SettingsScreen`.
@@ -568,6 +629,7 @@
   - `rời họ giữ nhà`: bấm `"Rời dòng họ"`, máy hỏi lại, xác nhận. Tab Dòng họ trở về trạng thái chưa có họ, việc nhà và `cloudFamilyId` vẫn còn.
   - `chỉ gắn họ và hết phiên`: `!isCloudBound && isClanCloudBound && user == null` thì `AccountSyncSection` ở Tab 0/1 hiện `"Đăng nhập lại"` và `"Đăng xuất"`, không hiện `"Đăng nhập để đồng bộ"`.
   - `đang Dùng thử bị chặn lập họ`: ở `isExploreMode`, bấm lập/vào họ trên máy chủ nhắc thoát dùng thử trước.
+  - `admin duyệt claim họ cập nhật personId trên server`: ở cả `showClaimAndMergeSheet` và `InboxHubScreen` (thông báo lẫn tab Duyệt), admin duyệt `ProfileClaimRequest` của họ thì `clans/{cid}/members/{requesterUid}.personId` đổi sang `targetPersonId`; khi `manager` duyệt thì không gọi `setMemberPersonId` nhưng vẫn đánh dấu `claimRequests` là `approved`.
   - `chế độ người cao tuổi`: các nút không xuống dòng.
 - [ ] **Step 2:** Chạy test. Mong đợi FAIL.
 - [ ] **Step 3:** Viết `ClanCloudSection` và cập nhật các màn liên quan theo Interfaces.
@@ -579,15 +641,16 @@
 **Files:**
 - Modify:
   - `mobile/lib/core/cloud/cloud_scope.dart`: `CloudServices` thêm `clan` (`CloudClanService`), `clanSync` (`SyncEngine`), và `Future<void> signOutAndClear()`. **Thứ tự bắt buộc trong `signOutAndClear()`:** đọc `cid` / gọi `await clan.signOutAndClearClan()` (dừng `clanSync`, xoá `sync_shadow_$cid` và `sync_member_name_$cid`) **TRƯỚC** khi gọi `await family.signOutAndClear()` (vì `family.signOutAndClear()` gọi `state.clearAllAccountData()`, làm `state.cloudClanId` về `null`). `migrateSyncKeys` nhận cả `cloudFamilyId` lẫn `cloudClanId` (nếu có).
-  - `mobile/lib/main.dart`: khởi tạo `clanSync` + `clan` trong `_buildCloudServices`; `migrateSyncKeys` truyền cả `state.cloudFamilyId` và `state.cloudClanId`; `_FamilyHubShellState` (`main.dart:146-214`) dùng `state.isAnyCloudBound` cho `initState`, `userChanges` và `_verifyCloudSession` (dừng cả `sync` lẫn `clanSync` khi phiên hết hạn); `_resumeSync()` gọi khôi phục nhà (`cloudFamilyId`) và họ (`cloudClanId`).
+  - `mobile/lib/main.dart`: khởi tạo `clanSync` + `clan` trong `_buildCloudServices`; `migrateSyncKeys` truyền cả `state.cloudFamilyId` và `state.cloudClanId`; `_FamilyHubShellState` (`main.dart:146-218`) dùng `state.isAnyCloudBound` cho `initState`, `userChanges` và `_verifyCloudSession` (dừng cả `sync` lẫn `clanSync` khi phiên hết hạn); `_resumeSync()` gọi khôi phục nhà (`cloudFamilyId`) và họ (`cloudClanId`); `dispose()` (`main.dart:238-239`) dừng **cả** `widget.cloud?.sync.stop()` **lẫn** `widget.cloud?.clanSync.stop()`.
   - `mobile/lib/features/onboarding/presentation/onboarding_screen.dart` (`_signInFlow` dòng `115-164`):
     - Khi `found != null`: sau `enterFamily`, thử `await cloud.clan.resumeClan(outcome.user)` (nếu có họ thì vào lại cùng lúc), rồi gọi `state.completeOnboardingCloud()`.
-    - Khi `found == null` (chưa có nhà trên server): gọi `final hasClan = await cloud.clan.resumeClan(outcome.user)`. Nếu `hasClan == true` (tài khoản **chỉ có họ**, chưa có nhà trên máy mới), `bindCloudClan` điền sẵn `userProfile.fullName` từ `memberName` nếu còn trống và bật `hasClan`, đồng thời `_signInFlow` gọi `state.completeOnboardingCloud()` để vào thẳng app thay vì đẩy sang màn tạo/vào nhà (`_step = 3`).
+    - Khi `found == null` (chưa có nhà trên server): gọi `final hasClan = await cloud.clan.resumeClan(outcome.user)`. Nếu `hasClan == true` (tài khoản **chỉ có họ**, chưa có nhà trên máy mới), `bindCloudClan` điền sẵn `userProfile.fullName` từ `memberName` nếu còn trống, đặt `linkedGenealogyMemberId` khi rỗng và bật `hasClan`; sau khi kéo cây họ lần đầu nếu `genealogy.egoMemberId` còn rỗng và `myClanPersonId` đã có trên cây thì đặt `genealogy.setEgoMember(myClanPersonId)` (bên trong `_suppressGenealogyListener = true`); `_signInFlow` gọi `state.completeOnboardingCloud()` để vào thẳng app thay vì đẩy sang màn tạo/vào nhà (`_step = 3`).
   - `docs/PROGRESS.md`, `README.md`, `docs/plans/product_decisions_log.md` (ghi "Đã làm" dưới DEC-003, DEC-007, DEC-008).
 - Test: `mobile/test/sync/firestore_remote_store_test.dart`: chạy thêm kịch bản quỹ và gia phả với `fake_cloud_firestore`. `mobile/test/sync/clan_resume_test.dart`.
 
 - [ ] **Step 1:** Viết test hỏng:
-  - `mở lại app thì vào lại họ`: tạo họ, huỷ dịch vụ, tạo lại với cùng kho và cùng `AuthUser`. `resumeClan` trả `true`, và `clanSync` chạy với đúng `clanId` (cả khi có nhà lẫn khi chỉ có họ; khi chỉ có họ trên máy mới, `userProfile.fullName` được điền từ `memberName`, `hasClan == true`, `completeOnboardingCloud()` đưa `needsOnboarding == false`).
+  - `mở lại app thì vào lại họ`: tạo họ, huỷ dịch vụ, tạo lại với cùng kho và cùng `AuthUser`. `resumeClan` trả `true`, và `clanSync` chạy với đúng `clanId` (cả khi có nhà lẫn khi chỉ có họ; khi chỉ có họ trên máy mới, `myPersonId == cloudClanPersonId`, `userProfile.fullName` được điền từ `memberName`, `hasClan == true`, `genealogy.egoMemberId == myClanPersonId` sau lần kéo cây đầu tiên mà không phát `localChanges`, và `completeOnboardingCloud()` đưa `needsOnboarding == false`).
+  - `huỷ shell dừng cả sync và clanSync`: huỷ widget `_FamilyHubShell` gọi dừng cả `cloud.sync` lẫn `cloud.clanSync`.
   - `đăng xuất xoá sạch toàn bộ tài khoản trên máy`: sau `cloud.signOutAndClear()`, cả dữ liệu nhà, họ, Cá nhân, Két (cả tệp trên đĩa và PIN), cây gia phả + history, hồ sơ, `storageKey`, `demoStorageKey`, shadow và `sync_member_name_*` của cả `fid` lẫn `cid` đều bị xoá sạch (chứng minh `signOutAndClearClan` chạy trước `clearAllAccountData`), `needsOnboarding == true` (trên server giữ nguyên cả nhà và họ).
   - `rời một bên giữ nguyên bên kia qua CloudServices`: gắn cả nhà và họ, rời họ vẫn mở lại được nhà; rời nhà vẫn mở lại được họ.
   - `mở app lúc mất mạng có shadow họ cũ`: như 1.5 Task 4, nhưng cho họ.
@@ -621,8 +684,12 @@
 - `/home/antigravity/chuotbeo8x/family-hub/mobile/lib/core/cloud/cloud_family_service.dart`
 - `/home/antigravity/chuotbeo8x/family-hub/mobile/lib/core/cloud/cloud_scope.dart`
 - `/home/antigravity/chuotbeo8x/family-hub/mobile/lib/features/genealogy/data/genealogy_state.dart`
-- `/home/antigravity/chuotbeo8x/family-hub/mobile/lib/core/state/app_state.dart` (quyền & `myPersonId` ~3889–4276, `clearAllAccountData` ~4789–4809, hồ sơ & quyền cây ~5806–6375, khuyến học ~11605–11894 & ~12542–12602, quỹ họ ~11961–12300, `toJson`/`_applyJson` ~13656–13999)
+- `/home/antigravity/chuotbeo8x/family-hub/mobile/lib/core/state/app_state.dart` (`applyRemoteJson` ~3670–3707, quyền & `myPersonId` & `applyRemoteMemberSelfName` ~3889–4276, `clearAllAccountData` ~4789–4809, hồ sơ & quyền cây & `requestTreeChange` ~5806–6375, `currentActorPersonId` & lời mời/RSVP ~7923–7929 & ~9140–9371, khuyến học ~11605–11894 & ~12542–12602, quỹ họ ~11961–12304, `canSeeContactOf` ~13532, `toJson`/`_applyJson` ~13656–13999)
 - `/home/antigravity/chuotbeo8x/family-hub/mobile/lib/features/settings/presentation/settings_screen.dart`
+- `/home/antigravity/chuotbeo8x/family-hub/mobile/lib/features/clan_fund/presentation/clan_fund_screen.dart`
+- `/home/antigravity/chuotbeo8x/family-hub/mobile/lib/features/onboarding/presentation/account_identity_sheets.dart`
+- `/home/antigravity/chuotbeo8x/family-hub/mobile/lib/features/inbox/presentation/inbox_hub_screen.dart`
+- `/home/antigravity/chuotbeo8x/family-hub/mobile/lib/main.dart`
 - `/home/antigravity/chuotbeo8x/family-hub/firebase/firestore.rules`
 
 ## Những điều tôi phát hiện khi tìm hiểu code (cần biết trước khi làm)
@@ -642,6 +709,6 @@
   - Cây trộn cả phía nội, phía ngoại (`side`) và người thân gia đình thêm lúc khởi tạo.
 - **Nhiệm vụ thật** là `ClanDuty { treasurer, scholarship, secretary, rites }`. "Trưởng chi" là chức danh danh dự (`traditionalTitle`), không phải quyền. Quyền theo chi là cấp `manager` ("Biên tập viên chi"), với chi so qua `_normBranch`. Vì luật Firestore không chuẩn hoá được chuỗi, kế hoạch lưu sẵn `branchKey`.
 - **`CloudMemberInfo` và `accessLevelOfCloud`:** `CloudMemberInfo.fromDoc` hiện chỉ giữ `'admin'`/`'senior'` (còn lại quy về `'member'`), và `accessLevelOfCloud` chỉ map 2 cấp cho nhà (`admin`/`member`). Khi mở rộng sang họ (4 cấp `admin`/`manager`/`member`/`viewer`), phải tách riêng phần map cấp của họ và bổ sung `duties`, `branchKey` vào `CloudMemberInfo`.
-- **Cô lập `users/{uid}`, `AuthAccount` và `isAnyCloudBound`:** `CloudFamilyService` hiện ghi đè `users/{uid}` không có `merge: true` và `leaveFamily` gửi `DeleteOp(_users, uid)`; `unbindCloudIdentity` gọi `copyWith(clearCloud: true)` xoá luôn `cloudUid`; `main.dart`, `app_state.dart` (`syncFromFirebaseUser`, `enterExploreMode`, `linkMyGenealogyMember`, `setActingMember`, `actingMemberForSpace`, `currentActorPersonId`, `restoreUndoSnapshot`), `onboarding_screen.dart:177`, `space_hub_screen.dart:119,125`, `settings_screen.dart:1899`, và `account_sync_section.dart:334` hiện chỉ kiểm `isCloudBound` (tức `cloudFamilyId != null`). Tất cả các điểm này được sửa ở Task 7, Task 10 & Task 11 để nhà và họ hoàn toàn độc lập khi rời một bên, trong khi `signOutAndClear` gọi `clan.signOutAndClearClan()` trước `family.signOutAndClear()` để xoá sạch cả hai.
-- **Quyền trên máy:** `canEditTreePerson`, `canManageFund`, `canReviewScholarship`, `canEditHeritage(clan)` và `canPostToChannel(clanBroadcast)` đều nằm trong `app_state.dart`. Bảng quyền ở Task 8 đã khớp với các hàm này.
-- **Vào họ hiện nay** chỉ chạy trên máy (`redeemInviteCode`, `SpaceInvite.spaceType == clan`) và có logic khớp hồ sơ theo DEC-003 (giống `linkMyGenealogyMember` chỉ nối mã) kèm `ProfileClaimRequest` khi dùng mã chung (DEC-019 Bậc 2). Kế hoạch giữ logic khớp đó, tách `clanInvites/{code}` trên server và không cho thành viên tự đổi `members/{uid}.personId` sau khi vào.
+- **Cô lập `users/{uid}`, `AuthAccount`, `isAnyCloudBound` và `actorPersonIdFor(AppSpace)`:** `CloudFamilyService` hiện ghi đè `users/{uid}` không có `merge: true` và `leaveFamily` gửi `DeleteOp(_users, uid)`; `unbindCloudIdentity` gọi `copyWith(clearCloud: true)` xoá luôn `cloudUid`; `main.dart` (`dispose()` 238–239 cũng mới chỉ dừng `sync`), `app_state.dart` (`syncFromFirebaseUser`, `enterExploreMode`, `linkMyGenealogyMember`, `setActingMember`, `actingMemberForSpace`, `currentActorPersonId`, `restoreUndoSnapshot`), `onboarding_screen.dart:177`, `space_hub_screen.dart:119,125`, `settings_screen.dart:1899`, và `account_sync_section.dart:334` hiện chỉ kiểm `isCloudBound` (tức `cloudFamilyId != null`), trong khi các hàm phạm vi họ/sự kiện (`requestTreeChange:6345`, `myScholarshipSubmissions:11668`, `submitScholarship:11724`, `scholarshipCeremonyNotes:11830`, `myRsvpForEvent:9353`, `submitEventRsvp:9371`, `inviteCandidates`..`createInvitation:9141-9222`, `canSeeFundAmount:12044`, `fundNotifications:12251`, `clan_fund_screen.dart:755`, `invitation_screens.dart:101,551`) đều đọc thẳng `currentActorPersonId`. Tất cả các điểm này được sửa ở Task 7, Task 8, Task 10 & Task 11 để nhà và họ hoàn toàn độc lập khi rời một bên hay khác `personId`, trong khi `signOutAndClear` gọi `clan.signOutAndClearClan()` trước `family.signOutAndClear()` để xoá sạch cả hai.
+- **Quyền trên máy:** `canEditTreePerson`, `canManageFund`, `canReviewScholarship`, `canEditHeritage(clan)` và `canPostToChannel(clanBroadcast)` đều nằm trong `app_state.dart`. Bảng quyền ở Task 8 đã khớp với các hàm này (kèm `uid`, `branchOfPerson`, ngoại trừ `viewer` trên `clanPersons`, và cho phép nộp lại hồ sơ khuyến học bị trả lại).
+- **Vào họ hiện nay** chỉ chạy trên máy (`redeemInviteCode`, `SpaceInvite.spaceType == clan`) và có logic khớp hồ sơ theo DEC-003 (giống `linkMyGenealogyMember` chỉ nối mã) kèm `ProfileClaimRequest` khi dùng mã chung (DEC-019 Bậc 2). Kế hoạch giữ logic khớp đó, tách `clanInvites/{code}` trên server, không cho thành viên tự đổi `members/{uid}.personId` sau khi vào, và nối `CloudClanService.setMemberPersonId` vào hai nơi duyệt claim (`account_identity_sheets.dart:863` và `inbox_hub_screen.dart:532, 699`) khi là `admin`.
