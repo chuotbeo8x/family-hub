@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'core/auth/auth_service.dart';
 import 'core/auth/firebase_auth_service.dart';
+import 'core/cloud/cloud_clan_service.dart';
 import 'core/cloud/cloud_family_service.dart';
 import 'core/cloud/cloud_scope.dart';
 import 'core/cloud/firebase_bootstrap.dart';
@@ -12,7 +13,9 @@ import 'core/notifications/local_alarm_service.dart';
 import 'core/state/app_state.dart';
 import 'core/storage/local_database.dart';
 import 'core/sync/firestore_remote_store.dart';
+import 'core/sync/remote_store.dart';
 import 'core/sync/sync_engine.dart';
+import 'core/sync/sync_space.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/hub_components.dart';
 import 'core/widgets/intro_splash.dart';
@@ -69,11 +72,68 @@ Future<void> main() async {
 
 /// Kho dữ liệu từ xa: Firestore khi Firebase đã sẵn sàng (đọc lúc gọi),
 /// không thì null (app không có đăng nhập hay đồng bộ, chạy y như trước).
-FirestoreRemoteStore? _remoteStore(String deviceId) {
+FirestoreRemoteStore? _remoteStore(
+  String deviceId, {
+  bool configure = true,
+}) {
   if (!FirebaseBootstrap.isReady) return null;
   final db = FirebaseFirestore.instance;
-  db.settings = FirestoreRemoteStore.settings;
+  if (configure) db.settings = FirestoreRemoteStore.settings;
   return FirestoreRemoteStore(db, deviceId: deviceId);
+}
+
+@visibleForTesting
+Future<CloudServices> buildCloudServicesWith({
+  required FamilyHubState state,
+  required LocalKeyValueStore appStore,
+  required LocalKeyValueStore syncStore,
+  required AuthService auth,
+  required RemoteStore Function(String deviceId) remoteFactory,
+}) async {
+  await migrateSyncKeys(
+    appStore,
+    syncStore,
+    shadowIds: [
+      if (state.cloudFamilyId != null) state.cloudFamilyId!,
+      if (state.cloudClanId != null) state.cloudClanId!,
+    ],
+  );
+  final deviceId = await loadOrCreateDeviceId(syncStore);
+  final remote = remoteFactory(deviceId);
+  final clanRemote = remoteFactory(deviceId);
+  final sync = SyncEngine(
+    state: state,
+    remote: remote,
+    local: syncStore,
+    deviceId: deviceId,
+  );
+  if (remote is FirestoreRemoteStore) {
+    remote.onLateError = sync.reportLateError;
+    remote.onQueued = sync.reportQueued;
+    remote.onLateDone = sync.reportLateDone;
+  }
+  final clanSync = SyncEngine(
+    state: state,
+    remote: clanRemote,
+    local: syncStore,
+    deviceId: deviceId,
+    space: SyncSpaceConfig.clan(
+      state,
+      clanSide: () => state.spaceSettings(AppSpace.clan).clanSide,
+    ),
+  );
+  if (clanRemote is FirestoreRemoteStore) {
+    clanRemote.onLateError = clanSync.reportLateError;
+    clanRemote.onQueued = clanSync.reportQueued;
+    clanRemote.onLateDone = clanSync.reportLateDone;
+  }
+  return CloudServices(
+    auth: auth,
+    family: CloudFamilyService(remote: remote, state: state, sync: sync),
+    sync: sync,
+    clan: CloudClanService(remote: clanRemote, state: state, clanSync: clanSync),
+    clanSync: clanSync,
+  );
 }
 
 /// Dịch vụ máy chủ khi Firebase đã sẵn sàng và có kho dữ liệu từ xa.
@@ -83,29 +143,17 @@ Future<CloudServices?> _buildCloudServices(
 ) async {
   if (!FirebaseBootstrap.isReady) return null;
   final syncStore = SqliteKeyValueStore(dbName: 'family_hub_sync.db');
-  await migrateSyncKeys(
-    storage,
-    syncStore,
-    shadowIds: [
-      if (state.cloudFamilyId != null) state.cloudFamilyId!,
-    ],
-  );
-  final deviceId = await loadOrCreateDeviceId(syncStore);
-  final remote = _remoteStore(deviceId);
-  if (remote == null) return null;
-  final sync = SyncEngine(
+  var configured = false;
+  return buildCloudServicesWith(
     state: state,
-    remote: remote,
-    local: syncStore,
-    deviceId: deviceId,
-  );
-  remote.onLateError = sync.reportLateError;
-  remote.onQueued = sync.reportQueued;
-  remote.onLateDone = sync.reportLateDone;
-  return CloudServices(
+    appStore: storage,
+    syncStore: syncStore,
     auth: FirebaseAuthService(),
-    family: CloudFamilyService(remote: remote, state: state, sync: sync),
-    sync: sync,
+    remoteFactory: (deviceId) {
+      final store = _remoteStore(deviceId, configure: !configured)!;
+      configured = true;
+      return store;
+    },
   );
 }
 
@@ -143,9 +191,10 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     final cloud = widget.cloud;
     if (cloud != null) {
       final current = cloud.auth.currentUser;
-      if (current != null && (!_state.needsOnboarding || _state.isCloudBound)) {
+      if (current != null &&
+          (!_state.needsOnboarding || _state.isAnyCloudBound)) {
         final expectedUid = _state.authAccount.cloudUid;
-        if (!_state.isCloudBound ||
+        if (!_state.isAnyCloudBound ||
             expectedUid == null ||
             expectedUid.isEmpty ||
             current.uid == expectedUid) {
@@ -156,25 +205,29 @@ class _FamilyHubAppState extends State<FamilyHubApp>
         if (!mounted) return;
         if (user != null) {
           final expectedUid = _state.authAccount.cloudUid;
-          if (_state.isCloudBound &&
+          if (_state.isAnyCloudBound &&
               expectedUid != null &&
               expectedUid.isNotEmpty &&
               user.uid != expectedUid) {
             _state.setCloudSessionExpired(true);
             unawaited(cloud.sync.stop());
+            final clanSync = cloud.clanSync;
+            if (clanSync != null) unawaited(clanSync.stop());
             return;
           }
-          if (!_state.needsOnboarding || _state.isCloudBound) {
+          if (!_state.needsOnboarding || _state.isAnyCloudBound) {
             _state.syncFromFirebaseUser(user);
           }
-          if (_state.isCloudBound && _state.cloudSessionExpired) {
+          if (_state.isAnyCloudBound && _state.cloudSessionExpired) {
             _state.setCloudSessionExpired(false);
             unawaited(_resumeSync());
           }
         } else {
-          if (_state.isCloudBound) {
+          if (_state.isAnyCloudBound) {
             _state.setCloudSessionExpired(true);
             unawaited(cloud.sync.stop());
+            final clanSync = cloud.clanSync;
+            if (clanSync != null) unawaited(clanSync.stop());
           }
         }
       });
@@ -182,12 +235,17 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     unawaited(_resumeSync());
   }
 
-  /// Máy đã gắn một nhà trên server: bật lại đồng bộ. Lỗi thì trạng thái
-  /// đồng bộ báo lỗi (Cài đặt có nút thử lại), app vẫn chạy.
+  /// Máy đã gắn một nhà hoặc họ trên server: bật lại đồng bộ. Lỗi thì trạng
+  /// thái đồng bộ báo lỗi (Cài đặt có nút thử lại), app vẫn chạy.
   Future<void> _resumeSync() async {
     final cloud = widget.cloud;
     final fid = _state.cloudFamilyId;
-    if (cloud == null || fid == null || _state.isExploreMode) return;
+    final cid = _state.cloudClanId;
+    final hasFamily = _state.isCloudBound && fid != null && fid.isNotEmpty;
+    final hasClan = _state.isClanCloudBound && cid != null && cid.isNotEmpty;
+    if (cloud == null || (!hasFamily && !hasClan) || _state.isExploreMode) {
+      return;
+    }
     final user = cloud.auth.currentUser;
     final expectedUid = _state.authAccount.cloudUid;
     if (user == null ||
@@ -196,24 +254,36 @@ class _FamilyHubAppState extends State<FamilyHubApp>
             user.uid != expectedUid)) {
       _state.setCloudSessionExpired(true);
       await cloud.sync.stop();
+      await cloud.clanSync?.stop();
       return;
     }
     _state.setCloudSessionExpired(false);
     _state.syncFromFirebaseUser(user);
-    // Đã chạy (vừa tạo hay vào nhà): không bật lại.
-    if (cloud.sync.status.value == SyncStatus.off) {
+    // Đã chạy (vừa tạo hay vào nhà/họ): không bật lại.
+    if (hasFamily && cloud.sync.status.value == SyncStatus.off) {
       try {
         await cloud.sync.start(familyId: fid);
       } catch (_) {}
     }
+    if (!mounted || _state.cloudSessionExpired) return;
+    final clanSync = cloud.clanSync;
+    if (hasClan &&
+        clanSync != null &&
+        clanSync.status.value == SyncStatus.off) {
+      try {
+        await clanSync.startSpace(cid);
+      } catch (_) {}
+    }
+    if (!mounted || _state.cloudSessionExpired) return;
     unawaited(_verifyCloudSession(cloud));
   }
 
   Future<void> _verifyCloudSession(CloudServices cloud) async {
     final valid = await cloud.auth.verifySession();
-    if (!valid && mounted && _state.isCloudBound) {
+    if (!valid && mounted && _state.isAnyCloudBound) {
       _state.setCloudSessionExpired(true);
       await cloud.sync.stop();
+      await cloud.clanSync?.stop();
     }
   }
 
@@ -237,6 +307,8 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     WidgetsBinding.instance.removeObserver(this);
     final sync = widget.cloud?.sync;
     if (sync != null) unawaited(sync.stop());
+    final clanSync = widget.cloud?.clanSync;
+    if (clanSync != null) unawaited(clanSync.stop());
     if (widget.initialState == null) {
       _state.dispose();
     }

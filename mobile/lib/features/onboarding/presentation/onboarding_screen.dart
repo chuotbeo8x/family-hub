@@ -139,11 +139,37 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             if (mounted) showHubSnackBar(context, cloudErrorMessage(e));
             return;
           }
+          try {
+            await cloud.clan?.resumeClan(outcome.user);
+          } catch (_) {}
+          if (!mounted) return;
           state.completeOnboardingCloud();
           if (navigator.mounted) {
             showHubSnackBar(
               navigator.context,
               'Đã vào lại nhà ${found.familyName}',
+            );
+          }
+          return;
+        }
+
+        final bool hasClan;
+        try {
+          hasClan = await cloud.clan?.resumeClan(outcome.user) ?? false;
+        } catch (e) {
+          if (mounted) showHubSnackBar(context, cloudErrorMessage(e));
+          return;
+        }
+        if (!mounted) return;
+        if (hasClan) {
+          state.completeOnboardingCloud();
+          if (navigator.mounted) {
+            final clanName = state.spaceSettings(AppSpace.clan).name.trim();
+            showHubSnackBar(
+              navigator.context,
+              clanName.isNotEmpty
+                  ? 'Đã vào lại dòng họ $clanName'
+                  : 'Đã vào lại dòng họ',
             );
           }
           return;

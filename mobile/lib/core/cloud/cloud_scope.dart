@@ -67,18 +67,25 @@ Future<String> loadOrCreateDeviceId(LocalKeyValueStore store,
   return created;
 }
 
-/// Chuyển mã máy và các bản shadow (theo [shadowIds], ví dụ `cloudFamilyId`)
-/// từ kho chung [from] sang kho đồng bộ riêng [to] (không sao lưu trên Android).
-/// Kho mới đã có khoá nào thì giữ nguyên; bản ở kho cũ được xoá sau khi chép.
+/// Chuyển mã máy và các bản shadow (theo [shadowIds], [cloudFamilyId] và
+/// [cloudClanId]) từ kho chung [from] sang kho đồng bộ riêng [to] (không sao
+/// lưu trên Android). Kho mới đã có khoá nào thì giữ nguyên; bản ở kho cũ được
+/// xoá sau khi chép.
 Future<void> migrateSyncKeys(
   LocalKeyValueStore from,
   LocalKeyValueStore to, {
   Iterable<String> shadowIds = const [],
+  String? cloudFamilyId,
+  String? cloudClanId,
 }) async {
   if (identical(from, to)) return;
   final keys = <String>{
     _deviceIdKey,
-    for (final id in shadowIds)
+    for (final id in [
+      ...shadowIds,
+      if (cloudFamilyId != null) cloudFamilyId,
+      if (cloudClanId != null) cloudClanId,
+    ])
       if (id.isNotEmpty) ...[
         'sync_shadow_$id',
         'sync_member_name_$id',
