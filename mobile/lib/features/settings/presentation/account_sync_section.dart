@@ -77,8 +77,10 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
         confirmLabel: 'Mở màn chào',
       );
       if (!ok || !mounted) return;
-      Navigator.of(context).popUntil((r) => r.isFirst);
-      state.restartOnboarding();
+      final navigator = Navigator.of(context);
+      await state.exitExploreMode();
+      if (!state.needsOnboarding) state.restartOnboarding();
+      navigator.popUntil((r) => r.isFirst);
       return;
     }
     final user = await signInForCloud(context, cloud.auth);

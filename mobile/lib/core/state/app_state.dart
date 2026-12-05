@@ -3495,10 +3495,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (isExploreMode) return;
     await _scheduleInitialAlarms();
     for (final t in List<HouseholdTask>.from(_tasks)) {
-      _scheduleTaskReminder(t);
+      await _scheduleTaskReminder(t);
     }
     for (final ev in List<CustomCalendarEvent>.from(_customEvents)) {
-      _scheduleEventReminder(ev);
+      await _scheduleEventReminder(ev);
     }
   }
 
@@ -3706,6 +3706,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// So với [before]: mục mất thì huỷ nhắc; mục mới hoặc đổi thì đặt lại.
   /// Lỗi của bộ nhắc bị bỏ qua.
   void _reconcileAlarms(Map<String, String> before, Iterable<String> keys) {
+    if (isExploreMode) return;
     final after = _alarmSnapshot(keys);
     void swallow(Future<void> f) => unawaited(f.catchError((Object _) {}));
     for (final key in before.keys) {
@@ -3733,14 +3734,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           case 't':
             for (final t in _tasks.reversed) {
               if (t.id == id) {
-                _scheduleTaskReminder(t);
+                unawaited(_scheduleTaskReminder(t));
                 break;
               }
             }
           default:
             for (final e in _customEvents.reversed) {
               if (e.id == id) {
-                _scheduleEventReminder(e);
+                unawaited(_scheduleEventReminder(e));
                 break;
               }
             }
@@ -4441,6 +4442,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       onboardingCompleted: true,
       isExploreMode: false,
     );
+    unawaited(storage.deleteKey(demoStorageKey).catchError((Object _) {}));
     _changedWithoutSync();
   }
 
@@ -4522,7 +4524,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final selfPersonId = 'p_self_${DateTime.now().microsecondsSinceEpoch}';
     final parsedBirthYear = int.tryParse(birthDate.split('/').last);
 
-    unawaited(alarmService.cancelAll().catchError((Object _) {}));
+    if (_medicineDoses.isNotEmpty ||
+        _tasks.isNotEmpty ||
+        _customEvents.isNotEmpty) {
+      unawaited(alarmService.cancelAll().catchError((Object _) {}));
+    }
 
     // Clear all sample domain records so real user starts clean
     _careLastContactedIso.clear();
@@ -4794,6 +4800,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     );
 
     _rebuildPersonRegistry();
+    unawaited(storage.deleteKey(demoStorageKey).catchError((Object _) {}));
     _commit();
   }
 
@@ -5054,6 +5061,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       );
       _isSeniorMode = true;
       _appSettings = _appSettings.copyWith(launchInSeniorMode: true);
+      unawaited(storage.deleteKey(demoStorageKey).catchError((Object _) {}));
       _commit();
       return InviteRedemptionResult(
         success: true,
@@ -5103,6 +5111,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         lifecycleStatus: PersonLifecycleStatus.claimed,
         claimedByAccountId: _authAccount.id,
       );
+      unawaited(storage.deleteKey(demoStorageKey).catchError((Object _) {}));
       selectSpaceInstance(invite.spaceInstanceId);
       return InviteRedemptionResult(
         success: true,
@@ -5140,6 +5149,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           lifecycleStatus: PersonLifecycleStatus.claimed,
           claimedByAccountId: _authAccount.id,
         );
+        unawaited(storage.deleteKey(demoStorageKey).catchError((Object _) {}));
         selectSpaceInstance(invite.spaceInstanceId);
         return InviteRedemptionResult(
           success: true,
@@ -5185,7 +5195,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         createdAtIso: DateTime.now().toIso8601String(),
       );
       _claimRequests.insert(0, req);
-      _authAccount = _authAccount.copyWith(onboardingCompleted: true);
+      _authAccount = _authAccount.copyWith(
+        onboardingCompleted: true,
+        isExploreMode: false,
+      );
+      unawaited(storage.deleteKey(demoStorageKey).catchError((Object _) {}));
       _commit();
       return InviteRedemptionResult(
         success: true,
@@ -5202,6 +5216,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     consumeInvite();
     final mine = _authAccount.claimedPersonId;
     if (mine != null && _persons.containsKey(mine)) {
+      _authAccount = _authAccount.copyWith(
+        onboardingCompleted: true,
+        isExploreMode: false,
+      );
       final me = _persons[mine]!;
       final already = spaceSettings(invite.spaceType)
           .members
@@ -5220,6 +5238,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           ),
         );
       }
+      unawaited(storage.deleteKey(demoStorageKey).catchError((Object _) {}));
       selectSpaceInstance(invite.spaceInstanceId);
       return InviteRedemptionResult(
         success: true,
@@ -5258,6 +5277,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       onboardingCompleted: true,
       isExploreMode: false,
     );
+    unawaited(storage.deleteKey(demoStorageKey).catchError((Object _) {}));
     _commit();
     return InviteRedemptionResult(
       success: true,
@@ -6426,7 +6446,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           });
     _tasks.insert(0, t);
     _notifyAssigned(t, t.assigneeIds);
-    _scheduleTaskReminder(t);
+    unawaited(_scheduleTaskReminder(t));
     _commit();
   }
 
@@ -6436,7 +6456,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final before = _tasks[idx];
       _tasks[idx] = updated;
       _notifyAssigned(updated, updated.assigneeIds.where((id) => !before.assigneeIds.contains(id)).toList());
-      _scheduleTaskReminder(updated);
+      unawaited(_scheduleTaskReminder(updated));
       _commit();
     }
   }
@@ -6493,19 +6513,24 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return null;
   }
 
-  void _scheduleTaskReminder(HouseholdTask t) {
-    final id = _taskAlarmId(t.id);
-    void swallow(Future<void> f) => unawaited(f.catchError((Object _) {}));
-    swallow(alarmService.cancelReminder(id));
+  Future<void> _scheduleTaskReminder(HouseholdTask t) async {
     if (isExploreMode) return;
+    final id = _taskAlarmId(t.id);
+    try {
+      await alarmService.cancelReminder(id);
+    } catch (_) {}
     final at = taskReminderTime(t);
     if (at == null) return;
-    swallow(alarmService.scheduleOneShotReminder(
-      id: id,
-      title: t.remindBefore == 0 ? 'Đến giờ: ${t.title}' : 'Sắp đến giờ: ${t.title}',
-      body: '${t.dueTime} · ${resolveMemberNames(t.assigneeIds, t.assignee)}',
-      time: at,
-    ));
+    try {
+      await alarmService.scheduleOneShotReminder(
+        id: id,
+        title: t.remindBefore == 0
+            ? 'Đến giờ: ${t.title}'
+            : 'Sắp đến giờ: ${t.title}',
+        body: '${t.dueTime} · ${resolveMemberNames(t.assigneeIds, t.assignee)}',
+        time: at,
+      );
+    } catch (_) {}
   }
 
   void toggleTaskCompleted(String id) {
@@ -6527,7 +6552,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         clearLastCompletedAt: !nowDone,
         history: history,
       );
-      _scheduleTaskReminder(_tasks[idx]);
+      unawaited(_scheduleTaskReminder(_tasks[idx]));
       _commit();
     }
   }
@@ -12388,7 +12413,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   void addCustomEvent(CustomCalendarEvent event) {
     _customEvents.add(event);
-    _scheduleEventReminder(event);
+    unawaited(_scheduleEventReminder(event));
     _commit();
   }
 
@@ -12396,7 +12421,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final idx = _customEvents.indexWhere((e) => e.id == updated.id);
     if (idx != -1) {
       _customEvents[idx] = updated;
-      _scheduleEventReminder(updated);
+      unawaited(_scheduleEventReminder(updated));
       _commit();
     }
   }
@@ -12449,19 +12474,27 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   static int _eventAlarmId(String id) => 800000000 + (id.hashCode & 0x0FFFFFFF);
 
-  void _scheduleEventReminder(CustomCalendarEvent ev) {
-    final id = _eventAlarmId(ev.id);
-    void swallow(Future<void> f) => unawaited(f.catchError((Object _) {}));
-    swallow(alarmService.cancelReminder(id));
+  Future<void> _scheduleEventReminder(CustomCalendarEvent ev) async {
     if (isExploreMode) return;
+    final id = _eventAlarmId(ev.id);
+    try {
+      await alarmService.cancelReminder(id);
+    } catch (_) {}
     final at = eventReminderTime(ev);
     if (at == null) return;
-    swallow(alarmService.scheduleOneShotReminder(
-      id: id,
-      title: ev.remindBefore == 0 ? 'Đến giờ: ${ev.title}' : 'Sắp tới: ${ev.title}',
-      body: [if (ev.timeLabel.isNotEmpty) ev.timeLabel, if (ev.place.isNotEmpty) ev.place].join(' · '),
-      time: at,
-    ));
+    try {
+      await alarmService.scheduleOneShotReminder(
+        id: id,
+        title: ev.remindBefore == 0
+            ? 'Đến giờ: ${ev.title}'
+            : 'Sắp tới: ${ev.title}',
+        body: [
+          if (ev.timeLabel.isNotEmpty) ev.timeLabel,
+          if (ev.place.isNotEmpty) ev.place,
+        ].join(' · '),
+        time: at,
+      );
+    } catch (_) {}
   }
 
   /// Events with a reminder whose reminder time has come and that have not

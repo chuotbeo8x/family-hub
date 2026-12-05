@@ -10,6 +10,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _RecordingAlarmService extends MockLocalAlarmService {
   final List<int> scheduledIds = [];
+  final List<int> cancelledIds = [];
+
+  @override
+  Future<void> cancelReminder(int id) {
+    cancelledIds.add(id);
+    return super.cancelReminder(id);
+  }
 
   @override
   Future<void> scheduleMedicineReminder({
@@ -43,6 +50,57 @@ class _RecordingAlarmService extends MockLocalAlarmService {
       time: time,
       isEmergency: isEmergency,
     );
+  }
+}
+
+class _DelayedAsyncAlarmService extends _RecordingAlarmService {
+  final List<String> ops = [];
+
+  @override
+  Future<void> cancelReminder(int id) async {
+    cancelledIds.add(id);
+    ops.add('cancel_start:$id');
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await super.cancelReminder(id);
+    ops.add('cancel_end:$id');
+  }
+
+  @override
+  Future<void> scheduleMedicineReminder({
+    required int id,
+    required String title,
+    required String body,
+    required DateTime time,
+  }) async {
+    ops.add('med_start:$id');
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await super.scheduleMedicineReminder(
+      id: id,
+      title: title,
+      body: body,
+      time: time,
+    );
+    ops.add('med_end:$id');
+  }
+
+  @override
+  Future<void> scheduleOneShotReminder({
+    required int id,
+    required String title,
+    required String body,
+    required DateTime time,
+    bool isEmergency = false,
+  }) async {
+    ops.add('one_start:$id');
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await super.scheduleOneShotReminder(
+      id: id,
+      title: title,
+      body: body,
+      time: time,
+      isEmergency: isEmergency,
+    );
+    ops.add('one_end:$id');
   }
 }
 
@@ -726,5 +784,223 @@ void main() {
 
     await expectLater(cloud2.createFamily(user2), throwsStateError);
     await sync2.stop();
+  });
+
+  test(
+      '10. LocalAlarmService bất đồng bộ có độ trễ giữa cancelReminder và scheduleOneShotReminder: sau await loadFromStorage() và await exitExploreMode(), nhắc thuốc, việc và CustomCalendarEvent đều đặt xong và không bị cancelReminder chạy sau xoá mất',
+      () async {
+    final store = MemoryKeyValueStore();
+    final seed = FamilyHubState(storage: MemoryKeyValueStore());
+    seed.completeOnboardingCreateNew(
+      fullName: 'Lê Văn An',
+      familyName: 'Nhà An',
+    );
+    await seed.addMedicineDose(
+      title: 'Thuốc thật',
+      timeLabel: '08:00',
+      dosage: '1 viên',
+      memberName: 'Lê Văn An',
+    );
+    final doseId = seed.medicineDoses.single.alarmId;
+    seed.addTask(_futureTask('t_async', title: 'Việc thật async'));
+    seed.addCustomEvent(_futureEvent('ev_async', title: 'Sự kiện thật async'));
+    await store.writeJson(FamilyHubState.storageKey, seed.toJson());
+    seed.dispose();
+
+    // 10a: loadFromStorage với nâng cấp (!migrationDone) gọi _rescheduleAllRealAlarms
+    final alarms1 = _DelayedAsyncAlarmService();
+    final s1 = FamilyHubState(storage: store, alarmService: alarms1);
+    await s1.loadFromStorage(enableFirstRunOnboarding: true);
+
+    final activeImmediate1 = await alarms1.getActiveAlarms();
+    expect(activeImmediate1.length, 3);
+    expect(activeImmediate1.map((a) => a.id), contains(doseId));
+    expect(
+        activeImmediate1.any((a) => a.title.contains('Việc thật async')), isTrue);
+    expect(activeImmediate1.any((a) => a.title.contains('Sự kiện thật async')),
+        isTrue);
+
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect((await alarms1.getActiveAlarms()).length, 3);
+    for (final one in activeImmediate1.where((a) => a.id != doseId)) {
+      expect(alarms1.ops.indexOf('cancel_end:${one.id}'),
+          lessThan(alarms1.ops.indexOf('one_start:${one.id}')));
+    }
+
+    // 10b: exitExploreMode gọi _rescheduleAllRealAlarms
+    await s1.enterExploreMode();
+    s1.dispose();
+
+    final alarms2 = _DelayedAsyncAlarmService();
+    final s2 = FamilyHubState(storage: store, alarmService: alarms2);
+    await s2.loadFromStorage(enableFirstRunOnboarding: true);
+    expect(s2.isExploreMode, isTrue);
+    expect(await alarms2.getActiveAlarms(), isEmpty);
+
+    await s2.exitExploreMode();
+    final activeImmediate2 = await alarms2.getActiveAlarms();
+    expect(activeImmediate2.length, 3);
+    expect(activeImmediate2.map((a) => a.id), contains(doseId));
+    expect(
+        activeImmediate2.any((a) => a.title.contains('Việc thật async')), isTrue);
+    expect(activeImmediate2.any((a) => a.title.contains('Sự kiện thật async')),
+        isTrue);
+
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect((await alarms2.getActiveAlarms()).length, 3);
+    for (final one in activeImmediate2.where((a) => a.id != doseId)) {
+      expect(alarms2.ops.indexOf('cancel_end:${one.id}'),
+          lessThan(alarms2.ops.indexOf('one_start:${one.id}')));
+    }
+    s2.dispose();
+  });
+
+  test(
+      '11. applyRemoteJson khi isExploreMode == true thì _reconcileAlarms không gọi cancelReminder hay schedule*',
+      () async {
+    final store = MemoryKeyValueStore();
+    final alarms = _RecordingAlarmService();
+    final state = FamilyHubState(storage: store, alarmService: alarms);
+    await state.enterExploreMode();
+    alarms.scheduledIds.clear();
+    alarms.cancelledIds.clear();
+
+    state.applyRemoteJson({
+      'medicineDoses': [
+        const MedicineDose(
+          alarmId: 424242,
+          title: 'Thuốc từ xa',
+          timeLabel: '09:00',
+          dosage: '1 viên',
+          memberName: 'Bình',
+          spaceOwner: AppSpace.family,
+        ).toJson(),
+      ],
+      'tasks': [_futureTask('remote_t1', title: 'Việc từ xa').toJson()],
+      'customEvents': [
+        _futureEvent('remote_ev1', title: 'Sự kiện từ xa').toJson()
+      ],
+    });
+    await Future<void>.delayed(Duration.zero);
+
+    expect(alarms.cancelledIds, isEmpty);
+    expect(alarms.scheduledIds, isEmpty);
+    expect(await alarms.getActiveAlarms(), isEmpty);
+    state.dispose();
+  });
+
+  group('12. Rời Dùng thử sang luồng thật dọn family_hub_demo và tối ưu cancelAll', () {
+    test(
+        'completeOnboardingCreateNew từ Dùng thử xoá demoStorageKey, mở lại app không bật ngược về dữ liệu mẫu',
+        () async {
+      final store = MemoryKeyValueStore();
+      final alarms = _RecordingAlarmService();
+      final state = FamilyHubState(storage: store, alarmService: alarms);
+      await state.loadFromStorage(enableFirstRunOnboarding: true);
+      await state.enterExploreMode();
+      expect(await store.readJson(FamilyHubState.demoStorageKey), isNotNull);
+
+      final callsBefore = alarms.cancelAllCalls;
+      state.completeOnboardingCreateNew(
+        fullName: 'Lê Văn An',
+        familyName: 'Nhà An',
+      );
+      await state.flushPersistence();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(state.isExploreMode, isFalse);
+      expect(state.needsOnboarding, isFalse);
+      expect(alarms.cancelAllCalls - callsBefore, 1);
+      expect(await store.readJson(FamilyHubState.demoStorageKey), isNull);
+      expect(await store.readJson(FamilyHubState.storageKey), isNotNull);
+
+      final reopened = FamilyHubState(storage: store);
+      await reopened.loadFromStorage(enableFirstRunOnboarding: true);
+      expect(reopened.isExploreMode, isFalse);
+      expect(reopened.needsOnboarding, isFalse);
+      expect(reopened.userProfile.fullName, 'Lê Văn An');
+      expect(reopened.expenses.any((e) => e.id == 'exp_1'), isFalse);
+      reopened.dispose();
+      state.dispose();
+    });
+
+    test('completeOnboardingCreateNew trên state trống mới tinh không gọi cancelAll thừa',
+        () async {
+      final store = MemoryKeyValueStore();
+      final alarms = _RecordingAlarmService();
+      final state = FamilyHubState(storage: store, alarmService: alarms);
+      await state.loadFromStorage(enableFirstRunOnboarding: true);
+      final callsBefore = alarms.cancelAllCalls;
+
+      state.completeOnboardingCreateNew(
+        fullName: 'Lê Văn An',
+        familyName: 'Nhà An',
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(alarms.cancelAllCalls - callsBefore, 0);
+      state.dispose();
+    });
+
+    test(
+        'completeOnboardingCloud từ Dùng thử xoá demoStorageKey, mở lại app không bật ngược về dữ liệu mẫu',
+        () async {
+      final store = MemoryKeyValueStore();
+      final state = FamilyHubState(storage: store);
+      await state.loadFromStorage(enableFirstRunOnboarding: true);
+      await state.enterExploreMode();
+      expect(await store.readJson(FamilyHubState.demoStorageKey), isNotNull);
+
+      state.completeOnboardingCloud();
+      await state.flushPersistence();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(state.isExploreMode, isFalse);
+      expect(state.needsOnboarding, isFalse);
+      expect(await store.readJson(FamilyHubState.demoStorageKey), isNull);
+      expect(await store.readJson(FamilyHubState.storageKey), isNotNull);
+
+      final reopened = FamilyHubState(storage: store);
+      await reopened.loadFromStorage(enableFirstRunOnboarding: true);
+      expect(reopened.isExploreMode, isFalse);
+      expect(reopened.needsOnboarding, isFalse);
+      reopened.dispose();
+      state.dispose();
+    });
+
+    test(
+        'redeemInviteCode từ Dùng thử xoá demoStorageKey, mở lại app không bật ngược về dữ liệu mẫu',
+        () async {
+      final store = MemoryKeyValueStore();
+      final state = FamilyHubState(storage: store);
+      await state.loadFromStorage(enableFirstRunOnboarding: true);
+      await state.enterExploreMode();
+      final inv = state.createSpaceInvite(
+        space: AppSpace.family,
+        targetPersonId: 'm6',
+        targetPersonName: 'Trần Thị Mai',
+      );
+      await state.flushPersistence();
+      expect(await store.readJson(FamilyHubState.demoStorageKey), isNotNull);
+
+      final res = state.redeemInviteCode(
+        code: inv.code,
+        requesterName: 'Trần Thị Mai',
+        requesterPhone: '0988222333',
+      );
+      expect(res.success, isTrue);
+      await state.flushPersistence();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(state.isExploreMode, isFalse);
+      expect(await store.readJson(FamilyHubState.demoStorageKey), isNull);
+
+      final reopened = FamilyHubState(storage: store);
+      await reopened.loadFromStorage(enableFirstRunOnboarding: true);
+      expect(reopened.isExploreMode, isFalse);
+      expect(reopened.needsOnboarding, isFalse);
+      reopened.dispose();
+      state.dispose();
+    });
   });
 }

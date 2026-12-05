@@ -486,4 +486,88 @@ void main() {
     expect(find.text('Tài khoản & đồng bộ'), findsNothing);
     expect(find.text('Đăng nhập để đồng bộ'), findsNothing);
   });
+
+  testWidgets(
+      'Dùng thử, mở Cài đặt -> "Đăng nhập để đồng bộ" -> "Mở màn chào": xoá family_hub_demo và mở lại app không bật ngược về mẫu',
+      (t) async {
+    final d = _Device(MemoryBackend(), 'A')..fresh();
+    await _pump(t, d);
+    await _tapText(t, 'Dùng thử, không cần tài khoản');
+    expect(d.state.isExploreMode, isTrue);
+    expect(await d.store.readJson(FamilyHubState.demoStorageKey), isNotNull);
+
+    await _openSettings(t);
+    await _tapText(t, 'Đăng nhập để đồng bộ');
+    expect(find.text('Bắt đầu sổ thật?'), findsOneWidget);
+    await _tapText(t, 'Mở màn chào');
+
+    expect(d.state.isExploreMode, isFalse);
+    expect(d.state.needsOnboarding, isTrue);
+    expect(await d.store.readJson(FamilyHubState.demoStorageKey), isNull);
+    expect(await d.store.readJson(FamilyHubState.storageKey), isNull);
+    expect(find.text('Tạo sổ gia đình mới'), findsOneWidget);
+
+    final reopened = FamilyHubState(storage: d.store);
+    await _await(t, reopened.loadFromStorage(enableFirstRunOnboarding: true));
+    expect(reopened.isExploreMode, isFalse);
+    expect(reopened.needsOnboarding, isTrue);
+    expect(reopened.expenses, isEmpty);
+    reopened.dispose();
+  });
+
+  testWidgets(
+      'Đã có sổ thật có Két, vào dùng thử, mở Cài đặt -> "Đăng nhập để đồng bộ" -> "Mở màn chào": xoá family_hub_demo, giữ Két thật và bỏ cờ isExploreMode',
+      (t) async {
+    final d = _Device(MemoryBackend(), 'A')..withLocalBook();
+    await _await(t, d.state.loadFromStorage(enableFirstRunOnboarding: true));
+    d.state.addVaultDocument(_myDoc());
+    await _await(t, d.state.enterExploreMode());
+    await _pump(t, d);
+
+    await _openSettings(t);
+    await _tapText(t, 'Đăng nhập để đồng bộ');
+    await _tapText(t, 'Mở màn chào');
+
+    expect(d.state.isExploreMode, isFalse);
+    expect(d.state.needsOnboarding, isTrue);
+    expect(await d.store.readJson(FamilyHubState.demoStorageKey), isNull);
+    expect(d.state.vaultDocs.map((v) => v.id), contains('v_mine'));
+    expect(d.state.expenses.any((e) => e.id == 'exp_1'), isFalse);
+    expect(find.text('Tạo sổ gia đình mới'), findsOneWidget);
+
+    final reopened = FamilyHubState(storage: d.store);
+    await _await(t, reopened.loadFromStorage(enableFirstRunOnboarding: true));
+    expect(reopened.isExploreMode, isFalse);
+    expect(reopened.vaultDocs.map((v) => v.id), contains('v_mine'));
+    expect(reopened.expenses.any((e) => e.id == 'exp_1'), isFalse);
+    reopened.dispose();
+  });
+
+  testWidgets(
+      'Dùng thử, mở Cài đặt -> Cá nhân -> "Bắt đầu lại": xoá family_hub_demo, bỏ cờ isExploreMode và mở lại app không bật ngược về mẫu',
+      (t) async {
+    final d = _Device(MemoryBackend(), 'A')..fresh();
+    await _pump(t, d);
+    await _tapText(t, 'Dùng thử, không cần tài khoản');
+    expect(d.state.isExploreMode, isTrue);
+    expect(await d.store.readJson(FamilyHubState.demoStorageKey), isNotNull);
+
+    await _openSettings(t);
+    await _tapText(t, 'Cá nhân');
+    await _tapText(t, 'Bắt đầu lại');
+    await _tapText(t, 'Mở màn hình chào');
+
+    expect(d.state.isExploreMode, isFalse);
+    expect(d.state.needsOnboarding, isTrue);
+    expect(await d.store.readJson(FamilyHubState.demoStorageKey), isNull);
+    expect(await d.store.readJson(FamilyHubState.storageKey), isNull);
+    expect(find.text('Tạo sổ gia đình mới'), findsOneWidget);
+
+    final reopened = FamilyHubState(storage: d.store);
+    await _await(t, reopened.loadFromStorage(enableFirstRunOnboarding: true));
+    expect(reopened.isExploreMode, isFalse);
+    expect(reopened.needsOnboarding, isTrue);
+    expect(reopened.expenses, isEmpty);
+    reopened.dispose();
+  });
 }

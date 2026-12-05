@@ -837,8 +837,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         confirmLabel: 'Mở màn hình chào',
                       );
                       if (ok && context.mounted) {
-                        Navigator.of(context).pop();
-                        state.restartOnboarding();
+                        final navigator = Navigator.of(context);
+                        if (state.isExploreMode) {
+                          await state.exitExploreMode();
+                          if (!state.needsOnboarding) state.restartOnboarding();
+                        } else {
+                          state.restartOnboarding();
+                        }
+                        navigator.pop();
                       }
                     },
                   ),
