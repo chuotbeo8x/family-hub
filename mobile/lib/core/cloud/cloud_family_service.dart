@@ -13,10 +13,14 @@ library;
 
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
+
 import '../auth/auth_service.dart';
 import '../state/app_state.dart';
 import '../sync/remote_store.dart';
 import '../sync/sync_engine.dart';
+
+typedef ActiveInviteCode = ({String familyId, String code, DateTime expiresAt});
 
 enum JoinResult { joined, notFound, expired, used, alreadyMember }
 
@@ -71,6 +75,21 @@ class CloudFamilyService {
 
   /// Đang tạo, vào, vào lại hoặc rời nhà.
   bool _busy = false;
+  final ValueNotifier<ActiveInviteCode?> _activeInvite = ValueNotifier(null);
+
+  ValueListenable<ActiveInviteCode?> get activeInviteListenable => _activeInvite;
+
+  ActiveInviteCode? get activeInvite {
+    final inv = _activeInvite.value;
+    final fid = _state.cloudFamilyId;
+    if (inv == null ||
+        fid == null ||
+        inv.familyId != fid ||
+        inv.expiresAt.isBefore(_now())) {
+      return null;
+    }
+    return inv;
+  }
 
   static const _families = 'families';
   static const _invites = 'invites';
@@ -132,6 +151,7 @@ class CloudFamilyService {
     required String level,
     String? memberName,
   }) async {
+    _activeInvite.value = null;
     await _sync.stop();
     _state.clearFamilyData();
     _state.bindCloudIdentity(
@@ -224,6 +244,11 @@ class CloudFamilyService {
         'uses': 0,
       }),
     ], deviceId: _sync.deviceId);
+    _activeInvite.value = (
+      familyId: fid,
+      code: code,
+      expiresAt: _now().add(ttl),
+    );
     return code;
   }
 
@@ -426,6 +451,7 @@ class CloudFamilyService {
   /// Cá nhân, Két). Không xoá gì trên server. Việc đăng xuất Firebase do bên
   /// gọi làm (AuthService.signOut).
   Future<void> signOutAndClear() async {
+    _activeInvite.value = null;
     await _flush();
     final fid = _state.cloudFamilyId;
     await _sync.stop();
@@ -440,6 +466,7 @@ class CloudFamilyService {
   }
 
   Future<void> _clearLocal(String? fid) async {
+    _activeInvite.value = null;
     await _sync.stop();
     if (fid != null) await _sync.forgetShadow(fid);
     _state.clearFamilyData();

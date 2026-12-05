@@ -81,7 +81,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys()
                .hasOnly(['name', '_by', '_at'])
           && request.resource.data.name is string
-          && request.resource.data.name.size() > 0;
+          && request.resource.data.name.trim().size() > 0;
 
         // Người tạo nhà tự thêm mình làm quản trị, cùng lô tạo nhà.
         allow create: if signedIn()

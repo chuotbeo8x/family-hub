@@ -1128,8 +1128,8 @@ void main() {
     });
 
     testWidgets('OnboardingScreen without cloud renders 2 paths and enters Explore Mode', (tester) async {
-      final state = FamilyHubState.sample();
-      state.restartOnboarding();
+      final state = FamilyHubState(storage: MemoryKeyValueStore());
+      addTearDown(state.dispose);
 
       await tester.pumpWidget(FamilyHubApp(initialState: state));
       await tester.pumpAndSettle();

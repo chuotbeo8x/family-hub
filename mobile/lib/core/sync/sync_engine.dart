@@ -288,6 +288,7 @@ class SyncEngine {
   Map<String, CloudMemberInfo>? _members;
   bool _membersFetching = false;
   bool _membersDirty = false;
+  String? _syncedMemberName;
 
   /// Hẹn tải lại khi lần tải trước lỗi vì mất mạng.
   Timer? _pullRetryTimer;
@@ -307,6 +308,26 @@ class SyncEngine {
 
   String get _base => 'families/$_familyId';
   String get _shadowKey => 'sync_shadow_$_familyId';
+  String get _memberNameKey => 'sync_member_name_$_familyId';
+
+  static String? _personNameIn(Object? list, String personId) {
+    if (list is! List) return null;
+    for (final item in list) {
+      if (item is Map && item['id']?.toString() == personId) {
+        final n = item['fullName']?.toString().trim() ?? '';
+        return n.isEmpty ? null : n;
+      }
+    }
+    return null;
+  }
+
+  bool get _hasPendingLocalSeniorName {
+    if (_writable('persons')) return false;
+    final localName = _state.userProfile.fullName.trim();
+    if (localName.isEmpty) return false;
+    final baseline = _syncedMemberName;
+    return baseline != null && localName != baseline;
+  }
 
   /// Tải hết, trộn, gửi phần còn thiếu, rồi nghe thay đổi.
   ///
@@ -371,6 +392,7 @@ class SyncEngine {
     _members = null;
     _membersFetching = false;
     _membersDirty = false;
+    _syncedMemberName = null;
     _queued = 0;
     _status.value = SyncStatus.off;
   }
@@ -452,12 +474,22 @@ class SyncEngine {
   /// thì coi như chưa có.
   Future<void> _loadSavedShadow(int gen) async {
     Map<String, dynamic>? saved;
+    Map<String, dynamic>? savedMember;
     try {
       saved = await _local.readJson(_shadowKey);
     } catch (_) {}
-    if (gen != _gen || saved == null) return;
-    _shadow = saved;
-    _shadowFromDisk = true;
+    try {
+      savedMember = await _local.readJson(_memberNameKey);
+    } catch (_) {}
+    if (gen != _gen) return;
+    if (saved != null) {
+      _shadow = saved;
+      _shadowFromDisk = true;
+    }
+    final name = savedMember?['name'];
+    if (name is String && name.trim().isNotEmpty) {
+      _syncedMemberName = name.trim();
+    }
   }
 
   /// Tải lại (rồi gửi phần chưa gửi) sau khi lần tải trước không tới được
@@ -481,8 +513,10 @@ class SyncEngine {
 
   /// Xoá shadow đã lưu của nhà [familyId] (khi rời nhà hoặc đăng xuất).
   /// Gọi sau [stop].
-  Future<void> forgetShadow(String familyId) =>
-      _local.deleteKey('sync_shadow_$familyId');
+  Future<void> forgetShadow(String familyId) async {
+    await _local.deleteKey('sync_shadow_$familyId');
+    await _local.deleteKey('sync_member_name_$familyId');
+  }
 
   /// Số lô đã coi là gửi (quá hạn chờ, đang nằm trong hàng đợi trên máy)
   /// mà server chưa xác nhận.
@@ -638,6 +672,7 @@ class SyncEngine {
             merge: true,
           ),
         ], deviceId: _deviceId);
+        _syncedMemberName = localName;
         final membersMap = _members;
         if (membersMap != null) {
           membersMap[uid] = CloudMemberInfo(
@@ -647,6 +682,7 @@ class SyncEngine {
             level: myServer.level,
           );
         }
+        _applyMembers();
       }
       sentSome = false;
       await _persistThenSaveShadow();
@@ -761,6 +797,12 @@ class SyncEngine {
     try {
       await _local.writeJson('sync_shadow_$id', _shadow);
     } catch (_) {}
+    final memberName = _syncedMemberName;
+    if (memberName != null && memberName.isNotEmpty) {
+      try {
+        await _local.writeJson('sync_member_name_$id', {'name': memberName});
+      } catch (_) {}
+    }
   }
 
   /// Lưu dữ liệu trên máy TRƯỚC, rồi mới lưu shadow. Nếu shadow được lưu
@@ -818,11 +860,56 @@ class SyncEngine {
     }
     if (gen != _gen || _familyId == null) return;
 
+    final uid = _state.authAccount.cloudUid;
+    CloudMemberInfo? serverSelfMember;
+    if (!_writable('persons') && uid != null && uid.isNotEmpty) {
+      try {
+        final doc = await _remote.getDoc('$_base/$_membersWatch', uid);
+        if (doc != null) {
+          serverSelfMember = CloudMemberInfo.fromDoc(uid, _strip(doc));
+        }
+      } catch (_) {}
+      if (gen != _gen || _familyId == null) return;
+    }
+
     final hasShadow = saved != null;
     final prev = saved ?? const <String, dynamic>{};
     final local = _state.toJson();
     final partial = <String, dynamic>{};
     final shadow = <String, dynamic>{};
+
+    final serverMemberName = serverSelfMember?.name.trim();
+    final myPid = _state.myPersonId.isNotEmpty
+        ? _state.myPersonId
+        : (serverSelfMember?.personId ?? '');
+    String? preferredSeniorName;
+    if (!_writable('persons') &&
+        uid != null &&
+        uid.isNotEmpty &&
+        myPid.isNotEmpty) {
+      final localProfileName = _state.userProfile.fullName.trim();
+      final localPersonName = _personNameIn(local['persons'], myPid);
+      final shadowPersonName = _personNameIn(prev['persons'], myPid);
+      final effectiveLocalName = localProfileName.isNotEmpty
+          ? localProfileName
+          : (localPersonName ?? '');
+      final baselineName = _syncedMemberName ?? shadowPersonName;
+      final hasOfflineRename = hasShadow &&
+          effectiveLocalName.isNotEmpty &&
+          (baselineName != null
+              ? effectiveLocalName != baselineName
+              : (serverMemberName != null &&
+                  serverMemberName.isNotEmpty &&
+                  effectiveLocalName != serverMemberName));
+      if (hasOfflineRename &&
+          (serverMemberName == null ||
+              serverMemberName.isEmpty ||
+              effectiveLocalName != serverMemberName)) {
+        preferredSeniorName = effectiveLocalName;
+      } else if (serverMemberName != null && serverMemberName.isNotEmpty) {
+        preferredSeniorName = serverMemberName;
+      }
+    }
 
     // Lần đầu trên máy này: server thắng với bản ghi có ở cả hai.
     // Mở lại app: bản ghi chưa sửa trên máy (bằng shadow) lấy theo server,
@@ -886,6 +973,22 @@ class SyncEngine {
                 e.value,
           ];
           out.insertAll(0, fresh);
+          if (r.jsonKey == 'persons' &&
+              preferredSeniorName != null &&
+              myPid.isNotEmpty) {
+            for (var i = 0; i < out.length; i++) {
+              final entry = out[i];
+              if (entry is Map && entry['id']?.toString() == myPid) {
+                if (entry['fullName']?.toString().trim() != preferredSeniorName) {
+                  out[i] = {
+                    ...Map<String, dynamic>.from(entry),
+                    'fullName': preferredSeniorName,
+                  };
+                }
+                break;
+              }
+            }
+          }
           if (!_deepEq(out, lv)) partial[r.jsonKey] = out;
           shadow[r.jsonKey] = [for (final d in remote.values) _deepCopy(d)];
         case RouteShape.mapOfDocs:
@@ -945,6 +1048,12 @@ class SyncEngine {
       } catch (_) {
         _applyPulledOneByOne(partial, local, shadow);
       }
+    }
+    if (preferredSeniorName != null) {
+      _state.applyRemoteMemberSelfName(preferredSeniorName);
+    }
+    if (serverMemberName != null && serverMemberName.isNotEmpty) {
+      _syncedMemberName = serverMemberName;
     }
     _shadow = shadow;
     await _persistThenSaveShadow();
@@ -1020,6 +1129,37 @@ class SyncEngine {
   void _applyMembers() {
     final members = _members;
     if (members == null || _familyId == null || !_pulled) return;
+    final uid = _state.authAccount.cloudUid;
+    if (!_writable('persons') && uid != null && uid.isNotEmpty) {
+      final serverSelf = members[uid];
+      final localName = _state.userProfile.fullName.trim();
+      if (serverSelf != null) {
+        if (_hasPendingLocalSeniorName) {
+          final adjusted = [
+            for (final m in members.values)
+              m.uid == uid
+                  ? CloudMemberInfo(
+                      uid: m.uid,
+                      personId: m.personId,
+                      name: localName,
+                      level: m.level,
+                    )
+                  : m,
+          ];
+          try {
+            _state.applyCloudMembers(adjusted);
+          } catch (_) {}
+          return;
+        } else if (serverSelf.name.trim().isNotEmpty &&
+            serverSelf.name.trim() != localName) {
+          _syncedMemberName = serverSelf.name.trim();
+          try {
+            _state.applyRemoteMemberSelfName(serverSelf.name.trim());
+          } catch (_) {}
+          _saveAll();
+        }
+      }
+    }
     try {
       _state.applyCloudMembers(members.values.toList());
     } catch (_) {}

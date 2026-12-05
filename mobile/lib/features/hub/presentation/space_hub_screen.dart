@@ -275,6 +275,14 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                 Builder(builder: (_) {
                   final m = famCfg.members[i];
                   final person = state.personForId(m.effectivePersonId);
+                  final memberName =
+                      (person != null && person.fullName.trim().isNotEmpty)
+                          ? person.fullName
+                          : m.name;
+                  final memberPhone =
+                      (person != null && person.phone.trim().isNotEmpty)
+                          ? person.phone
+                          : m.phone;
                   final relLabel = state.relativeRelationFor(
                     m.effectivePersonId,
                     fallback: m.relation,
@@ -284,7 +292,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                   final canInvite = state.canManageMembers(AppSpace.family) &&
                       (person?.canBeInvited ?? true);
                   return HubMemberRow(
-                    name: m.name,
+                    name: memberName,
                     relation:
                         '$relLabel${m.note.isNotEmpty ? " · ${m.note}" : ""}',
                     accessLabel: m.accessLevel.shortLabelFor(AppSpace.family),
@@ -296,7 +304,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                     actions: [
                       canInvite
                           ? IconButton(
-                              tooltip: 'Mời ${m.name}',
+                              tooltip: 'Mời $memberName',
                               icon: const Icon(Icons.qr_code_2_rounded,
                                   size: 20, color: AppTheme.accentIndigo),
                               onPressed: () => showCreateInviteSheet(
@@ -307,14 +315,14 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                               ),
                             )
                           : null,
-                      m.phone.isNotEmpty
+                      memberPhone.isNotEmpty
                           ? IconButton(
-                              tooltip: 'Gọi ${m.name}',
+                              tooltip: 'Gọi $memberName',
                               icon: const Icon(Icons.call_rounded,
                                   size: 20, color: AppTheme.primaryEmerald),
                               onPressed: () {
                                 HubHaptics.light();
-                                NativeActionsService.dialPhone(m.phone);
+                                NativeActionsService.dialPhone(memberPhone);
                               },
                             )
                           : null,

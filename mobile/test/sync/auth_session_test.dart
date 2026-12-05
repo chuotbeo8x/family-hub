@@ -5,6 +5,7 @@ import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
 import 'package:family_hub/core/sync/sync_engine.dart';
+import 'package:family_hub/core/theme/app_theme.dart';
 import 'package:family_hub/features/onboarding/presentation/sign_in_screen.dart';
 import 'package:family_hub/features/settings/presentation/settings_screen.dart';
 import 'package:family_hub/main.dart';
@@ -444,6 +445,110 @@ void main() {
       expect(find.text('Sửa hồ sơ'), findsOneWidget);
       expect(find.text('Đăng nhập'), findsNothing);
       expect(find.text('Tài khoản'), findsNothing);
+    });
+  });
+
+  group('6. Chế độ Người cao tuổi & chia sẻ mã mời giữa các tab Cài đặt', () {
+    testWidgets(
+        'T2-M1 (a): banner hết phiên ở chế độ Người cao tuổi (textScale 1.6, màn nhỏ) không tràn, nút 1 dòng',
+        (t) async {
+      final backend = MemoryBackend();
+      final d = _Device(backend, 'SNR')..withLocalBook(name: 'Bà Nội');
+      final u = await _await(t, d.auth.signInWithGoogle());
+      await _await(t, d.family.createFamily(u));
+      await _await(t, d.sync.stop());
+      await _await(t, d.auth.signOut());
+
+      d.state.toggleSeniorMode(true);
+      await _pumpApp(t, d.state, cloud: d.services);
+
+      expect(d.state.isSeniorMode, isTrue);
+      expect(d.state.cloudSessionExpired, isTrue);
+      expect(find.byType(SessionExpiredBanner), findsOneWidget);
+      expect(find.text('Phiên đăng nhập đã hết, đăng nhập lại'), findsOneWidget);
+
+      // Kiểm trực tiếp SessionExpiredBanner ở khổ điện thoại 390px với textScale 1.6
+      t.view.physicalSize = const Size(390, 844) * 2;
+      t.view.devicePixelRatio = 2.0;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        CloudScope(
+          services: d.services,
+          child: FamilyHubScope(
+            state: d.state,
+            child: MaterialApp(
+              theme: AppTheme.seniorTheme,
+              builder: (ctx, child) => MediaQuery(
+                data: MediaQuery.of(ctx).copyWith(
+                  textScaler: const TextScaler.linear(1.6),
+                ),
+                child: child!,
+              ),
+              home: Scaffold(
+                body: Column(
+                  children: [
+                    SessionExpiredBanner(cloud: d.services, state: d.state),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await _settle(t);
+
+      expect(find.text('Phiên đăng nhập đã hết, đăng nhập lại'), findsOneWidget);
+      expect(find.text('Đăng nhập lại'), findsOneWidget);
+      final btnText = t.widget<Text>(find.text('Đăng nhập lại'));
+      expect(btnText.maxLines, 1);
+      expect(btnText.softWrap, isFalse);
+      expect(
+        find.ancestor(
+          of: find.text('Đăng nhập lại'),
+          matching: find.byType(FittedBox),
+        ),
+        findsOneWidget,
+      );
+      expect(t.takeException(), isNull);
+      await _await(t, d.sync.stop());
+    });
+
+    testWidgets(
+        'T2-M1 (b): tạo mã mời ở tab Ứng dụng thì tab Cá nhân cũng hiển thị đúng mã mời đó',
+        (t) async {
+      final backend = MemoryBackend();
+      final d = _Device(backend, 'INV')..withLocalBook(name: 'Quản Trị');
+      final u = await _await(t, d.auth.signInWithGoogle());
+      await _await(t, d.family.createFamily(u));
+      await _await(t, d.sync.flush());
+
+      await t.binding.setSurfaceSize(const Size(800, 1600));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      await t.pumpWidget(
+        CloudScope(
+          services: d.services,
+          child: FamilyHubScope(
+            state: d.state,
+            child: const MaterialApp(
+              home: SettingsScreen(initialTab: 0),
+            ),
+          ),
+        ),
+      );
+      await _settle(t);
+
+      await _tapText(t, 'Tạo mã mời');
+      final tab0Code =
+          t.widget<Text>(find.byKey(const ValueKey('invite_code'))).data;
+      expect(tab0Code, isNotNull);
+      expect(tab0Code, hasLength(6));
+
+      // Chuyển sang tab Cá nhân -> cùng mã mời hiện lên
+      await _tapText(t, 'Cá nhân');
+      final tab1Code =
+          t.widget<Text>(find.byKey(const ValueKey('invite_code'))).data;
+      expect(tab1Code, tab0Code);
+      await _await(t, d.sync.stop());
     });
   });
 }

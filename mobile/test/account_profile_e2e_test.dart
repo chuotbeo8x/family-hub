@@ -723,6 +723,7 @@ void main() {
 
     expect(encFile.existsSync(), isTrue);
     expect(pageFile.existsSync(), isTrue);
+    expect(devA.state.isSecuritySessionUnlocked, isTrue);
     expect(await alarmsA.getActiveAlarms(), isNotEmpty);
 
     // Đăng xuất tài khoản A
@@ -750,6 +751,7 @@ void main() {
     expect(devA.state.hasClan, isFalse);
     expect(devA.state.appSettings.vaultPin, isEmpty);
     expect(devA.state.userProfile.fullName, isEmpty);
+    expect(devA.state.isSecuritySessionUnlocked, isFalse);
     devA.state.dispose();
 
     // Mô phỏng khởi động lại app trên cùng kho lưu trữ, rồi đăng nhập tài khoản B

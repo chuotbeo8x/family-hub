@@ -3,11 +3,13 @@ import 'package:family_hub/core/cloud/cloud_family_service.dart';
 import 'package:family_hub/core/cloud/cloud_scope.dart';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
+import 'package:family_hub/core/sync/cloud_member_info.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
 import 'package:family_hub/core/sync/remote_store.dart';
 import 'package:family_hub/core/sync/sync_engine.dart';
 import 'package:family_hub/core/widgets/hub_select.dart';
 import 'package:family_hub/features/genealogy/data/genealogy_state.dart';
+import 'package:family_hub/features/hub/presentation/space_hub_screen.dart';
 import 'package:family_hub/features/members/presentation/member_profile_screen.dart';
 import 'package:family_hub/features/settings/presentation/settings_screen.dart';
 import 'package:family_hub/features/today/presentation/today_screen.dart';
@@ -852,5 +854,523 @@ void main() {
     expect(find.text('Huế'), findsOneWidget);
 
     await _awaitFuture(t, d.engine.stop());
+  });
+
+  test(
+      'T3-M4 (i): senior đổi tên đẩy lên members/{uid}.name -> máy thứ hai hoặc mở lại máy cũ giữ tên mới dù persons trên server còn tên cũ',
+      () async {
+    final admin = _Device(
+      'A',
+      backend,
+      clock,
+      user: const AuthUser(
+        uid: 'uid_admin_s',
+        email: 'admin@gmail.com',
+        displayName: 'Admin',
+        providers: ['google.com'],
+      ),
+    )..createFresh(fullName: 'Quản Trị', familyName: 'Nhà Chung');
+
+    const seniorUser = AuthUser(
+      uid: 'uid_senior_s',
+      email: 'senior@gmail.com',
+      displayName: 'Bà Google',
+      providers: ['google.com'],
+    );
+    final senior1 = _Device('S1', backend, clock, user: seniorUser)
+      ..createFresh(fullName: 'Bà Nội Cũ');
+    final senior2Fresh = _Device('S2', backend, clock, user: seniorUser)
+      ..initEmpty();
+    final senior3Synced = _Device('S3', backend, clock, user: seniorUser)
+      ..initEmpty();
+
+    addTearDown(() async {
+      await admin.engine.stop();
+      await senior1.engine.stop();
+      await senior2Fresh.engine.stop();
+      await senior3Synced.engine.stop();
+    });
+
+    final fid = await admin.cloud.createFamily(admin.user);
+    await admin.engine.flush();
+    final code = await admin.cloud.createInviteCode();
+    await senior1.cloud.joinWithCode(seniorUser, code);
+    await senior1.engine.flush();
+    await _settle();
+
+    // Tạm dừng admin để server persons vẫn giữ 'Bà Nội Cũ'
+    await admin.engine.stop();
+    await admin.remote.apply([
+      UpsertOp('families/$fid/members', seniorUser.uid, {'level': 'senior'},
+          merge: true),
+    ], deviceId: 'server');
+
+    // Máy 3 đã từng đồng bộ lúc tên còn là 'Bà Nội Cũ'
+    await senior3Synced.cloud.resumeFamily(seniorUser);
+    await _settle();
+    expect(senior3Synced.state.userProfile.fullName, 'Bà Nội Cũ');
+    await senior3Synced.engine.stop();
+    await senior3Synced.state.flushPersistence();
+
+    // Máy 1 thành senior, đổi tên -> đẩy members/{uid}.name = 'Bà Nội Tên Mới'
+    senior1.state.bindCloudIdentity(
+      uid: seniorUser.uid,
+      personId: senior1.state.myPersonId,
+      level: SpaceAccessLevel.viewer,
+      familyId: fid,
+      cloudLevel: 'senior',
+    );
+    senior1.state.updateUserProfile(
+      senior1.state.userProfile.copyWith(fullName: 'Bà Nội Tên Mới'),
+    );
+    await senior1.engine.flush();
+    await _settle();
+
+    final serverMember =
+        await senior1.remote.getDoc('families/$fid/members', seniorUser.uid);
+    expect(serverMember!['name'], 'Bà Nội Tên Mới');
+    final seniorPid = senior1.state.myPersonId;
+
+    // 1. Máy 1 đóng và mở lại -> không bị persons cũ ghi đè, không đẩy lại tên cũ
+    await senior1.engine.stop();
+    await senior1.state.flushPersistence();
+    await senior1.reopen();
+    await senior1.engine.start(familyId: fid);
+    await _settle();
+
+    expect(senior1.state.userProfile.fullName, 'Bà Nội Tên Mới');
+    expect(senior1.state.authAccount.displayName, 'Bà Nội Tên Mới');
+    expect(senior1.state.personForId(seniorPid)?.fullName, 'Bà Nội Tên Mới');
+    expect(
+      senior1.state
+          .spaceSettings(AppSpace.family)
+          .members
+          .firstWhere((m) => m.effectivePersonId == seniorPid)
+          .name,
+      'Bà Nội Tên Mới',
+    );
+
+    // 2. Máy 2 trắng tinh đăng nhập cùng tài khoản senior -> giữ tên mới từ members/{uid}.name
+    expect(await senior2Fresh.cloud.resumeFamily(seniorUser), isTrue);
+    await _settle();
+
+    expect(senior2Fresh.state.userProfile.fullName, 'Bà Nội Tên Mới');
+    expect(senior2Fresh.state.authAccount.displayName, 'Bà Nội Tên Mới');
+    expect(
+        senior2Fresh.state.personForId(seniorPid)?.fullName, 'Bà Nội Tên Mới');
+    expect(
+      senior2Fresh.state
+          .spaceSettings(AppSpace.family)
+          .members
+          .firstWhere((m) => m.effectivePersonId == seniorPid)
+          .name,
+      'Bà Nội Tên Mới',
+    );
+    final serverMemberAfter2 =
+        await senior2Fresh.remote.getDoc('families/$fid/members', seniorUser.uid);
+    expect(serverMemberAfter2!['name'], 'Bà Nội Tên Mới');
+
+    // 3. Máy 3 đã từng đồng bộ từ trước -> mở lại cũng nhận tên mới từ members/{uid}.name
+    await senior3Synced.reopen();
+    await senior3Synced.engine.start(familyId: fid);
+    await _settle();
+
+    expect(senior3Synced.state.userProfile.fullName, 'Bà Nội Tên Mới');
+    expect(senior3Synced.state.authAccount.displayName, 'Bà Nội Tên Mới');
+    expect(senior3Synced.state.personForId(seniorPid)?.fullName,
+        'Bà Nội Tên Mới');
+    expect(
+      senior3Synced.state
+          .spaceSettings(AppSpace.family)
+          .members
+          .firstWhere((m) => m.effectivePersonId == seniorPid)
+          .name,
+      'Bà Nội Tên Mới',
+    );
+    final serverMemberAfter3 = await senior3Synced.remote
+        .getDoc('families/$fid/members', seniorUser.uid);
+    expect(serverMemberAfter3!['name'], 'Bà Nội Tên Mới');
+  });
+
+  test(
+      'T3-M4 (ii): senior đổi tên lúc mất mạng rồi mở lại app khi có mạng -> giữ tên mới và đẩy lên members/{uid}.name',
+      () async {
+    final admin = _Device(
+      'A',
+      backend,
+      clock,
+      user: const AuthUser(
+        uid: 'uid_admin_off',
+        email: 'admin@gmail.com',
+        displayName: 'Admin',
+        providers: ['google.com'],
+      ),
+    )..createFresh(fullName: 'Quản Trị', familyName: 'Nhà Chung');
+
+    const seniorUser = AuthUser(
+      uid: 'uid_senior_off',
+      email: 'senior@gmail.com',
+      displayName: 'Bà Google',
+      providers: ['google.com'],
+    );
+    final senior = _Device('S_OFF', backend, clock, user: seniorUser)
+      ..createFresh(fullName: 'Bà Nội Cũ');
+
+    addTearDown(() async {
+      await admin.engine.stop();
+      await senior.engine.stop();
+    });
+
+    final fid = await admin.cloud.createFamily(admin.user);
+    await admin.engine.flush();
+    final code = await admin.cloud.createInviteCode();
+    await senior.cloud.joinWithCode(seniorUser, code);
+    await senior.engine.flush();
+    await _settle();
+
+    await admin.engine.stop();
+    await admin.remote.apply([
+      UpsertOp('families/$fid/members', seniorUser.uid, {'level': 'senior'},
+          merge: true),
+    ], deviceId: 'server');
+    senior.state.bindCloudIdentity(
+      uid: seniorUser.uid,
+      personId: senior.state.myPersonId,
+      level: SpaceAccessLevel.viewer,
+      familyId: fid,
+      cloudLevel: 'senior',
+    );
+    await senior.engine.stop();
+    await senior.engine.start(familyId: fid);
+    await _settle();
+
+    // Mất mạng, đóng đồng bộ rồi sửa tên trên máy senior
+    await senior.engine.stop();
+    senior.state.updateUserProfile(
+      senior.state.userProfile.copyWith(fullName: 'Bà Đổi Tên Offline'),
+    );
+    await senior.state.flushPersistence();
+
+    // Khởi động lại app khi có mạng
+    final seniorPid = senior.state.myPersonId;
+    await senior.reopen();
+    await senior.engine.start(familyId: fid);
+    await senior.engine.flush();
+    await _settle();
+
+    expect(senior.state.userProfile.fullName, 'Bà Đổi Tên Offline');
+    expect(senior.state.authAccount.displayName, 'Bà Đổi Tên Offline');
+    expect(senior.state.personForId(seniorPid)?.fullName, 'Bà Đổi Tên Offline');
+    expect(
+      senior.state
+          .spaceSettings(AppSpace.family)
+          .members
+          .firstWhere((m) => m.effectivePersonId == seniorPid)
+          .name,
+      'Bà Đổi Tên Offline',
+    );
+    final serverMember =
+        await senior.remote.getDoc('families/$fid/members', seniorUser.uid);
+    expect(serverMember!['name'], 'Bà Đổi Tên Offline');
+  });
+
+  test(
+      'T3-M4 (iii): admin nhận applyCloudMembers của senior thì cập nhật _persons[pid].fullName và đồng bộ persons lên server không lặp vô hạn',
+      () async {
+    final admin = _Device(
+      'A',
+      backend,
+      clock,
+      user: const AuthUser(
+        uid: 'uid_admin_m',
+        email: 'admin@gmail.com',
+        displayName: 'Admin',
+        providers: ['google.com'],
+      ),
+    )..createFresh(fullName: 'Quản Trị', familyName: 'Nhà Chung');
+
+    const seniorUser = AuthUser(
+      uid: 'uid_senior_m',
+      email: 'senior@gmail.com',
+      displayName: 'Bà Google',
+      providers: ['google.com'],
+    );
+    final senior = _Device('S_M', backend, clock, user: seniorUser)
+      ..createFresh(fullName: 'Bà Nội Cũ');
+
+    addTearDown(() async {
+      await admin.engine.stop();
+      await senior.engine.stop();
+    });
+
+    final fid = await admin.cloud.createFamily(admin.user);
+    await admin.engine.flush();
+    final code = await admin.cloud.createInviteCode();
+    await senior.cloud.joinWithCode(seniorUser, code);
+    await _settle();
+    final seniorPid = senior.state.myPersonId;
+
+    await admin.remote.apply([
+      UpsertOp('families/$fid/members', seniorUser.uid, {'level': 'senior'},
+          merge: true),
+    ], deviceId: 'server');
+    await _settle();
+
+    // Senior đổi tên -> server members/{uid}.name cập nhật
+    senior.state.bindCloudIdentity(
+      uid: seniorUser.uid,
+      personId: seniorPid,
+      level: SpaceAccessLevel.viewer,
+      familyId: fid,
+      cloudLevel: 'senior',
+    );
+    senior.state.updateUserProfile(
+      senior.state.userProfile.copyWith(fullName: 'Bà Nội Đã Đồng Bộ'),
+    );
+    await senior.engine.flush();
+    await _settle();
+
+    // Admin nhận cập nhật qua _onMembers -> applyCloudMembers -> cập nhật PersonRecord và đẩy persons
+    await admin.engine.flush();
+    await _settle();
+
+    expect(admin.state.personForId(seniorPid)?.fullName, 'Bà Nội Đã Đồng Bộ');
+    final serverPerson =
+        await admin.remote.getDoc('families/$fid/persons', seniorPid);
+    expect(serverPerson, isNotNull);
+    expect(serverPerson!['fullName'], 'Bà Nội Đã Đồng Bộ');
+
+    // Gọi lại applyCloudMembers lần nữa với cùng danh sách: không lặp / không notify thừa
+    var notifyCount = 0;
+    admin.state.addListener(() => notifyCount++);
+    admin.state.applyCloudMembers([
+      CloudMemberInfo(
+        uid: admin.user.uid,
+        personId: admin.state.myPersonId,
+        name: admin.state.userProfile.fullName,
+        level: 'admin',
+      ),
+      CloudMemberInfo(
+        uid: seniorUser.uid,
+        personId: seniorPid,
+        name: 'Bà Nội Đã Đồng Bộ',
+        level: 'senior',
+      ),
+    ]);
+    expect(notifyCount, 0);
+  });
+
+  test(
+      'T3-M2: updateUserProfile giữ nguyên PersonRecord.gender khi userProfile.gender == null',
+      () {
+    final s = FamilyHubState();
+    addTearDown(s.dispose);
+    s.completeOnboardingCreateNew(
+      fullName: 'Trần Thị Hoa',
+      familyName: 'Nhà Hoa',
+    );
+    final pid = s.myPersonId;
+    s.syncPersonFields(personId: pid, gender: PersonGender.female);
+    expect(s.userProfile.gender, isNull);
+    expect(s.personForId(pid)?.gender, PersonGender.female);
+
+    // Bật công tắc riêng tư (không truyền gender mới)
+    s.updateUserProfile(
+      s.userProfile.copyWith(sharePhoneWithClan: true),
+    );
+
+    expect(s.personForId(pid)?.gender, PersonGender.female);
+  });
+
+  testWidgets(
+      'T3-M5: thành viên Dòng họ không phải quản trị tự sửa mình không đổi được "Chức danh trong họ"',
+      (t) async {
+    final s = FamilyHubState.sample();
+    addTearDown(s.dispose);
+    // cm2 là thành viên Dòng họ không phải quản trị (Quản trị là cm1 / cm3)
+    s.setActingMember('cm2');
+    expect(s.canAssignRoles(AppSpace.clan), isFalse);
+    final cm2 = s.spaceSettings(AppSpace.clan).members.firstWhere((m) => m.id == 'cm2');
+    expect(s.traditionalTitleOf(cm2.effectivePersonId), isEmpty);
+
+    // Gọi trực tiếp setTraditionalTitle bị chặn
+    s.setTraditionalTitle(cm2.effectivePersonId, 'Trưởng họ');
+    expect(s.traditionalTitleOf(cm2.effectivePersonId), isEmpty);
+
+    await t.binding.setSurfaceSize(const Size(800, 1600));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(
+      FamilyHubScope(
+        state: s,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => FilledButton(
+                onPressed: () => showSpaceMemberEditor(
+                  ctx,
+                  s,
+                  AppSpace.clan,
+                  existing: cm2,
+                ),
+                child: const Text('Mở form'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _pumpSettle(t);
+    await t.tap(find.text('Mở form'));
+    await _pumpSettle(t);
+
+    final titleChips = t.widget<HubChoiceChips<String>>(
+      find.byWidgetPredicate(
+        (w) => w is HubChoiceChips<String> && w.label == 'Chức danh trong họ',
+      ),
+    );
+    expect(titleChips.onChanged, isNull);
+
+    // Thử chạm vào 'Trưởng họ' rồi Lưu -> không thể tự phong Trưởng họ
+    await t.ensureVisible(find.text('Trưởng họ'));
+    await _pumpSettle(t);
+    await t.tap(find.text('Trưởng họ'));
+    await _pumpSettle(t);
+    await t.tap(find.text('Lưu'));
+    await _pumpSettle(t);
+
+    expect(s.traditionalTitleOf(cm2.effectivePersonId), isEmpty);
+    expect(s.traditionalTitleOf('m4'), 'Trưởng họ');
+  });
+
+  testWidgets(
+      'T3-M3: Settings Tab 2, SpaceHub Family tab và showSpaceMemberEditor ưu tiên đọc từ PersonRecord khi spaceSettings còn dữ liệu cũ',
+      (t) async {
+    final s = FamilyHubState();
+    addTearDown(s.dispose);
+    s.completeOnboardingCreateNew(
+      fullName: 'Quản Trị',
+      familyName: 'Nhà Chung',
+    );
+    s.addSpaceMember(
+      AppSpace.family,
+      const SpaceMember(
+        id: 'mem_stale',
+        personId: 'p_stale',
+        name: 'Tên Cũ Trong Space',
+        relation: 'Em',
+        role: 'Thành viên',
+        phone: '0900000001',
+        province: 'Hà Nội',
+        birthDate: '01/01/1990',
+      ),
+    );
+    // Cập nhật trực tiếp PersonRecord qua JSON rồi mô phỏng spaceSettings còn bản cũ từ server
+    s.applyRemoteJson({
+      'persons': [
+        for (final p in s.toJson()['persons'] as List)
+          if (p['id'] == 'p_stale')
+            {
+              ...Map<String, dynamic>.from(p as Map),
+              'fullName': 'Tên Mới Trong PersonRecord',
+              'phone': '0988777666',
+              'province': 'Đà Nẵng',
+              'birthDate': '15/08/1992',
+            }
+          else
+            p,
+      ],
+    });
+    final famJson = Map<String, dynamic>.from(
+        (s.toJson()['spaceSettings'] as Map)['family'] as Map);
+    famJson['members'] = [
+      for (final m in famJson['members'] as List)
+        if (m['id'] == 'mem_stale')
+          {
+            ...Map<String, dynamic>.from(m as Map),
+            'name': 'Tên Cũ Trong Space',
+            'phone': '0900000001',
+            'province': 'Hà Nội',
+            'birthDate': '01/01/1990',
+          }
+        else
+          m,
+    ];
+    s.applyRemoteJson({
+      'spaceSettings': {
+        ...Map<String, dynamic>.from(s.toJson()['spaceSettings'] as Map),
+        'family': famJson,
+      },
+    });
+
+    await t.binding.setSurfaceSize(const Size(800, 1600));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+
+    // 1. SpaceHub Family tab
+    s.setSpace(AppSpace.family);
+    await t.pumpWidget(
+      FamilyHubScope(
+        state: s,
+        child: const MaterialApp(
+          home: Scaffold(body: SpaceHubScreen()),
+        ),
+      ),
+    );
+    await _pumpSettle(t);
+    expect(find.text('Tên Mới Trong PersonRecord'), findsOneWidget);
+    expect(find.text('Tên Cũ Trong Space'), findsNothing);
+
+    // 2. Settings Tab 2
+    await t.pumpWidget(
+      FamilyHubScope(
+        state: s,
+        child: const MaterialApp(
+          home: SettingsScreen(initialTab: 2, initialSpace: AppSpace.family),
+        ),
+      ),
+    );
+    await _pumpSettle(t);
+    expect(find.text('Tên Mới Trong PersonRecord'), findsOneWidget);
+    expect(find.text('Tên Cũ Trong Space'), findsNothing);
+    expect(find.textContaining('0988777666'), findsOneWidget);
+
+    // 3. showSpaceMemberEditor lấy giá trị khởi tạo từ PersonRecord
+    final staleMem = s
+        .spaceSettings(AppSpace.family)
+        .members
+        .firstWhere((m) => m.id == 'mem_stale');
+    await t.pumpWidget(
+      FamilyHubScope(
+        state: s,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => FilledButton(
+                onPressed: () => showSpaceMemberEditor(
+                  ctx,
+                  s,
+                  AppSpace.family,
+                  existing: staleMem,
+                ),
+                child: const Text('Sửa thành viên'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _pumpSettle(t);
+    await t.tap(find.text('Sửa thành viên'));
+    await _pumpSettle(t);
+
+    expect(
+      t.widget<TextField>(find.widgetWithText(TextField, 'Họ và tên')).controller!.text,
+      'Tên Mới Trong PersonRecord',
+    );
+    expect(
+      t.widget<TextField>(find.widgetWithText(TextField, 'Số điện thoại (tuỳ chọn)')).controller!.text,
+      '0988777666',
+    );
+    expect(find.text('15/08/1992'), findsOneWidget);
+    expect(find.text('Đà Nẵng'), findsOneWidget);
   });
 }

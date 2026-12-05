@@ -947,7 +947,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 subtitle: Text(
-                  '${profile.breakGlassDelegateName} · chờ ${profile.breakGlassWaitHours} giờ',
+                  profile.breakGlassDelegateName.trim().isEmpty
+                      ? 'Chưa chọn · chờ ${profile.breakGlassWaitHours} giờ'
+                      : '${profile.breakGlassDelegateName} · chờ ${profile.breakGlassWaitHours} giờ',
                   style: const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 trailing: const Icon(Icons.edit_rounded, size: 18),
@@ -1261,6 +1263,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           final m = cfg.members[i];
                           final lvl = m.accessLevel;
                           final person = state.personForId(m.effectivePersonId);
+                          final memberName =
+                              (person != null && person.fullName.trim().isNotEmpty)
+                                  ? person.fullName
+                                  : m.name;
+                          final memberPhone =
+                              (person != null && person.phone.trim().isNotEmpty)
+                                  ? person.phone
+                                  : m.phone;
                           final relLabel = state.relativeRelationFor(
                             m.effectivePersonId,
                             fallback: m.relation,
@@ -1269,12 +1279,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               PersonLifecycleStatus.managed;
                           final levelLabel = lvl.shortLabelFor(_editingSpace);
                           return HubMemberRow(
-                            name: m.name,
+                            name: memberName,
                             relation: [
                               '$relLabel${m.note.isNotEmpty ? " · ${m.note}" : ""}',
-                              if (m.phone.isNotEmpty &&
+                              if (memberPhone.isNotEmpty &&
                                   state.canSeeContactOf(m.effectivePersonId))
-                                state.maskPhone(m.phone),
+                                state.maskPhone(memberPhone),
                             ].join(' · '),
                             accessLabel: levelLabel,
                             accessColor: lvl.color,
@@ -1303,7 +1313,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               canManageMembers &&
                                       (person?.canBeInvited ?? true)
                                   ? IconButton(
-                                      tooltip: 'Mời ${m.name} nhận hồ sơ',
+                                      tooltip: 'Mời $memberName nhận hồ sơ',
                                       icon: const Icon(Icons.qr_code_2_rounded,
                                           size: 20,
                                           color: AppTheme.accentIndigo),
@@ -2477,13 +2487,27 @@ void showSpaceMemberEditor(
   AppSpace space, {
   SpaceMember? existing,
 }) {
+  final existingPerson =
+      existing == null ? null : state.personForId(existing.effectivePersonId);
   String? linkedPersonId = existing?.personId;
-  final nameCtrl = TextEditingController(text: existing?.name ?? '');
+  final nameCtrl = TextEditingController(
+    text: (existingPerson != null && existingPerson.fullName.trim().isNotEmpty)
+        ? existingPerson.fullName
+        : (existing?.name ?? ''),
+  );
   String relation =
       existing?.relation ?? RelationPresets.forSpace(space).first;
   final noteCtrl = TextEditingController(text: existing?.note ?? '');
-  String province = existing?.province ?? '';
-  final birthDateCtrl = TextEditingController(text: existing?.birthDate ?? '');
+  String province =
+      (existingPerson != null && existingPerson.province.trim().isNotEmpty)
+          ? existingPerson.province
+          : (existing?.province ?? '');
+  final birthDateCtrl = TextEditingController(
+    text: (existingPerson != null &&
+            (existingPerson.birthDate?.trim().isNotEmpty ?? false))
+        ? existingPerson.birthDate!
+        : (existing?.birthDate ?? ''),
+  );
   final options = SpaceAccessLevelX.optionsFor(space);
   // Traditional title lives on the family-tree person (DEC-002).
   String clanTitle = existing == null
@@ -2496,7 +2520,14 @@ void showSpaceMemberEditor(
   final roleCtrl = TextEditingController(
     text: existing?.role ?? accessLevel.shortLabelFor(space),
   );
-  final phoneCtrl = TextEditingController(text: existing?.phone ?? '');
+  final phoneCtrl = TextEditingController(
+    text: (existing != null &&
+            state.canSeeContactOf(existing.effectivePersonId) &&
+            existingPerson != null &&
+            existingPerson.phone.trim().isNotEmpty)
+        ? existingPerson.phone
+        : (existing?.phone ?? ''),
+  );
   // Duties grant clan rights; only admins hand them out (DEC-002).
   Set<ClanDuty> duties = {...?existing?.dutyList};
   final canAssign = state.canAssignRoles(space);
@@ -2575,7 +2606,7 @@ void showSpaceMemberEditor(
           ),
         );
       }
-      if (space == AppSpace.clan) {
+      if (space == AppSpace.clan && canAssign) {
         final pid = linkedPersonId ?? existing?.effectivePersonId;
         if (pid != null) state.setTraditionalTitle(pid, clanTitle);
       }
@@ -2798,7 +2829,8 @@ void showSpaceMemberEditor(
                   for (final t in clanTraditionalTitles)
                     HubSelectOption(value: t, label: t),
                 ],
-                onChanged: (v) => setFormState(() => clanTitle = v),
+                onChanged:
+                    canAssign ? (v) => setFormState(() => clanTitle = v) : null,
               ),
             ],
             if (!canAssign) ...[

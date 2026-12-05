@@ -429,7 +429,7 @@ class HubChoiceChips<T> extends StatelessWidget {
   final String label;
   final T? value;
   final List<HubSelectOption<T>> options;
-  final ValueChanged<T> onChanged;
+  final ValueChanged<T>? onChanged;
   final Color? accentColor;
 
   const HubChoiceChips({
@@ -443,6 +443,20 @@ class HubChoiceChips<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final chips = options.length <= 3
+        ? Row(
+            children: [
+              for (var i = 0; i < options.length; i++) ...[
+                if (i > 0) const SizedBox(width: HubSpacing.xs),
+                Expanded(child: chip(options[i], expand: true)),
+              ],
+            ],
+          )
+        : Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: options.map((o) => chip(o)).toList(),
+          );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -459,21 +473,7 @@ class HubChoiceChips<T> extends StatelessWidget {
         ],
         // Up to 3 options share one row in equal widths (never wrap to a
         // lonely second line); more options wrap.
-        if (options.length <= 3)
-          Row(
-            children: [
-              for (var i = 0; i < options.length; i++) ...[
-                if (i > 0) const SizedBox(width: HubSpacing.xs),
-                Expanded(child: chip(options[i], expand: true)),
-              ],
-            ],
-          )
-        else
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: options.map((o) => chip(o)).toList(),
-          ),
+        onChanged == null ? Opacity(opacity: 0.55, child: chips) : chips,
       ],
     );
   }
@@ -484,7 +484,7 @@ class HubChoiceChips<T> extends StatelessWidget {
         color: o.color ?? accentColor,
         selected: o.value == value,
         expand: expand,
-        onTap: () => onChanged(o.value),
+        onTap: onChanged == null ? null : () => onChanged!(o.value),
       );
 }
 

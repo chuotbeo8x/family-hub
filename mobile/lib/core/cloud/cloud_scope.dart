@@ -69,7 +69,10 @@ Future<void> migrateSyncKeys(
   final keys = <String>{
     _deviceIdKey,
     for (final id in shadowIds)
-      if (id.isNotEmpty) 'sync_shadow_$id',
+      if (id.isNotEmpty) ...[
+        'sync_shadow_$id',
+        'sync_member_name_$id',
+      ],
   };
   for (final key in keys) {
     final old = await from.readJson(key);

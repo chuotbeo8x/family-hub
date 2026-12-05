@@ -110,8 +110,6 @@ class AccountSyncSection extends StatefulWidget {
 class _AccountSyncSectionState extends State<AccountSyncSection> {
   CloudServices? _cloud;
   Stream<AuthUser?>? _userChanges;
-  String? _inviteCode;
-  DateTime? _inviteExpires;
 
   @override
   void didChangeDependencies() {
@@ -241,27 +239,19 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
   Future<void> _createInvite(CloudServices cloud) async {
     const ttl = Duration(days: 7);
     try {
-      final code = await cloud.family.createInviteCode(ttl: ttl);
-      if (!mounted) return;
-      setState(() {
-        _inviteCode = code;
-        _inviteExpires = DateTime.now().add(ttl);
-      });
+      await cloud.family.createInviteCode(ttl: ttl);
     } catch (e) {
       _snack(cloudErrorMessage(e));
     }
   }
 
-  String _expiryText() {
-    final d = _inviteExpires!;
+  String _expiryText(DateTime d) {
     return 'Hạn dùng đến ${_two(d.day)}/${_two(d.month)}/${d.year}';
   }
 
-  Future<void> _shareInvite() async {
-    final code = _inviteCode;
-    if (code == null) return;
+  Future<void> _shareInvite(ActiveInviteCode invite) async {
     await SharePlus.instance.share(ShareParams(
-      text: 'Mã vào nhà trên Gia Ký: $code. ${_expiryText()}.',
+      text: 'Mã vào nhà trên Gia Ký: ${invite.code}. ${_expiryText(invite.expiresAt)}.',
       subject: 'Mã mời vào nhà',
     ));
   }
@@ -546,7 +536,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
             );
           },
         ),
-        if (user != null && !usesGoogle) ...[
+        if (!expired && !usesGoogle) ...[
           const SizedBox(height: HubSpacing.sm),
           HubButton(
             label: 'Liên kết Google',
@@ -556,7 +546,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
             onPressed: () => _linkGoogle(cloud),
           ),
         ],
-        if (isAdmin) ...[
+        if (!expired && isAdmin) ...[
           const SizedBox(height: HubSpacing.sm),
           HubButton(
             label: 'Tạo mã mời',
@@ -565,10 +555,17 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
             expand: true,
             onPressed: () => _createInvite(cloud),
           ),
-          if (_inviteCode != null) ...[
-            const SizedBox(height: HubSpacing.sm),
-            _inviteBox(context),
-          ],
+          ValueListenableBuilder<ActiveInviteCode?>(
+            valueListenable: cloud.family.activeInviteListenable,
+            builder: (context, _, __) {
+              final active = cloud.family.activeInvite;
+              if (active == null) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: HubSpacing.sm),
+                child: _inviteBox(context, active),
+              );
+            },
+          ),
         ],
         if (!expired) ...[
           const SizedBox(height: HubSpacing.sm),
@@ -596,7 +593,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     );
   }
 
-  Widget _inviteBox(BuildContext context) {
+  Widget _inviteBox(BuildContext context, ActiveInviteCode invite) {
     return Container(
       padding: const EdgeInsets.all(HubSpacing.sm),
       decoration: BoxDecoration(
@@ -613,7 +610,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    _inviteCode!,
+                    invite.code,
                     key: const ValueKey('invite_code'),
                     maxLines: 1,
                     style: TextStyle(
@@ -626,7 +623,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
                 ),
                 const SizedBox(height: HubSpacing.xxs),
                 _oneLine(
-                  _expiryText(),
+                  _expiryText(invite.expiresAt),
                   TextStyle(
                     fontSize: HubFontSize.caption,
                     color: AppTheme.muted(context),
@@ -638,7 +635,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
           IconButton.filledTonal(
             tooltip: 'Chia sẻ mã',
             icon: const Icon(Icons.share_rounded, size: 20),
-            onPressed: _shareInvite,
+            onPressed: () => _shareInvite(invite),
           ),
         ],
       ),

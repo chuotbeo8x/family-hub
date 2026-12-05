@@ -4062,6 +4062,38 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         _ => SpaceAccessLevel.member,
       };
 
+  /// Cập nhật tên của chính chủ tài khoản từ `members/{uid}.name` trên
+  /// server (hoặc tên đã sửa trên máy ông bà lúc mất mạng) vào hồ sơ,
+  /// tài khoản, PersonRecord, danh sách thành viên và cây gia phả mà không
+  /// phát [localChanges].
+  void applyRemoteMemberSelfName(String name) {
+    final n = name.trim();
+    if (n.isEmpty) return;
+    final pid = myPersonId;
+    final personBefore = pid.isEmpty ? null : _persons[pid];
+    final hasSpaceMismatch = pid.isNotEmpty &&
+        _spaceInstances.any((inst) => inst.settings.members
+            .any((m) => m.effectivePersonId == pid && m.name.trim() != n));
+    final treeMember = pid.isEmpty ? null : genealogy.findMember(pid);
+    final changed = _userProfile.fullName.trim() != n ||
+        _authAccount.displayName.trim() != n ||
+        (pid.isNotEmpty &&
+            (personBefore == null || personBefore.fullName.trim() != n)) ||
+        hasSpaceMismatch ||
+        (treeMember != null && treeMember.name.trim() != n);
+    if (!changed) return;
+    if (_userProfile.fullName.trim() != n) {
+      _userProfile = _userProfile.copyWith(fullName: n);
+    }
+    if (_authAccount.displayName.trim() != n) {
+      _authAccount = _authAccount.copyWith(displayName: n);
+    }
+    if (pid.isNotEmpty) {
+      syncPersonFields(personId: pid, fullName: n);
+    }
+    _changedWithoutSync();
+  }
+
   /// Đưa người trong nhà trên server (`families/{fid}/members`) vào danh
   /// sách thành viên Gia đình. Người chưa có (so theo người) được thêm với
   /// mã `cm_<uid>`; mức của phần tử `cm_*` theo server; phần tử `cm_*` không
@@ -4080,6 +4112,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       }
       next.add(m);
     }
+    final seniorPersonRenames = <({String personId, String name})>[];
     for (final cm in members) {
       if (cm.personId.isEmpty) continue;
       final level = displayLevelOfCloud(cm.level);
@@ -4111,9 +4144,20 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           changed = true;
         }
       }
+      if (_authAccount.cloudLevel == 'admin' &&
+          cm.level == 'senior' &&
+          cm.name.isNotEmpty &&
+          _persons[cm.personId]?.fullName != cm.name) {
+        seniorPersonRenames.add((personId: cm.personId, name: cm.name));
+      }
     }
-    if (!changed) return;
-    _spaceSettings[AppSpace.family] = current.copyWith(members: next);
+    if (!changed && seniorPersonRenames.isEmpty) return;
+    if (changed) {
+      _spaceSettings[AppSpace.family] = current.copyWith(members: next);
+    }
+    for (final r in seniorPersonRenames) {
+      syncPersonFields(personId: r.personId, fullName: r.name);
+    }
     if (_authAccount.cloudLevel == 'admin') {
       _commit();
     } else {
@@ -4341,6 +4385,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       genealogy.findMember(personId)?.traditionalTitle ?? '';
 
   void setTraditionalTitle(String personId, String title) {
+    if (!canAssignRoles(AppSpace.clan)) return;
     final m = genealogy.findMember(personId);
     if (m == null) return;
     // Only one Trưởng họ at a time.
@@ -4737,11 +4782,6 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // ==================== ONBOARDING & PROGRESSIVE AUTH ====================
-  void restartOnboarding() {
-    _authAccount = _authAccount.copyWith(onboardingCompleted: false);
-    _commit();
-  }
-
   /// Xoá sạch toàn bộ dữ liệu tài khoản trên máy (nhà, hồ sơ, cây gia phả,
   /// Cá nhân, Dòng họ, Két kèm tệp mã hoá, PIN két, nhắc giờ và hai khoá lưu trữ)
   /// để đưa về màn chào trống hoàn toàn. Không ghi lại [storageKey] và không
@@ -4759,7 +4799,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         } catch (_) {}
       }
     }
-    lockSecurityNow();
+    _securityUnlockedUntil = null;
     await alarmService.cancelAll().catchError((Object _) {});
     _clearToEmptyState();
     await storage.deleteKey(storageKey).catchError((Object _) {});
@@ -5782,7 +5822,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         personId: pid,
         fullName: updated.fullName,
         nickname: updated.nickname,
-        gender: updated.gender ?? PersonGender.other,
+        gender: updated.gender ?? _persons[pid]?.gender ?? PersonGender.other,
         phone: updated.phone,
         province: updated.province,
         birthDate: updated.birthDate.isEmpty ? null : updated.birthDate,

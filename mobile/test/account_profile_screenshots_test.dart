@@ -258,6 +258,8 @@ void main() {
     expect(find.text('Dùng thử'), findsOneWidget);
     expect(find.text('Máy của ông bà'), findsNothing);
     expect(find.text('Đăng nhập'), findsNothing);
+    expect(find.text('Tôi có mã mời'), findsNothing);
+    expect(find.text('Vào nhà bằng mã mời'), findsNothing);
     expect(t.takeException(), isNull);
 
     await _capturePng(t, key, '02-welcome-no-firebase.png');
@@ -347,6 +349,13 @@ void main() {
     await _tapText(t, 'Tiếp tục với Google');
 
     expect(find.text('Hồ sơ của bạn'), findsOneWidget);
+    final profileTheme = Theme.of(t.element(find.text('Hồ sơ của bạn')));
+    expect(
+      profileTheme.inputDecorationTheme.floatingLabelBehavior,
+      FloatingLabelBehavior.always,
+    );
+    expect(profileTheme.inputDecorationTheme.filled, isTrue);
+    expect(profileTheme.inputDecorationTheme.border, isA<OutlineInputBorder>());
     final contText = t.widget<Text>(find.text('Tiếp tục'));
     expect(contText.maxLines, 1);
     expect(contText.softWrap, isFalse);
@@ -402,6 +411,18 @@ void main() {
     expect(t.takeException(), isNull);
 
     await _capturePng(t, key, '06-settings-personal-tab.png');
+
+    await t.scrollUntilVisible(
+      find.text('Chưa chọn · chờ 48 giờ'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Chưa chọn · chờ 48 giờ'), findsOneWidget);
+    await t.scrollUntilVisible(
+      find.byTooltip('Sửa hồ sơ'),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
 
     // Kiểm tra thêm form Sửa hồ sơ có Giới tính + Tỉnh + Email chỉ đọc
     await t.tap(find.byTooltip('Sửa hồ sơ'));
@@ -546,6 +567,8 @@ void main() {
 
     expect(find.text('Phiên đăng nhập đã hết, đăng nhập lại'), findsOneWidget);
     expect(find.text('Đăng nhập lại'), findsOneWidget);
+    expect(find.text('Tạo mã mời'), findsNothing);
+    expect(find.text('Liên kết Google'), findsNothing);
     expect(find.widgetWithText(OutlinedButton, 'Rời nhà'), findsNothing);
     expect(find.widgetWithText(OutlinedButton, 'Đăng xuất'), findsOneWidget);
     expect(t.takeException(), isNull);
@@ -645,5 +668,54 @@ void main() {
     expect(t.takeException(), isNull);
 
     await _capturePng(t, key, '09-member-profile-self-edit.png');
+  });
+
+  testWidgets('10. SettingsScreen chế độ Người cao tuổi textScale 1.6 không tràn',
+      (t) async {
+    await _preparePhoneViewport(t);
+    final state = FamilyHubState(storage: MemoryKeyValueStore());
+    state.completeOnboardingCreateNew(
+      fullName: 'Ông Nguyễn Văn An',
+      familyName: 'Nhà An',
+    );
+    state.toggleSeniorMode(true);
+    state.updateAppSettings(state.appSettings.copyWith(textScale: 1.6));
+    addTearDown(state.dispose);
+
+    await t.pumpWidget(
+      FamilyHubScope(
+        state: state,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.seniorTheme,
+          builder: (ctx, child) => MediaQuery(
+            data: MediaQuery.of(ctx).copyWith(
+              textScaler: const TextScaler.linear(1.6),
+            ),
+            child: child!,
+          ),
+          home: const SettingsScreen(initialTab: 0),
+        ),
+      ),
+    );
+    await _settle(t);
+
+    expect(find.text('Ứng dụng'), findsOneWidget);
+    expect(find.text('Cá nhân'), findsOneWidget);
+    expect(find.text('Không gian'), findsOneWidget);
+    expect(t.takeException(), isNull);
+
+    await _tapText(t, 'Cá nhân');
+    await t.scrollUntilVisible(
+      find.text('Chưa chọn · chờ 48 giờ'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Chưa chọn · chờ 48 giờ'), findsOneWidget);
+    expect(t.takeException(), isNull);
+
+    await _tapText(t, 'Không gian');
+    expect(find.text('Thông tin không gian'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 }

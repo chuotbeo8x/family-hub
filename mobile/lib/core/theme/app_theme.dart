@@ -840,6 +840,37 @@ class AppTheme {
           ),
         ),
       ),
+      inputDecorationTheme: InputDecorationTheme(
+        // Label always sits at the top edge of the field, so it is never
+        // replaced by the hint text and stays visible while typing.
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        filled: true,
+        fillColor: const Color(0xFFEEF2F6),
+        labelStyle: const TextStyle(
+          fontFamily: fontFamily,
+          color: inkBody,
+          fontWeight: FontWeight.w600,
+        ),
+        floatingLabelStyle: const TextStyle(
+          fontFamily: fontFamily,
+          fontSize: 12,
+          color: inkPrimary,
+          fontWeight: FontWeight.w600,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(HubRadius.sm),
+          borderSide: const BorderSide(color: borderNeutral, width: 1.2),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(HubRadius.sm),
+          borderSide: const BorderSide(color: borderNeutral, width: 1.2),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(HubRadius.sm),
+          borderSide: BorderSide(color: primary, width: 2),
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: inkPrimary,
