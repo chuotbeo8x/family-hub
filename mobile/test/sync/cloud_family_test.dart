@@ -82,9 +82,10 @@ class _Device {
     _wire(random: random);
   }
 
-  /// Máy còn dữ liệu mẫu (chưa bấm "Bắt đầu sổ mới").
-  void createDemo() {
-    state = FamilyHubState.sample(storage: store);
+  /// Máy đang ở chế độ dùng thử (lưu ở kho `family_hub_demo`).
+  Future<void> createDemo() async {
+    state = FamilyHubState(storage: store);
+    await state.enterExploreMode();
     _wire();
   }
 
@@ -225,19 +226,33 @@ void main() {
   });
 
   group('Dữ liệu mẫu', () {
-    test('createFamily trên dữ liệu mẫu ném StateError, không ghi gì',
+    test('createFamily ở chế độ dùng thử ném StateError, không ghi gì',
         () async {
-      final demo = _Device('D', backend, clock)..createDemo();
+      final demo = _Device('D', backend, clock);
+      await demo.createDemo();
       expect(demo.state.expenses.map((e) => e.id), contains('exp_1'));
       await expectLater(demo.cloud.createFamily(demo.user), throwsStateError);
       expect(backend.opsApplied, 0);
       expect(demo.state.isCloudBound, isFalse);
+      expect(
+          await demo.store.readJson(FamilyHubState.demoStorageKey), isNotNull);
+      expect(await demo.store.readJson(FamilyHubState.storageKey), isNull);
+      await demo.engine.stop();
     });
 
-    test('createFamily ở chế độ dùng thử ném StateError', () async {
-      a.state.completeOnboardingExploreMode();
+    test('createFamily sau enterExploreMode ném StateError', () async {
+      await a.state.enterExploreMode();
       await expectLater(a.cloud.createFamily(a.user), throwsStateError);
       expect(backend.opsApplied, 0);
+    });
+
+    test(
+        'khoản chi thật mang id "exp_1" không bị chặn khi không ở chế độ dùng thử',
+        () async {
+      a.state.addExpense(_expense('exp_1', 'Chi tiêu thật', family: true));
+      final fid = await a.cloud.createFamily(a.user);
+      expect(a.state.isCloudBound, isTrue);
+      expect(a.state.cloudFamilyId, fid);
     });
   });
 

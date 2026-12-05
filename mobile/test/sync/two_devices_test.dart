@@ -425,7 +425,7 @@ void main() {
   });
 
   test('Chế độ dùng thử: không gửi gì, không khởi động được', () async {
-    a.state.completeOnboardingExploreMode();
+    await a.state.enterExploreMode();
     final ops = backend.opsApplied;
     a.state.addShoppingText('Dữ liệu mẫu');
     a.state.addTask(_task('demo', 'Việc mẫu'));

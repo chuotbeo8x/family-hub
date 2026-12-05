@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../core/auth/auth_service.dart';
 import '../../../core/cloud/cloud_family_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
-import '../../../core/state/app_state.dart';
 import '../../../core/sync/remote_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -346,26 +345,4 @@ class _ErrorText extends StatelessWidget {
       ],
     );
   }
-}
-
-/// Bắt đầu một sổ trống khi máy còn dữ liệu mẫu, để dữ liệu mẫu không bao
-/// giờ lên server. Két và các mục Cá nhân không phải mẫu được giữ lại. Màn
-/// chào vẫn mở. Trả bản sao lưu lúc trước (để "Dùng thử" lấy lại y nguyên),
-/// hoặc null khi không phải dọn. Đang dùng thử mà không còn dữ liệu mẫu thì
-/// chỉ tắt chế độ dùng thử, không xoá gì.
-String? startCleanBookIfSample(
-    FamilyHubState state, CloudServices cloud, AuthUser user) {
-  if (!cloud.family.hasSampleRecords) {
-    if (state.isExploreMode) state.leaveExploreMode();
-    return null;
-  }
-  final snapshot = state.exportBackupJson();
-  final before = state.toJson();
-  state.completeOnboardingCreateNew(
-    fullName: displayNameOf(user),
-    familyName: 'Gia đình',
-  );
-  state.keepPrivateDataFrom(before);
-  state.restartOnboarding();
-  return snapshot;
 }

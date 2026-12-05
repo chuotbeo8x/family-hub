@@ -39,10 +39,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// nhà trên server bằng tài khoản này.
   AuthUser? _cloudUser;
 
-  /// Dữ liệu trước khi xoá dữ liệu mẫu để đăng nhập; "Dùng thử" thì lấy
-  /// lại y nguyên.
-  String? _beforeClean;
-
   /// Đang đăng nhập hay vào nhà: bấm thêm lần nữa không mở thêm màn.
   bool _cloudBusy = false;
 
@@ -67,7 +63,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     });
   }
 
-  /// Đăng nhập, bỏ dữ liệu mẫu, rồi thử vào lại nhà của tài khoản.
+  /// Đăng nhập rồi thử vào lại nhà của tài khoản.
   /// Trả tài khoản khi cần đi tiếp (chưa có nhà); null khi đã vào lại nhà,
   /// khi người dùng quay lại, hoặc khi có lỗi (đã báo).
   Future<AuthUser?> _signInAndResume(
@@ -75,8 +71,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     HubHaptics.selection();
     final user = await signInForCloud(context, cloud.auth);
     if (user == null || !mounted) return null;
-    final snapshot = startCleanBookIfSample(state, cloud, user);
-    if (snapshot != null) _beforeClean ??= snapshot;
     try {
       if (await cloud.family.resumeFamily(user)) {
         state.completeOnboardingCloud();
@@ -131,12 +125,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       showHubSnackBar(context, 'Đăng xuất trước khi dùng dữ liệu mẫu.');
       return;
     }
-    final before = _beforeClean;
-    if (before != null) {
-      state.importBackupJson(before);
-      _beforeClean = null;
-    }
-    state.completeOnboardingExploreMode();
+    await state.enterExploreMode();
   }
 
   Future<void> _finishCreateNew(FamilyHubState state) async {
@@ -159,8 +148,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final cloudUser = _cloudUser;
     final cloud = CloudScope.maybeOf(context);
     final navigator = Navigator.of(context);
-    // Có tài khoản: sổ mới vẫn giữ Két và các mục Cá nhân của người dùng.
-    final before = cloudUser != null ? state.toJson() : null;
     state.completeOnboardingCreateNew(
       fullName: cleanName,
       nickname: _nickCtrl.text.trim(),
@@ -179,7 +166,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ))
           .toList(),
     );
-    if (before != null) state.keepPrivateDataFrom(before);
     HubHaptics.medium();
     // Màn chào đã đóng; báo lỗi qua Navigator của app.
     if (cloudUser != null && cloud != null) {
@@ -379,10 +365,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 'Xem thử trước với dữ liệu mẫu',
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
-              onPressed: () {
-                HubHaptics.selection();
-                state.completeOnboardingExploreMode();
-              },
+              onPressed: () => _explore(state),
             ),
           ),
           ],

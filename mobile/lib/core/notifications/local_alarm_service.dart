@@ -50,6 +50,7 @@ abstract class LocalAlarmService {
   }) async {}
 
   Future<void> cancelReminder(int id);
+  Future<void> cancelAll();
   Future<List<ScheduledAlarm>> getActiveAlarms();
 }
 
@@ -57,6 +58,7 @@ abstract class LocalAlarmService {
 class MockLocalAlarmService implements LocalAlarmService {
   final Map<int, ScheduledAlarm> _alarms = {};
   final List<ScheduledAlarm> instantDispatches = [];
+  int cancelAllCalls = 0;
 
   @override
   Future<void> initialize() async {}
@@ -119,6 +121,12 @@ class MockLocalAlarmService implements LocalAlarmService {
   @override
   Future<void> cancelReminder(int id) async {
     _alarms.remove(id);
+  }
+
+  @override
+  Future<void> cancelAll() async {
+    cancelAllCalls++;
+    _alarms.clear();
   }
 
   @override
@@ -292,6 +300,15 @@ class NativeLocalAlarmService implements LocalAlarmService {
     _tracked.remove(id);
     try {
       await _plugin.cancel(id: id);
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> cancelAll() async {
+    _tracked.clear();
+    try {
+      await initialize();
+      await _plugin.cancelAll();
     } catch (_) {}
   }
 

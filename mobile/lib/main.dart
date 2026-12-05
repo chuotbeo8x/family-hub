@@ -50,7 +50,12 @@ Future<void> main() async {
     storage: storage,
     alarmService: NativeLocalAlarmService(),
   );
-  await state.loadFromStorage(enableFirstRunOnboarding: true);
+  await state.loadFromStorage(
+    enableFirstRunOnboarding: true,
+    signedInEmail: FirebaseBootstrap.isReady
+        ? FirebaseAuthService().currentUser?.email
+        : null,
+  );
   CloudServices? cloud;
   try {
     cloud = await _buildCloudServices(state, storage);
@@ -140,7 +145,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
   Future<void> _resumeSync() async {
     final cloud = widget.cloud;
     final fid = _state.cloudFamilyId;
-    if (cloud == null || fid == null) return;
+    if (cloud == null || fid == null || _state.isExploreMode) return;
     // Đã chạy (vừa tạo hay vào nhà): không bật lại.
     if (cloud.sync.status.value != SyncStatus.off) return;
     try {
@@ -843,9 +848,9 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                       padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
                       minimumSize: const Size(0, 28),
                     ),
-                    onPressed: () {
+                    onPressed: () async {
                       HubHaptics.selection();
-                      state.restartOnboarding();
+                      await state.exitExploreMode();
                     },
                     child: const Text(
                       'Tạo gia đình thật',

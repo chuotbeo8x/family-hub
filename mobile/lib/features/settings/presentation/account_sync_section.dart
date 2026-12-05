@@ -68,7 +68,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
 
   Future<void> _connect(CloudServices cloud, FamilyHubState state) async {
     HubHaptics.selection();
-    if (cloud.family.hasSampleData) {
+    if (state.isExploreMode) {
       final ok = await showHubDialog(
         context: context,
         title: 'Bắt đầu sổ thật?',

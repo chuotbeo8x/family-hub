@@ -1801,7 +1801,12 @@ class SeniorContact {
 
 /// Central SQLite-persisted application state for Family Hub & Clan OS (Phase 1).
 class FamilyHubState extends ChangeNotifier {
-  static const String _storageKey = 'family_hub_state_v1';
+  static const String storageKey = 'family_hub_state_v1';
+  static const String demoStorageKey = 'family_hub_demo';
+  static const String migrationCleanSampleV1Key =
+      'family_hub_migration_clean_sample_v1';
+
+  String get _activeStorageKey => isExploreMode ? demoStorageKey : storageKey;
 
   final LocalAlarmService alarmService;
   final LocalKeyValueStore storage;
@@ -3345,23 +3350,81 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Hydrates all state from local storage on app startup.
   /// When [enableFirstRunOnboarding] is true and no saved DB exists yet,
   /// enters the Onboarding Wizard so real users can create their own family or redeem an invite.
-  Future<void> loadFromStorage({bool enableFirstRunOnboarding = false}) async {
+  Future<void> loadFromStorage({
+    bool enableFirstRunOnboarding = false,
+    String? signedInEmail,
+  }) async {
+    var migrationDone = true;
     try {
       await alarmService.initialize();
-      final saved = await storage.readJson(_storageKey);
-      if (saved != null) {
-        _applyJson(saved);
-      } else if (enableFirstRunOnboarding) {
-        _authAccount = _authAccount.copyWith(onboardingCompleted: false);
+      migrationDone =
+          (await storage.readJson(migrationCleanSampleV1Key))?['done'] == true;
+      var saved = await storage.readJson(storageKey);
+
+      if (!migrationDone) {
+        await alarmService.cancelAll().catchError((Object _) {});
+        if (saved != null) {
+          final rawAuth =
+              saved['authAccount'] is Map ? saved['authAccount'] as Map : null;
+          final hasCloudLink = (rawAuth?['cloudUid'] is String &&
+                  (rawAuth!['cloudUid'] as String).isNotEmpty) ||
+              (rawAuth?['cloudFamilyId'] is String &&
+                  (rawAuth!['cloudFamilyId'] as String).isNotEmpty) ||
+              (rawAuth?['familyId'] is String &&
+                  (rawAuth!['familyId'] as String).isNotEmpty);
+          final wasExplore = rawAuth?['isExploreMode'] == true;
+          final wasNotOnboarded = rawAuth?['onboardingCompleted'] == false;
+          if (!hasCloudLink && (wasExplore || wasNotOnboarded)) {
+            await storage.deleteKey(storageKey);
+            saved = null;
+          }
+        }
       }
+
+      final demoSaved = await storage.readJson(demoStorageKey);
+      if (demoSaved != null) {
+        if (!migrationDone && saved != null) {
+          _applyJson(saved);
+          if (_authAccount.isExploreMode) {
+            _authAccount = _authAccount.copyWith(isExploreMode: false);
+          }
+          _cleanLegacySampleOnUpgrade(signedInEmail: signedInEmail);
+          await storage.writeJson(storageKey, toJson());
+          _clearToEmptyState();
+        }
+        _applyJson(demoSaved);
+        _authAccount = _authAccount.copyWith(
+          isExploreMode: true,
+          onboardingCompleted: true,
+        );
+      } else if (saved != null) {
+        _applyJson(saved);
+        if (_authAccount.isExploreMode) {
+          _authAccount = _authAccount.copyWith(isExploreMode: false);
+        }
+        if (!migrationDone) {
+          _cleanLegacySampleOnUpgrade(signedInEmail: signedInEmail);
+          await storage.writeJson(storageKey, toJson());
+        }
+      } else if (enableFirstRunOnboarding) {
+        _authAccount = _authAccount.copyWith(
+          onboardingCompleted: false,
+          isExploreMode: false,
+        );
+      }
+
+      if (!migrationDone) {
+        await storage.writeJson(migrationCleanSampleV1Key, {'done': true});
+      }
+
       if (_appSettings.launchInSeniorMode) {
         _isSeniorMode = true;
       }
       if (_appSettings.defaultStartupSpace != null) {
         _activeSpace = _appSettings.defaultStartupSpace!;
       }
-      final egoTarget = _authAccount.claimedPersonId ??
-          _userProfile.linkedGenealogyMemberId;
+      final egoTarget =
+          _authAccount.claimedPersonId ?? _userProfile.linkedGenealogyMemberId;
       if (genealogy.members.any((m) => m.id == egoTarget)) {
         _suppressGenealogyListener = true;
         genealogy.setEgoMember(egoTarget);
@@ -3369,18 +3432,195 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       }
       _rebuildPersonRegistry();
     } catch (_) {
-      // Keep default seed data if storage is unavailable
+      // Keep default empty state if storage is unavailable
     } finally {
       _hydrated = true;
-      await _scheduleInitialAlarms();
+      if (!isExploreMode) {
+        if (!migrationDone) {
+          await _rescheduleAllRealAlarms();
+        } else {
+          await _scheduleInitialAlarms();
+        }
+      }
       _invalidateComputedCaches();
       notifyListeners();
     }
   }
 
+  void _cleanLegacySampleOnUpgrade({String? signedInEmail}) {
+    const sampleEmail = 'hung.nguyen@familyhub.vn';
+    const sampleHometown = 'Xã Đông Sơn, Huyện Chương Mỹ, Hà Nội';
+    const sampleHeadName = 'Bác Cả Nguyễn Khắc Cường';
+    const sampleBranch = 'Chi 2';
+    const samplePreface =
+        'Cây có cội, nước có nguồn. Cuốn gia phả ghi lại công đức tổ tiên để con cháu đời sau biết cội rễ và gắn kết yêu thương.';
+
+    final replacementEmail = signedInEmail?.trim() ?? '';
+    if (_authAccount.email == sampleEmail) {
+      _authAccount = _authAccount.copyWith(email: replacementEmail);
+    }
+    if (_userProfile.email == sampleEmail) {
+      _userProfile = _userProfile.copyWith(email: replacementEmail);
+    }
+    if (_emergencyGrant.grantedToName == 'Trần Thị Mai' ||
+        _emergencyGrant.grantedToName == 'Trần Thị Mai (Vợ)') {
+      _emergencyGrant = EmergencyBreakGlassGrant(
+        grantedToName: '',
+        grantedToRelation: '',
+        active: false,
+        expiresAt: DateTime.fromMillisecondsSinceEpoch(0),
+      );
+    }
+    SpaceSettings cleanSpace(SpaceSettings s) => s.copyWith(
+          clanHometown: s.clanHometown == sampleHometown ? '' : null,
+          clanHeadName: s.clanHeadName == sampleHeadName ? '' : null,
+          clanBranch: s.clanBranch == sampleBranch ? '' : null,
+          genealogyBookPreface:
+              s.genealogyBookPreface == samplePreface ? '' : null,
+        );
+    for (final sp in AppSpace.values) {
+      final cur = _spaceSettings[sp];
+      if (cur != null) _spaceSettings[sp] = cleanSpace(cur);
+    }
+    for (var i = 0; i < _spaceInstances.length; i++) {
+      final inst = _spaceInstances[i];
+      _spaceInstances[i] = inst.copyWith(settings: cleanSpace(inst.settings));
+    }
+    _suppressGenealogyListener = true;
+    genealogy.clearHistory();
+    _suppressGenealogyListener = false;
+  }
+
+  Future<void> _rescheduleAllRealAlarms() async {
+    if (isExploreMode) return;
+    await _scheduleInitialAlarms();
+    for (final t in List<HouseholdTask>.from(_tasks)) {
+      _scheduleTaskReminder(t);
+    }
+    for (final ev in List<CustomCalendarEvent>.from(_customEvents)) {
+      _scheduleEventReminder(ev);
+    }
+  }
+
+  void _clearToEmptyState() {
+    _careCache = null;
+    _careCacheRevision = -1;
+    _calendarCache.clear();
+    _calendarCacheRevision = -1;
+    _directLineCache = null;
+    _directLineRev = -1;
+    _inboxCacheRevision = -1;
+    _cachedInboxNotifications = null;
+
+    _activeSpace = AppSpace.family;
+    _isSeniorMode = false;
+    _currentTabIndex = 0;
+    _backendUrl = 'http://10.0.2.2:3000';
+    _actingMemberId = null;
+    _securityUnlockedUntil = null;
+    _pendingCalendarIntent = null;
+    _pendingNotebookModule = null;
+    _hereWeather = null;
+    _hereProvince = null;
+    _lastLocationRefresh = null;
+    _lastUserLat = null;
+    _lastUserLng = null;
+    _provinceWeather.clear();
+
+    _authAccount = const AuthAccount();
+    _appSettings = const AppSettings();
+    _userProfile = const UserProfileSettings();
+    _clanEnabled = false;
+    _spaceSettings
+      ..clear()
+      ..addAll(SpaceSettings.createDefaults());
+    _spaceInstances.clear();
+    _activeSpaceInstanceIds
+      ..clear()
+      ..[AppSpace.personal] = 'personal_default'
+      ..[AppSpace.family] = 'family_default'
+      ..[AppSpace.clan] = 'clan_default';
+    _initDefaultSpaceInstances();
+    _persons.clear();
+    _spaceInvites.clear();
+    _claimRequests.clear();
+
+    _suppressGenealogyListener = true;
+    genealogy.loadFromJson({
+      'egoMemberId': '',
+      'members': const <Map<String, dynamic>>[],
+      'edges': const <Map<String, dynamic>>[],
+      'history': const <Map<String, dynamic>>[],
+    });
+    _suppressGenealogyListener = false;
+
+    _mergeSnapshots.clear();
+    _treeChanges.clear();
+    _tasks.clear();
+    _plans.clear();
+    _heritageArticles.clear();
+    _careLastContactedIso.clear();
+    _careSnoozedUntilIso.clear();
+    _careMutedPersonIds.clear();
+    _loveMessages.clear();
+    _savedNotifications.clear();
+    _readNotificationIds.clear();
+    _archivedNotificationIds.clear();
+    _snoozedNotificationUntilIso.clear();
+    _familyMessages.clear();
+    _invitations.clear();
+    _eventRsvps.clear();
+    _medicineDoses.clear();
+    _medTakes.clear();
+    _dishes.clear();
+    _menu.clear();
+    _mealSlots
+      ..clear()
+      ..add('toi');
+    _shoppingList.clear();
+    _expenses.clear();
+    _recurringBills.clear();
+    _categoryBudgets.clear();
+    _loans.clear();
+    _medicalVisits.clear();
+    _medicineStocks.clear();
+    _vitals.clear();
+    _dietTags.clear();
+    _classSchedules.clear();
+    _maintenanceLogs.clear();
+    _appliances.clear();
+    _scholarshipSubmissions.clear();
+    _studentProfiles.clear();
+    _termResults.clear();
+    _schoolFees.clear();
+    _applianceRepairs.clear();
+    _scholarshipRounds.clear();
+    _splits.clear();
+    _wheelOptions.clear();
+    _fundCampaigns.clear();
+    _fundEntries.clear();
+    _fundAccount = const FundAccount();
+    _vaultDocs.clear();
+    _vaultAuditLogs.clear();
+    _emergencyGrant = EmergencyBreakGlassGrant(
+      grantedToName: '',
+      grantedToRelation: '',
+      active: false,
+      expiresAt: DateTime.fromMillisecondsSinceEpoch(0),
+    );
+    _vaccines.clear();
+    _vehicles.clear();
+    _sharedNotes.clear();
+    _examSchedules.clear();
+    _scholarshipAwards.clear();
+    _seniorContacts.clear();
+    _sosLog.clear();
+    _customEvents.clear();
+  }
+
   Future<void> _persist() async {
     try {
-      await storage.writeJson(_storageKey, toJson());
+      await storage.writeJson(_activeStorageKey, toJson());
     } catch (_) {}
   }
 
@@ -3408,7 +3648,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _invalidateComputedCaches();
     _schedulePersist();
     notifyListeners();
-    if (!_localChanges.isClosed) _localChanges.add(null);
+    if (!isExploreMode && !_localChanges.isClosed) _localChanges.add(null);
   }
 
   // ==================== ĐỒNG BỘ ====================
@@ -4204,70 +4444,59 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _changedWithoutSync();
   }
 
-  /// Sau khi bắt đầu sổ trống từ [before] (toJson() lúc trước): lấy lại Két
-  /// (giấy tờ, nhật ký) và các mục Cá nhân không có trong dữ liệu mẫu, để
-  /// bắt đầu sổ mới không làm mất dữ liệu riêng của người dùng.
-  void keepPrivateDataFrom(Map<String, dynamic> before) {
-    final fresh = FamilyHubState.sample(
-      alarmService: alarmService,
+  /// Vào chế độ "Dùng thử" tách riêng trong [demoStorageKey], không chạm
+  /// [storageKey], không đặt nhắc giờ và không phát [localChanges].
+  Future<void> enterExploreMode({bool? withDemoExtras}) async {
+    if (isCloudBound) {
+      throw StateError('Đăng xuất trước khi dùng dữ liệu mẫu.');
+    }
+    _persistDebounceTimer?.cancel();
+    _persistDebounceTimer = null;
+    if (!isExploreMode && _authAccount.onboardingCompleted) {
+      await storage.writeJson(storageKey, toJson());
+    }
+    final sample = FamilyHubState.sample(
       storage: MemoryKeyValueStore(),
-      cryptoService: cryptoService,
+      alarmService: MockLocalAlarmService(),
+      withDemoExtras: withDemoExtras,
       isExploreMode: true,
     );
-    final sample = fresh.toJson();
-    fresh.dispose();
-    final now = toJson();
-    String idOf(Object? item, String field) =>
-        item is Map && field.isNotEmpty ? '${item[field]}' : jsonEncode(item);
-    List<Object?> listOf(Map<String, dynamic> json, String key) =>
-        json[key] is List ? json[key] as List<Object?> : const [];
-    final partial = <String, dynamic>{};
-    void keep(String key, String idField, bool Function(Object? item) want) {
-      final sampleIds = {for (final i in listOf(sample, key)) idOf(i, idField)};
-      final nowIds = {for (final i in listOf(now, key)) idOf(i, idField)};
-      final extra = [
-        for (final i in listOf(before, key))
-          if (want(i) &&
-              !sampleIds.contains(idOf(i, idField)) &&
-              !nowIds.contains(idOf(i, idField)))
-            i,
-      ];
-      if (extra.isEmpty) return;
-      partial[key] = [...extra, ...listOf(now, key)];
-    }
+    final sampleJson = sample.toJson();
+    sample.dispose();
+    _clearToEmptyState();
+    _applyJson(sampleJson);
+    _authAccount = _authAccount.copyWith(
+      isExploreMode: true,
+      onboardingCompleted: true,
+    );
+    await storage.writeJson(demoStorageKey, toJson());
+    _invalidateComputedCaches();
+    notifyListeners();
+  }
 
-    // Két: chỉ ở máy, giữ mọi thứ không phải mẫu. Nhật ký không có mã nên
-    // so cả bản ghi.
-    keep('vaultDocs', 'id', (_) => true);
-    keep('vaultAuditLogs', '', (_) => true);
-    for (final r in syncRoutes.values) {
-      if (r.shape != RouteShape.list || r.defaultScope == SyncScope.localOnly) {
-        continue;
+  /// Thoát chế độ "Dùng thử": xoá [demoStorageKey], nạp lại sổ thật từ
+  /// [storageKey] nếu có (kèm đặt lại nhắc thật), hoặc về trạng thái trống.
+  Future<void> exitExploreMode() async {
+    _persistDebounceTimer?.cancel();
+    _persistDebounceTimer = null;
+    await storage.deleteKey(demoStorageKey);
+    final realSaved = await storage.readJson(storageKey);
+    _clearToEmptyState();
+    if (realSaved != null) {
+      _applyJson(realSaved);
+      _authAccount = _authAccount.copyWith(isExploreMode: false);
+      _rebuildPersonRegistry();
+      if (_authAccount.onboardingCompleted) {
+        await _rescheduleAllRealAlarms();
       }
-      keep(
-        r.jsonKey,
-        r.idField,
-        (i) =>
-            i is Map && '${i[r.spaceField]}'.toLowerCase() == 'personal',
+    } else {
+      _authAccount = const AuthAccount(
+        onboardingCompleted: false,
+        isExploreMode: false,
       );
     }
-    if (partial.isEmpty) return;
-    _applyJson(partial, partial: true);
-    _changedWithoutSync();
-  }
-
-  /// Thoát chế độ dùng thử mà không đụng tới dữ liệu.
-  void leaveExploreMode() {
-    _authAccount = _authAccount.copyWith(isExploreMode: false);
-    _changedWithoutSync();
-  }
-
-  void completeOnboardingExploreMode() {
-    _authAccount = _authAccount.copyWith(
-      onboardingCompleted: true,
-      isExploreMode: true,
-    );
-    _commit();
+    _invalidateComputedCaches();
+    notifyListeners();
   }
 
   /// Creates a clean, real-user Family Hub workspace with zero sample data.
@@ -4293,17 +4522,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final selfPersonId = 'p_self_${DateTime.now().microsecondsSinceEpoch}';
     final parsedBirthYear = int.tryParse(birthDate.split('/').last);
 
-    for (final d in _medicineDoses) {
-      unawaited(alarmService.cancelReminder(d.alarmId).catchError((Object _) {}));
-    }
-    for (final t in _tasks) {
-      unawaited(
-          alarmService.cancelReminder(_taskAlarmId(t.id)).catchError((Object _) {}));
-    }
-    for (final e in _customEvents) {
-      unawaited(
-          alarmService.cancelReminder(_eventAlarmId(e.id)).catchError((Object _) {}));
-    }
+    unawaited(alarmService.cancelAll().catchError((Object _) {}));
 
     // Clear all sample domain records so real user starts clean
     _careLastContactedIso.clear();
@@ -6278,6 +6497,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final id = _taskAlarmId(t.id);
     void swallow(Future<void> f) => unawaited(f.catchError((Object _) {}));
     swallow(alarmService.cancelReminder(id));
+    if (isExploreMode) return;
     final at = taskReminderTime(t);
     if (at == null) return;
     swallow(alarmService.scheduleOneShotReminder(
@@ -8794,7 +9014,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   Future<void> _scheduleInitialAlarms() async {
-    if (!_appSettings.notifyMedicine) return;
+    if (isExploreMode || !_appSettings.notifyMedicine) return;
     for (final dose in List<MedicineDose>.from(_medicineDoses)) {
       if (dose.alarmEnabled) await _rescheduleDose(dose);
     }
@@ -8933,7 +9153,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Daily alarm for a dose, or none when off or the course is over.
   Future<void> _rescheduleDose(MedicineDose d) async {
     await alarmService.cancelReminder(d.alarmId);
-    if (!d.alarmEnabled || !_appSettings.notifyMedicine || _courseOver(d, DateTime.now())) return;
+    if (isExploreMode ||
+        !d.alarmEnabled ||
+        !_appSettings.notifyMedicine ||
+        _courseOver(d, DateTime.now())) {
+      return;
+    }
     await alarmService.scheduleMedicineReminder(
       id: d.alarmId,
       title: '${d.title} (${d.memberName})',
@@ -12228,6 +12453,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final id = _eventAlarmId(ev.id);
     void swallow(Future<void> f) => unawaited(f.catchError((Object _) {}));
     swallow(alarmService.cancelReminder(id));
+    if (isExploreMode) return;
     final at = eventReminderTime(ev);
     if (at == null) return;
     swallow(alarmService.scheduleOneShotReminder(
@@ -13012,22 +13238,6 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       notifyListeners();
       return false;
     }
-  }
-
-  Future<void> resetToDefaultData() async {
-    final fresh = FamilyHubState.sample(
-      alarmService: alarmService,
-      storage: MemoryKeyValueStore(),
-      cryptoService: cryptoService,
-      isExploreMode: true,
-    );
-    _applyJson(fresh.toJson());
-    fresh.dispose();
-    _authAccount = _authAccount.copyWith(isExploreMode: false);
-    await _scheduleInitialAlarms();
-    _invalidateComputedCaches();
-    await _persist();
-    notifyListeners();
   }
 
   // ==================== FULL JSON SERIALIZATION ====================

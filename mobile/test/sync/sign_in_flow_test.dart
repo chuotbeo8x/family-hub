@@ -25,10 +25,9 @@ class _Device {
   late final SyncEngine sync;
   late final CloudFamilyService family;
 
-  /// Máy mới cài: dữ liệu mẫu, đang ở màn chào.
+  /// Máy mới cài: dữ liệu trống, đang ở màn chào.
   void fresh() {
-    state = FamilyHubState.sample(storage: store);
-    state.restartOnboarding();
+    state = FamilyHubState(storage: store);
     _wire();
   }
 
@@ -255,33 +254,51 @@ void main() {
     expect(find.byType(SignInScreen, skipOffstage: false), findsOneWidget);
   });
 
-  testWidgets('Dữ liệu mẫu, dùng thử, rồi đăng nhập tạo sổ: Két còn nguyên',
+  testWidgets(
+      'Máy mới, dùng thử, rồi thoát dùng thử và đăng nhập tạo sổ: không còn dữ liệu mẫu',
       (t) async {
-    final d = _Device(MemoryBackend(), 'A');
-    d.state = FamilyHubState.sample(storage: d.store);
-    d.state.addVaultDocument(_myDoc());
-    d.state.completeOnboardingExploreMode();
-    d.state.restartOnboarding(); // "Tạo gia đình thật"
-    d._wire();
+    final d = _Device(MemoryBackend(), 'A')..fresh();
     await _pump(t, d);
+    await _tapText(t, 'Dùng thử, không cần tài khoản');
+
+    expect(d.state.isExploreMode, isTrue);
+    expect(await d.store.readJson(FamilyHubState.demoStorageKey), isNotNull);
+    expect(await d.store.readJson(FamilyHubState.storageKey), isNull);
+
+    await _tapText(t, 'Tạo gia đình thật');
+    expect(d.state.isExploreMode, isFalse);
+    expect(d.state.needsOnboarding, isTrue);
+    expect(await d.store.readJson(FamilyHubState.demoStorageKey), isNull);
+
     await _createWithGoogle(t, 'Lê Văn An');
 
     expect(d.state.isCloudBound, isTrue);
     expect(d.state.isExploreMode, isFalse);
     expect(d.state.expenses.any((e) => e.id == 'exp_1'), isFalse);
-    expect(d.state.vaultDocs.map((v) => v.id), contains('v_mine'));
     await _stop(t, d);
   });
 
-  testWidgets('Đăng xuất, dùng thử, rồi đăng nhập tạo sổ: Két còn nguyên',
+  testWidgets(
+      'Đã có sổ thật có Két, vào dùng thử rồi thoát dùng thử: Két còn nguyên và tạo nhà được',
       (t) async {
     final d = _Device(MemoryBackend(), 'A')..withLocalBook();
     d.state.addVaultDocument(_myDoc());
-    // Sau đăng xuất: không còn dữ liệu mẫu, Két giữ nguyên; rồi "Dùng thử".
-    d.state.completeOnboardingExploreMode();
-    d.state.restartOnboarding();
+    await _await(t, d.state.enterExploreMode());
     await _pump(t, d);
-    await _createWithGoogle(t, 'Lê Văn An');
+
+    expect(d.state.isExploreMode, isTrue);
+    expect(find.text('Tạo gia đình thật'), findsOneWidget);
+
+    await _tapText(t, 'Tạo gia đình thật');
+    expect(d.state.isExploreMode, isFalse);
+    expect(d.state.needsOnboarding, isFalse);
+    expect(d.state.vaultDocs.map((v) => v.id), contains('v_mine'));
+    expect(d.state.expenses.any((e) => e.id == 'exp_1'), isFalse);
+
+    await _openSettings(t);
+    await _tapText(t, 'Đăng nhập để đồng bộ');
+    await _tapText(t, 'Tiếp tục với Google');
+    await _tapText(t, 'Đưa sổ này lên máy chủ');
 
     expect(d.state.isCloudBound, isTrue);
     expect(d.state.vaultDocs.map((v) => v.id), contains('v_mine'));
@@ -402,19 +419,12 @@ void main() {
       await _stop(t, d);
     });
 
-    testWidgets('Đang ở nhà trên server: không đặt lại dữ liệu mẫu', (t) async {
+    testWidgets('Cài đặt không còn nút Đặt lại dữ liệu mẫu', (t) async {
       final d = await boundEmail(t);
-      await t.dragUntilVisible(find.text('Đặt lại dữ liệu mẫu'),
+      await t.dragUntilVisible(find.text('Khôi phục'),
           find.byType(ListView).first, const Offset(0, -300));
-      await t.ensureVisible(find.text('Đặt lại dữ liệu mẫu'));
       await t.pumpAndSettle();
-      // Bấm rồi xem ngay: thông báo tự tắt sau vài giây.
-      await t.tap(find.text('Đặt lại dữ liệu mẫu'));
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 500));
-      expect(
-          find.text('Đăng xuất trước khi dùng dữ liệu mẫu.'), findsOneWidget);
-      expect(find.text('Đặt lại dữ liệu mẫu?'), findsNothing);
+      expect(find.text('Đặt lại dữ liệu mẫu'), findsNothing);
       await _stop(t, d);
     });
   });

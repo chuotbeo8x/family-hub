@@ -33,9 +33,6 @@ const inviteCodeLength = 6;
 
 const _idAlphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
-/// Khoản chi có trong dữ liệu mẫu: còn nó là còn dữ liệu mẫu.
-const _demoExpenseId = 'exp_1';
-
 class CloudFamilyService {
   CloudFamilyService({
     required RemoteStore remote,
@@ -95,13 +92,9 @@ class CloudFamilyService {
     }
   }
 
-  /// Máy còn dữ liệu mẫu hoặc đang dùng thử: phải bắt đầu một sổ trống
-  /// trước khi tạo nhà, vào nhà hay vào lại nhà trên server.
-  bool get hasSampleData => _state.isExploreMode || hasSampleRecords;
-
-  /// Máy còn các bản ghi của dữ liệu mẫu.
-  bool get hasSampleRecords =>
-      _state.expenses.any((e) => e.id == _demoExpenseId);
+  /// Máy đang dùng thử: phải thoát dùng thử trước khi tạo nhà, vào nhà hay
+  /// vào lại nhà trên server.
+  bool get hasSampleData => _state.isExploreMode;
 
   /// Bật đồng bộ. Lỗi thì máy vẫn gắn nhà; trạng thái đồng bộ báo lỗi để
   /// màn hình mời thử lại.
@@ -136,14 +129,11 @@ class CloudFamilyService {
   /// Tạo nhà mới với mình là quản trị, rồi gửi dữ liệu Gia đình đang có lên.
   /// Trả mã nhà.
   ///
-  /// Ném [StateError] khi đang dùng thử, khi dữ liệu vẫn là dữ liệu mẫu,
-  /// khi đã ở trong một nhà, hoặc khi đang xử lý việc khác.
+  /// Ném [StateError] khi đang dùng thử, khi đã ở trong một nhà, hoặc khi
+  /// đang xử lý việc khác.
   Future<String> createFamily(AuthUser user) => _exclusive(() async {
         if (_state.isExploreMode) {
           throw StateError('Đang dùng thử: không tạo nhà trên server');
-        }
-        if (_state.expenses.any((e) => e.id == _demoExpenseId)) {
-          throw StateError('Còn dữ liệu mẫu: bắt đầu sổ mới trước');
         }
         if (_state.isCloudBound) {
           throw StateError('Đã ở trong một nhà');

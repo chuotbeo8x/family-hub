@@ -580,18 +580,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: HubSpacing.xs),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton.icon(
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppTheme.loveRoseDark,
-                  ),
-                  icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                  label: const Text('Đặt lại dữ liệu mẫu'),
-                  onPressed: () => _confirmResetData(context, state),
-                ),
-              ),
             ],
           ),
         ),
@@ -1930,34 +1918,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       accentColor: AppTheme.primaryAmber,
     );
     return true;
-  }
-
-  void _confirmResetData(BuildContext context, FamilyHubState state) {
-    if (_blockSampleWhileCloud(context, state)) return;
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Đặt lại dữ liệu mẫu?'),
-        content: const Text(
-          'Mọi thay đổi sẽ mất, quay về dữ liệu mẫu. Nên sao lưu trước.',
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Huỷ')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppTheme.loveRose),
-            onPressed: () async {
-              await state.resetToDefaultData();
-              if (!ctx.mounted) return;
-              Navigator.pop(ctx);
-              if (!context.mounted) return;
-              showHubSnackBar(context, 'Đã đặt lại dữ liệu ban đầu.');
-            },
-            child: const Text('Đặt lại'),
-          ),
-        ],
-      ),
-    );
   }
 
   void _showEditProfileDialog(BuildContext context, FamilyHubState state) {

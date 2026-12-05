@@ -45,14 +45,14 @@
 ## Review Focus
 
 1. **Sạch tuyệt đối khi mở máy mới & tạo nhà mới (Task 1a, 1b):** `FamilyHubState()` không có bất kỳ bản ghi mẫu hay nhắc giờ nào; sau `completeOnboardingCreateNew` không còn sót `hung.nguyen@familyhub.vn`, `"Trần Thị Mai"`, quê/trưởng họ/chi/lời tựa mẫu, ngân sách `25000000`/`8000000`/`30000000`, `genealogy.history`, PIN két `'1234'`.
-2. **Cách ly tuyệt đối bản Dùng thử (Task 1b):** Dùng thử ghi riêng ở `family_hub_demo`, không bao giờ chạm `family_hub_state_v1`, không đặt nhắc giờ nào, không gửi lên `families/`. Thoát Dùng thử xoá `family_hub_demo` và trả về sổ thật (nếu có) hoặc màn chào trống (nếu chưa có). Máy cũ nâng cấp từ bản có cờ dùng thử hoặc chưa xong màn chào được dọn sạch dữ liệu mẫu và huỷ nhắc mẫu `101-103`, `9100-9102`; máy đã có sổ thật được giữ nguyên.
+2. **Cách ly tuyệt đối bản Dùng thử (Task 1b):** Dùng thử ghi riêng ở `family_hub_demo`, không bao giờ chạm `family_hub_state_v1`, không đặt nhắc giờ nào, không gửi lên `families/`. Thoát Dùng thử xoá `family_hub_demo` và trả về sổ thật (nếu có) hoặc màn chào trống (nếu chưa có). Nâng cấp máy cũ (chạy **1 lần** theo khoá `family_hub_migration_clean_sample_v1`): huỷ **toàn bộ** nhắc giờ đang có trên máy qua `alarmService.cancelAll()` (không dựa danh sách mã `101-103`, `9100-9102`) rồi đặt lại nhắc cho dữ liệu thật; **không bao giờ xoá `family_hub_state_v1` nếu máy đang nối nhà trên máy chủ (`cloudUid` hoặc `cloudFamilyId`)**, kể cả khi `onboardingCompleted == false`; chỉ xoá `family_hub_state_v1` khi không có liên kết cloud và còn cờ `isExploreMode` hoặc `onboardingCompleted == false`. Máy cũ đã có sổ thật được giữ nguyên và dọn **1 lần** các giá trị còn sót TRÙNG ĐÚNG chữ mẫu (`authAccount.email`/`userProfile.email == 'hung.nguyen@familyhub.vn'`, nếu đang đăng nhập Firebase thì lấy lại `signedInEmail`; `emergencyGrant` tên `'Trần Thị Mai'` hoặc `'Trần Thị Mai (Vợ)'` → xoá, tắt; `clanHometown`/`clanHeadName`/`clanBranch`/`genealogyBookPreface` trùng mẫu → xoá; `genealogy.history` → xoá), **không động vào `monthlyBudget` và PIN két (`vaultPin`, `vaultPinInitialized`)**.
 3. **Không còn tài khoản giả & không báo sai mất phiên lúc mất mạng (Task 2):** Không còn `showAccountAuthSheet`, OTP `686868`, `signInWithPhoneOtp`, `signInWithGoogle`, `signOutAccount`. Mở app lúc mất mạng (`network-request-failed`) KHÔNG báo nhầm mất phiên; chỉ báo `"Phiên đăng nhập đã hết, đăng nhập lại"` khi `currentUser == null`, `uid` lệch hoặc `reload()` báo phiên hết hạn/thu hồi.
 4. **Một `myPersonId` & an toàn khi chọn "Tôi trên cây gia phả" (Task 3):** Chọn người trên cây gia phả CHỈ nối id, đặt ego, bỏ đánh dấu "đã nhận" ở người cũ và đánh dấu người mới — KHÔNG chép tên/SĐT/ngày sinh sang người được chọn. Sửa hồ sơ mới cập nhật đồng bộ `PersonRecord`, `SpaceMember`, cây gia phả và `families/{fid}/members/{uid}.name` (luật Firestore chỉ cho tự sửa `['name', '_by', '_at']`, không nâng quyền hay sửa trường khác).
 5. **Không tạo sổ ngầm & đăng xuất sạch tuyệt đối (Task 4a, 4b):** Bấm lùi từ bước hồ sơ (cả nút mũi tên lẫn nút Back Android) hỏi `"Thoát và đăng xuất?"`, không ghi sổ ngầm. Đăng xuất xoá sạch sổ gia đình, hồ sơ, cây, mục Cá nhân, Két (gồm cả file mã hoá trên đĩa), nhắc giờ và cả hai khoá lưu trữ; `FirebaseAuthService.signOut()` luôn khởi tạo và gọi `GoogleSignIn.instance.signOut()` kể cả sau khi mở lại app.
 
 ## Điểm cần chốt nhanh khi duyệt kế hoạch
 
-1. **Màn chào khi không có Firebase:** Hiện bản không có Firebase có 3 thẻ (`"Tạo gia đình mới"`, `"Tôi có mã mời"`, `"Máy của ông bà"`) + `"Xem thử..."`. Theo đề xuất đã duyệt, kế hoạch bỏ `"Máy của ông bà"` khi có Firebase và đổi thẻ dùng cục bộ ở bản không có Firebase thành `"Dùng một mình trên máy này"` (mở bước hồ sơ tạo sổ trên máy này), giữ `"Tôi có mã mời"` (mã cục bộ) và `"Dùng thử"`.
+1. **Màn chào khi không có Firebase:** Hiện bản không có Firebase có 3 thẻ (`"Tạo gia đình mới"`, `"Tôi có mã mời"`, `"Máy của ông bà"`) + `"Xem thử..."`. Theo đề xuất đã duyệt, kế hoạch ẩn luôn **`"Tôi có mã mời"`** (bên cạnh `"Máy của ông bà"`) ở bản không có Firebase, đổi thẻ tạo sổ cục bộ thành **`"Dùng một mình trên máy này"`** (mở bước hồ sơ tạo sổ trên máy này), nên màn chào bản không có Firebase chỉ còn **`"Dùng một mình trên máy này"`** và **`"Dùng thử"`**.
 2. **Đồng bộ tự sửa thẻ của thành viên không phải quản trị:** Vì `spaceSettings` chỉ cho quản trị ghi trên Firestore, khi thành viên thường tự sửa thẻ của mình (hoặc sửa hồ sơ), máy đó ghi vào `persons/{myPersonId}` và `families/{fid}/members/{uid}.name` (được luật mới cho phép). Máy quản trị nhận `members` và `persons` sẽ tự cập nhật lại tên/liên hệ trên thẻ thành viên để cả nhà thấy ngay.
 3. **Luật Firestore mới:** Sau Task 3 cần đưa `firebase/firestore.rules` mới lên project `gia-ky` để thành viên thường tự cập nhật được `members/{uid}.name` trên máy thật.
 
@@ -66,12 +66,13 @@
 | `mobile/lib/core/state/settings_models.dart` | Bỏ mặc định mẫu ở `AppSettings` (PIN trống), `UserProfileSettings` (trống + thêm `gender`, `province`), `SpaceSettings` (`monthlyBudget = 0`, tách `createDefaults()` và `createSampleDefaults()`) |
 | `mobile/lib/core/state/inbox_models.dart` | `FamilyMessage.fromJson` không mặc định `senderPersonId: 'm5'` |
 | `mobile/lib/features/genealogy/data/genealogy_state.dart` | `GenealogyState()` trống, `GenealogyState.sample()` cho dữ liệu mẫu; sửa `loadFromJson` luôn xoá `_history` và cho phép nạp danh sách `members` rỗng |
-| `mobile/lib/core/state/app_state.dart` | `FamilyHubState()` trống, `FamilyHubState.sample()`; `enterExploreMode` / `exitExploreMode` lưu ở `family_hub_demo`; nâng cấp máy cũ & huỷ nhắc mẫu; bỏ `keepPrivateDataFrom`, `resetToDefaultData`, `signInWithPhoneOtp`, `signInWithGoogle`, `signOutAccount`; thêm `myPersonId`, `syncFromFirebaseUser`, `cloudSessionExpired`, `linkMyGenealogyMember`, `clearAllAccountData`; sửa `_rebuildPersonRegistry`, `syncPersonFields`, `updateUserProfile`, `updateSpaceMember`, `applyCloudMembers`, `applyRemoteJson`; bỏ tự điền `'Hà Nội'` |
+| `mobile/lib/core/notifications/local_alarm_service.dart` | Thêm `cancelAll()` vào `LocalAlarmService`, `MockLocalAlarmService` (`cancelAllCalls`) và `NativeLocalAlarmService` |
+| `mobile/lib/core/state/app_state.dart` | `FamilyHubState()` trống, `FamilyHubState.sample()`; `enterExploreMode` / `exitExploreMode` lưu ở `family_hub_demo`; nâng cấp máy cũ 1 lần (`cancelAll()`, dọn chữ mẫu trùng, an toàn cloud) & đặt lại nhắc thật; bỏ `keepPrivateDataFrom`, `resetToDefaultData`, `signInWithPhoneOtp`, `signInWithGoogle`, `signOutAccount`; thêm `myPersonId`, `syncFromFirebaseUser`, `cloudSessionExpired`, `linkMyGenealogyMember`, `clearAllAccountData`; sửa `_rebuildPersonRegistry`, `syncPersonFields`, `updateUserProfile`, `updateSpaceMember`, `applyCloudMembers`, `applyRemoteJson`; bỏ tự điền `'Hà Nội'` |
 | `mobile/lib/core/auth/auth_service.dart`, `firebase_auth_service.dart` | Thêm `verifySession()`; sửa `signOut()` luôn khởi tạo & gọi `GoogleSignIn.instance.signOut()` kể cả sau khi mở lại app |
 | `mobile/lib/core/cloud/cloud_family_service.dart` | Bỏ `_demoExpenseId = 'exp_1'` và `hasSampleRecords`; dùng `state.myPersonId` và tên hồ sơ cho `members/{uid}.name`; `FamilyMembership` kèm `familyName`; `JoinOutcome` kèm `familyName` và `memberCount`; `signOutAndClear()` gọi `clearAllAccountData()` |
 | `mobile/lib/core/sync/sync_engine.dart` | Tự đồng bộ `families/{fid}/members/{uid}.name` (merge) khi tên hồ sơ đổi |
 | `mobile/lib/core/widgets/hub_select.dart`, `member_picker.dart` | `HubChoiceChips.value` cho phép `null` (giới tính để trống); bỏ `province = 'Hà Nội'` ở `member_picker.dart:384` |
-| `mobile/lib/features/onboarding/presentation/onboarding_screen.dart`, `sign_in_screen.dart`, `account_identity_sheets.dart` | Màn chào 4 lựa chọn, ẩn/đổi chữ "Máy của ông bà", bước "Hồ sơ của bạn" dùng chung (`HubProvincePicker`, giới tính trống, email đăng ký không hỏi lại tên), hỏi `"Thoát và đăng xuất?"` khi bấm lùi; `SignInOutcome`; bỏ `startCleanBookIfSample` và `showAccountAuthSheet` |
+| `mobile/lib/features/onboarding/presentation/onboarding_screen.dart`, `sign_in_screen.dart`, `account_identity_sheets.dart` | Màn chào có Firebase 4 lựa chọn (ẩn `"Máy của ông bà"`), màn chào không có Firebase ẩn cả `"Máy của ông bà"` lẫn `"Tôi có mã mời"` (chỉ còn `"Dùng một mình trên máy này"` và `"Dùng thử"`), bước "Hồ sơ của bạn" dùng chung (`HubProvincePicker`, giới tính trống, email đăng ký không hỏi lại tên), hỏi `"Thoát và đăng xuất?"` khi bấm lùi; `SignInOutcome`; bỏ `startCleanBookIfSample` và `showAccountAuthSheet` |
 | `mobile/lib/features/settings/presentation/settings_screen.dart`, `account_sync_section.dart` | Bỏ `"Đặt lại dữ liệu mẫu"`, thay thẻ tài khoản giả ở Tab 1 bằng `AccountSyncSection`, sửa `"Tôi trên cây gia phả"` gọi `linkMyGenealogyMember`, thêm giới tính & `HubProvincePicker` vào `_showEditProfileDialog`, hiển thị ngân sách `0` là `'Chưa đặt'`, thêm nút `"Rời nhà"` viền đỏ, cảnh báo đăng xuất gợi ý sao lưu Két, gộp lối mở lại màn chào |
 | `mobile/lib/features/members/presentation/member_profile_screen.dart`, `mobile/lib/features/hub/presentation/space_hub_screen.dart`, `mobile/lib/features/today/presentation/today_screen.dart` | Cho thành viên không phải quản trị tự sửa thẻ của mình; đổi nút Tài khoản ở `SpaceHubScreen` dẫn sang Cài đặt thật; ẩn thẻ thời tiết khi chưa có tỉnh và chưa có GPS |
 | `mobile/lib/main.dart` | Kiểm tra phiên Firebase lúc mở app + nghe `userChanges`, hiện thanh `"Phiên đăng nhập đã hết, đăng nhập lại"`, đổi thanh xem thử sang nút `"Thoát dùng thử"` gọi `exitExploreMode()` |
@@ -126,39 +127,56 @@
 
 ---
 
-### Task 1b (Bước 1, phần 2): Bản Dùng thử riêng ở `family_hub_demo`, bỏ `exp_1`/hàm dọn cũ, nâng cấp máy cũ & huỷ nhắc mẫu
+### Task 1b (Bước 1, phần 2): Bản Dùng thử riêng ở `family_hub_demo`, bỏ `exp_1`/hàm dọn cũ, nâng cấp máy cũ 1 lần & huỷ toàn bộ nhắc cũ
 
 **Files:**
 - Modify:
-  - `mobile/lib/core/state/app_state.dart` (`_storageKey` ~1804, `loadFromStorage` ~1878-1909, `_persist` ~1911-1915, `_commit` ~1936-1942, `enterExploreMode`/`exitExploreMode` thay cho `completeOnboardingExploreMode`/`leaveExploreMode` ~2786-2798, bỏ `keepPrivateDataFrom` ~2738-2784, bỏ `resetToDefaultData` ~12766-12777, chặn đặt nhắc khi `isExploreMode` ở `_scheduleInitialAlarms` ~7823, `_rescheduleDose` ~7960, `_scheduleTaskReminder` ~4830, `_scheduleEventReminder` ~11975)
-  - `mobile/lib/core/cloud/cloud_family_service.dart` (bỏ `_demoExpenseId = 'exp_1'` ~37, bỏ `hasSampleRecords` ~103-104, `hasSampleData` chỉ kiểm `_state.isExploreMode` hoặc bỏ và dùng `_state.isExploreMode`, bỏ kiểm `exp_1` trong `createFamily` ~145)
-  - `mobile/lib/features/onboarding/presentation/sign_in_screen.dart` (bỏ `startCleanBookIfSample` ~356-371)
-  - `mobile/lib/features/onboarding/presentation/onboarding_screen.dart` (bỏ `_beforeClean`, bỏ gọi `startCleanBookIfSample` ~78-79, `keepPrivateDataFrom` ~163, 182; `_explore` gọi `await state.enterExploreMode()`)
-  - `mobile/lib/features/settings/presentation/settings_screen.dart` (bỏ nút `"Đặt lại dữ liệu mẫu"` ~584-594 và `_confirmResetData` ~1923-1949)
-  - `mobile/lib/features/settings/presentation/account_sync_section.dart` (đổi kiểm `cloud.family.hasSampleData` → `state.isExploreMode` ở ~71)
-  - `mobile/lib/main.dart` (bỏ khởi đồng bộ khi `isExploreMode` trong `_resumeSync` ~140; nút trên thanh xem thử gọi `await state.exitExploreMode()`)
+  - `mobile/lib/core/notifications/local_alarm_service.dart` (thêm `Future<void> cancelAll()` vào `LocalAlarmService`, `MockLocalAlarmService` kèm `cancelAllCalls`, và `NativeLocalAlarmService` gọi `_plugin.cancelAll()`)
+  - `mobile/lib/core/state/app_state.dart` (`storageKey`, `demoStorageKey`, `migrationCleanSampleV1Key`, `loadFromStorage` nhận `signedInEmail`, `_persist`, `_commit`, `_clearToEmptyState`, `_rescheduleAllRealAlarms`, `enterExploreMode`/`exitExploreMode` thay cho `completeOnboardingExploreMode`/`leaveExploreMode`, bỏ `keepPrivateDataFrom` và `resetToDefaultData`, chặn đặt nhắc khi `isExploreMode` ở `_scheduleInitialAlarms`, `_rescheduleDose`, `_scheduleTaskReminder`, `_scheduleEventReminder`, và `completeOnboardingCreateNew` dùng `alarmService.cancelAll()` thay danh sách mã cứng)
+  - `mobile/lib/core/cloud/cloud_family_service.dart` (bỏ `_demoExpenseId = 'exp_1'`, bỏ `hasSampleRecords`, `hasSampleData` chỉ kiểm `_state.isExploreMode`, bỏ kiểm `exp_1` trong `createFamily`)
+  - `mobile/lib/features/onboarding/presentation/sign_in_screen.dart` (bỏ `startCleanBookIfSample`)
+  - `mobile/lib/features/onboarding/presentation/onboarding_screen.dart` (bỏ `_beforeClean`, bỏ gọi `startCleanBookIfSample` và `keepPrivateDataFrom`; `_explore` gọi `await state.enterExploreMode()`)
+  - `mobile/lib/features/settings/presentation/settings_screen.dart` (bỏ nút `"Đặt lại dữ liệu mẫu"` và `_confirmResetData`)
+  - `mobile/lib/features/settings/presentation/account_sync_section.dart` (đổi kiểm `cloud.family.hasSampleData` → `state.isExploreMode`)
+  - `mobile/lib/main.dart` (truyền `signedInEmail` từ `FirebaseAuthService().currentUser?.email` vào `loadFromStorage`; bỏ khởi đồng bộ khi `isExploreMode` trong `_resumeSync`; nút trên thanh xem thử gọi `await state.exitExploreMode()`)
 - Test:
   - Create: `mobile/test/sample_isolation_test.dart`
   - Modify: `mobile/test/sync/cloud_family_test.dart` (cập nhật test `exp_1` sang `isExploreMode`), `mobile/test/sync/sign_in_flow_test.dart` (cập nhật 2 test dùng thử và bỏ test `"Đặt lại dữ liệu mẫu"`), `mobile/test/sync/two_devices_test.dart` (đổi `completeOnboardingExploreMode` → `enterExploreMode`), `mobile/test/app_spec_test.dart` (đổi chỗ kiểm explore mode).
 
 **Interfaces:**
 - Produces:
-  - `FamilyHubState.storageKey = 'family_hub_state_v1'` và `FamilyHubState.demoStorageKey = 'family_hub_demo'`.
+  - `Future<void> LocalAlarmService.cancelAll()`
+  - `FamilyHubState.storageKey = 'family_hub_state_v1'`, `FamilyHubState.demoStorageKey = 'family_hub_demo'`, `FamilyHubState.migrationCleanSampleV1Key = 'family_hub_migration_clean_sample_v1'`.
   - `Future<void> enterExploreMode({bool? withDemoExtras})`: nếu đang ở sổ thật (`onboardingCompleted && !isExploreMode`) thì lưu sổ thật vào `storageKey` trước; nạp bản mẫu mới vào bộ nhớ với `isExploreMode = true, onboardingCompleted = true`, lưu vào `demoStorageKey` (không chạm `storageKey`, không phát `localChanges`, không đặt nhắc giờ nào). Chặn nếu `isCloudBound`.
-  - `Future<void> exitExploreMode()`: huỷ hẹn lưu, `await storage.deleteKey(demoStorageKey)`, reset sạch bộ nhớ; nếu `storageKey` có sổ thật hợp lệ thì nạp lại sổ thật và đặt lại nhắc thật; nếu chưa có sổ thật thì giữ trạng thái trống (`onboardingCompleted: false, isExploreMode: false`) và KHÔNG ghi gì xuống `storageKey`.
-  - Nâng cấp máy cũ trong `loadFromStorage`: đọc `storageKey`; nếu `authAccount.isExploreMode == true || authAccount.onboardingCompleted == false` thì xoá `storageKey` (`deleteKey`) và coi như máy mới; nếu có sổ thật thì giữ nguyên. Nếu `demoStorageKey` tồn tại thì nạp bản mẫu ở chế độ dùng thử (không đặt nhắc). Luôn huỷ các mã nhắc mẫu `[101, 102, 103, 9100, 9101, 9102]` nếu không khớp liều thuốc thật nào trong `_medicineDoses` (hoặc đang ở chế độ dùng thử).
+  - `Future<void> exitExploreMode()`: huỷ hẹn lưu, `await storage.deleteKey(demoStorageKey)`, gọi `_clearToEmptyState()`; nếu `storageKey` có sổ thật hợp lệ thì nạp lại sổ thật và gọi `_rescheduleAllRealAlarms()` khi `onboardingCompleted`; nếu chưa có sổ thật thì giữ trạng thái trống (`onboardingCompleted: false, isExploreMode: false`) và KHÔNG ghi gì xuống `storageKey`.
+  - Nâng cấp máy cũ trong `Future<void> loadFromStorage({bool enableFirstRunOnboarding = false, String? signedInEmail})`:
+    - Kiểm `migrationCleanSampleV1Key`. Khi chưa chạy (`!migrationDone`):
+      - Gọi `await alarmService.cancelAll()` để huỷ **toàn bộ** nhắc giờ cũ trên máy (thuốc, việc, sự kiện, kể cả mã mẫu — không dựa danh sách `101-103`, `9100-9102`).
+      - An toàn cloud: kiểm tra `hasCloudLink` (`cloudUid`, `cloudFamilyId`, hoặc `familyId` khác rỗng). **Không bao giờ xoá `storageKey`** nếu `hasCloudLink == true`, kể cả khi `onboardingCompleted == false`. Chỉ xoá `storageKey` khi `!hasCloudLink && (wasExplore || wasNotOnboarded)`.
+      - Nếu `demoStorageKey` tồn tại → nạp bản mẫu ở chế độ dùng thử (`isExploreMode: true, onboardingCompleted: true`, không đặt nhắc).
+      - Ngược lại nếu `storageKey` còn sổ thật → nạp sổ thật (xoá cờ `isExploreMode` nếu còn) và dọn **1 lần** các giá trị TRÙNG ĐÚNG chữ mẫu:
+        - `authAccount.email` / `userProfile.email == 'hung.nguyen@familyhub.vn'` → đổi thành `signedInEmail?.trim() ?? ''`;
+        - `emergencyGrant` có tên `'Trần Thị Mai'` hoặc `'Trần Thị Mai (Vợ)'` → xoá, tắt (`active: false`);
+        - `clanHometown` (`'Xã Đông Sơn, Huyện Chương Mỹ, Hà Nội'`), `clanHeadName` (`'Bác Cả Nguyễn Khắc Cường'`), `clanBranch` (`'Chi 2'`), `genealogyBookPreface` (lời tựa mẫu) trùng đúng giá trị mẫu → `''` (trên `_spaceSettings` và `_spaceInstances`);
+        - `genealogy.history` → xoá.
+        - **Không động vào `monthlyBudget` và PIN két (`vaultPin`, `vaultPinInitialized`)**.
+        - Lưu bản đã dọn xuống `storageKey`.
+      - Đánh dấu `migrationCleanSampleV1Key` (`{'done': true}`).
+    - Khi `!isExploreMode`: gọi `_rescheduleAllRealAlarms()` (nếu `!migrationDone`) hoặc `_scheduleInitialAlarms()` để đặt lại nhắc cho dữ liệu thật.
 - Removes: `const _demoExpenseId`, `hasSampleRecords`, `startCleanBookIfSample`, `keepPrivateDataFrom`, `resetToDefaultData`, `completeOnboardingExploreMode`, `leaveExploreMode`, nút `"Đặt lại dữ liệu mẫu"`.
 
 - [ ] **Step 1: Viết test hỏng trong `mobile/test/sample_isolation_test.dart`.**
   - `máy mới mở loadFromStorage(enableFirstRunOnboarding: true) thì trống và không đặt nhắc nào`.
-  - `enterExploreMode lưu ở family_hub_demo, không ghi vào family_hub_state_v1, không đặt nhắc giờ nào (kể cả khi thêm thuốc/việc trong lúc dùng thử), không phát localChanges`.
+  - `enterExploreMode lưu ở family_hub_demo, không ghi vào family_hub_state_v1, không đặt nhắc giờ nào (kể cả khi thêm thuốc/việc/sự kiện trong lúc dùng thử), không phát localChanges`.
   - `exitExploreMode khi chưa có sổ thật: xoá family_hub_demo, sổ thật family_hub_state_v1 vẫn null, quay về needsOnboarding == true và danh sách trống`.
-  - `exitExploreMode khi đã có sổ thật: xoá family_hub_demo, nạp lại đúng dữ liệu sổ thật (khoản chi, việc, Két) không lẫn một mục mẫu nào`.
-  - `nâng cấp máy cũ còn cờ isExploreMode hoặc onboardingCompleted == false: bỏ dữ liệu mẫu đã lưu ở family_hub_state_v1, huỷ sạch nhắc 101-103 và 9100-9102`.
-  - `nâng cấp máy cũ đã có sổ thật (onboardingCompleted == true, isExploreMode == false): giữ nguyên sổ thật, vẫn huỷ các nhắc mẫu 101-103, 9100-9102 không phải liều thật của người dùng`.
+  - `exitExploreMode khi đã có sổ thật: xoá family_hub_demo, nạp lại đúng dữ liệu sổ thật (chi tiêu, việc, Két, hồ sơ) không lẫn một mục mẫu nào, và đặt lại nhắc cho dữ liệu thật`.
+  - `nâng cấp máy cũ có isExploreMode hoặc onboardingCompleted == false (không có cloudUid/cloudFamilyId): xoá family_hub_state_v1, gọi cancelAll() 1 lần, máy thành trống`.
+  - `nâng cấp máy cũ có cloudUid hoặc cloudFamilyId kể cả khi onboardingCompleted == false: KHÔNG xoá family_hub_state_v1, giữ nguyên nhà/dữ liệu trên máy`.
+  - `nâng cấp máy cũ đã có sổ thật: dọn 1 lần giá trị trùng đúng chữ mẫu (email mẫu hoặc lấy lại signedInEmail, emergencyGrant, clanHometown/clanHeadName/clanBranch/genealogyBookPreface mẫu, genealogy.history), giữ nguyên giá trị tự sửa và KHÔNG động vào monthlyBudget hay vaultPin; lần mở app sau không chạy dọn lại và không gọi cancelAll() lần 2`.
+  - `nâng cấp máy cũ huỷ toàn bộ nhắc cũ (kể cả mã bất kỳ như 555 và 101/9100) qua cancelAll() đúng 1 lần rồi đặt lại đúng nhắc thật (thuốc, việc, sự kiện); lần mở lại thứ 2 không gọi cancelAll()`.
   - `CloudFamilyService chỉ chặn theo isExploreMode, không chặn khoản chi tự tạo tình cờ có id 'exp_1'`.
 - [ ] **Step 2: Chạy `flutter test test/sample_isolation_test.dart`, thấy hỏng.**
-- [ ] **Step 3: Cài đặt `enterExploreMode`, `exitExploreMode`, chặn nhắc giờ trong bản mẫu, nâng cấp máy cũ trong `loadFromStorage`, bỏ `exp_1`/`startCleanBookIfSample`/`keepPrivateDataFrom`/`resetToDefaultData` và nút `"Đặt lại dữ liệu mẫu"`.**
+- [ ] **Step 3: Cài đặt `cancelAll()`, `enterExploreMode`, `exitExploreMode`, chặn nhắc giờ trong bản mẫu, nâng cấp máy cũ 1 lần trong `loadFromStorage`, bỏ `exp_1`/`startCleanBookIfSample`/`keepPrivateDataFrom`/`resetToDefaultData` và nút `"Đặt lại dữ liệu mẫu"`.**
 - [ ] **Step 4: Cập nhật các test liên quan (`cloud_family_test.dart`, `sign_in_flow_test.dart`, `two_devices_test.dart`, `app_spec_test.dart`).**
 - [ ] **Step 5: Chạy toàn bộ `cd mobile && flutter test` (`All tests passed!`) và `flutter analyze lib`.**
 - [ ] **Step 6: Commit** `"Dùng thử: tách kho family_hub_demo, bỏ nhận biết exp_1 và nâng cấp máy cũ"`.
@@ -274,7 +292,7 @@
       2. `"Tạo gia đình mới"`
       3. `"Vào nhà bằng mã mời"`
       4. `"Dùng thử"`
-    - Màn chào khi không có Firebase (`cloud == null`): ẩn `"Máy của ông bà"`, đổi lựa chọn tạo sổ cục bộ thành **`"Dùng một mình trên máy này"`**, giữ `"Tôi có mã mời"` và `"Dùng thử"`.
+    - Màn chào khi không có Firebase (`cloud == null`): ẩn luôn **`"Tôi có mã mời"`** (bên cạnh `"Máy của ông bà"`), đổi lựa chọn tạo sổ cục bộ thành **`"Dùng một mình trên máy này"`**; màn chào bản này chỉ còn 2 lựa chọn: **`"Dùng một mình trên máy này"`** và **`"Dùng thử"`**.
     - Sau khi đăng nhập (từ `"Đăng nhập"`, `"Tạo gia đình mới"`, hoặc `"Vào nhà bằng mã mời"`):
       - Tài khoản đã có nhà (`findFamily(user) != null`) → vào nhà luôn (`enterFamily`), đóng màn chào, hiện SnackBar **`"Đã vào lại nhà ${found.familyName}"`**.
       - Chưa có nhà:
@@ -301,7 +319,7 @@
 
 - [ ] **Step 1: Viết test hỏng trong `mobile/test/sync/onboarding_flow_test.dart`.**
   - `màn chào có Firebase hiện đúng 4 lựa chọn ("Đăng nhập", "Tạo gia đình mới", "Vào nhà bằng mã mời", "Dùng thử") và ẩn "Máy của ông bà"`.
-  - `màn chào không có Firebase hiện "Dùng một mình trên máy này" và không còn "Máy của ông bà"`.
+  - `màn chào không có Firebase chỉ còn "Dùng một mình trên máy này" và "Dùng thử", ẩn cả "Máy của ông bà" lẫn "Tôi có mã mời"`.
   - `bấm "Đăng nhập" với tài khoản đã có nhà: vào luôn và báo "Đã vào lại nhà <tên nhà>"`.
   - `bấm "Đăng nhập" với tài khoản chưa có nhà: hỏi "Tạo gia đình mới" hay "Vào nhà bằng mã"`.
   - `tạo tài khoản bằng email đã nhập tên: sang bước "Hồ sơ của bạn" không hỏi lại ô "Họ và tên"`.
@@ -368,7 +386,7 @@
   6. Đăng xuất tài khoản A (đã có sổ nhà, hồ sơ, cây, mục Cá nhân, Két) rồi đăng nhập tài khoản B thì trên máy không còn bất kỳ dữ liệu nào của A.
 - [ ] **Step 2: Chụp ảnh từng màn mới và tự kiểm tra trực quan (lưu vào `docs/ui-audit/2026-12-05-tai-khoan-ho-so/`):**
   - Màn chào có Firebase (4 lựa chọn, không còn "Máy của ông bà").
-  - Màn chào không có Firebase (`"Dùng một mình trên máy này"`).
+  - Màn chào không có Firebase (chỉ còn `"Dùng một mình trên máy này"` và `"Dùng thử"`).
   - Màn chọn sau đăng nhập (`"Tạo gia đình mới"` / `"Vào nhà bằng mã"`).
   - Bước `"Hồ sơ của bạn"` (giới tính trống, `HubProvincePicker`, chế độ thường và cỡ chữ người cao tuổi).
   - Cài đặt → Tab Cá nhân (thẻ tài khoản Firebase thật + sửa hồ sơ có giới tính và tỉnh).
