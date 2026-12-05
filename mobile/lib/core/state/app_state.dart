@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../auth/auth_service.dart' show AuthUser;
 import '../notifications/local_alarm_service.dart';
 import '../security/vault_crypto_service.dart';
 import '../services/location_weather_service.dart';
@@ -3528,6 +3529,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _provinceWeather.clear();
 
     _authAccount = const AuthAccount();
+    _cloudSessionExpired = false;
     _appSettings = const AppSettings();
     _userProfile = const UserProfileSettings();
     _clanEnabled = false;
@@ -3775,7 +3777,61 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _changedWithoutSync();
   }
 
+  bool _cloudSessionExpired = false;
+  bool get cloudSessionExpired => _cloudSessionExpired;
+
+  void setCloudSessionExpired(bool value) {
+    if (_cloudSessionExpired == value) return;
+    _cloudSessionExpired = value;
+    notifyListeners();
+  }
+
+  void syncFromFirebaseUser(AuthUser? user) {
+    if (user == null) return;
+    if (isCloudBound &&
+        _authAccount.cloudUid != null &&
+        _authAccount.cloudUid!.isNotEmpty &&
+        _authAccount.cloudUid != user.uid) {
+      return;
+    }
+    final provider = user.providers.contains('google.com')
+        ? AuthProviderType.google
+        : AuthProviderType.email;
+    final email = user.email?.trim() ?? '';
+    final fbName = user.displayName?.trim() ?? '';
+    final profileName = _userProfile.fullName.trim();
+    final nextDisplayName = profileName.isNotEmpty ? profileName : fbName;
+    final verified = user.emailVerified || provider == AuthProviderType.google;
+
+    final authChanged = _authAccount.id != user.uid ||
+        _authAccount.cloudUid != user.uid ||
+        _authAccount.provider != provider ||
+        _authAccount.email != email ||
+        _authAccount.displayName != nextDisplayName ||
+        _authAccount.isVerified != verified;
+    final profileChanged = _userProfile.email != email;
+
+    if (!authChanged && !profileChanged) return;
+
+    if (authChanged) {
+      _authAccount = _authAccount.copyWith(
+        id: user.uid,
+        cloudUid: user.uid,
+        provider: provider,
+        email: email,
+        displayName: nextDisplayName,
+        isVerified: verified,
+        lastLoginAtIso: DateTime.now().toIso8601String(),
+      );
+    }
+    if (profileChanged) {
+      _userProfile = _userProfile.copyWith(email: email);
+    }
+    _changedWithoutSync();
+  }
+
   void unbindCloudIdentity() {
+    _cloudSessionExpired = false;
     _authAccount = _authAccount.copyWith(clearCloud: true);
     _changedWithoutSync();
   }
@@ -4804,100 +4860,6 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _commit();
   }
 
-  /// Signs in (or upgrades local offline workspace) via verified Vietnamese Phone OTP.
-  String? signInWithPhoneOtp({
-    required String phone,
-    String? displayName,
-  }) {
-    final normPhone = normalizePhoneNumber(phone);
-    final name = (displayName?.trim().isNotEmpty ?? false)
-        ? displayName!.trim()
-        : _userProfile.fullName;
-
-    // Auto-match an unclaimed shadow person with the same verified phone
-    String? matchedPersonId;
-    if (normPhone.isNotEmpty) {
-      for (final p in _persons.values) {
-        if (p.isAlive &&
-            p.lifecycleStatus != PersonLifecycleStatus.claimed &&
-            p.normalizedPhone == normPhone) {
-          matchedPersonId = p.id;
-          break;
-        }
-      }
-    }
-
-    final targetPersonId = matchedPersonId ??
-        _authAccount.claimedPersonId ??
-        _userProfile.linkedGenealogyMemberId;
-
-    _authAccount = _authAccount.copyWith(
-      id: 'acc_phone_${normPhone.isEmpty ? DateTime.now().millisecondsSinceEpoch : normPhone}',
-      provider: AuthProviderType.phoneOtp,
-      phone: phone.trim(),
-      displayName: name,
-      isVerified: true,
-      claimedPersonId: targetPersonId,
-      onboardingCompleted: true,
-      lastLoginAtIso: DateTime.now().toIso8601String(),
-    );
-    _userProfile = _userProfile.copyWith(
-      fullName: name,
-      phone: phone.trim(),
-      linkedGenealogyMemberId: targetPersonId,
-    );
-    syncPersonFields(
-      personId: targetPersonId,
-      fullName: name,
-      phone: phone.trim(),
-      lifecycleStatus: PersonLifecycleStatus.claimed,
-      claimedByAccountId: _authAccount.id,
-    );
-    _commit();
-    return matchedPersonId;
-  }
-
-  /// Signs in (or upgrades local workspace) via Google account.
-  void signInWithGoogle({
-    required String email,
-    String? displayName,
-  }) {
-    final name = (displayName?.trim().isNotEmpty ?? false)
-        ? displayName!.trim()
-        : _userProfile.fullName;
-    final targetPersonId =
-        _authAccount.claimedPersonId ?? _userProfile.linkedGenealogyMemberId;
-    _authAccount = _authAccount.copyWith(
-      id: 'acc_google_${email.trim().toLowerCase().hashCode}',
-      provider: AuthProviderType.google,
-      email: email.trim(),
-      displayName: name,
-      isVerified: true,
-      claimedPersonId: targetPersonId,
-      onboardingCompleted: true,
-      lastLoginAtIso: DateTime.now().toIso8601String(),
-    );
-    _userProfile = _userProfile.copyWith(
-      fullName: name,
-      email: email.trim(),
-    );
-    syncPersonFields(
-      personId: targetPersonId,
-      fullName: name,
-      lifecycleStatus: PersonLifecycleStatus.claimed,
-      claimedByAccountId: _authAccount.id,
-    );
-    _commit();
-  }
-
-  /// Downgrades cloud session back to local offline mode without losing local data.
-  void signOutAccount() {
-    _authAccount = _authAccount.copyWith(
-      provider: AuthProviderType.localGuest,
-      isVerified: false,
-    );
-    _commit();
-  }
 
   // ==================== INVITES, SENIOR QR PAIRING, CLAIM & MERGE ====================
   String _generateInviteCode(String prefix) {

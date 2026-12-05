@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -48,6 +49,10 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
 
   Widget _buildPersonalHub(BuildContext context, FamilyHubState state) {
     final profile = state.userProfile;
+    final email = state.authAccount.email.isNotEmpty
+        ? state.authAccount.email
+        : profile.email;
+    final cloud = CloudScope.maybeOf(context);
     final personalExpenseCount = state.expensesForSpace(AppSpace.personal).length;
     final personalVaultCount = state.vaultDocsForSpace(AppSpace.personal).length;
 
@@ -79,7 +84,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
               const SizedBox(height: HubSpacing.xxs),
               Text(
                 [
-                  if (profile.email.isNotEmpty) profile.email,
+                  if (email.isNotEmpty) email,
                   if (profile.phone.isNotEmpty) state.maskPhone(profile.phone),
                 ].join(' · '),
                 textAlign: TextAlign.center,
@@ -106,23 +111,25 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                       onPressed: () => _openSettings(context, 1),
                     ),
                   ),
-                  const SizedBox(width: HubSpacing.xs),
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      icon: Icon(
-                        state.authAccount.isCloudSignedIn
-                            ? Icons.verified_user_rounded
-                            : Icons.login_rounded,
-                        size: 17,
+                  if (cloud != null) ...[
+                    const SizedBox(width: HubSpacing.xs),
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        icon: Icon(
+                          (cloud.auth.currentUser != null || state.isCloudBound)
+                              ? Icons.verified_user_rounded
+                              : Icons.login_rounded,
+                          size: 17,
+                        ),
+                        label: hubButtonLabel(
+                          (cloud.auth.currentUser != null || state.isCloudBound)
+                              ? 'Tài khoản'
+                              : 'Đăng nhập',
+                        ),
+                        onPressed: () => _openSettings(context, 0),
                       ),
-                      label: Text(
-                        state.authAccount.isCloudSignedIn
-                            ? 'Tài khoản'
-                            : 'Đăng nhập',
-                      ),
-                      onPressed: () => showAccountAuthSheet(context, state),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ],

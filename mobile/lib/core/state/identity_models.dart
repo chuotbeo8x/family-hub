@@ -157,8 +157,10 @@ class AuthAccount {
   });
 
   bool get isCloudAuthenticated =>
-      provider == AuthProviderType.phoneOtp ||
+      (cloudUid != null && cloudUid!.isNotEmpty) ||
       provider == AuthProviderType.google ||
+      provider == AuthProviderType.email ||
+      provider == AuthProviderType.phoneOtp ||
       provider == AuthProviderType.apple;
 
   bool get isCloudSignedIn =>

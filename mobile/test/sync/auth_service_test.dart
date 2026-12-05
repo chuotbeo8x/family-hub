@@ -84,4 +84,31 @@ void main() {
         'Chưa có tài khoản với email này.');
     expect(mapFirebaseAuthCode('xyz'), 'Có lỗi khi đăng nhập. Thử lại sau.');
   });
+
+  test('verifySession checks currentUser, offline, and sessionExpired',
+      () async {
+    final s = FakeAuthService();
+    final events = <AuthUser?>[];
+    final sub = s.userChanges.listen(events.add);
+
+    expect(await s.verifySession(), isFalse);
+
+    await s.signInWithGoogle();
+    expect(await s.verifySession(), isTrue);
+
+    s.offline = true;
+    s.sessionExpired = true;
+    expect(await s.verifySession(), isTrue);
+    expect(s.currentUser, isNotNull);
+
+    s.offline = false;
+    expect(await s.verifySession(), isFalse);
+    await Future<void>.delayed(Duration.zero);
+    expect(s.currentUser, isNull);
+    expect(events.last, isNull);
+
+    await s.signInWithGoogle();
+    expect(await s.verifySession(), isTrue);
+    await sub.cancel();
+  });
 }

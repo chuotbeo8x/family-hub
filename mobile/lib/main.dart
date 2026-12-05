@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'core/auth/auth_service.dart';
 import 'core/auth/firebase_auth_service.dart';
 import 'core/cloud/cloud_family_service.dart';
 import 'core/cloud/cloud_scope.dart';
@@ -23,6 +24,7 @@ import 'features/notebook/presentation/notebook_hub_screen.dart';
 import 'features/onboarding/presentation/account_identity_sheets.dart';
 import 'features/onboarding/presentation/onboarding_screen.dart';
 import 'features/senior/presentation/senior_dashboard_screen.dart';
+import 'features/settings/presentation/account_sync_section.dart';
 import 'features/settings/presentation/settings_screen.dart';
 import 'features/senior/presentation/emergency_card.dart';
 import 'features/today/presentation/today_screen.dart';
@@ -131,12 +133,50 @@ class _FamilyHubAppState extends State<FamilyHubApp>
   late final FamilyHubState _state = widget.initialState ?? FamilyHubState();
   late bool _introDone = !widget.showIntro;
   final _introKey = GlobalKey();
+  StreamSubscription<AuthUser?>? _authSub;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(_state.refreshLocationAndWeather());
+    final cloud = widget.cloud;
+    if (cloud != null) {
+      final current = cloud.auth.currentUser;
+      if (current != null) {
+        final expectedUid = _state.authAccount.cloudUid;
+        if (!_state.isCloudBound ||
+            expectedUid == null ||
+            expectedUid.isEmpty ||
+            current.uid == expectedUid) {
+          _state.syncFromFirebaseUser(current);
+        }
+      }
+      _authSub = cloud.auth.userChanges.listen((user) {
+        if (!mounted) return;
+        if (user != null) {
+          final expectedUid = _state.authAccount.cloudUid;
+          if (_state.isCloudBound &&
+              expectedUid != null &&
+              expectedUid.isNotEmpty &&
+              user.uid != expectedUid) {
+            _state.setCloudSessionExpired(true);
+            unawaited(cloud.sync.stop());
+            return;
+          }
+          _state.syncFromFirebaseUser(user);
+          if (_state.isCloudBound && _state.cloudSessionExpired) {
+            _state.setCloudSessionExpired(false);
+            unawaited(_resumeSync());
+          }
+        } else {
+          if (_state.isCloudBound) {
+            _state.setCloudSessionExpired(true);
+            unawaited(cloud.sync.stop());
+          }
+        }
+      });
+    }
     unawaited(_resumeSync());
   }
 
@@ -146,11 +186,33 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     final cloud = widget.cloud;
     final fid = _state.cloudFamilyId;
     if (cloud == null || fid == null || _state.isExploreMode) return;
+    final user = cloud.auth.currentUser;
+    final expectedUid = _state.authAccount.cloudUid;
+    if (user == null ||
+        (expectedUid != null &&
+            expectedUid.isNotEmpty &&
+            user.uid != expectedUid)) {
+      _state.setCloudSessionExpired(true);
+      await cloud.sync.stop();
+      return;
+    }
+    _state.setCloudSessionExpired(false);
+    _state.syncFromFirebaseUser(user);
     // Đã chạy (vừa tạo hay vào nhà): không bật lại.
-    if (cloud.sync.status.value != SyncStatus.off) return;
-    try {
-      await cloud.sync.start(familyId: fid);
-    } catch (_) {}
+    if (cloud.sync.status.value == SyncStatus.off) {
+      try {
+        await cloud.sync.start(familyId: fid);
+      } catch (_) {}
+    }
+    unawaited(_verifyCloudSession(cloud));
+  }
+
+  Future<void> _verifyCloudSession(CloudServices cloud) async {
+    final valid = await cloud.auth.verifySession();
+    if (!valid && mounted && _state.isCloudBound) {
+      _state.setCloudSessionExpired(true);
+      await cloud.sync.stop();
+    }
   }
 
   @override
@@ -169,6 +231,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
 
   @override
   void dispose() {
+    _authSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     final sync = widget.cloud?.sync;
     if (sync != null) unawaited(sync.stop());
@@ -488,9 +551,55 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
     }
   }
 
+  Widget _buildSessionExpiredBanner(
+    BuildContext context,
+    CloudServices cloud,
+    FamilyHubState state,
+  ) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: HubSpacing.md,
+        vertical: HubSpacing.xs,
+      ),
+      color: AppTheme.tintAmber(context),
+      child: Row(
+        children: [
+          Icon(
+            Icons.lock_clock_rounded,
+            size: 16,
+            color: AppTheme.onTintAmber(context),
+          ),
+          const SizedBox(width: HubSpacing.xs),
+          Expanded(
+            child: Text(
+              'Phiên đăng nhập đã hết, đăng nhập lại',
+              style: TextStyle(
+                fontSize: HubFontSize.caption,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.onTintAmber(context),
+              ),
+            ),
+          ),
+          const SizedBox(width: HubSpacing.xs),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
+              minimumSize: const Size(0, 32),
+            ),
+            onPressed: () => reSignInExpiredSession(context, cloud, state),
+            child: hubButtonLabel('Đăng nhập lại'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
+    final cloud = CloudScope.maybeOf(context);
 
     if (state.needsOnboarding) {
       return const OnboardingScreen();
@@ -613,6 +722,8 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                   ],
                 ),
               ),
+            if (state.cloudSessionExpired && cloud != null)
+              _buildSessionExpiredBanner(context, cloud, state),
             const Expanded(child: SeniorDashboardScreen()),
           ],
         ),
@@ -862,6 +973,8 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
             ),
           // No banner when privacy mode is on: the eye button in the app bar
           // already switches to a crossed-out eye on a tinted background.
+          if (state.cloudSessionExpired && cloud != null)
+            _buildSessionExpiredBanner(context, cloud, state),
           if (state.isPreviewingOtherMember)
             Container(
               width: double.infinity,

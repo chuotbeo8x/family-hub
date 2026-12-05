@@ -44,6 +44,7 @@ abstract class AuthService {
 
   /// Adds Google as another way into an existing (email) account.
   Future<AuthUser> linkGoogle();
+  Future<bool> verifySession();
   Future<void> signOut();
 }
 
@@ -110,6 +111,9 @@ class FakeAuthService implements AuthService {
 
   /// While true every call fails with the network message.
   bool offline = false;
+
+  /// When true, the next [verifySession] call drops the cached user and returns false.
+  bool sessionExpired = false;
 
   final Map<String, _FakeAccount> _accounts = {};
   _FakeAccount? _current;
@@ -235,6 +239,18 @@ class FakeAuthService implements AuthService {
     }
     cur.providers.add('google.com');
     return _setCurrent(cur);
+  }
+
+  @override
+  Future<bool> verifySession() async {
+    if (_current == null) return false;
+    if (offline) return true;
+    if (sessionExpired) {
+      sessionExpired = false;
+      _setCurrent(null);
+      return false;
+    }
+    return true;
   }
 
   @override

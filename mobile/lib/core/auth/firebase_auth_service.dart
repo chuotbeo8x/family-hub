@@ -142,6 +142,31 @@ class FirebaseAuthService implements AuthService {
       });
 
   @override
+  Future<bool> verifySession() async {
+    if (!FirebaseBootstrap.isReady) return true;
+    final user = _auth.currentUser;
+    if (user == null) return false;
+    try {
+      await user.reload();
+      return _auth.currentUser != null;
+    } on fb.FirebaseAuthException catch (e) {
+      if (e.code == 'network-request-failed') return true;
+      if (e.code == 'user-token-expired' ||
+          e.code == 'user-disabled' ||
+          e.code == 'user-not-found' ||
+          e.code == 'invalid-user-token') {
+        try {
+          await _auth.signOut();
+        } catch (_) {}
+        return false;
+      }
+      return true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  @override
   Future<void> signOut() => _guard(() async {
         final auth = _auth;
         if (!kIsWeb && _googleInitialized) {

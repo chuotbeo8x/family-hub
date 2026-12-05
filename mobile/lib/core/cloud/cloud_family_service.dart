@@ -120,6 +120,8 @@ class CloudFamilyService {
       familyId: fid,
       cloudLevel: level,
     );
+    _state.syncFromFirebaseUser(user);
+    _state.setCloudSessionExpired(false);
     await _startSync(fid);
   }
 
@@ -161,6 +163,8 @@ class CloudFamilyService {
           level: SpaceAccessLevel.admin,
           familyId: fid,
         );
+        _state.syncFromFirebaseUser(user);
+        _state.setCloudSessionExpired(false);
         await _startSync(fid);
         return fid;
       });

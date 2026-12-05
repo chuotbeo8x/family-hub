@@ -769,90 +769,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: HubSpacing.md),
-        SoftSurfaceCard(
-          padding: const EdgeInsets.all(HubSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  SoftIconBadge(
-                    icon: state.authAccount.isCloudSignedIn
-                        ? Icons.verified_user_rounded
-                        : Icons.cloud_off_rounded,
-                    color: state.authAccount.isCloudSignedIn
-                        ? AppTheme.primaryEmerald
-                        : AppTheme.accentIndigo,
-                    size: 42,
-                  ),
-                  const SizedBox(width: HubSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Tài khoản',
-                          style: TextStyle(
-                            fontSize: HubFontSize.body,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.ink(context),
-                          ),
+        if (CloudScope.maybeOf(context) != null)
+          const AccountSyncSection()
+        else
+          SoftSurfaceCard(
+            padding: const EdgeInsets.all(HubSpacing.md),
+            child: Row(
+              children: [
+                const SoftIconBadge(
+                  icon: Icons.cloud_off_rounded,
+                  color: AppTheme.accentIndigo,
+                  size: 42,
+                ),
+                const SizedBox(width: HubSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Tài khoản',
+                        style: TextStyle(
+                          fontSize: HubFontSize.body,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.ink(context),
                         ),
-                        const SizedBox(height: HubSpacing.xxs),
-                        Text(
-                          state.authAccount.provider.label,
-                          style: TextStyle(
-                            fontSize: HubFontSize.caption,
-                            color: AppTheme.muted(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: HubSpacing.sm),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      icon: const Icon(Icons.manage_accounts_rounded, size: 18),
-                      label: hubButtonLabel(
-                        state.authAccount.isCloudSignedIn
-                            ? 'Tài khoản'
-                            : 'Đăng nhập',
                       ),
-                      onPressed: () => showAccountAuthSheet(context, state),
-                    ),
+                      const SizedBox(height: HubSpacing.xxs),
+                      Text(
+                        'Chỉ trên máy này',
+                        style: TextStyle(
+                          fontSize: HubFontSize.caption,
+                          color: AppTheme.muted(context),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: HubSpacing.xs),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.explore_outlined, size: 17),
-                    label: const Text('Bắt đầu lại'),
-                    onPressed: () async {
-                      if (_blockSampleWhileCloud(context, state)) return;
-                      final ok = await confirmDeleteDialog(
-                        context,
-                        title: 'Mở lại màn hình chào?',
-                        confirmLabel: 'Mở màn hình chào',
-                      );
-                      if (ok && context.mounted) {
-                        final navigator = Navigator.of(context);
-                        if (state.isExploreMode) {
-                          await state.exitExploreMode();
-                          if (!state.needsOnboarding) state.restartOnboarding();
-                        } else {
-                          state.restartOnboarding();
-                        }
-                        navigator.pop();
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
-        ),
         const SizedBox(height: HubSpacing.md),
         const SectionHeader(title: 'Gia phả'),
         const SizedBox(height: HubSpacing.xs),

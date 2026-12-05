@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:family_hub/core/auth/auth_service.dart';
 import 'package:family_hub/core/notifications/local_alarm_service.dart';
 import 'package:family_hub/core/security/vault_crypto_service.dart';
 import 'package:family_hub/core/state/app_state.dart';
@@ -937,7 +938,7 @@ void main() {
       expect(state.genealogy.findMember('m5')?.phone, isNot('0911222333'));
     });
 
-    test('First-run onboarding, real workspace creation, and progressive Phone OTP auto-claim', () async {
+    test('First-run onboarding, real workspace creation, and Firebase user sync', () async {
       final storage = MemoryKeyValueStore();
       final state = FamilyHubState(storage: storage);
       await state.loadFromStorage(enableFirstRunOnboarding: true);
@@ -976,22 +977,23 @@ void main() {
       expect(state.spaceSettings(AppSpace.family).members.length, 3);
       expect(state.genealogy.members.length, 3);
 
-      // Sign in with wife's phone -> auto-claims her shadow profile!
-      final matched = state.signInWithPhoneOtp(
-        phone: '+84 912 000 222',
-        displayName: 'Phạm Thùy Linh',
-      );
-      expect(matched, isNotNull);
-      expect(state.authAccount.provider, AuthProviderType.phoneOtp);
+      // Sync from Firebase AuthUser -> updates email/provider while keeping profile name
+      state.syncFromFirebaseUser(const AuthUser(
+        uid: 'fb_quan_1',
+        email: 'quan@example.com',
+        displayName: 'Quan Firebase',
+        providers: ['google.com'],
+        emailVerified: true,
+      ));
+      expect(state.authAccount.provider, AuthProviderType.google);
       expect(state.authAccount.isVerified, isTrue);
-      expect(
-        state.personForId(matched)?.lifecycleStatus,
-        PersonLifecycleStatus.claimed,
-      );
+      expect(state.authAccount.isCloudAuthenticated, isTrue);
+      expect(state.authAccount.displayName, 'Lê Minh Quân');
+      expect(state.authAccount.email, 'quan@example.com');
+      expect(state.userProfile.email, 'quan@example.com');
 
-      // Sign out returns to local offline safely without data loss
-      state.signOutAccount();
-      expect(state.authAccount.provider, AuthProviderType.localGuest);
+      state.unbindCloudIdentity();
+      expect(state.authAccount.cloudUid, isNull);
       expect(state.spaceSettings(AppSpace.family).members.length, 3);
     });
 

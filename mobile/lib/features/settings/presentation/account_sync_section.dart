@@ -36,6 +36,47 @@ String syncStatusText(SyncStatus status, DateTime? lastSyncedAt) {
 
 enum _Connect { create, join }
 
+/// Mở lại màn đăng nhập khi phiên Firebase hết hạn; chặn nếu đăng nhập nhầm
+/// sang tài khoản khác với tài khoản đang gắn nhà.
+Future<void> reSignInExpiredSession(
+  BuildContext context,
+  CloudServices cloud,
+  FamilyHubState state,
+) async {
+  final current = cloud.auth.currentUser;
+  if (current != null && current.uid != state.authAccount.cloudUid) {
+    await cloud.auth.signOut().catchError((Object _) {});
+  }
+  if (!context.mounted) return;
+  final user = await Navigator.of(context).push<AuthUser>(
+    HubPageRoute<AuthUser>(builder: (_) => SignInScreen(auth: cloud.auth)),
+  );
+  if (user == null || !context.mounted) return;
+  final expectedUid = state.authAccount.cloudUid;
+  if (expectedUid != null &&
+      expectedUid.isNotEmpty &&
+      user.uid != expectedUid) {
+    try {
+      await cloud.auth.signOut();
+    } catch (_) {}
+    if (context.mounted) {
+      showHubSnackBar(
+        context,
+        'Hãy đăng nhập đúng tài khoản trước đó hoặc đăng xuất trước.',
+      );
+    }
+    return;
+  }
+  state.syncFromFirebaseUser(user);
+  state.setCloudSessionExpired(false);
+  final fid = state.cloudFamilyId;
+  if (fid != null && cloud.sync.status.value == SyncStatus.off) {
+    try {
+      await cloud.sync.start(familyId: fid);
+    } catch (_) {}
+  }
+}
+
 /// Cài đặt, mục "Tài khoản & đồng bộ". Chỉ hiện khi app có máy chủ.
 class AccountSyncSection extends StatefulWidget {
   const AccountSyncSection({super.key});
@@ -340,8 +381,17 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
 
   Widget _connected(BuildContext context, CloudServices cloud,
       FamilyHubState state, AuthUser? user) {
-    final name = user?.displayName?.trim() ?? '';
-    final email = user?.email ?? '';
+    final expired = state.cloudSessionExpired || user == null;
+    final fbName = user?.displayName?.trim() ?? '';
+    final profileName = state.userProfile.fullName.trim();
+    final name = fbName.isNotEmpty
+        ? fbName
+        : (profileName.isNotEmpty
+            ? profileName
+            : state.authAccount.displayName.trim());
+    final fbEmail = user?.email?.trim() ?? '';
+    final email =
+        fbEmail.isNotEmpty ? fbEmail : state.authAccount.email.trim();
     final usesGoogle = user?.providers.contains('google.com') ?? false;
     final isAdmin = state.authAccount.cloudLevel == 'admin';
     return Column(
@@ -349,12 +399,55 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
       children: [
         _accountRow(
           context,
-          icon: Icons.verified_user_rounded,
-          color: AppTheme.primaryEmerald,
+          icon: expired
+              ? Icons.lock_clock_rounded
+              : Icons.verified_user_rounded,
+          color: expired ? AppTheme.primaryAmber : AppTheme.primaryEmerald,
           title:
               name.isNotEmpty ? name : (email.isNotEmpty ? email : 'Tài khoản'),
           subtitle: name.isNotEmpty ? email : null,
         ),
+        if (expired) ...[
+          const SizedBox(height: HubSpacing.sm),
+          Container(
+            padding: const EdgeInsets.all(HubSpacing.sm),
+            decoration: BoxDecoration(
+              color: AppTheme.tintAmber(context),
+              borderRadius: HubRadius.smAll,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.lock_clock_rounded,
+                      size: 18,
+                      color: AppTheme.onTintAmber(context),
+                    ),
+                    const SizedBox(width: HubSpacing.xs),
+                    Expanded(
+                      child: Text(
+                        'Phiên đăng nhập đã hết, đăng nhập lại',
+                        style: TextStyle(
+                          fontSize: HubFontSize.small,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.onTintAmber(context),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: HubSpacing.xs),
+                FilledButton.icon(
+                  icon: const Icon(Icons.login_rounded, size: 18),
+                  label: hubButtonLabel('Đăng nhập lại'),
+                  onPressed: () => reSignInExpiredSession(context, cloud, state),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: HubSpacing.sm),
         ValueListenableBuilder<SyncStatus>(
           valueListenable: cloud.sync.status,
@@ -387,7 +480,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
                     ),
                   ),
                 ),
-                if (problem)
+                if (problem && !expired)
                   HubButton(
                     label: 'Thử lại',
                     kind: HubButtonKind.text,

@@ -544,7 +544,7 @@ void main() {
   });
 
   testWidgets(
-      'Dùng thử, mở Cài đặt -> Cá nhân -> "Bắt đầu lại": xoá family_hub_demo, bỏ cờ isExploreMode và mở lại app không bật ngược về mẫu',
+      'Dùng thử, mở Cài đặt -> Cá nhân -> "Đăng nhập để đồng bộ" -> "Mở màn chào": không còn nút "Bắt đầu lại", xoá family_hub_demo và mở lại app không bật ngược về mẫu',
       (t) async {
     final d = _Device(MemoryBackend(), 'A')..fresh();
     await _pump(t, d);
@@ -554,8 +554,10 @@ void main() {
 
     await _openSettings(t);
     await _tapText(t, 'Cá nhân');
-    await _tapText(t, 'Bắt đầu lại');
-    await _tapText(t, 'Mở màn hình chào');
+    expect(find.text('Bắt đầu lại'), findsNothing);
+    expect(find.text('Tài khoản & đồng bộ'), findsOneWidget);
+    await _tapText(t, 'Đăng nhập để đồng bộ');
+    await _tapText(t, 'Mở màn chào');
 
     expect(d.state.isExploreMode, isFalse);
     expect(d.state.needsOnboarding, isTrue);
