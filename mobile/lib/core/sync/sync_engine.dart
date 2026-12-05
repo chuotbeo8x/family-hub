@@ -1,5 +1,6 @@
-/// Bộ đồng bộ dữ liệu Gia đình: gửi thay đổi trên máy, nhận thay đổi từ
-/// máy khác, trộn, và nhớ bản đã gửi (shadow) để biết phần nào chưa gửi.
+/// Bộ đồng bộ dữ liệu không gian (Gia đình hoặc Dòng họ): gửi thay đổi trên
+/// máy, nhận thay đổi từ máy khác, trộn, và nhớ bản đã gửi (shadow) để biết
+/// phần nào chưa gửi.
 library;
 
 import 'dart:async';
@@ -12,6 +13,10 @@ import 'cloud_member_info.dart';
 import 'remote_store.dart';
 import 'sync_diff.dart';
 import 'sync_routes.dart';
+import 'sync_space.dart';
+
+export 'sync_space.dart'
+    show adminOnlyCollections, cloudLevelCanWrite, seniorWritableCollections;
 
 enum SyncStatus { off, syncing, synced, offline, error }
 
@@ -23,14 +28,6 @@ const _debounce = Duration(milliseconds: 800);
 
 /// Tên bản ghi duy nhất của route singleDoc (giống sync_diff.dart).
 const _singleDocId = 'value';
-
-const _family = SyncScope.family;
-
-/// Các route có thể thuộc Gia đình. Route chỉ ở máy không bao giờ chạm tới.
-/// Khoá đã rút khỏi nhà ([retiredFromFamily]) không còn trong danh sách nên
-/// không được chiếu, tải, nghe hay so: shadow cũ của chúng rơi đi lúc nạp mà
-/// không sinh lệnh xoá, và thay đổi từ máy cũ ở `families/` bị bỏ qua.
-final List<SyncRoute> _routes = SyncRoutes.forScope(SyncScope.family);
 
 dynamic _deepCopy(dynamic v) {
   if (v is Map) {
@@ -80,90 +77,37 @@ String? _idOf(SyncRoute r, Object? item) {
   return _validId(id) ? id : null;
 }
 
-bool _inScope(SyncRoute r, Object? item) =>
-    item is Map && scopeOfItem(r, Map<String, dynamic>.from(item)) == _family;
+bool _inScope(SyncScope scope, SyncRoute r, Object? item) =>
+    item is Map && scopeOfItem(r, Map<String, dynamic>.from(item)) == scope;
 
-bool _mapValueInScope(SyncRoute r, Object? v) => v is Map
-    ? scopeOfItem(r, Map<String, dynamic>.from(v)) == _family
-    : r.defaultScope == _family;
+bool _mapValueInScope(SyncScope scope, SyncRoute r, Object? v) => v is Map
+    ? scopeOfItem(r, Map<String, dynamic>.from(v)) == scope
+    : r.defaultScope == scope;
 
-/// Bản ghi server có thuộc Gia đình không (phòng thủ: server chỉ nên có
-/// dữ liệu Gia đình).
-bool _remoteInScope(SyncRoute r, Map<String, dynamic> data) {
+/// Bản ghi server có thuộc phạm vi [scope] không (phòng thủ: server chỉ nên có
+/// dữ liệu thuộc không gian này).
+bool _remoteInScope(
+  SyncScope scope,
+  SyncRoute r,
+  Map<String, dynamic> data,
+) {
   switch (r.shape) {
     case RouteShape.list:
-      return _inScope(r, data);
+      return _inScope(scope, r, data);
     case RouteShape.mapOfDocs:
-      return _mapValueInScope(r, _unwrap(data));
+      return _mapValueInScope(scope, r, _unwrap(data));
     case RouteShape.singleDoc:
       return true;
   }
 }
 
-/// Mã người (effectivePersonId) của các thành viên Gia đình trong
-/// `spaceSettings.family.members` của một bản JSON FamilyHubState.
-Set<String> _familyPersonIds(Map<String, dynamic> json) {
-  final spaces = json['spaceSettings'];
-  final family = spaces is Map ? spaces['family'] : null;
-  final members = family is Map ? family['members'] : null;
-  final out = <String>{};
-  if (members is! List) return out;
-  for (final m in members) {
-    if (m is! Map) continue;
-    final pid = m['personId']?.toString() ?? '';
-    final id = pid.isNotEmpty ? pid : (m['id']?.toString() ?? '');
-    if (id.isNotEmpty) out.add(id);
-  }
-  return out;
-}
+Map<String, dynamic> _docData(Object? v) =>
+    v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{'value': v};
 
-/// Phần Gia đình của một bản JSON FamilyHubState (bản sao sâu).
-///
-/// `persons`: chỉ người trong danh sách thành viên Gia đình. Người chỉ thuộc
-/// dòng họ (có thể có số điện thoại) không bao giờ lên server.
-Map<String, dynamic> _projectFamily(Map<String, dynamic> json) {
-  final out = <String, dynamic>{};
-  Set<String>? familyPersons;
-  for (final r in _routes) {
-    if (!json.containsKey(r.jsonKey)) continue;
-    final v = json[r.jsonKey];
-    switch (r.shape) {
-      case RouteShape.list:
-        if (v is! List) continue;
-        final onlyIds = r.jsonKey == 'persons'
-            ? (familyPersons ??= _familyPersonIds(json))
-            : null;
-        out[r.jsonKey] = [
-          for (final item in v)
-            if (_idOf(r, item) case final id?)
-              if (_inScope(r, item) &&
-                  (onlyIds == null || onlyIds.contains(id)))
-                _deepCopy(item),
-        ];
-      case RouteShape.mapOfDocs:
-        if (v is! Map) continue;
-        out[r.jsonKey] = <String, dynamic>{
-          for (final e in v.entries)
-            if (_validId(e.key.toString()) && _mapValueInScope(r, e.value))
-              e.key.toString(): _deepCopy(e.value),
-        };
-      case RouteShape.singleDoc:
-        if (r.spaceSubKey) {
-          if (v is Map && v['family'] != null) {
-            out[r.jsonKey] = {'family': _deepCopy(v['family'])};
-          }
-        } else {
-          out[r.jsonKey] = _deepCopy(v);
-        }
-    }
-  }
-  return out;
-}
-
-/// Giá trị singleDoc (với route [SyncRoute.spaceSubKey]: phần 'family').
-Object? _singleValue(SyncRoute r, Object? v) {
+/// Giá trị singleDoc (với route [SyncRoute.spaceSubKey]: phần [scope.name]).
+Object? _singleValue(SyncScope scope, SyncRoute r, Object? v) {
   if (!r.spaceSubKey) return v;
-  return v is Map ? v['family'] : null;
+  return v is Map ? v[scope.name] : null;
 }
 
 /// Bản ghi mới với ô đếm: giữ phần chưa gửi trên máy.
@@ -188,47 +132,47 @@ Map<String, dynamic> _withCounters(
   return out;
 }
 
-/// Collection ông bà (mức 'senior') được ghi. Giống firebase/firestore.rules.
-const seniorWritableCollections = {'medTakes', 'familyMessages', 'eventRsvps'};
-
-/// Collection chỉ quản trị được ghi. Giống firebase/firestore.rules.
-const adminOnlyCollections = {'spaceSettings', 'members'};
-
-/// Mức [level] trên server có được ghi [collection] không. Chưa biết mức
-/// (null) thì không chặn: server tự quyết.
-bool cloudLevelCanWrite(String? level, String collection) {
-  switch (level) {
-    case null:
-    case 'admin':
-      return true;
-    case 'senior':
-      return seniorWritableCollections.contains(collection);
-    default:
-      return !adminOnlyCollections.contains(collection);
-  }
-}
+typedef ItemWriteCheck = bool Function(
+  String collection,
+  Map<String, dynamic>? before,
+  Map<String, dynamic>? after,
+);
 
 class SyncEngine {
-  /// [canWrite]: collection nào máy này được gửi lên. Mặc định theo mức
-  /// trên server của người dùng máy (đọc lúc gửi). Thay đổi ở collection
-  /// không được ghi chỉ nằm trên máy, không gửi.
+  /// [space]: cấu hình không gian (mặc định là Gia đình).
+  /// [canWrite]: collection nào máy này được gửi lên. Mặc định theo cấu hình
+  /// của [space]. Thay đổi ở collection không được ghi chỉ nằm trên máy.
+  /// [canWriteItem]: kiểm tra quyền ghi từng bản ghi (mục danh sách hoặc
+  /// mapOfDocs). Bản ghi không có quyền chỉ nằm lại trên máy.
   SyncEngine({
     required FamilyHubState state,
     required RemoteStore remote,
     required LocalKeyValueStore local,
     required String deviceId,
+    SyncSpaceConfig? space,
     bool Function(String collection)? canWrite,
+    ItemWriteCheck? canWriteItem,
     Duration pullRetryInterval = const Duration(seconds: 30),
     Duration watchRetryBase = const Duration(seconds: 1),
   })  : _state = state,
+        _space = space ?? SyncSpaceConfig.family(state),
         _pullRetryInterval = pullRetryInterval,
         _watchRetryBase = watchRetryBase,
         _remote = remote,
         _local = local,
         _deviceId = deviceId,
-        _canWrite = canWrite;
+        _canWrite = canWrite,
+        _canWriteItem = canWriteItem;
 
+  final SyncSpaceConfig _space;
   final bool Function(String collection)? _canWrite;
+  final ItemWriteCheck? _canWriteItem;
+
+  late final Map<String, SyncRoute> _routeByKey = {
+    for (final r in _space.routes) r.jsonKey: r,
+  };
+
+  SyncRoute? _routeFor(String key) => _routeByKey[key];
 
   /// Tải về lỗi vì mất mạng thì thử lại sau mỗi khoảng này.
   final Duration _pullRetryInterval;
@@ -237,8 +181,22 @@ class SyncEngine {
   final Duration _watchRetryBase;
 
   bool _writable(String collection) =>
-      _canWrite?.call(collection) ??
-      cloudLevelCanWrite(_state.authAccount.cloudLevel, collection);
+      _canWrite?.call(collection) ?? _space.canWriteCollection(collection);
+
+  bool get _blocksDirectSelfWrite =>
+      _space.blocksDirectSelfWrite() ||
+      (_canWrite != null && !_canWrite(_space.selfDocKey));
+
+  Map<String, dynamic> _workingJson() {
+    final raw = _state.toJson();
+    final projected = _space.project(raw);
+    return <String, dynamic>{
+      ...raw,
+      for (final e in projected.entries)
+        if (!raw.containsKey(e.key) || clanVirtualRoutes.containsKey(e.key))
+          e.key: e.value,
+    };
+  }
 
   final FamilyHubState _state;
   final RemoteStore _remote;
@@ -254,29 +212,29 @@ class SyncEngine {
   DateTime? _lastSyncedAt;
   DateTime? get lastSyncedAt => _lastSyncedAt;
 
-  String? _familyId;
+  String? _spaceId;
+  String? get spaceId => _spaceId;
 
-  /// Những gì bộ đồng bộ tin là server đang có (phần Gia đình), cùng dạng
-  /// với FamilyHubState.toJson().
+  /// Những gì bộ đồng bộ tin là server đang có (thuộc không gian đang chạy),
+  /// cùng dạng với bản đã chiếu của không gian đó.
   Map<String, dynamic> _shadow = {};
 
   /// Đã tải và trộn dữ liệu server lần đầu chưa.
   bool _pulled = false;
 
-  /// Shadow đã lưu của nhà này được nạp lúc [start]: đó là bản server máy
-  /// đã biết, nên khi chưa tải được (mất mạng) vẫn so với nó để gửi đúng
-  /// phần sửa trên máy. Máy mới (chưa có shadow) thì chờ tải đầu.
+  /// Shadow đã lưu của không gian này được nạp lúc [startSpace]: đó là bản
+  /// server máy đã biết, nên khi chưa tải được (mất mạng) vẫn so với nó để gửi
+  /// đúng phần sửa trên máy. Máy mới (chưa có shadow) thì chờ tải đầu.
   bool _shadowFromDisk = false;
 
-  /// Khoá là [SyncRoute], hoặc [_membersWatch] cho danh sách người trong
-  /// nhà.
+  /// Khoá là [SyncRoute], hoặc [_membersWatch] cho danh sách thành viên.
   final Map<Object, StreamSubscription<void>> _watchSubs = {};
 
   /// watch đã chết, đang chờ nghe lại.
   final Map<Object, Timer> _watchRetry = {};
   final Map<Object, Duration> _watchBackoff = {};
 
-  /// Khoá watch của `families/{fid}/members` (chỉ đọc, không qua diff).
+  /// Khoá watch của `{rootCollection}/{spaceId}/members` (chỉ đọc, không qua diff).
   static const _membersWatch = 'members';
 
   /// Người trong nhà trên server theo uid. null: chưa tải được lần nào.
@@ -301,44 +259,51 @@ class SyncEngine {
   int _gen = 0;
   final List<(SyncRoute, List<RemoteChange>)> _held = [];
 
-  String get _base => 'families/$_familyId';
-  String get _shadowKey => 'sync_shadow_$_familyId';
-  String get _memberNameKey => 'sync_member_name_$_familyId';
+  String get _base => '${_space.rootCollection}/$_spaceId';
+  String get _shadowKey => 'sync_shadow_$_spaceId';
+  String get _memberNameKey => 'sync_member_name_$_spaceId';
 
-  static String? _personNameIn(Object? list, String personId) {
+  static String? _personNameIn(
+    Object? list,
+    String personId, {
+    String field = 'fullName',
+  }) {
     if (list is! List) return null;
     for (final item in list) {
       if (item is Map && item['id']?.toString() == personId) {
-        final n = item['fullName']?.toString().trim() ?? '';
+        final n = item[field]?.toString().trim() ?? '';
         return n.isEmpty ? null : n;
       }
     }
     return null;
   }
 
-  bool get _hasPendingLocalSeniorName {
-    if (_writable('persons')) return false;
+  bool get _hasPendingLocalSelfName {
+    if (!_blocksDirectSelfWrite) return false;
     final localName = _state.userProfile.fullName.trim();
     if (localName.isEmpty) return false;
     final baseline = _syncedMemberName;
     return baseline != null && localName != baseline;
   }
 
-  /// Tải hết, trộn, gửi phần còn thiếu, rồi nghe thay đổi.
+  /// Tải hết, trộn, gửi phần còn thiếu, rồi nghe thay đổi cho nhà [familyId].
+  Future<void> start({required String familyId}) => startSpace(familyId);
+
+  /// Tải hết, trộn, gửi phần còn thiếu, rồi nghe thay đổi cho không gian [spaceId].
   ///
   /// Không chạy ở chế độ dùng thử: dữ liệu mẫu không bao giờ lên server.
-  Future<void> start({required String familyId}) async {
+  Future<void> startSpace(String spaceId) async {
     if (_state.isExploreMode) {
       throw StateError('Không đồng bộ ở chế độ dùng thử');
     }
-    if (_familyId != null) await stop();
+    if (_spaceId != null) await stop();
     final gen = ++_gen;
-    _familyId = familyId;
+    _spaceId = spaceId;
     _status.value = SyncStatus.syncing;
     _hold++;
     try {
       await _loadSavedShadow(gen);
-      for (final r in _routes) {
+      for (final r in _space.routes) {
         _listen(r);
       }
       _listen(_membersWatch);
@@ -350,7 +315,7 @@ class SyncEngine {
       if (gen == _gen) _release();
     }
     // stop() (hoặc start khác) chen vào lúc đang tải: dừng ở đây.
-    if (gen != _gen || _familyId != familyId) return;
+    if (gen != _gen || _spaceId != spaceId) return;
     _localSub = _state.localChanges.listen((_) => _schedulePush());
     await _push();
   }
@@ -377,7 +342,7 @@ class SyncEngine {
     await _saveChain;
     _held.clear();
     _hold = 0;
-    _familyId = null;
+    _spaceId = null;
     // Lần gửi cuối có thể đã hẹn thêm một lần gửi.
     _debounceTimer?.cancel();
     _debounceTimer = null;
@@ -417,7 +382,7 @@ class SyncEngine {
   /// watch lỗi: bỏ lượt nghe đó, chờ (1 s, 2 s, 4 s, ... tối đa 60 s) rồi
   /// nghe lại, chừng nào bộ đồng bộ còn chạy.
   void _onWatchError(Object r, int gen) {
-    if (gen != _gen || _familyId == null) return;
+    if (gen != _gen || _spaceId == null) return;
     _status.value = SyncStatus.error;
     _watchSubs.remove(r); // cancelOnError: đã tự huỷ
     if (r == _membersWatch) {
@@ -430,7 +395,7 @@ class SyncEngine {
     _watchRetry[r]?.cancel();
     _watchRetry[r] = Timer(delay, () {
       _watchRetry.remove(r);
-      if (gen != _gen || _familyId == null) return;
+      if (gen != _gen || _spaceId == null) return;
       try {
         _listen(r);
         if (r == _membersWatch && _pulled) {
@@ -446,7 +411,7 @@ class SyncEngine {
   /// trạng thái còn báo lỗi: gửi lại một lượt để trạng thái theo đúng thực
   /// tế (không còn gì thì thành "đã đồng bộ"; gửi lỗi thì vẫn báo lỗi).
   void _onWatchRecovered() {
-    if (_familyId == null || _status.value != SyncStatus.error) return;
+    if (_spaceId == null || _status.value != SyncStatus.error) return;
     if (_watchRetry.isNotEmpty || _watchBackoff.isNotEmpty) return;
     _status.value = SyncStatus.syncing;
     unawaited(_push().catchError((Object _) {}));
@@ -465,8 +430,8 @@ class SyncEngine {
     }
   }
 
-  /// Nạp shadow đã lưu của nhà đang mở (xem [_shadowFromDisk]). Lỗi đọc
-  /// thì coi như chưa có.
+  /// Nạp shadow đã lưu của không gian đang mở (xem [_shadowFromDisk]). Lỗi
+  /// đọc thì coi như chưa có.
   Future<void> _loadSavedShadow(int gen) async {
     Map<String, dynamic>? saved;
     Map<String, dynamic>? savedMember;
@@ -490,14 +455,14 @@ class SyncEngine {
   /// Tải lại (rồi gửi phần chưa gửi) sau khi lần tải trước không tới được
   /// server. Mỗi lúc chỉ một lần.
   void _retryPull() {
-    if (_familyId == null || _pulled || _retryQueued) return;
+    if (_spaceId == null || _pulled || _retryQueued) return;
     _retryQueued = true;
     _push().catchError((Object _) {}).whenComplete(() => _retryQueued = false);
   }
 
   void _schedulePullRetry() {
     _pullRetryTimer ??= Timer.periodic(_pullRetryInterval, (t) {
-      if (_familyId == null || _pulled) {
+      if (_spaceId == null || _pulled) {
         t.cancel();
         if (identical(_pullRetryTimer, t)) _pullRetryTimer = null;
         return;
@@ -506,11 +471,11 @@ class SyncEngine {
     });
   }
 
-  /// Xoá shadow đã lưu của nhà [familyId] (khi rời nhà hoặc đăng xuất).
+  /// Xoá shadow đã lưu của không gian [spaceId] (khi rời hoặc đăng xuất).
   /// Gọi sau [stop].
-  Future<void> forgetShadow(String familyId) async {
-    await _local.deleteKey('sync_shadow_$familyId');
-    await _local.deleteKey('sync_member_name_$familyId');
+  Future<void> forgetShadow(String spaceId) async {
+    await _local.deleteKey('sync_shadow_$spaceId');
+    await _local.deleteKey('sync_member_name_$spaceId');
   }
 
   /// Số lô đã coi là gửi (quá hạn chờ, đang nằm trong hàng đợi trên máy)
@@ -520,14 +485,14 @@ class SyncEngine {
   /// Một lô quá hạn chờ: đã xếp hàng trên máy, sẽ tự gửi khi có mạng. Trạng
   /// thái báo đang chờ mạng thay vì "đã đồng bộ".
   void reportQueued() {
-    if (_familyId == null) return;
+    if (_spaceId == null) return;
     _queued++;
     _status.value = SyncStatus.offline;
   }
 
   /// Một lô đã xếp hàng nay server đã nhận.
   void reportLateDone() {
-    if (_familyId == null || _queued == 0) return;
+    if (_spaceId == null || _queued == 0) return;
     _queued--;
     if (_queued == 0) {
       if (_pulled) {
@@ -544,7 +509,7 @@ class SyncEngine {
   /// Server từ chối một lô đã coi là gửi (ví dụ lỗi đến muộn sau khi quá
   /// hạn chờ). Không thử lại; lần đổi sau trên máy sẽ gửi lại.
   void reportLateError(Object error) {
-    if (_familyId == null) return;
+    if (_spaceId == null) return;
     if (_queued > 0) _queued--;
     _status.value = SyncStatus.error;
   }
@@ -568,7 +533,7 @@ class SyncEngine {
   }
 
   void _schedulePush() {
-    if (_familyId == null) return;
+    if (_spaceId == null) return;
     _debounceTimer?.cancel();
     _debounceTimer = Timer(_debounce, () {
       _debounceTimer = null;
@@ -583,7 +548,7 @@ class SyncEngine {
   }
 
   Future<void> _pushNow() async {
-    if (_familyId == null) return;
+    if (_spaceId == null) return;
     // Dữ liệu mẫu (dùng thử) không bao giờ gửi lên.
     if (_state.isExploreMode) return;
     if (!_pulled) {
@@ -593,12 +558,12 @@ class SyncEngine {
       } finally {
         _release();
       }
-      if (_familyId == null) return;
+      if (_spaceId == null) return;
       if (!_pulled && (!_shadowFromDisk || _status.value != SyncStatus.offline)) {
         return;
       }
     }
-    final after = _writableOnly(_projectFamily(_state.toJson()));
+    final after = _writableOnly(_space.project(_state.toJson()));
     if (!_pulled) {
       // Chưa tải được: chỉ gửi các route có trong shadow đã lưu (máy đã
       // biết bản server); route chưa biết chờ lần tải đầu.
@@ -608,14 +573,15 @@ class SyncEngine {
     final ops = diffForScope(
       before: _shadow,
       after: after,
-      scope: _family,
+      scope: _space.scope,
       basePath: _base,
+      routes: _space.routes,
     );
     final uid = _pulled ? _state.authAccount.cloudUid : null;
     final myServer = uid == null ? null : _members?[uid];
     final localName = _state.userProfile.fullName.trim();
     final needsMemberNamePush = _pulled &&
-        _familyId != null &&
+        _spaceId != null &&
         uid != null &&
         myServer != null &&
         localName.isNotEmpty &&
@@ -712,7 +678,7 @@ class SyncEngine {
   /// shadow, để lần tải sau thấy "có trên server, đã bỏ trên máy" và không
   /// thêm lại.
   Object? _sentShadow(String key, Object? old, Object? sent) {
-    final r = syncRoutes[key];
+    final r = _routeFor(key);
     if (r == null || !r.upsertOnly) return _deepCopy(sent);
     switch (r.shape) {
       case RouteShape.list:
@@ -772,22 +738,113 @@ class SyncEngine {
     return out;
   }
 
-  /// Bỏ phần máy này không được ghi: khoá đó giữ đúng như shadow (bản
-  /// server), nên không sinh thao tác và thay đổi chỉ nằm trên máy.
+  /// Bỏ phần máy này không được ghi: khoá hay bản ghi đó giữ đúng như shadow
+  /// (bản server), nên không sinh thao tác và thay đổi chỉ nằm trên máy.
   Map<String, dynamic> _writableOnly(Map<String, dynamic> after) {
-    for (final r in _routes) {
-      if (_writable(r.collection)) continue;
-      if (_shadow.containsKey(r.jsonKey)) {
-        after[r.jsonKey] = _deepCopy(_shadow[r.jsonKey]);
-      } else {
-        after.remove(r.jsonKey);
+    final check = _canWriteItem;
+    for (final r in _space.routes) {
+      if (!_writable(r.collection)) {
+        if (_shadow.containsKey(r.jsonKey)) {
+          after[r.jsonKey] = _deepCopy(_shadow[r.jsonKey]);
+        } else {
+          after.remove(r.jsonKey);
+        }
+        continue;
+      }
+      if (check == null) continue;
+      switch (r.shape) {
+        case RouteShape.list:
+          final afterList = after[r.jsonKey];
+          if (afterList is! List) continue;
+          final shadowList = _shadow[r.jsonKey];
+          final shadowById = <String, Map<String, dynamic>>{
+            if (shadowList is List)
+              for (final item in shadowList)
+                if (_idOf(r, item) case final id?)
+                  if (_inScope(_space.scope, r, item))
+                    id: Map<String, dynamic>.from(item as Map),
+          };
+          final kept = <dynamic>[];
+          final seen = <String>{};
+          for (final item in afterList) {
+            final id = _idOf(r, item);
+            if (id == null) {
+              kept.add(item);
+              continue;
+            }
+            seen.add(id);
+            final afterMap = Map<String, dynamic>.from(item as Map);
+            final beforeMap = shadowById[id];
+            if (beforeMap != null && _deepEq(beforeMap, afterMap)) {
+              kept.add(item);
+              continue;
+            }
+            if (check(r.collection, beforeMap, afterMap)) {
+              kept.add(item);
+            } else if (beforeMap != null) {
+              kept.add(_deepCopy(beforeMap));
+            }
+          }
+          if (!r.upsertOnly) {
+            for (final e in shadowById.entries) {
+              if (seen.contains(e.key)) continue;
+              if (!check(r.collection, e.value, null)) {
+                kept.add(_deepCopy(e.value));
+              }
+            }
+          }
+          after[r.jsonKey] = kept;
+        case RouteShape.mapOfDocs:
+          final afterMap = after[r.jsonKey];
+          if (afterMap is! Map) continue;
+          final shadowRaw = _shadow[r.jsonKey];
+          final shadowMap = shadowRaw is Map
+              ? Map<String, dynamic>.from(shadowRaw)
+              : const <String, dynamic>{};
+          final kept = <String, dynamic>{};
+          final seen = <String>{};
+          for (final e in afterMap.entries) {
+            final k = e.key.toString();
+            if (!_validId(k)) continue;
+            seen.add(k);
+            final hasShadow = shadowMap.containsKey(k) &&
+                _mapValueInScope(_space.scope, r, shadowMap[k]);
+            final shadowVal = hasShadow ? shadowMap[k] : null;
+            if (hasShadow && _deepEq(shadowVal, e.value)) {
+              kept[k] = e.value;
+              continue;
+            }
+            final beforeDoc = hasShadow ? _docData(shadowVal) : null;
+            final afterDoc = _docData(e.value);
+            if (check(r.collection, beforeDoc, afterDoc)) {
+              kept[k] = e.value;
+            } else if (hasShadow) {
+              kept[k] = _deepCopy(shadowVal);
+            }
+          }
+          if (!r.upsertOnly) {
+            for (final e in shadowMap.entries) {
+              final k = e.key.toString();
+              if (seen.contains(k) ||
+                  !_validId(k) ||
+                  !_mapValueInScope(_space.scope, r, e.value)) {
+                continue;
+              }
+              if (!check(r.collection, _docData(e.value), null)) {
+                kept[k] = _deepCopy(e.value);
+              }
+            }
+          }
+          after[r.jsonKey] = kept;
+        case RouteShape.singleDoc:
+          break;
       }
     }
     return after;
   }
 
   Future<void> _saveShadow() async {
-    final id = _familyId;
+    final id = _spaceId;
     if (id == null) return;
     try {
       await _local.writeJson('sync_shadow_$id', _shadow);
@@ -819,12 +876,12 @@ class SyncEngine {
 
   // ---------------------------------------------------------------- Tải về
 
-  /// Tải hết dữ liệu Gia đình từ server rồi trộn với dữ liệu trên máy.
+  /// Tải hết dữ liệu không gian từ server rồi trộn với dữ liệu trên máy.
   Future<void> _pull() async {
     final gen = _gen;
     _pulled = false;
     if (_queued > 0) {
-      if (gen == _gen && _familyId != null) {
+      if (gen == _gen && _spaceId != null) {
         _status.value = SyncStatus.offline;
         _schedulePullRetry();
       }
@@ -834,17 +891,18 @@ class SyncEngine {
     final remoteAll = <String, Map<String, Map<String, dynamic>>>{};
     try {
       saved = await _local.readJson(_shadowKey);
-      for (final r in _routes) {
+      for (final r in _space.routes) {
         // Không tin bộ nhớ đệm: bản thiếu sẽ bị coi là đã xoá ở nơi khác.
         final docs = await _remote.fetchAll('$_base/${r.collection}',
             serverOnly: true);
         remoteAll[r.jsonKey] = {
           for (final e in docs.entries)
-            if (_remoteInScope(r, _strip(e.value))) e.key: _strip(e.value),
+            if (_remoteInScope(_space.scope, r, _strip(e.value)))
+              e.key: _strip(e.value),
         };
       }
     } on RemoteOfflineException {
-      if (gen == _gen && _familyId != null) {
+      if (gen == _gen && _spaceId != null) {
         _status.value = SyncStatus.offline;
         _schedulePullRetry();
       }
@@ -853,38 +911,47 @@ class SyncEngine {
       _status.value = SyncStatus.error;
       return;
     }
-    if (gen != _gen || _familyId == null) return;
+    if (gen != _gen || _spaceId == null) return;
 
     final uid = _state.authAccount.cloudUid;
     CloudMemberInfo? serverSelfMember;
-    if (!_writable('persons') && uid != null && uid.isNotEmpty) {
+    if (_blocksDirectSelfWrite && uid != null && uid.isNotEmpty) {
       try {
         final doc = await _remote.getDoc('$_base/$_membersWatch', uid);
         if (doc != null) {
           serverSelfMember = CloudMemberInfo.fromDoc(uid, _strip(doc));
         }
       } catch (_) {}
-      if (gen != _gen || _familyId == null) return;
+      if (gen != _gen || _spaceId == null) return;
     }
 
     final hasShadow = saved != null;
     final prev = saved ?? const <String, dynamic>{};
-    final local = _state.toJson();
+    final local = _workingJson();
     final partial = <String, dynamic>{};
     final shadow = <String, dynamic>{};
 
     final serverMemberName = serverSelfMember?.name.trim();
-    final myPid = _state.myPersonId.isNotEmpty
-        ? _state.myPersonId
+    final spaceSelfPid = _space.selfPersonId();
+    final myPid = spaceSelfPid.isNotEmpty
+        ? spaceSelfPid
         : (serverSelfMember?.personId ?? '');
-    String? preferredSeniorName;
-    if (!_writable('persons') &&
+    String? preferredSelfName;
+    if (_blocksDirectSelfWrite &&
         uid != null &&
         uid.isNotEmpty &&
         myPid.isNotEmpty) {
       final localProfileName = _state.userProfile.fullName.trim();
-      final localPersonName = _personNameIn(local['persons'], myPid);
-      final shadowPersonName = _personNameIn(prev['persons'], myPid);
+      final localPersonName = _personNameIn(
+        local[_space.selfDocKey],
+        myPid,
+        field: _space.selfNameField,
+      );
+      final shadowPersonName = _personNameIn(
+        prev[_space.selfDocKey],
+        myPid,
+        field: _space.selfNameField,
+      );
       final effectiveLocalName = localProfileName.isNotEmpty
           ? localProfileName
           : (localPersonName ?? '');
@@ -900,9 +967,9 @@ class SyncEngine {
           (serverMemberName == null ||
               serverMemberName.isEmpty ||
               effectiveLocalName != serverMemberName)) {
-        preferredSeniorName = effectiveLocalName;
+        preferredSelfName = effectiveLocalName;
       } else if (serverMemberName != null && serverMemberName.isNotEmpty) {
-        preferredSeniorName = serverMemberName;
+        preferredSelfName = serverMemberName;
       }
     }
 
@@ -927,7 +994,7 @@ class SyncEngine {
       return l;
     }
 
-    for (final r in _routes) {
+    for (final r in _space.routes) {
       final remote = remoteAll[r.jsonKey] ?? const {};
       final lv = _deepCopy(local[r.jsonKey]);
       final sv = prev[r.jsonKey];
@@ -948,7 +1015,7 @@ class SyncEngine {
               continue;
             }
             seen.add(id);
-            if (!_inScope(r, item)) {
+            if (!_inScope(_space.scope, r, item)) {
               out.add(item);
               continue;
             }
@@ -968,16 +1035,17 @@ class SyncEngine {
                 e.value,
           ];
           out.insertAll(0, fresh);
-          if (r.jsonKey == 'persons' &&
-              preferredSeniorName != null &&
+          if (r.jsonKey == _space.selfDocKey &&
+              preferredSelfName != null &&
               myPid.isNotEmpty) {
             for (var i = 0; i < out.length; i++) {
               final entry = out[i];
               if (entry is Map && entry['id']?.toString() == myPid) {
-                if (entry['fullName']?.toString().trim() != preferredSeniorName) {
+                if (entry[_space.selfNameField]?.toString().trim() !=
+                    preferredSelfName) {
                   out[i] = {
                     ...Map<String, dynamic>.from(entry),
-                    'fullName': preferredSeniorName,
+                    _space.selfNameField: preferredSelfName,
                   };
                 }
                 break;
@@ -992,7 +1060,7 @@ class SyncEngine {
           final sm = sv is Map ? sv : const {};
           final out = <String, dynamic>{};
           for (final e in lm.entries) {
-            if (!_validId(e.key) || !_mapValueInScope(r, e.value)) {
+            if (!_validId(e.key) || !_mapValueInScope(_space.scope, r, e.value)) {
               out[e.key] = e.value;
               continue;
             }
@@ -1019,15 +1087,16 @@ class SyncEngine {
           final doc = remote[_singleDocId];
           if (doc == null) break;
           final rem = _unwrap(doc);
-          final l = _singleValue(r, lv);
-          final s = _singleValue(r, sv);
+          final l = _singleValue(_space.scope, r, lv);
+          final s = _singleValue(_space.scope, r, sv);
           final v = resolve(r, l, s, rem, hasRemote: true);
           if (r.spaceSubKey) {
-            shadow[r.jsonKey] = {'family': _deepCopy(rem)};
+            final subKey = _space.scope.name;
+            shadow[r.jsonKey] = {subKey: _deepCopy(rem)};
             if (v != null && !_deepEq(v, l)) {
               partial[r.jsonKey] = {
                 if (lv is Map) ...Map<String, dynamic>.from(lv),
-                'family': v,
+                subKey: v,
               };
             }
           } else {
@@ -1044,8 +1113,8 @@ class SyncEngine {
         _applyPulledOneByOne(partial, local, shadow);
       }
     }
-    if (preferredSeniorName != null) {
-      _state.applyRemoteMemberSelfName(preferredSeniorName);
+    if (preferredSelfName != null) {
+      _space.applyRemoteSelfName(preferredSelfName);
     }
     if (serverMemberName != null && serverMemberName.isNotEmpty) {
       _syncedMemberName = serverMemberName;
@@ -1054,7 +1123,7 @@ class SyncEngine {
     await _persistThenSaveShadow();
     // stop() có thể chen vào lúc đang lưu: khi đó không được đánh dấu là
     // đã tải, kẻo lần start sau (tải lỗi) so với shadow rỗng và gửi hết.
-    if (gen != _gen || _familyId == null) return;
+    if (gen != _gen || _spaceId == null) return;
     _pulled = true;
     _lastSyncedAt = DateTime.now();
     _pullRetryTimer?.cancel();
@@ -1068,7 +1137,7 @@ class SyncEngine {
   /// Tải danh sách người trong nhà rồi đưa vào danh sách thành viên. Lỗi
   /// thì bỏ qua (giữ danh sách đang có; watch sẽ báo khi có thay đổi).
   Future<void> _fetchMembers(int gen) async {
-    if (gen != _gen || _familyId == null) return;
+    if (gen != _gen || _spaceId == null) return;
     if (_membersFetching) {
       _membersDirty = true;
       return;
@@ -1083,7 +1152,7 @@ class SyncEngine {
     } finally {
       if (gen == _gen) _membersFetching = false;
     }
-    if (gen != _gen || _familyId == null) return;
+    if (gen != _gen || _spaceId == null) return;
     _members = {
       for (final e in docs.entries)
         if (CloudMemberInfo.fromDoc(e.key, _strip(e.value)) case final m?)
@@ -1097,7 +1166,7 @@ class SyncEngine {
   }
 
   void _onMembers(List<RemoteChange> changes) {
-    if (_familyId == null) return;
+    if (_spaceId == null) return;
     if (_membersFetching) {
       _membersDirty = true;
       return;
@@ -1105,7 +1174,7 @@ class SyncEngine {
     final members = _members;
     if (members == null) {
       // Chưa có danh sách (lần tải trước lỗi): tải lại cả danh sách. Chưa
-      // tải dữ liệu nhà xong thì lần tải đó sẽ lấy.
+      // tải dữ liệu không gian xong thì lần tải đó sẽ lấy.
       if (_pulled) unawaited(_fetchMembers(_gen));
       return;
     }
@@ -1123,13 +1192,13 @@ class SyncEngine {
 
   void _applyMembers() {
     final members = _members;
-    if (members == null || _familyId == null || !_pulled) return;
+    if (members == null || _spaceId == null || !_pulled) return;
     final uid = _state.authAccount.cloudUid;
-    if (!_writable('persons') && uid != null && uid.isNotEmpty) {
+    if (_blocksDirectSelfWrite && uid != null && uid.isNotEmpty) {
       final serverSelf = members[uid];
       final localName = _state.userProfile.fullName.trim();
       if (serverSelf != null) {
-        if (_hasPendingLocalSeniorName) {
+        if (_hasPendingLocalSelfName) {
           final adjusted = [
             for (final m in members.values)
               m.uid == uid
@@ -1142,21 +1211,21 @@ class SyncEngine {
                   : m,
           ];
           try {
-            _state.applyCloudMembers(adjusted);
+            _space.applyMembers(adjusted);
           } catch (_) {}
           return;
         } else if (serverSelf.name.trim().isNotEmpty &&
             serverSelf.name.trim() != localName) {
           _syncedMemberName = serverSelf.name.trim();
           try {
-            _state.applyRemoteMemberSelfName(serverSelf.name.trim());
+            _space.applyRemoteSelfName(serverSelf.name.trim());
           } catch (_) {}
           _saveAll();
         }
       }
     }
     try {
-      _state.applyCloudMembers(members.values.toList());
+      _space.applyMembers(members.values.toList());
     } catch (_) {}
   }
 
@@ -1169,13 +1238,14 @@ class SyncEngine {
     Map<String, dynamic> shadow,
   ) {
     for (final e in partial.entries) {
-      final r = syncRoutes[e.key]!;
+      final r = _routeFor(e.key);
+      if (r == null) continue;
       try {
         _state.applyRemoteJson({e.key: e.value});
         continue;
       } catch (_) {}
       if (r.shape != RouteShape.list) {
-        final proj = _projectFamily({e.key: local[e.key]});
+        final proj = _space.project({e.key: local[e.key]});
         if (proj.containsKey(e.key)) {
           shadow[e.key] = proj[e.key];
         } else {
@@ -1184,20 +1254,27 @@ class SyncEngine {
         continue;
       }
       final localList = local[e.key] is List ? local[e.key] as List : const [];
+      final preserveExistingInProbe =
+          e.key == 'clanPersons' || e.key == 'clanEdges';
       final good = <dynamic>[];
       final bad = <String>{};
       for (final rec in e.value as List) {
+        final recId = _idOf(r, rec);
+        final probeList = preserveExistingInProbe
+            ? [
+                for (final x in localList)
+                  if (_idOf(r, x) == null || _idOf(r, x) != recId) x,
+                rec,
+              ]
+            : [...good, rec];
         try {
-          _state.applyRemoteJson({
-            e.key: [...good, rec]
-          });
+          _state.applyRemoteJson({e.key: probeList});
           good.add(rec);
           continue;
         } catch (_) {}
-        final id = _idOf(r, rec);
-        if (id == null) continue;
-        bad.add(id);
-        final mine = localList.where((x) => _idOf(r, x) == id).firstOrNull;
+        if (recId == null) continue;
+        bad.add(recId);
+        final mine = localList.where((x) => _idOf(r, x) == recId).firstOrNull;
         if (mine != null) good.add(_deepCopy(mine));
       }
       try {
@@ -1216,7 +1293,7 @@ class SyncEngine {
   // ------------------------------------------------------- Nhận thay đổi
 
   void _onRemote(SyncRoute r, List<RemoteChange> changes) {
-    if (_familyId == null) return;
+    if (_spaceId == null) return;
     if (_hold == 0 && !_pulled) {
       // Chưa tải được từ server: chưa trộn gì (shadow chưa đúng). Có sự kiện
       // nghĩa là có thể đã có mạng: tải lại; lần tải sẽ lấy đủ mọi thứ.
@@ -1239,7 +1316,7 @@ class SyncEngine {
       _retryPull();
       return;
     }
-    while (_held.isNotEmpty && _hold == 0 && _familyId != null) {
+    while (_held.isNotEmpty && _hold == 0 && _spaceId != null) {
       final (r, changes) = _held.removeAt(0);
       _applyRemote(r, changes);
     }
@@ -1258,15 +1335,15 @@ class SyncEngine {
     } catch (_) {
       _status.value = SyncStatus.error;
     }
-    // Cài đặt nhà từ máy khác thay cả danh sách thành viên: đưa lại người
-    // trong nhà trên server vào (máy không phải quản trị không gửi lên).
+    // Cài đặt từ máy khác thay cả danh sách thành viên: đưa lại thành viên
+    // trên server vào (máy không phải quản trị không gửi lên).
     if (r.jsonKey == 'spaceSettings') _applyMembers();
   }
 
   /// false: dữ liệu nhận về không đọc được; không đổi gì.
   bool _applyBatch(SyncRoute r, List<RemoteChange> changes) {
     final key = r.jsonKey;
-    final json = _state.toJson();
+    final json = _workingJson();
     var localChanged = false;
     var pendingLeft = false;
     Object? newLocal;
@@ -1282,8 +1359,8 @@ class SyncEngine {
         var insertAt = 0;
         for (final c in changes) {
           final rem = c.data == null ? null : _strip(c.data!);
-          // Server chỉ nên có dữ liệu Gia đình; bản khác thì bỏ qua.
-          if (rem != null && !_inScope(r, rem)) continue;
+          // Server chỉ nên có dữ liệu thuộc không gian này; bản khác thì bỏ qua.
+          if (rem != null && !_inScope(_space.scope, r, rem)) continue;
           final si = indexIn(sList, c.id);
           final s =
               si == -1 ? null : Map<String, dynamic>.from(sList[si] as Map);
@@ -1300,10 +1377,12 @@ class SyncEngine {
             sList[si] = rem;
           }
 
-          if (l != null && !_inScope(r, l)) continue; // phạm vi khác: để yên
+          if (l != null && !_inScope(_space.scope, r, l)) {
+            continue; // phạm vi khác: để yên
+          }
           // "Của máy này" mà máy lẫn shadow đều không có (ví dụ cài lại app
-          // hay vào lại nhà với cùng mã máy): coi như bản ghi mới từ nơi
-          // khác, không phải lệnh xoá đang chờ gửi.
+          // hay vào lại không gian với cùng mã máy): coi như bản ghi mới từ
+          // nơi khác, không phải lệnh xoá đang chờ gửi.
           final foreignAdd = l == null && s == null && rem != null;
           // Chỉ thêm và sửa: bản đã bỏ trên máy (shadow có, máy không có)
           // thì sửa từ nơi khác cũng không thêm lại.
@@ -1348,7 +1427,9 @@ class SyncEngine {
             Map<String, dynamic>.from(_shadow[key] as Map? ?? const {});
         for (final c in changes) {
           final rem = c.data == null ? null : _unwrap(_strip(c.data!));
-          if (c.data != null && !_mapValueInScope(r, rem)) continue;
+          if (c.data != null && !_mapValueInScope(_space.scope, r, rem)) {
+            continue;
+          }
           final foreignAdd = c.data != null &&
               !map.containsKey(c.id) &&
               !sMap.containsKey(c.id);
@@ -1357,7 +1438,8 @@ class SyncEngine {
           } else {
             sMap[c.id] = rem;
           }
-          if (map.containsKey(c.id) && !_mapValueInScope(r, map[c.id])) {
+          if (map.containsKey(c.id) &&
+              !_mapValueInScope(_space.scope, r, map[c.id])) {
             continue;
           }
           if (c.fromThisDevice && !foreignAdd) {
@@ -1374,13 +1456,14 @@ class SyncEngine {
         newShadow = sMap;
         newLocal = map;
       case RouteShape.singleDoc:
+        final subKey = _space.scope.name;
         for (final c in changes) {
           if (c.id != _singleDocId || c.data == null) continue;
           final rem = _unwrap(_strip(c.data!));
           newShadow = r.spaceSubKey
-              ? {'family': _deepCopy(rem)}
+              ? {subKey: _deepCopy(rem)}
               : _deepCopy(rem);
-          final l = _singleValue(r, json[key]);
+          final l = _singleValue(_space.scope, r, json[key]);
           if (c.fromThisDevice) {
             if (!_deepEq(l, rem)) pendingLeft = true;
             continue;
@@ -1389,7 +1472,7 @@ class SyncEngine {
               ? {
                   if (json[key] is Map)
                     ...Map<String, dynamic>.from(json[key] as Map),
-                  'family': _deepCopy(rem),
+                  subKey: _deepCopy(rem),
                 }
               : _deepCopy(rem);
           localChanged = true;

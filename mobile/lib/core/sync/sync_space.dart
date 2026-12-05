@@ -1,0 +1,234 @@
+/// Cấu hình không gian đồng bộ (Gia đình hoặc Dòng họ) cho [SyncEngine].
+/// Thuần Dart, không phụ thuộc Firebase.
+library;
+
+import '../state/app_state.dart';
+import 'cloud_member_info.dart';
+import 'genealogy_projection.dart';
+import 'sync_routes.dart';
+
+/// Collection ông bà (mức 'senior') được ghi. Giống firebase/firestore.rules.
+const seniorWritableCollections = {'medTakes', 'familyMessages', 'eventRsvps'};
+
+/// Collection chỉ quản trị được ghi. Giống firebase/firestore.rules.
+const adminOnlyCollections = {'spaceSettings', 'members'};
+
+/// Mức [level] trên server có được ghi [collection] không. Chưa biết mức
+/// (null) thì không chặn: server tự quyết.
+bool cloudLevelCanWrite(String? level, String collection) {
+  switch (level) {
+    case null:
+    case 'admin':
+      return true;
+    case 'senior':
+      return seniorWritableCollections.contains(collection);
+    default:
+      return !adminOnlyCollections.contains(collection);
+  }
+}
+
+final List<SyncRoute> _familyRoutes =
+    List<SyncRoute>.unmodifiable(SyncRoutes.forScope(SyncScope.family));
+
+final List<SyncRoute> _clanRealRoutes =
+    List<SyncRoute>.unmodifiable(SyncRoutes.forScope(SyncScope.clan));
+
+final List<SyncRoute> _clanRoutes = List<SyncRoute>.unmodifiable([
+  ..._clanRealRoutes,
+  ...clanVirtualRoutes.values,
+]);
+
+dynamic _deepCopy(dynamic v) {
+  if (v is Map) {
+    return <String, dynamic>{
+      for (final e in v.entries) e.key.toString(): _deepCopy(e.value),
+    };
+  }
+  if (v is List) return [for (final x in v) _deepCopy(x)];
+  return v;
+}
+
+bool _validId(String id) =>
+    id.isNotEmpty && !id.contains('/') && id != '.' && id != '..';
+
+String? _idOf(SyncRoute r, Object? item) {
+  if (item is! Map) return null;
+  final id = item[r.idField]?.toString() ?? '';
+  return _validId(id) ? id : null;
+}
+
+bool _inScope(SyncScope scope, SyncRoute r, Object? item) =>
+    item is Map && scopeOfItem(r, Map<String, dynamic>.from(item)) == scope;
+
+bool _mapValueInScope(SyncScope scope, SyncRoute r, Object? v) => v is Map
+    ? scopeOfItem(r, Map<String, dynamic>.from(v)) == scope
+    : r.defaultScope == scope;
+
+/// Mã người (effectivePersonId) của các thành viên Gia đình trong
+/// `spaceSettings.family.members` của một bản JSON FamilyHubState.
+Set<String> _familyPersonIds(Map<String, dynamic> json) {
+  final spaces = json['spaceSettings'];
+  final family = spaces is Map ? spaces['family'] : null;
+  final members = family is Map ? family['members'] : null;
+  final out = <String>{};
+  if (members is! List) return out;
+  for (final m in members) {
+    if (m is! Map) continue;
+    final pid = m['personId']?.toString() ?? '';
+    final id = pid.isNotEmpty ? pid : (m['id']?.toString() ?? '');
+    if (id.isNotEmpty) out.add(id);
+  }
+  return out;
+}
+
+Map<String, dynamic> _projectRoutes(
+  SyncScope scope,
+  List<SyncRoute> routes,
+  Map<String, dynamic> json, {
+  Set<String> Function(Map<String, dynamic>)? personFilter,
+}) {
+  final out = <String, dynamic>{};
+  Set<String>? onlyPersons;
+  for (final r in routes) {
+    if (!json.containsKey(r.jsonKey)) continue;
+    final v = json[r.jsonKey];
+    switch (r.shape) {
+      case RouteShape.list:
+        if (v is! List) continue;
+        final onlyIds = (r.jsonKey == 'persons' && personFilter != null)
+            ? (onlyPersons ??= personFilter(json))
+            : null;
+        out[r.jsonKey] = [
+          for (final item in v)
+            if (_idOf(r, item) case final id?)
+              if (_inScope(scope, r, item) &&
+                  (onlyIds == null || onlyIds.contains(id)))
+                _deepCopy(item),
+        ];
+      case RouteShape.mapOfDocs:
+        if (v is! Map) continue;
+        out[r.jsonKey] = <String, dynamic>{
+          for (final e in v.entries)
+            if (_validId(e.key.toString()) &&
+                _mapValueInScope(scope, r, e.value))
+              e.key.toString(): _deepCopy(e.value),
+        };
+      case RouteShape.singleDoc:
+        if (r.spaceSubKey) {
+          final subKey = scope.name;
+          if (v is Map && v[subKey] != null) {
+            out[r.jsonKey] = {subKey: _deepCopy(v[subKey])};
+          }
+        } else {
+          out[r.jsonKey] = _deepCopy(v);
+        }
+    }
+  }
+  return out;
+}
+
+/// Phần Gia đình của một bản JSON FamilyHubState (bản sao sâu).
+///
+/// `persons`: chỉ người trong danh sách thành viên Gia đình. Người chỉ thuộc
+/// dòng họ (có thể có số điện thoại) không bao giờ lên server.
+Map<String, dynamic> _projectFamily(Map<String, dynamic> json) =>
+    _projectRoutes(
+      SyncScope.family,
+      _familyRoutes,
+      json,
+      personFilter: _familyPersonIds,
+    );
+
+/// Phần Dòng họ của một bản JSON FamilyHubState (bản sao sâu), kèm 3 khoá ảo
+/// `clanPersons`, `clanEdges`, `treeEdits` chiếu từ `genealogy`.
+Map<String, dynamic> _projectClan(
+  Map<String, dynamic> json,
+  String clanSide,
+) {
+  final out = _projectRoutes(SyncScope.clan, _clanRealRoutes, json);
+  final rawGen = json['genealogy'];
+  if (rawGen is Map) {
+    final projected = projectGenealogy(
+      Map<String, dynamic>.from(rawGen),
+      clanSide: clanSide,
+    );
+    for (final entry in clanVirtualRoutes.entries) {
+      final list = projected[entry.key];
+      if (list is List) {
+        out[entry.key] = [
+          for (final item in list)
+            if (_idOf(entry.value, item) != null) _deepCopy(item),
+        ];
+      }
+    }
+  }
+  return out;
+}
+
+class SyncSpaceConfig {
+  const SyncSpaceConfig({
+    required this.scope,
+    required this.rootCollection,
+    required this.routes,
+    required this.project,
+    required this.canWriteCollection,
+    required this.blocksDirectSelfWrite,
+    required this.selfPersonId,
+    required this.selfDocKey,
+    required this.selfNameField,
+    required this.applyRemoteSelfName,
+    required this.applyMembers,
+  });
+
+  final SyncScope scope;
+  final String rootCollection;
+  final List<SyncRoute> routes;
+  final Map<String, dynamic> Function(Map<String, dynamic> stateJson) project;
+  final bool Function(String collection) canWriteCollection;
+  final bool Function() blocksDirectSelfWrite;
+  final String Function() selfPersonId;
+  final String selfDocKey;
+  final String selfNameField;
+  final void Function(String name) applyRemoteSelfName;
+  final void Function(List<CloudMemberInfo> members) applyMembers;
+
+  static SyncSpaceConfig family(FamilyHubState state) => SyncSpaceConfig(
+        scope: SyncScope.family,
+        rootCollection: 'families',
+        routes: _familyRoutes,
+        project: _projectFamily,
+        canWriteCollection: (collection) =>
+            cloudLevelCanWrite(state.authAccount.cloudLevel, collection),
+        blocksDirectSelfWrite: () =>
+            !cloudLevelCanWrite(state.authAccount.cloudLevel, 'persons'),
+        selfPersonId: () => state.myPersonId,
+        selfDocKey: 'persons',
+        selfNameField: 'fullName',
+        applyRemoteSelfName: state.applyRemoteMemberSelfName,
+        applyMembers: state.applyCloudMembers,
+      );
+
+  static SyncSpaceConfig clan(
+    FamilyHubState state, {
+    required String Function() clanSide,
+    bool Function(String collection)? canWriteCollection,
+    bool Function()? blocksDirectSelfWrite,
+    String Function()? selfPersonId,
+    void Function(String name)? applyRemoteSelfName,
+    void Function(List<CloudMemberInfo> members)? applyMembers,
+  }) =>
+      SyncSpaceConfig(
+        scope: SyncScope.clan,
+        rootCollection: 'clans',
+        routes: _clanRoutes,
+        project: (json) => _projectClan(json, clanSide()),
+        canWriteCollection: canWriteCollection ?? (_) => true,
+        blocksDirectSelfWrite: blocksDirectSelfWrite ?? () => false,
+        selfPersonId: selfPersonId ?? () => state.myPersonId,
+        selfDocKey: 'clanPersons',
+        selfNameField: 'name',
+        applyRemoteSelfName:
+            applyRemoteSelfName ?? state.applyRemoteMemberSelfName,
+        applyMembers: applyMembers ?? (_) {},
+      );
+}
