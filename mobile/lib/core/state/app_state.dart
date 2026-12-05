@@ -3506,6 +3506,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   void _clearToEmptyState() {
     _careCache = null;
     _careCacheRevision = -1;
+    _careCacheDayKey = null;
     _calendarCache.clear();
     _calendarCacheRevision = -1;
     _directLineCache = null;
@@ -4739,6 +4740,32 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   void restartOnboarding() {
     _authAccount = _authAccount.copyWith(onboardingCompleted: false);
     _commit();
+  }
+
+  /// Xoá sạch toàn bộ dữ liệu tài khoản trên máy (nhà, hồ sơ, cây gia phả,
+  /// Cá nhân, Dòng họ, Két kèm tệp mã hoá, PIN két, nhắc giờ và hai khoá lưu trữ)
+  /// để đưa về màn chào trống hoàn toàn. Không ghi lại [storageKey] và không
+  /// phát [localChanges].
+  Future<void> clearAllAccountData() async {
+    _persistDebounceTimer?.cancel();
+    _persistDebounceTimer = null;
+    for (final d in List<VaultDocument>.from(_vaultDocs)) {
+      try {
+        await cryptoService.deleteStoredFile(d.encryptedFilePath);
+      } catch (_) {}
+      for (final pth in d.pagePaths) {
+        try {
+          await cryptoService.deleteStoredFile(pth);
+        } catch (_) {}
+      }
+    }
+    lockSecurityNow();
+    await alarmService.cancelAll().catchError((Object _) {});
+    _clearToEmptyState();
+    await storage.deleteKey(storageKey).catchError((Object _) {});
+    await storage.deleteKey(demoStorageKey).catchError((Object _) {});
+    _invalidateComputedCaches();
+    notifyListeners();
   }
 
   /// Xong màn chào nhờ vào (lại) một nhà trên server: dữ liệu Gia đình đã

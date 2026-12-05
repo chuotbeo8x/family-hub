@@ -960,15 +960,16 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
                       minimumSize: const Size(0, 28),
+                      textStyle: const TextStyle(
+                        fontSize: HubFontSize.caption,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     onPressed: () async {
                       HubHaptics.selection();
                       await state.exitExploreMode();
                     },
-                    child: const Text(
-                      'Tạo gia đình thật',
-                      style: TextStyle(fontSize: HubFontSize.caption, fontWeight: FontWeight.w700),
-                    ),
+                    child: hubButtonLabel('Thoát dùng thử'),
                   ),
                 ],
               ),

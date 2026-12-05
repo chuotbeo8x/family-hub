@@ -1148,7 +1148,7 @@ void main() {
 
       expect(state.needsOnboarding, isFalse);
       expect(state.isExploreMode, isTrue);
-      expect(find.text('Tạo gia đình thật'), findsOneWidget);
+      expect(find.text('Thoát dùng thử'), findsOneWidget);
     });
   });
 

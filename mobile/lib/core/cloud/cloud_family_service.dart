@@ -400,7 +400,8 @@ class CloudFamilyService {
       });
 
   /// Rời nhà: gửi nốt thay đổi chưa gửi, bỏ mình khỏi nhà trên server, rồi
-  /// dọn máy như [signOutAndClear].
+  /// dọn dữ liệu Gia đình trên máy (giữ lại Cá nhân, Két, hồ sơ và phiên
+  /// Firebase).
   ///
   /// Mất mạng: với Firestore (có lưu tạm offline) lệnh rời nhà được xếp
   /// hàng, quá 8 giây thì coi như đã gửi và máy vẫn được dọn; Firestore tự
@@ -420,13 +421,16 @@ class CloudFamilyService {
         await _clearLocal(fid);
       });
 
-  /// Gửi nốt thay đổi chưa gửi (lỗi thì bỏ qua), dừng đồng bộ, xoá dữ liệu
-  /// Gia đình trên máy (Cá nhân và Két giữ nguyên), quên shadow của nhà,
-  /// bỏ gắn tài khoản. Không xoá gì trên server. Việc đăng xuất Firebase do
-  /// bên gọi làm (AuthService.signOut).
+  /// Gửi nốt thay đổi chưa gửi (lỗi thì bỏ qua), dừng đồng bộ, quên shadow
+  /// của nhà, rồi xoá sạch mọi dữ liệu tài khoản trên máy (nhà, hồ sơ, cây,
+  /// Cá nhân, Két). Không xoá gì trên server. Việc đăng xuất Firebase do bên
+  /// gọi làm (AuthService.signOut).
   Future<void> signOutAndClear() async {
     await _flush();
-    await _clearLocal(_state.cloudFamilyId);
+    final fid = _state.cloudFamilyId;
+    await _sync.stop();
+    if (fid != null) await _sync.forgetShadow(fid);
+    await _state.clearAllAccountData();
   }
 
   Future<void> _flush() async {

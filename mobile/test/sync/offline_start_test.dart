@@ -204,6 +204,9 @@ void main() {
     await cloud.signOutAndClear();
     await _settle();
     expect(_taskIds(a.state), isNot(contains('ta')));
+    expect(a.state.needsOnboarding, isTrue);
+    expect(a.state.isCloudBound, isFalse);
+    expect(await a.store.readJson(FamilyHubState.storageKey), isNull);
     expect(_opIds(a.remote.queued), ['ta']);
     for (final batch in a.remote.queued) {
       expect(batch.whereType<DeleteOp>(), isEmpty);

@@ -1,14 +1,19 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:family_hub/core/auth/auth_service.dart';
 import 'package:family_hub/core/cloud/cloud_family_service.dart';
+import 'package:family_hub/core/notifications/local_alarm_service.dart';
+import 'package:family_hub/core/security/vault_crypto_service.dart';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
 import 'package:family_hub/core/sync/remote_store.dart';
 import 'package:family_hub/core/sync/sync_engine.dart';
 import 'package:family_hub/core/sync/sync_routes.dart';
+import 'package:family_hub/features/genealogy/data/genealogy_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Giờ giả dùng chung cho mọi máy trong một test.
@@ -402,58 +407,173 @@ void main() {
 
   group('Đăng xuất và rời nhà', () {
     test(
-        'signOutAndClear: Gia đình trên máy rỗng; Cá nhân, Két còn nguyên; '
-        'xoá shadow; không xoá gì trên server', () async {
+        'signOutAndClear xoá sạch dữ liệu tài khoản trên máy (nhà, hồ sơ, cây + history, '
+        'Cá nhân, Dòng họ, Két + file trên đĩa, PIN két, nhắc giờ, cả 2 khoá storage), '
+        'không phát localChanges và không xoá trên server', () async {
+      final tempDir = Directory.systemTemp.createTempSync('fh_signout_vault_');
+      addTearDown(() {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      });
+      final crypto = VaultCryptoService();
+      final enc = crypto.encryptBytes(Uint8List.fromList([10, 20, 30, 40]));
+      final encFile = File('${tempDir.path}/doc_main.enc')
+        ..writeAsBytesSync(enc.cipherBytes);
+      final pageFile = File('${tempDir.path}/doc_page2.enc')
+        ..writeAsBytesSync(enc.cipherBytes);
+
       final fid = await a.cloud.createFamily(a.user);
       a.state.addShoppingText('Cà chua 1kg');
       a.state.addTask(_task('t_fam', 'Rửa bát'));
+      a.state.addTask(_task('t_pers', 'Đọc sách', space: AppSpace.personal));
+      a.state.createClan(name: 'Họ Nguyễn');
       a.state.addTask(_task('t_clan', 'Giỗ họ', space: AppSpace.clan));
       a.state.addExpense(_expense('e_fam', 'Đi chợ', family: true));
       a.state.addExpense(_expense('e_me', 'Cà phê', family: false));
       a.state.addSharedNote('Mật khẩu riêng', 'chỉ mình tôi',
           spaceOwner: 'PERSONAL');
-      a.state.addVaultDocument(const VaultDocument(
+      a.state.updateUserProfile(
+        a.state.userProfile.copyWith(
+          fullName: 'Nguyễn Văn A',
+          province: 'Hà Nội',
+          phone: '0901112223',
+        ),
+      );
+      final selfTreeId = a.state.genealogy.members.first.id;
+      a.state.genealogy.addMember(
+        ClanMember(
+          id: 'gm_child_a',
+          name: 'Nguyễn Con A',
+          relation: 'Con trai',
+          branch: 'Chi chính',
+          generation: 3,
+          isAlive: true,
+          parentId: selfTreeId,
+        ),
+      );
+      a.state.genealogy.updateMember(
+        a.state.genealogy.members.first.copyWith(biography: 'Tiểu sử'),
+      );
+      expect(a.state.genealogy.history, isNotEmpty);
+
+      a.state.addVaultDocument(VaultDocument(
         id: 'v1',
         title: 'CCCD',
         type: 'CCCD',
-        encryptedSize: '',
-        updatedAt: '',
-        spaceOwner: 'FAMILY',
+        encryptedSize: '1 KB',
+        updatedAt: '05/12/2026',
+        spaceOwner: 'PERSONAL',
+        encryptedFilePath: encFile.path,
+        pagePaths: [pageFile.path],
+        ivBase64: enc.ivBase64,
       ));
+      a.state.updateAppPin('5678');
+      a.state.markSecurityUnlocked();
+      await a.state.addMedicineDose(
+        title: 'Thuốc sáng',
+        timeLabel: '08:00',
+        dosage: '1 viên',
+        memberName: 'Nguyễn Văn A',
+        spaceOwner: AppSpace.personal,
+      );
+
       await a.engine.flush();
       await _settle();
+      await a.state.flushPersistence();
+      await a.store.writeJson(FamilyHubState.demoStorageKey, {'demo': true});
       expect(await a.store.readJson('sync_shadow_$fid'), isNotNull);
+      expect(await a.store.readJson(FamilyHubState.storageKey), isNotNull);
+      expect(await a.store.readJson(FamilyHubState.demoStorageKey), isNotNull);
+
       final serverTasks = await a.remote.fetchAll('families/$fid/tasks');
-      final before = a.state.toJson();
       final ops = backend.opsApplied;
+      var emitted = 0;
+      final sub = a.state.localChanges.listen((_) => emitted++);
 
       await a.cloud.signOutAndClear();
       await _settle();
+      await sub.cancel();
 
-      expect(a.state.shoppingList, isEmpty);
-      expect(a.state.tasks.map((t) => t.id), ['t_clan']);
-      expect(a.state.expenses.map((e) => e.id), ['e_me']);
-      expect(a.state.sharedNotes.map((n) => n.title), ['Mật khẩu riêng']);
-      expect(a.state.vaultDocs.map((d) => d.id), ['v1']);
+      expect(emitted, 0);
+      expect(a.state.needsOnboarding, isTrue);
       expect(a.state.isCloudBound, isFalse);
+      expect(a.state.isExploreMode, isFalse);
       expect(a.state.cloudFamilyId, isNull);
       expect(a.state.authAccount.cloudUid, isNull);
+      expect(a.state.authAccount.claimedPersonId, isNull);
+      expect(a.state.authAccount.email, isEmpty);
+      expect(a.state.authAccount.displayName, isEmpty);
+      expect(a.state.userProfile.fullName, isEmpty);
+      expect(a.state.userProfile.phone, isEmpty);
+      expect(a.state.userProfile.province, isEmpty);
+      expect(a.state.userProfile.linkedGenealogyMemberId, isEmpty);
+      expect(a.state.genealogy.members, isEmpty);
+      expect(a.state.genealogy.edges, isEmpty);
+      expect(a.state.genealogy.egoMemberId, isEmpty);
+      expect(a.state.genealogy.history, isEmpty);
+      expect(a.state.allPersons, isEmpty);
+      expect(a.state.shoppingList, isEmpty);
+      expect(a.state.tasks, isEmpty);
+      expect(a.state.expenses, isEmpty);
+      expect(a.state.sharedNotes, isEmpty);
+      expect(a.state.vaultDocs, isEmpty);
+      expect(a.state.vaultAuditLogs, isEmpty);
+      expect(a.state.medicineDoses, isEmpty);
+      expect(a.state.hasClan, isFalse);
+      expect(a.state.appSettings.vaultPin, isEmpty);
+      expect(a.state.appSettings.vaultPinInitialized, isFalse);
+      expect(a.state.needsInitialPinSetup, isTrue);
+      expect(a.state.isSecuritySessionUnlocked, isFalse);
+      expect(encFile.existsSync(), isFalse);
+      expect(pageFile.existsSync(), isFalse);
+      expect((a.state.alarmService as MockLocalAlarmService).cancelAllCalls,
+          greaterThanOrEqualTo(1));
       expect(a.engine.status.value, SyncStatus.off);
       expect(await a.store.readJson('sync_shadow_$fid'), isNull);
+      expect(await a.store.readJson(FamilyHubState.storageKey), isNull);
+      expect(await a.store.readJson(FamilyHubState.demoStorageKey), isNull);
 
       // Server không bị xoá gì.
       expect(backend.opsApplied, ops);
       expect(await a.remote.fetchAll('families/$fid/tasks'), serverTasks);
 
-      final after = a.state.toJson();
-      for (final k in _keptKeys) {
-        if (k == 'authAccount') continue; // đã bỏ gắn nhà
-        expect(jsonEncode(after[k]), jsonEncode(before[k]), reason: k);
-      }
-      // Dữ liệu đã lưu xuống máy.
+      // Mở lại app từ đầu vẫn trống hoàn toàn.
       await a.reopen();
-      expect(a.state.shoppingList, isEmpty);
+      expect(a.state.needsOnboarding, isTrue);
       expect(a.state.isCloudBound, isFalse);
+      expect(a.state.shoppingList, isEmpty);
+      expect(a.state.tasks, isEmpty);
+      expect(a.state.expenses, isEmpty);
+      expect(a.state.vaultDocs, isEmpty);
+      expect(a.state.genealogy.members, isEmpty);
+      expect(await a.store.readJson(FamilyHubState.storageKey), isNull);
+    });
+
+    test(
+        'clearAllAccountData xoá sạch trực tiếp, huỷ timer lưu đang chờ và không ghi lại storageKey',
+        () async {
+      final alarms = MockLocalAlarmService();
+      final store = MemoryKeyValueStore();
+      final state = FamilyHubState(storage: store, alarmService: alarms);
+      state.completeOnboardingCreateNew(
+        fullName: 'Người Dùng',
+        familyName: 'Nhà Riêng',
+      );
+      state.addSharedNote('Ghi chú', 'Nội dung', spaceOwner: 'PERSONAL');
+      await store.writeJson(FamilyHubState.demoStorageKey, {'demo': true});
+      var emitted = 0;
+      final sub = state.localChanges.listen((_) => emitted++);
+
+      await state.clearAllAccountData();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await sub.cancel();
+
+      expect(emitted, 0);
+      expect(state.needsOnboarding, isTrue);
+      expect(state.sharedNotes, isEmpty);
+      expect(alarms.cancelAllCalls, 1);
+      expect(await store.readJson(FamilyHubState.storageKey), isNull);
+      expect(await store.readJson(FamilyHubState.demoStorageKey), isNull);
+      state.dispose();
     });
 
     test(
@@ -493,8 +613,17 @@ void main() {
       expect(a.state.categoryBudgetsFor(AppSpace.personal)['Cà phê'], 700000);
     });
 
-    test('leaveFamily: xoá members/{uid}, dọn dữ liệu Gia đình trên máy',
+    test(
+        'leaveFamily: xoá members/{uid} và users/{uid}, dọn dữ liệu Gia đình trên máy, '
+        'giữ nguyên Cá nhân, Két (cả file trên đĩa), hồ sơ và không cần onboarding lại',
         () async {
+      final tempDir = Directory.systemTemp.createTempSync('fh_leave_vault_');
+      addTearDown(() {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      });
+      final encFile = File('${tempDir.path}/b_doc.enc')
+        ..writeAsBytesSync([1, 2, 3, 4]);
+
       final fid = await a.cloud.createFamily(a.user);
       a.state.addShoppingText('Cà chua 1kg');
       await a.engine.flush();
@@ -503,17 +632,107 @@ void main() {
       await _settle();
       expect(b.state.shoppingList, isNotEmpty);
 
+      b.state.addTask(_task('t_b_pers', 'Việc riêng B', space: AppSpace.personal));
+      b.state.addExpense(_expense('e_b_me', 'Ăn sáng', family: false));
+      b.state.addSharedNote('Ghi chú B', 'Riêng tư', spaceOwner: 'PERSONAL');
+      b.state.addVaultDocument(VaultDocument(
+        id: 'vb_1',
+        title: 'Bằng lái B',
+        type: 'Bằng lái',
+        encryptedSize: '1 KB',
+        updatedAt: '05/12/2026',
+        spaceOwner: 'PERSONAL',
+        encryptedFilePath: encFile.path,
+      ));
+      b.state.updateAppPin('4321');
+      await b.state.addMedicineDose(
+        title: 'Thuốc gia đình',
+        timeLabel: '20:00',
+        dosage: '1 viên',
+        memberName: 'Người B',
+        spaceOwner: AppSpace.family,
+      );
+
       await b.cloud.leaveFamily();
       await _settle();
 
       expect(await a.remote.getDoc('families/$fid/members', 'uid_B'), isNull);
+      expect(await a.remote.getDoc('users', 'uid_B'), isNull);
       expect(
           await a.remote.getDoc('families/$fid/members', 'uid_A'), isNotNull);
       expect(b.state.shoppingList, isEmpty);
+      expect(b.state.medicineDoses, isEmpty);
       expect(b.state.isCloudBound, isFalse);
+      expect(b.state.needsOnboarding, isFalse);
+      expect(b.state.userProfile.fullName, 'Người B');
+      expect(b.state.tasks.map((t) => t.id), ['t_b_pers']);
+      expect(b.state.expenses.map((e) => e.id), ['e_b_me']);
+      expect(b.state.sharedNotes.map((n) => n.title), ['Ghi chú B']);
+      expect(b.state.vaultDocs.map((v) => v.id), ['vb_1']);
+      expect(encFile.existsSync(), isTrue);
+      expect(b.state.verifyAppPin('4321'), isTrue);
       expect(await b.store.readJson('sync_shadow_$fid'), isNull);
       // A vẫn còn dữ liệu.
       expect(a.state.shoppingList, isNotEmpty);
+    });
+
+    test(
+        'Đăng xuất tài khoản A rồi đăng nhập tài khoản B trên cùng thiết bị: '
+        'không còn bất kỳ dữ liệu nào của A kể cả khi mở lại app', () async {
+      final fidA = await a.cloud.createFamily(a.user);
+      a.state.addTask(_task('t_a_fam', 'Việc nhà A'));
+      a.state.addTask(_task('t_a_pers', 'Việc riêng A', space: AppSpace.personal));
+      a.state.addExpense(_expense('e_a_me', 'Chi riêng A', family: false));
+      a.state.addSharedNote('Bí mật của A', 'Chỉ A biết', spaceOwner: 'PERSONAL');
+      a.state.addVaultDocument(const VaultDocument(
+        id: 'va_1',
+        title: 'Sổ đỏ của A',
+        type: 'Sổ Đỏ',
+        encryptedSize: '1 KB',
+        updatedAt: '05/12/2026',
+        spaceOwner: 'PERSONAL',
+      ));
+      a.state.updateAppPin('9999');
+      await a.engine.flush();
+      await _settle();
+
+      await a.cloud.signOutAndClear();
+      await _settle();
+
+      // Tài khoản B dùng cùng bộ nhớ store trên thiết bị.
+      const userB = AuthUser(uid: 'uid_B_other', displayName: 'Người B');
+      final deviceB = _Device('A', backend, clock, uid: 'uid_B_other')
+        ..state = a.state;
+      a.state.completeOnboardingCreateNew(
+        fullName: 'Người B',
+        familyName: 'Nhà B',
+      );
+      deviceB._wire();
+      final fidB = await deviceB.cloud.createFamily(userB);
+      await deviceB.engine.flush();
+      await deviceB.state.flushPersistence();
+      await _settle();
+
+      expect(fidB, isNot(fidA));
+      expect(deviceB.state.tasks, isEmpty);
+      expect(deviceB.state.expenses, isEmpty);
+      expect(deviceB.state.sharedNotes, isEmpty);
+      expect(deviceB.state.vaultDocs, isEmpty);
+      expect(deviceB.state.appSettings.vaultPin, isEmpty);
+      expect(deviceB.state.userProfile.fullName, 'Người B');
+      expect(deviceB.state.genealogy.members.map((m) => m.name), ['Người B']);
+
+      final reopened = FamilyHubState(storage: a.store);
+      await reopened.loadFromStorage(enableFirstRunOnboarding: true);
+      expect(reopened.cloudFamilyId, fidB);
+      expect(reopened.userProfile.fullName, 'Người B');
+      expect(reopened.tasks, isEmpty);
+      expect(reopened.expenses, isEmpty);
+      expect(reopened.sharedNotes, isEmpty);
+      expect(reopened.vaultDocs, isEmpty);
+      expect(reopened.appSettings.vaultPin, isEmpty);
+      await deviceB.engine.stop();
+      reopened.dispose();
     });
   });
 

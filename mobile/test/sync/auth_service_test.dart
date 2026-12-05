@@ -1,5 +1,61 @@
 import 'package:family_hub/core/auth/auth_service.dart';
+import 'package:family_hub/core/auth/firebase_auth_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+// ignore: depend_on_referenced_packages
+import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
+
+class _FakeGoogleSignInPlatform extends GoogleSignInPlatform {
+  final List<InitParameters> initCalls = [];
+  int signOutCalls = 0;
+  bool throwOnSignOut = false;
+
+  @override
+  Future<void> init(InitParameters params) async {
+    initCalls.add(params);
+  }
+
+  @override
+  Future<void> signOut(SignOutParams params) async {
+    signOutCalls++;
+    if (throwOnSignOut) {
+      throw const GoogleSignInException(
+        code: GoogleSignInExceptionCode.unknownError,
+        description: 'test sign out error',
+      );
+    }
+  }
+
+  @override
+  Future<AuthenticationResults?> attemptLightweightAuthentication(
+    AttemptLightweightAuthenticationParameters params,
+  ) =>
+      throw UnimplementedError();
+
+  @override
+  bool supportsAuthenticate() => false;
+
+  @override
+  Future<AuthenticationResults> authenticate(AuthenticateParameters params) =>
+      throw UnimplementedError();
+
+  @override
+  bool authorizationRequiresUserInteraction() => false;
+
+  @override
+  Future<ClientAuthorizationTokenData?> clientAuthorizationTokensForScopes(
+    ClientAuthorizationTokensForScopesParameters params,
+  ) =>
+      throw UnimplementedError();
+
+  @override
+  Future<ServerAuthorizationTokenData?> serverAuthorizationTokensForScopes(
+    ServerAuthorizationTokensForScopesParameters params,
+  ) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> disconnect(DisconnectParams params) => throw UnimplementedError();
+}
 
 Future<void> expectFailure(Future<Object?> f, String msg) async {
   try {
@@ -110,5 +166,79 @@ void main() {
     await s.signInWithGoogle();
     expect(await s.verifySession(), isTrue);
     await sub.cancel();
+  });
+
+  group('FirebaseAuthService.signOut luôn thoát Google', () {
+    test(
+        'mô phỏng cold restart (chưa signInWithGoogle trong phiên): luôn khởi tạo GoogleSignIn và gọi signOut trước khi thoát Firebase',
+        () async {
+      final prevPlatform = GoogleSignInPlatform.instance;
+      final fakeGoogle = _FakeGoogleSignInPlatform();
+      GoogleSignInPlatform.instance = fakeGoogle;
+      addTearDown(() => GoogleSignInPlatform.instance = prevPlatform);
+
+      var firebaseSignOutCalls = 0;
+      final service = FirebaseAuthService(
+        signOutFirebase: () async {
+          firebaseSignOutCalls++;
+        },
+      );
+
+      await service.signOut();
+
+      expect(fakeGoogle.initCalls.length, 1);
+      expect(fakeGoogle.initCalls.single.serverClientId, kGoogleServerClientId);
+      expect(fakeGoogle.signOutCalls, 1);
+      expect(firebaseSignOutCalls, 1);
+
+      // Lần 2 không gọi initialize lại, nhưng vẫn gọi Google signOut.
+      await service.signOut();
+      expect(fakeGoogle.initCalls.length, 1);
+      expect(fakeGoogle.signOutCalls, 2);
+      expect(firebaseSignOutCalls, 2);
+    });
+
+    test(
+        'GoogleSignIn.signOut lỗi vẫn nuốt lỗi và tiếp tục đăng xuất Firebase',
+        () async {
+      final prevPlatform = GoogleSignInPlatform.instance;
+      final fakeGoogle = _FakeGoogleSignInPlatform()..throwOnSignOut = true;
+      GoogleSignInPlatform.instance = fakeGoogle;
+      addTearDown(() => GoogleSignInPlatform.instance = prevPlatform);
+
+      var firebaseSignOutCalls = 0;
+      final service = FirebaseAuthService(
+        signOutFirebase: () async {
+          firebaseSignOutCalls++;
+        },
+      );
+
+      await service.signOut();
+
+      expect(fakeGoogle.initCalls.length, 1);
+      expect(fakeGoogle.signOutCalls, 1);
+      expect(firebaseSignOutCalls, 1);
+    });
+
+    test(
+        'constructor signOutGoogle tuỳ chọn luôn được gọi kể cả khi chưa signInWithGoogle và lỗi vẫn thoát Firebase',
+        () async {
+      var googleSignOutCalls = 0;
+      var firebaseSignOutCalls = 0;
+      final service = FirebaseAuthService(
+        signOutGoogle: () async {
+          googleSignOutCalls++;
+          throw StateError('google fail');
+        },
+        signOutFirebase: () async {
+          firebaseSignOutCalls++;
+        },
+      );
+
+      await service.signOut();
+
+      expect(googleSignOutCalls, 1);
+      expect(firebaseSignOutCalls, 1);
+    });
   });
 }

@@ -12,11 +12,19 @@ import 'auth_service.dart';
 const String kGoogleServerClientId =
     '1008634321046-oercg75tlj7cb3sn6fjdfspdbtmk6dd8.apps.googleusercontent.com';
 
+typedef GoogleSignOutRunner = Future<void> Function();
+
 /// Real [AuthService]. Touches Firebase only when called and only if
 /// [FirebaseBootstrap.isReady].
 class FirebaseAuthService implements AuthService {
-  FirebaseAuthService();
+  FirebaseAuthService({
+    GoogleSignOutRunner? signOutGoogle,
+    Future<void> Function()? signOutFirebase,
+  })  : _signOutGoogle = signOutGoogle,
+        _signOutFirebase = signOutFirebase;
 
+  final GoogleSignOutRunner? _signOutGoogle;
+  final Future<void> Function()? _signOutFirebase;
   bool _googleInitialized = false;
 
   fb.FirebaseAuth get _auth {
@@ -72,12 +80,17 @@ class FirebaseAuthService implements AuthService {
     }
   }
 
-  Future<fb.AuthCredential> _googleCredential() async {
+  Future<GoogleSignIn> _ensureGoogleInitialized() async {
     final gsi = GoogleSignIn.instance;
     if (!_googleInitialized) {
       await gsi.initialize(serverClientId: kGoogleServerClientId);
       _googleInitialized = true;
     }
+    return gsi;
+  }
+
+  Future<fb.AuthCredential> _googleCredential() async {
+    final gsi = await _ensureGoogleInitialized();
     final account = await gsi.authenticate();
     final idToken = account.authentication.idToken;
     if (idToken == null) throw AuthFailure(mapFirebaseAuthCode('unknown'));
@@ -168,12 +181,21 @@ class FirebaseAuthService implements AuthService {
 
   @override
   Future<void> signOut() => _guard(() async {
-        final auth = _auth;
-        if (!kIsWeb && _googleInitialized) {
+        final auth = _signOutFirebase == null ? _auth : null;
+        if (!kIsWeb) {
           try {
-            await GoogleSignIn.instance.signOut();
+            if (_signOutGoogle != null) {
+              await _signOutGoogle();
+            } else {
+              final gsi = await _ensureGoogleInitialized();
+              await gsi.signOut();
+            }
           } catch (_) {}
         }
-        await auth.signOut();
+        if (_signOutFirebase != null) {
+          await _signOutFirebase();
+        } else {
+          await auth!.signOut();
+        }
       });
 }

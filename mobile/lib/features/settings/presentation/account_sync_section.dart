@@ -10,8 +10,10 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../onboarding/presentation/sign_in_screen.dart';
 
-const signOutWarning = 'Dữ liệu gia đình trên máy này sẽ được xoá. '
-    'Dữ liệu vẫn còn trên server, đăng nhập lại để lấy về.';
+const signOutWarning =
+    'Mọi dữ liệu của tài khoản trên máy này sẽ bị xoá, gồm sổ gia đình, '
+    'hồ sơ, cây gia phả, mục Cá nhân và Két giấy tờ. Dữ liệu gia đình '
+    'vẫn còn trên máy chủ.\n\nNên sao lưu Két giấy tờ trước khi đăng xuất.';
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -78,6 +80,25 @@ Future<void> reSignInExpiredSession(
   }
 }
 
+/// Hỏi xác nhận và thoát chế độ Dùng thử về sổ thật (nếu có) hoặc màn chào.
+Future<void> exitExploreFromUi(
+  BuildContext context,
+  FamilyHubState state,
+) async {
+  final ok = await showHubDialog(
+    context: context,
+    title: 'Thoát dùng thử?',
+    message: 'Quay về sổ của bạn hoặc màn chào.',
+    confirmLabel: 'Thoát dùng thử',
+  );
+  if (!ok || !context.mounted) return;
+  final navigator = Navigator.of(context);
+  await state.exitExploreMode();
+  if (navigator.canPop()) {
+    navigator.popUntil((r) => r.isFirst);
+  }
+}
+
 /// Cài đặt, mục "Tài khoản & đồng bộ". Chỉ hiện khi app có máy chủ.
 class AccountSyncSection extends StatefulWidget {
   const AccountSyncSection({super.key});
@@ -111,18 +132,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
   Future<void> _connect(CloudServices cloud, FamilyHubState state) async {
     HubHaptics.selection();
     if (state.isExploreMode) {
-      final ok = await showHubDialog(
-        context: context,
-        title: 'Bắt đầu sổ thật?',
-        message: 'Máy đang có dữ liệu mẫu. Mở màn chào để đăng nhập, '
-            'tạo sổ mới hoặc vào nhà bằng mã mời.',
-        confirmLabel: 'Mở màn chào',
-      );
-      if (!ok || !mounted) return;
-      final navigator = Navigator.of(context);
-      await state.exitExploreMode();
-      if (!state.needsOnboarding) state.restartOnboarding();
-      navigator.popUntil((r) => r.isFirst);
+      await exitExploreFromUi(context, state);
       return;
     }
     final user = await signInForCloud(context, cloud.auth);
@@ -256,6 +266,34 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     ));
   }
 
+  Future<void> _leaveFamily(CloudServices cloud, FamilyHubState state) async {
+    final isAdmin = state.authAccount.cloudLevel == 'admin';
+    final uid = state.authAccount.cloudUid;
+    final myPid = state.myPersonId;
+    final otherAdmin = state.spaceSettings(AppSpace.family).members.any((m) =>
+        m.accessLevel == SpaceAccessLevel.admin &&
+        m.effectivePersonId != myPid &&
+        (uid == null || m.id != 'cm_$uid'));
+    final adminNote = (isAdmin && !otherAdmin)
+        ? '\n\nBạn đang là quản trị duy nhất của nhà này.'
+        : '';
+    final ok = await showHubDialog(
+      context: context,
+      title: 'Rời nhà?',
+      message: 'Bạn sẽ không còn xem hay đồng bộ dữ liệu của nhà này nữa. '
+          'Dữ liệu cá nhân và Két trên máy vẫn giữ lại.$adminNote',
+      confirmLabel: 'Rời nhà',
+      danger: true,
+    );
+    if (!ok || !mounted) return;
+    try {
+      await cloud.family.leaveFamily();
+      _snack('Đã rời nhà.');
+    } catch (e) {
+      _snack(cloudErrorMessage(e));
+    }
+  }
+
   Future<void> _signOut(CloudServices cloud, FamilyHubState state) async {
     final ok = await showHubDialog(
       context: context,
@@ -283,7 +321,6 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     if (authError != null && navigator.mounted) {
       showHubSnackBar(navigator.context, cloudErrorMessage(authError));
     }
-    state.restartOnboarding();
   }
 
   // ------------------------------------------------------------------- view
@@ -364,7 +401,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
 
   Widget _notConnected(BuildContext context, CloudServices cloud,
       FamilyHubState state, AuthUser? user) {
-    return InkWell(
+    final row = InkWell(
       borderRadius: HubRadius.smAll,
       onTap: () => _connect(cloud, state),
       child: _accountRow(
@@ -378,6 +415,23 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
             Icon(Icons.chevron_right_rounded, color: AppTheme.muted(context)),
       ),
     );
+    if (user == null) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        const SizedBox(height: HubSpacing.sm),
+        OutlinedButton.icon(
+          style: hubDangerOutlinedStyle(context).copyWith(
+            minimumSize:
+                const WidgetStatePropertyAll(Size(double.infinity, 48)),
+          ),
+          icon: const Icon(Icons.logout_rounded, size: 18),
+          label: hubButtonLabel('Đăng xuất'),
+          onPressed: () => _signOut(cloud, state),
+        ),
+      ],
+    );
   }
 
   Widget _connected(BuildContext context, CloudServices cloud,
@@ -385,10 +439,10 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     final expired = state.cloudSessionExpired || user == null;
     final fbName = user?.displayName?.trim() ?? '';
     final profileName = state.userProfile.fullName.trim();
-    final name = fbName.isNotEmpty
-        ? fbName
-        : (profileName.isNotEmpty
-            ? profileName
+    final name = profileName.isNotEmpty
+        ? profileName
+        : (fbName.isNotEmpty
+            ? fbName
             : state.authAccount.displayName.trim());
     final fbEmail = user?.email?.trim() ?? '';
     final email =
@@ -515,6 +569,18 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
             const SizedBox(height: HubSpacing.sm),
             _inviteBox(context),
           ],
+        ],
+        if (!expired) ...[
+          const SizedBox(height: HubSpacing.sm),
+          OutlinedButton.icon(
+            style: hubDangerOutlinedStyle(context).copyWith(
+              minimumSize:
+                  const WidgetStatePropertyAll(Size(double.infinity, 48)),
+            ),
+            icon: const Icon(Icons.exit_to_app_rounded, size: 18),
+            label: hubButtonLabel('Rời nhà'),
+            onPressed: () => _leaveFamily(cloud, state),
+          ),
         ],
         const SizedBox(height: HubSpacing.sm),
         OutlinedButton.icon(
