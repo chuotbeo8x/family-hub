@@ -109,7 +109,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         onTap: () => setState(() => _selectedTab = index),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: HubSpacing.xs),
+          padding: const EdgeInsets.symmetric(
+              vertical: HubSpacing.xs, horizontal: HubSpacing.xxs),
           decoration: BoxDecoration(
             color: selected
                 ? (dark ? AppTheme.inkBody : Colors.white)
@@ -125,28 +126,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ]
                 : const [],
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: selected
-                    ? AppTheme.primaryEmerald
-                    : AppTheme.muted(context),
-              ),
-              const SizedBox(width: HubSpacing.xxs),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: HubFontSize.small,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 16,
                   color: selected
-                      ? AppTheme.ink(context)
+                      ? AppTheme.primaryEmerald
                       : AppTheme.muted(context),
                 ),
-              ),
-            ],
+                const SizedBox(width: HubSpacing.xxs),
+                Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontSize: HubFontSize.small,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    color: selected
+                        ? AppTheme.ink(context)
+                        : AppTheme.muted(context),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
