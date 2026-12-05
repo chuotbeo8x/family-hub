@@ -505,13 +505,23 @@ String describeMemberChange(ClanMember a, ClanMember b) {
 }
 
 class GenealogyState extends ChangeNotifier {
-  static final Random _editRandom = Random();
+  static final Random _editRandom = Random.secure();
 
   static String _nextEditId() {
     final us = DateTime.now().microsecondsSinceEpoch;
     final suffix =
         _editRandom.nextInt(0x1000000).toRadixString(36).padLeft(5, '0');
     return 'te_${us}_$suffix';
+  }
+
+  String _nextMemberId() {
+    while (true) {
+      final us = DateTime.now().microsecondsSinceEpoch;
+      final suffix =
+          _editRandom.nextInt(0x1000000).toRadixString(36).padLeft(5, '0');
+      final id = 'm_${us}_$suffix';
+      if (findMember(id) == null) return id;
+    }
   }
 
   /// Name of whoever is using the app, for the edit history.
@@ -1127,7 +1137,7 @@ class GenealogyState extends ChangeNotifier {
     String? id,
   }) {
     return addMember(ClanMember(
-      id: id ?? 'm_${DateTime.now().microsecondsSinceEpoch}',
+      id: id ?? _nextMemberId(),
       name: name.trim(),
       relation: gender == 'female' ? 'Con gái' : 'Con trai',
       branch: parent.branch,
@@ -1144,7 +1154,7 @@ class GenealogyState extends ChangeNotifier {
 
   /// A wife / husband married into the family.
   GraphValidationResult addSpouseOf(ClanMember person, {required String name, int? birthYear, bool isAlive = true}) {
-    final id = 'm_${DateTime.now().microsecondsSinceEpoch}';
+    final id = _nextMemberId();
     final r = addMember(ClanMember(
       id: id,
       name: name.trim(),
@@ -1165,7 +1175,7 @@ class GenealogyState extends ChangeNotifier {
     if (child.parentId != null) {
       return const GraphValidationResult(valid: false, error: 'HAS_PARENT');
     }
-    final id = 'm_${DateTime.now().microsecondsSinceEpoch}';
+    final id = _nextMemberId();
     final r = addMember(ClanMember(
       id: id,
       name: name.trim(),
@@ -1241,7 +1251,7 @@ class GenealogyState extends ChangeNotifier {
       if (g.isEmpty) g = 'male';
       final r = addChildOf(parent,
           name: name, gender: g, motherId: motherId, birthYear: year, isAlive: alive,
-          id: 'm_${DateTime.now().microsecondsSinceEpoch}_$n');
+          id: _nextMemberId());
       if (r.valid) n++;
     }
     return n;
@@ -1511,21 +1521,6 @@ class GenealogyState extends ChangeNotifier {
             effectiveRemovedPersons.contains(e.from) ||
             effectiveRemovedPersons.contains(e.to),
       );
-      for (var i = 0; i < _members.length; i++) {
-        var m = _members[i];
-        var changed = false;
-        if (m.parentId != null &&
-            effectiveRemovedPersons.contains(m.parentId)) {
-          m = m.copyWith(clearParent: true);
-          changed = true;
-        }
-        if (m.spouseId != null &&
-            effectiveRemovedPersons.contains(m.spouseId)) {
-          m = m.copyWith(clearSpouse: true);
-          changed = true;
-        }
-        if (changed) _members[i] = m;
-      }
     }
 
     if (parsedPersons != null) {
@@ -1541,6 +1536,24 @@ class GenealogyState extends ChangeNotifier {
               : existing.childrenIds;
           _members[idx] = incoming.copyWith(childrenIds: keptChildren);
         }
+      }
+    }
+
+    if (effectiveRemovedPersons.isNotEmpty) {
+      for (var i = 0; i < _members.length; i++) {
+        var m = _members[i];
+        var changed = false;
+        if (m.parentId != null &&
+            effectiveRemovedPersons.contains(m.parentId)) {
+          m = m.copyWith(clearParent: true);
+          changed = true;
+        }
+        if (m.spouseId != null &&
+            effectiveRemovedPersons.contains(m.spouseId)) {
+          m = m.copyWith(clearSpouse: true);
+          changed = true;
+        }
+        if (changed) _members[i] = m;
       }
     }
 

@@ -3337,6 +3337,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _invalidateComputedCaches();
     _persist();
     notifyListeners();
+    if (!isExploreMode && !_localChanges.isClosed) _localChanges.add(null);
   }
 
   Timer? _persistDebounceTimer;
