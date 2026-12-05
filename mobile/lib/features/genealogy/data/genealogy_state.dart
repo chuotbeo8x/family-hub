@@ -1,4 +1,7 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
+import '../../../core/sync/genealogy_projection.dart';
 import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/utils/vietnamese_utils.dart';
 
@@ -406,6 +409,7 @@ class ClanMember {
 
 /// One change to the tree: who, when, what.
 class TreeEdit {
+  final String id;
   final String atIso;
   final String byName;
   final String personId;
@@ -415,14 +419,21 @@ class TreeEdit {
   final String action;
   final String detail;
 
-  const TreeEdit({
+  TreeEdit({
+    String? id,
     required this.atIso,
     required this.byName,
     required this.personId,
     required this.personName,
     required this.action,
     this.detail = '',
-  });
+  }) : id = (id != null && id.isNotEmpty)
+            ? id
+            : stableTreeEditId(
+                atIso: atIso,
+                personId: personId,
+                action: action,
+              );
 
   String get actionLabel => switch (action) {
         'add' => 'Thêm',
@@ -431,6 +442,7 @@ class TreeEdit {
       };
 
   Map<String, dynamic> toJson() => {
+        'id': id,
         'atIso': atIso,
         'byName': byName,
         'personId': personId,
@@ -439,14 +451,27 @@ class TreeEdit {
         if (detail.isNotEmpty) 'detail': detail,
       };
 
-  factory TreeEdit.fromJson(Map<String, dynamic> j) => TreeEdit(
-        atIso: j['atIso'] as String? ?? '',
-        byName: j['byName'] as String? ?? '',
-        personId: j['personId'] as String? ?? '',
-        personName: j['personName'] as String? ?? '',
-        action: j['action'] as String? ?? 'edit',
-        detail: j['detail'] as String? ?? '',
-      );
+  factory TreeEdit.fromJson(Map<String, dynamic> j) {
+    final rawId = j['id'];
+    if (rawId != null && rawId is! String) {
+      throw const FormatException('TreeEdit id must be String');
+    }
+    final atIso = j['atIso'] as String? ?? '';
+    final byName = j['byName'] as String? ?? '';
+    final personId = j['personId'] as String? ?? '';
+    final personName = j['personName'] as String? ?? '';
+    final action = j['action'] as String? ?? 'edit';
+    final detail = j['detail'] as String? ?? '';
+    return TreeEdit(
+      id: rawId is String && rawId.isNotEmpty ? rawId : null,
+      atIso: atIso,
+      byName: byName,
+      personId: personId,
+      personName: personName,
+      action: action,
+      detail: detail,
+    );
+  }
 }
 
 /// What changed between two versions of a person, in words.
@@ -480,6 +505,15 @@ String describeMemberChange(ClanMember a, ClanMember b) {
 }
 
 class GenealogyState extends ChangeNotifier {
+  static final Random _editRandom = Random();
+
+  static String _nextEditId() {
+    final us = DateTime.now().microsecondsSinceEpoch;
+    final suffix =
+        _editRandom.nextInt(0x1000000).toRadixString(36).padLeft(5, '0');
+    return 'te_${us}_$suffix';
+  }
+
   /// Name of whoever is using the app, for the edit history.
   String Function()? actorName;
 
@@ -492,6 +526,7 @@ class GenealogyState extends ChangeNotifier {
 
   void _log(String action, ClanMember m, [String detail = '']) {
     _history.add(TreeEdit(
+      id: _nextEditId(),
       atIso: DateTime.now().toIso8601String(),
       byName: actorName?.call() ?? '',
       personId: m.id,
@@ -1322,6 +1357,251 @@ class GenealogyState extends ChangeNotifier {
     if (json['egoMemberId'] is String) {
       _egoMemberId = json['egoMemberId'] as String;
     }
+    notifyListeners();
+  }
+
+  ({
+    String egoMemberId,
+    List<ClanMember> members,
+    List<RelationEdge> edges,
+    List<TreeEdit> history,
+  }) takeSnapshot() => (
+        egoMemberId: _egoMemberId,
+        members: List<ClanMember>.from(_members),
+        edges: List<RelationEdge>.from(_edges),
+        history: List<TreeEdit>.from(_history),
+      );
+
+  void restoreSnapshot(
+    ({
+      String egoMemberId,
+      List<ClanMember> members,
+      List<RelationEdge> edges,
+      List<TreeEdit> history,
+    }) snap,
+  ) {
+    _egoMemberId = snap.egoMemberId;
+    _members
+      ..clear()
+      ..addAll(snap.members);
+    _edges
+      ..clear()
+      ..addAll(snap.edges);
+    _history
+      ..clear()
+      ..addAll(snap.history);
+    notifyListeners();
+  }
+
+  /// Tính lại `childrenIds` của mọi người từ `parentId`.
+  /// Giữ thứ tự cũ của các con vẫn còn thuộc cha đó, con mới thêm vào cuối.
+  void rebuildChildren() {
+    _rebuildChildren();
+    notifyListeners();
+  }
+
+  void _rebuildChildren() {
+    final actualKids = <String, List<String>>{};
+    for (final m in _members) {
+      final pid = m.parentId;
+      if (pid != null && pid.isNotEmpty && pid != m.id) {
+        actualKids.putIfAbsent(pid, () => []).add(m.id);
+      }
+    }
+    for (var i = 0; i < _members.length; i++) {
+      final m = _members[i];
+      final actual = actualKids[m.id] ?? const <String>[];
+      final actualSet = actual.toSet();
+      final next = <String>[];
+      final seen = <String>{};
+      for (final oldCid in m.childrenIds) {
+        if (actualSet.contains(oldCid) && seen.add(oldCid)) {
+          next.add(oldCid);
+        }
+      }
+      for (final cid in actual) {
+        if (seen.add(cid)) {
+          next.add(cid);
+        }
+      }
+      var same = next.length == m.childrenIds.length;
+      if (same) {
+        for (var j = 0; j < next.length; j++) {
+          if (next[j] != m.childrenIds[j]) {
+            same = false;
+            break;
+          }
+        }
+      }
+      if (!same) {
+        _members[i] = m.copyWith(childrenIds: next);
+      }
+    }
+  }
+
+  static ClanMember _parseRemoteMember(Map<String, dynamic> raw) {
+    final m = ClanMember.fromJson(raw);
+    if (m.id.isEmpty) {
+      throw const FormatException('ClanMember id cannot be empty');
+    }
+    return m;
+  }
+
+  static RelationEdge _parseRemoteEdge(Map<String, dynamic> raw) {
+    final e = RelationEdge.fromJson(raw);
+    if (e.from.isEmpty || e.to.isEmpty || e.type.isEmpty) {
+      throw const FormatException('RelationEdge requires from, to, type');
+    }
+    return e;
+  }
+
+  static TreeEdit _parseRemoteEdit(Map<String, dynamic> raw) {
+    final e = TreeEdit.fromJson(raw);
+    final rawId = raw['id'] as String?;
+    if ((rawId == null || rawId.isEmpty) &&
+        e.atIso.isEmpty &&
+        e.personId.isEmpty) {
+      throw const FormatException('TreeEdit cannot be empty');
+    }
+    return e;
+  }
+
+  /// Trộn dữ liệu nhận từ server vào cây trên máy một cách nguyên tử:
+  /// - Kiểm tra và parse toàn bộ [persons], [edges], [edits] trước khi sửa
+  ///   bất kỳ danh sách nào; nếu một bản ghi hỏng thì cây cũ giữ nguyên.
+  /// - Không bao giờ đổi [egoMemberId] ("Tôi trên cây gia phả").
+  /// - Giữ nguyên các thành viên và cạnh nối của phía không thuộc dòng họ
+  ///   (`!isClanSide(m.side, clanSide)`).
+  /// - Tính lại `childrenIds` ở cuối bằng [rebuildChildren].
+  void mergeRemote({
+    List<Map<String, dynamic>>? persons,
+    List<Map<String, dynamic>>? edges,
+    List<Map<String, dynamic>>? edits,
+    Set<String> removedPersons = const {},
+    Set<String> removedEdges = const {},
+    String clanSide = '',
+  }) {
+    final parsedPersons = persons == null
+        ? null
+        : <ClanMember>[
+            for (final raw in persons) _parseRemoteMember(raw),
+          ];
+    final parsedEdges = edges == null
+        ? null
+        : <RelationEdge>[
+            for (final raw in edges) _parseRemoteEdge(raw),
+          ];
+    final parsedEdits = edits == null
+        ? null
+        : <TreeEdit>[
+            for (final raw in edits) _parseRemoteEdit(raw),
+          ];
+
+    final protectedLocalIds = <String>{
+      for (final m in _members)
+        if (!isClanSide(m.side, clanSide)) m.id,
+    };
+
+    final effectiveRemovedPersons =
+        removedPersons.difference(protectedLocalIds);
+    if (effectiveRemovedPersons.isNotEmpty) {
+      _members.removeWhere((m) => effectiveRemovedPersons.contains(m.id));
+      _edges.removeWhere(
+        (e) =>
+            effectiveRemovedPersons.contains(e.from) ||
+            effectiveRemovedPersons.contains(e.to),
+      );
+      for (var i = 0; i < _members.length; i++) {
+        var m = _members[i];
+        var changed = false;
+        if (m.parentId != null &&
+            effectiveRemovedPersons.contains(m.parentId)) {
+          m = m.copyWith(clearParent: true);
+          changed = true;
+        }
+        if (m.spouseId != null &&
+            effectiveRemovedPersons.contains(m.spouseId)) {
+          m = m.copyWith(clearSpouse: true);
+          changed = true;
+        }
+        if (changed) _members[i] = m;
+      }
+    }
+
+    if (parsedPersons != null) {
+      for (final incoming in parsedPersons) {
+        if (protectedLocalIds.contains(incoming.id)) continue;
+        final idx = _members.indexWhere((m) => m.id == incoming.id);
+        if (idx == -1) {
+          _members.add(incoming);
+        } else {
+          final existing = _members[idx];
+          final keptChildren = incoming.childrenIds.isNotEmpty
+              ? incoming.childrenIds
+              : existing.childrenIds;
+          _members[idx] = incoming.copyWith(childrenIds: keptChildren);
+        }
+      }
+    }
+
+    if (removedEdges.isNotEmpty) {
+      _edges.removeWhere((e) {
+        if (protectedLocalIds.contains(e.from) ||
+            protectedLocalIds.contains(e.to)) {
+          return false;
+        }
+        return removedEdges.contains(edgeDocId(e.toJson()));
+      });
+    }
+
+    if (parsedEdges != null) {
+      final edgeIndexById = <String, int>{
+        for (var i = 0; i < _edges.length; i++)
+          edgeDocId(_edges[i].toJson()): i,
+      };
+      for (final incoming in parsedEdges) {
+        if (protectedLocalIds.contains(incoming.from) ||
+            protectedLocalIds.contains(incoming.to)) {
+          continue;
+        }
+        final docId = edgeDocId(incoming.toJson());
+        final idx = edgeIndexById[docId];
+        if (idx == null) {
+          edgeIndexById[docId] = _edges.length;
+          _edges.add(incoming);
+        } else {
+          _edges[idx] = incoming;
+        }
+      }
+    }
+
+    if (parsedEdits != null && parsedEdits.isNotEmpty) {
+      final byId = <String, TreeEdit>{};
+      final order = <String, int>{};
+      var seq = 0;
+      for (final e in _history) {
+        byId[e.id] = e;
+        order[e.id] = seq++;
+      }
+      for (final e in parsedEdits) {
+        order.putIfAbsent(e.id, () => seq++);
+        byId[e.id] = e;
+      }
+      final merged = byId.values.toList()
+        ..sort((a, b) {
+          final c = a.atIso.compareTo(b.atIso);
+          if (c != 0) return c;
+          return (order[a.id] ?? 0).compareTo(order[b.id] ?? 0);
+        });
+      if (merged.length > 500) {
+        merged.removeRange(0, merged.length - 500);
+      }
+      _history
+        ..clear()
+        ..addAll(merged);
+    }
+
+    _rebuildChildren();
     notifyListeners();
   }
 }

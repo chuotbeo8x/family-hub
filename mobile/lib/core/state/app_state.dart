@@ -8,6 +8,7 @@ import '../security/vault_crypto_service.dart';
 import '../services/location_weather_service.dart';
 import '../storage/local_database.dart';
 import '../sync/cloud_member_info.dart';
+import '../sync/genealogy_projection.dart';
 import '../sync/sync_diff.dart' show mergeUndo;
 import '../sync/sync_routes.dart';
 import '../theme/seasonal_theme.dart';
@@ -3669,10 +3670,21 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Dữ liệu hỏng (đọc lỗi) thì trả lại như cũ rồi ném lỗi tiếp cho bên gọi.
   void applyRemoteJson(Map<String, dynamic> partial) {
     final now = toJson();
+    final hasVirtualGenealogy =
+        partial.keys.any(clanVirtualRoutes.containsKey);
+    final hasRealKeys =
+        partial.keys.any((k) => !clanVirtualRoutes.containsKey(k));
     final backup = jsonDecode(jsonEncode({
       for (final k in partial.keys)
         if (now.containsKey(k)) k: now[k],
+      // Khoá ảo clanPersons/clanEdges/treeEdits không nằm trong toJson();
+      // lưu kèm genealogy để hoàn tác trọn vẹn nếu lô dữ liệu lỗi giữa chừng.
+      if (hasVirtualGenealogy && now.containsKey('genealogy'))
+        'genealogy': now['genealogy'],
     })) as Map<String, dynamic>;
+    final genealogyBefore = (hasVirtualGenealogy || partial.containsKey('genealogy'))
+        ? genealogy.takeSnapshot()
+        : null;
     final alarmsBefore = _alarmSnapshot(partial.keys);
     final hasPersons = partial.containsKey('persons');
     final personsBefore = hasPersons
@@ -3683,10 +3695,27 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         ? _persons[selfIdBefore]
         : null;
     try {
-      _applyJson(partial, partial: true);
+      if (hasRealKeys) {
+        _applyJson(partial, partial: true);
+      }
+      if (hasVirtualGenealogy) {
+        _applyRemoteVirtualGenealogy(partial);
+      }
     } catch (_) {
       try {
-        _applyJson(backup, partial: true);
+        final rollback = Map<String, dynamic>.from(backup);
+        if (genealogyBefore != null) rollback.remove('genealogy');
+        if (rollback.isNotEmpty) {
+          _applyJson(rollback, partial: true, rebuildPersons: hasRealKeys);
+        }
+        if (genealogyBefore != null) {
+          _suppressGenealogyListener = true;
+          try {
+            genealogy.restoreSnapshot(genealogyBefore);
+          } finally {
+            _suppressGenealogyListener = false;
+          }
+        }
       } catch (_) {}
       _invalidateComputedCaches();
       rethrow;
@@ -3704,6 +3733,88 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _invalidateComputedCaches();
     _schedulePersist();
     notifyListeners();
+  }
+
+  static bool _touchesNonClanMember(
+    RelationEdge edge,
+    Map<String, ClanMember> byId,
+    String clanSide,
+  ) {
+    final fromMember = byId[edge.from];
+    if (fromMember != null && !isClanSide(fromMember.side, clanSide)) {
+      return true;
+    }
+    final toMember = byId[edge.to];
+    if (toMember != null && !isClanSide(toMember.side, clanSide)) {
+      return true;
+    }
+    return false;
+  }
+
+  void _applyRemoteVirtualGenealogy(Map<String, dynamic> partial) {
+    List<Map<String, dynamic>>? parseList(String key) {
+      if (!partial.containsKey(key) || partial[key] == null) return null;
+      final raw = partial[key];
+      if (raw is! List) {
+        throw FormatException('Expected List for $key');
+      }
+      return [
+        for (final item in raw)
+          item is Map
+              ? Map<String, dynamic>.from(item)
+              : throw FormatException('Expected Map item in $key'),
+      ];
+    }
+
+    final persons = parseList('clanPersons');
+    final edges = parseList('clanEdges');
+    final edits = parseList('treeEdits');
+    final clanSide = spaceSettings(AppSpace.clan).clanSide;
+
+    final Set<String> removedPersons;
+    if (persons != null) {
+      final incomingIds = <String>{
+        for (final p in persons)
+          if (p['id'] is String && (p['id'] as String).isNotEmpty)
+            p['id'] as String,
+      };
+      removedPersons = {
+        for (final m in genealogy.members)
+          if (isClanSide(m.side, clanSide) && !incomingIds.contains(m.id)) m.id,
+      };
+    } else {
+      removedPersons = const {};
+    }
+
+    final Set<String> removedEdges;
+    if (edges != null) {
+      final byId = {for (final m in genealogy.members) m.id: m};
+      final incomingEdgeIds = <String>{
+        for (final e in edges) edgeDocId(e),
+      };
+      removedEdges = {
+        for (final e in genealogy.edges)
+          if (!_touchesNonClanMember(e, byId, clanSide) &&
+              !incomingEdgeIds.contains(edgeDocId(e.toJson())))
+            edgeDocId(e.toJson()),
+      };
+    } else {
+      removedEdges = const {};
+    }
+
+    _suppressGenealogyListener = true;
+    try {
+      genealogy.mergeRemote(
+        persons: persons,
+        edges: edges,
+        edits: edits,
+        removedPersons: removedPersons,
+        removedEdges: removedEdges,
+        clanSide: clanSide,
+      );
+    } finally {
+      _suppressGenealogyListener = false;
+    }
   }
 
   static bool _personProfileFieldsChanged(PersonRecord a, PersonRecord b) =>
@@ -6164,11 +6275,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   /// "Chi 2 (Thứ)" and "Chi 2" are the same branch.
-  static String _normBranch(String b) {
-    final low = b.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
-    final n = RegExp(r'chi \d+').firstMatch(low);
-    return n?.group(0) ?? low;
-  }
+  static String _normBranch(String b) => branchKeyOf(b);
 
   /// Admins and the genealogy secretary edit anyone; a branch editor only
   /// people of their own branch.
@@ -13736,7 +13843,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   /// [partial]: chỉ chạm vào các khoá có trong [j] (dùng cho đồng bộ).
-  void _applyJson(Map<String, dynamic> j, {bool partial = false}) {
+  void _applyJson(
+    Map<String, dynamic> j, {
+    bool partial = false,
+    bool rebuildPersons = true,
+  }) {
     if (j['activeSpace'] is String) {
       _activeSpace = AppSpace.values.firstWhere(
         (s) => s.name == j['activeSpace'],
@@ -13993,9 +14104,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       genealogy.loadFromJson(j['genealogy'] as Map<String, dynamic>);
       _suppressGenealogyListener = false;
     }
-    _rebuildPersonRegistry(
-      preserveExisting: partial || j.containsKey('persons'),
-    );
+    if (rebuildPersons) {
+      _rebuildPersonRegistry(
+        preserveExisting: partial || j.containsKey('persons'),
+      );
+    }
   }
 }
 
