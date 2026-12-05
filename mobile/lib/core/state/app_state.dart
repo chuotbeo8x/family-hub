@@ -4252,6 +4252,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (genealogy.edges.any((e) => e.from == personId || e.to == personId)) {
       return;
     }
+    if (genealogy.members.any((o) =>
+        o.id != personId &&
+        (o.parentId == personId ||
+            o.motherId == personId ||
+            o.spouseId == personId ||
+            o.childrenIds.contains(personId)))) {
+      return;
+    }
     final gJson = genealogy.toJson();
     final members = (gJson['members'] as List<dynamic>?)
             ?.where((x) => x is Map && x['id']?.toString() != personId)
@@ -8424,18 +8432,19 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         timestampLabel: 'Hôm nay, $hh:$mm',
       ),
     );
+    final actorId = actorPersonIdFor(AppSpace.family);
     _familyMessages.insert(
       0,
       FamilyMessage(
         id: 'msg_$id',
         channel: MessageChannelType.seniorMailbox,
-        senderPersonId: currentActorPersonId,
+        senderPersonId: actorId,
         senderName: sender,
         recipientName: recipient,
         content: cleanMsg,
         createdAtIso: now.toIso8601String(),
         timeLabel: 'Hôm nay, $hh:$mm',
-        readByPersonIds: [currentActorPersonId],
+        readByPersonIds: [actorId],
       ),
     );
     if (suggestionId != null) {
@@ -8901,11 +8910,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       computeInboxNotifications(unreadOnly: true).length;
 
   int unreadMessagesCount([MessageChannelType? channel]) {
-    final actor = currentActorPersonId;
     return _familyMessages.where((m) {
       if (channel != null && m.channel != channel) return false;
       if (!_visibleToActor(m)) return false;
-      return !m.isReadBy(actor);
+      return !m.isReadBy(actorPersonIdFor(m.channel.space));
     }).length;
   }
 
@@ -9208,12 +9216,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }).toList();
   }
 
-  String directKeyWith(String peerPersonId) =>
-      directConversationKey(currentActorPersonId, peerPersonId);
+  String directKeyWith(String peerPersonId) => directConversationKey(
+      actorPersonIdFor(MessageChannelType.direct.space), peerPersonId);
 
   bool _visibleToActor(FamilyMessage m) =>
       m.channel != MessageChannelType.direct ||
-      m.participantIds.contains(currentActorPersonId);
+      m.participantIds
+          .contains(actorPersonIdFor(MessageChannelType.direct.space));
 
   FamilyMessage? messageById(String id) {
     for (final m in _familyMessages) {
@@ -9234,7 +9243,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   String? peerOfConversation(String key) {
     if (!key.startsWith('dm:')) return null;
     final ids = key.substring(3).split('|');
-    final me = currentActorPersonId;
+    final me = actorPersonIdFor(MessageChannelType.direct.space);
     return ids.firstWhere((id) => id != me, orElse: () => ids.last);
   }
 
@@ -9323,13 +9332,29 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// People the actor can start a direct conversation with.
   List<SpaceMember> directMessageCandidates() {
-    final me = currentActorPersonId;
+    final fmSelfPid = (_actingMemberId == null || isAnyCloudBound)
+        ? spaceSettings(AppSpace.family)
+            .members
+            .where((m) => m.id == 'fm_self')
+            .firstOrNull
+            ?.effectivePersonId
+        : null;
+    final selfIds = <String>{
+      actorPersonIdFor(AppSpace.family),
+      actorPersonIdFor(AppSpace.clan),
+      currentActorPersonId,
+      if (_actingMemberId == null || isAnyCloudBound) ...[
+        if (myPersonId.isNotEmpty) myPersonId,
+        if (myClanPersonId.isNotEmpty) myClanPersonId,
+        if (fmSelfPid != null && fmSelfPid.isNotEmpty) fmSelfPid,
+      ],
+    }..remove('');
     final seen = <String>{};
     final out = <SpaceMember>[];
     for (final space in [AppSpace.family, AppSpace.clan]) {
       for (final m in spaceSettings(space).members) {
         final pid = m.effectivePersonId;
-        if (pid == me || !seen.add(pid)) continue;
+        if (selfIds.contains(pid) || !seen.add(pid)) continue;
         out.add(m);
       }
     }
@@ -9485,17 +9510,18 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final now = DateTime.now();
     final hh = now.hour.toString().padLeft(2, '0');
     final mm = now.minute.toString().padLeft(2, '0');
+    final actorId = actorPersonIdFor(AppSpace.family);
     final senderName = _userProfile.fullName;
     final msg = FamilyMessage(
       id: _newUniqueId('sreply', _familyMessages.map((m) => m.id)),
       channel: MessageChannelType.seniorMailbox,
-      senderPersonId: currentActorPersonId,
+      senderPersonId: actorId,
       senderName: senderName,
       recipientName: 'Con cháu',
       content: replyText,
       createdAtIso: now.toIso8601String(),
       timeLabel: 'Hôm nay, $hh:$mm',
-      readByPersonIds: [currentActorPersonId],
+      readByPersonIds: [actorId],
     );
     _familyMessages.insert(0, msg);
     _loveMessages.insert(
@@ -11389,7 +11415,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         0,
         FamilyMessage(
           id: 'fmsg_vital_${r.id}',
-          senderPersonId: currentActorPersonId,
+          senderPersonId: actorPersonIdFor(AppSpace.family),
           senderName: actingDisplayName,
           content: '$w: $personName đo ${vitalKindLabels[kind]!.toLowerCase()} ${r.display}. Mọi người gọi hỏi thăm nhé.',
           createdAtIso: r.atIso,
@@ -11672,7 +11698,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         when: f.dueDate,
       ));
     }
-    final me = spaceMemberForPerson(currentActorPersonId)?.id;
+    final me = spaceMemberForPerson(actorPersonIdFor(AppSpace.family))?.id;
     for (final c in classesOn(today)) {
       if (c.driverId.isEmpty || c.driverId != me) continue;
       out.add((
@@ -14149,8 +14175,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// my own family space, close family on the tree, or they share it with
   /// the whole clan.
   bool canSeeContactOf(String personId) {
-    if (personId == currentActorPersonId ||
-        personId == actorPersonIdFor(AppSpace.clan)) {
+    if (personId == actorPersonIdFor(AppSpace.family) ||
+        personId == actorPersonIdFor(AppSpace.clan) ||
+        personId == currentActorPersonId) {
       return true;
     }
     final inMyFamily = spaceSettings(AppSpace.family)

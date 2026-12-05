@@ -326,6 +326,9 @@ class CloudClanService {
           }
           throw StateError('Đang ở một họ khác: rời họ đó trước');
         }
+        if (_state.isClanCloudBound) {
+          throw StateError('Đang ở một họ khác: rời họ đó trước');
+        }
         final rawExpMs = invite['expiresAtMs'];
         final rawExpIso = invite['expiresAt'];
         DateTime? expiresAt;
@@ -344,9 +347,6 @@ class CloudClanService {
         final maxUses = invite['maxUses'];
         if (uses is! num || maxUses is! num || uses >= maxUses) {
           return JoinResult.used;
-        }
-        if (_state.isClanCloudBound) {
-          throw StateError('Đang ở một họ khác: rời họ đó trước');
         }
         final presetLevel =
             invite['presetLevel'] == 'viewer' ? 'viewer' : 'member';
@@ -373,7 +373,7 @@ class CloudClanService {
           UpsertOp(_users, user.uid, {'clanId': cid}, merge: true),
         ], deviceId: _clanSync.deviceId);
 
-        Map<String, Map<String, dynamic>> remotePersonDocs = const {};
+        Map<String, Map<String, dynamic>>? remotePersonDocs;
         await _enter(
           user,
           cid,
@@ -384,28 +384,30 @@ class CloudClanService {
           memberName: name,
           beforeStartSync: () async {
             try {
-              remotePersonDocs = await _remote.fetchAll('clans/$cid/clanPersons');
+              remotePersonDocs =
+                  await _remote.fetchAll('clans/$cid/clanPersons');
             } catch (_) {}
-            if (remotePersonDocs.isEmpty) return;
+            final docs = remotePersonDocs;
+            if (docs == null || docs.isEmpty) return;
             final preMatch = _findMatchedPersonId(
-              candidates: _parseMembers(remotePersonDocs.values),
+              candidates: _parseMembers(docs.values),
               targetPersonId: targetPersonId,
               fallbackName: name,
             );
             if (preMatch != null &&
                 preMatch != localSelfId &&
-                !remotePersonDocs.containsKey(localSelfId)) {
+                !docs.containsKey(localSelfId)) {
               _state.removeLocalSoloGenealogyMember(localSelfId);
             }
           },
         );
         _state.ensureClanEgoIfEmpty();
 
-        final serverIds = remotePersonDocs.keys.toSet();
-        final treeCandidates = serverIds.isNotEmpty
+        final serverDocs = remotePersonDocs;
+        final treeCandidates = serverDocs != null
             ? [
                 for (final m in _state.genealogy.members)
-                  if (serverIds.contains(m.id)) m,
+                  if (serverDocs.containsKey(m.id)) m,
               ]
             : _state.genealogy.members;
         final matchedId = _findMatchedPersonId(

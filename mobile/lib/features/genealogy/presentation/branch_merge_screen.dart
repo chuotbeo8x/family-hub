@@ -36,7 +36,7 @@ Future<void> shareBranchForMerge(BuildContext context) async {
   final code = exportBranch(
     g,
     root!.value!,
-    senderId: state.currentActorPersonId,
+    senderId: state.actorPersonIdFor(AppSpace.clan),
     senderName: state.actingDisplayName,
     clanName: state.spaceTitleFor(AppSpace.clan),
   );

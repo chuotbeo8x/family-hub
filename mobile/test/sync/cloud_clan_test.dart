@@ -67,6 +67,38 @@ class _BreakableRemote implements RemoteStore {
       _inner.getDoc(path, id);
 }
 
+class _FailingFetchRemote implements RemoteStore {
+  _FailingFetchRemote(this._inner, {required this.failPrefix, this.onlyOnce = false});
+  final MemoryRemoteStore _inner;
+  final String failPrefix;
+  final bool onlyOnce;
+  bool _failed = false;
+
+  @override
+  Future<void> apply(List<RemoteOp> ops, {required String deviceId}) =>
+      _inner.apply(ops, deviceId: deviceId);
+
+  @override
+  Stream<List<RemoteChange>> watch(String collectionPath) =>
+      _inner.watch(collectionPath);
+
+  @override
+  Future<Map<String, Map<String, dynamic>>> fetchAll(
+    String path, {
+    bool serverOnly = false,
+  }) {
+    if (path.endsWith('/$failPrefix') && (!onlyOnce || !_failed)) {
+      _failed = true;
+      return Future.error(StateError('fetch lỗi'));
+    }
+    return _inner.fetchAll(path, serverOnly: serverOnly);
+  }
+
+  @override
+  Future<Map<String, dynamic>?> getDoc(String path, String id) =>
+      _inner.getDoc(path, id);
+}
+
 class _ClanDevice {
   _ClanDevice(this.id, this.backend, this.clock, {String? uid})
       : user = AuthUser(uid: uid ?? 'uid_$id', displayName: 'Người $id');
@@ -573,6 +605,121 @@ void main() {
       expect(
         b.state.claimRequests.where((c) => c.spaceType == AppSpace.clan),
         isEmpty,
+      );
+    });
+
+    test(
+        'clanPersons trên server rỗng: không ghép nhầm người bên ngoại cục bộ; '
+        'lỗi fetchAll mới dùng danh sách trên máy', () async {
+      final aEmpty = _ClanDevice('A_EMPTY', backend, clock)..createEmpty();
+      final cidEmpty = await aEmpty.clanCloud.createClan(aEmpty.user);
+      final codeEmpty = await aEmpty.clanCloud.createClanInvite();
+      await aEmpty.clanSync.flush();
+
+      b.createEmpty();
+      b.state.updateUserProfile(
+        const UserProfileSettings(fullName: 'Người B', phone: '0911222333'),
+      );
+      b.state.genealogy.addMember(
+        const ClanMember(
+          id: 'p_ngoai_same_phone',
+          name: 'Cậu Ngoại',
+          relation: 'Cậu',
+          branch: 'Bên Ngoại',
+          generation: 2,
+          phone: '0911222333',
+          side: 'MATERNAL',
+        ),
+      );
+      expect(await aEmpty.remote.fetchAll('clans/$cidEmpty/clanPersons'), isEmpty);
+
+      final res = await b.clanCloud.joinClanWithCode(b.user, codeEmpty);
+      await _settle();
+
+      expect(res, JoinResult.joined);
+      expect(b.state.genealogy.egoMemberId, isNot('p_ngoai_same_phone'));
+      expect(
+        b.state.claimRequests.where((c) => c.spaceType == AppSpace.clan),
+        isEmpty,
+      );
+
+      // Khi fetchAll ở beforeStartSync ném lỗi thì mới fallback về _state.genealogy.members.
+      a.state.createClan(name: 'Họ Trần');
+      a.state.genealogy.addMember(
+        const ClanMember(
+          id: 'p_clan_match',
+          name: 'Trần Văn C',
+          relation: 'Cháu',
+          branch: 'Chi 1',
+          generation: 3,
+          phone: '0922333444',
+          side: 'PATERNAL',
+        ),
+      );
+      await a.clanCloud.createClan(a.user);
+      final codeA = await a.clanCloud.createClanInvite();
+      await a.clanSync.flush();
+
+      final c = _ClanDevice('C_FALLBACK', backend, clock)..createEmpty();
+      c.state.updateUserProfile(
+        const UserProfileSettings(fullName: 'Trần Văn C', phone: '0922333444'),
+      );
+      final failingRemote = _FailingFetchRemote(
+        c.remote,
+        failPrefix: 'clanPersons',
+        onlyOnce: true,
+      );
+      final failingEngine = SyncEngine(
+        state: c.state,
+        remote: failingRemote,
+        local: c.store,
+        deviceId: 'C_FALLBACK',
+        space: SyncSpaceConfig.clan(
+          c.state,
+          clanSide: () => c.state.spaceSettings(AppSpace.clan).clanSide,
+          selfPersonId: () => c.state.myClanPersonId,
+        ),
+      );
+      final failingCloud = CloudClanService(
+        remote: failingRemote,
+        state: c.state,
+        clanSync: failingEngine,
+        now: clock.call,
+      );
+      expect(await failingCloud.joinClanWithCode(c.user, codeA), JoinResult.joined);
+      await _settle();
+      expect(c.state.genealogy.egoMemberId, 'p_clan_match');
+      await failingEngine.stop();
+      await c.dispose();
+      await aEmpty.dispose();
+    });
+
+    test(
+        'đã gắn họ khác: vào họ thứ hai bằng mã hết hạn hoặc hết lượt '
+        'vẫn ném StateError', () async {
+      await a.clanCloud.createClan(a.user);
+      final expCode =
+          await a.clanCloud.createClanInvite(ttl: const Duration(days: 1));
+      final oneUseCode = await a.clanCloud.createClanInvite(maxUses: 1);
+
+      final c = _ClanDevice('C_USED', backend, clock)..createFresh();
+      expect(
+        await c.clanCloud.joinClanWithCode(c.user, oneUseCode),
+        JoinResult.joined,
+      );
+      await c.dispose();
+
+      clock.now = clock.now.add(const Duration(days: 2));
+
+      // B tạo/vào một họ khác rồi thử vào họ của A bằng mã hết hạn/hết lượt.
+      await b.clanCloud.createClan(b.user);
+      await expectLater(
+        b.clanCloud.joinClanWithCode(b.user, expCode),
+        throwsStateError,
+      );
+      await expectLater(
+        b.clanCloud.joinClanWithCode(b.user, oneUseCode),
+        throwsStateError,
       );
     });
 
@@ -1175,6 +1322,369 @@ void main() {
       expect(famInv.hostPersonId, 'pF');
       expect(state.actorPersonIdFor(AppSpace.family), 'pF');
       expect(state.actorPersonIdFor(AppSpace.clan), 'pC');
+    });
+
+    test(
+        'nhắn riêng (DM) và đếm tin chưa đọc dùng đúng mã theo không gian '
+        'dù đang ở tab Dòng họ hay Gia đình', () async {
+      final state = a.state;
+      state.bindCloudIdentity(
+        uid: 'uid_dual_dm',
+        personId: 'pF',
+        level: SpaceAccessLevel.admin,
+        familyId: 'f_1',
+        memberName: 'Tôi Nhà',
+      );
+      state.bindCloudClan(
+        uid: 'uid_dual_dm',
+        clanId: 'c_1',
+        personId: 'pC',
+        level: SpaceAccessLevel.admin,
+        memberName: 'Tôi Họ',
+      );
+      state.updateSpaceSettings(
+        state.spaceSettings(AppSpace.family).copyWith(
+          members: const [
+            SpaceMember(
+              id: 'fm_self',
+              personId: 'pF',
+              name: 'Tôi Nhà',
+              relation: 'Bản thân',
+              role: 'Quản trị',
+              accessLevel: SpaceAccessLevel.admin,
+            ),
+            SpaceMember(
+              id: 'fm_peer',
+              personId: 'p_fam_peer',
+              name: 'Vợ Nhà',
+              relation: 'Vợ',
+              role: 'Thành viên',
+              accessLevel: SpaceAccessLevel.member,
+            ),
+          ],
+        ),
+      );
+      state.updateSpaceSettings(
+        state.spaceSettings(AppSpace.clan).copyWith(
+          members: const [
+            SpaceMember(
+              id: 'cm_uid_dual_dm',
+              personId: 'pC',
+              name: 'Tôi Họ',
+              relation: 'Thành viên',
+              role: 'Quản trị',
+              accessLevel: SpaceAccessLevel.admin,
+            ),
+            SpaceMember(
+              id: 'cm_peer',
+              personId: 'p_clan_peer',
+              name: 'Chú Họ',
+              relation: 'Chú',
+              role: 'Thành viên họ',
+              accessLevel: SpaceAccessLevel.member,
+            ),
+          ],
+        ),
+      );
+
+      // Đang ở tab Dòng họ (currentActorPersonId == 'pC').
+      state.setSpace(AppSpace.clan);
+      expect(state.currentActorPersonId, 'pC');
+
+      // 1. DM key, peerOfConversation, sendToConversation, directMessageCandidates.
+      final dmKey = state.directKeyWith('p_fam_peer');
+      expect(dmKey, directConversationKey('pF', 'p_fam_peer'));
+      expect(state.peerOfConversation(dmKey), 'p_fam_peer');
+
+      final sentDm = state.sendToConversation(dmKey, content: 'Chào vợ')!;
+      expect(sentDm.channel, MessageChannelType.direct);
+      expect(sentDm.senderPersonId, 'pF');
+      expect(sentDm.participantIds, ['pF', 'p_fam_peer']);
+
+      final candidateIds =
+          state.directMessageCandidates().map((m) => m.effectivePersonId);
+      expect(candidateIds, isNot(contains('pF')));
+      expect(candidateIds, isNot(contains('pC')));
+      expect(candidateIds, containsAll(['p_fam_peer', 'p_clan_peer']));
+
+      // 2. Tin chưa đọc: tin Gia đình (pF), DM (pF), tin Dòng họ (pC)
+      // phải tính đúng trên cả 2 tab.
+      final tIso = DateTime.utc(2026, 12, 4, 10).toIso8601String();
+      state.applyRemoteJson({
+        'familyMessages': [
+          sentDm.toJson(),
+          FamilyMessage(
+            id: 'dm_in',
+            channel: MessageChannelType.direct,
+            participantIds: const ['pF', 'p_fam_peer'],
+            senderPersonId: 'p_fam_peer',
+            senderName: 'Vợ Nhà',
+            recipientName: 'Tôi Nhà',
+            content: 'Em nghe đây',
+            createdAtIso: tIso,
+            timeLabel: 'Hôm nay, 10:00',
+            readByPersonIds: const ['p_fam_peer'],
+          ).toJson(),
+          FamilyMessage(
+            id: 'fam_in',
+            channel: MessageChannelType.familyChat,
+            senderPersonId: 'p_fam_peer',
+            senderName: 'Vợ Nhà',
+            content: 'Tối ăn phở nhé',
+            createdAtIso: tIso,
+            timeLabel: 'Hôm nay, 10:01',
+            readByPersonIds: const ['p_fam_peer'],
+          ).toJson(),
+          FamilyMessage(
+            id: 'clan_in',
+            channel: MessageChannelType.clanBroadcast,
+            senderPersonId: 'p_clan_peer',
+            senderName: 'Chú Họ',
+            content: 'Chủ nhật họp họ',
+            createdAtIso: tIso,
+            timeLabel: 'Hôm nay, 10:02',
+            readByPersonIds: const ['p_clan_peer'],
+          ).toJson(),
+        ],
+      });
+
+      final dmConv = state
+          .messageConversations()
+          .firstWhere((c) => c.key == dmKey);
+      expect(dmConv.peerPersonId, 'p_fam_peer');
+      expect(dmConv.unreadCount, 1);
+
+      expect(state.unreadMessagesCount(MessageChannelType.direct), 1);
+      expect(state.unreadMessagesCount(MessageChannelType.familyChat), 1);
+      expect(state.unreadMessagesCount(MessageChannelType.clanBroadcast), 1);
+      expect(state.unreadMessagesCount(), 3);
+      expect(state.totalUnreadInboxCount, state.unreadNotificationCount + 3);
+
+      // Chuyển sang tab Gia đình vẫn cho cùng kết quả chính xác.
+      state.setSpace(AppSpace.family);
+      expect(state.unreadMessagesCount(MessageChannelType.direct), 1);
+      expect(state.unreadMessagesCount(MessageChannelType.familyChat), 1);
+      expect(state.unreadMessagesCount(MessageChannelType.clanBroadcast), 1);
+      expect(state.unreadMessagesCount(), 3);
+      expect(state.totalUnreadInboxCount, state.unreadNotificationCount + 3);
+
+      // Đánh dấu đã đọc từ tab đối diện.
+      state.markChannelMessagesRead(MessageChannelType.clanBroadcast);
+      expect(state.unreadMessagesCount(MessageChannelType.clanBroadcast), 0);
+      expect(state.unreadMessagesCount(), 2);
+
+      state.setSpace(AppSpace.clan);
+      state.markChannelMessagesRead(MessageChannelType.familyChat);
+      state.markConversationRead(dmKey);
+      expect(state.unreadMessagesCount(), 0);
+
+      // Khi chỉ gắn họ (!isCloudBound) và fm_self mang id riêng khác myClanPersonId,
+      // directMessageCandidates vẫn loại cả id nhà riêng đó.
+      final soloClan = _ClanDevice('SOLO', backend, clock)..createFresh();
+      soloClan.state.bindCloudClan(
+        uid: 'uid_solo',
+        clanId: 'c_solo',
+        personId: 'pC_solo',
+        level: SpaceAccessLevel.member,
+      );
+      soloClan.state.genealogy.addMember(
+        const ClanMember(
+          id: 'pC_solo',
+          name: 'Tôi Họ Solo',
+          relation: 'Thành viên',
+          branch: 'Chi 1',
+          generation: 3,
+        ),
+      );
+      soloClan.state.linkMyGenealogyMember('pC_solo');
+      final fmSelfSoloId = soloClan.state
+          .spaceSettings(AppSpace.family)
+          .members
+          .firstWhere((m) => m.id == 'fm_self')
+          .effectivePersonId;
+      final soloCandidates = soloClan.state
+          .directMessageCandidates()
+          .map((m) => m.effectivePersonId);
+      expect(soloCandidates, isNot(contains(fmSelfSoloId)));
+      expect(soloCandidates, isNot(contains('pC_solo')));
+      await soloClan.dispose();
+    });
+
+    test(
+        'sendLoveMessage, sendSeniorQuickReply, addVital, studyReminders, '
+        'canSeeContactOf và removeLocalSoloGenealogyMember hoạt động đúng', () {
+      final state = a.state;
+      state.bindCloudIdentity(
+        uid: 'uid_sym',
+        personId: 'pF',
+        level: SpaceAccessLevel.admin,
+        familyId: 'f_1',
+        memberName: 'Tôi Nhà',
+      );
+      state.bindCloudClan(
+        uid: 'uid_sym',
+        clanId: 'c_1',
+        personId: 'pC',
+        level: SpaceAccessLevel.admin,
+        memberName: 'Tôi Họ',
+      );
+      state.updateSpaceSettings(
+        state.spaceSettings(AppSpace.family).copyWith(
+          members: const [
+            SpaceMember(
+              id: 'fm_self',
+              personId: 'pF',
+              name: 'Tôi Nhà',
+              relation: 'Bản thân',
+              role: 'Quản trị',
+              accessLevel: SpaceAccessLevel.admin,
+            ),
+            SpaceMember(
+              id: 'fm_child',
+              personId: 'p_child',
+              name: 'Bé Bi',
+              relation: 'Con trai',
+              role: 'Thành viên',
+              accessLevel: SpaceAccessLevel.member,
+            ),
+          ],
+        ),
+      );
+      final today = DateTime.now();
+      state.saveClassSchedule(
+        ClassSchedule(
+          id: 'cls_1',
+          personId: 'fm_child',
+          personName: 'Bé Bi',
+          subject: 'Toán',
+          weekdays: [today.weekday],
+          time: '17:00',
+          driverId: 'fm_self',
+        ),
+      );
+
+      // Đang ở tab Dòng họ nhưng các thao tác phía Gia đình vẫn dùng pF.
+      state.setSpace(AppSpace.clan);
+
+      state.sendLoveMessage(
+        sender: 'Tôi Nhà',
+        recipient: 'Ông Bà',
+        message: 'Chúc ông bà mạnh khoẻ',
+      );
+      final loveMsg = state
+          .messagesForChannel(MessageChannelType.seniorMailbox)
+          .first;
+      expect(loveMsg.senderPersonId, 'pF');
+      expect(loveMsg.readByPersonIds, ['pF']);
+
+      state.sendSeniorQuickReply('Ông bà khoẻ lắm');
+      final quickMsg = state
+          .messagesForChannel(MessageChannelType.seniorMailbox)
+          .first;
+      expect(quickMsg.senderPersonId, 'pF');
+      expect(quickMsg.readByPersonIds, ['pF']);
+
+      state.addVital(
+        personId: 'pF',
+        personName: 'Tôi Nhà',
+        kind: 'bp',
+        value: 170,
+        value2: 100,
+      );
+      final vitalMsg = state
+          .messagesForChannel(MessageChannelType.familyChat)
+          .first;
+      expect(vitalMsg.senderPersonId, 'pF');
+
+      expect(
+        state.studyReminders(today).any((r) => r.id.startsWith('pickup_cls_1_')),
+        isTrue,
+      );
+
+      // canSeeContactOf('pF') đúng ngay cả khi pF là một nút trên cây họ không shareContactWithClan
+      // và chưa nằm trong danh sách thành viên Gia đình.
+      state.updateSpaceSettings(
+        state.spaceSettings(AppSpace.family).copyWith(members: const []),
+      );
+      state.genealogy.addMember(
+        const ClanMember(
+          id: 'pF',
+          name: 'Tôi Nhà',
+          relation: 'Thành viên',
+          branch: 'Chi 1',
+          generation: 3,
+          shareContactWithClan: false,
+        ),
+      );
+      expect(state.canSeeContactOf('pF'), isTrue);
+
+      // removeLocalSoloGenealogyMember không xoá nút khi nút khác trỏ tới nó
+      // qua parentId / motherId / spouseId kể cả khi edges và childrenIds rỗng.
+      state.genealogy.addMember(
+        const ClanMember(
+          id: 'p_parent_solo',
+          name: 'Bố Liên Kết Lệch',
+          relation: 'Bố',
+          branch: 'Chi 1',
+          generation: 2,
+        ),
+      );
+      state.genealogy.addMember(
+        const ClanMember(
+          id: 'p_child_ref',
+          name: 'Con Trỏ Bố',
+          relation: 'Con',
+          branch: 'Chi 1',
+          generation: 3,
+          parentId: 'p_parent_solo',
+        ),
+      );
+      state.removeLocalSoloGenealogyMember('p_parent_solo');
+      expect(state.genealogy.findMember('p_parent_solo'), isNotNull);
+
+      state.genealogy.addMember(
+        const ClanMember(
+          id: 'p_mother_solo',
+          name: 'Mẹ Liên Kết Lệch',
+          relation: 'Mẹ',
+          branch: 'Chi 1',
+          generation: 2,
+        ),
+      );
+      state.genealogy.addMember(
+        const ClanMember(
+          id: 'p_child_m_ref',
+          name: 'Con Trỏ Mẹ',
+          relation: 'Con',
+          branch: 'Chi 1',
+          generation: 3,
+          motherId: 'p_mother_solo',
+        ),
+      );
+      state.removeLocalSoloGenealogyMember('p_mother_solo');
+      expect(state.genealogy.findMember('p_mother_solo'), isNotNull);
+
+      state.genealogy.addMember(
+        const ClanMember(
+          id: 'p_spouse_solo',
+          name: 'Vợ Liên Kết Lệch',
+          relation: 'Vợ',
+          branch: 'Chi 1',
+          generation: 2,
+        ),
+      );
+      state.genealogy.addMember(
+        const ClanMember(
+          id: 'p_husband_ref',
+          name: 'Chồng Trỏ Vợ',
+          relation: 'Chồng',
+          branch: 'Chi 1',
+          generation: 2,
+          spouseId: 'p_spouse_solo',
+        ),
+      );
+      state.removeLocalSoloGenealogyMember('p_spouse_solo');
+      expect(state.genealogy.findMember('p_spouse_solo'), isNotNull);
     });
   });
 
