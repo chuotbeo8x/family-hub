@@ -96,7 +96,11 @@ class HeritageModuleView extends StatefulWidget {
             ? state.resolveMemberName(chosenAuthorId, authorText)
             : authorText.trim();
 
-        final articleId = existing?.id ?? 'her_${now.millisecondsSinceEpoch}';
+        final articleId = existing?.id ??
+            state.newUniqueId(
+              'her',
+              state.heritageArticles.map((a) => a.id),
+            );
         final keep = category == 'Văn cúng' ? occasions : const <String>[];
         if (existing == null) {
           state.addHeritageArticle(HeritageArticle(

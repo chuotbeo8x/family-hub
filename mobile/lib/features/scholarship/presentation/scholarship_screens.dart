@@ -742,7 +742,10 @@ Future<void> showAwardForm(BuildContext context, {ScholarshipAward? existing}) {
       }
       final award = (existing ??
               ScholarshipAward(
-                id: 'sch_${DateTime.now().microsecondsSinceEpoch}',
+                id: state.newUniqueId(
+                  'aw',
+                  state.scholarshipAwards.map((a) => a.id),
+                ),
                 studentName: name,
                 achievement: '',
                 schoolYear: round?.schoolYear ?? schoolYearOf(DateTime.now()),
@@ -832,7 +835,11 @@ Future<void> showRoundForm(BuildContext context, {ScholarshipRound? existing}) {
     title: existing == null ? 'Mở đợt khuyến học' : 'Cài đặt đợt',
     onSave: (pageCtx, _) {
       state.saveScholarshipRound(ScholarshipRound(
-        id: existing?.id ?? 'sr_${DateTime.now().microsecondsSinceEpoch}',
+        id: existing?.id ??
+            state.newUniqueId(
+              'sr',
+              state.scholarshipRounds.map((r) => r.id),
+            ),
         schoolYear: year,
         deadline: deadline,
         awardDate: awardDate,

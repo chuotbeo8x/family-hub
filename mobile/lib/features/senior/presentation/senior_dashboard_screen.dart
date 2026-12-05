@@ -933,15 +933,15 @@ class _SeniorInvitations extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
-    final me = state.currentActorPersonId;
     final pending = state.pendingInvitationsForMe();
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final answered = state.invitationsForMe().where((i) {
+      final me = state.actorPersonIdFor(i.space);
       final d = i.eventDate;
       return i.inviteeIds.contains(me) &&
           i.hostPersonId != me &&
-          state.myRsvpForEvent(i.id) != null &&
+          state.myRsvpForEvent(i.id, space: i.space) != null &&
           d != null &&
           !DateTime(d.year, d.month, d.day).isBefore(today);
     }).toList();
@@ -976,7 +976,7 @@ class _SeniorInvitations extends StatelessWidget {
                             .copyWith(fontWeight: FontWeight.w700),
                       ),
                       Text(
-                        'Đã báo: ${state.myRsvpForEvent(inv.id)!.status.label}',
+                        'Đã báo: ${state.myRsvpForEvent(inv.id, space: inv.space)!.status.label}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: HubText.body(context)

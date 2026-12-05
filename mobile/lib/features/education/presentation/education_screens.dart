@@ -850,7 +850,7 @@ Future<void> showSchoolEventForm(BuildContext context) {
       final solar = SolarDate(day: d.day, month: d.month, year: d.year);
       final lunar = VietnameseLunarCalendar.solarToLunar(solar);
       state.addCustomEvent(CustomCalendarEvent(
-        id: 'ev_${DateTime.now().microsecondsSinceEpoch}',
+        id: state.newUniqueId('ev', state.customEvents.map((e) => e.id)),
         title: title.text.trim(),
         solarDate: solar,
         lunarLabel: '${lunar.day}/${lunar.month}',

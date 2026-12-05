@@ -1278,7 +1278,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
         late final GraphValidationResult result;
         if (existing == null) {
           final newMember = ClanMember(
-            id: 'm_${DateTime.now().millisecondsSinceEpoch}',
+            id: state.nextMemberId(),
             name: nameCtrl.text.trim(),
             relation:
                 relation.trim().isNotEmpty ? relation.trim() : 'Thành viên',

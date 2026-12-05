@@ -26,7 +26,7 @@ List<({String label, String value})> emergencyCardLines(FamilyHubState state,
     add('Bệnh, dị ứng', p.medicalNotes);
   }
   if (cfg.cardShowMedicines) {
-    final meds = state.medicinesForPerson(state.currentActorPersonId);
+    final meds = state.medicinesForPerson(state.actorPersonIdFor(AppSpace.family));
     if (meds.isNotEmpty) {
       add('Thuốc đang dùng',
           meds.map((m) => m.dosage.isEmpty ? m.title : '${m.title}: ${m.dosage}').join('; '));

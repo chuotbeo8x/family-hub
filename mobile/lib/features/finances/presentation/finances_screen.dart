@@ -89,7 +89,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 : state.activeSpace));
 
     final created = ExpenseRecord(
-      id: 'exp_${DateTime.now().millisecondsSinceEpoch}',
+      id: state.newUniqueId('exp', state.expenses.map((e) => e.id)),
       title: parsed.description,
       amount: parsed.amount,
       category: targetSpace == AppSpace.clan
@@ -332,7 +332,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
               ? AppSpace.clan
               : (isShared ? AppSpace.family : AppSpace.personal);
           state.addExpense(ExpenseRecord(
-            id: 'exp_${DateTime.now().millisecondsSinceEpoch}',
+            id: state.newUniqueId('exp', state.expenses.map((e) => e.id)),
             title: titleCtrl.text.trim(),
             amount: amt,
             category: category,
@@ -734,7 +734,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
                           existing: parsed == null
                               ? null
                               : ExpenseRecord(
-                                  id: 'exp_${DateTime.now().millisecondsSinceEpoch}',
+                                  id: state.newUniqueId(
+                                    'exp',
+                                    state.expenses.map((e) => e.id),
+                                  ),
                                   title: parsed.description,
                                   amount: parsed.amount,
                                   category: 'Sinh hoạt',

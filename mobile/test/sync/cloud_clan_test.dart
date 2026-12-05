@@ -99,6 +99,43 @@ class _FailingFetchRemote implements RemoteStore {
       _inner.getDoc(path, id);
 }
 
+class _JoinRuleCheckingRemote implements RemoteStore {
+  _JoinRuleCheckingRemote(this._inner, this.clanId);
+  final RemoteStore _inner;
+  final String clanId;
+
+  @override
+  Future<void> apply(List<RemoteOp> ops, {required String deviceId}) {
+    for (final op in ops) {
+      if (op is UpsertOp &&
+          op.path == 'clans/$clanId/members' &&
+          op.data.containsKey('inviteCode')) {
+        if ((op.data['branchKey'] ?? '') != '') {
+          throw const RemotePermissionException(
+            'firestore.rules: branchKey khi vào họ phải rỗng',
+          );
+        }
+      }
+    }
+    return _inner.apply(ops, deviceId: deviceId);
+  }
+
+  @override
+  Stream<List<RemoteChange>> watch(String collectionPath) =>
+      _inner.watch(collectionPath);
+
+  @override
+  Future<Map<String, Map<String, dynamic>>> fetchAll(
+    String path, {
+    bool serverOnly = false,
+  }) =>
+      _inner.fetchAll(path, serverOnly: serverOnly);
+
+  @override
+  Future<Map<String, dynamic>?> getDoc(String path, String id) =>
+      _inner.getDoc(path, id);
+}
+
 class _ClanDevice {
   _ClanDevice(this.id, this.backend, this.clock, {String? uid})
       : user = AuthUser(uid: uid ?? 'uid_$id', displayName: 'Người $id');
@@ -575,6 +612,49 @@ void main() {
         b.state.claimRequests.where((c) => c.spaceType == AppSpace.clan),
         isEmpty,
       );
+    });
+
+    test(
+        'T9-M1: máy người vào có sẵn nút trùng targetPersonId kèm Chi 2 vẫn ghi branchKey rỗng khi join',
+        () async {
+      a.state.createClan(name: 'Họ Lê');
+      a.state.genealogy.addMember(
+        const ClanMember(
+          id: 'p_target_chi2',
+          name: 'Lê Minh Chi 2',
+          relation: 'Cháu',
+          branch: 'Chi 2',
+          generation: 3,
+        ),
+      );
+      final cid = await a.clanCloud.createClan(a.user);
+      final code =
+          await a.clanCloud.createClanInvite(targetPersonId: 'p_target_chi2');
+
+      b.state.genealogy.addMember(
+        const ClanMember(
+          id: 'p_target_chi2',
+          name: 'Nút Trùng Cục Bộ',
+          relation: 'Cháu',
+          branch: 'Chi 2',
+          generation: 3,
+        ),
+      );
+      final ruleCheckedRemote = _JoinRuleCheckingRemote(b.remote, cid);
+      final bClanGuarded = CloudClanService(
+        remote: ruleCheckedRemote,
+        state: b.state,
+        clanSync: b.clanSync,
+        now: clock.call,
+      );
+
+      final res = await bClanGuarded.joinClanWithCode(b.user, code);
+      await _settle();
+
+      expect(res, JoinResult.joined);
+      final member = await a.remote.getDoc('clans/$cid/members', 'uid_B');
+      expect(member!['branchKey'], '');
+      expect(b.state.authAccount.cloudClanBranchKey, '');
     });
 
     test('mã Chỉ xem trùng hồ sơ: nối egoMemberId nhưng không tạo ProfileClaimRequest',

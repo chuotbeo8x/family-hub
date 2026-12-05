@@ -3707,11 +3707,6 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       }
     } catch (_) {
       try {
-        final rollback = Map<String, dynamic>.from(backup);
-        if (genealogyBefore != null) rollback.remove('genealogy');
-        if (rollback.isNotEmpty) {
-          _applyJson(rollback, partial: true, rebuildPersons: hasRealKeys);
-        }
         if (genealogyBefore != null) {
           _suppressGenealogyListener = true;
           try {
@@ -3719,6 +3714,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           } finally {
             _suppressGenealogyListener = false;
           }
+        }
+        final rollback = Map<String, dynamic>.from(backup);
+        if (genealogyBefore != null) rollback.remove('genealogy');
+        if (rollback.isNotEmpty) {
+          _applyJson(rollback, partial: true, rebuildPersons: hasRealKeys);
         }
       } catch (_) {}
       _invalidateComputedCaches();
@@ -4693,6 +4693,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           role: role,
           accessLevel: level,
           duties: duties,
+          branchKey: cm.branchKey,
         ));
         changed = true;
       } else {
@@ -4709,6 +4710,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           }
           if (!_sameStringList(m.duties, duties)) {
             m = m.copyWith(duties: duties);
+            itemChanged = true;
+          }
+          if (m.branchKey != cm.branchKey) {
+            m = m.copyWith(branchKey: cm.branchKey);
             itemChanged = true;
           }
         }
@@ -8105,7 +8110,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       _lastUserLng ?? LocationWeatherService.lastKnownMemoryLocation?.lng;
 
   String get currentUserProvince {
-    final selfPerson = personForId(currentActorPersonId);
+    final selfPerson = personForId(actorPersonIdFor(AppSpace.family));
     if (selfPerson != null && selfPerson.province.trim().isNotEmpty) {
       return selfPerson.province.trim();
     }
@@ -9359,7 +9364,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (person != null && person.fullName.isNotEmpty) return person.fullName;
     final gm = genealogy.findMember(personId);
     if (gm != null) return gm.name;
-    if (personId == currentActorPersonId) return actingDisplayName;
+    if (personId == currentActorPersonId ||
+        personId == actorPersonIdFor(AppSpace.family) ||
+        personId == actorPersonIdFor(AppSpace.clan)) {
+      return actingDisplayName;
+    }
     return fallback;
   }
 
@@ -9399,7 +9408,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// points at [personId].
   bool _idRefersToPerson(String id, String personId) {
     if (id == personId) return true;
-    if (id == 'self') return personId == currentActorPersonId;
+    if (id == 'self') {
+      return personId == currentActorPersonId ||
+          personId == actorPersonIdFor(AppSpace.family) ||
+          personId == actorPersonIdFor(AppSpace.clan);
+    }
     if (id.startsWith('gen_')) return id.substring(4) == personId;
     return _findSpaceMemberById(id)?.effectivePersonId == personId;
   }
@@ -10375,7 +10388,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   List<MedicineDose> seniorDosesToday() {
     final all = dosesToday();
     final me = actingDisplayName.toLowerCase();
-    final mine = all.where((d) => d.memberName.toLowerCase() == me || d.memberIds.contains(currentActorPersonId)).toList();
+    final mine = all
+        .where((d) =>
+            d.memberName.toLowerCase() == me ||
+            d.memberIds.contains(actorPersonIdFor(d.spaceOwner)))
+        .toList();
     return mine.isEmpty ? all : mine;
   }
 
@@ -12926,6 +12943,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (!existing.contains(id)) return id;
     }
   }
+
+  String newUniqueId(
+    String prefix, [
+    Iterable<String> existingIds = const [],
+  ]) =>
+      _newUniqueId(prefix, existingIds);
 
   String _newFundId(String prefix) => _newUniqueId(
         prefix,

@@ -1070,7 +1070,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         final names = attendeeText.split(',').map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
         if (existing == null) {
           state.addCustomEvent(CustomCalendarEvent(
-            id: 'ev_${DateTime.now().millisecondsSinceEpoch}',
+            id: state.newUniqueId('ev', state.customEvents.map((e) => e.id)),
             title: titleCtrl.text.trim(),
             solarDate: solar,
             lunarLabel: lunar.shortLabel,

@@ -769,6 +769,7 @@ class SpaceMember {
 
   /// [ClanDuty] names (clan only).
   final List<String> duties;
+  final String branchKey;
 
   const SpaceMember({
     required this.id,
@@ -782,6 +783,7 @@ class SpaceMember {
     this.province = '',
     this.birthDate,
     this.duties = const [],
+    this.branchKey = '',
   });
 
   bool hasDuty(ClanDuty d) => duties.contains(d.name);
@@ -806,6 +808,7 @@ class SpaceMember {
     String? birthDate,
     bool clearBirthDate = false,
     List<String>? duties,
+    String? branchKey,
   }) {
     return SpaceMember(
       id: id,
@@ -819,6 +822,7 @@ class SpaceMember {
       province: province ?? this.province,
       birthDate: clearBirthDate ? null : (birthDate ?? this.birthDate),
       duties: duties ?? this.duties,
+      branchKey: branchKey ?? this.branchKey,
     );
   }
 
@@ -834,6 +838,7 @@ class SpaceMember {
         'province': province,
         'birthDate': birthDate,
         'duties': duties,
+        'branchKey': branchKey,
       };
 
   static SpaceAccessLevel _inferLevel(String? rawLevel, String roleText) {
@@ -873,6 +878,7 @@ class SpaceMember {
       duties: json['duties'] is List
           ? [for (final d in json['duties'] as List) d.toString()]
           : ClanDutyX.fromRoleText(roleText),
+      branchKey: json['branchKey'] as String? ?? '',
     );
   }
 }

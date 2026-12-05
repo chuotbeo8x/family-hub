@@ -356,9 +356,6 @@ class CloudClanService {
         final localSelfId = _resolveMyPersonId();
         final personId = targetPersonId ?? localSelfId;
         final name = _memberNameOf(user, overrideName: displayName);
-        final branchKey = targetPersonId != null
-            ? branchKeyOf(_state.clanBranchOf(targetPersonId))
-            : '';
         await _remote.apply([
           IncrementOp(_clanInvites, c, 'uses', 1),
           UpsertOp(_members(cid), user.uid, {
@@ -366,7 +363,7 @@ class CloudClanService {
             'name': name,
             'level': presetLevel,
             'duties': const <String>[],
-            'branchKey': branchKey,
+            'branchKey': '',
             'joinedAt': _nowIso(),
             'inviteCode': c,
           }),
@@ -380,7 +377,7 @@ class CloudClanService {
           personId: personId,
           level: presetLevel,
           duties: const [],
-          branchKey: branchKey,
+          branchKey: '',
           memberName: name,
           beforeStartSync: () async {
             try {

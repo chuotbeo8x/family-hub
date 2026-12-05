@@ -341,7 +341,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
       return _connected(context, cloud, state, user);
     }
 
-    if (state.cloudSessionExpired) {
+    if (state.cloudSessionExpired || (state.isAnyCloudBound && user == null)) {
       return _expiredBanner(context, cloud, state);
     }
 

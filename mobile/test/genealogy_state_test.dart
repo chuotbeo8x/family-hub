@@ -28,5 +28,17 @@ void main() {
       expect(added?.name, 'Nguyễn Bá An');
       expect(added?.generation, 4);
     });
+
+    test('T5-M1: nextMemberId sinh mã mới duy nhất có hậu tố ngẫu nhiên', () {
+      final state = GenealogyState.sample();
+      final ids = <String>{};
+      final re = RegExp(r'^m_\d+_[0-9a-z]{5}$');
+      for (var i = 0; i < 100; i++) {
+        final id = state.nextMemberId();
+        expect(id, matches(re));
+        expect(state.findMember(id), isNull);
+        expect(ids.add(id), isTrue);
+      }
+    });
   });
 }

@@ -901,5 +901,132 @@ void main() {
       expect(find.text('Đã vào lại nhà Nhà Họ Lê'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
+
+    testWidgets(
+        'T11-M2: resumeClan ném lỗi khi found == null thì giữ ở màn chào và báo lỗi; '
+        'khi found != null thì vẫn vào nhà kèm cảnh báo nhẹ', (t) async {
+      final clock = _Clock();
+      final backend = MemoryBackend(clock: clock.call);
+
+      // 1) Tài khoản chỉ có họ (found == null)
+      final a = _Device(backend, 'A', clock)
+        ..withLocalBook(fullName: 'Trần Văn A', familyName: 'Nhà A');
+      final ua = await _await(t, a.auth.signInWithGoogle());
+      a.state.createClan(name: 'Họ Trần');
+      await _await(t, a.clan.createClan(ua));
+      await _stop(t, a);
+
+      final b = _Device(backend, 'B', clock)..fresh();
+      final bFailServices = CloudServices(
+        auth: b.auth,
+        family: b.family,
+        sync: b.sync,
+        clan: CloudClanService(
+          remote: _ClanResumeFailRemote(b.remote),
+          state: b.state,
+          clanSync: b.clanSync,
+          now: clock.call,
+        ),
+        clanSync: b.clanSync,
+      );
+      addTearDown(() => _stop(t, b));
+      await t.binding.setSurfaceSize(const Size(800, 1600));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      await t.pumpWidget(
+        FamilyHubApp(initialState: b.state, cloud: bFailServices),
+      );
+      await _settle(t);
+
+      await _tapText(t, 'Đăng nhập');
+      await _tapText(t, 'Tiếp tục với Google');
+
+      expect(b.state.needsOnboarding, isTrue);
+      expect(b.state.isClanCloudBound, isFalse);
+      expect(find.byType(OnboardingScreen), findsOneWidget);
+      expect(find.text('Chưa làm được. Thử lại sau.'), findsOneWidget);
+
+      // 2) Tài khoản có cả nhà và họ (found != null) nhưng resumeClan ném lỗi -> vẫn vào nhà
+      final cAuth = FakeAuthService(fakeGoogleEmail: 'c@example.com');
+      await _await(
+          t, cAuth.registerWithEmail('c1@example.com', 'secret1', displayName: 'C1'));
+      await _await(t, cAuth.signOut());
+      final c = _Device(backend, 'C', clock, auth: cAuth)
+        ..withLocalBook(fullName: 'Lê Văn C', familyName: 'Nhà Họ Lê C');
+      final uc = await _await(t, c.auth.signInWithGoogle());
+      final fidC = await _await(t, c.family.createFamily(uc));
+      c.state.createClan(name: 'Họ Lê C');
+      await _await(t, c.clan.createClan(uc));
+      await _stop(t, c);
+      await _await(t, cAuth.signOut());
+
+      final d = _Device(backend, 'D', clock, auth: cAuth)..fresh();
+      final dFailServices = CloudServices(
+        auth: d.auth,
+        family: d.family,
+        sync: d.sync,
+        clan: CloudClanService(
+          remote: _ClanResumeFailRemote(d.remote),
+          state: d.state,
+          clanSync: d.clanSync,
+          now: clock.call,
+        ),
+        clanSync: d.clanSync,
+      );
+      addTearDown(() => _stop(t, d));
+      await t.pumpWidget(
+        FamilyHubApp(
+          key: const ValueKey('resume_fail_with_family'),
+          initialState: d.state,
+          cloud: dFailServices,
+        ),
+      );
+      await _settle(t);
+
+      await _tapText(t, 'Đăng nhập');
+      await _tapText(
+        t,
+        'Tiếp tục với Google',
+        until: () => !d.state.needsOnboarding,
+      );
+
+      expect(d.state.needsOnboarding, isFalse);
+      expect(d.state.isCloudBound, isTrue);
+      expect(d.state.cloudFamilyId, fidC);
+      expect(d.state.isClanCloudBound, isFalse);
+      expect(find.byType(OnboardingScreen), findsNothing);
+      expect(
+        find.text('Đã vào gia đình, nhưng chưa tải được dòng họ lúc này.'),
+        findsOneWidget,
+      );
+      expect(t.takeException(), isNull);
+    });
   });
+}
+
+class _ClanResumeFailRemote implements RemoteStore {
+  _ClanResumeFailRemote(this._inner);
+  final RemoteStore _inner;
+
+  @override
+  Future<void> apply(List<RemoteOp> ops, {required String deviceId}) =>
+      _inner.apply(ops, deviceId: deviceId);
+
+  @override
+  Stream<List<RemoteChange>> watch(String collectionPath) =>
+      _inner.watch(collectionPath);
+
+  @override
+  Future<Map<String, Map<String, dynamic>>> fetchAll(
+    String path, {
+    bool serverOnly = false,
+  }) =>
+      _inner.fetchAll(path, serverOnly: serverOnly);
+
+  @override
+  Future<Map<String, dynamic>?> getDoc(String path, String id) {
+    if (path.startsWith('clans/') && path.endsWith('/members')) {
+      return Future.error(StateError('Không tải được dòng họ'));
+    }
+    return _inner.getDoc(path, id);
+  }
 }

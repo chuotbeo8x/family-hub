@@ -833,6 +833,19 @@ void main() {
         clanCanWriteItem(viewerRole, 'treeEdits', null, {'id': 'te_1'}),
         isFalse,
       );
+      expect(
+        clanCanWriteItem(adminRole, 'treeEdits', null, {'id': 'te_1'}),
+        isTrue,
+      );
+      expect(
+        clanCanWriteItem(
+            adminRole, 'treeEdits', {'id': 'te_1'}, {'id': 'te_1', 'action': 'edit'}),
+        isFalse,
+      );
+      expect(
+        clanCanWriteItem(adminRole, 'treeEdits', {'id': 'te_1'}, null),
+        isFalse,
+      );
     });
 
     test('thành viên chỉ tạo khoản chờ và thủ quỹ được ghi fundAccount (S0-M1)',

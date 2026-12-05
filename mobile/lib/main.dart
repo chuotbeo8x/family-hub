@@ -97,6 +97,8 @@ Future<CloudServices> buildCloudServicesWith({
       if (state.cloudFamilyId != null) state.cloudFamilyId!,
       if (state.cloudClanId != null) state.cloudClanId!,
     ],
+    cloudFamilyId: state.cloudFamilyId,
+    cloudClanId: state.cloudClanId,
   );
   final deviceId = await loadOrCreateDeviceId(syncStore);
   final remote = remoteFactory(deviceId);

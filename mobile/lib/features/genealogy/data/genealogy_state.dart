@@ -524,6 +524,8 @@ class GenealogyState extends ChangeNotifier {
     }
   }
 
+  String nextMemberId() => _nextMemberId();
+
   /// Name of whoever is using the app, for the edit history.
   String Function()? actorName;
 

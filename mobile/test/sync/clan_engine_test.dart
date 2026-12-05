@@ -692,4 +692,159 @@ void main() {
     );
     await d.engine.stop();
   });
+
+  group('T10-M3: giữ lỗi watch khi reattach và xoá lỗi khi hết op cần gửi', () {
+    test('_reattachDeadWatches truyền đúng lỗi cho _onWatchError', () async {
+      final store = MemoryKeyValueStore();
+      final state = FamilyHubState(storage: store)
+        ..completeOnboardingCreateNew(
+          fullName: 'Người R',
+          familyName: 'Nhà R',
+        );
+      addTearDown(state.dispose);
+      final remote = _ReattachErrorRemote(
+        MemoryRemoteStore.client(backend, 'R'),
+        targetPath: 'clans/C_REATTACH/tasks',
+      )..failFetch = false;
+      final engine = SyncEngine(
+        state: state,
+        remote: remote,
+        local: store,
+        deviceId: 'R',
+        space: SyncSpaceConfig.clan(
+          state,
+          clanSide: () => state.spaceSettings(AppSpace.clan).clanSide,
+        ),
+        pullRetryInterval: const Duration(hours: 1),
+        watchRetryBase: const Duration(hours: 1),
+      );
+      addTearDown(engine.stop);
+
+      // Đồng bộ lần đầu để dữ liệu nền đã có trên server và shadow.
+      await engine.startSpace('C_REATTACH');
+      await _settle();
+      expect(engine.status.value, SyncStatus.synced);
+      await engine.stop();
+
+      // Mở lại lúc mất mạng: watch tasks phát lỗi -> vào _watchRetry; fetchAll tasks ném lỗi offline -> _pulled = false.
+      remote.resetForOfflineRestart();
+      await engine.startSpace('C_REATTACH');
+      await _settle();
+      expect(engine.status.value, SyncStatus.offline);
+
+      // Khi tải lại thành công, _reattachDeadWatches gọi _listen(tasks) và bị ném RemotePermissionException đồng bộ.
+      remote.failFetch = false;
+      remote.throwOnReattach = const RemotePermissionException('watch bị chặn');
+      await engine.flush();
+      await _settle();
+
+      expect(engine.status.value, SyncStatus.error);
+      expect(engine.lastError, isA<RemotePermissionException>());
+      expect(engine.isPermissionDenied, isTrue);
+    });
+
+    test('hoàn tác hết pending op xoá _lastError quyền từ lần push trước',
+        () async {
+      final store = MemoryKeyValueStore();
+      final state = FamilyHubState(storage: store)
+        ..completeOnboardingCreateNew(
+          fullName: 'Người P',
+          familyName: 'Nhà P',
+        );
+      addTearDown(state.dispose);
+      final remote = _ReattachErrorRemote(
+        MemoryRemoteStore.client(backend, 'P'),
+        targetPath: 'clans/C_PUSH_CLEAR/tasks',
+      )..failFetch = false;
+      final engine = SyncEngine(
+        state: state,
+        remote: remote,
+        local: store,
+        deviceId: 'P',
+        space: SyncSpaceConfig.clan(
+          state,
+          clanSide: () => state.spaceSettings(AppSpace.clan).clanSide,
+        ),
+      );
+      addTearDown(engine.stop);
+
+      await engine.startSpace('C_PUSH_CLEAR');
+      await _settle();
+      expect(engine.status.value, SyncStatus.synced);
+
+      // Tạo op bị server từ chối quyền.
+      remote.failNextApply = const RemotePermissionException('từ chối ghi');
+      state.addTask(_task('t_denied', 'Việc không có quyền'));
+      await engine.flush();
+      await _settle();
+
+      expect(engine.status.value, SyncStatus.error);
+      expect(engine.isPermissionDenied, isTrue);
+      expect(engine.lastError, isA<RemotePermissionException>());
+
+      // Hoàn tác trên máy -> ops.isEmpty && !needsMemberNamePush -> xoá lỗi.
+      state.removeTask('t_denied');
+      await engine.flush();
+      await _settle();
+
+      expect(engine.lastError, isNull);
+      expect(engine.isPermissionDenied, isFalse);
+      expect(engine.status.value, SyncStatus.synced);
+    });
+  });
+}
+
+class _ReattachErrorRemote implements RemoteStore {
+  _ReattachErrorRemote(this._inner, {required this.targetPath});
+  final MemoryRemoteStore _inner;
+  final String targetPath;
+  bool failFetch = true;
+  int _watchCount = 0;
+  Object? throwOnReattach;
+  Object? failNextApply;
+
+  void resetForOfflineRestart() {
+    failFetch = true;
+    _watchCount = 0;
+    throwOnReattach = null;
+  }
+
+  @override
+  Future<void> apply(List<RemoteOp> ops, {required String deviceId}) {
+    final err = failNextApply;
+    if (err != null) {
+      failNextApply = null;
+      return Future.error(err);
+    }
+    return _inner.apply(ops, deviceId: deviceId);
+  }
+
+  @override
+  Stream<List<RemoteChange>> watch(String collectionPath) {
+    if (collectionPath == targetPath) {
+      _watchCount++;
+      if (_watchCount == 1 && failFetch) {
+        return Stream.error(StateError('watch đầu lỗi'));
+      }
+      if (_watchCount >= 2 && throwOnReattach != null) {
+        throw throwOnReattach!;
+      }
+    }
+    return _inner.watch(collectionPath);
+  }
+
+  @override
+  Future<Map<String, Map<String, dynamic>>> fetchAll(
+    String collectionPath, {
+    bool serverOnly = false,
+  }) {
+    if (collectionPath == targetPath && failFetch) {
+      return Future.error(const RemoteOfflineException());
+    }
+    return _inner.fetchAll(collectionPath, serverOnly: serverOnly);
+  }
+
+  @override
+  Future<Map<String, dynamic>?> getDoc(String collectionPath, String id) =>
+      _inner.getDoc(collectionPath, id);
 }

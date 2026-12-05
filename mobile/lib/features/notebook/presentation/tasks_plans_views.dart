@@ -115,7 +115,7 @@ void openTaskForm(
       final ld = recurrence == 'Theo ngày âm' ? (lunarDays.toList()..sort()) : const <int>[];
       if (existing == null) {
         state.addTask(HouseholdTask(
-          id: 'task_${DateTime.now().millisecondsSinceEpoch}',
+          id: state.newUniqueId('task', state.tasks.map((t) => t.id)),
           title: titleCtrl.text.trim(),
           assignee: assignee,
           assigneeIds: assigneeIds,
@@ -603,7 +603,7 @@ class PlansModuleView extends StatefulWidget {
         final leader = leaderId != null ? state.resolveMemberName(leaderId, leaderText) : '';
         if (existing == null) {
           state.addPlan(FamilyPlan(
-            id: 'plan_${DateTime.now().millisecondsSinceEpoch}',
+            id: state.newUniqueId('plan', state.plans.map((p) => p.id)),
             title: titleCtrl.text.trim(),
             startDate: startDate,
             endDate: endDate,

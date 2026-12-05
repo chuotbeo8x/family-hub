@@ -139,15 +139,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             if (mounted) showHubSnackBar(context, cloudErrorMessage(e));
             return;
           }
+          var clanResumeFailed = false;
           try {
             await cloud.clan?.resumeClan(outcome.user);
-          } catch (_) {}
+          } catch (_) {
+            clanResumeFailed = true;
+          }
           if (!mounted) return;
           state.completeOnboardingCloud();
           if (navigator.mounted) {
             showHubSnackBar(
               navigator.context,
-              'Đã vào lại nhà ${found.familyName}',
+              clanResumeFailed
+                  ? 'Đã vào gia đình, nhưng chưa tải được dòng họ lúc này.'
+                  : 'Đã vào lại nhà ${found.familyName}',
             );
           }
           return;

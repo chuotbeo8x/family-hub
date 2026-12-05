@@ -919,7 +919,7 @@ Future<void> startInvitation(
       }
       final solar = SolarDate.fromDateTime(day);
       final ev = CustomCalendarEvent(
-        id: 'ev_inv_${DateTime.now().microsecondsSinceEpoch}',
+        id: state.newUniqueId('ev_inv', state.customEvents.map((e) => e.id)),
         title: titleCtrl.text.trim(),
         solarDate: solar,
         lunarLabel: VietnameseLunarCalendar.solarToLunar(solar).shortLabel,

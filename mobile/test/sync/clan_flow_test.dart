@@ -1119,4 +1119,208 @@ void main() {
     _expectSingleLineButton(t, 'Thoát dùng thử');
     expect(t.takeException(), isNull);
   });
+
+  testWidgets(
+      '12. T10-M1: showSpaceMemberEditor giữ branchKey của cm_<uid> chưa có nút trên cây khi chỉ đổi cấp',
+      (t) async {
+    final clock = _Clock();
+    final backend = MemoryBackend(clock: clock.call);
+    final aAuth = FakeAuthService(fakeGoogleEmail: 'a@example.com');
+    final a = _Device(backend, 'A', clock, auth: aAuth)
+      ..withLocalBook(fullName: 'Quản Trị A');
+    final ua = await _await(t, a.auth.signInWithGoogle());
+    a.state.createClan(name: 'Họ Trịnh');
+    final cid = await _await(t, a.clan.createClan(ua));
+    final code = await _await(t, a.clan.createClanInvite());
+    addTearDown(() => _stop(t, a));
+
+    final bAuth = FakeAuthService(fakeGoogleEmail: 'b@example.com');
+    await _await(
+        t, bAuth.registerWithEmail('b1@example.com', 'secret1', displayName: 'B1'));
+    await _await(t, bAuth.signOut());
+    final b = _Device(backend, 'B', clock, auth: bAuth)
+      ..withLocalBook(fullName: 'Trịnh Bình');
+    final ub = await _await(t, b.auth.signInWithGoogle());
+    await _await(t, b.clan.joinClanWithCode(ub, code));
+    addTearDown(() => _stop(t, b));
+    await _settle(t);
+
+    // Thành viên B mới vào bằng mã chung: personId (p_self_...) chưa có nút trên cây gia phả.
+    expect(a.state.genealogy.findMember(b.state.myClanPersonId), isNull);
+
+    // Server gán sẵn branchKey: 'chi 2' cho B.
+    await _await(t, a.clan.setMemberBranch(ub.uid, 'Chi 2'));
+    await _settle(t);
+
+    final memberB = a.state
+        .spaceSettings(AppSpace.clan)
+        .members
+        .firstWhere((m) => m.id == 'cm_${ub.uid}');
+
+    await t.binding.setSurfaceSize(const Size(800, 1600));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(
+      CloudScope(
+        services: a.services,
+        child: FamilyHubScope(
+          state: a.state,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => FilledButton(
+                  onPressed: () => showSpaceMemberEditor(
+                    ctx,
+                    a.state,
+                    AppSpace.clan,
+                    existing: memberB,
+                  ),
+                  child: const Text('Mở sửa thành viên'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(t);
+
+    await _tapText(t, 'Mở sửa thành viên');
+    // Chỉ đổi cấp từ Thành viên họ sang Biên tập viên chi, không đụng ô Chi phụ trách.
+    final levelPicker = find.text('Thành viên họ').first;
+    await t.ensureVisible(levelPicker);
+    await t.pumpAndSettle();
+    await t.tap(levelPicker);
+    await _settle(t);
+    await _tapText(t, 'Biên tập viên chi');
+    await _tapText(t, 'Lưu');
+
+    final serverB = await _await(t, a.remote.getDoc('clans/$cid/members', ub.uid));
+    expect(serverB?['level'], 'manager');
+    expect(serverB?['branchKey'], 'chi 2');
+
+    // Tương thích ngược SpaceMember.fromJson khi JSON cũ chưa có branchKey.
+    final legacy = SpaceMember.fromJson({
+      'id': 'cm_old',
+      'name': 'Cũ',
+      'relation': '',
+      'role': 'Thành viên họ',
+    });
+    expect(legacy.branchKey, '');
+  });
+
+  testWidgets(
+      '13. T10-M2: đã gắn gia đình (user == null, cloudSessionExpired == false) '
+      'thì ClanCloudSection và showRedeemInviteSheet đều đi qua đăng nhập lại',
+      (t) async {
+    final clock = _Clock();
+    final backend = MemoryBackend(clock: clock.call);
+
+    // A tạo một dòng họ riêng + mã mời họ.
+    final aAuth = FakeAuthService(fakeGoogleEmail: 'a_clan@example.com');
+    final a = _Device(backend, 'A', clock, auth: aAuth)
+      ..withLocalBook(fullName: 'Admin Họ');
+    final ua = await _await(t, a.auth.signInWithGoogle());
+    a.state.createClan(name: 'Họ Phạm');
+    final clanId = await _await(t, a.clan.createClan(ua));
+    final clanCode = await _await(t, a.clan.createClanInvite());
+    addTearDown(() => _stop(t, a));
+
+    // B đã gắn gia đình với tài khoản Google b_owner@example.com,
+    // sau đó đăng xuất auth nhưng cloudSessionExpired vẫn là false.
+    final bAuth = FakeAuthService(
+      fakeGoogleEmail: 'b_owner@example.com',
+      fakeGoogleName: 'Chủ Nhà B',
+    );
+    await _await(
+      t,
+      bAuth.registerWithEmail(
+        'other@example.com',
+        'secret123',
+        displayName: 'Tài Khoản Khác',
+      ),
+    );
+    await _await(t, bAuth.signOut());
+    final b = _Device(backend, 'B', clock, auth: bAuth)
+      ..withLocalBook(fullName: 'Chủ Nhà B', familyName: 'Nhà B');
+    final ub = await _await(t, b.auth.signInWithGoogle());
+    await _await(t, b.family.createFamily(ub));
+    await _await(t, b.auth.signOut());
+    await _await(t, b.sync.stop());
+    b.state.setCloudSessionExpired(false);
+    expect(b.state.isCloudBound, isTrue);
+    expect(b.state.isClanCloudBound, isFalse);
+    expect(b.state.isAnyCloudBound, isTrue);
+    expect(b.state.cloudSessionExpired, isFalse);
+    expect(b.auth.currentUser, isNull);
+    addTearDown(() => _stop(t, b));
+
+    // 13a. ClanCloudSection hiện banner "Đăng nhập lại" (không hiện "Đăng nhập để đồng bộ dòng họ").
+    await _pumpSettingsClanTab(t, b);
+    expect(find.text('Phiên đăng nhập đã hết, đăng nhập lại'), findsOneWidget);
+    expect(find.text('Đăng nhập lại'), findsOneWidget);
+    expect(find.text('Đăng nhập để đồng bộ dòng họ'), findsNothing);
+
+    // Thử đăng nhập nhầm tài khoản khác -> bị chặn ở reSignInExpiredSession.
+    await _tapText(t, 'Đăng nhập lại');
+    await t.enterText(
+      find.widgetWithText(TextField, 'Email'),
+      'other@example.com',
+    );
+    await t.enterText(
+      find.widgetWithText(TextField, 'Mật khẩu'),
+      'secret123',
+    );
+    await _tapText(t, 'Đăng nhập');
+    expect(
+      find.text('Hãy đăng nhập đúng tài khoản trước đó hoặc đăng xuất trước.'),
+      findsOneWidget,
+    );
+    expect(b.auth.currentUser, isNull);
+
+    // 13b. showRedeemInviteSheet cũng đi qua reSignInExpiredSession (chặn tài khoản khác, cho đúng tài khoản cũ).
+    await t.pumpWidget(
+      CloudScope(
+        services: b.services,
+        child: FamilyHubScope(
+          state: b.state,
+          child: MaterialApp(
+            key: const ValueKey('t13_redeem'),
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => FilledButton(
+                  onPressed: () => showRedeemInviteSheet(ctx, b.state),
+                  child: const Text('Mở nhập mã'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(t);
+    await _tapText(t, 'Mở nhập mã');
+    await t.enterText(find.widgetWithText(TextField, 'Mã mời'), clanCode);
+    await _tapText(t, 'Xác nhận gia nhập');
+
+    // Nhập tài khoản khác -> bị reSignInExpiredSession chặn, không gia nhập họ với uid lạ.
+    await t.enterText(
+      find.widgetWithText(TextField, 'Email'),
+      'other@example.com',
+    );
+    await t.enterText(
+      find.widgetWithText(TextField, 'Mật khẩu'),
+      'secret123',
+    );
+    await _tapText(t, 'Đăng nhập');
+    expect(b.state.isClanCloudBound, isFalse);
+    expect(b.auth.currentUser, isNull);
+
+    // Bấm Xác nhận gia nhập lần nữa và đăng nhập đúng tài khoản Google ban đầu -> vào họ thành công.
+    await _tapText(t, 'Xác nhận gia nhập');
+    await _tapText(t, 'Tiếp tục với Google');
+    expect(b.state.isClanCloudBound, isTrue);
+    expect(b.state.cloudClanId, clanId);
+    expect(b.state.authAccount.cloudUid, ub.uid);
+  });
 }

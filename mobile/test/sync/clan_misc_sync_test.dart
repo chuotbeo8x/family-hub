@@ -480,6 +480,27 @@ void main() {
       'approved',
     );
     expect(b.state.genealogy.findMember('p_dup'), isNull);
+
+    // T6-M2: Từ chối đề nghị xoá người -> status thành rejected trên B và server, người vẫn còn.
+    final reqReject = b.state.requestTreeChange(
+      personId: 'p_cu',
+      kind: 'remove',
+      note: 'Đề nghị nhầm',
+    );
+    await b.clanEngine.flush();
+    await _settle();
+    a.state.resolveTreeChange(reqReject.id, approve: false);
+    await a.clanEngine.flush();
+    await _settle();
+    expect(
+      _treeChangesOf(b.state).firstWhere((r) => r.id == reqReject.id).status,
+      'rejected',
+    );
+    expect(b.state.genealogy.findMember('p_cu'), isNotNull);
+    expect(a.state.genealogy.findMember('p_cu'), isNotNull);
+    final serverReject =
+        await a.clanRemote.getDoc('clans/$_clanId/treeChanges', reqReject.id);
+    expect(serverReject?['status'], 'rejected');
   });
 
   test('tin của họ: A gửi clanBroadcast sang B ở clans/C1/familyMessages, không sang families/',
@@ -645,6 +666,40 @@ void main() {
           .status,
       ClaimRequestStatus.approved,
     );
+
+    // T6-M2: Từ chối yêu cầu nhận hồ sơ trên họ đồng bộ sang B thành rejected.
+    b.state.addSpaceMember(
+      AppSpace.clan,
+      const SpaceMember(
+        id: 'cm_ngo',
+        personId: 'p_clan_ngo',
+        name: 'Nguyễn Văn Ngọ',
+        relation: 'Cháu',
+        role: 'Thành viên họ',
+      ),
+    );
+    await b.clanEngine.flush();
+    await _settle();
+    final clanRejectRedeem = b.state.redeemInviteCode(
+      code: clanInv.code,
+      requesterName: 'Người Giả Mạo',
+      selectedTargetPersonId: 'p_clan_ngo',
+    );
+    expect(clanRejectRedeem.pendingApproval, isTrue);
+    await b.clanEngine.flush();
+    await _settle();
+    a.state.rejectClaimRequest(clanRejectRedeem.claimRequestId!);
+    await a.clanEngine.flush();
+    await _settle();
+    expect(
+      b.state.claimRequests
+          .firstWhere((c) => c.id == clanRejectRedeem.claimRequestId)
+          .status,
+      ClaimRequestStatus.rejected,
+    );
+    final serverRejectedClaim = await a.clanRemote
+        .getDoc('clans/$_clanId/claimRequests', clanRejectRedeem.claimRequestId!);
+    expect(serverRejectedClaim?['status'], 'rejected');
   });
 
   test(
@@ -833,27 +888,30 @@ void main() {
 
   test('200 id tạo liên tiếp ở các luồng đồng bộ họ đều khác nhau và có hậu tố ngẫu nhiên',
       () {
-    final s = FamilyHubState()
-      ..completeOnboardingCreateNew(
-        fullName: 'Người kiểm tra',
-        familyName: 'Nhà test',
-      );
-    s.setSpace(AppSpace.clan);
-
-    void expect200(String prefix, String Function(int i) create) {
-      final ids = <String>[];
-      final re = RegExp('^${RegExp.escape(prefix)}_\\d+_[0-9a-z]{6}\$');
-      for (var i = 0; i < 200; i++) {
-        final id = create(i);
-        expect(id, matches(re), reason: '$prefix #$i: $id');
-        ids.add(id);
+    void expect200(String prefix, String Function(FamilyHubState s, int i) create) {
+      final s = FamilyHubState()
+        ..completeOnboardingCreateNew(
+          fullName: 'Người kiểm tra',
+          familyName: 'Nhà test',
+        );
+      s.setSpace(AppSpace.clan);
+      try {
+        final ids = <String>[];
+        final re = RegExp('^${RegExp.escape(prefix)}_\\d+_[0-9a-z]{6}\$');
+        for (var i = 0; i < 200; i++) {
+          final id = create(s, i);
+          expect(id, matches(re), reason: '$prefix #$i: $id');
+          ids.add(id);
+        }
+        expect(ids.toSet(), hasLength(200), reason: prefix);
+      } finally {
+        s.dispose();
       }
-      expect(ids.toSet(), hasLength(200), reason: prefix);
     }
 
     expect200(
       'ss',
-      (i) => s
+      (s, i) => s
           .submitScholarship(
             studentName: 'Học sinh $i',
             personId: 'p_$i',
@@ -864,7 +922,7 @@ void main() {
     );
     expect200(
       'sr',
-      (i) {
+      (s, i) {
         s.saveScholarshipRound(
           ScholarshipRound(id: '', schoolYear: '${2100 + i}–${2101 + i}'),
         );
@@ -875,7 +933,7 @@ void main() {
     );
     expect200(
       'aw',
-      (i) {
+      (s, i) {
         s.addScholarshipAward(
           ScholarshipAward(
             id: '',
@@ -890,17 +948,17 @@ void main() {
     );
     expect200(
       'tcr',
-      (i) => s
+      (s, i) => s
           .requestTreeChange(personId: 'p_$i', kind: 'structure', note: 'Sửa $i')
           .id,
     );
     expect200(
       'inv',
-      (i) => s.createSpaceInvite(space: AppSpace.clan).id,
+      (s, i) => s.createSpaceInvite(space: AppSpace.clan).id,
     );
     expect200(
       'fmsg',
-      (i) => s
+      (s, i) => s
           .sendFamilyMessage(
             channel: MessageChannelType.clanBroadcast,
             content: 'Tin $i',
@@ -909,7 +967,7 @@ void main() {
     );
     expect200(
       'inv',
-      (i) => s
+      (s, i) => s
           .createInvitation(
             eventKey: 'k_$i',
             title: 'Lễ $i',
@@ -921,7 +979,7 @@ void main() {
     );
     expect200(
       'note',
-      (i) {
+      (s, i) {
         s.addSharedNote(
           'Ghi chú $i',
           'Nội dung $i',
@@ -932,7 +990,7 @@ void main() {
     );
     expect200(
       'ev',
-      (i) {
+      (s, i) {
         s.addCustomEvent(
           CustomCalendarEvent(
             id: '',
@@ -947,7 +1005,7 @@ void main() {
     );
     expect200(
       'her',
-      (i) {
+      (s, i) {
         s.addHeritageArticle(
           HeritageArticle(
             id: '',
@@ -965,7 +1023,7 @@ void main() {
     );
     expect200(
       'exp',
-      (i) {
+      (s, i) {
         s.addExpense(
           ExpenseRecord(
             id: '',
@@ -982,7 +1040,7 @@ void main() {
     );
     expect200(
       'task',
-      (i) {
+      (s, i) {
         s.addTask(
           HouseholdTask(
             id: '',
@@ -997,7 +1055,7 @@ void main() {
     );
     expect200(
       'plan',
-      (i) {
+      (s, i) {
         s.addPlan(
           FamilyPlan(
             id: '',
@@ -1013,7 +1071,7 @@ void main() {
     );
     expect200(
       'rsvp',
-      (i) {
+      (s, i) {
         s.submitEventRsvp(
           eventId: 'ev_unique_$i',
           eventTitle: 'Sự kiện $i',
@@ -1025,7 +1083,7 @@ void main() {
     );
     expect200(
       'claim',
-      (i) {
+      (s, i) {
         final pid = 'p_shadow_$i';
         s.addSpaceMember(
           AppSpace.clan,
@@ -1048,11 +1106,11 @@ void main() {
     );
     expect200(
       'plan_${planTemplates.first.id}',
-      (i) => s.createPlanFromTemplate(planTemplates.first).id,
+      (s, i) => s.createPlanFromTemplate(planTemplates.first).id,
     );
     expect200(
       'exp_msg',
-      (i) {
+      (s, i) {
         final msg = s.sendFamilyMessage(
           channel: MessageChannelType.familyChat,
           content: 'Mua hương 150k $i',
@@ -1063,7 +1121,7 @@ void main() {
     );
     expect200(
       'task_msg',
-      (i) {
+      (s, i) {
         final msg = s.sendFamilyMessage(
           channel: MessageChannelType.clanBroadcast,
           content: 'Dọn dẹp từ đường $i',
@@ -1071,6 +1129,10 @@ void main() {
         expect(s.convertMessageToTask(msg.id), isTrue);
         return s.tasks.first.id;
       },
+    );
+    expect200(
+      'exp',
+      (s, i) => s.newUniqueId('exp', s.expenses.map((e) => e.id)),
     );
   });
 

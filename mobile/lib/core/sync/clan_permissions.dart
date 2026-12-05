@@ -146,6 +146,10 @@ bool clanCanWriteItem(
     return _onlyChangedKeys(before, after, const {'confirmed', 'confirmedBy'});
   }
 
+  if (collection == 'treeEdits') {
+    return me.isNonViewer && before == null && after != null;
+  }
+
   if (me.isAdmin) return true;
 
   final myBranch = branchKeyOf(me.branchKey);
@@ -187,9 +191,6 @@ bool clanCanWriteItem(
         return false;
       }
       return true;
-
-    case 'treeEdits':
-      return before == null && after != null;
 
     case 'treeChanges':
       if (after == null) return false;

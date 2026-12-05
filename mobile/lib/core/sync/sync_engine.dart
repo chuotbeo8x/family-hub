@@ -438,8 +438,8 @@ class SyncEngine {
     for (final r in [..._watchRetry.keys]) {
       try {
         _listen(r);
-      } catch (_) {
-        _onWatchError(r, _gen);
+      } catch (err) {
+        _onWatchError(r, _gen, err);
       }
     }
   }
@@ -607,7 +607,15 @@ class SyncEngine {
     if (ops.isEmpty && !needsMemberNamePush) {
       // Chưa tải được từ server: vẫn là chờ mạng, chưa "đã đồng bộ".
       if (!_pulled) return;
-      if (_status.value == SyncStatus.syncing ||
+      if (_watchRetry.isEmpty && _watchBackoff.isEmpty) {
+        _lastError.value = null;
+        if (_status.value == SyncStatus.syncing ||
+            _status.value == SyncStatus.offline ||
+            _status.value == SyncStatus.error) {
+          _status.value =
+              _queued > 0 ? SyncStatus.offline : SyncStatus.synced;
+        }
+      } else if (_status.value == SyncStatus.syncing ||
           _status.value == SyncStatus.offline) {
         _status.value =
             _queued > 0 ? SyncStatus.offline : SyncStatus.synced;

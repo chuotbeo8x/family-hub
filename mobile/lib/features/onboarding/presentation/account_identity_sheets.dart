@@ -745,7 +745,8 @@ Future<bool> showRedeemInviteSheet(
                             try {
                               AuthUser? user = cloud!.auth.currentUser;
                               if (user == null || state.cloudSessionExpired) {
-                                if (state.cloudSessionExpired) {
+                                if (state.cloudSessionExpired ||
+                                    state.isAnyCloudBound) {
                                   await reSignInExpiredSession(
                                       ctx, cloud, state);
                                   if (!ctx.mounted) return;

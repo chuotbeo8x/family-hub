@@ -99,6 +99,10 @@ void main() {
         ));
 
       expect(isClanSide('PATERNAL', ''), isTrue);
+      expect(isClanSide('', 'noi'), isTrue);
+      expect(isClanSide('', ''), isTrue);
+      expect(isClanSide('  ', 'noi'), isTrue);
+      expect(isClanSide('', 'ngoai'), isFalse);
       expect(isClanSide('MATERNAL', ''), isFalse);
       expect(isClanSide('SELF', 'noi'), isTrue);
       expect(isClanSide('SPOUSE', 'noi'), isTrue);

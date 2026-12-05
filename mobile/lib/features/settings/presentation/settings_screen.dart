@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/cloud/cloud_scope.dart';
-import '../../../core/sync/genealogy_projection.dart';
 import '../../dev/presentation/design_gallery_screen.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
@@ -2553,11 +2552,13 @@ void showSpaceMemberEditor(
       existing.id.startsWith('cm_');
   final initialBranch = !isCloudClanMember
       ? ''
-      : (state.clanBranchOf(existing.effectivePersonId).isNotEmpty
-          ? state.clanBranchOf(existing.effectivePersonId)
-          : (existing.id == 'cm_${state.authAccount.cloudUid}'
-              ? state.authAccount.cloudClanBranchKey
-              : ''));
+      : (existing.branchKey.isNotEmpty
+          ? existing.branchKey
+          : (state.clanBranchOf(existing.effectivePersonId).isNotEmpty
+              ? state.clanBranchOf(existing.effectivePersonId)
+              : (existing.id == 'cm_${state.authAccount.cloudUid}'
+                  ? state.authAccount.cloudClanBranchKey
+                  : '')));
   final branchCtrl = TextEditingController(text: initialBranch);
   final canRemove = existing != null &&
       state.canManageMembers(space) &&
@@ -2610,8 +2611,7 @@ void showSpaceMemberEditor(
       if (isCloudClanMember && canAssign) {
         final uid = existing.id.substring(3);
         final nextBranch = branchCtrl.text.trim();
-        final branchChanged =
-            branchKeyOf(nextBranch) != branchKeyOf(initialBranch);
+        final branchChanged = nextBranch != initialBranch;
         final prevDuties = existing.dutyList.map((d) => d.name).toSet();
         final dutiesChanged = prevDuties.length != nextDuties.length ||
             !prevDuties.containsAll(nextDuties);

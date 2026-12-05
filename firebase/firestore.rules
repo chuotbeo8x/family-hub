@@ -98,12 +98,14 @@ service cloud.firestore {
         && clanLevel(cid) in ['admin', 'manager', 'member'];
     }
 
+    function memberHasDuty(m, d) {
+      return m.level == 'admin'
+        || (m.level in ['manager', 'member']
+            && d in m.get('duties', []));
+    }
+
     function hasDuty(cid, d) {
-      let m = clanMemberData(cid);
-      return isClanMember(cid)
-        && (m.level == 'admin'
-            || (m.level in ['manager', 'member']
-                && d in m.get('duties', [])));
+      return isClanMember(cid) && memberHasDuty(clanMemberData(cid), d);
     }
 
     function myBranch(cid) {

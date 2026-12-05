@@ -19,7 +19,8 @@ String branchKeyOf(String branch) {
 /// - Họ nội (`''` hoặc `'noi'`, mặc định): gửi `PATERNAL`, `SELF`, `SPOUSE`;
 ///   giữ `MATERNAL` trên máy.
 bool isClanSide(String side, String clanSide) {
-  final s = side.trim().toUpperCase();
+  final raw = side.trim().toUpperCase();
+  final s = raw.isEmpty ? 'PATERNAL' : raw;
   final cs = clanSide.trim().toLowerCase();
   if (cs == 'ngoai') {
     return s == 'MATERNAL' || s == 'SELF' || s == 'SPOUSE';

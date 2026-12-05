@@ -952,4 +952,46 @@ void main() {
       isNotNull,
     );
   });
+
+  test(
+      'T2-M3: applyRemoteJson rollback khôi phục genealogy trước khi dựng lại registry người',
+      () {
+    final s = FamilyHubState()
+      ..completeOnboardingCreateNew(
+        fullName: 'Người kiểm tra',
+        familyName: 'Nhà test',
+      );
+    addTearDown(s.dispose);
+    s.genealogy.addMember(_member('p_root', 'Cụ Tổ', branch: 'Đại Tôn', generation: 1));
+    final personsBefore = [
+      for (final p in s.allPersons) p.toJson(),
+    ];
+
+    expect(
+      () => s.applyRemoteJson({
+        'persons': personsBefore,
+        'genealogy': {
+          ...s.genealogy.toJson(),
+          'members': [
+            ...s.genealogy.toJson()['members'] as List,
+            {
+              'id': 'p_rogue_rollback',
+              'name': 'Người Lọt Lỗi',
+              'relation': 'Con',
+              'branch': 'Chi 1',
+              'generation': 2,
+              'side': 'PATERNAL',
+            },
+          ],
+        },
+        'clanEdges': 'KHONG_PHAI_DANH_SACH',
+      }),
+      throwsFormatException,
+    );
+
+    expect(s.genealogy.findMember('p_rogue_rollback'), isNull);
+    expect(s.personForId('p_rogue_rollback'), isNull);
+    expect(s.allPersons.map((p) => p.id).toSet(),
+        personsBefore.map((p) => p['id'] as String).toSet());
+  });
 }
