@@ -3696,7 +3696,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         : null;
     try {
       if (hasRealKeys) {
-        _applyJson(partial, partial: true);
+        _applyJson(partial, partial: true, protectFundEntries: true);
       }
       if (hasVirtualGenealogy) {
         _applyRemoteVirtualGenealogy(partial);
@@ -12154,6 +12154,24 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   String fundTransferMessage(FundCampaign c, String name) =>
       '$name ${c.title}';
 
+  static final math.Random _fundIdRandom = math.Random.secure();
+  static const _fundIdChars = '0123456789abcdefghijklmnopqrstuvwxyz';
+
+  String _newFundId(String prefix) {
+    while (true) {
+      final us = DateTime.now().microsecondsSinceEpoch;
+      final suffix = String.fromCharCodes([
+        for (var i = 0; i < 6; i++)
+          _fundIdChars.codeUnitAt(_fundIdRandom.nextInt(_fundIdChars.length)),
+      ]);
+      final id = '${prefix}_${us}_$suffix';
+      if (!_fundEntries.any((e) => e.id == id) &&
+          !_fundCampaigns.any((c) => c.id == id)) {
+        return id;
+      }
+    }
+  }
+
   FundCampaign createFundCampaign({
     required String title,
     int goal = 0,
@@ -12163,7 +12181,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     bool hideAmounts = true,
   }) {
     final c = FundCampaign(
-      id: 'fund_${DateTime.now().microsecondsSinceEpoch}',
+      id: _newFundId('fund'),
       title: title.trim(),
       goal: goal,
       deadline: deadline,
@@ -12208,7 +12226,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (c == null || c.closed || amount <= 0 || personName.trim().isEmpty) return null;
     final confirmed = canManageFund && !byTransfer;
     final e = FundEntry(
-      id: 'fe_${DateTime.now().microsecondsSinceEpoch}',
+      id: _newFundId('fe'),
       campaignId: campaignId,
       kind: 'in',
       personName: personName.trim(),
@@ -12237,7 +12255,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final c = fundCampaignById(campaignId);
     if (!canManageFund || amount <= 0 || c == null || c.closed) return null;
     final e = FundEntry(
-      id: 'fe_${DateTime.now().microsecondsSinceEpoch}',
+      id: _newFundId('fe'),
       campaignId: campaignId,
       kind: 'out',
       personName: actingDisplayName,
@@ -12267,7 +12285,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final target = fundEntryById(id);
     if (target == null || target.isVoid || isFundEntryVoided(id)) return null;
     final e = FundEntry(
-      id: 'fe_${DateTime.now().microsecondsSinceEpoch}',
+      id: _newFundId('fe'),
       campaignId: target.campaignId,
       kind: 'void',
       personName: actingDisplayName,
@@ -12324,9 +12342,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final left = fundTotals(fromId).balance;
     if (left <= 0) return false;
     final now = DateTime.now();
-    final t = now.microsecondsSinceEpoch;
     _fundEntries.add(FundEntry(
-      id: 'fe_${t}_out',
+      id: _newFundId('fe'),
       campaignId: fromId,
       kind: 'out',
       personName: actingDisplayName,
@@ -12336,7 +12353,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       recordedBy: actingDisplayName,
     ));
     _fundEntries.add(FundEntry(
-      id: 'fe_${t}_in',
+      id: _newFundId('fe'),
       campaignId: toId,
       kind: 'in',
       personName: 'Số dư đợt ${from.title}',
@@ -13843,10 +13860,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   /// [partial]: chỉ chạm vào các khoá có trong [j] (dùng cho đồng bộ).
+  /// [protectFundEntries]: khi nhận từ xa, sổ quỹ chỉ thêm, không xoá và chỉ
+  /// nhận chuyển trạng thái xác nhận `false -> true`.
   void _applyJson(
     Map<String, dynamic> j, {
     bool partial = false,
     bool rebuildPersons = true,
+    bool protectFundEntries = false,
   }) {
     if (j['activeSpace'] is String) {
       _activeSpace = AppSpace.values.firstWhere(
@@ -14069,7 +14089,20 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         ..addAll((j['dietTags'] as Map).map((k, v) => MapEntry(
             k.toString(), [for (final t in v as List) t.toString()])));
     }
-    loadList('fundEntries', _fundEntries, FundEntry.fromJson);
+    if (protectFundEntries) {
+      if (j.containsKey('fundEntries') && j['fundEntries'] != null) {
+        final raw = j['fundEntries'] as List<dynamic>;
+        final incoming = [
+          for (final e in raw)
+            FundEntry.fromJson(
+              e is Map<String, dynamic> ? e : Map<String, dynamic>.from(e as Map),
+            ),
+        ];
+        _mergeRemoteFundEntries(incoming);
+      }
+    } else {
+      loadList('fundEntries', _fundEntries, FundEntry.fromJson);
+    }
     if (j['fundAccount'] is Map) {
       _fundAccount = FundAccount.fromJson(
           Map<String, dynamic>.from(j['fundAccount'] as Map));
@@ -14109,6 +14142,31 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         preserveExisting: partial || j.containsKey('persons'),
       );
     }
+  }
+
+  void _mergeRemoteFundEntries(List<FundEntry> incoming) {
+    final existingById = {for (final e in _fundEntries) e.id: e};
+    final seen = <String>{};
+    final merged = <FundEntry>[];
+    for (final inc in incoming) {
+      if (!seen.add(inc.id)) continue;
+      final old = existingById[inc.id];
+      if (old == null) {
+        merged.add(inc);
+      } else if (!old.confirmed && inc.confirmed) {
+        merged.add(old.confirm(inc.confirmedBy));
+      } else {
+        merged.add(old);
+      }
+    }
+    for (final old in _fundEntries) {
+      if (!seen.contains(old.id)) {
+        merged.add(old);
+      }
+    }
+    _fundEntries
+      ..clear()
+      ..addAll(merged);
   }
 }
 
