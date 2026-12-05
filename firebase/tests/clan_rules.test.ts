@@ -1,0 +1,1826 @@
+// Test luật Firestore cho Dòng họ và con trỏ users/{uid} hai không gian.
+// Chạy: `npm test` (tự bật emulator).
+import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import {
+  assertFails,
+  assertSucceeds,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  increment,
+  setDoc,
+  updateDoc,
+  writeBatch,
+  type Firestore,
+} from 'firebase/firestore';
+import {
+  anonFor,
+  clanInviteDoc,
+  clanMemberDoc,
+  createRulesTestEnv,
+  DAY,
+  dbFor,
+  familyMemberDoc,
+  stamp,
+} from './helpers.js';
+
+let env: RulesTestEnvironment;
+
+const db = (uid: string): Firestore => dbFor(env, uid);
+const anon = (): Firestore => anonFor(env);
+
+const joinClanBatch = (
+  f: Firestore,
+  uid: string,
+  code: string,
+  cid: string,
+  opts: {
+    level?: string;
+    personId?: string;
+    duties?: string[];
+    branchKey?: string;
+    delta?: number;
+    extra?: Record<string, unknown>;
+    mergeUser?: boolean;
+  } = {},
+) => {
+  const b = writeBatch(f);
+  b.update(doc(f, `clanInvites/${code}`), {
+    uses: increment(opts.delta ?? 1),
+    ...stamp(),
+  });
+  b.set(doc(f, `clans/${cid}/members/${uid}`), {
+    ...clanMemberDoc(opts.level ?? 'member', {
+      personId: opts.personId ?? `p_${uid}`,
+      duties: opts.duties ?? [],
+      branchKey: opts.branchKey ?? '',
+    }),
+    inviteCode: code,
+    ...opts.extra,
+    ...stamp(),
+  });
+  const userRef = doc(f, `users/${uid}`);
+  const userData = { clanId: cid, ...stamp() };
+  if (opts.mergeUser) {
+    b.set(userRef, userData, { merge: true });
+  } else {
+    b.set(userRef, userData);
+  }
+  return b.commit();
+};
+
+const createClanBatch = (
+  f: Firestore,
+  uid: string,
+  cid: string,
+  opts: { createdBy?: string; duties?: string[]; branchKey?: string } = {},
+) => {
+  const b = writeBatch(f);
+  b.set(doc(f, `clans/${cid}`), {
+    name: 'Họ mới',
+    createdBy: opts.createdBy ?? uid,
+    createdAt: '2026-12-04T00:00:00.000Z',
+    ...stamp(),
+  });
+  b.set(doc(f, `clans/${cid}/members/${uid}`), {
+    ...clanMemberDoc('admin', {
+      personId: `p_${uid}`,
+      duties: opts.duties ?? [],
+      branchKey: opts.branchKey ?? 'chi 1',
+    }),
+    ...stamp(),
+  });
+  b.set(doc(f, `users/${uid}`), { clanId: cid, ...stamp() }, { merge: true });
+  return b.commit();
+};
+
+beforeAll(async () => {
+  env = await createRulesTestEnv();
+});
+
+afterAll(async () => {
+  await env?.cleanup();
+});
+
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const f = ctx.firestore() as unknown as Firestore;
+    const at = '2026-12-01T00:00:00.000Z';
+
+    // Nhà F1: famOnly (chỉ ở nhà), dual (ở cả F1 và C1).
+    await setDoc(doc(f, 'families/F1'), {
+      name: 'Nhà 1',
+      createdBy: 'famAdmin',
+      createdAt: at,
+    });
+    await setDoc(
+      doc(f, 'families/F1/members/famAdmin'),
+      familyMemberDoc('admin', 'p_fam_admin'),
+    );
+    await setDoc(
+      doc(f, 'families/F1/members/famOnly'),
+      familyMemberDoc('member', 'p_fam_only'),
+    );
+    await setDoc(
+      doc(f, 'families/F1/members/dual'),
+      familyMemberDoc('member', 'p_dual_fam'),
+    );
+    await setDoc(doc(f, 'users/famOnly'), { familyId: 'F1' });
+    await setDoc(doc(f, 'users/dual'), { familyId: 'F1', clanId: 'C1' });
+
+    // Họ C1 với đủ các cấp và nhiệm vụ.
+    await setDoc(doc(f, 'clans/C1'), {
+      name: 'Họ Nguyễn',
+      createdBy: 'admin',
+      createdAt: at,
+    });
+    await setDoc(
+      doc(f, 'clans/C1/members/admin'),
+      clanMemberDoc('admin', { personId: 'p_admin', branchKey: 'chi 1' }),
+    );
+    await setDoc(
+      doc(f, 'clans/C1/members/mgr2'),
+      clanMemberDoc('manager', { personId: 'p_mgr2', branchKey: 'chi 2' }),
+    );
+    await setDoc(
+      doc(f, 'clans/C1/members/mgrEmpty'),
+      clanMemberDoc('manager', { personId: 'p_mgr_empty', branchKey: '' }),
+    );
+    await setDoc(
+      doc(f, 'clans/C1/members/sec'),
+      clanMemberDoc('member', {
+        personId: 'p_sec',
+        duties: ['secretary'],
+        branchKey: 'chi 1',
+      }),
+    );
+    await setDoc(
+      doc(f, 'clans/C1/members/tres'),
+      clanMemberDoc('member', {
+        personId: 'p_tres',
+        duties: ['treasurer'],
+        branchKey: 'chi 1',
+      }),
+    );
+    await setDoc(
+      doc(f, 'clans/C1/members/sch'),
+      clanMemberDoc('member', {
+        personId: 'p_sch',
+        duties: ['scholarship'],
+        branchKey: 'chi 1',
+      }),
+    );
+    await setDoc(
+      doc(f, 'clans/C1/members/rites'),
+      clanMemberDoc('member', {
+        personId: 'p_rites',
+        duties: ['rites'],
+        branchKey: 'chi 1',
+      }),
+    );
+    await setDoc(
+      doc(f, 'clans/C1/members/member'),
+      clanMemberDoc('member', { personId: 'p_mem', branchKey: 'chi 2' }),
+    );
+    await setDoc(
+      doc(f, 'clans/C1/members/dual'),
+      clanMemberDoc('member', { personId: 'p_dual_clan', branchKey: 'chi 2' }),
+    );
+    await setDoc(
+      doc(f, 'clans/C1/members/viewer'),
+      clanMemberDoc('viewer', { personId: 'p_view', branchKey: 'chi 2' }),
+    );
+    await setDoc(
+      doc(f, 'clans/C1/members/badViewer'),
+      clanMemberDoc('viewer', {
+        personId: 'p_bad_view',
+        duties: ['treasurer', 'scholarship', 'secretary', 'rites'],
+        branchKey: 'chi 2',
+      }),
+    );
+    await setDoc(doc(f, 'users/admin'), { clanId: 'C1' });
+    await setDoc(doc(f, 'users/member'), { clanId: 'C1' });
+
+    // Cây gia phả C1.
+    await setDoc(doc(f, 'clans/C1/clanPersons/p_c2'), {
+      id: 'p_c2',
+      name: 'Ông Hai Chi 2',
+      branch: 'Chi 2 (Thứ)',
+      branchKey: 'chi 2',
+      parentId: 'p_root',
+    });
+    await setDoc(doc(f, 'clans/C1/clanPersons/p_c3'), {
+      id: 'p_c3',
+      name: 'Ông Ba Chi 3',
+      branch: 'Chi 3',
+      branchKey: 'chi 3',
+      parentId: 'p_root',
+    });
+    await setDoc(doc(f, 'clans/C1/clanPersons/p_unbranched'), {
+      id: 'p_unbranched',
+      name: 'Người Chưa Xếp Chi',
+      branch: '',
+      branchKey: '',
+      parentId: 'p_root',
+    });
+    await setDoc(doc(f, 'clans/C1/clanPersons/p_mem'), {
+      id: 'p_mem',
+      name: 'Nguyễn Thành Viên',
+      branch: 'Chi 2',
+      branchKey: 'chi 2',
+      parentId: 'p_c2',
+      phone: '0901111222',
+      biography: 'Cũ',
+    });
+    await setDoc(doc(f, 'clans/C1/clanPersons/p_child'), {
+      id: 'p_child',
+      name: 'Bé Con',
+      branch: 'Chi 2',
+      branchKey: 'chi 2',
+      parentId: 'p_mem',
+      phone: '',
+    });
+    await setDoc(doc(f, 'clans/C1/clanPersons/p_view'), {
+      id: 'p_view',
+      name: 'Người Chỉ Xem',
+      branch: 'Chi 2',
+      branchKey: 'chi 2',
+      parentId: 'p_c2',
+      phone: '0901234567',
+    });
+
+    await setDoc(doc(f, 'clans/C1/clanEdges/PC_p_c2_p_mem'), {
+      id: 'PC_p_c2_p_mem',
+      from: 'p_c2',
+      to: 'p_mem',
+      type: 'PARENT_CHILD',
+    });
+    await setDoc(doc(f, 'clans/C1/clanEdges/PC_p_c3_p_other'), {
+      id: 'PC_p_c3_p_other',
+      from: 'p_c3',
+      to: 'p_other',
+      type: 'PARENT_CHILD',
+    });
+    await setDoc(doc(f, 'clans/C1/treeEdits/te_1'), {
+      id: 'te_1',
+      atIso: at,
+      byName: 'Admin',
+      personId: 'p_c2',
+      personName: 'Ông Hai Chi 2',
+      action: 'add',
+    });
+
+    await setDoc(doc(f, 'clans/C1/treeChanges/tc_c2'), {
+      id: 'tc_c2',
+      personId: 'p_c2',
+      requesterId: 'p_mem',
+      kind: 'structure',
+      note: 'Sửa cha/mẹ',
+      status: 'pending',
+    });
+    await setDoc(doc(f, 'clans/C1/treeChanges/tc_c3'), {
+      id: 'tc_c3',
+      personId: 'p_c3',
+      requesterId: 'p_mem',
+      kind: 'remove',
+      note: 'Trùng',
+      status: 'pending',
+    });
+    await setDoc(doc(f, 'clans/C1/treeChanges/tc_done'), {
+      id: 'tc_done',
+      personId: 'p_c2',
+      requesterId: 'p_mem',
+      kind: 'structure',
+      note: 'Đã xong',
+      status: 'approved',
+    });
+
+    await setDoc(doc(f, 'clans/C1/claimRequests/cl_c2'), {
+      id: 'cl_c2',
+      spaceType: 'clan',
+      targetPersonId: 'p_c2',
+      requesterAccountId: 'member',
+      matchReason: 'Khớp SĐT',
+      status: 'pending',
+    });
+    await setDoc(doc(f, 'clans/C1/claimRequests/cl_c3'), {
+      id: 'cl_c3',
+      spaceType: 'clan',
+      targetPersonId: 'p_c3',
+      requesterAccountId: 'member',
+      matchReason: 'Khớp SĐT',
+      status: 'pending',
+    });
+    await setDoc(doc(f, 'clans/C1/claimRequests/cl_done'), {
+      id: 'cl_done',
+      spaceType: 'clan',
+      targetPersonId: 'p_c2',
+      requesterAccountId: 'member',
+      matchReason: 'Khớp SĐT',
+      status: 'approved',
+    });
+
+    // Quỹ họ C1.
+    await setDoc(doc(f, 'clans/C1/fundCampaigns/camp_open'), {
+      id: 'camp_open',
+      title: 'Giỗ tổ 2026',
+      closed: false,
+    });
+    await setDoc(doc(f, 'clans/C1/fundCampaigns/camp_closed'), {
+      id: 'camp_closed',
+      title: 'Đợt cũ đã đóng',
+      closed: true,
+    });
+    await setDoc(doc(f, 'clans/C1/fundEntries/fe_pending'), {
+      id: 'fe_pending',
+      campaignId: 'camp_open',
+      kind: 'in',
+      personName: 'Thành Viên',
+      amount: 300000,
+      confirmed: false,
+      confirmedBy: '',
+    });
+    await setDoc(doc(f, 'clans/C1/fundEntries/fe_confirmed'), {
+      id: 'fe_confirmed',
+      campaignId: 'camp_open',
+      kind: 'in',
+      personName: 'Admin',
+      amount: 500000,
+      confirmed: true,
+      confirmedBy: 'Admin',
+    });
+
+    // Khuyến học & lịch & việc họ C1.
+    await setDoc(doc(f, 'clans/C1/scholarshipSubmissions/ss_pending'), {
+      id: 'ss_pending',
+      roundId: 'sr_1',
+      personId: 'p_child',
+      studentName: 'Bé Con',
+      schoolYear: '2026–2027',
+      submittedById: 'p_mem',
+      achievement: 'HSG',
+      category: 'hsg_tinh',
+      photoPath: null,
+      status: 'pending',
+      reviewNote: '',
+      submittedAtIso: at,
+    });
+    await setDoc(doc(f, 'clans/C1/scholarshipSubmissions/ss_rejected'), {
+      id: 'ss_rejected',
+      roundId: 'sr_1',
+      personId: 'p_child',
+      studentName: 'Bé Con',
+      schoolYear: '2026–2027',
+      submittedById: 'p_mem',
+      achievement: 'HSG',
+      category: 'hsg_tinh',
+      photoPath: null,
+      status: 'rejected',
+      reviewNote: 'Thiếu ảnh',
+      submittedAtIso: at,
+    });
+    await setDoc(doc(f, 'clans/C1/scholarshipSubmissions/ss_other'), {
+      id: 'ss_other',
+      roundId: 'sr_1',
+      personId: 'p_other',
+      studentName: 'Cháu Khác',
+      schoolYear: '2026–2027',
+      submittedById: 'p_other',
+      achievement: 'HSG',
+      category: 'hsg_huyen',
+      photoPath: null,
+      status: 'rejected',
+      reviewNote: 'Thiếu',
+      submittedAtIso: at,
+    });
+
+    await setDoc(doc(f, 'clans/C1/tasks/t1'), {
+      id: 't1',
+      title: 'Dọn từ đường',
+      spaceOwner: 'clan',
+    });
+    await setDoc(doc(f, 'clans/C1/spaceSettings/value'), {
+      value: { name: 'Họ Nguyễn' },
+    });
+    await setDoc(doc(f, 'clans/C1/eventRsvps/rsvp_mem'), {
+      id: 'rsvp_mem',
+      eventId: 'ev1',
+      personId: 'p_mem',
+      status: 'going',
+    });
+    await setDoc(doc(f, 'clans/C1/eventRsvps/rsvp_other'), {
+      id: 'rsvp_other',
+      eventId: 'ev1',
+      personId: 'p_c2',
+      status: 'going',
+    });
+
+    // Họ C2.
+    await setDoc(doc(f, 'clans/C2'), {
+      name: 'Họ Trần',
+      createdBy: 'adminC2',
+      createdAt: at,
+    });
+    await setDoc(
+      doc(f, 'clans/C2/members/adminC2'),
+      clanMemberDoc('admin', { personId: 'p_admin2', branchKey: 'chi 1' }),
+    );
+    await setDoc(doc(f, 'clans/C2/clanPersons/p_other2'), {
+      id: 'p_other2',
+      name: 'Cụ Trần',
+      branchKey: 'chi 1',
+    });
+
+    // Mã mời họ.
+    await setDoc(doc(f, 'clanInvites/CGOOD'), clanInviteDoc('C1'));
+    await setDoc(
+      doc(f, 'clanInvites/CVIEW'),
+      clanInviteDoc('C1', { presetLevel: 'viewer' }),
+    );
+    await setDoc(
+      doc(f, 'clanInvites/CTARGET'),
+      clanInviteDoc('C1', {
+        createdBy: 'mgr2',
+        maxUses: 1,
+        targetPersonId: 'p_c2',
+      }),
+    );
+    await setDoc(
+      doc(f, 'clanInvites/COLD'),
+      clanInviteDoc('C1', { expiresAtMs: Date.now() - DAY }),
+    );
+    await setDoc(
+      doc(f, 'clanInvites/CFULL'),
+      clanInviteDoc('C1', { uses: 2, maxUses: 2 }),
+    );
+    await setDoc(
+      doc(f, 'clanInvites/COTHER'),
+      clanInviteDoc('C2', { createdBy: 'adminC2' }),
+    );
+  });
+});
+
+describe('Người ngoài họ', () => {
+  it('chưa đăng nhập không đọc được họ hay mã mời', async () => {
+    await assertFails(getDoc(doc(anon(), 'clans/C1')));
+    await assertFails(getDoc(doc(anon(), 'clans/C1/clanPersons/p_c2')));
+    await assertFails(getDoc(doc(anon(), 'clanInvites/CGOOD')));
+  });
+
+  it('người lạ không đọc, list hay ghi dữ liệu họ C1', async () => {
+    const f = db('stranger');
+    await assertFails(getDoc(doc(f, 'clans/C1/clanPersons/p_c2')));
+    await assertFails(getDocs(collection(f, 'clans/C1/clanPersons')));
+    await assertFails(getDoc(doc(f, 'clans/C1/tasks/t1')));
+    await assertFails(
+      setDoc(doc(f, 'clans/C1/clanPersons/p_hack'), {
+        id: 'p_hack',
+        name: 'Hack',
+        ...stamp(),
+      }),
+    );
+  });
+
+  it('thành viên nhà F1 không ở họ C1 cũng không đọc/ghi được C1', async () => {
+    const f = db('famOnly');
+    await assertFails(getDoc(doc(f, 'clans/C1')));
+    await assertFails(getDoc(doc(f, 'clans/C1/clanPersons/p_c2')));
+    await assertFails(getDocs(collection(f, 'clans/C1/clanPersons')));
+    await assertFails(
+      setDoc(doc(f, 'clans/C1/tasks/t_hack'), { id: 't_hack', ...stamp() }),
+    );
+  });
+
+  it('quản trị họ khác (C2) không đọc/ghi được C1', async () => {
+    const f = db('adminC2');
+    await assertFails(getDoc(doc(f, 'clans/C1/clanPersons/p_c2')));
+    await assertFails(
+      setDoc(doc(f, 'clans/C1/members/adminC2'), clanMemberDoc('admin')),
+    );
+  });
+
+  it('collection lạ hoặc lồng sâu dưới clans/C1 bị chặn kể cả với admin', async () => {
+    const f = db('admin');
+    await assertFails(
+      setDoc(doc(f, 'clans/C1/rogue/x'), { a: 1, ...stamp() }),
+    );
+    await assertFails(getDoc(doc(f, 'clans/C1/rogue/x')));
+    await assertFails(
+      setDoc(doc(f, 'clans/C1/tasks/t1/sub/x'), { a: 1, ...stamp() }),
+    );
+  });
+});
+
+describe('Thành viên họ, Chỉ xem (viewer) và tự sửa tên / hồ sơ', () => {
+  it('thành viên và viewer đọc được cây, quỹ, việc họ', async () => {
+    for (const uid of ['member', 'viewer']) {
+      const f = db(uid);
+      await assertSucceeds(getDoc(doc(f, 'clans/C1')));
+      await assertSucceeds(getDocs(collection(f, 'clans/C1/members')));
+      await assertSucceeds(getDocs(collection(f, 'clans/C1/clanPersons')));
+      await assertSucceeds(getDoc(doc(f, 'clans/C1/fundEntries/fe_confirmed')));
+      await assertSucceeds(getDoc(doc(f, 'clans/C1/tasks/t1')));
+    }
+  });
+
+  it('thành viên chỉ sửa được ô nhỏ của chính mình và con, không sửa người khác hay parentId', async () => {
+    const f = db('member');
+    await assertSucceeds(
+      updateDoc(doc(f, 'clans/C1/clanPersons/p_mem'), {
+        phone: '0988777666',
+        biography: 'Tiểu sử mới',
+        portraitPath: '/tmp/me.jpg',
+        shareContactWithClan: true,
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(f, 'clans/C1/clanPersons/p_child'), {
+        phone: '0911222333',
+        ...stamp(),
+      }),
+    );
+
+    // Không đổi được tên, parentId, chức danh, branchKey, hay người khác.
+    await assertFails(
+      updateDoc(doc(f, 'clans/C1/clanPersons/p_mem'), {
+        name: 'Tự Đổi Tên',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(f, 'clans/C1/clanPersons/p_mem'), {
+        parentId: 'p_c3',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(f, 'clans/C1/clanPersons/p_mem'), {
+        traditionalTitle: 'Trưởng họ',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(f, 'clans/C1/clanPersons/p_c2'), {
+        phone: '0900000000',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(f, 'clans/C1/clanPersons/p_new'), {
+        id: 'p_new',
+        name: 'Mới',
+        branchKey: 'chi 2',
+        ...stamp(),
+      }),
+    );
+    await assertFails(deleteDoc(doc(f, 'clans/C1/clanPersons/p_mem')));
+  });
+
+  it('viewer hoàn toàn chỉ đọc trên clanPersons (kể cả chính mình), dù có duties rác trong DB', async () => {
+    const f = db('viewer');
+    await assertFails(
+      updateDoc(doc(f, 'clans/C1/clanPersons/p_view'), {
+        phone: '0999999999',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(f, 'clans/C1/clanPersons/p_new'), {
+        id: 'p_new',
+        name: 'Mới',
+        ...stamp(),
+      }),
+    );
+
+    // badViewer dù có duties trong DB cũng không được vượt quyền viewer.
+    const bad = db('badViewer');
+    await assertFails(
+      setDoc(doc(bad, 'clans/C1/fundAccount/value'), {
+        value: { bankBin: '970415', accountNo: '123', accountName: 'Fake' },
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(bad, 'clans/C1/scholarshipRounds/sr_bad'), {
+        id: 'sr_bad',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(bad, 'clans/C1/heritageArticles/ha_bad'), {
+        id: 'ha_bad',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(bad, 'clans/C1/clanPersons/p_c2'), {
+        name: 'Sửa',
+        ...stamp(),
+      }),
+    );
+  });
+
+  it('member và viewer tự sửa tên trên members/{uid}; chặn tên rỗng hoặc đổi level/duties/personId', async () => {
+    for (const uid of ['member', 'viewer']) {
+      const f = db(uid);
+      await assertSucceeds(
+        updateDoc(doc(f, `clans/C1/members/${uid}`), {
+          name: 'Tên Mới Hợp Lệ',
+          ...stamp(),
+        }),
+      );
+      await assertSucceeds(
+        setDoc(
+          doc(f, `clans/C1/members/${uid}`),
+          { name: 'Tên Merge', ...stamp() },
+          { merge: true },
+        ),
+      );
+      await assertFails(
+        updateDoc(doc(f, `clans/C1/members/${uid}`), {
+          name: '',
+          ...stamp(),
+        }),
+      );
+      await assertFails(
+        updateDoc(doc(f, `clans/C1/members/${uid}`), {
+          name: '   ',
+          ...stamp(),
+        }),
+      );
+      await assertFails(
+        updateDoc(doc(f, `clans/C1/members/${uid}`), {
+          name: 123 as unknown as string,
+          ...stamp(),
+        }),
+      );
+      await assertFails(
+        updateDoc(doc(f, `clans/C1/members/${uid}`), {
+          name: 'Tên Mới',
+          level: 'admin',
+          ...stamp(),
+        }),
+      );
+      await assertFails(
+        updateDoc(doc(f, `clans/C1/members/${uid}`), {
+          name: 'Tên Mới',
+          duties: ['treasurer'],
+          ...stamp(),
+        }),
+      );
+      await assertFails(
+        updateDoc(doc(f, `clans/C1/members/${uid}`), {
+          personId: 'p_c2',
+          ...stamp(),
+        }),
+      );
+      await assertFails(
+        updateDoc(doc(f, `clans/C1/members/${uid}`), {
+          name: 'Tên Mới',
+          personId: 'p_c2',
+          ...stamp(),
+        }),
+      );
+    }
+    await assertFails(
+      updateDoc(doc(db('member'), 'clans/C1/members/viewer'), {
+        name: 'Đổi Hộ',
+        ...stamp(),
+      }),
+    );
+  });
+
+  it('treeEdits: mọi cấp trừ viewer chỉ tạo mới, không sửa hay xoá (kể cả admin)', async () => {
+    const newEdit = {
+      id: 'te_new',
+      atIso: '2026-12-05T00:00:00Z',
+      byName: 'Thành Viên',
+      personId: 'p_mem',
+      personName: 'Thành Viên',
+      action: 'edit',
+    };
+    await assertSucceeds(
+      setDoc(doc(db('member'), 'clans/C1/treeEdits/te_new'), {
+        ...newEdit,
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db('viewer'), 'clans/C1/treeEdits/te_view'), {
+        ...newEdit,
+        id: 'te_view',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(db('admin'), 'clans/C1/treeEdits/te_1'), {
+        detail: 'Sửa',
+        ...stamp(),
+      }),
+    );
+    await assertFails(deleteDoc(doc(db('admin'), 'clans/C1/treeEdits/te_1')));
+  });
+
+  it('eventRsvps: thành viên chỉ ghi bản của mình, viewer bị chặn, admin ghi được mọi bản', async () => {
+    const mem = db('member');
+    await assertSucceeds(
+      setDoc(doc(mem, 'clans/C1/eventRsvps/rsvp_new'), {
+        id: 'rsvp_new',
+        eventId: 'ev1',
+        personId: 'p_mem',
+        status: 'going',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(mem, 'clans/C1/eventRsvps/rsvp_mem'), {
+        status: 'maybe',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(deleteDoc(doc(mem, 'clans/C1/eventRsvps/rsvp_mem')));
+    await assertFails(
+      setDoc(doc(mem, 'clans/C1/eventRsvps/rsvp_spoof'), {
+        id: 'rsvp_spoof',
+        eventId: 'ev1',
+        personId: 'p_c2',
+        status: 'going',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(mem, 'clans/C1/eventRsvps/rsvp_other'), {
+        status: 'declined',
+        ...stamp(),
+      }),
+    );
+    await assertFails(deleteDoc(doc(mem, 'clans/C1/eventRsvps/rsvp_other')));
+    await assertFails(
+      setDoc(doc(db('viewer'), 'clans/C1/eventRsvps/rsvp_v'), {
+        id: 'rsvp_v',
+        eventId: 'ev1',
+        personId: 'p_view',
+        status: 'going',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(db('admin'), 'clans/C1/eventRsvps/rsvp_other'), {
+        status: 'maybe',
+        ...stamp(),
+      }),
+    );
+  });
+
+  it('tasks/plans/sharedNotes/eventInvitations/familyMessages/spaceInvites: admin và manager ghi được, member/viewer bị chặn; spaceSettings chỉ admin', async () => {
+    const managerColls = [
+      'tasks',
+      'plans',
+      'sharedNotes',
+      'eventInvitations',
+      'familyMessages',
+      'spaceInvites',
+    ];
+    for (const c of managerColls) {
+      await assertSucceeds(
+        setDoc(doc(db('mgr2'), `clans/C1/${c}/doc_m`), {
+          id: 'doc_m',
+          ...stamp(),
+        }),
+      );
+      await assertSucceeds(
+        setDoc(doc(db('admin'), `clans/C1/${c}/doc_a`), {
+          id: 'doc_a',
+          ...stamp(),
+        }),
+      );
+      await assertFails(
+        setDoc(doc(db('member'), `clans/C1/${c}/doc_u`), {
+          id: 'doc_u',
+          ...stamp(),
+        }),
+      );
+      await assertFails(
+        setDoc(doc(db('viewer'), `clans/C1/${c}/doc_v`), {
+          id: 'doc_v',
+          ...stamp(),
+        }),
+      );
+    }
+
+    await assertSucceeds(
+      setDoc(doc(db('admin'), 'clans/C1/spaceSettings/value'), {
+        value: { name: 'Họ Nguyễn Mới' },
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db('mgr2'), 'clans/C1/spaceSettings/value'), {
+        value: { name: 'Hack' },
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db('sec'), 'clans/C1/spaceSettings/value'), {
+        value: { name: 'Hack' },
+        ...stamp(),
+      }),
+    );
+  });
+});
+
+describe('Biên tập chi (manager) và Thư ký gia phả (secretary)', () => {
+  it('biên tập chi chỉ ghi/xoá clanPersons thuộc chi mình, không chuyển chi', async () => {
+    const m = db('mgr2');
+    await assertSucceeds(
+      setDoc(doc(m, 'clans/C1/clanPersons/p_c2_new'), {
+        id: 'p_c2_new',
+        name: 'Cháu Chi 2',
+        branch: 'Chi 2',
+        branchKey: 'chi 2',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(m, 'clans/C1/clanPersons/p_c2'), {
+        name: 'Ông Hai Chi 2 Mới',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(deleteDoc(doc(m, 'clans/C1/clanPersons/p_c2_new')));
+
+    // Chi 3 bị chặn: sửa, tạo mới, xoá, chuyển từ chi 3 -> chi 2, hoặc chi 2 -> chi 3.
+    await assertFails(
+      updateDoc(doc(m, 'clans/C1/clanPersons/p_c3'), {
+        name: 'Sửa Chi 3',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(m, 'clans/C1/clanPersons/p_c3_new'), {
+        id: 'p_c3_new',
+        name: 'Thêm Chi 3',
+        branchKey: 'chi 3',
+        ...stamp(),
+      }),
+    );
+    await assertFails(deleteDoc(doc(m, 'clans/C1/clanPersons/p_c3')));
+    await assertFails(
+      updateDoc(doc(m, 'clans/C1/clanPersons/p_c3'), {
+        branch: 'Chi 2',
+        branchKey: 'chi 2',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(m, 'clans/C1/clanPersons/p_c2'), {
+        branch: 'Chi 3',
+        branchKey: 'chi 3',
+        ...stamp(),
+      }),
+    );
+
+    // Manager chưa gắn chi (branchKey: '') không sửa được người chưa xếp chi.
+    await assertFails(
+      updateDoc(doc(db('mgrEmpty'), 'clans/C1/clanPersons/p_unbranched'), {
+        name: 'Sửa Trái Phép',
+        ...stamp(),
+      }),
+    );
+  });
+
+  it('biên tập chi tạo/sửa/xoá clanEdges có from thuộc chi mình, bị chặn ở chi khác', async () => {
+    const m = db('mgr2');
+    await assertSucceeds(
+      setDoc(doc(m, 'clans/C1/clanEdges/PC_p_c2_p_kid'), {
+        id: 'PC_p_c2_p_kid',
+        from: 'p_c2',
+        to: 'p_kid',
+        type: 'PARENT_CHILD',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(m, 'clans/C1/clanEdges/PC_p_c2_p_mem'), {
+        adopted: true,
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      deleteDoc(doc(m, 'clans/C1/clanEdges/PC_p_c2_p_kid')),
+    );
+
+    // Chặn from ở chi 3 hoặc đổi from khi update.
+    await assertFails(
+      setDoc(doc(m, 'clans/C1/clanEdges/PC_p_c3_p_kid'), {
+        id: 'PC_p_c3_p_kid',
+        from: 'p_c3',
+        to: 'p_kid',
+        type: 'PARENT_CHILD',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(m, 'clans/C1/clanEdges/PC_p_c2_p_mem'), {
+        from: 'p_c3',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(m, 'clans/C1/clanEdges/PC_p_c3_p_other'), {
+        adopted: true,
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      deleteDoc(doc(m, 'clans/C1/clanEdges/PC_p_c3_p_other')),
+    );
+    await assertFails(
+      setDoc(doc(db('member'), 'clans/C1/clanEdges/PC_p_mem_p_kid'), {
+        id: 'PC_p_mem_p_kid',
+        from: 'p_mem',
+        to: 'p_kid',
+        type: 'PARENT_CHILD',
+        ...stamp(),
+      }),
+    );
+  });
+
+  it('biên tập chi duyệt treeChanges & claimRequests thuộc chi mình; không sửa trường khác hay chi khác', async () => {
+    const m = db('mgr2');
+    await assertSucceeds(
+      updateDoc(doc(m, 'clans/C1/treeChanges/tc_c2'), {
+        status: 'approved',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(m, 'clans/C1/claimRequests/cl_c2'), {
+        status: 'rejected',
+        ...stamp(),
+      }),
+    );
+
+    // Chi 3 bị chặn.
+    await assertFails(
+      updateDoc(doc(m, 'clans/C1/treeChanges/tc_c3'), {
+        status: 'approved',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(m, 'clans/C1/claimRequests/cl_c3'), {
+        status: 'approved',
+        ...stamp(),
+      }),
+    );
+
+    // Không sửa được trường khác, trạng thái không hợp lệ, bản đã xử lý, hay xoá.
+    await assertFails(
+      updateDoc(doc(m, 'clans/C1/treeChanges/tc_c3'), {
+        personId: 'p_c2',
+        status: 'approved',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(m, 'clans/C1/claimRequests/cl_c3'), {
+        targetPersonId: 'p_c2',
+        status: 'approved',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(m, 'clans/C1/treeChanges/tc_done'), {
+        status: 'rejected',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(m, 'clans/C1/claimRequests/cl_done'), {
+        status: 'rejected',
+        ...stamp(),
+      }),
+    );
+    await assertFails(deleteDoc(doc(m, 'clans/C1/treeChanges/tc_done')));
+    await assertFails(deleteDoc(doc(m, 'clans/C1/claimRequests/cl_done')));
+  });
+
+  it('thư ký gia phả (secretary) ghi được mọi chi trên clanPersons/clanEdges và duyệt treeChanges/claimRequests mọi chi', async () => {
+    const s = db('sec');
+    await assertSucceeds(
+      updateDoc(doc(s, 'clans/C1/clanPersons/p_c3'), {
+        name: 'Ông Ba Đã Sửa',
+        branch: 'Chi 2',
+        branchKey: 'chi 2',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      setDoc(doc(s, 'clans/C1/clanPersons/p_c3_new'), {
+        id: 'p_c3_new',
+        name: 'Mới Chi 3',
+        branchKey: 'chi 3',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      setDoc(doc(s, 'clans/C1/clanEdges/PC_p_c3_p_new'), {
+        id: 'PC_p_c3_p_new',
+        from: 'p_c3',
+        to: 'p_c3_new',
+        type: 'PARENT_CHILD',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(s, 'clans/C1/treeChanges/tc_c3'), {
+        status: 'approved',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(s, 'clans/C1/claimRequests/cl_c3'), {
+        status: 'approved',
+        ...stamp(),
+      }),
+    );
+    // Thư ký không phải admin nên không sửa được note/matchReason khi duyệt, không xoá được request.
+    await assertFails(
+      updateDoc(doc(s, 'clans/C1/treeChanges/tc_c2'), {
+        status: 'approved',
+        note: 'Giả mạo',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(s, 'clans/C1/claimRequests/cl_c2'), {
+        status: 'approved',
+        matchReason: 'Giả mạo',
+        ...stamp(),
+      }),
+    );
+    await assertFails(deleteDoc(doc(s, 'clans/C1/claimRequests/cl_done')));
+
+    // Admin xoá và sửa mọi trường được.
+    await assertSucceeds(
+      updateDoc(doc(db('admin'), 'clans/C1/claimRequests/cl_c2'), {
+        status: 'approved',
+        matchReason: 'Admin xác minh',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(deleteDoc(doc(db('admin'), 'clans/C1/treeChanges/tc_done')));
+  });
+});
+
+describe('Đề nghị sửa cây (treeChanges) và Nhận hồ sơ (claimRequests)', () => {
+  it('thành viên tạo được đề nghị/claim pending của chính mình; bị chặn khi giả mạo hay đặt sẵn approved', async () => {
+    const m = db('member');
+    await assertSucceeds(
+      setDoc(doc(m, 'clans/C1/treeChanges/tc_new'), {
+        id: 'tc_new',
+        personId: 'p_c2',
+        requesterId: 'p_mem',
+        kind: 'structure',
+        note: 'Sửa đời',
+        status: 'pending',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(m, 'clans/C1/treeChanges/tc_spoof'), {
+        id: 'tc_spoof',
+        personId: 'p_c2',
+        requesterId: 'p_other',
+        kind: 'structure',
+        status: 'pending',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(m, 'clans/C1/treeChanges/tc_app'), {
+        id: 'tc_app',
+        personId: 'p_c2',
+        requesterId: 'p_mem',
+        kind: 'structure',
+        status: 'approved',
+        ...stamp(),
+      }),
+    );
+
+    await assertSucceeds(
+      setDoc(doc(m, 'clans/C1/claimRequests/cl_new'), {
+        id: 'cl_new',
+        spaceType: 'clan',
+        targetPersonId: 'p_c2',
+        requesterAccountId: 'member',
+        matchReason: 'Khớp SĐT',
+        status: 'pending',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(m, 'clans/C1/claimRequests/cl_spoof'), {
+        id: 'cl_spoof',
+        spaceType: 'clan',
+        targetPersonId: 'p_c2',
+        requesterAccountId: 'uid_fake',
+        matchReason: 'Khớp SĐT',
+        status: 'pending',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(m, 'clans/C1/claimRequests/cl_app'), {
+        id: 'cl_app',
+        spaceType: 'clan',
+        targetPersonId: 'p_c2',
+        requesterAccountId: 'member',
+        matchReason: 'Khớp SĐT',
+        status: 'approved',
+        ...stamp(),
+      }),
+    );
+
+    // viewer bị chặn tạo cả hai.
+    await assertFails(
+      setDoc(doc(db('viewer'), 'clans/C1/treeChanges/tc_v'), {
+        id: 'tc_v',
+        personId: 'p_c2',
+        requesterId: 'p_view',
+        kind: 'other',
+        status: 'pending',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db('viewer'), 'clans/C1/claimRequests/cl_v'), {
+        id: 'cl_v',
+        spaceType: 'clan',
+        targetPersonId: 'p_c2',
+        requesterAccountId: 'viewer',
+        status: 'pending',
+        ...stamp(),
+      }),
+    );
+  });
+});
+
+describe('Quỹ họ (fundAccount, fundCampaigns, expenses, categoryBudgets, fundEntries)', () => {
+  it('chỉ thủ quỹ (hoặc admin) ghi được fundAccount, fundCampaigns, expenses, categoryBudgets', async () => {
+    for (const c of [
+      'fundAccount',
+      'fundCampaigns',
+      'expenses',
+      'categoryBudgets',
+    ]) {
+      await assertSucceeds(
+        setDoc(doc(db('tres'), `clans/C1/${c}/d_tres`), {
+          id: 'd_tres',
+          ...stamp(),
+        }),
+      );
+      await assertSucceeds(
+        setDoc(doc(db('admin'), `clans/C1/${c}/d_adm`), {
+          id: 'd_adm',
+          ...stamp(),
+        }),
+      );
+      await assertFails(
+        setDoc(doc(db('mgr2'), `clans/C1/${c}/d_mgr`), {
+          id: 'd_mgr',
+          ...stamp(),
+        }),
+      );
+      await assertFails(
+        setDoc(doc(db('sch'), `clans/C1/${c}/d_sch`), {
+          id: 'd_sch',
+          ...stamp(),
+        }),
+      );
+      await assertFails(
+        setDoc(doc(db('member'), `clans/C1/${c}/d_mem`), {
+          id: 'd_mem',
+          ...stamp(),
+        }),
+      );
+      await assertFails(
+        setDoc(doc(db('viewer'), `clans/C1/${c}/d_view`), {
+          id: 'd_view',
+          ...stamp(),
+        }),
+      );
+    }
+  });
+
+  it('thành viên tạo được khoản in chưa xác nhận ở đợt mở; bị chặn ở đợt đóng, khoản xác nhận sẵn, khoản out và với viewer', async () => {
+    const m = db('member');
+    await assertSucceeds(
+      setDoc(doc(m, 'clans/C1/fundEntries/fe_in_ok'), {
+        id: 'fe_in_ok',
+        campaignId: 'camp_open',
+        kind: 'in',
+        personName: 'Thành Viên',
+        amount: 200000,
+        confirmed: false,
+        confirmedBy: '',
+        ...stamp(),
+      }),
+    );
+
+    // Đợt đã đóng -> chặn.
+    await assertFails(
+      setDoc(doc(m, 'clans/C1/fundEntries/fe_in_closed'), {
+        id: 'fe_in_closed',
+        campaignId: 'camp_closed',
+        kind: 'in',
+        amount: 200000,
+        confirmed: false,
+        ...stamp(),
+      }),
+    );
+    // Đợt không tồn tại -> chặn.
+    await assertFails(
+      setDoc(doc(m, 'clans/C1/fundEntries/fe_in_missing'), {
+        id: 'fe_in_missing',
+        campaignId: 'camp_missing',
+        kind: 'in',
+        amount: 200000,
+        confirmed: false,
+        ...stamp(),
+      }),
+    );
+    // Xác nhận sẵn -> chặn.
+    await assertFails(
+      setDoc(doc(m, 'clans/C1/fundEntries/fe_in_conf'), {
+        id: 'fe_in_conf',
+        campaignId: 'camp_open',
+        kind: 'in',
+        amount: 200000,
+        confirmed: true,
+        ...stamp(),
+      }),
+    );
+    // Khoản out -> chặn.
+    await assertFails(
+      setDoc(doc(m, 'clans/C1/fundEntries/fe_out_mem'), {
+        id: 'fe_out_mem',
+        campaignId: 'camp_open',
+        kind: 'out',
+        amount: 200000,
+        confirmed: true,
+        ...stamp(),
+      }),
+    );
+    // Viewer -> chặn.
+    await assertFails(
+      setDoc(doc(db('viewer'), 'clans/C1/fundEntries/fe_in_view'), {
+        id: 'fe_in_view',
+        campaignId: 'camp_open',
+        kind: 'in',
+        amount: 200000,
+        confirmed: false,
+        ...stamp(),
+      }),
+    );
+
+    // Ban khuyến học tạo được khoản chi (out), không tạo được khoản in đã xác nhận.
+    await assertSucceeds(
+      setDoc(doc(db('sch'), 'clans/C1/fundEntries/fe_sch_out'), {
+        id: 'fe_sch_out',
+        campaignId: 'camp_open',
+        kind: 'out',
+        amount: 500000,
+        confirmed: true,
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db('sch'), 'clans/C1/fundEntries/fe_sch_in_conf'), {
+        id: 'fe_sch_in_conf',
+        campaignId: 'camp_open',
+        kind: 'in',
+        amount: 500000,
+        confirmed: true,
+        ...stamp(),
+      }),
+    );
+  });
+
+  it('thủ quỹ/admin xác nhận được nhưng không đổi amount, không lật confirmed true->false, không ai xoá được', async () => {
+    const t = db('tres');
+    const a = db('admin');
+
+    // Thủ quỹ tạo được mọi loại.
+    await assertSucceeds(
+      setDoc(doc(t, 'clans/C1/fundEntries/fe_tres_in'), {
+        id: 'fe_tres_in',
+        campaignId: 'camp_open',
+        kind: 'in',
+        amount: 100000,
+        confirmed: true,
+        ...stamp(),
+      }),
+    );
+
+    // Không đổi được amount khi xác nhận, kể cả admin.
+    await assertFails(
+      updateDoc(doc(a, 'clans/C1/fundEntries/fe_pending'), {
+        confirmed: true,
+        confirmedBy: 'Admin',
+        amount: 999999,
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(t, 'clans/C1/fundEntries/fe_pending'), {
+        confirmed: true,
+        confirmedBy: 'Thủ quỹ',
+        amount: 999999,
+        ...stamp(),
+      }),
+    );
+
+    // Thành viên không tự xác nhận được.
+    await assertFails(
+      updateDoc(doc(db('member'), 'clans/C1/fundEntries/fe_pending'), {
+        confirmed: true,
+        confirmedBy: 'Tự duyệt',
+        ...stamp(),
+      }),
+    );
+
+    // Thủ quỹ xác nhận hợp lệ.
+    await assertSucceeds(
+      updateDoc(doc(t, 'clans/C1/fundEntries/fe_pending'), {
+        confirmed: true,
+        confirmedBy: 'Thủ quỹ',
+        ...stamp(),
+      }),
+    );
+
+    // Không đặt lại được confirmed: false, kể cả admin.
+    await assertFails(
+      updateDoc(doc(a, 'clans/C1/fundEntries/fe_confirmed'), {
+        confirmed: false,
+        confirmedBy: '',
+        ...stamp(),
+      }),
+    );
+
+    // Không ai xoá được, kể cả admin và thủ quỹ.
+    await assertFails(deleteDoc(doc(t, 'clans/C1/fundEntries/fe_confirmed')));
+    await assertFails(deleteDoc(doc(a, 'clans/C1/fundEntries/fe_confirmed')));
+  });
+});
+
+describe('Khuyến học và Lễ nghi', () => {
+  it('scholarshipRounds & scholarshipAwards chỉ ban khuyến học/admin ghi; heritageArticles & customEvents chỉ ban lễ nghi/admin ghi', async () => {
+    for (const c of ['scholarshipRounds', 'scholarshipAwards']) {
+      await assertSucceeds(
+        setDoc(doc(db('sch'), `clans/C1/${c}/d1`), { id: 'd1', ...stamp() }),
+      );
+      await assertSucceeds(
+        setDoc(doc(db('admin'), `clans/C1/${c}/d2`), { id: 'd2', ...stamp() }),
+      );
+      await assertFails(
+        setDoc(doc(db('tres'), `clans/C1/${c}/d3`), { id: 'd3', ...stamp() }),
+      );
+      await assertFails(
+        setDoc(doc(db('member'), `clans/C1/${c}/d4`), { id: 'd4', ...stamp() }),
+      );
+      await assertFails(
+        setDoc(doc(db('viewer'), `clans/C1/${c}/d5`), { id: 'd5', ...stamp() }),
+      );
+    }
+
+    for (const c of ['heritageArticles', 'customEvents']) {
+      await assertSucceeds(
+        setDoc(doc(db('rites'), `clans/C1/${c}/d1`), { id: 'd1', ...stamp() }),
+      );
+      await assertSucceeds(
+        setDoc(doc(db('admin'), `clans/C1/${c}/d2`), { id: 'd2', ...stamp() }),
+      );
+      await assertFails(
+        setDoc(doc(db('sch'), `clans/C1/${c}/d3`), { id: 'd3', ...stamp() }),
+      );
+      await assertFails(
+        setDoc(doc(db('member'), `clans/C1/${c}/d4`), { id: 'd4', ...stamp() }),
+      );
+      await assertFails(
+        setDoc(doc(db('viewer'), `clans/C1/${c}/d5`), { id: 'd5', ...stamp() }),
+      );
+    }
+  });
+
+  it('scholarshipSubmissions: thành viên nộp/rút pending và nộp lại rejected->pending; viewer bị chặn; ban khuyến học duyệt được', async () => {
+    const m = db('member');
+    await assertSucceeds(
+      setDoc(doc(m, 'clans/C1/scholarshipSubmissions/ss_new'), {
+        id: 'ss_new',
+        roundId: 'sr_1',
+        personId: 'p_child',
+        studentName: 'Bé Con',
+        schoolYear: '2026–2027',
+        submittedById: 'p_mem',
+        achievement: 'HSG Toán',
+        category: 'hsg_tinh',
+        photoPath: null,
+        status: 'pending',
+        reviewNote: '',
+        submittedAtIso: '2026-12-05T00:00:00Z',
+        ...stamp(),
+      }),
+    );
+
+    // Không tự đặt status approved hoặc giả submittedById.
+    await assertFails(
+      setDoc(doc(m, 'clans/C1/scholarshipSubmissions/ss_bad1'), {
+        id: 'ss_bad1',
+        submittedById: 'p_mem',
+        status: 'approved',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(m, 'clans/C1/scholarshipSubmissions/ss_bad2'), {
+        id: 'ss_bad2',
+        submittedById: 'p_other',
+        status: 'pending',
+        ...stamp(),
+      }),
+    );
+
+    // Nộp lại bài bị trả lại (rejected -> pending).
+    await assertSucceeds(
+      updateDoc(doc(m, 'clans/C1/scholarshipSubmissions/ss_rejected'), {
+        achievement: 'HSG Nhất tỉnh',
+        category: 'hsg_qg',
+        photoPath: '/tmp/cert.jpg',
+        status: 'pending',
+        reviewNote: '',
+        submittedAtIso: '2026-12-05T01:00:00Z',
+        ...stamp(),
+      }),
+    );
+
+    // Bị chặn tự duyệt, đổi roundId, hay sửa bài người khác.
+    await assertFails(
+      updateDoc(doc(m, 'clans/C1/scholarshipSubmissions/ss_pending'), {
+        status: 'approved',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(m, 'clans/C1/scholarshipSubmissions/ss_rejected'), {
+        roundId: 'sr_other',
+        status: 'pending',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(m, 'clans/C1/scholarshipSubmissions/ss_other'), {
+        achievement: 'Sửa bài người khác',
+        status: 'pending',
+        ...stamp(),
+      }),
+    );
+
+    // Thành viên xoá được pending của mình, không xoá được bài người khác.
+    await assertSucceeds(
+      deleteDoc(doc(m, 'clans/C1/scholarshipSubmissions/ss_pending')),
+    );
+    await assertFails(
+      deleteDoc(doc(m, 'clans/C1/scholarshipSubmissions/ss_other')),
+    );
+
+    // Viewer bị chặn hoàn toàn.
+    const v = db('viewer');
+    await assertFails(
+      setDoc(doc(v, 'clans/C1/scholarshipSubmissions/ss_v'), {
+        id: 'ss_v',
+        submittedById: 'p_view',
+        status: 'pending',
+        ...stamp(),
+      }),
+    );
+
+    // Ban khuyến học duyệt được.
+    await assertSucceeds(
+      updateDoc(doc(db('sch'), 'clans/C1/scholarshipSubmissions/ss_new'), {
+        status: 'approved',
+        reviewNote: 'Hợp lệ',
+        ...stamp(),
+      }),
+    );
+  });
+});
+
+describe('Nhiệm vụ, quản trị thành viên và tài liệu họ', () => {
+  it('thành viên không tự thêm duties hoặc nâng cấp; chỉ admin gán cấp/nhiệm vụ/chi/personId hợp lệ', async () => {
+    const m = db('member');
+    await assertFails(
+      updateDoc(doc(m, 'clans/C1/members/member'), {
+        duties: ['treasurer'],
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(db('mgr2'), 'clans/C1/members/mgr2'), {
+        duties: ['treasurer'],
+        ...stamp(),
+      }),
+    );
+
+    const a = db('admin');
+    await assertSucceeds(
+      updateDoc(doc(a, 'clans/C1/members/member'), {
+        duties: ['treasurer', 'rites'],
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(a, 'clans/C1/members/member'), {
+        level: 'manager',
+        branchKey: 'chi 3',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(a, 'clans/C1/members/member'), {
+        personId: 'p_c3',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      setDoc(doc(a, 'clans/C1/members/newbie'), {
+        ...clanMemberDoc('viewer', { personId: 'p_newbie' }),
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(deleteDoc(doc(a, 'clans/C1/members/newbie')));
+
+    // Cấp hoặc nhiệm vụ lạ bị chặn.
+    await assertFails(
+      updateDoc(doc(a, 'clans/C1/members/member'), {
+        level: 'owner',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(a, 'clans/C1/members/member'), {
+        duties: ['hacker'],
+        ...stamp(),
+      }),
+    );
+  });
+
+  it('clans/{cid}: chỉ admin sửa được tên họ, không ai xoá được họ; thành viên tự rời họ được', async () => {
+    await assertSucceeds(
+      updateDoc(doc(db('admin'), 'clans/C1'), {
+        name: 'Họ Nguyễn Đổi Tên',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(db('mgr2'), 'clans/C1'), { name: 'Hack', ...stamp() }),
+    );
+    await assertFails(deleteDoc(doc(db('admin'), 'clans/C1')));
+
+    // Thành viên tự rời họ, không xoá được người khác.
+    await assertFails(deleteDoc(doc(db('member'), 'clans/C1/members/viewer')));
+    await assertSucceeds(
+      deleteDoc(doc(db('viewer'), 'clans/C1/members/viewer')),
+    );
+  });
+});
+
+describe('Tạo họ, mã mời clanInvites và vào họ', () => {
+  it('lô tạo họ hợp lệ được phép; chặn chiếm họ cũ hoặc thiếu admin member', async () => {
+    await assertSucceeds(createClanBatch(db('founder'), 'founder', 'C9'));
+    await assertFails(createClanBatch(db('stranger'), 'stranger', 'C1'));
+    await assertFails(
+      createClanBatch(db('founder2'), 'founder2', 'C10', {
+        createdBy: 'someone',
+      }),
+    );
+    await assertFails(
+      createClanBatch(db('founder3'), 'founder3', 'C11', {
+        duties: ['treasurer'],
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db('founder4'), 'clans/C12'), {
+        name: 'Thiếu member',
+        createdBy: 'founder4',
+        ...stamp(),
+      }),
+    );
+  });
+
+  it('clanInvites: list bị chặn; get được khi đăng nhập; admin/manager tạo được; người tạo hoặc admin xoá được', async () => {
+    await assertFails(getDocs(collection(db('admin'), 'clanInvites')));
+    await assertSucceeds(getDoc(doc(db('stranger'), 'clanInvites/CGOOD')));
+    await assertSucceeds(getDoc(doc(db('stranger'), 'clanInvites/NOPE')));
+    await assertSucceeds(getDoc(doc(db('stranger'), 'clans/C1/members/stranger')));
+
+    await assertSucceeds(
+      setDoc(doc(db('admin'), 'clanInvites/CNEW1'), {
+        ...clanInviteDoc('C1', { createdBy: 'admin', presetLevel: 'viewer' }),
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      setDoc(doc(db('mgr2'), 'clanInvites/CNEW2'), {
+        ...clanInviteDoc('C1', { createdBy: 'mgr2', presetLevel: 'member' }),
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db('member'), 'clanInvites/CNEW3'), {
+        ...clanInviteDoc('C1', { createdBy: 'member' }),
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db('admin'), 'clanInvites/CNEW4'), {
+        ...clanInviteDoc('C1', { createdBy: 'admin', presetLevel: 'admin' }),
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db('admin'), 'clanInvites/CNEW5'), {
+        ...clanInviteDoc('C1', { createdBy: 'admin', uses: 1 }),
+        ...stamp(),
+      }),
+    );
+
+    // Xoá mã: người tạo (mgr2 trên CTARGET) hoặc admin C1 được; member/adminC2 bị chặn.
+    await assertFails(deleteDoc(doc(db('member'), 'clanInvites/CTARGET')));
+    await assertFails(deleteDoc(doc(db('adminC2'), 'clanInvites/CGOOD')));
+    await assertSucceeds(deleteDoc(doc(db('mgr2'), 'clanInvites/CTARGET')));
+    await assertSucceeds(deleteDoc(doc(db('admin'), 'clanInvites/CGOOD')));
+  });
+
+  it('vào họ bằng mã: kiểm presetLevel, targetPersonId, hạn dùng, lượt dùng và không nâng quyền/chi', async () => {
+    await assertSucceeds(joinClanBatch(db('joiner'), 'joiner', 'CGOOD', 'C1'));
+    await assertSucceeds(
+      joinClanBatch(db('vjoin'), 'vjoin', 'CVIEW', 'C1', { level: 'viewer' }),
+    );
+    await assertSucceeds(
+      joinClanBatch(db('tjoin'), 'tjoin', 'CTARGET', 'C1', {
+        personId: 'p_c2',
+      }),
+    );
+
+    // Mã viewer mà đặt member -> chặn.
+    await assertFails(
+      joinClanBatch(db('bad1'), 'bad1', 'CVIEW', 'C1', { level: 'member' }),
+    );
+    // Mã targetPersonId mà đặt personId khác -> chặn.
+    await assertFails(
+      joinClanBatch(db('bad2'), 'bad2', 'CTARGET', 'C1', {
+        personId: 'p_wrong',
+      }),
+    );
+    // Tự đặt admin / manager / duties / branchKey / trường lạ -> chặn.
+    await assertFails(
+      joinClanBatch(db('bad3'), 'bad3', 'CGOOD', 'C1', { level: 'admin' }),
+    );
+    await assertFails(
+      joinClanBatch(db('bad4'), 'bad4', 'CGOOD', 'C1', { level: 'manager' }),
+    );
+    await assertFails(
+      joinClanBatch(db('bad5'), 'bad5', 'CGOOD', 'C1', {
+        duties: ['treasurer'],
+      }),
+    );
+    await assertFails(
+      joinClanBatch(db('bad6'), 'bad6', 'CGOOD', 'C1', { branchKey: 'chi 2' }),
+    );
+    await assertFails(
+      joinClanBatch(db('bad7'), 'bad7', 'CGOOD', 'C1', {
+        extra: { isOwner: true },
+      }),
+    );
+    // Mã hết hạn / hết lượt / họ khác / delta != 1 / tăng riêng lẻ -> chặn.
+    await assertFails(joinClanBatch(db('bad8'), 'bad8', 'COLD', 'C1'));
+    await assertFails(joinClanBatch(db('bad9'), 'bad9', 'CFULL', 'C1'));
+    await assertFails(joinClanBatch(db('bad10'), 'bad10', 'COTHER', 'C1'));
+    await assertFails(
+      joinClanBatch(db('bad11'), 'bad11', 'CGOOD', 'C1', { delta: 2 }),
+    );
+    await assertFails(
+      updateDoc(doc(db('bad12'), 'clanInvites/CGOOD'), {
+        uses: increment(1),
+        ...stamp(),
+      }),
+    );
+  });
+});
+
+describe('Con trỏ users/{uid} hai không gian', () => {
+  it('thêm clanId mà giữ familyId, và rời một bên (null) mà giữ bên kia được phép', async () => {
+    // famOnly vào họ C1 bằng mã mời với merge: true -> giữ nguyên familyId: 'F1'.
+    await assertSucceeds(
+      joinClanBatch(db('famOnly'), 'famOnly', 'CGOOD', 'C1', {
+        mergeUser: true,
+      }),
+    );
+
+    // dual (có cả F1 và C1): xoá familyId: null mà giữ clanId được; xoá clanId: null mà giữ familyId được.
+    await assertSucceeds(
+      setDoc(
+        doc(db('dual'), 'users/dual'),
+        { familyId: null, ...stamp() },
+        { merge: true },
+      ),
+    );
+
+    // Khôi phục và thử chiều ngược lại (xoá clanId: null giữ familyId).
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const f = ctx.firestore() as unknown as Firestore;
+      await setDoc(doc(f, 'users/dual'), { familyId: 'F1', clanId: 'C1' });
+    });
+    await assertSucceeds(
+      setDoc(
+        doc(db('dual'), 'users/dual'),
+        { clanId: null, ...stamp() },
+        { merge: true },
+      ),
+    );
+  });
+
+  it('chặn đặt cả hai null bằng update, chặn trỏ vào họ không thuộc, chặn trường lạ; cho phép delete', async () => {
+    const d = db('dual');
+    await assertFails(
+      updateDoc(doc(d, 'users/dual'), {
+        familyId: null,
+        clanId: null,
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(
+        doc(d, 'users/dual'),
+        { clanId: 'C2', ...stamp() },
+        { merge: true },
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(d, 'users/dual'),
+        { clanId: 'C1', extra: 1, ...stamp() },
+        { merge: true },
+      ),
+    );
+    await assertSucceeds(deleteDoc(doc(d, 'users/dual')));
+  });
+
+  it('khi con trỏ bên kia đã bị admin xoá khỏi members (stale), user vẫn cập nhật/xoá được bên còn lại qua merge: true', async () => {
+    // Admin nhà xoá dual khỏi families/F1/members -> users/dual.familyId = 'F1' bị stale.
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const f = ctx.firestore() as unknown as Firestore;
+      await deleteDoc(doc(f, 'families/F1/members/dual'));
+    });
+
+    // dual vẫn xoá clanId (rời họ giữ familyId stale) hoặc nối sang C2 qua merge: true được.
+    const d = db('dual');
+    await assertSucceeds(
+      joinClanBatch(d, 'dual', 'COTHER', 'C2', { mergeUser: true }),
+    );
+    await assertSucceeds(
+      setDoc(
+        doc(d, 'users/dual'),
+        { clanId: null, ...stamp() },
+        { merge: true },
+      ),
+    );
+
+    // Chiều ngược lại: admin họ xoá dual khỏi clans/C1/members, khôi phục family membership -> rời nhà giữ clanId stale.
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const f = ctx.firestore() as unknown as Firestore;
+      await setDoc(
+        doc(f, 'families/F1/members/dual'),
+        familyMemberDoc('member', 'p_dual_fam'),
+      );
+      await setDoc(doc(f, 'users/dual'), { familyId: 'F1', clanId: 'C1' });
+      await deleteDoc(doc(f, 'clans/C1/members/dual'));
+    });
+    await assertSucceeds(
+      setDoc(
+        doc(d, 'users/dual'),
+        { familyId: null, ...stamp() },
+        { merge: true },
+      ),
+    );
+  });
+});

@@ -2,12 +2,10 @@
 //
 // Dữ liệu ghi giống app (lib/core/cloud/cloud_family_service.dart và
 // lib/core/sync/sync_engine.dart): mỗi bản ghi kèm `_by` (mã máy) và `_at`.
-import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import {
   assertFails,
   assertSucceeds,
-  initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
@@ -17,55 +15,37 @@ import {
   getDoc,
   getDocs,
   increment,
-  serverTimestamp,
   setDoc,
   updateDoc,
   writeBatch,
   type Firestore,
 } from 'firebase/firestore';
-
-const DAY = 24 * 60 * 60 * 1000;
+import {
+  anonFor,
+  createRulesTestEnv,
+  DAY,
+  dbFor,
+  familyInviteDoc,
+  familyMemberDoc,
+  stamp,
+} from './helpers.js';
 
 let env: RulesTestEnvironment;
 
-/// Dấu máy ghi mà app thêm vào mọi bản ghi.
-const stamp = () => ({ _by: 'device-1', _at: serverTimestamp() });
+const db = (uid: string): Firestore => dbFor(env, uid);
 
-const db = (uid: string): Firestore =>
-  env.authenticatedContext(uid).firestore() as unknown as Firestore;
+const anon = (): Firestore => anonFor(env);
 
-const anon = (): Firestore =>
-  env.unauthenticatedContext().firestore() as unknown as Firestore;
-
-const member = (level: string, personId = 'p') => ({
-  personId,
-  name: personId,
-  level,
-  joinedAt: '2026-12-01T00:00:00.000Z',
-});
+const member = (level: string, personId = 'p') =>
+  familyMemberDoc(level, personId);
 
 const invite = (
   familyId: string,
   opts: { expiresAtMs?: number; uses?: number; maxUses?: number } = {},
-) => {
-  const expiresAtMs = opts.expiresAtMs ?? Date.now() + 7 * DAY;
-  return {
-    familyId,
-    createdBy: 'admin',
-    expiresAt: new Date(expiresAtMs).toISOString(),
-    expiresAtMs,
-    maxUses: opts.maxUses ?? 10,
-    uses: opts.uses ?? 0,
-  };
-};
+) => familyInviteDoc(familyId, opts);
 
 beforeAll(async () => {
-  env = await initializeTestEnvironment({
-    projectId: 'demo-familyhub',
-    firestore: {
-      rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'),
-    },
-  });
+  env = await createRulesTestEnv();
 });
 
 afterAll(async () => {
