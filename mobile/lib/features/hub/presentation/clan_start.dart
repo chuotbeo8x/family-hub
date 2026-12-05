@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/auth/auth_service.dart';
+import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../onboarding/presentation/account_identity_sheets.dart';
+import '../../onboarding/presentation/sign_in_screen.dart';
+import '../../settings/presentation/account_sync_section.dart';
 
 // A clan is opt-in (DEC-001): join one with an invite code / QR (the only
 // way in, DEC-003) or start a new one. Whoever starts it is the digital
@@ -49,14 +53,26 @@ class ClanStartPanel extends StatelessWidget {
             icon: Icons.qr_code_scanner_rounded,
             title: 'Tham gia dòng họ đã có',
             subtitle: 'Nhập mã mời hoặc quét QR người trong họ gửi.',
-            onTap: () => showRedeemInviteSheet(context, state),
+            onTap: () {
+              if (state.isExploreMode) {
+                exitExploreFromUi(context, state);
+                return;
+              }
+              showRedeemInviteSheet(context, state, clanOnly: true);
+            },
           ),
           HubGap.xs,
           _Option(
             icon: Icons.add_circle_outline_rounded,
             title: 'Khởi tạo dòng họ mới',
             subtitle: 'Cho người đầu tiên dựng gia phả họ mình.',
-            onTap: () => showCreateClanForm(context, state),
+            onTap: () {
+              if (state.isExploreMode) {
+                exitExploreFromUi(context, state);
+                return;
+              }
+              showCreateClanForm(context, state);
+            },
           ),
         ],
       ),
@@ -143,16 +159,23 @@ Future<void> showClanStartSheet(BuildContext context) {
 }
 
 /// Start a new clan: name, where it worships, which side it is for me.
-Future<void> showCreateClanForm(BuildContext context, FamilyHubState state) {
+Future<void> showCreateClanForm(
+  BuildContext context,
+  FamilyHubState state,
+) async {
+  if (state.isExploreMode) {
+    await exitExploreFromUi(context, state);
+    return;
+  }
   final nameCtrl = TextEditingController();
   final placeCtrl = TextEditingController();
   String side = '';
-  return openFullScreenForm(
+  await openFullScreenForm(
     context: context,
     title: 'Khởi tạo dòng họ',
     saveLabel: 'Khởi tạo',
     accentColor: AppSpace.clan.defaultColor,
-    onSave: (pageCtx, setFormState) {
+    onSave: (pageCtx, setFormState) async {
       if (nameCtrl.text.trim().isEmpty) {
         showHubSnackBar(pageCtx, 'Nhập tên dòng họ.');
         return false;
@@ -162,10 +185,29 @@ Future<void> showCreateClanForm(BuildContext context, FamilyHubState state) {
         templePlace: placeCtrl.text.trim(),
         side: side,
       );
-      final nav = Navigator.of(context);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (nav.canPop()) nav.popUntil((r) => r.isFirst);
-      });
+      final cloud = (pageCtx.mounted ? CloudScope.maybeOf(pageCtx) : null) ??
+          (context.mounted ? CloudScope.maybeOf(context) : null);
+      final AuthUser? user = cloud?.auth.currentUser;
+      if (cloud?.clan != null &&
+          user != null &&
+          !state.cloudSessionExpired &&
+          !state.isClanCloudBound) {
+        try {
+          await cloud!.clan!.createClan(user);
+        } catch (e) {
+          if (pageCtx.mounted) {
+            showHubSnackBar(pageCtx, cloudErrorMessage(e));
+          } else if (context.mounted) {
+            showHubSnackBar(context, cloudErrorMessage(e));
+          }
+        }
+      }
+      if (context.mounted) {
+        final nav = Navigator.of(context);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (nav.canPop()) nav.popUntil((r) => r.isFirst);
+        });
+      }
       return true;
     },
     builder: (pageCtx, setFormState) => [

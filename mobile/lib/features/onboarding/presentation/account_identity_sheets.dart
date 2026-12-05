@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../core/auth/auth_service.dart';
+import '../../../core/cloud/cloud_clan_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
@@ -8,6 +10,8 @@ import '../../../core/widgets/hub_components.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../../core/widgets/qr_scan_screen.dart';
 import '../../../core/widgets/hub_select.dart';
+import '../../settings/presentation/account_sync_section.dart';
+import '../../settings/presentation/clan_cloud_section.dart';
 import 'sign_in_screen.dart';
 
 /// Compact semantic badge showing a Person's lifecycle state (Claimed / Invited / Managed / Deceased).
@@ -471,7 +475,12 @@ Future<bool> showRedeemInviteSheet(
   BuildContext context,
   FamilyHubState state, {
   bool seniorModeOnly = false,
+  bool clanOnly = false,
 }) async {
+  if (state.isExploreMode) {
+    await exitExploreFromUi(context, state);
+    return false;
+  }
   final codeCtrl = TextEditingController();
   // A new user types their own details; nothing from the sample profile.
   final nameCtrl = TextEditingController(
@@ -480,11 +489,13 @@ Future<bool> showRedeemInviteSheet(
       text: state.isNewUser ? '' : state.userProfile.phone);
   String? selectedTargetPersonId;
   var succeeded = false;
+  var busy = false;
 
   final activeLocalCodes = state.spaceInvites
       .where((i) =>
           i.isValidAt(DateTime.now()) &&
-          (!seniorModeOnly || i.isSeniorPairing))
+          (!seniorModeOnly || i.isSeniorPairing) &&
+          (!clanOnly || i.spaceType == AppSpace.clan))
       .toList();
 
   await showModalBottomSheet<void>(
@@ -532,7 +543,9 @@ Future<bool> showRedeemInviteSheet(
                 Text(
                   seniorModeOnly
                       ? 'Quét mã QR hoặc nhập mã con cháu gửi.'
-                      : 'Quét mã QR hoặc nhập mã người thân gửi.',
+                      : clanOnly
+                          ? 'Quét mã QR hoặc nhập mã người trong họ gửi.'
+                          : 'Quét mã QR hoặc nhập mã người thân gửi.',
                   style: TextStyle(
                     fontSize: HubFontSize.small,
                     height: 1.4,
@@ -699,37 +712,132 @@ Future<bool> showRedeemInviteSheet(
                   label: Text(
                     seniorModeOnly ? 'Ghép máy ngay' : 'Xác nhận gia nhập',
                   ),
-                  onPressed: () {
-                    final res = state.redeemInviteCode(
-                      code: codeCtrl.text.trim(),
-                      requesterName: nameCtrl.text.trim(),
-                      requesterPhone: phoneCtrl.text.trim(),
-                      requesterPhoneVerified: state.authAccount.isVerified,
-                      selectedTargetPersonId: selectedTargetPersonId,
-                    );
-                    if (!res.success) {
-                      showHubSnackBar(
-                        ctx,
-                        res.message,
-                        icon: Icons.error_outline_rounded,
-                        accentColor: AppTheme.loveRose,
-                      );
-                      return;
-                    }
-                    succeeded = true;
-                    HubHaptics.medium();
-                    Navigator.of(ctx).pop();
-                    showHubSnackBar(
-                      context,
-                      res.message,
-                      icon: res.pendingApproval
-                          ? Icons.hourglass_top_rounded
-                          : Icons.verified_user_rounded,
-                      accentColor: res.pendingApproval
-                          ? AppTheme.primaryAmber
-                          : AppTheme.primaryEmerald,
-                    );
-                  },
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          final rawCode = codeCtrl.text.trim();
+                          final normalizedCode =
+                              rawCode.toUpperCase().replaceAll(' ', '');
+                          final isLocalPrefix =
+                              normalizedCode.startsWith('FH-') ||
+                                  normalizedCode.startsWith('CL-') ||
+                                  normalizedCode.startsWith('SR-') ||
+                                  state.findInviteByCode(rawCode) != null;
+                          final cloud = (ctx.mounted
+                                  ? CloudScope.maybeOf(ctx)
+                                  : null) ??
+                              (context.mounted
+                                  ? CloudScope.maybeOf(context)
+                                  : null);
+                          if (!seniorModeOnly &&
+                              !isLocalPrefix &&
+                              cloud?.clan != null) {
+                            if (normalizedCode.isEmpty) {
+                              showHubSnackBar(
+                                ctx,
+                                'Nhập mã mời.',
+                                icon: Icons.error_outline_rounded,
+                                accentColor: AppTheme.loveRose,
+                              );
+                              return;
+                            }
+                            setSheetState(() => busy = true);
+                            try {
+                              AuthUser? user = cloud!.auth.currentUser;
+                              if (user == null || state.cloudSessionExpired) {
+                                if (state.cloudSessionExpired) {
+                                  await reSignInExpiredSession(
+                                      ctx, cloud, state);
+                                  if (!ctx.mounted) return;
+                                  user = cloud.auth.currentUser;
+                                  if (user == null ||
+                                      state.cloudSessionExpired) {
+                                    return;
+                                  }
+                                } else {
+                                  user =
+                                      await signInForCloud(ctx, cloud.auth);
+                                  if (!ctx.mounted || user == null) return;
+                                  state.syncFromFirebaseUser(user);
+                                  state.setCloudSessionExpired(false);
+                                }
+                              }
+                              final result = await cloud.clan!.joinClanWithCode(
+                                user,
+                                normalizedCode,
+                                displayName: nameCtrl.text.trim().isNotEmpty
+                                    ? nameCtrl.text.trim()
+                                    : null,
+                              );
+                              if (!ctx.mounted) return;
+                              if (result == JoinResult.joined ||
+                                  (result == JoinResult.alreadyMember &&
+                                      state.isClanCloudBound)) {
+                                succeeded = true;
+                                HubHaptics.medium();
+                                Navigator.of(ctx).pop();
+                                if (context.mounted) {
+                                  showHubSnackBar(
+                                    context,
+                                    clanJoinResultMessage(result),
+                                    icon: Icons.verified_user_rounded,
+                                    accentColor: AppTheme.primaryEmerald,
+                                  );
+                                }
+                                return;
+                              }
+                              showHubSnackBar(
+                                ctx,
+                                clanJoinResultMessage(result),
+                                icon: Icons.error_outline_rounded,
+                                accentColor: AppTheme.loveRose,
+                              );
+                            } catch (e) {
+                              if (ctx.mounted) {
+                                showHubSnackBar(
+                                  ctx,
+                                  cloudErrorMessage(e),
+                                  icon: Icons.error_outline_rounded,
+                                  accentColor: AppTheme.loveRose,
+                                );
+                              }
+                            } finally {
+                              if (ctx.mounted) {
+                                setSheetState(() => busy = false);
+                              }
+                            }
+                            return;
+                          }
+                          final res = state.redeemInviteCode(
+                            code: rawCode,
+                            requesterName: nameCtrl.text.trim(),
+                            requesterPhone: phoneCtrl.text.trim(),
+                            requesterPhoneVerified: state.authAccount.isVerified,
+                            selectedTargetPersonId: selectedTargetPersonId,
+                          );
+                          if (!res.success) {
+                            showHubSnackBar(
+                              ctx,
+                              res.message,
+                              icon: Icons.error_outline_rounded,
+                              accentColor: AppTheme.loveRose,
+                            );
+                            return;
+                          }
+                          succeeded = true;
+                          HubHaptics.medium();
+                          Navigator.of(ctx).pop();
+                          showHubSnackBar(
+                            context,
+                            res.message,
+                            icon: res.pendingApproval
+                                ? Icons.hourglass_top_rounded
+                                : Icons.verified_user_rounded,
+                            accentColor: res.pendingApproval
+                                ? AppTheme.primaryAmber
+                                : AppTheme.primaryEmerald,
+                          );
+                        },
                 ),
               ],
             ),
@@ -738,9 +846,6 @@ Future<bool> showRedeemInviteSheet(
       },
     ),
   );
-  codeCtrl.dispose();
-  nameCtrl.dispose();
-  phoneCtrl.dispose();
   return succeeded;
 }
 

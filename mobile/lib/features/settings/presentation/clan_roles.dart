@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_select.dart';
+import '../../onboarding/presentation/sign_in_screen.dart';
 
 /// "Ban và nhiệm vụ": who holds each clan duty (DEC-002).
 class ClanDutiesSection extends StatelessWidget {
@@ -86,6 +88,32 @@ class ClanDutyHoldersLine extends StatelessWidget {
   }
 }
 
+Future<void> _updateClanDuty(
+  BuildContext ctx,
+  FamilyHubState state,
+  SpaceMember member,
+  ClanDuty duty,
+  bool on,
+) async {
+  final clan = CloudScope.maybeOf(ctx)?.clan;
+  if (state.isClanCloudBound && member.id.startsWith('cm_') && clan != null) {
+    final uid = member.id.substring(3);
+    final next = [
+      ...member.duties.where((x) => x != duty.name),
+      if (on) duty.name,
+    ];
+    try {
+      await clan.setMemberDuties(uid, next);
+    } catch (e) {
+      if (ctx.mounted) {
+        showHubSnackBar(ctx, cloudErrorMessage(e));
+      }
+    }
+    return;
+  }
+  state.setClanDuty(member.id, duty, on);
+}
+
 /// One duty: what it allows, who holds it, and (admins) give or take it.
 Future<void> showClanDutySheet(BuildContext context, FamilyHubState state, ClanDuty d) {
   return showModalBottomSheet<void>(
@@ -163,7 +191,7 @@ Future<void> showClanDutySheet(BuildContext context, FamilyHubState state, ClanD
                       ? HubRowAction(
                           label: 'Bỏ',
                           outlined: true,
-                          onPressed: () => state.setClanDuty(m.id, d, false),
+                          onPressed: () => _updateClanDuty(ctx, state, m, d, false),
                         )
                       : null,
                 ),
@@ -190,7 +218,13 @@ Future<void> showClanDutySheet(BuildContext context, FamilyHubState state, ClanD
                                   ),
                               ],
                             );
-                            if (pick?.value != null) state.setClanDuty(pick!.value!, d, true);
+                            if (!ctx.mounted || pick?.value == null) return;
+                            final picked = others
+                                .where((m) => m.id == pick!.value)
+                                .firstOrNull;
+                            if (picked != null) {
+                              await _updateClanDuty(ctx, state, picked, d, true);
+                            }
                           },
                   ),
                 ),

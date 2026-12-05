@@ -174,7 +174,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _explore(FamilyHubState state) async {
     HubHaptics.selection();
-    if (state.isCloudBound) {
+    if (state.isAnyCloudBound) {
       showHubSnackBar(context, 'Đăng xuất trước khi dùng dữ liệu mẫu.');
       return;
     }

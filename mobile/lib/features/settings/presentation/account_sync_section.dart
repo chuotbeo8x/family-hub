@@ -75,7 +75,16 @@ Future<void> reSignInExpiredSession(
   final fid = state.cloudFamilyId;
   if (fid != null && cloud.sync.status.value == SyncStatus.off) {
     try {
-      await cloud.sync.start(familyId: fid);
+      await cloud.sync.startSpace(fid);
+    } catch (_) {}
+  }
+  final cid = state.cloudClanId;
+  final clanSync = cloud.clanSync;
+  if (cid != null &&
+      clanSync != null &&
+      clanSync.status.value == SyncStatus.off) {
+    try {
+      await clanSync.startSpace(cid);
     } catch (_) {}
   }
 }
@@ -295,7 +304,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     if (!ok || !mounted) return;
     final navigator = Navigator.of(context);
     try {
-      await cloud.family.signOutAndClear();
+      await cloud.signOutAndClear();
     } catch (e) {
       _snack(cloudErrorMessage(e));
       return;
@@ -333,7 +342,9 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
               padding: const EdgeInsets.all(HubSpacing.md),
               child: state.isCloudBound
                   ? _connected(context, cloud, state, user)
-                  : _notConnected(context, cloud, state, user),
+                  : state.isClanCloudBound
+                      ? _clanOnly(context, cloud, state, user)
+                      : _notConnected(context, cloud, state, user),
             );
           },
         ),
@@ -424,9 +435,10 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     );
   }
 
-  Widget _connected(BuildContext context, CloudServices cloud,
-      FamilyHubState state, AuthUser? user) {
-    final expired = state.cloudSessionExpired || user == null;
+  ({String title, String subtitle}) _accountIdentity(
+    FamilyHubState state,
+    AuthUser? user,
+  ) {
     final fbName = user?.displayName?.trim() ?? '';
     final profileName = state.userProfile.fullName.trim();
     final name = profileName.isNotEmpty
@@ -437,6 +449,139 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     final fbEmail = user?.email?.trim() ?? '';
     final email =
         fbEmail.isNotEmpty ? fbEmail : state.authAccount.email.trim();
+    return (
+      title: name.isNotEmpty ? name : (email.isNotEmpty ? email : 'Tài khoản'),
+      subtitle: name.isNotEmpty ? email : '',
+    );
+  }
+
+  Widget _expiredBanner(
+    BuildContext context,
+    CloudServices cloud,
+    FamilyHubState state,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(HubSpacing.sm),
+      decoration: BoxDecoration(
+        color: AppTheme.tintAmber(context),
+        borderRadius: HubRadius.smAll,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.lock_clock_rounded,
+                size: 18,
+                color: AppTheme.onTintAmber(context),
+              ),
+              const SizedBox(width: HubSpacing.xs),
+              Expanded(
+                child: Text(
+                  'Phiên đăng nhập đã hết, đăng nhập lại',
+                  style: TextStyle(
+                    fontSize: HubFontSize.small,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.onTintAmber(context),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: HubSpacing.xs),
+          FilledButton.icon(
+            icon: const Icon(Icons.login_rounded, size: 18),
+            label: hubButtonLabel('Đăng nhập lại'),
+            onPressed: () => reSignInExpiredSession(context, cloud, state),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _signOutButton(
+    BuildContext context,
+    CloudServices cloud,
+    FamilyHubState state,
+  ) {
+    return OutlinedButton.icon(
+      style: hubDangerOutlinedStyle(context).copyWith(
+        minimumSize: const WidgetStatePropertyAll(Size(double.infinity, 48)),
+      ),
+      icon: const Icon(Icons.logout_rounded, size: 18),
+      label: hubButtonLabel('Đăng xuất'),
+      onPressed: () => _signOut(cloud, state),
+    );
+  }
+
+  Widget _clanOnly(
+    BuildContext context,
+    CloudServices cloud,
+    FamilyHubState state,
+    AuthUser? user,
+  ) {
+    final expired = state.cloudSessionExpired || user == null;
+    final id = _accountIdentity(state, user);
+    final rawClanName = state.spaceSettings(AppSpace.clan).name.trim();
+    final clanName = rawClanName.isNotEmpty ? rawClanName : 'Dòng họ';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _accountRow(
+          context,
+          icon: expired
+              ? Icons.lock_clock_rounded
+              : Icons.verified_user_rounded,
+          color: expired ? AppTheme.primaryAmber : AppTheme.primaryEmerald,
+          title: id.title,
+          subtitle: id.subtitle,
+        ),
+        if (expired) ...[
+          const SizedBox(height: HubSpacing.sm),
+          _expiredBanner(context, cloud, state),
+        ] else ...[
+          const SizedBox(height: HubSpacing.sm),
+          Row(
+            children: [
+              Icon(
+                Icons.account_tree_rounded,
+                size: 20,
+                color: AppTheme.accentText(context, AppTheme.primaryEmerald),
+              ),
+              const SizedBox(width: HubSpacing.xs),
+              Expanded(
+                child: _oneLine(
+                  'Đang gắn dòng họ: $clanName',
+                  TextStyle(
+                    fontSize: HubFontSize.small,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.ink(context),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: HubSpacing.sm),
+          FilledButton.tonalIcon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(double.infinity, 48),
+            ),
+            icon: const Icon(Icons.home_outlined, size: 18),
+            label: hubButtonLabel('Đồng bộ sổ gia đình'),
+            onPressed: () => _connect(cloud, state),
+          ),
+        ],
+        const SizedBox(height: HubSpacing.sm),
+        _signOutButton(context, cloud, state),
+      ],
+    );
+  }
+
+  Widget _connected(BuildContext context, CloudServices cloud,
+      FamilyHubState state, AuthUser? user) {
+    final expired = state.cloudSessionExpired || user == null;
+    final id = _accountIdentity(state, user);
     final usesGoogle = user?.providers.contains('google.com') ?? false;
     final isAdmin = state.authAccount.cloudLevel == 'admin';
     return Column(
@@ -448,50 +593,12 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
               ? Icons.lock_clock_rounded
               : Icons.verified_user_rounded,
           color: expired ? AppTheme.primaryAmber : AppTheme.primaryEmerald,
-          title:
-              name.isNotEmpty ? name : (email.isNotEmpty ? email : 'Tài khoản'),
-          subtitle: name.isNotEmpty ? email : null,
+          title: id.title,
+          subtitle: id.subtitle,
         ),
         if (expired) ...[
           const SizedBox(height: HubSpacing.sm),
-          Container(
-            padding: const EdgeInsets.all(HubSpacing.sm),
-            decoration: BoxDecoration(
-              color: AppTheme.tintAmber(context),
-              borderRadius: HubRadius.smAll,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.lock_clock_rounded,
-                      size: 18,
-                      color: AppTheme.onTintAmber(context),
-                    ),
-                    const SizedBox(width: HubSpacing.xs),
-                    Expanded(
-                      child: Text(
-                        'Phiên đăng nhập đã hết, đăng nhập lại',
-                        style: TextStyle(
-                          fontSize: HubFontSize.small,
-                          fontWeight: FontWeight.w600,
-                          color: AppTheme.onTintAmber(context),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: HubSpacing.xs),
-                FilledButton.icon(
-                  icon: const Icon(Icons.login_rounded, size: 18),
-                  label: hubButtonLabel('Đăng nhập lại'),
-                  onPressed: () => reSignInExpiredSession(context, cloud, state),
-                ),
-              ],
-            ),
-          ),
+          _expiredBanner(context, cloud, state),
         ],
         const SizedBox(height: HubSpacing.sm),
         ValueListenableBuilder<SyncStatus>(

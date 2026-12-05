@@ -116,13 +116,13 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                     Expanded(
                       child: FilledButton.tonalIcon(
                         icon: Icon(
-                          (cloud.auth.currentUser != null || state.isCloudBound)
+                          (cloud.auth.currentUser != null || state.isAnyCloudBound)
                               ? Icons.verified_user_rounded
                               : Icons.login_rounded,
                           size: 17,
                         ),
                         label: hubButtonLabel(
-                          (cloud.auth.currentUser != null || state.isCloudBound)
+                          (cloud.auth.currentUser != null || state.isAnyCloudBound)
                               ? 'Tài khoản'
                               : 'Đăng nhập',
                         ),

@@ -29,6 +29,11 @@ class CloudServices {
   final SyncEngine sync;
   final CloudClanService? clan;
   final SyncEngine? clanSync;
+
+  Future<void> signOutAndClear() async {
+    await clan?.signOutAndClearClan();
+    await family.signOutAndClear();
+  }
 }
 
 class CloudScope extends InheritedWidget {

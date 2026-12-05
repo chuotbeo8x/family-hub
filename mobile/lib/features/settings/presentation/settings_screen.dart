@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/cloud/cloud_scope.dart';
+import '../../../core/sync/genealogy_projection.dart';
 import '../../dev/presentation/design_gallery_screen.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
@@ -16,8 +17,10 @@ import '../../genealogy/presentation/branch_merge_screen.dart' show RecentMerges
 import '../../hub/presentation/clan_start.dart';
 import '../../members/presentation/member_profile_screen.dart';
 import '../../onboarding/presentation/account_identity_sheets.dart';
+import '../../onboarding/presentation/sign_in_screen.dart';
 import '../../senior/presentation/sos_screen.dart';
 import 'account_sync_section.dart';
+import 'clan_cloud_section.dart';
 import 'clan_roles.dart';
 import '../../senior/presentation/emergency_card.dart';
 import '../../../core/services/sos_service.dart';
@@ -43,6 +46,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late int _selectedTab;
   late AppSpace _editingSpace;
+  bool _spaceInitialized = false;
   bool _checkingServer = false;
   String? _serverStatus;
 
@@ -56,8 +60,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (widget.initialSpace == null) {
-      _editingSpace = FamilyHubScope.of(context).activeSpace;
+    if (!_spaceInitialized) {
+      _spaceInitialized = true;
+      if (widget.initialSpace == null) {
+        _editingSpace = FamilyHubScope.of(context).activeSpace;
+      }
     }
   }
 
@@ -1061,6 +1068,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final list = ListView(
       padding: hubPagePadding(context, top: 8, bottom: 32),
       children: [
+        if (_editingSpace == AppSpace.clan &&
+            CloudScope.maybeOf(context)?.clan != null) ...[
+          const ClanCloudSection(),
+          const SizedBox(height: HubSpacing.md),
+        ],
 
         if (!canManageSpace) ...[
           SoftSurfaceCard(
@@ -1900,7 +1912,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// không được lên server). Trả true khi đã chặn.
   bool _blockSampleWhileCloud(BuildContext context, FamilyHubState state,
       {String message = 'Đăng xuất trước khi dùng dữ liệu mẫu.'}) {
-    if (!state.isCloudBound) return false;
+    if (!state.isAnyCloudBound) return false;
     showHubSnackBar(
       context,
       message,
@@ -2535,6 +2547,18 @@ void showSpaceMemberEditor(
   // Duties grant clan rights; only admins hand them out (DEC-002).
   Set<ClanDuty> duties = {...?existing?.dutyList};
   final canAssign = state.canAssignRoles(space);
+  final isCloudClanMember = space == AppSpace.clan &&
+      state.isClanCloudBound &&
+      existing != null &&
+      existing.id.startsWith('cm_');
+  final initialBranch = !isCloudClanMember
+      ? ''
+      : (state.clanBranchOf(existing.effectivePersonId).isNotEmpty
+          ? state.clanBranchOf(existing.effectivePersonId)
+          : (existing.id == 'cm_${state.authAccount.cloudUid}'
+              ? state.authAccount.cloudClanBranchKey
+              : ''));
+  final branchCtrl = TextEditingController(text: initialBranch);
   final canRemove = existing != null &&
       state.canManageMembers(space) &&
       state.canRemoveSpaceMember(space, existing.id);
@@ -2556,7 +2580,7 @@ void showSpaceMemberEditor(
     onDelete: !canRemove
         ? null
         : () => state.removeSpaceMember(space, existing.id),
-    onSave: (pageCtx, setFormState) {
+    onSave: (pageCtx, setFormState) async {
       if (nameCtrl.text.trim().isEmpty) {
         showHubSnackBar(pageCtx, 'Nhập họ và tên thành viên.');
         return false;
@@ -2575,40 +2599,107 @@ void showSpaceMemberEditor(
       final bDate = birthDateCtrl.text.trim().isEmpty
           ? null
           : birthDateCtrl.text.trim();
+      final nextName = nameCtrl.text.trim();
+      final nextNote = noteCtrl.text.trim();
+      final nextPhone = phoneCtrl.text.trim();
+      final nextDuties = [
+        for (final d in ClanDuty.values)
+          if (duties.contains(d)) d.name,
+      ];
+      final levelChanged = existing != null && accessLevel != existing.accessLevel;
+      if (isCloudClanMember && canAssign) {
+        final uid = existing.id.substring(3);
+        final nextBranch = branchCtrl.text.trim();
+        final branchChanged =
+            branchKeyOf(nextBranch) != branchKeyOf(initialBranch);
+        final prevDuties = existing.dutyList.map((d) => d.name).toSet();
+        final dutiesChanged = prevDuties.length != nextDuties.length ||
+            !prevDuties.containsAll(nextDuties);
+        final clan = (pageCtx.mounted ? CloudScope.maybeOf(pageCtx)?.clan : null) ??
+            (context.mounted ? CloudScope.maybeOf(context)?.clan : null);
+        if ((levelChanged || branchChanged || dutiesChanged) && clan != null) {
+          try {
+            if (levelChanged) {
+              await clan.setMemberLevel(
+                uid,
+                FamilyHubState.cloudClanLevelOf(accessLevel),
+                branchKey: nextBranch,
+              );
+            } else if (branchChanged) {
+              await clan.setMemberBranch(uid, nextBranch);
+            }
+            if (dutiesChanged) {
+              await clan.setMemberDuties(uid, nextDuties);
+            }
+          } catch (e) {
+            if (pageCtx.mounted) {
+              showHubSnackBar(pageCtx, cloudErrorMessage(e));
+            }
+            return false;
+          }
+        }
+      }
       if (existing == null) {
         state.addSpaceMember(
           space,
           SpaceMember(
             id: 'mem_${DateTime.now().millisecondsSinceEpoch}',
             personId: linkedPersonId,
-            name: nameCtrl.text.trim(),
+            name: nextName,
             relation: resolvedRelation,
-            note: noteCtrl.text.trim(),
+            note: nextNote,
             role: resolvedRole,
             accessLevel: canAssign ? accessLevel : SpaceAccessLevel.member,
-            duties: canAssign ? [for (final d in duties) d.name] : const [],
-            phone: phoneCtrl.text.trim(),
+            duties: canAssign ? nextDuties : const [],
+            phone: nextPhone,
             province: province,
             birthDate: bDate,
           ),
         );
-      } else {
+      } else if (!isCloudClanMember) {
         state.updateSpaceMember(
           space,
           existing.copyWith(
             personId: linkedPersonId ?? existing.personId,
-            name: nameCtrl.text.trim(),
+            name: nextName,
             relation: resolvedRelation,
-            note: noteCtrl.text.trim(),
+            note: nextNote,
             role: resolvedRole,
             accessLevel: canAssign ? accessLevel : existing.accessLevel,
-            duties: canAssign ? [for (final d in duties) d.name] : existing.duties,
-            phone: phoneCtrl.text.trim(),
+            duties: canAssign ? nextDuties : existing.duties,
+            phone: nextPhone,
             province: province,
             birthDate: bDate,
             clearBirthDate: bDate == null,
           ),
         );
+      } else {
+        final localChanged = nextName != existing.name ||
+            resolvedRelation != existing.relation ||
+            nextNote != existing.note ||
+            nextPhone != existing.phone ||
+            province != existing.province ||
+            bDate != existing.birthDate ||
+            (!levelChanged && resolvedRole != existing.role) ||
+            (linkedPersonId != null && linkedPersonId != existing.personId);
+        if (localChanged) {
+          state.updateSpaceMember(
+            space,
+            existing.copyWith(
+              personId: linkedPersonId ?? existing.personId,
+              name: nextName,
+              relation: resolvedRelation,
+              note: nextNote,
+              role: levelChanged ? existing.role : resolvedRole,
+              accessLevel: existing.accessLevel,
+              duties: existing.duties,
+              phone: nextPhone,
+              province: province,
+              birthDate: bDate,
+              clearBirthDate: bDate == null,
+            ),
+          );
+        }
       }
       if (space == AppSpace.clan && canAssign) {
         final pid = linkedPersonId ?? existing?.effectivePersonId;
@@ -2799,6 +2890,16 @@ void showSpaceMemberEditor(
                 labelText: space == AppSpace.clan ? 'Tên gọi vai trò' : 'Việc phụ trách',
               ),
             ),
+            if (isCloudClanMember) ...[
+              const SizedBox(height: HubSpacing.sm),
+              TextField(
+                controller: branchCtrl,
+                enabled: canAssign,
+                decoration: const InputDecoration(
+                  labelText: 'Chi phụ trách',
+                ),
+              ),
+            ],
             if (space == AppSpace.clan) ...[
               const SizedBox(height: HubSpacing.md),
               HubMultiChips<ClanDuty>(

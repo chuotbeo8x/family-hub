@@ -208,6 +208,11 @@ class SyncEngine {
   final ValueNotifier<SyncStatus> _status = ValueNotifier(SyncStatus.off);
   ValueListenable<SyncStatus> get status => _status;
 
+  final ValueNotifier<Object?> _lastError = ValueNotifier(null);
+  ValueListenable<Object?> get lastErrorListenable => _lastError;
+  Object? get lastError => _lastError.value;
+  bool get isPermissionDenied => _lastError.value is RemotePermissionException;
+
   DateTime? _lastSyncedAt;
   DateTime? get lastSyncedAt => _lastSyncedAt;
 
@@ -298,6 +303,7 @@ class SyncEngine {
     if (_spaceId != null) await stop();
     final gen = ++_gen;
     _spaceId = spaceId;
+    _lastError.value = null;
     _status.value = SyncStatus.syncing;
     _hold++;
     try {
@@ -307,8 +313,11 @@ class SyncEngine {
       }
       _listen(_membersWatch);
       await _pull();
-    } catch (_) {
-      if (gen == _gen) _status.value = SyncStatus.error;
+    } catch (e) {
+      if (gen == _gen) {
+        _lastError.value = e;
+        _status.value = SyncStatus.error;
+      }
       rethrow;
     } finally {
       if (gen == _gen) _release();
@@ -353,6 +362,7 @@ class SyncEngine {
     _membersDirty = false;
     _syncedMemberName = null;
     _queued = 0;
+    _lastError.value = null;
     _status.value = SyncStatus.off;
   }
 
@@ -373,15 +383,16 @@ class SyncEngine {
               _onMembers(changes);
             }
           },
-          onError: (Object _) => _onWatchError(r, gen),
+          onError: (Object e) => _onWatchError(r, gen, e),
           cancelOnError: true,
         );
   }
 
   /// watch lỗi: bỏ lượt nghe đó, chờ (1 s, 2 s, 4 s, ... tối đa 60 s) rồi
   /// nghe lại, chừng nào bộ đồng bộ còn chạy.
-  void _onWatchError(Object r, int gen) {
+  void _onWatchError(Object r, int gen, [Object? error]) {
     if (gen != _gen || _spaceId == null) return;
+    _lastError.value = error;
     _status.value = SyncStatus.error;
     _watchSubs.remove(r); // cancelOnError: đã tự huỷ
     if (r == _membersWatch) {
@@ -400,8 +411,8 @@ class SyncEngine {
         if (r == _membersWatch && _pulled) {
           unawaited(_fetchMembers(gen));
         }
-      } catch (_) {
-        _onWatchError(r, gen);
+      } catch (e) {
+        _onWatchError(r, gen, e);
       }
     });
   }
@@ -412,6 +423,7 @@ class SyncEngine {
   void _onWatchRecovered() {
     if (_spaceId == null || _status.value != SyncStatus.error) return;
     if (_watchRetry.isNotEmpty || _watchBackoff.isNotEmpty) return;
+    _lastError.value = null;
     _status.value = SyncStatus.syncing;
     unawaited(_push().catchError((Object _) {}));
   }
@@ -419,7 +431,10 @@ class SyncEngine {
   /// Sau một lần tải về thành công: nghe lại ngay các watch đã chết.
   void _reattachDeadWatches() {
     if (_watchRetry.isEmpty) return;
-    if (_status.value == SyncStatus.error) _status.value = SyncStatus.syncing;
+    if (_status.value == SyncStatus.error) {
+      _lastError.value = null;
+      _status.value = SyncStatus.syncing;
+    }
     for (final r in [..._watchRetry.keys]) {
       try {
         _listen(r);
@@ -486,6 +501,7 @@ class SyncEngine {
   void reportQueued() {
     if (_spaceId == null) return;
     _queued++;
+    _lastError.value = null;
     _status.value = SyncStatus.offline;
   }
 
@@ -497,6 +513,7 @@ class SyncEngine {
       if (_pulled) {
         if (_status.value == SyncStatus.offline) {
           _lastSyncedAt = DateTime.now();
+          _lastError.value = null;
           _status.value = SyncStatus.synced;
         }
       } else if (_status.value == SyncStatus.offline) {
@@ -510,12 +527,14 @@ class SyncEngine {
   void reportLateError(Object error) {
     if (_spaceId == null) return;
     if (_queued > 0) _queued--;
+    _lastError.value = error;
     _status.value = SyncStatus.error;
   }
 
   /// Đã gửi xong hoặc không còn gì để gửi: "đã đồng bộ", trừ khi còn lô
   /// đang chờ mạng.
   void _markSent() {
+    _lastError.value = null;
     if (_queued > 0) {
       _status.value = SyncStatus.offline;
       return;
@@ -652,11 +671,13 @@ class SyncEngine {
         _markSent();
       } else {
         // Đã gửi (hoặc xếp hàng) mà chưa tải được: vẫn báo chờ mạng.
+        _lastError.value = null;
         _status.value = SyncStatus.offline;
       }
     } on RemoteOfflineException {
+      _lastError.value = null;
       _status.value = SyncStatus.offline;
-    } on RemotePermissionException {
+    } on RemotePermissionException catch (e) {
       // Gửi lại cũng bị từ chối: không thử lại, chờ lần đổi sau trên máy.
       //
       // Biết trước: Firestore trả bản ghi bị từ chối về bản trên server, và
@@ -664,8 +685,10 @@ class SyncEngine {
       // của bản ghi đó bị ghi đè (mất). Thường xảy ra khi quyền vừa bị hạ
       // mà máy chưa biết: app chưa theo dõi bản ghi thành viên của mình để
       // cập nhật quyền (bộ lọc [_writable] dùng mức đã lưu trên máy).
+      _lastError.value = e;
       _status.value = SyncStatus.error;
-    } catch (_) {
+    } catch (e) {
+      _lastError.value = e;
       _status.value = SyncStatus.error;
     } finally {
       if (sentSome) await _persistThenSaveShadow();
@@ -906,11 +929,13 @@ class SyncEngine {
       }
     } on RemoteOfflineException {
       if (gen == _gen && _spaceId != null) {
+        _lastError.value = null;
         _status.value = SyncStatus.offline;
         _schedulePullRetry();
       }
       return;
-    } catch (_) {
+    } catch (e) {
+      _lastError.value = e;
       _status.value = SyncStatus.error;
       return;
     }
@@ -1346,7 +1371,8 @@ class SyncEngine {
           _applyBatch(r, [c]);
         }
       }
-    } catch (_) {
+    } catch (e) {
+      _lastError.value = e;
       _status.value = SyncStatus.error;
     }
     // Cài đặt từ máy khác thay cả danh sách thành viên: đưa lại thành viên
