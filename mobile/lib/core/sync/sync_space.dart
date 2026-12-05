@@ -3,9 +3,16 @@
 library;
 
 import '../state/app_state.dart';
+import 'clan_permissions.dart';
 import 'cloud_member_info.dart';
 import 'genealogy_projection.dart';
 import 'sync_routes.dart';
+
+typedef ItemWriteCheck = bool Function(
+  String collection,
+  Map<String, dynamic>? before,
+  Map<String, dynamic>? after,
+);
 
 /// Collection ông bà (mức 'senior') được ghi. Giống firebase/firestore.rules.
 const seniorWritableCollections = {'medTakes', 'familyMessages', 'eventRsvps'};
@@ -172,6 +179,7 @@ class SyncSpaceConfig {
     required this.routes,
     required this.project,
     required this.canWriteCollection,
+    this.canWriteItem,
     required this.blocksDirectSelfWrite,
     required this.selfPersonId,
     required this.selfDocKey,
@@ -185,6 +193,7 @@ class SyncSpaceConfig {
   final List<SyncRoute> routes;
   final Map<String, dynamic> Function(Map<String, dynamic> stateJson) project;
   final bool Function(String collection) canWriteCollection;
+  final ItemWriteCheck? canWriteItem;
   final bool Function() blocksDirectSelfWrite;
   final String Function() selfPersonId;
   final String selfDocKey;
@@ -208,10 +217,18 @@ class SyncSpaceConfig {
         applyMembers: state.applyCloudMembers,
       );
 
+  static bool _clanBlocksDirectSelfWrite(FamilyHubState state) {
+    if (!state.isClanCloudBound || state.authAccount.cloudClanLevel == null) {
+      return false;
+    }
+    return !state.canEditTreePerson(state.myClanPersonId);
+  }
+
   static SyncSpaceConfig clan(
     FamilyHubState state, {
     required String Function() clanSide,
     bool Function(String collection)? canWriteCollection,
+    ItemWriteCheck? canWriteItem,
     bool Function()? blocksDirectSelfWrite,
     String Function()? selfPersonId,
     void Function(String name)? applyRemoteSelfName,
@@ -222,13 +239,30 @@ class SyncSpaceConfig {
         rootCollection: 'clans',
         routes: _clanRoutes,
         project: (json) => _projectClan(json, clanSide()),
-        canWriteCollection: canWriteCollection ?? (_) => true,
-        blocksDirectSelfWrite: blocksDirectSelfWrite ?? () => false,
-        selfPersonId: selfPersonId ?? () => state.myPersonId,
+        canWriteCollection: canWriteCollection ??
+            (collection) => (!state.isClanCloudBound ||
+                    state.authAccount.cloudClanLevel == null)
+                ? true
+                : clanLevelCanWrite(state.clanRole, collection),
+        canWriteItem: canWriteItem ??
+            (collection, before, after) => (!state.isClanCloudBound ||
+                    state.authAccount.cloudClanLevel == null)
+                ? true
+                : clanCanWriteItem(
+                    state.clanRole,
+                    collection,
+                    before,
+                    after,
+                    branchOfPerson: (pid) =>
+                        branchKeyOf(state.clanBranchOf(pid)),
+                  ),
+        blocksDirectSelfWrite:
+            blocksDirectSelfWrite ?? () => _clanBlocksDirectSelfWrite(state),
+        selfPersonId: selfPersonId ?? () => state.myClanPersonId,
         selfDocKey: 'clanPersons',
         selfNameField: 'name',
-        applyRemoteSelfName:
-            applyRemoteSelfName ?? state.applyRemoteMemberSelfName,
-        applyMembers: applyMembers ?? (_) {},
+        applyRemoteSelfName: applyRemoteSelfName ??
+            (name) => state.applyRemoteMemberSelfName(name, space: AppSpace.clan),
+        applyMembers: applyMembers ?? state.applyCloudClanMembers,
       );
 }

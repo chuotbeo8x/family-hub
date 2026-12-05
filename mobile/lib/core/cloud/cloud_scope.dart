@@ -12,6 +12,7 @@ import 'package:flutter/widgets.dart';
 import '../auth/auth_service.dart';
 import '../storage/local_database.dart';
 import '../sync/sync_engine.dart';
+import 'cloud_clan_service.dart';
 import 'cloud_family_service.dart';
 
 class CloudServices {
@@ -19,11 +20,15 @@ class CloudServices {
     required this.auth,
     required this.family,
     required this.sync,
+    this.clan,
+    this.clanSync,
   });
 
   final AuthService auth;
   final CloudFamilyService family;
   final SyncEngine sync;
+  final CloudClanService? clan;
+  final SyncEngine? clanSync;
 }
 
 class CloudScope extends InheritedWidget {

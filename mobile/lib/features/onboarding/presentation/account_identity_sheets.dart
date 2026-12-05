@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -7,6 +8,7 @@ import '../../../core/widgets/hub_components.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../../core/widgets/qr_scan_screen.dart';
 import '../../../core/widgets/hub_select.dart';
+import 'sign_in_screen.dart';
 
 /// Compact semantic badge showing a Person's lifecycle state (Claimed / Invited / Managed / Deceased).
 class PersonLifecycleBadge extends StatelessWidget {
@@ -859,15 +861,55 @@ Future<void> showClaimAndMergeSheet(
                                 const SizedBox(width: HubSpacing.xs),
                                 Expanded(
                                   child: FilledButton(
-                                    onPressed: () {
+                                    onPressed: () async {
                                       state.approveClaimRequest(req.id);
                                       HubHaptics.medium();
                                       setSheetState(() {});
-                                      showHubSnackBar(
-                                        ctx,
-                                        'Đã duyệt "${req.targetPersonName}".',
-                                        icon: Icons.verified_rounded,
+                                      final approved = state.claimRequests.any(
+                                        (c) =>
+                                            c.id == req.id &&
+                                            c.status ==
+                                                ClaimRequestStatus.approved,
                                       );
+                                      if (approved &&
+                                          req.spaceType == AppSpace.clan &&
+                                          req.requesterAccountId.isNotEmpty &&
+                                          state.isClanCloudBound &&
+                                          state.canAssignRoles(AppSpace.clan)) {
+                                        final clan =
+                                            (ctx.mounted
+                                                    ? CloudScope.maybeOf(ctx)
+                                                        ?.clan
+                                                    : null) ??
+                                                (context.mounted
+                                                    ? CloudScope.maybeOf(
+                                                            context)
+                                                        ?.clan
+                                                    : null);
+                                        if (clan != null) {
+                                          try {
+                                            await clan.setMemberPersonId(
+                                              req.requesterAccountId,
+                                              req.targetPersonId,
+                                            );
+                                          } catch (e) {
+                                            if (ctx.mounted) {
+                                              showHubSnackBar(
+                                                ctx,
+                                                cloudErrorMessage(e),
+                                              );
+                                            }
+                                            return;
+                                          }
+                                        }
+                                      }
+                                      if (ctx.mounted) {
+                                        showHubSnackBar(
+                                          ctx,
+                                          'Đã duyệt "${req.targetPersonName}".',
+                                          icon: Icons.verified_rounded,
+                                        );
+                                      }
                                     },
                                     child: const Text('Duyệt'),
                                   ),

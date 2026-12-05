@@ -1,4 +1,4 @@
-/// Một người trong `families/{fid}/members/{uid}` trên server (chỉ đọc).
+/// Một người trong `{families|clans}/{id}/members/{uid}` trên server (chỉ đọc).
 library;
 
 class CloudMemberInfo {
@@ -7,6 +7,8 @@ class CloudMemberInfo {
     required this.personId,
     required this.name,
     required this.level,
+    this.duties = const [],
+    this.branchKey = '',
   });
 
   /// Đọc từ bản ghi members. Thiếu personId thì null (không hiển thị được).
@@ -15,11 +17,23 @@ class CloudMemberInfo {
     if (personId is! String || personId.isEmpty) return null;
     final name = data['name'];
     final level = data['level'];
+    final rawDuties = data['duties'];
+    final rawBranch = data['branchKey'];
     return CloudMemberInfo(
       uid: uid,
       personId: personId,
       name: name is String ? name : '',
-      level: level == 'admin' || level == 'senior' ? level as String : 'member',
+      level: switch (level) {
+        'admin' || 'manager' || 'viewer' || 'senior' => level as String,
+        _ => 'member',
+      },
+      duties: rawDuties is List
+          ? List<String>.unmodifiable([
+              for (final d in rawDuties)
+                if (d != null && '$d'.isNotEmpty) '$d',
+            ])
+          : const [],
+      branchKey: rawBranch is String ? rawBranch : '',
     );
   }
 
@@ -27,6 +41,8 @@ class CloudMemberInfo {
   final String personId;
   final String name;
 
-  /// 'admin', 'member' hoặc 'senior'.
+  /// 'admin', 'manager', 'member', 'viewer' hoặc 'senior'.
   final String level;
+  final List<String> duties;
+  final String branchKey;
 }

@@ -16,7 +16,11 @@ import 'sync_routes.dart';
 import 'sync_space.dart';
 
 export 'sync_space.dart'
-    show adminOnlyCollections, cloudLevelCanWrite, seniorWritableCollections;
+    show
+        ItemWriteCheck,
+        adminOnlyCollections,
+        cloudLevelCanWrite,
+        seniorWritableCollections;
 
 enum SyncStatus { off, syncing, synced, offline, error }
 
@@ -132,12 +136,6 @@ Map<String, dynamic> _withCounters(
   return out;
 }
 
-typedef ItemWriteCheck = bool Function(
-  String collection,
-  Map<String, dynamic>? before,
-  Map<String, dynamic>? after,
-);
-
 class SyncEngine {
   /// [space]: cấu hình không gian (mặc định là Gia đình).
   /// [canWrite]: collection nào máy này được gửi lên. Mặc định theo cấu hình
@@ -162,7 +160,7 @@ class SyncEngine {
         _local = local,
         _deviceId = deviceId,
         _canWrite = canWrite,
-        _canWriteItem = canWriteItem;
+        _canWriteItem = canWriteItem ?? (space?.canWriteItem);
 
   final SyncSpaceConfig _space;
   final bool Function(String collection)? _canWrite;
@@ -641,6 +639,8 @@ class SyncEngine {
             personId: myServer.personId,
             name: localName,
             level: myServer.level,
+            duties: myServer.duties,
+            branchKey: myServer.branchKey,
           );
         }
         _applyMembers();
@@ -1158,6 +1158,15 @@ class SyncEngine {
         if (CloudMemberInfo.fromDoc(e.key, _strip(e.value)) case final m?)
           e.key: m,
     };
+    final uid = _state.authAccount.cloudUid;
+    final sn = uid == null ? null : _members?[uid]?.name.trim();
+    if (_syncedMemberName == null &&
+        sn != null &&
+        sn.isNotEmpty &&
+        sn == _state.userProfile.fullName.trim()) {
+      _syncedMemberName = sn;
+      _saveAll();
+    }
     _applyMembers();
     if (_membersDirty) {
       _membersDirty = false;
@@ -1207,6 +1216,8 @@ class SyncEngine {
                       personId: m.personId,
                       name: localName,
                       level: m.level,
+                      duties: m.duties,
+                      branchKey: m.branchKey,
                     )
                   : m,
           ];

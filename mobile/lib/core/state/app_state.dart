@@ -7,6 +7,7 @@ import '../notifications/local_alarm_service.dart';
 import '../security/vault_crypto_service.dart';
 import '../services/location_weather_service.dart';
 import '../storage/local_database.dart';
+import '../sync/clan_permissions.dart';
 import '../sync/cloud_member_info.dart';
 import '../sync/genealogy_projection.dart';
 import '../sync/sync_diff.dart' show mergeUndo;
@@ -4420,6 +4421,31 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   SpaceAccessLevel get cloudAccessLevel =>
       accessLevelOfCloud(_authAccount.cloudLevel);
 
+  /// Vai trò dòng họ hiện tại (đọc từ tài khoản server khi đã gắn họ).
+  ClanRole get clanRole {
+    if (isClanCloudBound) {
+      return ClanRole(
+        uid: _authAccount.cloudUid ?? '',
+        level: cloudClanLevelOf(
+          clanAccessLevelOfCloud(_authAccount.cloudClanLevel),
+        ),
+        duties: _authAccount.cloudClanDuties.toSet(),
+        branchKey: _authAccount.cloudClanBranchKey,
+        personId: myClanPersonId,
+      );
+    }
+    return ClanRole(
+      uid: _authAccount.cloudUid ?? '',
+      level: currentAccessLevel(AppSpace.clan).name,
+      duties: {
+        for (final d in ClanDuty.values)
+          if (hasClanDuty(d)) d.name,
+      },
+      branchKey: branchKeyOf(myClanBranch),
+      personId: myClanPersonId,
+    );
+  }
+
   /// Mức hiển thị trong danh sách thành viên của một mức trên server.
   /// 'senior' (người cần chăm sóc) hiện như "Chỉ xem".
   static SpaceAccessLevel displayLevelOfCloud(String level) => switch (level) {
@@ -4429,32 +4455,56 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       };
 
   /// Cập nhật tên của chính chủ tài khoản từ `members/{uid}.name` trên
-  /// server (hoặc tên đã sửa trên máy ông bà lúc mất mạng) vào hồ sơ,
-  /// tài khoản, PersonRecord, danh sách thành viên và cây gia phả mà không
-  /// phát [localChanges].
-  void applyRemoteMemberSelfName(String name) {
+  /// server (hoặc tên đã sửa trên máy không ghi trực tiếp được lúc mất mạng)
+  /// vào hồ sơ, tài khoản, PersonRecord, danh sách thành viên và cây gia phả
+  /// mà không phát [localChanges].
+  void applyRemoteMemberSelfName(
+    String name, {
+    AppSpace space = AppSpace.family,
+  }) {
     final n = name.trim();
     if (n.isEmpty) return;
-    final pid = myPersonId;
-    final personBefore = pid.isEmpty ? null : _persons[pid];
-    final hasSpaceMismatch = pid.isNotEmpty &&
-        _spaceInstances.any((inst) => inst.settings.members
-            .any((m) => m.effectivePersonId == pid && m.name.trim() != n));
-    final treeMember = pid.isEmpty ? null : genealogy.findMember(pid);
-    final changed = _userProfile.fullName.trim() != n ||
-        _authAccount.displayName.trim() != n ||
-        (pid.isNotEmpty &&
-            (personBefore == null || personBefore.fullName.trim() != n)) ||
-        hasSpaceMismatch ||
-        (treeMember != null && treeMember.name.trim() != n);
-    if (!changed) return;
+    final famPid = myPersonId;
+    final clanPid = myClanPersonId;
+    final pids = <String>{
+      if (famPid.isNotEmpty) famPid,
+      if (space == AppSpace.clan && clanPid.isNotEmpty) clanPid,
+      if (space == AppSpace.family && isClanCloudBound && clanPid.isNotEmpty)
+        clanPid,
+    };
+    var hasMismatch = _userProfile.fullName.trim() != n ||
+        _authAccount.displayName.trim() != n;
+    if (!hasMismatch) {
+      for (final pid in pids) {
+        final personBefore = _persons[pid];
+        if (personBefore == null || personBefore.fullName.trim() != n) {
+          hasMismatch = true;
+          break;
+        }
+        final hasSpaceMismatch = _spaceInstances.any((inst) => inst
+                .settings.members
+                .any((m) => m.effectivePersonId == pid && m.name.trim() != n)) ||
+            _spaceSettings.values.any((s) => s.members
+                .any((m) => m.effectivePersonId == pid && m.name.trim() != n));
+        if (hasSpaceMismatch) {
+          hasMismatch = true;
+          break;
+        }
+        final treeMember = genealogy.findMember(pid);
+        if (treeMember != null && treeMember.name.trim() != n) {
+          hasMismatch = true;
+          break;
+        }
+      }
+    }
+    if (!hasMismatch) return;
     if (_userProfile.fullName.trim() != n) {
       _userProfile = _userProfile.copyWith(fullName: n);
     }
     if (_authAccount.displayName.trim() != n) {
       _authAccount = _authAccount.copyWith(displayName: n);
     }
-    if (pid.isNotEmpty) {
+    for (final pid in pids) {
       syncPersonFields(personId: pid, fullName: n);
     }
     _changedWithoutSync();
@@ -4525,6 +4575,176 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       syncPersonFields(personId: r.personId, fullName: r.name);
     }
     if (_authAccount.cloudLevel == 'admin') {
+      _commit();
+    } else {
+      _changedWithoutSync();
+    }
+  }
+
+  static bool _sameStringList(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  static bool _canCloudMemberDirectWriteTreeName(
+    CloudMemberInfo cm,
+    String personBranchKey,
+  ) {
+    if (cm.level == 'admin') return true;
+    if (cm.level == 'viewer' || cm.level == 'senior') return false;
+    if (cm.duties.contains(ClanDuty.secretary.name)) return true;
+    if (cm.level == 'manager') {
+      final memberBranch = branchKeyOf(cm.branchKey);
+      return memberBranch.isNotEmpty &&
+          personBranchKey.isNotEmpty &&
+          memberBranch == personBranchKey;
+    }
+    return false;
+  }
+
+  /// Đưa người trong họ trên server (`clans/{cid}/members`) vào danh sách
+  /// thành viên Dòng họ (`cm_<uid>`), đồng bộ cấp, nhiệm vụ, chi, mã người
+  /// (`personId`) và tên thành viên không tự sửa trực tiếp lên cây được.
+  void applyCloudClanMembers(List<CloudMemberInfo> members) {
+    if (!isClanCloudBound && members.isEmpty) return;
+
+    var authChanged = false;
+    String? oldClanPid;
+    String? newClanPid;
+    final myUid = _authAccount.cloudUid;
+    if (isClanCloudBound && myUid != null && myUid.isNotEmpty) {
+      final selfCm = members.where((m) => m.uid == myUid).firstOrNull;
+      if (selfCm != null) {
+        final nextLevel =
+            cloudClanLevelOf(clanAccessLevelOfCloud(selfCm.level));
+        final nextDuties = List<String>.unmodifiable(selfCm.duties);
+        final nextBranchKey = branchKeyOf(selfCm.branchKey);
+        final nextPid = selfCm.personId.isNotEmpty ? selfCm.personId : null;
+        final pidChanged = nextPid != null &&
+            nextPid != (_authAccount.cloudClanPersonId ?? '');
+        if (_authAccount.cloudClanLevel != nextLevel ||
+            !_sameStringList(_authAccount.cloudClanDuties, nextDuties) ||
+            _authAccount.cloudClanBranchKey != nextBranchKey ||
+            pidChanged) {
+          oldClanPid = _authAccount.cloudClanPersonId;
+          newClanPid = nextPid;
+          _authAccount = _authAccount.copyWith(
+            cloudClanLevel: nextLevel,
+            cloudClanDuties: nextDuties,
+            cloudClanBranchKey: nextBranchKey,
+            cloudClanPersonId: nextPid,
+          );
+          authChanged = true;
+        }
+      }
+    }
+    if (newClanPid != null &&
+        newClanPid.isNotEmpty &&
+        genealogy.findMember(newClanPid) != null &&
+        (genealogy.egoMemberId.isEmpty ||
+            genealogy.egoMemberId == oldClanPid)) {
+      _suppressGenealogyListener = true;
+      try {
+        genealogy.setEgoMember(newClanPid);
+      } finally {
+        _suppressGenealogyListener = false;
+      }
+      if (_userProfile.linkedGenealogyMemberId.isEmpty ||
+          _userProfile.linkedGenealogyMemberId == oldClanPid) {
+        _userProfile =
+            _userProfile.copyWith(linkedGenealogyMemberId: newClanPid);
+      }
+    }
+
+    final current = spaceSettings(AppSpace.clan);
+    final onServer = {for (final m in members) 'cm_${m.uid}'};
+    var changed = false;
+    final next = <SpaceMember>[];
+    for (final m in current.members) {
+      if (m.id.startsWith('cm_') && !onServer.contains(m.id)) {
+        changed = true;
+        continue;
+      }
+      next.add(m);
+    }
+
+    final treeRenames = <({String personId, String name})>[];
+    for (final cm in members) {
+      if (cm.personId.isEmpty) continue;
+      final level = clanAccessLevelOfCloud(cm.level);
+      final role = level.labelFor(AppSpace.clan);
+      final duties = List<String>.unmodifiable(cm.duties);
+      final cmId = 'cm_${cm.uid}';
+      var idx = next.indexWhere((m) => m.id == cmId);
+      if (idx == -1) {
+        idx = next.indexWhere(
+          (m) => !m.id.startsWith('cm_') && m.effectivePersonId == cm.personId,
+        );
+      }
+      if (idx == -1) {
+        next.add(SpaceMember(
+          id: cmId,
+          personId: cm.personId,
+          name: cm.name,
+          relation: '',
+          role: role,
+          accessLevel: level,
+          duties: duties,
+        ));
+        changed = true;
+      } else {
+        var m = next[idx];
+        var itemChanged = false;
+        if (m.id.startsWith('cm_')) {
+          if (m.personId != cm.personId) {
+            m = m.copyWith(personId: cm.personId);
+            itemChanged = true;
+          }
+          if (m.accessLevel != level || m.role != role) {
+            m = m.copyWith(accessLevel: level, role: role);
+            itemChanged = true;
+          }
+          if (!_sameStringList(m.duties, duties)) {
+            m = m.copyWith(duties: duties);
+            itemChanged = true;
+          }
+        }
+        if (cm.name.isNotEmpty && m.name != cm.name) {
+          m = m.copyWith(name: cm.name);
+          itemChanged = true;
+        }
+        if (itemChanged) {
+          next[idx] = m;
+          changed = true;
+        }
+      }
+
+      if (isClanCloudBound &&
+          cm.name.isNotEmpty &&
+          canEditTreePerson(cm.personId)) {
+        final personBranch = branchKeyOf(clanBranchOf(cm.personId));
+        if (!_canCloudMemberDirectWriteTreeName(cm, personBranch)) {
+          final gm = genealogy.findMember(cm.personId);
+          final curPersonName = _persons[cm.personId]?.fullName;
+          if (curPersonName != cm.name ||
+              (gm != null && gm.name != cm.name)) {
+            treeRenames.add((personId: cm.personId, name: cm.name));
+          }
+        }
+      }
+    }
+
+    if (!authChanged && !changed && treeRenames.isEmpty) return;
+    if (changed) {
+      _spaceSettings[AppSpace.clan] = current.copyWith(members: next);
+    }
+    for (final r in treeRenames) {
+      syncPersonFields(personId: r.personId, fullName: r.name);
+    }
+    if (isClanCloudBound && (_isClanAdmin || treeRenames.isNotEmpty)) {
       _commit();
     } else {
       _changedWithoutSync();
@@ -6353,6 +6573,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         claimedByAccountId: _authAccount.id,
       );
     }
+    final clanPid = myClanPersonId;
+    if (isClanCloudBound &&
+        clanPid.isNotEmpty &&
+        clanPid != pid &&
+        clanPid != updated.linkedGenealogyMemberId) {
+      syncPersonFields(personId: clanPid, fullName: updated.fullName);
+    }
     if (updated.linkedGenealogyMemberId.isNotEmpty &&
         updated.linkedGenealogyMemberId != pid) {
       final linkedGm = genealogy.findMember(updated.linkedGenealogyMemberId);
@@ -6500,6 +6727,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             before.duties.toSet().difference(updated.duties.toSet()).isNotEmpty ||
             updated.duties.toSet().difference(before.duties.toSet()).isNotEmpty);
     if (rolesChanged && !canAssignRoles(space)) return false;
+    if (space == AppSpace.clan &&
+        isClanCloudBound &&
+        updated.id.startsWith('cm_') &&
+        (rolesChanged ||
+            (before != null && before.personId != updated.personId))) {
+      return false;
+    }
     final current = spaceSettings(space);
     final next = current.members
         .map((m) => m.id == updated.id ? updated : m)
@@ -6514,7 +6748,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       clearBirthDate: updated.birthDate == null,
       allowEmptyProvince: true,
     );
-    if (updated.effectivePersonId == myPersonId) {
+    final targetPid = updated.effectivePersonId;
+    if (targetPid == myPersonId ||
+        (isClanCloudBound && targetPid == myClanPersonId)) {
       _userProfile = _userProfile.copyWith(
         fullName: updated.name,
         phone: updated.phone,
@@ -6525,6 +6761,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         displayName: updated.name,
         phone: updated.phone,
       );
+      if (targetPid == myClanPersonId &&
+          myPersonId.isNotEmpty &&
+          myPersonId != targetPid) {
+        syncPersonFields(personId: myPersonId, fullName: updated.name);
+      }
     }
     _commit();
     return true;
@@ -6662,8 +6903,16 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   bool get _isClanAdmin => currentAccessLevel(AppSpace.clan) == SpaceAccessLevel.admin;
 
   /// The clan duty is the acting person's (admins hold every duty).
-  bool hasClanDuty(ClanDuty d) =>
-      _isClanAdmin || (actingMemberForSpace(AppSpace.clan)?.hasDuty(d) ?? false);
+  bool hasClanDuty(ClanDuty d) {
+    if (_isClanAdmin) return true;
+    if (isClanCloudBound) {
+      if (currentAccessLevel(AppSpace.clan) == SpaceAccessLevel.viewer) {
+        return false;
+      }
+      return _authAccount.cloudClanDuties.contains(d.name);
+    }
+    return actingMemberForSpace(AppSpace.clan)?.hasDuty(d) ?? false;
+  }
 
   /// Clan members holding a duty (admins excluded: they hold all anyway).
   List<SpaceMember> clanDutyHolders(ClanDuty d) =>
@@ -6694,6 +6943,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Branch the acting person edits as a branch editor.
   String get myClanBranch {
+    if (isClanCloudBound) return _authAccount.cloudClanBranchKey;
     final m = actingMemberForSpace(AppSpace.clan);
     if (m == null) return '';
     return clanBranchOf(m.effectivePersonId);
@@ -6756,7 +7006,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// A claimed member edits their own photo, phone and story, and those of
   /// their young children, without an admin (DEC-006).
   bool canSelfEditTreePerson(String personId) {
+    if (currentAccessLevel(AppSpace.clan) == SpaceAccessLevel.viewer) {
+      return false;
+    }
     final me = actorPersonIdFor(AppSpace.clan);
+    if (me.isEmpty) return false;
     if (personId == me) return true;
     final m = genealogy.findMember(personId);
     if (m == null || m.parentId != me) return false;

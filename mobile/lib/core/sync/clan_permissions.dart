@@ -1,0 +1,257 @@
+/// Phân quyền ghi cho Dòng họ trên máy (khớp với luật Firestore).
+/// Thuần Dart, không phụ thuộc Flutter hay Firebase.
+library;
+
+import 'genealogy_projection.dart';
+
+class ClanRole {
+  final String uid;
+  final String level;
+  final Set<String> duties;
+  final String branchKey;
+  final String personId;
+
+  const ClanRole({
+    required this.uid,
+    required this.level,
+    required this.duties,
+    required this.branchKey,
+    required this.personId,
+  });
+
+  bool get isAdmin => level == 'admin';
+  bool get isViewer => level == 'viewer';
+  bool get isManager => level == 'manager';
+  bool get isNonViewer =>
+      level == 'admin' || level == 'manager' || level == 'member';
+
+  bool hasDuty(String duty) =>
+      isAdmin || (isNonViewer && duties.contains(duty));
+}
+
+const _selfEditableClanPersonFields = {
+  'phone',
+  'biography',
+  'portraitPath',
+  'shareContactWithClan',
+};
+
+const _resubmitSubmissionFields = {
+  'achievement',
+  'category',
+  'photoPath',
+  'status',
+  'reviewNote',
+  'submittedAtIso',
+};
+
+bool _deepEq(dynamic a, dynamic b) {
+  if (identical(a, b)) return true;
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final e in a.entries) {
+      if (!b.containsKey(e.key) || !_deepEq(e.value, b[e.key])) return false;
+    }
+    return true;
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_deepEq(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  return a == b;
+}
+
+bool _onlyChangedKeys(
+  Map<String, dynamic> before,
+  Map<String, dynamic> after,
+  Set<String> allowed,
+) {
+  final allKeys = <String>{...before.keys, ...after.keys};
+  for (final k in allKeys) {
+    if (k == '_by' || k == '_at' || allowed.contains(k)) continue;
+    if (!_deepEq(before[k], after[k])) return false;
+  }
+  return true;
+}
+
+String _personBranchKey(Map<String, dynamic> doc) {
+  final bk = doc['branchKey']?.toString() ?? '';
+  if (bk.isNotEmpty) return branchKeyOf(bk);
+  return branchKeyOf(doc['branch']?.toString() ?? '');
+}
+
+/// Lọc nhanh theo collection cho vai trò [me] trong Dòng họ.
+bool clanLevelCanWrite(ClanRole me, String collection) {
+  if (!me.isNonViewer) return false;
+  switch (collection) {
+    case 'spaceSettings':
+      return me.isAdmin;
+    case 'fundAccount':
+    case 'fundCampaigns':
+    case 'expenses':
+    case 'categoryBudgets':
+      return me.hasDuty('treasurer');
+    case 'scholarshipRounds':
+    case 'scholarshipAwards':
+      return me.hasDuty('scholarship');
+    case 'heritageArticles':
+    case 'customEvents':
+      return me.hasDuty('rites');
+    case 'tasks':
+    case 'plans':
+    case 'sharedNotes':
+    case 'eventInvitations':
+    case 'familyMessages':
+    case 'spaceInvites':
+      return me.isAdmin || me.isManager;
+    case 'clanEdges':
+      return me.hasDuty('secretary') || me.isManager;
+    case 'clanPersons':
+    case 'treeEdits':
+    case 'treeChanges':
+    case 'claimRequests':
+    case 'fundEntries':
+    case 'scholarshipSubmissions':
+    case 'eventRsvps':
+      return true;
+    default:
+      return false;
+  }
+}
+
+/// Kiểm tra quyền ghi từng bản ghi trong Dòng họ (dùng cùng bảng với luật Firestore).
+bool clanCanWriteItem(
+  ClanRole me,
+  String collection,
+  Map<String, dynamic>? before,
+  Map<String, dynamic>? after, {
+  String Function(String personId)? branchOfPerson,
+}) {
+  if (!clanLevelCanWrite(me, collection)) return false;
+  if (before == null && after == null) return false;
+
+  if (collection == 'fundEntries') {
+    if (after == null) return false;
+    if (before == null) {
+      if (me.hasDuty('treasurer')) return true;
+      final kind = after['kind'];
+      if (me.hasDuty('scholarship') && kind == 'out') return true;
+      return kind == 'in' && after['confirmed'] != true;
+    }
+    if (!me.hasDuty('treasurer')) return false;
+    if (before['confirmed'] == true || after['confirmed'] != true) return false;
+    return _onlyChangedKeys(before, after, const {'confirmed', 'confirmedBy'});
+  }
+
+  if (me.isAdmin) return true;
+
+  final myBranch = branchKeyOf(me.branchKey);
+  bool branchMatchesPerson(String? pid) {
+    if (myBranch.isEmpty ||
+        branchOfPerson == null ||
+        pid == null ||
+        pid.isEmpty) {
+      return false;
+    }
+    return branchKeyOf(branchOfPerson(pid)) == myBranch;
+  }
+
+  switch (collection) {
+    case 'clanPersons':
+      if (me.hasDuty('secretary')) return true;
+      if (me.isManager) {
+        final beforeOk = before == null ||
+            (myBranch.isNotEmpty && _personBranchKey(before) == myBranch);
+        final afterOk = after == null ||
+            (myBranch.isNotEmpty && _personBranchKey(after) == myBranch);
+        if (beforeOk && afterOk) return true;
+      }
+      if (before == null || after == null || me.personId.isEmpty) return false;
+      final id = before['id']?.toString() ?? '';
+      if (id.isEmpty || after['id']?.toString() != id) return false;
+      final isOwnOrChild =
+          id == me.personId || before['parentId']?.toString() == me.personId;
+      if (!isOwnOrChild) return false;
+      return _onlyChangedKeys(before, after, _selfEditableClanPersonFields);
+
+    case 'clanEdges':
+      if (me.hasDuty('secretary')) return true;
+      if (!me.isManager) return false;
+      if (before != null && !branchMatchesPerson(before['from']?.toString())) {
+        return false;
+      }
+      if (after != null && !branchMatchesPerson(after['from']?.toString())) {
+        return false;
+      }
+      return true;
+
+    case 'treeEdits':
+      return before == null && after != null;
+
+    case 'treeChanges':
+      if (after == null) return false;
+      if (before == null) {
+        return me.personId.isNotEmpty &&
+            after['status'] == 'pending' &&
+            after['requesterId'] == me.personId;
+      }
+      final pid = before['personId']?.toString();
+      if (pid == null ||
+          pid.isEmpty ||
+          pid != after['personId']?.toString()) {
+        return false;
+      }
+      if (me.hasDuty('secretary')) return true;
+      return me.isManager && branchMatchesPerson(pid);
+
+    case 'claimRequests':
+      if (after == null) return false;
+      if (before == null) {
+        return me.uid.isNotEmpty &&
+            after['status'] == 'pending' &&
+            after['requesterAccountId'] == me.uid;
+      }
+      final pid = before['targetPersonId']?.toString();
+      if (pid == null ||
+          pid.isEmpty ||
+          pid != after['targetPersonId']?.toString() ||
+          before['requesterAccountId'] != after['requesterAccountId']) {
+        return false;
+      }
+      if (me.hasDuty('secretary')) return true;
+      return me.isManager && branchMatchesPerson(pid);
+
+    case 'scholarshipSubmissions':
+      if (before == null && after != null) {
+        return me.personId.isNotEmpty &&
+            after['submittedById'] == me.personId &&
+            after['status'] == 'pending';
+      }
+      if (before != null && after == null) {
+        return me.personId.isNotEmpty &&
+            before['submittedById'] == me.personId &&
+            before['status'] == 'pending';
+      }
+      if (before != null && after != null) {
+        if (me.hasDuty('scholarship')) return true;
+        return me.personId.isNotEmpty &&
+            before['submittedById'] == me.personId &&
+            before['status'] == 'rejected' &&
+            after['status'] == 'pending' &&
+            _onlyChangedKeys(before, after, _resubmitSubmissionFields);
+      }
+      return false;
+
+    case 'eventRsvps':
+      if (me.personId.isEmpty) return false;
+      if (before != null && before['personId'] != me.personId) return false;
+      if (after != null && after['personId'] != me.personId) return false;
+      return true;
+
+    default:
+      return true;
+  }
+}

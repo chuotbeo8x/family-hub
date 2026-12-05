@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../scholarship/presentation/scholarship_screens.dart';
+import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -7,6 +8,7 @@ import '../../../core/widgets/hub_components.dart';
 import '../../events/presentation/invitation_screens.dart';
 import 'conversation_screens.dart';
 import '../../clan_fund/presentation/clan_fund_screen.dart';
+import '../../onboarding/presentation/sign_in_screen.dart';
 import '../../../core/utils/money_format.dart';
 import 'notification_grouping.dart';
 
@@ -528,13 +530,42 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           );
         }
       case NotificationActionType.approveClaim:
-        if (item.actionTargetId != null) {
-          state.approveClaimRequest(item.actionTargetId!);
-          showHubSnackBar(
-            context,
-            'Đã duyệt.',
-            icon: Icons.verified_user_rounded,
+        final reqId = item.actionTargetId;
+        if (reqId != null) {
+          final req =
+              state.claimRequests.where((c) => c.id == reqId).firstOrNull;
+          state.approveClaimRequest(reqId);
+          final approved = state.claimRequests.any(
+            (c) => c.id == reqId && c.status == ClaimRequestStatus.approved,
           );
+          if (approved &&
+              req != null &&
+              req.spaceType == AppSpace.clan &&
+              req.requesterAccountId.isNotEmpty &&
+              state.isClanCloudBound &&
+              state.canAssignRoles(AppSpace.clan)) {
+            final clan = CloudScope.maybeOf(context)?.clan;
+            if (clan != null) {
+              try {
+                await clan.setMemberPersonId(
+                  req.requesterAccountId,
+                  req.targetPersonId,
+                );
+              } catch (e) {
+                if (context.mounted) {
+                  showHubSnackBar(context, cloudErrorMessage(e));
+                }
+                return;
+              }
+            }
+          }
+          if (context.mounted) {
+            showHubSnackBar(
+              context,
+              'Đã duyệt.',
+              icon: Icons.verified_user_rounded,
+            );
+          }
         }
       case NotificationActionType.cancelBreakGlass:
         state.configureEmergencyBreakGlass(
@@ -695,14 +726,44 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                       const SizedBox(width: HubSpacing.xs),
                       HubRowAction(
                           label: 'Duyệt',
-                          onPressed: () {
+                          onPressed: () async {
                             state.approveClaimRequest(req.id);
                             HubHaptics.medium();
-                            showHubSnackBar(
-                              context,
-                              'Đã duyệt "${req.targetPersonName}".',
-                              icon: Icons.verified_user_rounded,
+                            final approved = state.claimRequests.any(
+                              (c) =>
+                                  c.id == req.id &&
+                                  c.status == ClaimRequestStatus.approved,
                             );
+                            if (approved &&
+                                req.spaceType == AppSpace.clan &&
+                                req.requesterAccountId.isNotEmpty &&
+                                state.isClanCloudBound &&
+                                state.canAssignRoles(AppSpace.clan)) {
+                              final clan = CloudScope.maybeOf(context)?.clan;
+                              if (clan != null) {
+                                try {
+                                  await clan.setMemberPersonId(
+                                    req.requesterAccountId,
+                                    req.targetPersonId,
+                                  );
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    showHubSnackBar(
+                                      context,
+                                      cloudErrorMessage(e),
+                                    );
+                                  }
+                                  return;
+                                }
+                              }
+                            }
+                            if (context.mounted) {
+                              showHubSnackBar(
+                                context,
+                                'Đã duyệt "${req.targetPersonName}".',
+                                icon: Icons.verified_user_rounded,
+                              );
+                            }
                           },
                       ),
                     ],
