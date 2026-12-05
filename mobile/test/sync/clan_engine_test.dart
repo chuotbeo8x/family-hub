@@ -28,15 +28,23 @@ class _RecordingRemote implements RemoteStore {
   }
 
   @override
-  Stream<List<RemoteChange>> watch(String collectionPath) =>
-      _inner.watch(collectionPath);
+  Stream<List<RemoteChange>> watch(
+    String collectionPath, {
+    QueryFilter? filter,
+  }) =>
+      _inner.watch(collectionPath, filter: filter);
 
   @override
   Future<Map<String, Map<String, dynamic>>> fetchAll(
     String collectionPath, {
     bool serverOnly = false,
+    QueryFilter? filter,
   }) =>
-      _inner.fetchAll(collectionPath, serverOnly: serverOnly);
+      _inner.fetchAll(
+        collectionPath,
+        serverOnly: serverOnly,
+        filter: filter,
+      );
 
   @override
   Future<Map<String, dynamic>?> getDoc(String collectionPath, String id) =>
@@ -820,7 +828,10 @@ class _ReattachErrorRemote implements RemoteStore {
   }
 
   @override
-  Stream<List<RemoteChange>> watch(String collectionPath) {
+  Stream<List<RemoteChange>> watch(
+    String collectionPath, {
+    QueryFilter? filter,
+  }) {
     if (collectionPath == targetPath) {
       _watchCount++;
       if (_watchCount == 1 && failFetch) {
@@ -830,18 +841,23 @@ class _ReattachErrorRemote implements RemoteStore {
         throw throwOnReattach!;
       }
     }
-    return _inner.watch(collectionPath);
+    return _inner.watch(collectionPath, filter: filter);
   }
 
   @override
   Future<Map<String, Map<String, dynamic>>> fetchAll(
     String collectionPath, {
     bool serverOnly = false,
+    QueryFilter? filter,
   }) {
     if (collectionPath == targetPath && failFetch) {
       return Future.error(const RemoteOfflineException());
     }
-    return _inner.fetchAll(collectionPath, serverOnly: serverOnly);
+    return _inner.fetchAll(
+      collectionPath,
+      serverOnly: serverOnly,
+      filter: filter,
+    );
   }
 
   @override

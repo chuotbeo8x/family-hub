@@ -59,16 +59,20 @@ class _QueueRemote implements RemoteStore {
   }
 
   @override
-  Stream<List<RemoteChange>> watch(String collectionPath) =>
-      _inner.watch(collectionPath);
+  Stream<List<RemoteChange>> watch(
+    String collectionPath, {
+    QueryFilter? filter,
+  }) =>
+      _inner.watch(collectionPath, filter: filter);
 
   @override
   Future<Map<String, Map<String, dynamic>>> fetchAll(
     String path, {
     bool serverOnly = false,
+    QueryFilter? filter,
   }) {
     if (offline && firestoreLike && !serverOnly) return Future.value({});
-    return _inner.fetchAll(path, serverOnly: serverOnly);
+    return _inner.fetchAll(path, serverOnly: serverOnly, filter: filter);
   }
 
   @override
@@ -1012,15 +1016,19 @@ class _ClanResumeFailRemote implements RemoteStore {
       _inner.apply(ops, deviceId: deviceId);
 
   @override
-  Stream<List<RemoteChange>> watch(String collectionPath) =>
-      _inner.watch(collectionPath);
+  Stream<List<RemoteChange>> watch(
+    String collectionPath, {
+    QueryFilter? filter,
+  }) =>
+      _inner.watch(collectionPath, filter: filter);
 
   @override
   Future<Map<String, Map<String, dynamic>>> fetchAll(
     String path, {
     bool serverOnly = false,
+    QueryFilter? filter,
   }) =>
-      _inner.fetchAll(path, serverOnly: serverOnly);
+      _inner.fetchAll(path, serverOnly: serverOnly, filter: filter);
 
   @override
   Future<Map<String, dynamic>?> getDoc(String path, String id) {

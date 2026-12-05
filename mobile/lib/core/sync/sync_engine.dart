@@ -83,7 +83,8 @@ String? _idOf(SyncRoute r, Object? item) {
 }
 
 bool _inScope(SyncScope scope, SyncRoute r, Object? item) =>
-    item is Map && scopeOfItem(r, Map<String, dynamic>.from(item)) == scope;
+    item is Map &&
+    itemMatchesRouteScope(scope, r, Map<String, dynamic>.from(item));
 
 bool _mapValueInScope(SyncScope scope, SyncRoute r, Object? v) => v is Map
     ? scopeOfItem(r, Map<String, dynamic>.from(v)) == scope
@@ -186,13 +187,21 @@ class SyncEngine {
       _space.blocksDirectSelfWrite() ||
       (_canWrite != null && !_canWrite(_space.selfDocKey));
 
+  QueryFilter? _filterFor(SyncRoute r) => _space.queryFilterFor?.call(r);
+
+  bool _isSkippedRoute(SyncRoute r) =>
+      r.requiresFilter && _filterFor(r) == null;
+
   Map<String, dynamic> _workingJson() {
     final raw = _state.toJson();
     final projected = _space.project(raw);
     return <String, dynamic>{
       ...raw,
       for (final e in projected.entries)
-        if (!raw.containsKey(e.key) || clanVirtualRoutes.containsKey(e.key))
+        if (!raw.containsKey(e.key) ||
+            clanVirtualRoutes.containsKey(e.key) ||
+            familyVirtualRoutes.containsKey(e.key) ||
+            e.key == 'familyMessages')
           e.key: e.value,
     };
   }
@@ -309,6 +318,7 @@ class SyncEngine {
     try {
       await _loadSavedShadow(gen);
       for (final r in _space.routes) {
+        if (_isSkippedRoute(r)) continue;
         _listen(r);
       }
       _listen(_membersWatch);
@@ -369,11 +379,13 @@ class SyncEngine {
   /// Nghe thay đổi của route [r]. Lỗi thì nghe lại sau (xem
   /// [_onWatchError]). Nem nếu watch nem ngay (start báo lỗi).
   void _listen(Object r) {
+    if (r is SyncRoute && _isSkippedRoute(r)) return;
     final gen = _gen;
     _watchRetry.remove(r)?.cancel();
     unawaited(_watchSubs.remove(r)?.cancel());
     final collection = r is SyncRoute ? r.collection : '$r';
-    _watchSubs[r] = _remote.watch('$_base/$collection').listen(
+    final filter = r is SyncRoute ? _filterFor(r) : null;
+    _watchSubs[r] = _remote.watch('$_base/$collection', filter: filter).listen(
           (changes) {
             final recovered = _watchBackoff.remove(r) != null;
             if (recovered) _onWatchRecovered();
@@ -457,6 +469,14 @@ class SyncEngine {
     } catch (_) {}
     if (gen != _gen) return;
     if (saved != null) {
+      if (_space.scope == SyncScope.family &&
+          saved['familyMessages'] is List) {
+        saved = Map<String, dynamic>.from(saved);
+        saved['familyMessages'] = [
+          for (final item in saved['familyMessages'] as List)
+            if (item is! Map || item['channel'] != 'direct') item,
+        ];
+      }
       _shadow = saved;
       _shadowFromDisk = true;
     }
@@ -777,7 +797,7 @@ class SyncEngine {
         _space.canWriteItemWithShadow?.call(_shadow) ??
         _space.canWriteItem;
     for (final r in _space.routes) {
-      if (!_writable(r.collection)) {
+      if (_isSkippedRoute(r) || !_writable(r.collection)) {
         if (_shadow.containsKey(r.jsonKey)) {
           after[r.jsonKey] = _deepCopy(_shadow[r.jsonKey]);
         } else {
@@ -923,17 +943,45 @@ class SyncEngine {
     }
     Map<String, dynamic>? saved;
     final remoteAll = <String, Map<String, Map<String, dynamic>>>{};
+    final legacyDms = <String, Map<String, dynamic>>{};
+    final myFamilyPid = _space.selfPersonId();
     try {
       saved = await _local.readJson(_shadowKey);
       for (final r in _space.routes) {
+        if (_isSkippedRoute(r)) continue;
         // Không tin bộ nhớ đệm: bản thiếu sẽ bị coi là đã xoá ở nơi khác.
-        final docs = await _remote.fetchAll('$_base/${r.collection}',
-            serverOnly: true);
+        final docs = await _remote.fetchAll(
+          '$_base/${r.collection}',
+          serverOnly: true,
+          filter: _filterFor(r),
+        );
+        if (_space.scope == SyncScope.family && r.jsonKey == 'familyMessages') {
+          for (final e in docs.entries) {
+            final data = _strip(e.value);
+            if (_canMigrateLegacyDm(data, myFamilyPid)) {
+              legacyDms[e.key] = data;
+            }
+          }
+        }
         remoteAll[r.jsonKey] = {
           for (final e in docs.entries)
             if (_remoteInScope(_space.scope, r, _strip(e.value)))
               e.key: _strip(e.value),
         };
+      }
+      if (_space.scope == SyncScope.family && legacyDms.isNotEmpty) {
+        final dmRoute = _routeFor('directMessages');
+        if (dmRoute != null && !_isSkippedRoute(dmRoute)) {
+          final existingDms = remoteAll.putIfAbsent(
+            'directMessages',
+            () => <String, Map<String, dynamic>>{},
+          );
+          await _migrateLegacyDirectMessages(
+            legacyDms,
+            existingDms: existingDms,
+            gen: gen,
+          );
+        }
       }
     } on RemoteOfflineException {
       if (gen == _gen && _spaceId != null) {
@@ -1031,6 +1079,12 @@ class SyncEngine {
     }
 
     for (final r in _space.routes) {
+      if (_isSkippedRoute(r)) {
+        if (prev.containsKey(r.jsonKey)) {
+          shadow[r.jsonKey] = _deepCopy(prev[r.jsonKey]);
+        }
+        continue;
+      }
       final remote = remoteAll[r.jsonKey] ?? const {};
       final lv = _deepCopy(local[r.jsonKey]);
       final sv = prev[r.jsonKey];
@@ -1144,7 +1198,7 @@ class SyncEngine {
 
     if (partial.isNotEmpty) {
       try {
-        _state.applyRemoteJson(partial);
+        _state.applyRemoteJson(partial, scope: _space.scope);
       } catch (_) {
         _applyPulledOneByOne(partial, local, shadow);
       }
@@ -1288,7 +1342,7 @@ class SyncEngine {
       final r = _routeFor(e.key);
       if (r == null) continue;
       try {
-        _state.applyRemoteJson({e.key: e.value});
+        _state.applyRemoteJson({e.key: e.value}, scope: _space.scope);
         continue;
       } catch (_) {}
       if (r.shape != RouteShape.list) {
@@ -1315,7 +1369,7 @@ class SyncEngine {
               ]
             : [...good, rec];
         try {
-          _state.applyRemoteJson({e.key: probeList});
+          _state.applyRemoteJson({e.key: probeList}, scope: _space.scope);
           good.add(rec);
           continue;
         } catch (_) {}
@@ -1325,7 +1379,7 @@ class SyncEngine {
         if (mine != null) good.add(_deepCopy(mine));
       }
       try {
-        _state.applyRemoteJson({e.key: good});
+        _state.applyRemoteJson({e.key: good}, scope: _space.scope);
       } catch (_) {}
       final sl = shadow[e.key];
       if (sl is List) {
@@ -1340,7 +1394,7 @@ class SyncEngine {
   // ------------------------------------------------------- Nhận thay đổi
 
   void _onRemote(SyncRoute r, List<RemoteChange> changes) {
-    if (_spaceId == null) return;
+    if (_spaceId == null || _isSkippedRoute(r)) return;
     if (_hold == 0 && !_pulled) {
       // Chưa tải được từ server: chưa trộn gì (shadow chưa đúng). Có sự kiện
       // nghĩa là có thể đã có mạng: tải lại; lần tải sẽ lấy đủ mọi thứ.
@@ -1534,7 +1588,7 @@ class SyncEngine {
 
     if (localChanged && newLocal != null) {
       try {
-        _state.applyRemoteJson({key: newLocal});
+        _state.applyRemoteJson({key: newLocal}, scope: _space.scope);
       } catch (_) {
         return false; // shadow chưa đổi
       }
@@ -1595,5 +1649,73 @@ class SyncEngine {
       routes: cascadeRoutes,
     );
     return ops.isNotEmpty;
+  }
+
+  static bool _canMigrateLegacyDm(Map<String, dynamic> doc, String myPid) {
+    if (myPid.isEmpty) return false;
+    if (doc['channel'] != 'direct') return false;
+    if (doc['senderPersonId']?.toString() != myPid) return false;
+    final rawParticipants = doc['participantIds'];
+    if (rawParticipants is! List) return false;
+    final participants = <String>[
+      for (final p in rawParticipants)
+        if (p != null && p.toString().isNotEmpty) p.toString(),
+    ];
+    return participants.length == 2 &&
+        participants.toSet().length == 2 &&
+        participants.contains(myPid);
+  }
+
+  Future<void> _migrateLegacyDirectMessages(
+    Map<String, Map<String, dynamic>> legacyDms, {
+    required Map<String, Map<String, dynamic>> existingDms,
+    required int gen,
+  }) async {
+    final toUpsert = <MapEntry<String, Map<String, dynamic>>>[];
+    final toDeleteIds = <String>[];
+    for (final e in legacyDms.entries) {
+      if (existingDms.containsKey(e.key)) {
+        toDeleteIds.add(e.key);
+      } else {
+        toUpsert.add(e);
+      }
+    }
+    for (var i = 0; i < toUpsert.length; i += maxOpsPerBatch) {
+      if (gen != _gen || _spaceId == null) return;
+      final end = (i + maxOpsPerBatch < toUpsert.length)
+          ? i + maxOpsPerBatch
+          : toUpsert.length;
+      final chunk = toUpsert.sublist(i, end);
+      await _remote.apply([
+        for (final e in chunk)
+          UpsertOp(
+            '$_base/directMessages',
+            e.key,
+            _deepCopy(e.value) as Map<String, dynamic>,
+          ),
+      ], deviceId: _deviceId);
+      for (final e in chunk) {
+        existingDms[e.key] = _deepCopy(e.value) as Map<String, dynamic>;
+        toDeleteIds.add(e.key);
+      }
+    }
+    if (toDeleteIds.isEmpty) return;
+    for (var i = 0; i < toDeleteIds.length; i += maxOpsPerBatch) {
+      if (gen != _gen || _spaceId == null) return;
+      final end = (i + maxOpsPerBatch < toDeleteIds.length)
+          ? i + maxOpsPerBatch
+          : toDeleteIds.length;
+      final chunk = toDeleteIds.sublist(i, end);
+      try {
+        await _remote.apply([
+          for (final id in chunk) DeleteOp('$_base/familyMessages', id),
+        ], deviceId: _deviceId);
+      } on RemoteOfflineException {
+        rethrow;
+      } catch (_) {
+        // Lỗi xoá bản cũ giữa chừng: bản mới đã an toàn ở directMessages,
+        // lần mở app sau sẽ tiếp tục dọn bản cũ còn lại.
+      }
+    }
   }
 }

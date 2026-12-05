@@ -64,7 +64,10 @@ class _ControlRemote implements RemoteStore {
   void Function()? afterApply;
 
   @override
-  Stream<List<RemoteChange>> watch(String collectionPath) {
+  Stream<List<RemoteChange>> watch(
+    String collectionPath, {
+    QueryFilter? filter,
+  }) {
     watchCalls[collectionPath] = (watchCalls[collectionPath] ?? 0) + 1;
     final left = watchErrors[collectionPath] ?? 0;
     if (left > 0) {
@@ -72,7 +75,7 @@ class _ControlRemote implements RemoteStore {
       return Stream.error(StateError('watch lỗi'));
     }
     final c = StreamController<List<RemoteChange>>();
-    final sub = _inner.watch(collectionPath).listen(c.add);
+    final sub = _inner.watch(collectionPath, filter: filter).listen(c.add);
     c.onCancel = sub.cancel;
     live[collectionPath] = c;
     return c.stream;
@@ -82,11 +85,14 @@ class _ControlRemote implements RemoteStore {
   final Map<String, StreamController<List<RemoteChange>>> live = {};
 
   @override
-  Future<Map<String, Map<String, dynamic>>> fetchAll(String path,
-      {bool serverOnly = false}) {
+  Future<Map<String, Map<String, dynamic>>> fetchAll(
+    String path, {
+    bool serverOnly = false,
+    QueryFilter? filter,
+  }) {
     fetchServerOnly.add(serverOnly);
     if (offline && firestoreLike && !serverOnly) return Future.value({});
-    return _inner.fetchAll(path, serverOnly: serverOnly);
+    return _inner.fetchAll(path, serverOnly: serverOnly, filter: filter);
   }
 
   @override

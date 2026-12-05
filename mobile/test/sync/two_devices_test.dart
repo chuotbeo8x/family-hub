@@ -91,13 +91,19 @@ class _FlakyRemote implements RemoteStore {
   Future<void> apply(List<RemoteOp> ops, {required String deviceId}) =>
       _inner.apply(ops, deviceId: deviceId);
   @override
-  Stream<List<RemoteChange>> watch(String collectionPath) =>
-      _inner.watch(collectionPath);
+  Stream<List<RemoteChange>> watch(
+    String collectionPath, {
+    QueryFilter? filter,
+  }) =>
+      _inner.watch(collectionPath, filter: filter);
   @override
-  Future<Map<String, Map<String, dynamic>>> fetchAll(String path,
-      {bool serverOnly = false}) async {
+  Future<Map<String, Map<String, dynamic>>> fetchAll(
+    String path, {
+    bool serverOnly = false,
+    QueryFilter? filter,
+  }) async {
     if (failFetch) throw StateError('server lỗi');
-    return _inner.fetchAll(path, serverOnly: serverOnly);
+    return _inner.fetchAll(path, serverOnly: serverOnly, filter: filter);
   }
 
   @override

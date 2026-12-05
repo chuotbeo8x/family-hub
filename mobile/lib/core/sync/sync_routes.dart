@@ -18,6 +18,7 @@ class SyncRoute {
     this.spaceField = 'spaceOwner',
     this.spaceSubKey = false,
     this.upsertOnly = false,
+    this.requiresFilter = false,
   });
 
   final String jsonKey;
@@ -37,6 +38,9 @@ class SyncRoute {
 
   /// Chỉ thêm và sửa: không gửi lệnh xoá, nhận lệnh xoá từ xa thì bỏ qua.
   final bool upsertOnly;
+
+  /// Bắt buộc có [QueryFilter] khi tải/nghe (ví dụ `directMessages`).
+  final bool requiresFilter;
 
   /// Tên collection Firestore: dùng chính khoá JSON.
   String get collection => jsonKey;
@@ -63,6 +67,18 @@ const clanVirtualRoutes = <String, SyncRoute>{
   'clanPersons': SyncRoute('clanPersons', _c, RouteShape.list),
   'clanEdges': SyncRoute('clanEdges', _c, RouteShape.list),
   'treeEdits': SyncRoute('treeEdits', _c, RouteShape.list, upsertOnly: true),
+};
+
+/// Các khoá ảo ngoài `FamilyHubState.toJson()`, được chiếu từ `familyMessages`
+/// khi đồng bộ Gia đình.
+const familyVirtualRoutes = <String, SyncRoute>{
+  'directMessages': SyncRoute(
+    'directMessages',
+    _f,
+    RouteShape.list,
+    spaceField: 'channel',
+    requiresFilter: true,
+  ),
 };
 
 const syncRoutes = <String, SyncRoute>{
@@ -202,6 +218,9 @@ SyncScope scopeOfItem(SyncRoute r, Map<String, dynamic> item) {
   if (r.defaultScope == SyncScope.localOnly) return SyncScope.localOnly;
   final raw = item[r.spaceField];
   if (r.spaceField == 'channel') {
+    if (r.jsonKey == 'directMessages') {
+      return raw == 'direct' ? SyncScope.family : SyncScope.localOnly;
+    }
     // MessageChannelType.clanBroadcast.name
     return raw == 'clanBroadcast' ? SyncScope.clan : SyncScope.family;
   }
@@ -216,4 +235,22 @@ SyncScope scopeOfItem(SyncRoute r, Map<String, dynamic> item) {
     }
   }
   return r.defaultScope;
+}
+
+/// Bản ghi [item] có thuộc đường chiếu [r] trong phạm vi [scope] không.
+/// Tách hai đường: `directMessages` chỉ nhận `channel == 'direct'`;
+/// `familyMessages` trong `SyncScope.family` chỉ chiếu `channel != 'direct'`.
+bool itemMatchesRouteScope(
+  SyncScope scope,
+  SyncRoute r,
+  Map<String, dynamic> item,
+) {
+  if (scopeOfItem(r, item) != scope) return false;
+  if (r.jsonKey == 'familyMessages' && scope == SyncScope.family) {
+    return item['channel'] != 'direct';
+  }
+  if (r.jsonKey == 'directMessages') {
+    return scope == SyncScope.family && item['channel'] == 'direct';
+  }
+  return true;
 }

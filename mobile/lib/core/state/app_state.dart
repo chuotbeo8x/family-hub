@@ -3672,12 +3672,16 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// [localChanges], nên không sinh thao tác gửi ngược.
   ///
   /// Dữ liệu hỏng (đọc lỗi) thì trả lại như cũ rồi ném lỗi tiếp cho bên gọi.
-  void applyRemoteJson(Map<String, dynamic> partial) {
+  void applyRemoteJson(Map<String, dynamic> partial, {SyncScope? scope}) {
     final now = toJson();
     final hasVirtualGenealogy =
         partial.keys.any(clanVirtualRoutes.containsKey);
     final hasRealKeys =
         partial.keys.any((k) => !clanVirtualRoutes.containsKey(k));
+    final hasMessageChange = partial.containsKey('familyMessages') ||
+        partial.containsKey('directMessages');
+    final familyMessagesBefore =
+        hasMessageChange ? List<FamilyMessage>.from(_familyMessages) : null;
     final backup = jsonDecode(jsonEncode({
       for (final k in partial.keys)
         if (now.containsKey(k)) k: now[k],
@@ -3700,7 +3704,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         : null;
     try {
       if (hasRealKeys) {
-        _applyJson(partial, partial: true, protectFundEntries: true);
+        _applyJson(
+          partial,
+          partial: true,
+          protectFundEntries: true,
+          remoteScope: scope,
+        );
       }
       if (hasVirtualGenealogy) {
         _applyRemoteVirtualGenealogy(partial);
@@ -3717,8 +3726,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         }
         final rollback = Map<String, dynamic>.from(backup);
         if (genealogyBefore != null) rollback.remove('genealogy');
+        if (hasMessageChange) rollback.remove('familyMessages');
         if (rollback.isNotEmpty) {
           _applyJson(rollback, partial: true, rebuildPersons: hasRealKeys);
+        }
+        if (familyMessagesBefore != null) {
+          _familyMessages
+            ..clear()
+            ..addAll(familyMessagesBefore);
         }
       } catch (_) {}
       _invalidateComputedCaches();
@@ -4844,6 +4859,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       for (final e in (json['categoryBudgets'] as Map).entries)
         if (e.key != AppSpace.family.name) e.key: e.value,
     };
+    partial['directMessages'] = const <dynamic>[];
     final dosesBefore = [for (final d in _medicineDoses) d.alarmId];
     final tasksBefore = [for (final t in _tasks) t.id];
     final eventsBefore = [for (final e in _customEvents) e.id];
@@ -14674,6 +14690,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     bool partial = false,
     bool rebuildPersons = true,
     bool protectFundEntries = false,
+    SyncScope? remoteScope,
   }) {
     if (j['activeSpace'] is String) {
       _activeSpace = AppSpace.values.firstWhere(
@@ -14805,7 +14822,76 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         ..addAll((j['snoozedNotificationUntilIso'] as Map<String, dynamic>)
             .map((k, v) => MapEntry(k, v.toString())));
     }
-    loadList('familyMessages', _familyMessages, FamilyMessage.fromJson);
+    if (!partial) {
+      loadList('familyMessages', _familyMessages, FamilyMessage.fromJson);
+    } else {
+      List<FamilyMessage>? nextFamilyMessages;
+      if (j.containsKey('familyMessages') && j['familyMessages'] != null) {
+        final raw = j['familyMessages'] as List<dynamic>;
+        final incoming = [
+          for (final e in raw)
+            FamilyMessage.fromJson(
+              e is Map<String, dynamic>
+                  ? e
+                  : Map<String, dynamic>.from(e as Map),
+            ),
+        ];
+        final hasDirectInIncoming = !j.containsKey('directMessages') &&
+            remoteScope == null &&
+            incoming.any((m) => m.channel == MessageChannelType.direct);
+        if (hasDirectInIncoming) {
+          nextFamilyMessages = incoming;
+        } else if (remoteScope == SyncScope.family) {
+          nextFamilyMessages = [
+            for (final m in incoming)
+              if (m.channel != MessageChannelType.direct &&
+                  m.channel != MessageChannelType.clanBroadcast)
+                m,
+            for (final m in _familyMessages)
+              if (m.channel == MessageChannelType.direct ||
+                  m.channel == MessageChannelType.clanBroadcast)
+                m,
+          ];
+        } else if (remoteScope == SyncScope.clan) {
+          nextFamilyMessages = [
+            for (final m in incoming)
+              if (m.channel == MessageChannelType.clanBroadcast) m,
+            for (final m in _familyMessages)
+              if (m.channel != MessageChannelType.clanBroadcast) m,
+          ];
+        } else {
+          nextFamilyMessages = [
+            for (final m in incoming)
+              if (m.channel != MessageChannelType.direct) m,
+            for (final m in _familyMessages)
+              if (m.channel == MessageChannelType.direct) m,
+          ];
+        }
+      }
+      if (j.containsKey('directMessages') && j['directMessages'] != null) {
+        final rawDm = j['directMessages'] as List<dynamic>;
+        final incomingDm = [
+          for (final e in rawDm)
+            FamilyMessage.fromJson(
+              e is Map<String, dynamic>
+                  ? e
+                  : Map<String, dynamic>.from(e as Map),
+            ),
+        ];
+        final base = nextFamilyMessages ?? _familyMessages;
+        nextFamilyMessages = [
+          for (final m in incomingDm)
+            if (m.channel == MessageChannelType.direct) m,
+          for (final m in base)
+            if (m.channel != MessageChannelType.direct) m,
+        ];
+      }
+      if (nextFamilyMessages != null) {
+        _familyMessages
+          ..clear()
+          ..addAll(nextFamilyMessages);
+      }
+    }
     loadList('eventRsvps', _eventRsvps, EventRsvp.fromJson);
     loadList('eventInvitations', _invitations, EventInvitation.fromJson);
     loadList('treeChanges', _treeChanges, TreeChangeRequest.fromJson);

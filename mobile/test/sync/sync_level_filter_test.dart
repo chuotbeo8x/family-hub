@@ -31,12 +31,18 @@ class _RecordingRemote implements RemoteStore {
   }
 
   @override
-  Stream<List<RemoteChange>> watch(String collectionPath) =>
-      _inner.watch(collectionPath);
+  Stream<List<RemoteChange>> watch(
+    String collectionPath, {
+    QueryFilter? filter,
+  }) =>
+      _inner.watch(collectionPath, filter: filter);
   @override
-  Future<Map<String, Map<String, dynamic>>> fetchAll(String path,
-      {bool serverOnly = false}) =>
-      _inner.fetchAll(path, serverOnly: serverOnly);
+  Future<Map<String, Map<String, dynamic>>> fetchAll(
+    String path, {
+    bool serverOnly = false,
+    QueryFilter? filter,
+  }) =>
+      _inner.fetchAll(path, serverOnly: serverOnly, filter: filter);
   @override
   Future<Map<String, dynamic>?> getDoc(String path, String id) =>
       _inner.getDoc(path, id);

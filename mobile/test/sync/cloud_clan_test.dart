@@ -50,17 +50,21 @@ class _BreakableRemote implements RemoteStore {
   }
 
   @override
-  Stream<List<RemoteChange>> watch(String collectionPath) {
+  Stream<List<RemoteChange>> watch(
+    String collectionPath, {
+    QueryFilter? filter,
+  }) {
     if (failWatch) throw StateError('server lỗi');
-    return _inner.watch(collectionPath);
+    return _inner.watch(collectionPath, filter: filter);
   }
 
   @override
   Future<Map<String, Map<String, dynamic>>> fetchAll(
     String path, {
     bool serverOnly = false,
+    QueryFilter? filter,
   }) =>
-      _inner.fetchAll(path, serverOnly: serverOnly);
+      _inner.fetchAll(path, serverOnly: serverOnly, filter: filter);
 
   @override
   Future<Map<String, dynamic>?> getDoc(String path, String id) =>
@@ -79,19 +83,23 @@ class _FailingFetchRemote implements RemoteStore {
       _inner.apply(ops, deviceId: deviceId);
 
   @override
-  Stream<List<RemoteChange>> watch(String collectionPath) =>
-      _inner.watch(collectionPath);
+  Stream<List<RemoteChange>> watch(
+    String collectionPath, {
+    QueryFilter? filter,
+  }) =>
+      _inner.watch(collectionPath, filter: filter);
 
   @override
   Future<Map<String, Map<String, dynamic>>> fetchAll(
     String path, {
     bool serverOnly = false,
+    QueryFilter? filter,
   }) {
     if (path.endsWith('/$failPrefix') && (!onlyOnce || !_failed)) {
       _failed = true;
       return Future.error(StateError('fetch lỗi'));
     }
-    return _inner.fetchAll(path, serverOnly: serverOnly);
+    return _inner.fetchAll(path, serverOnly: serverOnly, filter: filter);
   }
 
   @override
@@ -121,15 +129,19 @@ class _JoinRuleCheckingRemote implements RemoteStore {
   }
 
   @override
-  Stream<List<RemoteChange>> watch(String collectionPath) =>
-      _inner.watch(collectionPath);
+  Stream<List<RemoteChange>> watch(
+    String collectionPath, {
+    QueryFilter? filter,
+  }) =>
+      _inner.watch(collectionPath, filter: filter);
 
   @override
   Future<Map<String, Map<String, dynamic>>> fetchAll(
     String path, {
     bool serverOnly = false,
+    QueryFilter? filter,
   }) =>
-      _inner.fetchAll(path, serverOnly: serverOnly);
+      _inner.fetchAll(path, serverOnly: serverOnly, filter: filter);
 
   @override
   Future<Map<String, dynamic>?> getDoc(String path, String id) =>

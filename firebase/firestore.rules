@@ -43,6 +43,10 @@ service cloud.firestore {
       return isMember(fid) && levelOf(fid) == 'admin';
     }
 
+    function myFamilyPerson(fid) {
+      return get(memberPath(fid, request.auth.uid)).data.get('personId', '');
+    }
+
     function validLevel(level) {
       return level in ['admin', 'member', 'senior'];
     }
@@ -195,13 +199,64 @@ service cloud.firestore {
         allow delete: if signedIn() && uid == request.auth.uid;
       }
 
+      match /familyMessages/{id} {
+        allow delete: if isMember(fid)
+          && levelOf(fid) == 'senior'
+          && resource != null
+          && resource.data.get('channel', '') == 'direct'
+          && myFamilyPerson(fid) != ''
+          && resource.data.get('senderPersonId', '') == myFamilyPerson(fid);
+      }
+
+      match /directMessages/{id} {
+        allow read: if isMember(fid)
+          && resource != null
+          && myFamilyPerson(fid) != ''
+          && myFamilyPerson(fid) in resource.data.participantIds;
+        allow create: if isMember(fid)
+          && request.resource.data.get('channel', '') == 'direct'
+          && myFamilyPerson(fid) != ''
+          && request.resource.data.get('participantIds', []) is list
+          && myFamilyPerson(fid) in request.resource.data.get('participantIds', [])
+          && request.resource.data.get('senderPersonId', '') == myFamilyPerson(fid);
+        allow update: if isMember(fid)
+          && request.resource.data.get('channel', '') == 'direct'
+          && myFamilyPerson(fid) != ''
+          && resource.data.get('participantIds', []) is list
+          && myFamilyPerson(fid) in resource.data.get('participantIds', [])
+          && request.resource.data.get('participantIds', []) == resource.data.get('participantIds', [])
+          && request.resource.data.get('senderPersonId', '') == resource.data.get('senderPersonId', '');
+        allow delete: if isMember(fid)
+          && (levelOf(fid) == 'admin'
+              || (myFamilyPerson(fid) != ''
+                  && resource.data.get('senderPersonId', '') == myFamilyPerson(fid)));
+      }
+
+      match /sosAlerts/{id} {
+        allow read: if isMember(fid);
+        allow create: if isMember(fid)
+          && request.resource.data.get('senderUid', '') == request.auth.uid
+          && request.resource.data.get('familyId', '') == fid
+          && request.resource.data.get('isTest', false) == false;
+        allow update, delete: if false;
+      }
+
+      match /sentReminders/{id} {
+        allow read, write: if false;
+      }
+
       // Dữ liệu đồng bộ. Không có collection lồng sâu hơn.
       match /{coll}/{docId} {
-        allow read: if coll != 'members' && isMember(fid);
-        allow write: if coll != 'members'
+        allow read: if !(coll in ['members', 'directMessages', 'sosAlerts', 'sentReminders'])
+          && isMember(fid);
+        allow write: if !(coll in ['members', 'directMessages', 'sosAlerts', 'sentReminders'])
           && isMember(fid)
           && (!adminOnly(coll) || levelOf(fid) == 'admin')
-          && (levelOf(fid) != 'senior' || seniorWritable(coll));
+          && (levelOf(fid) != 'senior' || seniorWritable(coll))
+          && (coll != 'familyMessages'
+              || (request.resource == null && levelOf(fid) != 'senior')
+              || (request.resource != null
+                  && request.resource.data.get('channel', '') != 'direct'));
       }
     }
 
@@ -542,6 +597,10 @@ service cloud.firestore {
         allow read: if isClanMember(cid);
         allow write: if isClanMember(cid) && clanLevel(cid) == 'admin';
       }
+
+      match /sentReminders/{id} {
+        allow read, write: if false;
+      }
     }
 
     // --- Con trỏ users/{uid} (cô lập Gia đình & Dòng họ) ---
@@ -588,6 +647,10 @@ service cloud.firestore {
         && validUserFamilyPointer(uid)
         && validUserClanPointer(uid)
         && hasActiveUserSpacePointer();
+
+      match /devices/{deviceId} {
+        allow read, write: if signedIn() && uid == request.auth.uid;
+      }
     }
 
     match /invites/{code} {

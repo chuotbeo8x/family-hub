@@ -77,12 +77,13 @@ class MemoryBackend {
       final coll = _docs.putIfAbsent(path, () => {});
       final emitted = <_Event>[];
       changes.forEach((id, doc) {
+        final prev = coll[id];
         if (doc == null) {
           coll.remove(id);
         } else {
           coll[id] = doc;
         }
-        emitted.add(_Event(path, id, doc, deviceId));
+        emitted.add(_Event(path, id, doc, prev, deviceId));
       });
       final c = _controllers[path];
       if (c != null && c.hasListener) {
@@ -94,11 +95,19 @@ class MemoryBackend {
 
 // Sự kiện nội bộ: kèm máy ghi (kể cả khi xoá, lúc đó data == null).
 class _Event {
-  _Event(this.path, this.id, this.data, this.by);
+  _Event(this.path, this.id, this.data, this.oldData, this.by);
   final String path;
   final String id;
   final Map<String, dynamic>? data;
+  final Map<String, dynamic>? oldData;
   final String by;
+}
+
+bool _matchesFilter(Map<String, dynamic>? doc, QueryFilter? filter) {
+  if (filter == null) return true;
+  if (doc == null) return false;
+  final value = doc[filter.field];
+  return value is List && value.contains(filter.arrayContains);
 }
 
 class MemoryRemoteStore implements RemoteStore {
@@ -118,31 +127,55 @@ class MemoryRemoteStore implements RemoteStore {
   }
 
   @override
-  Stream<List<RemoteChange>> watch(String collectionPath) {
-    return _backend._controller(collectionPath).stream.map(
-          (list) => [
-            for (final c in list)
-              RemoteChange(
-                path: c.path,
-                id: c.id,
-                data: _deepCopy(c.data) as Map<String, dynamic>?,
-                fromThisDevice: c.by == _deviceId,
-              ),
-          ],
-        );
+  Stream<List<RemoteChange>> watch(
+    String collectionPath, {
+    QueryFilter? filter,
+  }) {
+    return _backend._controller(collectionPath).stream.map((list) {
+      final out = <RemoteChange>[];
+      for (final c in list) {
+        if (filter == null) {
+          out.add(RemoteChange(
+            path: c.path,
+            id: c.id,
+            data: _deepCopy(c.data) as Map<String, dynamic>?,
+            fromThisDevice: c.by == _deviceId,
+          ));
+          continue;
+        }
+        if (_matchesFilter(c.data, filter)) {
+          out.add(RemoteChange(
+            path: c.path,
+            id: c.id,
+            data: _deepCopy(c.data) as Map<String, dynamic>?,
+            fromThisDevice: c.by == _deviceId,
+          ));
+        } else if (_matchesFilter(c.oldData, filter)) {
+          out.add(RemoteChange(
+            path: c.path,
+            id: c.id,
+            data: null,
+            fromThisDevice: c.by == _deviceId,
+          ));
+        }
+      }
+      return out;
+    }).where((changes) => changes.isNotEmpty);
   }
 
   @override
   Future<Map<String, Map<String, dynamic>>> fetchAll(
     String collectionPath, {
     bool serverOnly = false,
+    QueryFilter? filter,
   }) async {
     // Bộ nhớ không có bộ nhớ đệm: mất mạng thì luôn nem.
     if (offline) throw const RemoteOfflineException();
     final coll = _backend._docs[collectionPath] ?? const {};
     return {
       for (final e in coll.entries)
-        e.key: _deepCopy(e.value) as Map<String, dynamic>,
+        if (_matchesFilter(e.value, filter))
+          e.key: _deepCopy(e.value) as Map<String, dynamic>,
     };
   }
 

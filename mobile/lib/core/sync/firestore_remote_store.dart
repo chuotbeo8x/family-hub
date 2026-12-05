@@ -106,6 +106,12 @@ class FirestoreRemoteStore implements RemoteStore {
   CollectionReference<Map<String, dynamic>> _coll(String path) =>
       _db.collection(path);
 
+  Query<Map<String, dynamic>> _query(String path, QueryFilter? filter) {
+    final coll = _coll(path);
+    if (filter == null) return coll;
+    return coll.where(filter.field, arrayContains: filter.arrayContains);
+  }
+
   @override
   Future<void> apply(List<RemoteOp> ops, {required String deviceId}) async {
     if (ops.isEmpty) return;
@@ -153,8 +159,11 @@ class FirestoreRemoteStore implements RemoteStore {
   }
 
   @override
-  Stream<List<RemoteChange>> watch(String collectionPath) {
-    return _coll(collectionPath)
+  Stream<List<RemoteChange>> watch(
+    String collectionPath, {
+    QueryFilter? filter,
+  }) {
+    return _query(collectionPath, filter)
         .snapshots(includeMetadataChanges: false)
         .handleError((Object e) => throw mapFirestoreError(e))
         .map(
@@ -190,9 +199,10 @@ class FirestoreRemoteStore implements RemoteStore {
   Future<Map<String, Map<String, dynamic>>> fetchAll(
     String collectionPath, {
     bool serverOnly = false,
+    QueryFilter? filter,
   }) async {
     try {
-      final snap = await _coll(collectionPath).get(
+      final snap = await _query(collectionPath, filter).get(
             serverOnly ? const GetOptions(source: Source.server) : null,
           );
       // Phòng thủ: đòi server mà nhận bản từ bộ nhớ đệm thì coi như mất mạng.

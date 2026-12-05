@@ -61,12 +61,32 @@ class RemoteChange {
   final bool fromThisDevice;
 }
 
+/// Bộ lọc truy vấn đơn giản cho một trường mảng trên collection.
+class QueryFilter {
+  const QueryFilter(this.field, {required this.arrayContains});
+
+  final String field;
+  final Object arrayContains;
+
+  @override
+  bool operator ==(Object other) =>
+      other is QueryFilter &&
+      other.field == field &&
+      other.arrayContains == arrayContains;
+
+  @override
+  int get hashCode => Object.hash(field, arrayContains);
+}
+
 abstract class RemoteStore {
   /// Ghi gộp một lần (nguyên tử). Mỗi bản ghi được thêm `_by` và `_at`.
   Future<void> apply(List<RemoteOp> ops, {required String deviceId});
 
   /// Mỗi sự kiện là danh sách thay đổi của bộ sưu tập từ một lần apply.
-  Stream<List<RemoteChange>> watch(String collectionPath);
+  Stream<List<RemoteChange>> watch(
+    String collectionPath, {
+    QueryFilter? filter,
+  });
 
   /// Đọc cả bộ sưu tập. [serverOnly]: chỉ nhận dữ liệu từ server (không
   /// lấy bộ nhớ đệm trên máy); không tới được server thì nem
@@ -74,6 +94,7 @@ abstract class RemoteStore {
   Future<Map<String, Map<String, dynamic>>> fetchAll(
     String collectionPath, {
     bool serverOnly = false,
+    QueryFilter? filter,
   });
 
   /// Đọc một bản ghi. Không có thì null. Dùng cho nơi không được liệt kê cả

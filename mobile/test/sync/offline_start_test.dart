@@ -63,17 +63,23 @@ class _QueueRemote implements RemoteStore {
   }
 
   @override
-  Stream<List<RemoteChange>> watch(String collectionPath) =>
-      _inner.watch(collectionPath);
+  Stream<List<RemoteChange>> watch(
+    String collectionPath, {
+    QueryFilter? filter,
+  }) =>
+      _inner.watch(collectionPath, filter: filter);
 
   @override
-  Future<Map<String, Map<String, dynamic>>> fetchAll(String path,
-      {bool serverOnly = false}) {
+  Future<Map<String, Map<String, dynamic>>> fetchAll(
+    String path, {
+    bool serverOnly = false,
+    QueryFilter? filter,
+  }) {
     if (failPermission) {
       return Future.error(const RemotePermissionException());
     }
     if (offline && firestoreLike && !serverOnly) return Future.value({});
-    return _inner.fetchAll(path, serverOnly: serverOnly);
+    return _inner.fetchAll(path, serverOnly: serverOnly, filter: filter);
   }
 
   @override

@@ -66,22 +66,28 @@ class _FlakyMembers implements RemoteStore {
       _inner.apply(ops, deviceId: deviceId);
 
   @override
-  Stream<List<RemoteChange>> watch(String path) {
+  Stream<List<RemoteChange>> watch(
+    String path, {
+    QueryFilter? filter,
+  }) {
     final c = StreamController<List<RemoteChange>>();
-    final sub = _inner.watch(path).listen(c.add, onError: c.addError);
+    final sub = _inner.watch(path, filter: filter).listen(c.add, onError: c.addError);
     c.onCancel = sub.cancel;
     live[path] = c;
     return c.stream;
   }
 
   @override
-  Future<Map<String, Map<String, dynamic>>> fetchAll(String path,
-      {bool serverOnly = false}) async {
+  Future<Map<String, Map<String, dynamic>>> fetchAll(
+    String path, {
+    bool serverOnly = false,
+    QueryFilter? filter,
+  }) async {
     if (path.endsWith('/members')) {
       if (membersFetchGate != null) await membersFetchGate!.future;
       if (fail) throw const RemotePermissionException();
     }
-    return _inner.fetchAll(path, serverOnly: serverOnly);
+    return _inner.fetchAll(path, serverOnly: serverOnly, filter: filter);
   }
 
   @override

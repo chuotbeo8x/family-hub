@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import 'clan_permissions.dart';
 import 'cloud_member_info.dart';
 import 'genealogy_projection.dart';
+import 'remote_store.dart';
 import 'sync_routes.dart';
 
 typedef ItemWriteCheck = bool Function(
@@ -19,7 +20,12 @@ typedef ShadowItemWriteCheck = ItemWriteCheck Function(
 );
 
 /// Collection ông bà (mức 'senior') được ghi. Giống firebase/firestore.rules.
-const seniorWritableCollections = {'medTakes', 'familyMessages', 'eventRsvps'};
+const seniorWritableCollections = {
+  'medTakes',
+  'familyMessages',
+  'directMessages',
+  'eventRsvps',
+};
 
 /// Collection chỉ quản trị được ghi. Giống firebase/firestore.rules.
 const adminOnlyCollections = {'spaceSettings', 'members'};
@@ -38,8 +44,13 @@ bool cloudLevelCanWrite(String? level, String collection) {
   }
 }
 
-final List<SyncRoute> _familyRoutes =
+final List<SyncRoute> _familyRealRoutes =
     List<SyncRoute>.unmodifiable(SyncRoutes.forScope(SyncScope.family));
+
+final List<SyncRoute> _familyRoutes = List<SyncRoute>.unmodifiable([
+  ..._familyRealRoutes,
+  ...familyVirtualRoutes.values,
+]);
 
 final List<SyncRoute> _clanRealRoutes =
     List<SyncRoute>.unmodifiable(SyncRoutes.forScope(SyncScope.clan));
@@ -69,7 +80,8 @@ String? _idOf(SyncRoute r, Object? item) {
 }
 
 bool _inScope(SyncScope scope, SyncRoute r, Object? item) =>
-    item is Map && scopeOfItem(r, Map<String, dynamic>.from(item)) == scope;
+    item is Map &&
+    itemMatchesRouteScope(scope, r, Map<String, dynamic>.from(item));
 
 bool _mapValueInScope(SyncScope scope, SyncRoute r, Object? v) => v is Map
     ? scopeOfItem(r, Map<String, dynamic>.from(v)) == scope
@@ -142,13 +154,26 @@ Map<String, dynamic> _projectRoutes(
 ///
 /// `persons`: chỉ người trong danh sách thành viên Gia đình. Người chỉ thuộc
 /// dòng họ (có thể có số điện thoại) không bao giờ lên server.
-Map<String, dynamic> _projectFamily(Map<String, dynamic> json) =>
-    _projectRoutes(
-      SyncScope.family,
-      _familyRoutes,
-      json,
-      personFilter: _familyPersonIds,
-    );
+/// Tách `directMessages` (channel == 'direct') khỏi `familyMessages`
+/// (`channel != 'direct'`).
+Map<String, dynamic> _projectFamily(Map<String, dynamic> json) {
+  final out = _projectRoutes(
+    SyncScope.family,
+    _familyRealRoutes,
+    json,
+    personFilter: _familyPersonIds,
+  );
+  final dmRoute = familyVirtualRoutes['directMessages']!;
+  final rawMsgs = json['familyMessages'];
+  if (rawMsgs is List) {
+    out['directMessages'] = [
+      for (final item in rawMsgs)
+        if (_idOf(dmRoute, item) != null)
+          if (_inScope(SyncScope.family, dmRoute, item)) _deepCopy(item),
+    ];
+  }
+  return out;
+}
 
 /// Phần Dòng họ của một bản JSON FamilyHubState (bản sao sâu), kèm 3 khoá ảo
 /// `clanPersons`, `clanEdges`, `treeEdits` chiếu từ `genealogy`.
@@ -185,6 +210,7 @@ class SyncSpaceConfig {
     required this.canWriteCollection,
     this.canWriteItem,
     this.canWriteItemWithShadow,
+    this.queryFilterFor,
     required this.blocksDirectSelfWrite,
     required this.selfPersonId,
     required this.selfDocKey,
@@ -200,12 +226,52 @@ class SyncSpaceConfig {
   final bool Function(String collection) canWriteCollection;
   final ItemWriteCheck? canWriteItem;
   final ShadowItemWriteCheck? canWriteItemWithShadow;
+  final QueryFilter? Function(SyncRoute route)? queryFilterFor;
   final bool Function() blocksDirectSelfWrite;
   final String Function() selfPersonId;
   final String selfDocKey;
   final String selfNameField;
   final void Function(String name) applyRemoteSelfName;
   final void Function(List<CloudMemberInfo> members) applyMembers;
+
+  static bool _stringListEq(Object? a, Object? b) {
+    if (a is! List || b is! List || a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i]?.toString() != b[i]?.toString()) return false;
+    }
+    return true;
+  }
+
+  static ItemWriteCheck _familyItemWriteCheck(FamilyHubState state) =>
+      (collection, before, after) {
+        if (collection != 'directMessages') return true;
+        final pid = state.myPersonId;
+        if (pid.isEmpty) return false;
+        bool hasMe(Map<String, dynamic> doc) {
+          final p = doc['participantIds'];
+          return p is List && p.any((e) => e?.toString() == pid);
+        }
+
+        if (before == null && after != null) {
+          return after['channel'] == 'direct' &&
+              after['senderPersonId']?.toString() == pid &&
+              hasMe(after);
+        }
+        if (before != null && after != null) {
+          return after['channel'] == 'direct' &&
+              hasMe(before) &&
+              after['senderPersonId']?.toString() ==
+                  before['senderPersonId']?.toString() &&
+              _stringListEq(after['participantIds'], before['participantIds']);
+        }
+        if (before != null && after == null) {
+          final level = state.authAccount.cloudLevel;
+          return level == null ||
+              level == 'admin' ||
+              before['senderPersonId']?.toString() == pid;
+        }
+        return false;
+      };
 
   static SyncSpaceConfig family(FamilyHubState state) => SyncSpaceConfig(
         scope: SyncScope.family,
@@ -214,6 +280,13 @@ class SyncSpaceConfig {
         project: _projectFamily,
         canWriteCollection: (collection) =>
             cloudLevelCanWrite(state.authAccount.cloudLevel, collection),
+        canWriteItem: _familyItemWriteCheck(state),
+        queryFilterFor: (route) {
+          if (route.jsonKey != 'directMessages') return null;
+          final pid = state.myPersonId;
+          if (pid.isEmpty) return null;
+          return QueryFilter('participantIds', arrayContains: pid);
+        },
         blocksDirectSelfWrite: () =>
             !cloudLevelCanWrite(state.authAccount.cloudLevel, 'persons'),
         selfPersonId: () => state.myPersonId,
