@@ -10,8 +10,8 @@ Tài liệu này dành cho phiên làm việc tiếp theo, để làm tiếp t�
 | Phần 1.5: vá sau kiểm tra | `docs/superpowers/plans/2026-12-04-dong-bo-1-5.md` | **Xong** (đã merge `main`) |
 | Tài khoản & Hồ sơ | `docs/superpowers/plans/2026-12-05-tai-khoan-ho-so.md` | **Xong** (669 test Flutter, đã merge `main`) |
 | Phần 2: Dòng họ | `docs/superpowers/plans/2026-12-04-dong-bo-dong-ho.md` | **Xong** (795 test Flutter + 81 test luật Firestore, không thêm cảnh báo mới; commit `04bcfb3`) |
-| Phần 3: Thông báo đẩy | (chưa có) | Bước tiếp theo. Ý chính nằm cuối kế hoạch phần 1 ("Các phần sau") |
-| Phần 4: Ảnh, web, Két | (chưa có) | Bước tiếp theo |
+| Phần 3: Thông báo đẩy | `docs/superpowers/plans/2026-12-06-thong-bao-day.md` | Kế hoạch xong, đang chờ chủ dự án duyệt (nhánh `claude/thong-bao-day`) |
+| Phần 4: Ảnh, web, Két | `docs/superpowers/plans/2026-12-06-anh-web-ket.md` | Kế hoạch xong, đang chờ chủ dự án duyệt (làm sau Phần 3 trên nhánh `claude/anh-web-ket`) |
 
 Các commit của phần 1.5 (nhánh `claude/wonderful-sagan-es6zcz`, đã merge vào `main`):
 
@@ -34,12 +34,10 @@ Kế hoạch Dòng họ đã viết theo đúng ba lựa chọn này. Phần s�
 
 ## 2. Cách làm tiếp
 
-1. Cài môi trường (mục 3).
-2. Dùng skill `superpowers:subagent-driven-development` với `docs/superpowers/plans/2026-12-04-dong-bo-1-5.md` và làm **bước 5, rồi bước 6**.
-   - Sổ theo dõi (`.superpowers/sdd/...`) không có trên git. Tạo lại bằng cách chép mục 5 dưới đây vào `progress.md` của workspace.
-   - Bước 6: cập nhật README và PROGRESS, kiểm tra tổng cả 1.5 bằng model mạnh nhất (gộp các lỗi nhỏ ở mục 5 vào), sửa một lượt, rồi build bản v8.
-3. Sau đó làm phần 2 (Dòng họ) theo kế hoạch, cũng bằng cách đó.
-4. Phần 3 và 4: viết kế hoạch (skill `superpowers:writing-plans`) bằng model mạnh nhất. Đưa người dùng duyệt rồi mới làm.
+1. Kiểm tra và cài đặt môi trường theo Mục 3 (`flutter`, Android SDK, Node 22 và Java cho Firebase Emulator).
+2. **Trước khi thử Phần 2 trên điện thoại:** đưa bản `firebase/firestore.rules` mới nhất lên dự án `gia-ky` theo Mục 6.
+3. **Phần 3 (Thông báo đẩy):** chờ chủ dự án duyệt `docs/superpowers/plans/2026-12-06-thong-bao-day.md` và trả lời mục "Cần người dùng quyết định", sau đó triển khai lần lượt từng task trên nhánh `claude/thong-bao-day` (mỗi task 1 agent mới làm, 1 agent mới kiểm tra; xong toàn nhánh thì kiểm tra tổng bằng model mạnh nhất, vá một lượt, cập nhật tài liệu, merge vào `main`, push và build APK v8). Lưu sổ tiến độ tại `.superpowers/sdd/2026-12-06-thong-bao-day/progress.md`.
+4. **Phần 4 (Ảnh, Web và Két):** chỉ bắt đầu **sau khi Phần 3 đã gộp vào `main`**. Tạo nhánh mới `claude/anh-web-ket` từ `main`, làm lần lượt từng task theo `docs/superpowers/plans/2026-12-06-anh-web-ket.md`, kiểm tra tổng bằng model mạnh nhất, vá một lượt, cập nhật tài liệu, merge vào `main`, push, build APK v8 và build web (`flutter build web --release`). Lưu sổ tiến độ tại `.superpowers/sdd/2026-12-06-anh-web-ket/progress.md`.
 
 Chọn model:
 - Làm từng bước và kiểm tra từng bước: **Sonnet** (theo yêu cầu người dùng).
@@ -67,12 +65,7 @@ Flutter và Android SDK của phiên trước nằm trong thư mục tạm, nên
   - nút xoá có viền đỏ;
   - menu "⋮" mở bottom sheet.
 - Dữ liệu cá nhân, dòng họ, Két, dữ liệu dùng thử và demo không bao giờ lên `families/`.
-- Commit viết bằng tiếng Việt, kết thúc bằng hai dòng:
-  ```
-  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-  Claude-Session: https://claude.ai/code/session_01GHXHECvfn3ahMhTavREWzd
-  ```
-  (Phiên mới dùng đúng dòng ghi công mà hệ thống của phiên đó đưa ra.)
+- Commit viết bằng tiếng Việt rõ ràng theo từng bước hoặc từng task; không thêm dòng `Claude-Session` giả.
 - Push: `git push -u origin <nhánh làm việc>`.
 - Build bản cho người dùng (chỉ bản v8, khoảng 33 MB):
   `flutter build apk --release --split-per-abi --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols`
