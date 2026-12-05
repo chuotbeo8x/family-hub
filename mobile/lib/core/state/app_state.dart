@@ -4176,7 +4176,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (r.defaultScope != SyncScope.family) continue;
       if (r.jsonKey == 'persons') continue;
       final v = json[r.jsonKey];
-      if (r.familySubKey && r.jsonKey == 'categoryBudgets') {
+      if (r.spaceSubKey && r.jsonKey == 'categoryBudgets') {
         // Ngân sách theo mục của Gia đình cũng mất khi dọn.
         final fam = v is Map ? v[AppSpace.family.name] : null;
         if (fam is Map && fam.isNotEmpty) return true;

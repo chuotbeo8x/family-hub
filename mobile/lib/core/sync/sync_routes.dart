@@ -16,7 +16,7 @@ class SyncRoute {
     this.idField = 'id',
     this.counterFields = const [],
     this.spaceField = 'spaceOwner',
-    this.familySubKey = false,
+    this.spaceSubKey = false,
     this.upsertOnly = false,
   });
 
@@ -31,8 +31,9 @@ class SyncRoute {
   final String spaceField;
 
   /// Giá trị trên máy là Map theo không gian (personal / family / clan):
-  /// chỉ khoá con `'family'` được gửi và nhận; phần khác giữ trên máy.
-  final bool familySubKey;
+  /// chỉ khoá con của không gian đang đồng bộ (`'family'` hoặc `'clan'`)
+  /// được gửi và nhận; phần khác giữ trên máy.
+  final bool spaceSubKey;
 
   /// Chỉ thêm và sửa: không gửi lệnh xoá, nhận lệnh xoá từ xa thì bỏ qua.
   final bool upsertOnly;
@@ -53,6 +54,15 @@ const retiredFromFamily = {
   'fundEntries',
   'scholarshipRounds',
   'scholarshipSubmissions',
+  'scholarshipAwards',
+};
+
+/// Các khoá ảo ngoài `FamilyHubState.toJson()`, được chiếu từ `genealogy`
+/// khi đồng bộ Dòng họ.
+const clanVirtualRoutes = <String, SyncRoute>{
+  'clanPersons': SyncRoute('clanPersons', _c, RouteShape.list),
+  'clanEdges': SyncRoute('clanEdges', _c, RouteShape.list),
+  'treeEdits': SyncRoute('treeEdits', _c, RouteShape.list, upsertOnly: true),
 };
 
 const syncRoutes = <String, SyncRoute>{
@@ -81,13 +91,13 @@ const syncRoutes = <String, SyncRoute>{
   'spaceInstances': SyncRoute('spaceInstances', _l, RouteShape.singleDoc),
   'clanEnabled': SyncRoute('clanEnabled', _l, RouteShape.singleDoc),
   'genealogy': SyncRoute('genealogy', _l, RouteShape.singleDoc),
-  'treeChanges': SyncRoute('treeChanges', _l, RouteShape.singleDoc),
+  'treeChanges': SyncRoute('treeChanges', _c, RouteShape.list),
   'mergeSnapshots': SyncRoute('mergeSnapshots', _l, RouteShape.singleDoc),
   'userProfile': SyncRoute('userProfile', _l, RouteShape.singleDoc),
   'careMutedPersonIds':
       SyncRoute('careMutedPersonIds', _l, RouteShape.singleDoc),
   'categoryBudgets': SyncRoute('categoryBudgets', _f, RouteShape.singleDoc,
-      familySubKey: true),
+      spaceSubKey: true),
   'menu': SyncRoute('menu', _f, RouteShape.mapOfDocs),
   'dietTags': SyncRoute('dietTags', _f, RouteShape.mapOfDocs),
   'careLastContactedIso':
@@ -97,7 +107,7 @@ const syncRoutes = <String, SyncRoute>{
   'mealSlots': SyncRoute('mealSlots', _f, RouteShape.singleDoc),
   'fundAccount': SyncRoute('fundAccount', _c, RouteShape.singleDoc),
   'spaceSettings': SyncRoute('spaceSettings', _f, RouteShape.singleDoc,
-      familySubKey: true),
+      spaceSubKey: true),
   'medicineStocks': SyncRoute('medicineStocks', _f, RouteShape.list,
       idField: 'alarmId', counterFields: ['pillsLeft']),
   // Chỉ người trong danh sách thành viên Gia đình được gửi (lọc ở
@@ -117,7 +127,7 @@ const syncRoutes = <String, SyncRoute>{
   'recurringBills': SyncRoute('recurringBills', _f, RouteShape.list),
   'loans': SyncRoute('loans', _f, RouteShape.list),
   'fundCampaigns': SyncRoute('fundCampaigns', _c, RouteShape.list),
-  'fundEntries': SyncRoute('fundEntries', _c, RouteShape.list),
+  'fundEntries': SyncRoute('fundEntries', _c, RouteShape.list, upsertOnly: true),
   'medicalVisits': SyncRoute('medicalVisits', _f, RouteShape.list),
   'medTakes': SyncRoute('medTakes', _f, RouteShape.list),
   'vitals': SyncRoute('vitals', _f, RouteShape.list),
@@ -136,13 +146,54 @@ const syncRoutes = <String, SyncRoute>{
   'vehicles': SyncRoute('vehicles', _f, RouteShape.list),
   'sharedNotes': SyncRoute('sharedNotes', _f, RouteShape.list),
   'examSchedules': SyncRoute('examSchedules', _f, RouteShape.list),
-  'scholarshipAwards': SyncRoute('scholarshipAwards', _f, RouteShape.list),
+  'scholarshipAwards': SyncRoute('scholarshipAwards', _c, RouteShape.list),
   'seniorContacts': SyncRoute('seniorContacts', _f, RouteShape.list),
   'customEvents': SyncRoute('customEvents', _f, RouteShape.list),
   'tasks': SyncRoute('tasks', _f, RouteShape.list),
   'plans': SyncRoute('plans', _f, RouteShape.list),
   'heritageArticles': SyncRoute('heritageArticles', _f, RouteShape.list),
 };
+
+/// Nhóm helper lấy danh sách route cho từng phạm vi đồng bộ.
+abstract final class SyncRoutes {
+  /// Các route nhiều không gian có thể mang bản ghi thuộc Dòng họ.
+  static const Set<String> _clanMultiSpaceKeys = {
+    'tasks',
+    'plans',
+    'expenses',
+    'sharedNotes',
+    'customEvents',
+    'heritageArticles',
+    'spaceInvites',
+    'claimRequests',
+    'familyMessages',
+    'eventRsvps',
+    'eventInvitations',
+    'spaceSettings',
+    'categoryBudgets',
+  };
+
+  static List<SyncRoute> forScope(SyncScope s) {
+    switch (s) {
+      case SyncScope.family:
+        return [
+          for (final r in syncRoutes.values)
+            if (r.defaultScope == SyncScope.family &&
+                !retiredFromFamily.contains(r.jsonKey))
+              r,
+        ];
+      case SyncScope.clan:
+        return [
+          for (final r in syncRoutes.values)
+            if (r.defaultScope == SyncScope.clan ||
+                _clanMultiSpaceKeys.contains(r.jsonKey))
+              r,
+        ];
+      case SyncScope.localOnly:
+        return const [];
+    }
+  }
+}
 
 /// Phạm vi thực tế của một bản ghi, đọc từ `spaceOwner`
 /// (AppSpace.name: personal / family / clan; chấp nhận cả chữ hoa).

@@ -13,6 +13,7 @@ const _keys = [
   'fundEntries',
   'scholarshipRounds',
   'scholarshipSubmissions',
+  'scholarshipAwards',
 ];
 
 Future<void> _settle() async {
@@ -49,7 +50,7 @@ void main() {
     await engine.stop();
   });
 
-  test('năm khoá dòng họ có phạm vi clan và nằm trong retiredFromFamily', () {
+  test('sáu khoá dòng họ có phạm vi clan và nằm trong retiredFromFamily', () {
     expect(retiredFromFamily, _keys.toSet());
     for (final k in _keys) {
       expect(syncRoutes[k]!.defaultScope, SyncScope.clan, reason: k);
@@ -76,10 +77,18 @@ void main() {
   test('khuyến học không còn gửi vào nhà', () async {
     await engine.start(familyId: _fid);
     state.submitScholarship(studentName: 'Bé An', achievement: 'HSG');
+    state.addScholarshipAward(const ScholarshipAward(
+      id: 'aw_1',
+      studentName: 'Bé An',
+      achievement: 'HSG',
+      schoolYear: '2025-2026',
+      rewardAmount: 500000,
+    ));
     await engine.flush();
     await _settle();
     expect(await docs('scholarshipSubmissions'), isEmpty);
     expect(await docs('scholarshipRounds'), isEmpty);
+    expect(await docs('scholarshipAwards'), isEmpty);
   });
 
   test('nâng cấp không xoá quỹ trên máy khác', () async {
@@ -93,21 +102,34 @@ void main() {
         campaignId: c.id, personName: 'Bác Cả', amount: 100000);
     state.recordFundContribution(
         campaignId: c.id, personName: 'Chú Tuấn', amount: 200000);
+    state.addScholarshipAward(const ScholarshipAward(
+      id: 'aw_mig',
+      studentName: 'Bé An',
+      achievement: 'HSG',
+      schoolYear: '2025-2026',
+      rewardAmount: 500000,
+    ));
     await state.flushPersistence();
     final entries = (state.toJson()['fundEntries'] as List)
         .cast<Map<String, dynamic>>()
         .toList();
+    final awards = (state.toJson()['scholarshipAwards'] as List)
+        .cast<Map<String, dynamic>>()
+        .toList();
     final fundAcc = state.toJson()['fundAccount'];
     expect(entries.length, greaterThanOrEqualTo(2));
-    // Như phần 1 đã gửi: shadow và server đều có các khoản này và fundAccount.
+    // Như phần 1 đã gửi: shadow và server đều có các khoản này, fundAccount và scholarshipAwards.
     await remote.apply([
       UpsertOp('families/$_fid/fundAccount', 'value', {'value': fundAcc}),
       for (final e in entries)
         UpsertOp('families/$_fid/fundEntries', e['id'] as String, e),
+      for (final a in awards)
+        UpsertOp('families/$_fid/scholarshipAwards', a['id'] as String, a),
     ], deviceId: 'old');
     await store.writeJson('sync_shadow_$_fid', {
       'fundAccount': fundAcc,
       'fundEntries': entries,
+      'scholarshipAwards': awards,
     });
     final before = state.toJson()['fundEntries'] as List;
 
@@ -117,12 +139,14 @@ void main() {
 
     expect((await docs('fundAccount')).length, 1);
     expect((await docs('fundEntries')).length, entries.length);
+    expect((await docs('scholarshipAwards')).length, awards.length);
     final shadow = await store.readJson('sync_shadow_$_fid');
     expect(shadow, isNotNull);
     for (final k in _keys) {
       expect(shadow!.containsKey(k), isFalse, reason: k);
     }
     expect((state.toJson()['fundEntries'] as List).length, before.length);
+    expect(state.scholarshipAwards.any((x) => x.id == 'aw_mig'), isTrue);
     expect(state.fundAccount.accountNo, '123456');
   });
 
@@ -138,6 +162,13 @@ void main() {
           {'id': 'x', 'campaignId': 'c', 'kind': 'in', 'amount': 1}),
       const UpsertOp('families/$_fid/scholarshipSubmissions', 'y',
           {'id': 'y', 'studentName': 'Bé', 'achievement': 'a'}),
+      const UpsertOp('families/$_fid/scholarshipAwards', 'z', {
+        'id': 'z',
+        'studentName': 'Bé Z',
+        'achievement': 'a',
+        'schoolYear': '2025-2026',
+        'rewardAmount': 1000,
+      }),
     ], deviceId: 'old');
     await _settle();
     await engine.flush();
@@ -147,6 +178,8 @@ void main() {
     expect((json['fundEntries'] as List).length, n);
     expect((json['fundEntries'] as List).any((e) => e['id'] == 'x'), isFalse);
     expect((json['scholarshipSubmissions'] as List).any((e) => e['id'] == 'y'),
+        isFalse);
+    expect((json['scholarshipAwards'] as List).any((e) => e['id'] == 'z'),
         isFalse);
   });
 
@@ -160,6 +193,13 @@ void main() {
     state.recordFundContribution(
         campaignId: c.id, personName: 'Chú Hai', amount: 500000);
     state.submitScholarship(studentName: 'Bé Bình', achievement: 'HSG');
+    state.addScholarshipAward(const ScholarshipAward(
+      id: 'aw_keep',
+      studentName: 'Bé Bình',
+      achievement: 'HSG',
+      schoolYear: '2025-2026',
+      rewardAmount: 500000,
+    ));
 
     state.clearFamilyData();
 
@@ -169,5 +209,6 @@ void main() {
     expect(state.fundEntriesFor(c.id).isNotEmpty, isTrue);
     expect(state.scholarshipSubmissions.any((x) => x.studentName == 'Bé Bình'),
         isTrue);
+    expect(state.scholarshipAwards.any((x) => x.id == 'aw_keep'), isTrue);
   });
 }

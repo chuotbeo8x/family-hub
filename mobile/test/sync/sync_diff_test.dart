@@ -301,27 +301,112 @@ void main() {
         .path, 'clans/C1/sharedNotes');
   });
 
-  test('mergeUndo: route familySubKey hoan tac rieng tung khong gian', () {
+  test('mergeUndo: route spaceSubKey hoan tac rieng tung khong gian', () {
     final b = clone(before);
     b['categoryBudgets'] = {
       'personal': {'Ca phe': 100000},
       'family': {'An uong': 3000000},
+      'clan': {'Gio to': 2000000},
     };
     final a = clone(b);
     a['categoryBudgets'] = {
       'personal': {'Ca phe': 250000},
       'family': {'An uong': 3000000},
+      'clan': {'Gio to': 2000000},
     };
-    // Máy khác sửa ngân sách gia đình trong lúc đó.
+    // Máy khác sửa ngân sách gia đình và dòng họ trong lúc đó.
     final c = clone(a);
     c['categoryBudgets'] = {
       'personal': {'Ca phe': 250000},
       'family': {'An uong': 5000000},
+      'clan': {'Gio to': 4000000},
     };
 
     final merged = mergeUndo(before: b, after: a, current: c);
     final budgets = merged['categoryBudgets'] as Map<String, dynamic>;
     expect(budgets['personal'], {'Ca phe': 100000});
     expect(budgets['family'], {'An uong': 5000000});
+    expect(budgets['clan'], {'Gio to': 4000000});
+  });
+
+  test('spaceSubKey pham vi clan: spaceSettings va categoryBudgets chi phat khoa con clan, localOnly tra rong', () {
+    final a = clone(before);
+    (a['spaceSettings'] as Map)['personal'] = {'secret': 'BIMAT_CANHAN'};
+    (a['spaceSettings'] as Map)['family'] = {'secret': 'BIMAT_NHARIENG'};
+    (a['spaceSettings'] as Map)['clan'] = {'name': 'Họ Nguyễn', 'clanSide': 'noi'};
+    a['categoryBudgets'] = {
+      ...(a['categoryBudgets'] as Map),
+      'personal': {'Ca phe': 999},
+      'family': {'An uong': 888},
+      'clan': {'Le hoi': 5000000},
+    };
+
+    // Thay đổi trên clan không rò sang family, và không phát khi localOnly.
+    expect(
+      diffForScope(
+        before: before,
+        after: a,
+        scope: SyncScope.localOnly,
+        basePath: 'local',
+      ),
+      isEmpty,
+    );
+
+    final clanOps = diffForScope(
+      before: before,
+      after: a,
+      scope: SyncScope.clan,
+      basePath: 'clans/C1',
+    );
+    final settingsOp = clanOps
+        .where((o) => o.path == 'clans/C1/spaceSettings')
+        .single as UpsertOp;
+    final budgetsOp = clanOps
+        .where((o) => o.path == 'clans/C1/categoryBudgets')
+        .single as UpsertOp;
+
+    expect(settingsOp.id, 'value');
+    expect(settingsOp.data['value'], {'name': 'Họ Nguyễn', 'clanSide': 'noi'});
+    expect(jsonEncode(settingsOp.data), isNot(contains('BIMAT_CANHAN')));
+    expect(jsonEncode(settingsOp.data), isNot(contains('BIMAT_NHARIENG')));
+
+    expect(budgetsOp.id, 'value');
+    expect(budgetsOp.data['value'], {'Le hoi': 5000000});
+    expect(jsonEncode(budgetsOp.data), isNot(contains('Ca phe')));
+    expect(jsonEncode(budgetsOp.data), isNot(contains('An uong')));
+  });
+
+  test('diffForScope nhan routes tuy chon cho clanVirtualRoutes va fundEntries upsertOnly', () {
+    final b = {
+      'clanPersons': [
+        {'id': 'p1', 'name': 'Cụ A'},
+      ],
+      'treeEdits': [
+        {'id': 'e1', 'action': 'add'},
+      ],
+      'fundEntries': [
+        {'id': 'f1', 'amount': 100000},
+      ],
+    };
+    final a = {
+      'clanPersons': <dynamic>[],
+      'treeEdits': <dynamic>[],
+      'fundEntries': <dynamic>[],
+    };
+
+    final ops = diffForScope(
+      before: b,
+      after: a,
+      scope: SyncScope.clan,
+      basePath: 'clans/C1',
+      routes: [
+        ...SyncRoutes.forScope(SyncScope.clan),
+        ...clanVirtualRoutes.values,
+      ],
+    );
+    expect(ops, hasLength(1));
+    final del = ops.single as DeleteOp;
+    expect(del.path, 'clans/C1/clanPersons');
+    expect(del.id, 'p1');
   });
 }

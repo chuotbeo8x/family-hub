@@ -92,9 +92,9 @@ void main() {
     expect(r.upsertOnly, isTrue);
   });
 
-  test('spaceSettings va categoryBudgets chi gui khoa con family', () {
-    expect(syncRoutes['spaceSettings']!.familySubKey, isTrue);
-    expect(syncRoutes['categoryBudgets']!.familySubKey, isTrue);
+  test('spaceSettings va categoryBudgets chi gui khoa con theo khong gian', () {
+    expect(syncRoutes['spaceSettings']!.spaceSubKey, isTrue);
+    expect(syncRoutes['categoryBudgets']!.spaceSubKey, isTrue);
     expect(syncRoutes['categoryBudgets']!.defaultScope, SyncScope.family);
   });
 
@@ -112,5 +112,123 @@ void main() {
       }
     }
     expect(bad, isEmpty);
+  });
+
+  group('dinh tuyen Dong ho', () {
+    test('ban ghi spaceOwner clan thuoc pham vi clan', () {
+      expect(
+        scopeOfItem(syncRoutes['tasks']!, {'spaceOwner': 'clan'}),
+        SyncScope.clan,
+      );
+      expect(
+        scopeOfItem(syncRoutes['tasks']!, {'spaceOwner': 'CLAN'}),
+        SyncScope.clan,
+      );
+    });
+
+    test('fundEntries upsertOnly, treeChanges va scholarshipAwards thuoc clan', () {
+      final fe = syncRoutes['fundEntries']!;
+      expect(fe.defaultScope, SyncScope.clan);
+      expect(fe.shape, RouteShape.list);
+      expect(fe.upsertOnly, isTrue);
+
+      final tc = syncRoutes['treeChanges']!;
+      expect(tc.defaultScope, SyncScope.clan);
+      expect(tc.shape, RouteShape.list);
+
+      final sa = syncRoutes['scholarshipAwards']!;
+      expect(sa.defaultScope, SyncScope.clan);
+      expect(sa.shape, RouteShape.list);
+      expect(retiredFromFamily, contains('scholarshipAwards'));
+    });
+
+    test('forScope(clan) chua route ho va multi-space, khong chua route chi cua nha hay o may', () {
+      final keys = {for (final r in SyncRoutes.forScope(SyncScope.clan)) r.jsonKey};
+      expect(
+        keys,
+        containsAll([
+          'fundEntries',
+          'fundAccount',
+          'fundCampaigns',
+          'scholarshipRounds',
+          'scholarshipSubmissions',
+          'scholarshipAwards',
+          'treeChanges',
+          'tasks',
+          'plans',
+          'expenses',
+          'sharedNotes',
+          'customEvents',
+          'heritageArticles',
+          'spaceInvites',
+          'claimRequests',
+          'familyMessages',
+          'eventRsvps',
+          'eventInvitations',
+          'spaceSettings',
+          'categoryBudgets',
+        ]),
+      );
+      for (final excluded in [
+        'vaultDocs',
+        'medTakes',
+        'shoppingList',
+        'persons',
+        'menu',
+        'dishes',
+        'mealSlots',
+        'dietTags',
+        'medicineDoses',
+        'medicineStocks',
+        'medicalVisits',
+        'vitals',
+        'vaccines',
+        'vehicles',
+        'maintenanceLogs',
+        'appliances',
+        'applianceRepairs',
+        'classSchedules',
+        'studentProfiles',
+        'termResults',
+        'schoolFees',
+        'examSchedules',
+        'loans',
+        'recurringBills',
+        'loveMessages',
+        'careLastContactedIso',
+        'careSnoozedUntilIso',
+        'seniorContacts',
+        'genealogy',
+        'mergeSnapshots',
+        'clanEnabled',
+      ]) {
+        expect(keys, isNot(contains(excluded)), reason: excluded);
+      }
+      expect(keys, hasLength(20));
+    });
+
+    test('forScope(family) loai retiredFromFamily, forScope(localOnly) rong', () {
+      final famKeys = {for (final r in SyncRoutes.forScope(SyncScope.family)) r.jsonKey};
+      for (final retired in retiredFromFamily) {
+        expect(famKeys, isNot(contains(retired)), reason: retired);
+      }
+      expect(famKeys, isNot(contains('treeChanges')));
+      expect(famKeys, containsAll(['persons', 'shoppingList', 'tasks', 'spaceSettings']));
+      expect(SyncRoutes.forScope(SyncScope.localOnly), isEmpty);
+    });
+
+    test('clanVirtualRoutes co clanPersons, clanEdges, treeEdits (upsertOnly)', () {
+      expect(clanVirtualRoutes.keys,
+          unorderedEquals(['clanPersons', 'clanEdges', 'treeEdits']));
+      for (final e in clanVirtualRoutes.entries) {
+        expect(e.value.jsonKey, e.key);
+        expect(e.value.defaultScope, SyncScope.clan);
+        expect(e.value.shape, RouteShape.list);
+        expect(e.value.idField, 'id');
+      }
+      expect(clanVirtualRoutes['clanPersons']!.upsertOnly, isFalse);
+      expect(clanVirtualRoutes['clanEdges']!.upsertOnly, isFalse);
+      expect(clanVirtualRoutes['treeEdits']!.upsertOnly, isTrue);
+    });
   });
 }

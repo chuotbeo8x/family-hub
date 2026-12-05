@@ -30,12 +30,7 @@ const _family = SyncScope.family;
 /// Khoá đã rút khỏi nhà ([retiredFromFamily]) không còn trong danh sách nên
 /// không được chiếu, tải, nghe hay so: shadow cũ của chúng rơi đi lúc nạp mà
 /// không sinh lệnh xoá, và thay đổi từ máy cũ ở `families/` bị bỏ qua.
-final List<SyncRoute> _routes = [
-  for (final r in syncRoutes.values)
-    if (r.defaultScope == SyncScope.family &&
-        !retiredFromFamily.contains(r.jsonKey))
-      r,
-];
+final List<SyncRoute> _routes = SyncRoutes.forScope(SyncScope.family);
 
 dynamic _deepCopy(dynamic v) {
   if (v is Map) {
@@ -153,7 +148,7 @@ Map<String, dynamic> _projectFamily(Map<String, dynamic> json) {
               e.key.toString(): _deepCopy(e.value),
         };
       case RouteShape.singleDoc:
-        if (r.familySubKey) {
+        if (r.spaceSubKey) {
           if (v is Map && v['family'] != null) {
             out[r.jsonKey] = {'family': _deepCopy(v['family'])};
           }
@@ -165,9 +160,9 @@ Map<String, dynamic> _projectFamily(Map<String, dynamic> json) {
   return out;
 }
 
-/// Giá trị singleDoc (với route [SyncRoute.familySubKey]: phần 'family').
+/// Giá trị singleDoc (với route [SyncRoute.spaceSubKey]: phần 'family').
 Object? _singleValue(SyncRoute r, Object? v) {
-  if (!r.familySubKey) return v;
+  if (!r.spaceSubKey) return v;
   return v is Map ? v['family'] : null;
 }
 
@@ -1027,7 +1022,7 @@ class SyncEngine {
           final l = _singleValue(r, lv);
           final s = _singleValue(r, sv);
           final v = resolve(r, l, s, rem, hasRemote: true);
-          if (r.familySubKey) {
+          if (r.spaceSubKey) {
             shadow[r.jsonKey] = {'family': _deepCopy(rem)};
             if (v != null && !_deepEq(v, l)) {
               partial[r.jsonKey] = {
@@ -1382,7 +1377,7 @@ class SyncEngine {
         for (final c in changes) {
           if (c.id != _singleDocId || c.data == null) continue;
           final rem = _unwrap(_strip(c.data!));
-          newShadow = r.familySubKey
+          newShadow = r.spaceSubKey
               ? {'family': _deepCopy(rem)}
               : _deepCopy(rem);
           final l = _singleValue(r, json[key]);
@@ -1390,7 +1385,7 @@ class SyncEngine {
             if (!_deepEq(l, rem)) pendingLeft = true;
             continue;
           }
-          newLocal = r.familySubKey
+          newLocal = r.spaceSubKey
               ? {
                   if (json[key] is Map)
                     ...Map<String, dynamic>.from(json[key] as Map),

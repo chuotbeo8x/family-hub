@@ -44,10 +44,11 @@ List<RemoteOp> diffForScope({
   required Map<String, dynamic> after,
   required SyncScope scope,
   required String basePath,
+  Iterable<SyncRoute>? routes,
 }) {
   final ops = <RemoteOp>[];
   if (scope == SyncScope.localOnly) return ops;
-  for (final route in syncRoutes.values) {
+  for (final route in routes ?? syncRoutes.values) {
     if (route.defaultScope == SyncScope.localOnly) continue;
     if (!after.containsKey(route.jsonKey)) continue;
     final path = '$basePath/${route.collection}';
@@ -152,13 +153,14 @@ void _diffMap(SyncRoute r, String path, Object? before, Object? after,
 
 void _diffSingle(SyncRoute r, String path, Object? before, Object? after,
     SyncScope scope, List<RemoteOp> ops) {
-  if (r.defaultScope != scope) return;
+  if (!r.spaceSubKey && r.defaultScope != scope) return;
+  if (scope == SyncScope.localOnly) return;
   var b = before;
   var a = after;
-  if (r.familySubKey) {
-    // Chỉ phần của gia đình; cá nhân và dòng họ không đi đường này.
-    a = a is Map ? a['family'] : null;
-    b = b is Map ? b['family'] : null;
+  if (r.spaceSubKey) {
+    // Chỉ phần của không gian đang đồng bộ; phần khác giữ trên máy.
+    a = a is Map ? a[scope.name] : null;
+    b = b is Map ? b[scope.name] : null;
     if (a == null) return;
   }
   if (_deepEq(a, b)) return;
@@ -189,7 +191,7 @@ Map<String, dynamic> mergeUndo({
       case RouteShape.mapOfDocs:
         out[k] = _mergeUndoMap(before[k], after[k], current[k]);
       case RouteShape.singleDoc:
-        out[k] = r.familySubKey
+        out[k] = r.spaceSubKey
             ? _mergeUndoMap(before[k], after[k], current[k])
             : (_deepEq(current[k], after[k]) ? before[k] : current[k]);
     }
