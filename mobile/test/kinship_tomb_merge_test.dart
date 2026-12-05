@@ -38,7 +38,7 @@ BranchPackage samplePackage() => BranchPackage(
 void main() {
   group('Kinship lookup', () {
     test('both directions and the nearest common ancestor', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       expect(kinshipCall(s, 'm5', 'm4'), 'Anh họ');
       expect(kinshipCall(s, 'm4', 'm5'), 'Em họ');
       expect(kinshipCall(s, 'm5', 'm6'), 'Vợ');
@@ -53,7 +53,7 @@ void main() {
 
   group('Tomb journey', () {
     test('graves grouped by cemetery, route through every point', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final groups = tombGroups(s.genealogy.members);
       expect(groups.length, 2);
       final dongSon = groups.entries
@@ -67,7 +67,7 @@ void main() {
     });
 
     test('grave condition is saved', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final m1 = s.genealogy.findMember('m1')!;
       s.genealogy.updateMember(
           m1.copyWith(graveStatus: 'needsRepair', graveStatusNote: 'Nứt bia'));
@@ -79,7 +79,7 @@ void main() {
 
   group('Branch merge', () {
     test('code round trip', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final code = exportBranch(s.genealogy, 'm3',
           senderId: 'm5', senderName: 'Hùng', clanName: 'Họ Nguyễn');
       final pkg = parseBranch(code)!;
@@ -89,7 +89,7 @@ void main() {
     });
 
     test('preview: green, yellow, red and skipped', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final pkg = samplePackage();
       final anchors = suggestAnchors(pkg, s.genealogy);
       expect(anchors.first.incoming.id, 'x1');
@@ -102,7 +102,7 @@ void main() {
     });
 
     test('merge needs every conflict answered, then can be undone', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final before = s.genealogy.members.length;
       final plan = planMerge(samplePackage(), 'x1', s.genealogy, 'm3');
       expect(s.applyBranchMerge(plan, {}), isNull);

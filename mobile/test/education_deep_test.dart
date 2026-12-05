@@ -11,7 +11,7 @@ void main() {
   final today = DateTime(now.year, now.month, now.day);
 
   test('a mistaken payment is taken back: due date and Thu chi', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.saveSchoolFee(SchoolFee(
         id: 'f1', personId: 'fm3', title: 'Học thêm Toán', amount: 800000,
         dueDate: dmy(today), repeat: 'monthly'));
@@ -30,7 +30,7 @@ void main() {
   });
 
   test('one result per term and school year', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     const a = TermResult(id: 'x1', personId: 'fm3', schoolYear: '2026–2027', term: 'Học kỳ I', average: 8);
     expect(s.saveTermResult(a), isTrue);
     expect(s.saveTermResult(const TermResult(id: 'x2', personId: 'fm3', schoolYear: '2026–2027', term: 'Học kỳ I')),
@@ -41,7 +41,7 @@ void main() {
   });
 
   test('reminder to write down the mark after an exam', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.addExamSchedule(ExamSchedule(
       id: 'ex1',
       studentName: 'An',
@@ -55,7 +55,7 @@ void main() {
   });
 
   test('an overdue fee shows in "Cần làm ngay"', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.saveSchoolFee(SchoolFee(
         id: 'late', personId: 'fm3', title: 'Quỹ lớp', amount: 200000,
         dueDate: dmy(today.subtract(const Duration(days: 4)))));

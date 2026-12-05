@@ -8,7 +8,7 @@ import 'package:family_hub/core/theme/app_theme.dart';
 import 'package:family_hub/features/senior/presentation/sos_screen.dart';
 
 FamilyHubState stateWith(List<SosContact> contacts, {String first = 'family'}) {
-  final s = FamilyHubState();
+  final s = FamilyHubState.sample();
   s.updateUserProfile(s.userProfile.copyWith(
     sosContacts: contacts,
     sosCallFirst: first,

@@ -125,6 +125,23 @@ class AuthAccount {
   const AuthAccount({
     this.id = 'acc_local_primary',
     this.provider = AuthProviderType.localGuest,
+    this.phone = '',
+    this.email = '',
+    this.displayName = '',
+    this.isVerified = false,
+    this.claimedPersonId,
+    this.onboardingCompleted = false,
+    this.isExploreMode = false,
+    this.lastLoginAtIso,
+    this.cloudUid,
+    this.cloudFamilyId,
+    this.cloudPersonId,
+    this.cloudLevel,
+  });
+
+  const AuthAccount.sample({
+    this.id = 'acc_local_primary',
+    this.provider = AuthProviderType.localGuest,
     this.phone = '0987.654.321',
     this.email = 'hung.nguyen@familyhub.vn',
     this.displayName = 'Nguyễn Hùng',
@@ -214,7 +231,7 @@ class AuthAccount {
         ),
         phone: json['phone'] as String? ?? '',
         email: json['email'] as String? ?? '',
-        displayName: json['displayName'] as String? ?? 'Thành viên',
+        displayName: json['displayName'] as String? ?? '',
         isVerified: json['isVerified'] as bool? ?? false,
         claimedPersonId: json['claimedPersonId'] as String?,
         onboardingCompleted: json['onboardingCompleted'] as bool? ?? true,

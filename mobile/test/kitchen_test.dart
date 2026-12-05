@@ -6,7 +6,7 @@ import 'package:family_hub/core/state/app_state.dart';
 void main() {
   group('Menu by real date', () {
     test('this week has dinners; tonight comes from the menu', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final monday = weekStartOf(DateTime.now());
       expect(s.dishesFor(monday, 'toi'), ['Cá kho tộ', 'Rau muống luộc', 'Canh chua']);
       final today = DateTime.now();
@@ -17,14 +17,14 @@ void main() {
     });
 
     test('a new dish joins the family dishes', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       s.setDishes(DateTime(2027, 1, 4), 'toi', ['Bún chả']);
       expect(s.dishByName('bun cha'), isNotNull);
       expect(s.dishByName('Bún chả')!.ingredients, isEmpty);
     });
 
     test('copy last week keeps days already planned', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final monday = weekStartOf(DateTime.now());
       final next = monday.add(const Duration(days: 7));
       s.setDishes(next, 'toi', ['Phở bò']);
@@ -35,14 +35,14 @@ void main() {
     });
 
     test('renaming a dish renames it in the menu', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final d = s.dishByName('Canh chua')!;
       s.saveDish(d.copyWith(name: 'Canh chua cá lóc'));
       expect(s.dishesFor(weekStartOf(DateTime.now()), 'toi'), contains('Canh chua cá lóc'));
     });
 
     test('old saves: the 7 weekday lines become this week', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final j = s.toJson()
         ..remove('menu')
         ..['weeklyMeals'] = {'Thứ 3': 'Bún riêu + Chả lá lốt'};
@@ -67,7 +67,7 @@ void main() {
     });
 
     test('same item still to buy is merged', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final before = s.pendingShopping.length;
       expect(s.addShoppingText('cà chua 1kg, Cà Chua 500g'), 1);
       expect(s.pendingShopping.length, before + 1);
@@ -77,7 +77,7 @@ void main() {
     });
 
     test('from the menu: ingredients, not dish names; skips what is on the list', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final thursday = weekStartOf(DateTime.now()).add(const Duration(days: 3));
       final needs = s.shoppingNeedsFor([thursday]);
       // Thịt bò xào ớt chuông + Canh cua mồng tơi; cua and mồng tơi are listed.
@@ -90,14 +90,14 @@ void main() {
     });
 
     test('dishes without ingredients are listed to fill in', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final d = DateTime(2027, 2, 1);
       s.setDishes(d, 'toi', ['Bún chả']);
       expect(s.shoppingNeedsFor([d]).dishesWithout, ['Bún chả']);
     });
 
     test('clear bought without an expense', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final expenses = s.expenses.length;
       expect(s.boughtShoppingItems, isNotEmpty);
       s.clearBoughtShopping();
@@ -106,7 +106,7 @@ void main() {
     });
 
     test('item details survive save and load', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final i = s.pendingShopping.first;
       s.updateShoppingItem(i.copyWith(quantity: '2 kg', note: 'Chợ Hôm', price: 120000));
       final back = FamilyHubState()..importBackupJson(s.exportBackupJson());

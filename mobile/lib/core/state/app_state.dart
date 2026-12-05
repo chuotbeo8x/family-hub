@@ -1843,8 +1843,1478 @@ class FamilyHubState extends ChangeNotifier {
     this.genealogy.actorName = () => actingDisplayName;
     _initDefaultSpaceInstances();
     _rebuildPersonRegistry();
-    if (withDemoExtras) _addDemoExtras();
-    _scheduleInitialAlarms();
+  }
+
+  /// Creates a workspace pre-populated with Vietnamese sample data for tests
+  /// and "Dùng thử" explore mode.
+  factory FamilyHubState.sample({
+    LocalAlarmService? alarmService,
+    LocalKeyValueStore? storage,
+    VaultCryptoService? cryptoService,
+    GenealogyState? genealogy,
+    bool? withDemoExtras,
+    bool isExploreMode = false,
+  }) {
+    final state = FamilyHubState(
+      alarmService: alarmService,
+      storage: storage,
+      cryptoService: cryptoService,
+      genealogy: genealogy ?? GenealogyState.sample(),
+    );
+    state._loadSampleSeed(
+      withDemoExtras: withDemoExtras,
+      isExploreMode: isExploreMode,
+    );
+    return state;
+  }
+
+  void _loadSampleSeed({
+    bool? withDemoExtras,
+    bool isExploreMode = false,
+  }) {
+    _authAccount = AuthAccount.sample(isExploreMode: isExploreMode);
+    _appSettings = const AppSettings.sample();
+    _userProfile = const UserProfileSettings.sample();
+    _spaceSettings
+      ..clear()
+      ..addAll(SpaceSettings.createSampleDefaults());
+    _clanEnabled = true;
+    _spaceInstances.clear();
+    _activeSpaceInstanceIds
+      ..[AppSpace.personal] = 'personal_default'
+      ..[AppSpace.family] = 'family_default'
+      ..[AppSpace.clan] = 'clan_default';
+    _persons.clear();
+
+    _tasks
+      ..clear()
+      ..addAll([
+        HouseholdTask(
+          id: 'task_1',
+          title: 'Thay lõi lọc nước RO số 1, 2, 3 ở bếp',
+          assignee: 'Nguyễn Hùng',
+          assigneeIds: const ['fm1'],
+          dueDate: _todayDdMmYyyy(),
+          recurrence: 'Hằng tháng',
+          category: 'Việc nhà',
+          note: 'Mua bộ lõi Karofi chính hãng, nhớ xả nước 15 phút sau khi thay.',
+          spaceOwner: AppSpace.family,
+        ),
+        HouseholdTask(
+          id: 'task_2',
+          title: 'Tổng vệ sinh phòng khách & giặt rèm cửa cuối tuần',
+          assignee: 'Nguyễn Hùng, Trần Thị Mai',
+          assigneeIds: const ['fm1', 'fm2'],
+          dueDate: _todayDdMmYyyy(),
+          recurrence: 'Hằng tuần',
+          category: 'Việc nhà',
+          note: 'Chia nhau lau quạt trần và hút bụi ghế sofa.',
+          spaceOwner: AppSpace.family,
+        ),
+        HouseholdTask(
+          id: 'task_5',
+          title: 'Chuẩn bị thực đơn ăn dặm & mua trái cây cho Bé Bắp',
+          assignee: 'Trần Thị Mai',
+          assigneeIds: const ['fm2'],
+          dueDate: _todayDdMmYyyy(),
+          recurrence: 'Hằng ngày',
+          category: 'Việc nhà',
+          note: 'Ưu tiên bơ sáp, chuối chín và sữa chua không đường.',
+          spaceOwner: AppSpace.family,
+        ),
+        HouseholdTask(
+          id: 'task_3',
+          title: 'Đọc 20 trang sách & đi bộ 30 phút buổi tối',
+          assignee: 'Nguyễn Hùng',
+          assigneeIds: const ['self'],
+          dueDate: _todayDdMmYyyy(),
+          recurrence: 'Hằng ngày',
+          category: 'Cá nhân',
+          note: 'Duy trì thói quen sức khỏe cá nhân.',
+          spaceOwner: AppSpace.personal,
+        ),
+        const HouseholdTask(
+          id: 'task_4',
+          title: 'Kiểm tra & dọn dẹp bàn thờ tổ trước ngày giỗ Chi 2',
+          assignee: 'Nguyễn Khắc Cường, Nguyễn Hùng',
+          assigneeIds: ['cm1', 'cm3'],
+          dueDate: '02/12/2026',
+          recurrence: 'Một lần',
+          category: 'Việc họ',
+          note: 'Chuẩn bị hương, hoa cúc vàng, chè khô và trầu cau mới.',
+          spaceOwner: AppSpace.clan,
+        ),
+      ]);
+
+    _plans
+      ..clear()
+      ..addAll(const [
+        FamilyPlan(
+          id: 'plan_1',
+          title: 'Kế hoạch du lịch Đà Nẵng – Hội An dịp hè cho cả nhà',
+          startDate: '12/06/2027',
+          endDate: '16/06/2027',
+          leader: 'Trần Thị Mai',
+          leaderId: 'fm2',
+          budgetVnd: 22000000,
+          spentVnd: 6500000,
+          note: 'Ưu tiên khách sạn gần biển Mỹ Khê có hồ bơi cho Bé Bắp và ông bà nghỉ thoải mái.',
+          spaceOwner: AppSpace.family,
+          steps: [
+            PlanStep(
+                id: 'ps_1',
+                title: 'Đặt vé máy bay khứ hồi cho cả gia đình',
+                assignee: 'Nguyễn Hùng',
+                assigneeId: 'fm1',
+                done: true),
+            PlanStep(
+                id: 'ps_2',
+                title: 'Chốt phòng khách sạn 4 đêm gần biển Mỹ Khê',
+                assignee: 'Trần Thị Mai',
+                assigneeId: 'fm2',
+                done: false),
+            PlanStep(
+                id: 'ps_3',
+                title: 'Chuẩn bị thuốc men, kem chống nắng & đồ bơi cho bé',
+                assignee: 'Trần Thị Mai',
+                assigneeId: 'fm2',
+                done: false),
+          ],
+        ),
+        FamilyPlan(
+          id: 'plan_2',
+          title: 'Lo Lễ Giỗ Tổ Đại Tộc & họp họ 2026',
+          startDate: '05/11/2026',
+          endDate: '03/12/2026',
+          leader: 'Nguyễn Khắc Cường',
+          leaderId: 'cm1',
+          budgetVnd: 18000000,
+          spentVnd: 5000000,
+          note: 'Dự kiến 12 mâm cỗ tại Nhà thờ Tổ Đông Sơn, mời đủ 3 chi về họp mặt và trao Quỹ Khuyến học.',
+          spaceOwner: AppSpace.clan,
+          steps: [
+            PlanStep(
+                id: 'ps_c1',
+                title: 'Gửi giấy mời & xác nhận số lượng các chi tham dự',
+                assignee: 'Nguyễn Hùng',
+                assigneeId: 'cm3',
+                done: true),
+            PlanStep(
+                id: 'ps_c2',
+                title: 'Đặt thực phẩm & phân công bếp nấu 12 mâm cỗ',
+                assignee: 'Nguyễn Minh Tuấn',
+                assigneeId: 'cm2',
+                done: false),
+            PlanStep(
+                id: 'ps_c3',
+                title: 'In danh sách Sổ Vàng & chuẩn bị phong bì Quỹ Khuyến học',
+                assignee: 'Nguyễn Minh Tuấn',
+                assigneeId: 'cm2',
+                done: false),
+          ],
+        ),
+        FamilyPlan(
+          id: 'plan_clan_2',
+          title: 'Tu sửa mái và sân Nhà thờ Tổ',
+          startDate: '15/01/2027',
+          endDate: '15/03/2027',
+          leader: 'Nguyễn Khắc Cường',
+          leaderId: 'cm1',
+          budgetVnd: 120000000,
+          spentVnd: 0,
+          note: 'Mái ngói dột hai gian bên, sân lát gạch bị lún. Làm xong trước Thanh minh.',
+          spaceOwner: AppSpace.clan,
+          steps: [
+            PlanStep(id: 'ps_t1', title: 'Khảo sát hiện trạng, chụp ảnh', assignee: 'Nguyễn Minh Tuấn', assigneeId: 'cm2', done: true),
+            PlanStep(id: 'ps_t2', title: 'Xin báo giá ít nhất 2 nơi', assignee: 'Nguyễn Minh Tuấn', assigneeId: 'cm2', done: false),
+            PlanStep(id: 'ps_t3', title: 'Họp họ thống nhất hạng mục và mở đợt quỹ', assignee: 'Nguyễn Khắc Cường', assigneeId: 'cm1', done: false),
+            PlanStep(id: 'ps_t4', title: 'Xem ngày khởi công, làm lễ xin phép tổ tiên', assignee: 'Nguyễn Khắc Cường', assigneeId: 'cm1', done: false),
+            PlanStep(id: 'ps_t5', title: 'Nghiệm thu, báo cáo chi phí', assignee: 'Nguyễn Hùng', assigneeId: 'cm3', done: false),
+          ],
+        ),
+        FamilyPlan(
+          id: 'plan_3',
+          title: 'Kế hoạch hoàn thành chứng chỉ chuyên môn & quỹ dự phòng',
+          startDate: '01/12/2026',
+          endDate: '30/03/2027',
+          leader: 'Nguyễn Hùng',
+          leaderId: 'self',
+          budgetVnd: 6000000,
+          spentVnd: 2000000,
+          note: 'Mỗi tuần dành 4 buổi tối ôn tập, trích 2 triệu/tháng vào quỹ học tập.',
+          spaceOwner: AppSpace.personal,
+          steps: [
+            PlanStep(
+                id: 'ps_p1',
+                title: 'Đăng ký khóa học & tải giáo trình ôn luyện',
+                assignee: 'Nguyễn Hùng',
+                assigneeId: 'self',
+                done: true),
+            PlanStep(
+                id: 'ps_p2',
+                title: 'Hoàn thành 3 đề thi thử đạt trên 85%',
+                assignee: 'Nguyễn Hùng',
+                assigneeId: 'self',
+                done: false),
+          ],
+        ),
+      ]);
+
+    _heritageArticles
+      ..clear()
+      ..addAll(const [
+        HeritageArticle(
+          id: 'her_1',
+          title: 'Văn khấn Ngày Giỗ Gia Tiên (Bản chuẩn Đại Tộc Nguyễn Văn)',
+          category: 'Văn cúng',
+          author: 'Bác Cả Nguyễn Khắc Cường biên soạn',
+          summary:
+              'Bài văn khấn trang trọng dùng trong các ngày giỗ cụ tổ, ông bà tại Nhà thờ Họ và tại gia.',
+          updatedAt: '20/11/2026',
+          pinned: true,
+          spaceOwner: AppSpace.clan,
+          occasions: ['Giỗ'],
+          content: '''Nam mô A Di Đà Phật! (3 lần)
+
+Con lạy chín phương Trời, mười phương Chư Phật, Chư Phật mười phương.
+Con kính lạy Đức Hoàng Thiên Hậu Thổ chư vị Tôn thần.
+Con kính lạy ngài Đông Trù Tư mệnh Táo phủ Thần quân.
+Con kính lạy các ngài Thần linh, Thổ địa cai quản trong xứ này.
+Con kính lạy Tổ tiên nội ngoại họ Nguyễn Văn chư vị chân linh.
+
+Hôm nay là {Ngày Âm lịch hôm nay}, năm {Năm Can Chi}, nhằm ngày Chính kỵ của ... (húy danh cụ/ông/bà).
+Tín chủ (chúng) con là: {Họ tên gia chủ} cùng toàn thể con cháu trong gia tộc, cư ngụ tại: {Địa chỉ nhà}.
+
+Nhân ngày húy nhật, nhớ ơn sâu nghĩa nặng công đức sinh thành dưỡng dục, chúng con thành tâm sắm sửa lễ vật, hương hoa trà quả, thắp nén tâm hương dâng lên trước án.
+
+Cúi xin chân linh các cụ Tổ tiên, ông bà thương xót con cháu, giáng lâm trước án, chứng giám lòng thành, thụ hưởng lễ vật. Phù hộ độ trì cho toàn thể con cháu trong họ mạnh khỏe bình an, gia đạo hưng thịnh, con cháu hiếu thảo học hành tấn tới, mọi sự hanh thông.
+
+Chúng con lễ bạc tâm thành, cúi xin chứng giám!
+Nam mô A Di Đà Phật! (3 lần)''',
+        ),
+        HeritageArticle(
+          id: 'her_2',
+          title: 'Quy ước xưng hô, lễ nghi & nếp tổ chức Giỗ Họ hàng năm',
+          category: 'Gia phong',
+          author: 'Hội đồng Gia tộc Chi 1 & Chi 2',
+          summary:
+              'Những điều con cháu cần nhớ về thứ bậc vai vế theo đời, cách thưa gửi và tinh thần đoàn kết khi họp họ.',
+          updatedAt: '15/11/2026',
+          pinned: true,
+          spaceOwner: AppSpace.clan,
+          content: '''1. Về thứ bậc xưng hô trong họ:
+- Trong họ luôn giữ nếp gọi theo vai vế đời (không phân biệt tuổi tác chênh lệch), kính trên nhường dưới để giữ tôn ti trật tự.
+- Con cháu đi xa về quê dịp lễ Tết, Giỗ Tổ cần vào Nhà thờ Tổ thắp hương trình báo trước rồi mới sang thăm hỏi các bác, các chú.
+
+2. Về lễ vật & tổ chức cỗ giỗ:
+- Tổ chức gọn gàng, ấm cúng, tránh phô trương lãng phí; đề cao sự sum vầy để các thế hệ trẻ biết mặt, nhớ tên nhau.
+- Các cháu đạt thành tích học tập xuất sắc trong năm nộp giấy khen trước ngày Giỗ Tổ 10 ngày để Ban Khuyến học ghi tên vào Sổ Vàng.
+
+3. Lời dặn của các cụ:
+"Anh em hòa thuận là phúc lớn nhất của dòng họ. Dù đi đâu làm gì cũng nhớ ngày giỗ Tổ và giữ chữ tín, chữ hiếu."''',
+        ),
+        HeritageArticle(
+          id: 'her_3',
+          title: 'Ký ức Nhà thờ Tổ Đông Sơn & hành trình lập nghiệp của Chi 2',
+          category: 'Ký ức',
+          author: 'Ông Nguyễn Minh Tuấn ghi chép',
+          summary:
+              'Ghi lại dấu mốc dựng lại mái ngói Nhà thờ Tổ năm 1998 và những câu chuyện xưa của Cụ Tổ Đời 1.',
+          updatedAt: '10/11/2026',
+          pinned: false,
+          spaceOwner: AppSpace.clan,
+          content: '''Ngôi Nhà thờ Tổ tại xã Đông Sơn được các cụ xây dựng từ những năm đầu thế kỷ XX với ba gian gỗ xoan ngâm bùn bền chắc qua nhiều mùa bão lũ.
+
+Năm 1998, con cháu cả hai chi cùng nhau góp công, góp của lợp lại toàn bộ mái ngói mũi hài và lát sân gạch Bát Tràng đỏ như ngày nay. Bức hoành phi "Đức Lưu Quang" treo chính giữa gian thờ được Cụ Khởi Tổ thỉnh về với mong ước con cháu đời sau luôn sống ngay thẳng, đức độ.
+
+Mỗi dịp Thanh minh và Giỗ Tổ tháng Chạp, sân gạch trước nhà thờ lại rộn rã tiếng cười của ba, bốn thế hệ quây quần bên nồi bánh chưng và mâm cơm họ.''',
+        ),
+        HeritageArticle(
+          id: 'her_4',
+          title: 'Văn khấn Rằm & Mùng 1 hằng tháng tại gia',
+          category: 'Văn cúng',
+          author: 'Trần Thị Mai sưu tầm',
+          summary:
+              'Bài khấn ngắn gọn, dễ đọc cho các ngày Sóc (Mùng 1) và Vọng (Ngày Rằm) tại bàn thờ gia đình.',
+          updatedAt: '18/11/2026',
+          pinned: true,
+          spaceOwner: AppSpace.family,
+          occasions: ['Rằm'],
+          content: '''Nam mô A Di Đà Phật! (3 lần)
+
+Con kính lạy chín phương Trời, mười phương Chư Phật, Chư Phật mười phương.
+Con kính lạy ngài Bản cảnh Thành hoàng, ngài Bản xứ Thổ địa, ngài Bản gia Táo quân cùng chư vị Tôn thần.
+Con kính lạy Tổ tiên, Ông Bà nội ngoại hai bên gia tộc.
+
+Hôm nay là {Ngày Âm lịch hôm nay}, năm {Năm Can Chi}.
+Tín chủ con là: {Họ tên gia chủ} cùng gia đình, ngụ tại: {Địa chỉ nhà}.
+
+Thành tâm sửa biện hương hoa, lễ vật, trà quả, đốt nén hương thơm dâng lên trước án. Cúi xin chư vị Tôn thần và Gia tiên chứng giám lòng thành, thụ hưởng lễ vật, phù hộ độ trì cho toàn gia chúng con luôn mạnh khỏe, bình an, công việc thuận lợi, con cái chăm ngoan học giỏi, gia đình hòa thuận ấm êm.
+
+Nam mô A Di Đà Phật! (3 lần)''',
+        ),
+        HeritageArticle(
+          id: 'her_5',
+          title: 'Kinh nghiệm chuẩn bị 5 mâm cỗ giỗ tại nhà gọn nhẹ & đủ vị',
+          category: 'Kinh nghiệm',
+          author: 'Trần Thị Mai chia sẻ',
+          summary:
+              'Định lượng thực phẩm thực tế, thứ tự sơ chế từ tối hôm trước để sáng hôm sau làm cỗ không bị cập rập.',
+          updatedAt: '08/11/2026',
+          pinned: false,
+          spaceOwner: AppSpace.family,
+          content: '''Thực đơn chuẩn 5 mâm (mỗi mâm 6 người) dễ làm, ai cũng thích:
+1. Gà ta luộc lá chanh: 3 con (~2kg/con), chia đĩa đều 5 mâm + 1 đĩa cúng riêng.
+2. Nem rán truyền thống: 70–75 chiếc (cuốn sẵn từ tối hôm trước, chiên sơ 1 lần, gần ăn chiên giòn lại).
+3. Bò sốt vang hoặc thịt đông/giò lụa: 1,5 kg bắp bò hầm sẵn từ tối hôm trước càng mềm thơm.
+4. Canh bóng thập cẩm hoặc canh măng móng giò: ninh nước dùng xương từ sáng sớm.
+5. Nộm su hào cà rốt tai heo + rau xào thập cẩm cho đỡ ngán.
+6. Xôi gấc / xôi đỗ xanh: 1,5 kg gạo nếp cái hoa vàng (ngâm từ tối hôm trước).
+
+Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn phụ từ tối hôm trước giúp sáng hôm sau tiết kiệm hơn 1 tiếng đồng hồ.''',
+        ),
+      ]);
+
+    _careLastContactedIso
+      ..clear()
+      ..addAll({
+        'fm5': DateTime.now().subtract(const Duration(days: 6)).toIso8601String(),
+        'cm1': DateTime.now().subtract(const Duration(days: 15)).toIso8601String(),
+        'cm2': DateTime.now().subtract(const Duration(days: 7)).toIso8601String(),
+      });
+
+    _loveMessages
+      ..clear()
+      ..add(
+        const LoveMessage(
+          id: 'lm_1',
+          sender: 'Con Trai (Hùng)',
+          recipient: 'Bà Nguyễn Thị Hoa',
+          message:
+              'Mẹ ơi mẹ nhớ giữ ấm và ăn cơm đúng giờ nhé ạ. Tối con xong việc con gọi mẹ nha!',
+          timestampLabel: 'Hôm nay, 08:30',
+        ),
+      );
+
+    _savedNotifications
+      ..clear()
+      ..addAll(const [
+        HubNotification(
+          id: 'notif_seed_clan_1',
+          space: AppSpace.clan,
+          priority: NotificationPriority.p2Reminder,
+          category: NotificationCategory.anniversary,
+          title: 'Trưởng họ thông báo họp trù bị Giỗ Tổ Đại Tộc',
+          body: 'Bác Cả Nguyễn Khắc Cường đã ghim lịch họp & mở đăng ký số lượng mâm cỗ.',
+          createdAtIso: '2026-11-26T08:00:00.000',
+          timeLabel: 'Hôm nay, 08:00',
+          actionType: NotificationActionType.openRsvp,
+          actionTargetId: 'inv_1',
+          actionLabel: 'Trả lời lời mời',
+        ),
+        HubNotification(
+          id: 'notif_seed_fam_1',
+          space: AppSpace.family,
+          priority: NotificationPriority.p3Social,
+          category: NotificationCategory.message,
+          title: 'Trần Thị Mai vừa nhắn trong Góc Gia Đình',
+          body: 'Anh ơi chiều nay nhớ mua sữa cho Bắp 420k quỹ gia đình nhé!',
+          createdAtIso: '2026-11-26T09:15:00.000',
+          timeLabel: 'Hôm nay, 09:15',
+          actionType: NotificationActionType.openMessages,
+          actionTargetId: 'familyChat',
+          actionLabel: 'Xem tin nhắn',
+        ),
+      ]);
+
+    _familyMessages
+      ..clear()
+      ..addAll(const [
+        FamilyMessage(
+          id: 'fmsg_1',
+          channel: MessageChannelType.familyChat,
+          senderPersonId: 'm6',
+          senderName: 'Trần Thị Mai',
+          recipientName: 'Cả nhà',
+          content: 'Anh ơi chiều nay tan làm nhớ mua sữa cho Bắp 420k quỹ gia đình nhé!',
+          createdAtIso: '2026-11-26T09:15:00.000',
+          timeLabel: 'Hôm nay, 09:15',
+          isPinned: true,
+          readByPersonIds: ['m6'],
+          reactions: {
+            '❤️': ['m5'],
+          },
+          detectedExpenseAmount: 420000,
+          detectedExpenseTitle: 'Mua sữa cho Bắp',
+        ),
+        FamilyMessage(
+          id: 'fmsg_2',
+          channel: MessageChannelType.familyChat,
+          senderPersonId: 'm5',
+          senderName: 'Nguyễn Hùng',
+          recipientName: 'Cả nhà',
+          content: 'Cuối tuần này mình mời Ông Bà sang ăn lẩu gà lá é lúc 11h30 nhé cả nhà.',
+          createdAtIso: '2026-11-26T07:40:00.000',
+          timeLabel: 'Hôm nay, 07:40',
+          readByPersonIds: ['m5', 'm6'],
+          reactions: {
+            '👍': ['m6', 'm8'],
+          },
+          linkedEventId: 'inv_2',
+        ),
+        FamilyMessage(
+          id: 'cmsg_1',
+          channel: MessageChannelType.clanBroadcast,
+          senderPersonId: 'm4',
+          senderName: 'Bác Cả Nguyễn Khắc Cường',
+          recipientName: 'Toàn thể Đại Tộc',
+          content:
+              'Kính báo bà con các Chi: Lễ Giỗ Tổ Đại Tộc tổ chức tập trung tại Nhà thờ Tổ Đông Sơn. Đề nghị các hộ xác nhận số người tham dự trước ngày 02/12 để Ban Trị sự đặt đủ mâm cỗ chu đáo.',
+          createdAtIso: '2026-11-26T08:00:00.000',
+          timeLabel: 'Hôm nay, 08:00',
+          isPinned: true,
+          readByPersonIds: ['m4', 'p_tuan'],
+          reactions: {
+            '🙏': ['m5', 'p_tuan'],
+          },
+          linkedEventId: 'inv_1',
+        ),
+        FamilyMessage(
+          id: 'smsg_1',
+          channel: MessageChannelType.seniorMailbox,
+          senderPersonId: 'm5',
+          senderName: 'Nguyễn Hùng',
+          recipientName: 'Ông Bà Nội',
+          content: 'Bố mẹ nhớ uống thuốc huyết áp sau bữa sáng nhé, cuối tuần con đưa Bé Bắp sang chơi ạ!',
+          createdAtIso: '2026-11-26T07:15:00.000',
+          timeLabel: 'Hôm nay, 07:15',
+          readByPersonIds: ['m5'],
+          reactions: {
+            '❤️': ['p_hoa'],
+          },
+        ),
+        FamilyMessage(
+          id: 'smsg_1_r1',
+          channel: MessageChannelType.seniorMailbox,
+          senderPersonId: 'p_hoa',
+          senderName: 'Bà Nguyễn Thị Hoa',
+          recipientName: 'Nguyễn Hùng',
+          content: 'Mẹ uống rồi con ạ. Cuối tuần nhớ đưa cháu sang nhé.',
+          createdAtIso: '2026-11-26T07:45:00.000',
+          timeLabel: 'Hôm nay, 07:45',
+          readByPersonIds: ['p_hoa'],
+          threadRootId: 'smsg_1',
+        ),
+        FamilyMessage(
+          id: 'fmsg_2_r1',
+          channel: MessageChannelType.familyChat,
+          senderPersonId: 'm6',
+          senderName: 'Trần Thị Mai',
+          recipientName: 'Nguyễn Hùng',
+          content: 'Dạ được anh, để em đặt gà ở chợ.',
+          createdAtIso: '2026-11-26T08:05:00.000',
+          timeLabel: 'Hôm nay, 08:05',
+          readByPersonIds: ['m6', 'm5'],
+          threadRootId: 'fmsg_2',
+        ),
+        FamilyMessage(
+          id: 'fmsg_2_r2',
+          channel: MessageChannelType.familyChat,
+          senderPersonId: 'm8',
+          senderName: 'Nguyễn Minh An',
+          recipientName: 'Nguyễn Hùng',
+          content: 'Con về kịp ạ, con mua thêm rau.',
+          createdAtIso: '2026-11-26T08:30:00.000',
+          timeLabel: 'Hôm nay, 08:30',
+          readByPersonIds: ['m8'],
+          threadRootId: 'fmsg_2',
+        ),
+        FamilyMessage(
+          id: 'dmsg_1',
+          channel: MessageChannelType.direct,
+          senderPersonId: 'm6',
+          senderName: 'Trần Thị Mai',
+          recipientName: 'Nguyễn Hùng',
+          content: 'Anh nhớ mang giấy tờ xe khi đi đăng kiểm nhé.',
+          createdAtIso: '2026-11-26T10:05:00.000',
+          timeLabel: 'Hôm nay, 10:05',
+          readByPersonIds: ['m6'],
+          participantIds: ['m5', 'm6'],
+        ),
+      ]);
+
+    _invitations
+      ..clear()
+      ..addAll(const [
+        EventInvitation(
+          id: 'inv_1',
+          eventKey: 'ev_4@2026',
+          title: 'Lễ Giỗ Tổ Đại Tộc',
+          eventDateIso: '2026-12-03T10:00:00.000',
+          dateLabel: 'Thứ Năm 03/12/2026 · 25/10 âm',
+          space: AppSpace.clan,
+          hostPersonId: 'm4',
+          hostName: 'Nguyễn Khắc Cường',
+          inviteeIds: ['p_tuan', 'm5'],
+          deadlineIso: '2026-12-02T00:00:00.000',
+          seatsPerTable: 6,
+          note: 'Tập trung tại Nhà thờ Tổ Đông Sơn lúc 10:00.',
+          messageId: 'cmsg_1',
+          createdAtIso: '2026-11-26T08:00:00.000',
+        ),
+        EventInvitation(
+          id: 'inv_2',
+          eventKey: 'ev_2',
+          title: 'Bữa cơm cuối tuần mời Ông Bà sang chơi',
+          eventDateIso: '2026-11-29T11:30:00.000',
+          dateLabel: 'Chủ Nhật 29/11/2026 · 21/10 âm',
+          space: AppSpace.family,
+          hostPersonId: 'm5',
+          hostName: 'Nguyễn Hùng',
+          inviteeIds: ['m6', 'm8', 'p_hoa'],
+          deadlineIso: '2026-11-28T00:00:00.000',
+          seatsPerTable: 6,
+          note: 'Lẩu gà lá é, đón Ông Bà lúc 10:00.',
+          messageId: 'fmsg_2',
+          createdAtIso: '2026-11-26T07:40:00.000',
+        ),
+      ]);
+
+    _eventRsvps
+      ..clear()
+      ..addAll(const [
+        EventRsvp(
+          id: 'rsvp_1',
+          eventId: 'inv_1',
+          eventTitle: 'Lễ Giỗ Tổ Đại Tộc',
+          space: AppSpace.clan,
+          personId: 'm4',
+          personName: 'Bác Cả Nguyễn Khắc Cường',
+          status: RsvpStatus.going,
+          adultsCount: 4,
+          childrenCount: 1,
+          note: 'Chi 1 có mặt từ 07:30 chuẩn bị lễ vật',
+          updatedAtIso: '2026-11-26T08:10:00.000',
+        ),
+        EventRsvp(
+          id: 'rsvp_2',
+          eventId: 'inv_1',
+          eventTitle: 'Lễ Giỗ Tổ Đại Tộc',
+          space: AppSpace.clan,
+          personId: 'p_tuan',
+          personName: 'Nguyễn Minh Tuấn',
+          status: RsvpStatus.going,
+          adultsCount: 2,
+          childrenCount: 2,
+          note: 'Phụ trách mang Sổ Vàng Khuyến Học',
+          updatedAtIso: '2026-11-26T08:30:00.000',
+        ),
+        EventRsvp(
+          id: 'rsvp_3',
+          eventId: 'inv_2',
+          eventTitle: 'Bữa cơm cuối tuần mời Ông Bà sang chơi',
+          space: AppSpace.family,
+          personId: 'm6',
+          personName: 'Trần Thị Mai',
+          status: RsvpStatus.going,
+          adultsCount: 2,
+          childrenCount: 2,
+          note: 'Đặt sẵn gà ta và lá é tươi',
+          updatedAtIso: '2026-11-26T08:45:00.000',
+        ),
+      ]);
+
+    _medicineDoses
+      ..clear()
+      ..addAll(const [
+        MedicineDose(
+          alarmId: 101,
+          title: 'Thuốc Uống Sáng',
+          timeLabel: '08:00',
+          dosage: '1 viên Amlodipine 5mg (Huyết áp) - Sau ăn sáng',
+          memberName: 'Bố Dũng / Ông Nội',
+          spaceOwner: AppSpace.family,
+        ),
+        MedicineDose(
+          alarmId: 102,
+          title: 'Thuốc Uống Tối',
+          timeLabel: '20:00',
+          dosage: '1 viên Canxi & Vitamin D3 - Sau ăn tối',
+          memberName: 'Mẹ Hoa / Bà Nội',
+          memberIds: ['fm5'],
+          spaceOwner: AppSpace.family,
+        ),
+        MedicineDose(
+          alarmId: 103,
+          title: 'Vitamin Tổng Hợp & Omega 3',
+          timeLabel: '07:30',
+          dosage: '1 viên sau bữa sáng',
+          memberName: 'Nguyễn Hùng',
+          memberIds: ['fm1'],
+          spaceOwner: AppSpace.personal,
+        ),
+      ]);
+
+    _dishes
+      ..clear()
+      ..addAll(const [
+        KitchenDish(id: 'd_cakho', name: 'Cá kho tộ', ingredients: ['Cá basa', 'Nước màu', 'Hành khô', 'Ớt']),
+        KitchenDish(id: 'd_raumuong', name: 'Rau muống luộc', ingredients: ['Rau muống', 'Chanh']),
+        KitchenDish(id: 'd_canhchua', name: 'Canh chua', ingredients: ['Cá', 'Cà chua', 'Dứa', 'Dọc mùng', 'Me']),
+        KitchenDish(id: 'd_garang', name: 'Gà rang gừng', ingredients: ['Thịt gà', 'Gừng', 'Hành khô']),
+        KitchenDish(id: 'd_dauphu', name: 'Đậu phụ sốt cà chua', ingredients: ['Đậu phụ', 'Cà chua', 'Hành lá']),
+        KitchenDish(id: 'd_suon', name: 'Sườn xào chua ngọt', ingredients: ['Sườn non', 'Cà chua', 'Dứa']),
+        KitchenDish(id: 'd_canhbi', name: 'Canh bí xanh tôm', ingredients: ['Bí xanh', 'Tôm']),
+        KitchenDish(id: 'd_bo', name: 'Thịt bò xào ớt chuông', ingredients: ['Thịt bò', 'Ớt chuông', 'Tỏi']),
+        KitchenDish(id: 'd_canhcua', name: 'Canh cua mồng tơi', ingredients: ['Cua đồng xay', 'Rau mồng tơi']),
+        KitchenDish(id: 'd_tomrim', name: 'Tôm rim thịt', ingredients: ['Tôm', 'Thịt ba chỉ']),
+        KitchenDish(id: 'd_caichip', name: 'Cải chíp xào nấm', ingredients: ['Cải chíp', 'Nấm hương']),
+        KitchenDish(id: 'd_lauga', name: 'Lẩu gà lá é', ingredients: ['Gà ta', 'Lá é', 'Bún', 'Nấm']),
+      ]);
+
+    final monday = weekStartOf(DateTime.now());
+    const week = [
+      ['Cá kho tộ', 'Rau muống luộc', 'Canh chua'],
+      ['Gà rang gừng', 'Đậu phụ sốt cà chua'],
+      ['Sườn xào chua ngọt', 'Canh bí xanh tôm'],
+      ['Thịt bò xào ớt chuông', 'Canh cua mồng tơi'],
+      ['Tôm rim thịt', 'Cải chíp xào nấm'],
+      ['Lẩu gà lá é'],
+      <String>[],
+    ];
+    _menu
+      ..clear()
+      ..addAll({
+        for (var i = 0; i < 7; i++)
+          if (week[i].isNotEmpty)
+            menuDayKey(monday.add(Duration(days: i))): {'toi': [...week[i]]},
+      });
+    _mealSlots
+      ..clear()
+      ..add('toi');
+
+    _shoppingList
+      ..clear()
+      ..addAll(const [
+        ShoppingItem(
+          id: 'sh_1',
+          name: 'Trứng gà ta',
+          quantity: '1 vỉ',
+          category: 'Thịt cá trứng',
+          boughtBy: 'Bố Hùng',
+          bought: true,
+          addedBy: 'Trần Thị Mai',
+        ),
+        ShoppingItem(
+          id: 'sh_2',
+          name: 'Cua đồng xay',
+          quantity: '500g',
+          category: 'Thịt cá trứng',
+          addedBy: 'Trần Thị Mai',
+        ),
+        ShoppingItem(
+          id: 'sh_3',
+          name: 'Thịt bò thăn',
+          quantity: '300g',
+          category: 'Thịt cá trứng',
+          addedBy: 'Trần Thị Mai',
+        ),
+        ShoppingItem(
+          id: 'sh_4',
+          name: 'Rau mồng tơi',
+          quantity: '2 bó',
+          category: 'Rau củ quả',
+          addedBy: 'Nguyễn Hùng',
+        ),
+      ]);
+
+    _expenses
+      ..clear()
+      ..addAll(const [
+        ExpenseRecord(
+          id: 'inc_1',
+          title: 'Đóng góp Quỹ sinh hoạt tháng 11 (Hùng & Mai)',
+          amount: 24000000,
+          category: 'Ngân sách',
+          isShared: true,
+          isIncome: true,
+          date: '01/11',
+          note: 'Quỹ cố định đầu tháng của 2 vợ chồng',
+          familyId: 'fam-100',
+          spaceOwner: AppSpace.family,
+        ),
+        ExpenseRecord(
+          id: 'exp_1',
+          title: 'Đi chợ & Bỉm sữa Bé Bắp',
+          amount: 520000,
+          category: 'Sinh hoạt',
+          isShared: true,
+          date: 'Hôm nay',
+          note: 'Siêu thị WinMart gần nhà',
+          familyId: 'fam-100',
+          spaceOwner: AppSpace.family,
+        ),
+        ExpenseRecord(
+          id: 'exp_2',
+          title: 'Tiền điện & Nước tháng 11',
+          amount: 1450000,
+          category: 'Hóa đơn',
+          isShared: true,
+          date: 'Hôm qua',
+          note: 'Thanh toán qua App ngân hàng',
+          familyId: 'fam-100',
+          spaceOwner: AppSpace.family,
+        ),
+        ExpenseRecord(
+          id: 'exp_3',
+          title: 'Cafe sáng gặp bạn bè',
+          amount: 45000,
+          category: 'Cá nhân',
+          isShared: false,
+          date: '24/11',
+          note: 'Chi tiêu cá nhân riêng tư',
+          spaceOwner: AppSpace.personal,
+        ),
+        ExpenseRecord(
+          id: 'exp_4',
+          title: 'Đóng Quỹ Khuyến Học Đại Tộc',
+          amount: 1000000,
+          category: 'Dòng họ',
+          isShared: true,
+          date: '20/11',
+          note: 'Chuyển khoản Bác Cả Trưởng Họ',
+          familyId: 'fam-100',
+          spaceOwner: AppSpace.family,
+        ),
+        ExpenseRecord(
+          id: 'clan_inc_1',
+          title: 'Thu đóng góp Quỹ Họ & Khuyến Học năm 2026',
+          amount: 32000000,
+          category: 'Đóng góp theo đinh/hộ',
+          isShared: false,
+          isIncome: true,
+          date: '10/11',
+          note: 'Tổng hợp đóng góp của 16 hộ gia đình Chi 1 & Chi 2',
+          spaceOwner: AppSpace.clan,
+        ),
+        ExpenseRecord(
+          id: 'clan_exp_1',
+          title: 'Sắm lễ & tu sửa đèn điện Nhà thờ Họ',
+          amount: 3500000,
+          category: 'Tu sửa từ đường',
+          isShared: false,
+          date: '18/11',
+          note: 'Bác Cả và chú Tuấn nghiệm thu',
+          spaceOwner: AppSpace.clan,
+        ),
+        ExpenseRecord(
+          id: 'exp_oct_1',
+          title: 'Đi chợ cả tháng 10',
+          amount: 6400000,
+          category: 'Sinh hoạt',
+          isShared: true,
+          date: '20/10',
+          familyId: 'fam-100',
+          spaceOwner: AppSpace.family,
+        ),
+        ExpenseRecord(
+          id: 'exp_oct_2',
+          title: 'Điện, nước, internet tháng 10',
+          amount: 3100000,
+          category: 'Hóa đơn',
+          isShared: true,
+          date: '15/10',
+          familyId: 'fam-100',
+          spaceOwner: AppSpace.family,
+        ),
+        ExpenseRecord(
+          id: 'inc_oct_1',
+          title: 'Đóng góp Quỹ sinh hoạt tháng 10',
+          amount: 24000000,
+          category: 'Ngân sách',
+          isShared: true,
+          isIncome: true,
+          date: '01/10',
+          familyId: 'fam-100',
+          spaceOwner: AppSpace.family,
+        ),
+      ]);
+
+    _recurringBills
+      ..clear()
+      ..addAll(const [
+        RecurringBill(
+          id: 'bill_1',
+          title: 'Tiền Điện EVN Hộ Gia Đình',
+          estimatedAmount: 1200000,
+          dueDayOfMonth: 15,
+          paidThisMonth: true,
+          spaceOwner: AppSpace.family,
+        ),
+        RecurringBill(
+          id: 'bill_2',
+          title: 'Internet Cáp Quang & Truyền Hình',
+          estimatedAmount: 265000,
+          dueDayOfMonth: 28,
+          paidThisMonth: false,
+          spaceOwner: AppSpace.family,
+        ),
+        RecurringBill(
+          id: 'bill_3',
+          title: 'Phí Quản Lý & Gửi Xe Chung Cư',
+          estimatedAmount: 1650000,
+          dueDayOfMonth: 5,
+          paidThisMonth: false,
+          spaceOwner: AppSpace.family,
+        ),
+        RecurringBill(
+          id: 'bill_4',
+          title: 'Gói cước Di động & Lưu trữ cá nhân',
+          estimatedAmount: 199000,
+          dueDayOfMonth: 26,
+          paidThisMonth: false,
+          spaceOwner: AppSpace.personal,
+        ),
+      ]);
+
+    _categoryBudgets
+      ..clear()
+      ..addAll({
+        AppSpace.family.name: {'Sinh hoạt': 8000000, 'Hóa đơn': 3500000},
+      });
+
+    _loans
+      ..clear()
+      ..addAll(const [
+        LoanRecord(
+          id: 'loan_1',
+          title: 'Khoản vay mua Căn hộ A12',
+          lender: 'Vietcombank',
+          originalAmount: 900000000,
+          remainingAmount: 640000000,
+          monthlyPayment: 8500000,
+          dueDate: '05/12/2026',
+          note: 'Lãi suất ưu đãi 7.8%/năm, tự động trích nợ ngày 05 hàng tháng.',
+          spaceOwner: AppSpace.family,
+        ),
+        LoanRecord(
+          id: 'loan_2',
+          title: 'Trả góp Laptop học tập Cháu Minh',
+          lender: '0% Thẻ tín dụng',
+          originalAmount: 19200000,
+          remainingAmount: 9600000,
+          monthlyPayment: 1600000,
+          dueDate: '15/12/2026',
+          note: 'Kỳ hạn 12 tháng, còn 6 kỳ cuối.',
+          spaceOwner: AppSpace.family,
+        ),
+        LoanRecord(
+          id: 'loan_3',
+          title: 'Trả góp Đồng hồ thể thao cá nhân',
+          lender: 'Thẻ tín dụng cá nhân',
+          originalAmount: 9000000,
+          remainingAmount: 3000000,
+          monthlyPayment: 1500000,
+          dueDate: '27/11/2026',
+          note: 'Còn 2 kỳ thanh toán nữa là tất toán.',
+          spaceOwner: AppSpace.personal,
+        ),
+      ]);
+
+    _medicalVisits
+      ..clear()
+      ..add(
+        const MedicalVisit(
+          id: 'mv_1',
+          personId: 'fm5',
+          personName: 'Bà Nguyễn Thị Hoa',
+          date: '12/11/2026',
+          place: 'BV Bạch Mai, khoa Tim mạch',
+          diagnosis: 'Tăng huyết áp độ 1, ổn định',
+          note: 'Uống thuốc đều, ăn nhạt, tái khám sau 1 tháng',
+          nextVisit: '12/12/2026',
+        ),
+      );
+
+    _medicineStocks
+      ..clear()
+      ..addAll([
+        MedicineStock(
+          alarmId: 101,
+          pillsLeft: 30,
+          perDay: 1,
+          countedAtIso: DateTime(2026, 11, 1).toIso8601String(),
+        ),
+        MedicineStock(
+          alarmId: 102,
+          pillsLeft: 60,
+          perDay: 1,
+          countedAtIso: DateTime(2026, 11, 20).toIso8601String(),
+        ),
+      ]);
+
+    _vitals
+      ..clear()
+      ..addAll(const [
+        VitalReading(id: 'vt_1', personId: 'fm5', personName: 'Bà Nguyễn Thị Hoa', kind: 'bp', value: 132, value2: 84, atIso: '2026-11-22T07:00:00.000'),
+        VitalReading(id: 'vt_2', personId: 'fm5', personName: 'Bà Nguyễn Thị Hoa', kind: 'bp', value: 128, value2: 80, atIso: '2026-11-25T07:00:00.000'),
+        VitalReading(id: 'vt_3', personId: 'fm5', personName: 'Bà Nguyễn Thị Hoa', kind: 'bp', value: 146, value2: 92, atIso: '2026-11-28T07:00:00.000'),
+        VitalReading(id: 'vt_4', personId: 'fm5', personName: 'Bà Nguyễn Thị Hoa', kind: 'sugar', value: 6.1, atIso: '2026-11-27T06:30:00.000'),
+        VitalReading(id: 'vt_5', personId: 'fm5', personName: 'Bà Nguyễn Thị Hoa', kind: 'weight', value: 52, atIso: '2026-11-20T06:30:00.000'),
+      ]);
+
+    _dietTags
+      ..clear()
+      ..addAll({
+        'fm5': ['Ăn nhạt', 'Kiêng mỡ'],
+        'fm4': ['Dị ứng tôm'],
+      });
+
+    _classSchedules
+      ..clear()
+      ..addAll(const [
+        ClassSchedule(
+          id: 'cls_1',
+          personId: 'fm3',
+          personName: 'Nguyễn Minh An',
+          subject: 'Tiếng Anh',
+          weekdays: [2, 4],
+          time: '17:30',
+          place: 'Trung tâm Apollo Cầu Giấy',
+          driver: 'Trần Thị Mai',
+          driverId: 'fm2',
+          monthlyFee: 2400000,
+        ),
+        ClassSchedule(
+          id: 'cls_2',
+          personId: 'fm3',
+          personName: 'Nguyễn Minh An',
+          subject: 'Bơi',
+          weekdays: [7],
+          time: '08:00',
+          place: 'Bể bơi Thủ Lệ',
+          driver: 'Nguyễn Hùng',
+          driverId: 'fm1',
+        ),
+      ]);
+
+    _maintenanceLogs
+      ..clear()
+      ..addAll(const [
+        MaintenanceLog(id: 'mt_1', vehicleId: 'veh_1', kind: 'Thay dầu', km: 31500, nextKm: 34500, date: '20/08/2026', cost: 1200000, note: 'Mazda Giải Phóng'),
+        MaintenanceLog(id: 'mt_2', vehicleId: 'veh_2', kind: 'Thay dầu', km: 18500, nextKm: 21500, date: '02/11/2026', cost: 150000),
+      ]);
+
+    _appliances
+      ..clear()
+      ..addAll(const [
+        HomeAppliance(
+          id: 'ap_1',
+          name: 'Điều hoà phòng khách',
+          brand: 'Daikin 12000BTU',
+          boughtDate: '10/05/2025',
+          warrantyUntil: '10/05/2027',
+          repairerName: 'Anh Tuấn điện lạnh',
+          repairerPhone: '0912345678',
+        ),
+        HomeAppliance(
+          id: 'ap_2',
+          name: 'Máy giặt',
+          brand: 'LG 9kg',
+          boughtDate: '01/03/2023',
+          warrantyUntil: '01/03/2025',
+          repairerName: 'Chú Bình sửa máy giặt',
+          repairerPhone: '0987654321',
+        ),
+      ]);
+
+    _scholarshipSubmissions
+      ..clear()
+      ..add(
+        const ScholarshipSubmission(
+          id: 'ss_1',
+          studentName: 'Nguyễn Minh An',
+          personId: 'm8',
+          category: 'hsg_huyen',
+          achievement: 'môn Toán',
+          schoolYear: '2025–2026',
+          roundId: 'sr_2025',
+          submittedBy: 'Trần Thị Mai',
+          submittedById: 'm6',
+          submittedAtIso: '2026-11-24T20:00:00.000',
+        ),
+      );
+
+    _studentProfiles
+      ..clear()
+      ..add(
+        const StudentProfile(
+          personId: 'fm3',
+          school: 'THCS Nghĩa Tân',
+          className: '7A3',
+          teacherName: 'Cô Phạm Thu Hà',
+          teacherPhone: '0983111222',
+        ),
+      );
+
+    _termResults
+      ..clear()
+      ..addAll(const [
+        TermResult(
+          id: 'tr_1',
+          personId: 'fm3',
+          schoolYear: '2025–2026',
+          term: 'Học kỳ I',
+          average: 8.4,
+          rating: 'Tốt',
+          note: 'Toán 9,0; Văn 7,8; Anh 8,6',
+        ),
+        TermResult(
+          id: 'tr_2',
+          personId: 'fm3',
+          schoolYear: '2025–2026',
+          term: 'Cả năm',
+          average: 8.7,
+          rating: 'Tốt',
+          note: 'Học sinh giỏi cấp quận môn Toán',
+        ),
+      ]);
+
+    _schoolFees
+      ..clear()
+      ..add(
+        const SchoolFee(
+          id: 'sf_1',
+          personId: 'fm3',
+          title: 'Học phí tiếng Anh Apollo',
+          amount: 2400000,
+          dueDate: '05/12/2026',
+          repeat: 'monthly',
+        ),
+      );
+
+    _scholarshipRounds
+      ..clear()
+      ..addAll(const [
+        ScholarshipRound(
+          id: 'sr_2024',
+          schoolYear: '2024–2025',
+          deadline: '01/03/2026',
+          awardDate: '10/03/2026',
+          closed: true,
+        ),
+        ScholarshipRound(
+          id: 'sr_2025',
+          schoolYear: '2025–2026',
+          deadline: '28/02/2027',
+          awardDate: '10/03/2027',
+          fundCampaignId: 'fund_khuyenhoc',
+        ),
+      ]);
+
+    _fundCampaigns
+      ..clear()
+      ..addAll(const [
+        FundCampaign(
+          id: 'fund_gioto',
+          title: 'Giỗ Tổ 2027',
+          goal: 20000000,
+          deadline: '10/03/2027',
+          mode: 'household',
+          perUnit: 500000,
+          createdAt: '2026-11-01T08:00:00.000',
+        ),
+        FundCampaign(
+          id: 'fund_khuyenhoc',
+          title: 'Khuyến học 2026',
+          goal: 10000000,
+          deadline: '31/12/2026',
+          mode: 'free',
+          createdAt: '2026-10-15T08:00:00.000',
+        ),
+      ]);
+
+    _fundEntries
+      ..clear()
+      ..addAll(const [
+        FundEntry(
+          id: 'fe_1',
+          campaignId: 'fund_gioto',
+          kind: 'in',
+          personName: 'Bác Cả Nguyễn Khắc Cường',
+          amount: 1000000,
+          units: 2,
+          atIso: '2026-11-05T09:00:00.000',
+          confirmedBy: 'Thủ quỹ',
+        ),
+        FundEntry(
+          id: 'fe_2',
+          campaignId: 'fund_gioto',
+          kind: 'in',
+          personName: 'Chú Tuấn',
+          amount: 500000,
+          units: 1,
+          atIso: '2026-11-12T19:30:00.000',
+          confirmedBy: 'Thủ quỹ',
+        ),
+        FundEntry(
+          id: 'fe_3',
+          campaignId: 'fund_gioto',
+          kind: 'in',
+          personName: 'Cô Lan',
+          amount: 500000,
+          units: 1,
+          atIso: '2026-11-26T21:10:00.000',
+          confirmed: false,
+          note: 'Chuyển khoản qua mã QR',
+        ),
+        FundEntry(
+          id: 'fe_4',
+          campaignId: 'fund_gioto',
+          kind: 'out',
+          personName: 'Thủ quỹ',
+          amount: 300000,
+          note: 'Đặt cọc mâm lễ',
+          atIso: '2026-11-20T10:00:00.000',
+        ),
+        FundEntry(
+          id: 'fe_5',
+          campaignId: 'fund_khuyenhoc',
+          kind: 'in',
+          personName: 'Anh Nguyễn Văn Nam',
+          amount: 2000000,
+          atIso: '2026-10-20T08:00:00.000',
+          confirmedBy: 'Thủ quỹ',
+        ),
+      ]);
+
+    _fundAccount = const FundAccount(
+      bankBin: '970436',
+      accountNo: '0011004567890',
+      accountName: 'NGUYEN KHAC CUONG',
+    );
+
+    _vaultDocs
+      ..clear()
+      ..addAll(const [
+        VaultDocument(
+          id: 'v1',
+          title: 'Căn Cước Công Dân (Nguyễn Hùng)',
+          type: 'CCCD',
+          encryptedSize: '1.2 MB · đã khoá',
+          updatedAt: '12/10/2026',
+          spaceOwner: 'PERSONAL',
+          note: 'Số CCCD: 03008800**** • Cấp tại Cục CSQLHC về TTXH',
+          expiryDate: '15/01/2027',
+        ),
+        VaultDocument(
+          id: 'v6',
+          title: 'Hộ chiếu Trần Thị Mai',
+          type: 'Hộ chiếu',
+          encryptedSize: '900 KB · đã khoá',
+          updatedAt: '02/02/2020',
+          spaceOwner: 'FAMILY',
+          note: 'Cần làm lại trước chuyến đi Tết',
+          expiryDate: '20/12/2026',
+        ),
+        VaultDocument(
+          id: 'v2',
+          title: 'Căn Cước Công Dân (Trần Thị Mai)',
+          type: 'CCCD',
+          encryptedSize: '1.1 MB · đã khoá',
+          updatedAt: '12/10/2026',
+          spaceOwner: 'FAMILY',
+          note: 'Lưu bản chụp 2 mặt trong két giấy tờ gia đình',
+        ),
+        VaultDocument(
+          id: 'v3',
+          title: 'Sổ Đỏ Nhà Đất Thổ Cư Căn hộ A12',
+          type: 'Sổ Đỏ',
+          encryptedSize: '4.8 MB · đã khoá',
+          updatedAt: '05/08/2026',
+          spaceOwner: 'FAMILY',
+          note: 'Bản gốc cất trong két sắt tại phòng ngủ chính',
+        ),
+        VaultDocument(
+          id: 'v4',
+          title: 'Thẻ BHYT & Sổ Bệnh Án Ông Nội',
+          type: 'BHYT',
+          encryptedSize: '850 KB · đã khoá',
+          updatedAt: '19/11/2026',
+          spaceOwner: 'FAMILY',
+          note: 'Hồ sơ khám tim mạch BV Bạch Mai • Có ủy quyền khẩn cấp cho người thân',
+        ),
+        VaultDocument(
+          id: 'v5',
+          title: 'Giấy tờ đất & Bản sao Sắc phong Nhà thờ Họ',
+          type: 'Sắc phong',
+          encryptedSize: '3.4 MB · đã khoá',
+          updatedAt: '01/11/2026',
+          spaceOwner: 'CLAN',
+          note: 'Bản lưu trữ điện tử do Ban quản trị dòng họ bảo quản',
+        ),
+      ]);
+
+    _vaultAuditLogs
+      ..clear()
+      ..add(
+        const VaultAuditEntry(
+          timestamp: 'Hôm nay 08:00',
+          action: 'Khởi tạo két giấy tờ bảo mật trên thiết bị',
+        ),
+      );
+
+    _emergencyGrant = EmergencyBreakGlassGrant(
+      grantedToName: 'Trần Thị Mai',
+      grantedToRelation: 'Vợ (Quản trị Quỹ)',
+      active: false,
+      expiresAt: DateTime.now().add(const Duration(hours: 24)),
+    );
+
+    _vaccines
+      ..clear()
+      ..addAll(const [
+        VaccineShot(
+          id: 'vac_1',
+          memberName: 'Bé Bắp (18 tháng)',
+          memberIds: ['fm4'],
+          name: '6 trong 1 (Mũi nhắc lại 18 tháng)',
+          scheduledDate: '12/09/2026',
+          clinicNote: 'VNVC Trường Chinh • Không sốt sau tiêm',
+          completed: true,
+          spaceOwner: AppSpace.family,
+        ),
+        VaccineShot(
+          id: 'vac_2',
+          memberName: 'Bé Bắp (18 tháng)',
+          memberIds: ['fm4'],
+          name: 'Viêm não Nhật Bản (Mũi 2)',
+          scheduledDate: '20/10/2026',
+          clinicNote: 'VNVC Trường Chinh',
+          completed: true,
+          spaceOwner: AppSpace.family,
+        ),
+        VaccineShot(
+          id: 'vac_3',
+          memberName: 'Bé Bắp (18 tháng)',
+          memberIds: ['fm4'],
+          name: 'Sởi - Quai bị - Rubella (MMR II)',
+          scheduledDate: '10/12/2026',
+          clinicNote: 'Dự kiến đặt lịch sáng Thứ 5',
+          completed: false,
+          spaceOwner: AppSpace.family,
+        ),
+        VaccineShot(
+          id: 'vac_4',
+          memberName: 'Nguyễn Hùng',
+          name: 'Tiêm phòng Cúm mùa hàng năm',
+          scheduledDate: '28/11/2026',
+          clinicNote: 'Phòng tiêm chủng gần cơ quan',
+          completed: false,
+          spaceOwner: AppSpace.personal,
+        ),
+      ]);
+
+    _vehicles
+      ..clear()
+      ..addAll(const [
+        VehicleRecord(
+          id: 'veh_1',
+          name: 'Mazda 3 Luxury',
+          plate: '30G-882.91',
+          driver: 'Bố Hùng',
+          driverId: 'fm1',
+          odometerKm: 34200,
+          inspectionDue: '16/12/2026',
+          insuranceDue: '01/03/2027',
+          maintenanceNote: 'Thay dầu định kỳ mốc 35,000 km tại Mazda Giải Phóng.',
+          spaceOwner: AppSpace.family,
+        ),
+        VehicleRecord(
+          id: 'veh_2',
+          name: 'Honda Lead 125',
+          plate: '29D2-514.20',
+          driver: 'Mẹ Mai',
+          driverId: 'fm2',
+          kind: 'moto',
+          odometerKm: 18900,
+          inspectionDue: '',
+          insuranceDue: '15/05/2027',
+          maintenanceNote: 'Vừa thay dầu máy & dầu láp ở mốc 18,500 km.',
+          spaceOwner: AppSpace.family,
+        ),
+        VehicleRecord(
+          id: 'veh_3',
+          name: 'Honda SH 150i (Đi làm)',
+          plate: '29E1-776.12',
+          driver: 'Nguyễn Hùng',
+          driverId: 'fm1',
+          kind: 'moto',
+          odometerKm: 14500,
+          inspectionDue: '',
+          insuranceDue: '30/11/2026',
+          maintenanceNote: 'Bảo dưỡng định kỳ 15,000 km.',
+          spaceOwner: AppSpace.personal,
+        ),
+      ]);
+
+    _sharedNotes
+      ..clear()
+      ..addAll(const [
+        SharedNote(
+          id: 'note_1',
+          title: 'Mật Khẩu Wifi & Khóa Cửa Thông Minh',
+          content:
+              '• Wifi phòng khách: ToAmHungMai_5G / Pass: HungMai2026@\n• Mã cửa từ (Khách khẩn cấp): *#889922#',
+          updatedBy: 'Nguyễn Hùng',
+          spaceOwner: 'FAMILY',
+          pinned: true,
+          isSensitive: true,
+        ),
+        SharedNote(
+          id: 'note_2',
+          title: 'Số điện thoại Thợ Sửa Điện Nước & Bác Sĩ Nhi',
+          content:
+              '• Anh Toàn (Điện nước chung cư): 0988.112.334\n• BS. Minh (Phòng khám Nhi gần nhà): 0912.667.889',
+          updatedBy: 'Trần Thị Mai',
+          spaceOwner: 'FAMILY',
+        ),
+        SharedNote(
+          id: 'note_3',
+          title: 'Ghi chú cá nhân công việc',
+          content: 'Chuẩn bị tài liệu kiểm tra sức khỏe định kỳ tháng 12.',
+          updatedBy: 'Nguyễn Hùng',
+          spaceOwner: 'PERSONAL',
+          pinned: true,
+        ),
+        SharedNote(
+          id: 'note_4',
+          title: 'Quy ước cúng giỗ & họp mặt cuối năm Đại Tộc',
+          content:
+              '• Giỗ tổ hàng năm tổ chức tập trung tại Nhà thờ Họ.\n• Mức đóng góp Quỹ Khuyến Học tuỳ tâm từ 500k/hộ.',
+          updatedBy: 'Bác Cả Nguyễn Khắc Cường',
+          spaceOwner: 'CLAN',
+          pinned: true,
+        ),
+      ]);
+
+    _examSchedules
+      ..clear()
+      ..add(
+        const ExamSchedule(
+          id: 'ex_1',
+          studentName: 'Nguyễn Minh An',
+          memberIds: ['fm3'],
+          title: 'Thi học kỳ I',
+          subject: 'Toán, Tiếng Anh',
+          time: '07:30',
+          examDate: '18/12/2026',
+          notes: 'Ôn tập chương Hình học tam giác & Unit 4-6',
+          spaceOwner: AppSpace.family,
+        ),
+      );
+
+    _scholarshipAwards
+      ..clear()
+      ..addAll(const [
+        ScholarshipAward(
+          id: 'sch_1',
+          studentName: 'Nguyễn Minh An',
+          memberIds: ['m8'],
+          category: 'hsg_huyen',
+          achievement: 'môn Toán',
+          schoolYear: '2024–2025',
+          rewardAmount: 300000,
+          claimed: true,
+          spaceOwner: AppSpace.clan,
+          roundId: 'sr_2024',
+        ),
+        ScholarshipAward(
+          id: 'sch_2',
+          studentName: 'Nguyễn Khắc Bảo',
+          category: 'dai_hoc',
+          achievement: 'Đại học Bách khoa Hà Nội',
+          schoolYear: '2024–2025',
+          rewardAmount: 1000000,
+          claimed: true,
+          spaceOwner: AppSpace.clan,
+          roundId: 'sr_2024',
+        ),
+      ]);
+
+    _seniorContacts
+      ..clear()
+      ..addAll(const [
+        SeniorContact(
+          id: 'sc_1',
+          name: 'Nguyễn Hùng',
+          relation: 'Con Trai',
+          phone: '0987654321',
+        ),
+        SeniorContact(
+          id: 'sc_2',
+          name: 'Trần Thị Mai',
+          relation: 'Con Dâu',
+          phone: '0909112233',
+        ),
+      ]);
+
+    _customEvents
+      ..clear()
+      ..addAll(const [
+        CustomCalendarEvent(
+          id: 'ev_4',
+          title: 'Lễ Giỗ Tổ Đại Tộc',
+          solarDate: SolarDate(day: 3, month: 12, year: 2026),
+          lunarLabel: '25/10',
+          isClanAnniversary: true,
+          branch: 'Dòng họ',
+          note: 'Nhà thờ Tổ Đông Sơn, 10:00',
+          spaceOwner: AppSpace.clan,
+          lunarDay: 25,
+          lunarMonth: 10,
+          repeatYearlyLunar: true,
+        ),
+        CustomCalendarEvent(
+          id: 'ev_1',
+          title: 'Họp trù bị Ban Trị Sự Dòng Họ',
+          solarDate: SolarDate(day: 26, month: 11, year: 2026),
+          lunarLabel: '17/10 Âm lịch • 19:30',
+          isClanAnniversary: false,
+          branch: 'Đại Tôn',
+          note: 'Thống nhất lịch tu bổ Nhà thờ Họ & Quỹ Khuyến Học 2027',
+          spaceOwner: AppSpace.clan,
+        ),
+        CustomCalendarEvent(
+          id: 'ev_2',
+          title: 'Bữa cơm cuối tuần mời Ông Bà sang chơi',
+          solarDate: SolarDate(day: 29, month: 11, year: 2026),
+          lunarLabel: '20/10 Âm lịch • 11:30',
+          isClanAnniversary: false,
+          branch: 'Gia Đình',
+          note: 'Chuẩn bị lẩu gà lá é và đón Ông Bà lúc 10h sáng',
+          spaceOwner: AppSpace.family,
+        ),
+        CustomCalendarEvent(
+          id: 'ev_3',
+          title: 'Khám sức khỏe tổng quát định kỳ',
+          solarDate: SolarDate(day: 27, month: 11, year: 2026),
+          lunarLabel: '18/10 Âm lịch • 08:00',
+          isClanAnniversary: false,
+          branch: 'Cá Nhân',
+          note: 'Nhịn ăn sáng trước khi xét nghiệm máu',
+          spaceOwner: AppSpace.personal,
+        ),
+      ]);
+
+    _initDefaultSpaceInstances();
+    if (withDemoExtras ?? FamilyHubState.withDemoExtras) {
+      _suppressGenealogyListener = true;
+      _addDemoExtras();
+      _suppressGenealogyListener = false;
+    }
+    _rebuildPersonRegistry();
+    if (!isExploreMode) _scheduleInitialAlarms();
   }
 
   /// Add the large extra sample (demo_extras.dart) to a fresh state. The
@@ -2381,8 +3851,8 @@ class FamilyHubState extends ChangeNotifier {
     return spaceSettings(AppSpace.clan).clanHeadName;
   }
 
-  /// False after a real onboarding until the user joins or starts a clan.
-  bool _clanEnabled = true;
+  /// False until the user joins or starts a clan (true in `.sample()`).
+  bool _clanEnabled = false;
 
   /// Whether the user belongs to at least one clan (DEC-001).
   bool get hasClan => spacesOfType(AppSpace.clan).isNotEmpty;
@@ -2525,7 +3995,7 @@ class FamilyHubState extends ChangeNotifier {
     // 1. Seed from Genealogy members
     for (final gm in genealogy.members) {
       final existing = _persons[gm.id];
-      final isSelf = gm.id == selfId;
+      final isSelf = selfId.isNotEmpty && gm.id == selfId;
       final status = !gm.isAlive
           ? PersonLifecycleStatus.deceased
           : (isSelf
@@ -2560,7 +4030,7 @@ class FamilyHubState extends ChangeNotifier {
       for (final m in inst.settings.members) {
         final pid = m.effectivePersonId;
         final existing = _persons[pid];
-        final isSelf = pid == selfId;
+        final isSelf = selfId.isNotEmpty && pid == selfId;
         _persons[pid] = PersonRecord(
           id: pid,
           fullName: existing?.fullName.isNotEmpty == true ? existing!.fullName : m.name,
@@ -2584,23 +4054,25 @@ class FamilyHubState extends ChangeNotifier {
       }
     }
 
-    // 3. Ensure self profile always exists in registry
-    final existingSelf = _persons[selfId];
-    _persons[selfId] = PersonRecord(
-      id: selfId,
-      fullName: _userProfile.fullName,
-      nickname: _userProfile.nickname,
-      gender: existingSelf?.gender ?? _inferGender(_userProfile.fullName, ''),
-      birthDate: _userProfile.birthDate,
-      birthYear: existingSelf?.birthYear ??
-          int.tryParse(_userProfile.birthDate.split('/').last),
-      phone: _userProfile.phone,
-      province: existingSelf?.province ?? 'Hà Nội',
-      bloodType: _userProfile.bloodType,
-      isAlive: true,
-      lifecycleStatus: PersonLifecycleStatus.claimed,
-      claimedByAccountId: _authAccount.id,
-    );
+    // 3. Ensure self profile always exists in registry when selfId is set
+    if (selfId.isNotEmpty) {
+      final existingSelf = _persons[selfId];
+      _persons[selfId] = PersonRecord(
+        id: selfId,
+        fullName: _userProfile.fullName,
+        nickname: _userProfile.nickname,
+        gender: existingSelf?.gender ?? _inferGender(_userProfile.fullName, ''),
+        birthDate: _userProfile.birthDate,
+        birthYear: existingSelf?.birthYear ??
+            int.tryParse(_userProfile.birthDate.split('/').last),
+        phone: _userProfile.phone,
+        province: existingSelf?.province ?? 'Hà Nội',
+        bloodType: _userProfile.bloodType,
+        isAlive: true,
+        lifecycleStatus: PersonLifecycleStatus.claimed,
+        claimedByAccountId: _authAccount.id,
+      );
+    }
   }
 
   /// Synchronizes core identity fields of a Person across ALL spaces and Genealogy.
@@ -2736,10 +4208,11 @@ class FamilyHubState extends ChangeNotifier {
   /// (giấy tờ, nhật ký) và các mục Cá nhân không có trong dữ liệu mẫu, để
   /// bắt đầu sổ mới không làm mất dữ liệu riêng của người dùng.
   void keepPrivateDataFrom(Map<String, dynamic> before) {
-    final fresh = FamilyHubState(
+    final fresh = FamilyHubState.sample(
       alarmService: alarmService,
       storage: MemoryKeyValueStore(),
       cryptoService: cryptoService,
+      isExploreMode: true,
     );
     final sample = fresh.toJson();
     fresh.dispose();
@@ -2820,6 +4293,18 @@ class FamilyHubState extends ChangeNotifier {
     final selfPersonId = 'p_self_${DateTime.now().microsecondsSinceEpoch}';
     final parsedBirthYear = int.tryParse(birthDate.split('/').last);
 
+    for (final d in _medicineDoses) {
+      unawaited(alarmService.cancelReminder(d.alarmId).catchError((Object _) {}));
+    }
+    for (final t in _tasks) {
+      unawaited(
+          alarmService.cancelReminder(_taskAlarmId(t.id)).catchError((Object _) {}));
+    }
+    for (final e in _customEvents) {
+      unawaited(
+          alarmService.cancelReminder(_eventAlarmId(e.id)).catchError((Object _) {}));
+    }
+
     // Clear all sample domain records so real user starts clean
     _careLastContactedIso.clear();
     _careSnoozedUntilIso.clear();
@@ -2837,6 +4322,12 @@ class FamilyHubState extends ChangeNotifier {
         timestamp: 'Vừa xong',
         action: 'Khởi tạo không gian gia đình mới',
       ));
+    _emergencyGrant = EmergencyBreakGlassGrant(
+      grantedToName: '',
+      grantedToRelation: '',
+      active: false,
+      expiresAt: DateTime.fromMillisecondsSinceEpoch(0),
+    );
     _vaccines.clear();
     _vehicles.clear();
     _sharedNotes.clear();
@@ -2998,6 +4489,7 @@ class FamilyHubState extends ChangeNotifier {
       'egoMemberId': selfPersonId,
       'members': genMembers.map((e) => e.toJson()).toList(),
       'edges': genEdges.map((e) => e.toJson()).toList(),
+      'history': const [],
     });
     _suppressGenealogyListener = false;
 
@@ -3017,11 +4509,21 @@ class FamilyHubState extends ChangeNotifier {
     _authAccount = _authAccount.copyWith(
       displayName: cleanName,
       phone: phone.trim(),
+      email: _authAccount.email == 'hung.nguyen@familyhub.vn'
+          ? ''
+          : _authAccount.email,
       claimedPersonId: selfPersonId,
       onboardingCompleted: true,
       isExploreMode: false,
       lastLoginAtIso: DateTime.now().toIso8601String(),
     );
+
+    if (_appSettings.vaultPin == '1234') {
+      _appSettings = _appSettings.copyWith(
+        vaultPin: '',
+        vaultPinInitialized: false,
+      );
+    }
 
     final defaults = SpaceSettings.createDefaults();
     final personalSettings = defaults[AppSpace.personal]!;
@@ -4621,63 +6123,7 @@ class FamilyHubState extends ChangeNotifier {
     return '${n.day.toString().padLeft(2, '0')}/${n.month.toString().padLeft(2, '0')}/${n.year}';
   }
 
-  final List<HouseholdTask> _tasks = [
-    HouseholdTask(
-      id: 'task_1',
-      title: 'Thay lõi lọc nước RO số 1, 2, 3 ở bếp',
-      assignee: 'Nguyễn Hùng',
-      assigneeIds: const ['fm1'],
-      dueDate: _todayDdMmYyyy(),
-      recurrence: 'Hằng tháng',
-      category: 'Việc nhà',
-      note: 'Mua bộ lõi Karofi chính hãng, nhớ xả nước 15 phút sau khi thay.',
-      spaceOwner: AppSpace.family,
-    ),
-    HouseholdTask(
-      id: 'task_2',
-      title: 'Tổng vệ sinh phòng khách & giặt rèm cửa cuối tuần',
-      assignee: 'Nguyễn Hùng, Trần Thị Mai',
-      assigneeIds: const ['fm1', 'fm2'],
-      dueDate: _todayDdMmYyyy(),
-      recurrence: 'Hằng tuần',
-      category: 'Việc nhà',
-      note: 'Chia nhau lau quạt trần và hút bụi ghế sofa.',
-      spaceOwner: AppSpace.family,
-    ),
-    HouseholdTask(
-      id: 'task_5',
-      title: 'Chuẩn bị thực đơn ăn dặm & mua trái cây cho Bé Bắp',
-      assignee: 'Trần Thị Mai',
-      assigneeIds: const ['fm2'],
-      dueDate: _todayDdMmYyyy(),
-      recurrence: 'Hằng ngày',
-      category: 'Việc nhà',
-      note: 'Ưu tiên bơ sáp, chuối chín và sữa chua không đường.',
-      spaceOwner: AppSpace.family,
-    ),
-    HouseholdTask(
-      id: 'task_3',
-      title: 'Đọc 20 trang sách & đi bộ 30 phút buổi tối',
-      assignee: 'Nguyễn Hùng',
-      assigneeIds: const ['self'],
-      dueDate: _todayDdMmYyyy(),
-      recurrence: 'Hằng ngày',
-      category: 'Cá nhân',
-      note: 'Duy trì thói quen sức khỏe cá nhân.',
-      spaceOwner: AppSpace.personal,
-    ),
-    const HouseholdTask(
-      id: 'task_4',
-      title: 'Kiểm tra & dọn dẹp bàn thờ tổ trước ngày giỗ Chi 2',
-      assignee: 'Nguyễn Khắc Cường, Nguyễn Hùng',
-      assigneeIds: ['cm1', 'cm3'],
-      dueDate: '02/12/2026',
-      recurrence: 'Một lần',
-      category: 'Việc họ',
-      note: 'Chuẩn bị hương, hoa cúc vàng, chè khô và trầu cau mới.',
-      spaceOwner: AppSpace.clan,
-    ),
-  ];
+  final List<HouseholdTask> _tasks = [];
 
   List<HouseholdTask> get tasks => List.unmodifiable(_tasks);
 
@@ -4873,117 +6319,7 @@ class FamilyHubState extends ChangeNotifier {
   }
 
   // ==================== KẾ HOẠCH & DỰ ÁN ====================
-  final List<FamilyPlan> _plans = [
-    const FamilyPlan(
-      id: 'plan_1',
-      title: 'Kế hoạch du lịch Đà Nẵng – Hội An dịp hè cho cả nhà',
-      startDate: '12/06/2027',
-      endDate: '16/06/2027',
-      leader: 'Trần Thị Mai',
-      leaderId: 'fm2',
-      budgetVnd: 22000000,
-      spentVnd: 6500000,
-      note: 'Ưu tiên khách sạn gần biển Mỹ Khê có hồ bơi cho Bé Bắp và ông bà nghỉ thoải mái.',
-      spaceOwner: AppSpace.family,
-      steps: [
-        PlanStep(
-            id: 'ps_1',
-            title: 'Đặt vé máy bay khứ hồi cho cả gia đình',
-            assignee: 'Nguyễn Hùng',
-            assigneeId: 'fm1',
-            done: true),
-        PlanStep(
-            id: 'ps_2',
-            title: 'Chốt phòng khách sạn 4 đêm gần biển Mỹ Khê',
-            assignee: 'Trần Thị Mai',
-            assigneeId: 'fm2',
-            done: false),
-        PlanStep(
-            id: 'ps_3',
-            title: 'Chuẩn bị thuốc men, kem chống nắng & đồ bơi cho bé',
-            assignee: 'Trần Thị Mai',
-            assigneeId: 'fm2',
-            done: false),
-      ],
-    ),
-    const FamilyPlan(
-      id: 'plan_2',
-      title: 'Lo Lễ Giỗ Tổ Đại Tộc & họp họ 2026',
-      startDate: '05/11/2026',
-      endDate: '03/12/2026',
-      leader: 'Nguyễn Khắc Cường',
-      leaderId: 'cm1',
-      budgetVnd: 18000000,
-      spentVnd: 5000000,
-      note: 'Dự kiến 12 mâm cỗ tại Nhà thờ Tổ Đông Sơn, mời đủ 3 chi về họp mặt và trao Quỹ Khuyến học.',
-      spaceOwner: AppSpace.clan,
-      steps: [
-        PlanStep(
-            id: 'ps_c1',
-            title: 'Gửi giấy mời & xác nhận số lượng các chi tham dự',
-            assignee: 'Nguyễn Hùng',
-            assigneeId: 'cm3',
-            done: true),
-        PlanStep(
-            id: 'ps_c2',
-            title: 'Đặt thực phẩm & phân công bếp nấu 12 mâm cỗ',
-            assignee: 'Nguyễn Minh Tuấn',
-            assigneeId: 'cm2',
-            done: false),
-        PlanStep(
-            id: 'ps_c3',
-            title: 'In danh sách Sổ Vàng & chuẩn bị phong bì Quỹ Khuyến học',
-            assignee: 'Nguyễn Minh Tuấn',
-            assigneeId: 'cm2',
-            done: false),
-      ],
-    ),
-    const FamilyPlan(
-      id: 'plan_clan_2',
-      title: 'Tu sửa mái và sân Nhà thờ Tổ',
-      startDate: '15/01/2027',
-      endDate: '15/03/2027',
-      leader: 'Nguyễn Khắc Cường',
-      leaderId: 'cm1',
-      budgetVnd: 120000000,
-      spentVnd: 0,
-      note: 'Mái ngói dột hai gian bên, sân lát gạch bị lún. Làm xong trước Thanh minh.',
-      spaceOwner: AppSpace.clan,
-      steps: [
-        PlanStep(id: 'ps_t1', title: 'Khảo sát hiện trạng, chụp ảnh', assignee: 'Nguyễn Minh Tuấn', assigneeId: 'cm2', done: true),
-        PlanStep(id: 'ps_t2', title: 'Xin báo giá ít nhất 2 nơi', assignee: 'Nguyễn Minh Tuấn', assigneeId: 'cm2', done: false),
-        PlanStep(id: 'ps_t3', title: 'Họp họ thống nhất hạng mục và mở đợt quỹ', assignee: 'Nguyễn Khắc Cường', assigneeId: 'cm1', done: false),
-        PlanStep(id: 'ps_t4', title: 'Xem ngày khởi công, làm lễ xin phép tổ tiên', assignee: 'Nguyễn Khắc Cường', assigneeId: 'cm1', done: false),
-        PlanStep(id: 'ps_t5', title: 'Nghiệm thu, báo cáo chi phí', assignee: 'Nguyễn Hùng', assigneeId: 'cm3', done: false),
-      ],
-    ),
-    const FamilyPlan(
-      id: 'plan_3',
-      title: 'Kế hoạch hoàn thành chứng chỉ chuyên môn & quỹ dự phòng',
-      startDate: '01/12/2026',
-      endDate: '30/03/2027',
-      leader: 'Nguyễn Hùng',
-      leaderId: 'self',
-      budgetVnd: 6000000,
-      spentVnd: 2000000,
-      note: 'Mỗi tuần dành 4 buổi tối ôn tập, trích 2 triệu/tháng vào quỹ học tập.',
-      spaceOwner: AppSpace.personal,
-      steps: [
-        PlanStep(
-            id: 'ps_p1',
-            title: 'Đăng ký khóa học & tải giáo trình ôn luyện',
-            assignee: 'Nguyễn Hùng',
-            assigneeId: 'self',
-            done: true),
-        PlanStep(
-            id: 'ps_p2',
-            title: 'Hoàn thành 3 đề thi thử đạt trên 85%',
-            assignee: 'Nguyễn Hùng',
-            assigneeId: 'self',
-            done: false),
-      ],
-    ),
-  ];
+  final List<FamilyPlan> _plans = [];
 
   List<FamilyPlan> get plans => List.unmodifiable(_plans);
 
@@ -5181,118 +6517,7 @@ class FamilyHubState extends ChangeNotifier {
   }
 
   // ==================== NẾP NHÀ (BÀI VIẾT VĂN CÚNG, GIA PHONG, KINH NGHIỆM) ====================
-  final List<HeritageArticle> _heritageArticles = [
-    const HeritageArticle(
-      id: 'her_1',
-      title: 'Văn khấn Ngày Giỗ Gia Tiên (Bản chuẩn Đại Tộc Nguyễn Văn)',
-      category: 'Văn cúng',
-      author: 'Bác Cả Nguyễn Khắc Cường biên soạn',
-      summary:
-          'Bài văn khấn trang trọng dùng trong các ngày giỗ cụ tổ, ông bà tại Nhà thờ Họ và tại gia.',
-      updatedAt: '20/11/2026',
-      pinned: true,
-      spaceOwner: AppSpace.clan,
-      occasions: ['Giỗ'],
-      content: '''Nam mô A Di Đà Phật! (3 lần)
-
-Con lạy chín phương Trời, mười phương Chư Phật, Chư Phật mười phương.
-Con kính lạy Đức Hoàng Thiên Hậu Thổ chư vị Tôn thần.
-Con kính lạy ngài Đông Trù Tư mệnh Táo phủ Thần quân.
-Con kính lạy các ngài Thần linh, Thổ địa cai quản trong xứ này.
-Con kính lạy Tổ tiên nội ngoại họ Nguyễn Văn chư vị chân linh.
-
-Hôm nay là {Ngày Âm lịch hôm nay}, năm {Năm Can Chi}, nhằm ngày Chính kỵ của ... (húy danh cụ/ông/bà).
-Tín chủ (chúng) con là: {Họ tên gia chủ} cùng toàn thể con cháu trong gia tộc, cư ngụ tại: {Địa chỉ nhà}.
-
-Nhân ngày húy nhật, nhớ ơn sâu nghĩa nặng công đức sinh thành dưỡng dục, chúng con thành tâm sắm sửa lễ vật, hương hoa trà quả, thắp nén tâm hương dâng lên trước án.
-
-Cúi xin chân linh các cụ Tổ tiên, ông bà thương xót con cháu, giáng lâm trước án, chứng giám lòng thành, thụ hưởng lễ vật. Phù hộ độ trì cho toàn thể con cháu trong họ mạnh khỏe bình an, gia đạo hưng thịnh, con cháu hiếu thảo học hành tấn tới, mọi sự hanh thông.
-
-Chúng con lễ bạc tâm thành, cúi xin chứng giám!
-Nam mô A Di Đà Phật! (3 lần)''',
-    ),
-    const HeritageArticle(
-      id: 'her_2',
-      title: 'Quy ước xưng hô, lễ nghi & nếp tổ chức Giỗ Họ hàng năm',
-      category: 'Gia phong',
-      author: 'Hội đồng Gia tộc Chi 1 & Chi 2',
-      summary:
-          'Những điều con cháu cần nhớ về thứ bậc vai vế theo đời, cách thưa gửi và tinh thần đoàn kết khi họp họ.',
-      updatedAt: '15/11/2026',
-      pinned: true,
-      spaceOwner: AppSpace.clan,
-      content: '''1. Về thứ bậc xưng hô trong họ:
-- Trong họ luôn giữ nếp gọi theo vai vế đời (không phân biệt tuổi tác chênh lệch), kính trên nhường dưới để giữ tôn ti trật tự.
-- Con cháu đi xa về quê dịp lễ Tết, Giỗ Tổ cần vào Nhà thờ Tổ thắp hương trình báo trước rồi mới sang thăm hỏi các bác, các chú.
-
-2. Về lễ vật & tổ chức cỗ giỗ:
-- Tổ chức gọn gàng, ấm cúng, tránh phô trương lãng phí; đề cao sự sum vầy để các thế hệ trẻ biết mặt, nhớ tên nhau.
-- Các cháu đạt thành tích học tập xuất sắc trong năm nộp giấy khen trước ngày Giỗ Tổ 10 ngày để Ban Khuyến học ghi tên vào Sổ Vàng.
-
-3. Lời dặn của các cụ:
-"Anh em hòa thuận là phúc lớn nhất của dòng họ. Dù đi đâu làm gì cũng nhớ ngày giỗ Tổ và giữ chữ tín, chữ hiếu."''',
-    ),
-    const HeritageArticle(
-      id: 'her_3',
-      title: 'Ký ức Nhà thờ Tổ Đông Sơn & hành trình lập nghiệp của Chi 2',
-      category: 'Ký ức',
-      author: 'Ông Nguyễn Minh Tuấn ghi chép',
-      summary:
-          'Ghi lại dấu mốc dựng lại mái ngói Nhà thờ Tổ năm 1998 và những câu chuyện xưa của Cụ Tổ Đời 1.',
-      updatedAt: '10/11/2026',
-      pinned: false,
-      spaceOwner: AppSpace.clan,
-      content: '''Ngôi Nhà thờ Tổ tại xã Đông Sơn được các cụ xây dựng từ những năm đầu thế kỷ XX với ba gian gỗ xoan ngâm bùn bền chắc qua nhiều mùa bão lũ.
-
-Năm 1998, con cháu cả hai chi cùng nhau góp công, góp của lợp lại toàn bộ mái ngói mũi hài và lát sân gạch Bát Tràng đỏ như ngày nay. Bức hoành phi "Đức Lưu Quang" treo chính giữa gian thờ được Cụ Khởi Tổ thỉnh về với mong ước con cháu đời sau luôn sống ngay thẳng, đức độ.
-
-Mỗi dịp Thanh minh và Giỗ Tổ tháng Chạp, sân gạch trước nhà thờ lại rộn rã tiếng cười của ba, bốn thế hệ quây quần bên nồi bánh chưng và mâm cơm họ.''',
-    ),
-    const HeritageArticle(
-      id: 'her_4',
-      title: 'Văn khấn Rằm & Mùng 1 hằng tháng tại gia',
-      category: 'Văn cúng',
-      author: 'Trần Thị Mai sưu tầm',
-      summary:
-          'Bài khấn ngắn gọn, dễ đọc cho các ngày Sóc (Mùng 1) và Vọng (Ngày Rằm) tại bàn thờ gia đình.',
-      updatedAt: '18/11/2026',
-      pinned: true,
-      spaceOwner: AppSpace.family,
-      occasions: ['Rằm'],
-      content: '''Nam mô A Di Đà Phật! (3 lần)
-
-Con kính lạy chín phương Trời, mười phương Chư Phật, Chư Phật mười phương.
-Con kính lạy ngài Bản cảnh Thành hoàng, ngài Bản xứ Thổ địa, ngài Bản gia Táo quân cùng chư vị Tôn thần.
-Con kính lạy Tổ tiên, Ông Bà nội ngoại hai bên gia tộc.
-
-Hôm nay là {Ngày Âm lịch hôm nay}, năm {Năm Can Chi}.
-Tín chủ con là: {Họ tên gia chủ} cùng gia đình, ngụ tại: {Địa chỉ nhà}.
-
-Thành tâm sửa biện hương hoa, lễ vật, trà quả, đốt nén hương thơm dâng lên trước án. Cúi xin chư vị Tôn thần và Gia tiên chứng giám lòng thành, thụ hưởng lễ vật, phù hộ độ trì cho toàn gia chúng con luôn mạnh khỏe, bình an, công việc thuận lợi, con cái chăm ngoan học giỏi, gia đình hòa thuận ấm êm.
-
-Nam mô A Di Đà Phật! (3 lần)''',
-    ),
-    const HeritageArticle(
-      id: 'her_5',
-      title: 'Kinh nghiệm chuẩn bị 5 mâm cỗ giỗ tại nhà gọn nhẹ & đủ vị',
-      category: 'Kinh nghiệm',
-      author: 'Trần Thị Mai chia sẻ',
-      summary:
-          'Định lượng thực phẩm thực tế, thứ tự sơ chế từ tối hôm trước để sáng hôm sau làm cỗ không bị cập rập.',
-      updatedAt: '08/11/2026',
-      pinned: false,
-      spaceOwner: AppSpace.family,
-      content: '''Thực đơn chuẩn 5 mâm (mỗi mâm 6 người) dễ làm, ai cũng thích:
-1. Gà ta luộc lá chanh: 3 con (~2kg/con), chia đĩa đều 5 mâm + 1 đĩa cúng riêng.
-2. Nem rán truyền thống: 70–75 chiếc (cuốn sẵn từ tối hôm trước, chiên sơ 1 lần, gần ăn chiên giòn lại).
-3. Bò sốt vang hoặc thịt đông/giò lụa: 1,5 kg bắp bò hầm sẵn từ tối hôm trước càng mềm thơm.
-4. Canh bóng thập cẩm hoặc canh măng móng giò: ninh nước dùng xương từ sáng sớm.
-5. Nộm su hào cà rốt tai heo + rau xào thập cẩm cho đỡ ngán.
-6. Xôi gấc / xôi đỗ xanh: 1,5 kg gạo nếp cái hoa vàng (ngâm từ tối hôm trước).
-
-Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn phụ từ tối hôm trước giúp sáng hôm sau tiết kiệm hơn 1 tiếng đồng hồ.''',
-    ),
-  ];
+  final List<HeritageArticle> _heritageArticles = [];
 
   List<HeritageArticle> get heritageArticles =>
       List.unmodifiable(_heritageArticles);
@@ -5434,11 +6659,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // ==================== NHỊP CẦU YÊU THƯƠNG (TỰ ĐỘNG TÍNH TOÁN - CARE ENGINE) ====================
-  final Map<String, String> _careLastContactedIso = {
-    'fm5': DateTime.now().subtract(const Duration(days: 6)).toIso8601String(),
-    'cm1': DateTime.now().subtract(const Duration(days: 15)).toIso8601String(),
-    'cm2': DateTime.now().subtract(const Duration(days: 7)).toIso8601String(),
-  };
+  final Map<String, String> _careLastContactedIso = {};
   final Map<String, String> _careSnoozedUntilIso = {};
   final Set<String> _careMutedPersonIds = {};
   final Map<String, WeatherSnapshot> _provinceWeather = {};
@@ -5515,16 +6736,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return best;
   }
 
-  final List<LoveMessage> _loveMessages = [
-    const LoveMessage(
-      id: 'lm_1',
-      sender: 'Con Trai (Hùng)',
-      recipient: 'Bà Nguyễn Thị Hoa',
-      message:
-          'Mẹ ơi mẹ nhớ giữ ấm và ăn cơm đúng giờ nhé ạ. Tối con xong việc con gọi mẹ nha!',
-      timestampLabel: 'Hôm nay, 08:30',
-    ),
-  ];
+  final List<LoveMessage> _loveMessages = [];
 
   /// Refreshes device GPS & Open-Meteo real weather for member provinces in the background.
   Future<void> refreshLocationAndWeather({
@@ -6069,228 +7281,16 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // ==================== v12 NOTIFICATIONS, INBOX, MESSAGING & RSVP ====================
-  final List<HubNotification> _savedNotifications = [
-    const HubNotification(
-      id: 'notif_seed_clan_1',
-      space: AppSpace.clan,
-      priority: NotificationPriority.p2Reminder,
-      category: NotificationCategory.anniversary,
-      title: 'Trưởng họ thông báo họp trù bị Giỗ Tổ Đại Tộc',
-      body: 'Bác Cả Nguyễn Khắc Cường đã ghim lịch họp & mở đăng ký số lượng mâm cỗ.',
-      createdAtIso: '2026-11-26T08:00:00.000',
-      timeLabel: 'Hôm nay, 08:00',
-      actionType: NotificationActionType.openRsvp,
-      actionTargetId: 'inv_1',
-      actionLabel: 'Trả lời lời mời',
-    ),
-    const HubNotification(
-      id: 'notif_seed_fam_1',
-      space: AppSpace.family,
-      priority: NotificationPriority.p3Social,
-      category: NotificationCategory.message,
-      title: 'Trần Thị Mai vừa nhắn trong Góc Gia Đình',
-      body: 'Anh ơi chiều nay nhớ mua sữa cho Bắp 420k quỹ gia đình nhé!',
-      createdAtIso: '2026-11-26T09:15:00.000',
-      timeLabel: 'Hôm nay, 09:15',
-      actionType: NotificationActionType.openMessages,
-      actionTargetId: 'familyChat',
-      actionLabel: 'Xem tin nhắn',
-    ),
-  ];
+  final List<HubNotification> _savedNotifications = [];
   final Set<String> _readNotificationIds = {};
   final Set<String> _archivedNotificationIds = {};
   final Map<String, String> _snoozedNotificationUntilIso = {};
 
-  final List<FamilyMessage> _familyMessages = [
-    const FamilyMessage(
-      id: 'fmsg_1',
-      channel: MessageChannelType.familyChat,
-      senderPersonId: 'm6',
-      senderName: 'Trần Thị Mai',
-      recipientName: 'Cả nhà',
-      content: 'Anh ơi chiều nay tan làm nhớ mua sữa cho Bắp 420k quỹ gia đình nhé!',
-      createdAtIso: '2026-11-26T09:15:00.000',
-      timeLabel: 'Hôm nay, 09:15',
-      isPinned: true,
-      readByPersonIds: ['m6'],
-      reactions: {
-        '❤️': ['m5'],
-      },
-      detectedExpenseAmount: 420000,
-      detectedExpenseTitle: 'Mua sữa cho Bắp',
-    ),
-    const FamilyMessage(
-      id: 'fmsg_2',
-      channel: MessageChannelType.familyChat,
-      senderPersonId: 'm5',
-      senderName: 'Nguyễn Hùng',
-      recipientName: 'Cả nhà',
-      content: 'Cuối tuần này mình mời Ông Bà sang ăn lẩu gà lá é lúc 11h30 nhé cả nhà.',
-      createdAtIso: '2026-11-26T07:40:00.000',
-      timeLabel: 'Hôm nay, 07:40',
-      readByPersonIds: ['m5', 'm6'],
-      reactions: {
-        '👍': ['m6', 'm8'],
-      },
-      linkedEventId: 'inv_2',
-    ),
-    const FamilyMessage(
-      id: 'cmsg_1',
-      channel: MessageChannelType.clanBroadcast,
-      senderPersonId: 'm4',
-      senderName: 'Bác Cả Nguyễn Khắc Cường',
-      recipientName: 'Toàn thể Đại Tộc',
-      content:
-          'Kính báo bà con các Chi: Lễ Giỗ Tổ Đại Tộc tổ chức tập trung tại Nhà thờ Tổ Đông Sơn. Đề nghị các hộ xác nhận số người tham dự trước ngày 02/12 để Ban Trị sự đặt đủ mâm cỗ chu đáo.',
-      createdAtIso: '2026-11-26T08:00:00.000',
-      timeLabel: 'Hôm nay, 08:00',
-      isPinned: true,
-      readByPersonIds: ['m4', 'p_tuan'],
-      reactions: {
-        '🙏': ['m5', 'p_tuan'],
-      },
-      linkedEventId: 'inv_1',
-    ),
-    const FamilyMessage(
-      id: 'smsg_1',
-      channel: MessageChannelType.seniorMailbox,
-      senderPersonId: 'm5',
-      senderName: 'Nguyễn Hùng',
-      recipientName: 'Ông Bà Nội',
-      content: 'Bố mẹ nhớ uống thuốc huyết áp sau bữa sáng nhé, cuối tuần con đưa Bé Bắp sang chơi ạ!',
-      createdAtIso: '2026-11-26T07:15:00.000',
-      timeLabel: 'Hôm nay, 07:15',
-      readByPersonIds: ['m5'],
-      reactions: {
-        '❤️': ['p_hoa'],
-      },
-    ),
-    const FamilyMessage(
-      id: 'smsg_1_r1',
-      channel: MessageChannelType.seniorMailbox,
-      senderPersonId: 'p_hoa',
-      senderName: 'Bà Nguyễn Thị Hoa',
-      recipientName: 'Nguyễn Hùng',
-      content: 'Mẹ uống rồi con ạ. Cuối tuần nhớ đưa cháu sang nhé.',
-      createdAtIso: '2026-11-26T07:45:00.000',
-      timeLabel: 'Hôm nay, 07:45',
-      readByPersonIds: ['p_hoa'],
-      threadRootId: 'smsg_1',
-    ),
-    const FamilyMessage(
-      id: 'fmsg_2_r1',
-      channel: MessageChannelType.familyChat,
-      senderPersonId: 'm6',
-      senderName: 'Trần Thị Mai',
-      recipientName: 'Nguyễn Hùng',
-      content: 'Dạ được anh, để em đặt gà ở chợ.',
-      createdAtIso: '2026-11-26T08:05:00.000',
-      timeLabel: 'Hôm nay, 08:05',
-      readByPersonIds: ['m6', 'm5'],
-      threadRootId: 'fmsg_2',
-    ),
-    const FamilyMessage(
-      id: 'fmsg_2_r2',
-      channel: MessageChannelType.familyChat,
-      senderPersonId: 'm8',
-      senderName: 'Nguyễn Minh An',
-      recipientName: 'Nguyễn Hùng',
-      content: 'Con về kịp ạ, con mua thêm rau.',
-      createdAtIso: '2026-11-26T08:30:00.000',
-      timeLabel: 'Hôm nay, 08:30',
-      readByPersonIds: ['m8'],
-      threadRootId: 'fmsg_2',
-    ),
-    const FamilyMessage(
-      id: 'dmsg_1',
-      channel: MessageChannelType.direct,
-      senderPersonId: 'm6',
-      senderName: 'Trần Thị Mai',
-      recipientName: 'Nguyễn Hùng',
-      content: 'Anh nhớ mang giấy tờ xe khi đi đăng kiểm nhé.',
-      createdAtIso: '2026-11-26T10:05:00.000',
-      timeLabel: 'Hôm nay, 10:05',
-      readByPersonIds: ['m6'],
-      participantIds: ['m5', 'm6'],
-    ),
-  ];
+  final List<FamilyMessage> _familyMessages = [];
 
-  final List<EventInvitation> _invitations = [
-    const EventInvitation(
-      id: 'inv_1',
-      eventKey: 'ev_4@2026',
-      title: 'Lễ Giỗ Tổ Đại Tộc',
-      eventDateIso: '2026-12-03T10:00:00.000',
-      dateLabel: 'Thứ Năm 03/12/2026 · 25/10 âm',
-      space: AppSpace.clan,
-      hostPersonId: 'm4',
-      hostName: 'Nguyễn Khắc Cường',
-      inviteeIds: ['p_tuan', 'm5'],
-      deadlineIso: '2026-12-02T00:00:00.000',
-      seatsPerTable: 6,
-      note: 'Tập trung tại Nhà thờ Tổ Đông Sơn lúc 10:00.',
-      messageId: 'cmsg_1',
-      createdAtIso: '2026-11-26T08:00:00.000',
-    ),
-    const EventInvitation(
-      id: 'inv_2',
-      eventKey: 'ev_2',
-      title: 'Bữa cơm cuối tuần mời Ông Bà sang chơi',
-      eventDateIso: '2026-11-29T11:30:00.000',
-      dateLabel: 'Chủ Nhật 29/11/2026 · 21/10 âm',
-      space: AppSpace.family,
-      hostPersonId: 'm5',
-      hostName: 'Nguyễn Hùng',
-      inviteeIds: ['m6', 'm8', 'p_hoa'],
-      deadlineIso: '2026-11-28T00:00:00.000',
-      seatsPerTable: 6,
-      note: 'Lẩu gà lá é, đón Ông Bà lúc 10:00.',
-      messageId: 'fmsg_2',
-      createdAtIso: '2026-11-26T07:40:00.000',
-    ),
-  ];
+  final List<EventInvitation> _invitations = [];
 
-  final List<EventRsvp> _eventRsvps = [
-    const EventRsvp(
-      id: 'rsvp_1',
-      eventId: 'inv_1',
-      eventTitle: 'Lễ Giỗ Tổ Đại Tộc',
-      space: AppSpace.clan,
-      personId: 'm4',
-      personName: 'Bác Cả Nguyễn Khắc Cường',
-      status: RsvpStatus.going,
-      adultsCount: 4,
-      childrenCount: 1,
-      note: 'Chi 1 có mặt từ 07:30 chuẩn bị lễ vật',
-      updatedAtIso: '2026-11-26T08:10:00.000',
-    ),
-    const EventRsvp(
-      id: 'rsvp_2',
-      eventId: 'inv_1',
-      eventTitle: 'Lễ Giỗ Tổ Đại Tộc',
-      space: AppSpace.clan,
-      personId: 'p_tuan',
-      personName: 'Nguyễn Minh Tuấn',
-      status: RsvpStatus.going,
-      adultsCount: 2,
-      childrenCount: 2,
-      note: 'Phụ trách mang Sổ Vàng Khuyến Học',
-      updatedAtIso: '2026-11-26T08:30:00.000',
-    ),
-    const EventRsvp(
-      id: 'rsvp_3',
-      eventId: 'inv_2',
-      eventTitle: 'Bữa cơm cuối tuần mời Ông Bà sang chơi',
-      space: AppSpace.family,
-      personId: 'm6',
-      personName: 'Trần Thị Mai',
-      status: RsvpStatus.going,
-      adultsCount: 2,
-      childrenCount: 2,
-      note: 'Đặt sẵn gà ta và lá é tươi',
-      updatedAtIso: '2026-11-26T08:45:00.000',
-    ),
-  ];
+  final List<EventRsvp> _eventRsvps = [];
 
   int _inboxCacheRevision = -1;
   List<HubNotification>? _cachedInboxNotifications;
@@ -7777,34 +8777,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // ==================== MEDICINE & LOCAL ALARMS ====================
-  final List<MedicineDose> _medicineDoses = [
-    const MedicineDose(
-      alarmId: 101,
-      title: 'Thuốc Uống Sáng',
-      timeLabel: '08:00',
-      dosage: '1 viên Amlodipine 5mg (Huyết áp) - Sau ăn sáng',
-      memberName: 'Bố Dũng / Ông Nội',
-      spaceOwner: AppSpace.family,
-    ),
-    const MedicineDose(
-      alarmId: 102,
-      title: 'Thuốc Uống Tối',
-      timeLabel: '20:00',
-      dosage: '1 viên Canxi & Vitamin D3 - Sau ăn tối',
-      memberName: 'Mẹ Hoa / Bà Nội',
-      memberIds: ['fm5'],
-      spaceOwner: AppSpace.family,
-    ),
-    const MedicineDose(
-      alarmId: 103,
-      title: 'Vitamin Tổng Hợp & Omega 3',
-      timeLabel: '07:30',
-      dosage: '1 viên sau bữa sáng',
-      memberName: 'Nguyễn Hùng',
-      memberIds: ['fm1'],
-      spaceOwner: AppSpace.personal,
-    ),
-  ];
+  final List<MedicineDose> _medicineDoses = [];
 
   List<MedicineDose> get medicineDoses => List.unmodifiable(_medicineDoses);
   List<MedicineDose> medicinesForSpace([AppSpace? space]) {
@@ -8166,75 +9139,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   // ==================== BẾP NHÀ: MENU, DISHES, SHOPPING ====================
   /// Dishes the family cooks, each with its ingredients.
-  final List<KitchenDish> _dishes = [
-    const KitchenDish(id: 'd_cakho', name: 'Cá kho tộ', ingredients: ['Cá basa', 'Nước màu', 'Hành khô', 'Ớt']),
-    const KitchenDish(id: 'd_raumuong', name: 'Rau muống luộc', ingredients: ['Rau muống', 'Chanh']),
-    const KitchenDish(id: 'd_canhchua', name: 'Canh chua', ingredients: ['Cá', 'Cà chua', 'Dứa', 'Dọc mùng', 'Me']),
-    const KitchenDish(id: 'd_garang', name: 'Gà rang gừng', ingredients: ['Thịt gà', 'Gừng', 'Hành khô']),
-    const KitchenDish(id: 'd_dauphu', name: 'Đậu phụ sốt cà chua', ingredients: ['Đậu phụ', 'Cà chua', 'Hành lá']),
-    const KitchenDish(id: 'd_suon', name: 'Sườn xào chua ngọt', ingredients: ['Sườn non', 'Cà chua', 'Dứa']),
-    const KitchenDish(id: 'd_canhbi', name: 'Canh bí xanh tôm', ingredients: ['Bí xanh', 'Tôm']),
-    const KitchenDish(id: 'd_bo', name: 'Thịt bò xào ớt chuông', ingredients: ['Thịt bò', 'Ớt chuông', 'Tỏi']),
-    const KitchenDish(id: 'd_canhcua', name: 'Canh cua mồng tơi', ingredients: ['Cua đồng xay', 'Rau mồng tơi']),
-    const KitchenDish(id: 'd_tomrim', name: 'Tôm rim thịt', ingredients: ['Tôm', 'Thịt ba chỉ']),
-    const KitchenDish(id: 'd_caichip', name: 'Cải chíp xào nấm', ingredients: ['Cải chíp', 'Nấm hương']),
-    const KitchenDish(id: 'd_lauga', name: 'Lẩu gà lá é', ingredients: ['Gà ta', 'Lá é', 'Bún', 'Nấm']),
-  ];
+  final List<KitchenDish> _dishes = [];
 
   /// Menu by day ('yyyy-mm-dd') then meal ('sang' | 'trua' | 'toi').
-  late final Map<String, Map<String, List<String>>> _menu = () {
-    final monday = weekStartOf(DateTime.now());
-    const week = [
-      ['Cá kho tộ', 'Rau muống luộc', 'Canh chua'],
-      ['Gà rang gừng', 'Đậu phụ sốt cà chua'],
-      ['Sườn xào chua ngọt', 'Canh bí xanh tôm'],
-      ['Thịt bò xào ớt chuông', 'Canh cua mồng tơi'],
-      ['Tôm rim thịt', 'Cải chíp xào nấm'],
-      ['Lẩu gà lá é'],
-      <String>[],
-    ];
-    return {
-      for (var i = 0; i < 7; i++)
-        if (week[i].isNotEmpty)
-          menuDayKey(monday.add(Duration(days: i))): {'toi': [...week[i]]},
-    };
-  }();
+  final Map<String, Map<String, List<String>>> _menu = {};
 
   /// Meals shown in the menu; dinner by default.
   final List<String> _mealSlots = ['toi'];
 
-  final List<ShoppingItem> _shoppingList = [
-    const ShoppingItem(
-      id: 'sh_1',
-      name: 'Trứng gà ta',
-      quantity: '1 vỉ',
-      category: 'Thịt cá trứng',
-      boughtBy: 'Bố Hùng',
-      bought: true,
-      addedBy: 'Trần Thị Mai',
-    ),
-    const ShoppingItem(
-      id: 'sh_2',
-      name: 'Cua đồng xay',
-      quantity: '500g',
-      category: 'Thịt cá trứng',
-      addedBy: 'Trần Thị Mai',
-    ),
-    const ShoppingItem(
-      id: 'sh_3',
-      name: 'Thịt bò thăn',
-      quantity: '300g',
-      category: 'Thịt cá trứng',
-      addedBy: 'Trần Thị Mai',
-    ),
-    const ShoppingItem(
-      id: 'sh_4',
-      name: 'Rau mồng tơi',
-      quantity: '2 bó',
-      category: 'Rau củ quả',
-      addedBy: 'Nguyễn Hùng',
-    ),
-  ];
+  final List<ShoppingItem> _shoppingList = [];
 
   // --- Món của nhà
   List<KitchenDish> get dishes {
@@ -8555,150 +9468,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // ==================== FINANCES & RECURRING BILLS ====================
-  final List<ExpenseRecord> _expenses = [
-    const ExpenseRecord(
-      id: 'inc_1',
-      title: 'Đóng góp Quỹ sinh hoạt tháng 11 (Hùng & Mai)',
-      amount: 24000000,
-      category: 'Ngân sách',
-      isShared: true,
-      isIncome: true,
-      date: '01/11',
-      note: 'Quỹ cố định đầu tháng của 2 vợ chồng',
-      familyId: 'fam-100',
-      spaceOwner: AppSpace.family,
-    ),
-    const ExpenseRecord(
-      id: 'exp_1',
-      title: 'Đi chợ & Bỉm sữa Bé Bắp',
-      amount: 520000,
-      category: 'Sinh hoạt',
-      isShared: true,
-      date: 'Hôm nay',
-      note: 'Siêu thị WinMart gần nhà',
-      familyId: 'fam-100',
-      spaceOwner: AppSpace.family,
-    ),
-    const ExpenseRecord(
-      id: 'exp_2',
-      title: 'Tiền điện & Nước tháng 11',
-      amount: 1450000,
-      category: 'Hóa đơn',
-      isShared: true,
-      date: 'Hôm qua',
-      note: 'Thanh toán qua App ngân hàng',
-      familyId: 'fam-100',
-      spaceOwner: AppSpace.family,
-    ),
-    const ExpenseRecord(
-      id: 'exp_3',
-      title: 'Cafe sáng gặp bạn bè',
-      amount: 45000,
-      category: 'Cá nhân',
-      isShared: false,
-      date: '24/11',
-      note: 'Chi tiêu cá nhân riêng tư',
-      spaceOwner: AppSpace.personal,
-    ),
-    const ExpenseRecord(
-      id: 'exp_4',
-      title: 'Đóng Quỹ Khuyến Học Đại Tộc',
-      amount: 1000000,
-      category: 'Dòng họ',
-      isShared: true,
-      date: '20/11',
-      note: 'Chuyển khoản Bác Cả Trưởng Họ',
-      familyId: 'fam-100',
-      spaceOwner: AppSpace.family,
-    ),
-    const ExpenseRecord(
-      id: 'clan_inc_1',
-      title: 'Thu đóng góp Quỹ Họ & Khuyến Học năm 2026',
-      amount: 32000000,
-      category: 'Đóng góp theo đinh/hộ',
-      isShared: false,
-      isIncome: true,
-      date: '10/11',
-      note: 'Tổng hợp đóng góp của 16 hộ gia đình Chi 1 & Chi 2',
-      spaceOwner: AppSpace.clan,
-    ),
-    const ExpenseRecord(
-      id: 'clan_exp_1',
-      title: 'Sắm lễ & tu sửa đèn điện Nhà thờ Họ',
-      amount: 3500000,
-      category: 'Tu sửa từ đường',
-      isShared: false,
-      date: '18/11',
-      note: 'Bác Cả và chú Tuấn nghiệm thu',
-      spaceOwner: AppSpace.clan,
-    ),
-    const ExpenseRecord(
-      id: 'exp_oct_1',
-      title: 'Đi chợ cả tháng 10',
-      amount: 6400000,
-      category: 'Sinh hoạt',
-      isShared: true,
-      date: '20/10',
-      familyId: 'fam-100',
-      spaceOwner: AppSpace.family,
-    ),
-    const ExpenseRecord(
-      id: 'exp_oct_2',
-      title: 'Điện, nước, internet tháng 10',
-      amount: 3100000,
-      category: 'Hóa đơn',
-      isShared: true,
-      date: '15/10',
-      familyId: 'fam-100',
-      spaceOwner: AppSpace.family,
-    ),
-    const ExpenseRecord(
-      id: 'inc_oct_1',
-      title: 'Đóng góp Quỹ sinh hoạt tháng 10',
-      amount: 24000000,
-      category: 'Ngân sách',
-      isShared: true,
-      isIncome: true,
-      date: '01/10',
-      familyId: 'fam-100',
-      spaceOwner: AppSpace.family,
-    ),
-  ];
+  final List<ExpenseRecord> _expenses = [];
 
-  final List<RecurringBill> _recurringBills = [
-    const RecurringBill(
-      id: 'bill_1',
-      title: 'Tiền Điện EVN Hộ Gia Đình',
-      estimatedAmount: 1200000,
-      dueDayOfMonth: 15,
-      paidThisMonth: true,
-      spaceOwner: AppSpace.family,
-    ),
-    const RecurringBill(
-      id: 'bill_2',
-      title: 'Internet Cáp Quang & Truyền Hình',
-      estimatedAmount: 265000,
-      dueDayOfMonth: 28,
-      paidThisMonth: false,
-      spaceOwner: AppSpace.family,
-    ),
-    const RecurringBill(
-      id: 'bill_3',
-      title: 'Phí Quản Lý & Gửi Xe Chung Cư',
-      estimatedAmount: 1650000,
-      dueDayOfMonth: 5,
-      paidThisMonth: false,
-      spaceOwner: AppSpace.family,
-    ),
-    const RecurringBill(
-      id: 'bill_4',
-      title: 'Gói cước Di động & Lưu trữ cá nhân',
-      estimatedAmount: 199000,
-      dueDayOfMonth: 26,
-      paidThisMonth: false,
-      spaceOwner: AppSpace.personal,
-    ),
-  ];
+  final List<RecurringBill> _recurringBills = [];
 
   List<ExpenseRecord> get expenses => List.unmodifiable(_expenses);
   List<RecurringBill> get recurringBills => List.unmodifiable(_recurringBills);
@@ -8836,9 +9608,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   /// Per-category monthly budgets, by space (DEC-011).
-  final Map<String, Map<String, int>> _categoryBudgets = {
-    AppSpace.family.name: {'Sinh hoạt': 8000000, 'Hóa đơn': 3500000},
-  };
+  final Map<String, Map<String, int>> _categoryBudgets = {};
 
   Map<String, int> categoryBudgetsFor([AppSpace? space]) =>
       Map.unmodifiable(_categoryBudgets[(space ?? _activeSpace).name] ?? const {});
@@ -9029,41 +9799,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // ==================== LOANS ====================
-  final List<LoanRecord> _loans = [
-    const LoanRecord(
-      id: 'loan_1',
-      title: 'Khoản vay mua Căn hộ A12',
-      lender: 'Vietcombank',
-      originalAmount: 900000000,
-      remainingAmount: 640000000,
-      monthlyPayment: 8500000,
-      dueDate: '05/12/2026',
-      note: 'Lãi suất ưu đãi 7.8%/năm, tự động trích nợ ngày 05 hàng tháng.',
-      spaceOwner: AppSpace.family,
-    ),
-    const LoanRecord(
-      id: 'loan_2',
-      title: 'Trả góp Laptop học tập Cháu Minh',
-      lender: '0% Thẻ tín dụng',
-      originalAmount: 19200000,
-      remainingAmount: 9600000,
-      monthlyPayment: 1600000,
-      dueDate: '15/12/2026',
-      note: 'Kỳ hạn 12 tháng, còn 6 kỳ cuối.',
-      spaceOwner: AppSpace.family,
-    ),
-    const LoanRecord(
-      id: 'loan_3',
-      title: 'Trả góp Đồng hồ thể thao cá nhân',
-      lender: 'Thẻ tín dụng cá nhân',
-      originalAmount: 9000000,
-      remainingAmount: 3000000,
-      monthlyPayment: 1500000,
-      dueDate: '27/11/2026',
-      note: 'Còn 2 kỳ thanh toán nữa là tất toán.',
-      spaceOwner: AppSpace.personal,
-    ),
-  ];
+  final List<LoanRecord> _loans = [];
 
   List<LoanRecord> get loans => List.unmodifiable(_loans);
   List<LoanRecord> loansForSpace([AppSpace? space]) {
@@ -9165,106 +9901,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // ==================== CARE, ASSETS, GOLDEN BOARD (Đợt 2 nấc 2c) ====================
-  final List<MedicalVisit> _medicalVisits = [
-    const MedicalVisit(
-      id: 'mv_1',
-      personId: 'fm5',
-      personName: 'Bà Nguyễn Thị Hoa',
-      date: '12/11/2026',
-      place: 'BV Bạch Mai, khoa Tim mạch',
-      diagnosis: 'Tăng huyết áp độ 1, ổn định',
-      note: 'Uống thuốc đều, ăn nhạt, tái khám sau 1 tháng',
-      nextVisit: '12/12/2026',
-    ),
-  ];
-  final List<MedicineStock> _medicineStocks = [
-    MedicineStock(
-      alarmId: 101,
-      pillsLeft: 30,
-      perDay: 1,
-      countedAtIso: DateTime(2026, 11, 1).toIso8601String(),
-    ),
-    MedicineStock(
-      alarmId: 102,
-      pillsLeft: 60,
-      perDay: 1,
-      countedAtIso: DateTime(2026, 11, 20).toIso8601String(),
-    ),
-  ];
-  final List<VitalReading> _vitals = [
-    const VitalReading(id: 'vt_1', personId: 'fm5', personName: 'Bà Nguyễn Thị Hoa', kind: 'bp', value: 132, value2: 84, atIso: '2026-11-22T07:00:00.000'),
-    const VitalReading(id: 'vt_2', personId: 'fm5', personName: 'Bà Nguyễn Thị Hoa', kind: 'bp', value: 128, value2: 80, atIso: '2026-11-25T07:00:00.000'),
-    const VitalReading(id: 'vt_3', personId: 'fm5', personName: 'Bà Nguyễn Thị Hoa', kind: 'bp', value: 146, value2: 92, atIso: '2026-11-28T07:00:00.000'),
-    const VitalReading(id: 'vt_4', personId: 'fm5', personName: 'Bà Nguyễn Thị Hoa', kind: 'sugar', value: 6.1, atIso: '2026-11-27T06:30:00.000'),
-    const VitalReading(id: 'vt_5', personId: 'fm5', personName: 'Bà Nguyễn Thị Hoa', kind: 'weight', value: 52, atIso: '2026-11-20T06:30:00.000'),
-  ];
-  final Map<String, List<String>> _dietTags = {
-    'fm5': ['Ăn nhạt', 'Kiêng mỡ'],
-    'fm4': ['Dị ứng tôm'],
-  };
-  final List<ClassSchedule> _classSchedules = [
-    const ClassSchedule(
-      id: 'cls_1',
-      personId: 'fm3',
-      personName: 'Nguyễn Minh An',
-      subject: 'Tiếng Anh',
-      weekdays: [2, 4],
-      time: '17:30',
-      place: 'Trung tâm Apollo Cầu Giấy',
-      driver: 'Trần Thị Mai',
-      driverId: 'fm2',
-      monthlyFee: 2400000,
-    ),
-    const ClassSchedule(
-      id: 'cls_2',
-      personId: 'fm3',
-      personName: 'Nguyễn Minh An',
-      subject: 'Bơi',
-      weekdays: [7],
-      time: '08:00',
-      place: 'Bể bơi Thủ Lệ',
-      driver: 'Nguyễn Hùng',
-      driverId: 'fm1',
-    ),
-  ];
-  final List<MaintenanceLog> _maintenanceLogs = [
-    const MaintenanceLog(id: 'mt_1', vehicleId: 'veh_1', kind: 'Thay dầu', km: 31500, nextKm: 34500, date: '20/08/2026', cost: 1200000, note: 'Mazda Giải Phóng'),
-    const MaintenanceLog(id: 'mt_2', vehicleId: 'veh_2', kind: 'Thay dầu', km: 18500, nextKm: 21500, date: '02/11/2026', cost: 150000),
-  ];
-  final List<HomeAppliance> _appliances = [
-    const HomeAppliance(
-      id: 'ap_1',
-      name: 'Điều hoà phòng khách',
-      brand: 'Daikin 12000BTU',
-      boughtDate: '10/05/2025',
-      warrantyUntil: '10/05/2027',
-      repairerName: 'Anh Tuấn điện lạnh',
-      repairerPhone: '0912345678',
-    ),
-    const HomeAppliance(
-      id: 'ap_2',
-      name: 'Máy giặt',
-      brand: 'LG 9kg',
-      boughtDate: '01/03/2023',
-      warrantyUntil: '01/03/2025',
-      repairerName: 'Chú Bình sửa máy giặt',
-      repairerPhone: '0987654321',
-    ),
-  ];
-  final List<ScholarshipSubmission> _scholarshipSubmissions = [
-    const ScholarshipSubmission(
-      id: 'ss_1',
-      studentName: 'Nguyễn Minh An',
-      personId: 'm8',
-      category: 'hsg_huyen',
-      achievement: 'môn Toán',
-      schoolYear: '2025–2026',
-      roundId: 'sr_2025',
-      submittedBy: 'Trần Thị Mai',
-      submittedById: 'm6',
-      submittedAtIso: '2026-11-24T20:00:00.000',
-    ),
-  ];
+  final List<MedicalVisit> _medicalVisits = [];
+  final List<MedicineStock> _medicineStocks = [];
+  final List<VitalReading> _vitals = [];
+  final Map<String, List<String>> _dietTags = {};
+  final List<ClassSchedule> _classSchedules = [];
+  final List<MaintenanceLog> _maintenanceLogs = [];
+  final List<HomeAppliance> _appliances = [];
+  final List<ScholarshipSubmission> _scholarshipSubmissions = [];
 
   // --- Sổ khám bệnh
   /// Vaccines due within 3 days or late (not given), follow-up visits
@@ -9640,45 +10284,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // --- Học tập (Gia đình)
-  final List<StudentProfile> _studentProfiles = [
-    const StudentProfile(
-      personId: 'fm3',
-      school: 'THCS Nghĩa Tân',
-      className: '7A3',
-      teacherName: 'Cô Phạm Thu Hà',
-      teacherPhone: '0983111222',
-    ),
-  ];
-  final List<TermResult> _termResults = [
-    const TermResult(
-      id: 'tr_1',
-      personId: 'fm3',
-      schoolYear: '2025–2026',
-      term: 'Học kỳ I',
-      average: 8.4,
-      rating: 'Tốt',
-      note: 'Toán 9,0; Văn 7,8; Anh 8,6',
-    ),
-    const TermResult(
-      id: 'tr_2',
-      personId: 'fm3',
-      schoolYear: '2025–2026',
-      term: 'Cả năm',
-      average: 8.7,
-      rating: 'Tốt',
-      note: 'Học sinh giỏi cấp quận môn Toán',
-    ),
-  ];
-  final List<SchoolFee> _schoolFees = [
-    const SchoolFee(
-      id: 'sf_1',
-      personId: 'fm3',
-      title: 'Học phí tiếng Anh Apollo',
-      amount: 2400000,
-      dueDate: '05/12/2026',
-      repeat: 'monthly',
-    ),
-  ];
+  final List<StudentProfile> _studentProfiles = [];
+  final List<TermResult> _termResults = [];
+  final List<SchoolFee> _schoolFees = [];
 
   /// Children shown on the study screen: family members who are someone's
   /// child or grandchild, plus anyone with study records.
@@ -10365,22 +10973,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // --- Sổ Vàng Khuyến Học
-  final List<ScholarshipRound> _scholarshipRounds = [
-    const ScholarshipRound(
-      id: 'sr_2024',
-      schoolYear: '2024–2025',
-      deadline: '01/03/2026',
-      awardDate: '10/03/2026',
-      closed: true,
-    ),
-    const ScholarshipRound(
-      id: 'sr_2025',
-      schoolYear: '2025–2026',
-      deadline: '28/02/2027',
-      awardDate: '10/03/2027',
-      fundCampaignId: 'fund_khuyenhoc',
-    ),
-  ];
+  final List<ScholarshipRound> _scholarshipRounds = [];
 
   /// Newest school year first.
   List<ScholarshipRound> get scholarshipRounds =>
@@ -10737,81 +11330,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // ==================== CLAN FUND BY CAMPAIGN (DEC-008) ====================
-  final List<FundCampaign> _fundCampaigns = [
-    const FundCampaign(
-      id: 'fund_gioto',
-      title: 'Giỗ Tổ 2027',
-      goal: 20000000,
-      deadline: '10/03/2027',
-      mode: 'household',
-      perUnit: 500000,
-      createdAt: '2026-11-01T08:00:00.000',
-    ),
-    const FundCampaign(
-      id: 'fund_khuyenhoc',
-      title: 'Khuyến học 2026',
-      goal: 10000000,
-      deadline: '31/12/2026',
-      mode: 'free',
-      createdAt: '2026-10-15T08:00:00.000',
-    ),
-  ];
-  final List<FundEntry> _fundEntries = [
-    const FundEntry(
-      id: 'fe_1',
-      campaignId: 'fund_gioto',
-      kind: 'in',
-      personName: 'Bác Cả Nguyễn Khắc Cường',
-      amount: 1000000,
-      units: 2,
-      atIso: '2026-11-05T09:00:00.000',
-      confirmedBy: 'Thủ quỹ',
-    ),
-    const FundEntry(
-      id: 'fe_2',
-      campaignId: 'fund_gioto',
-      kind: 'in',
-      personName: 'Chú Tuấn',
-      amount: 500000,
-      units: 1,
-      atIso: '2026-11-12T19:30:00.000',
-      confirmedBy: 'Thủ quỹ',
-    ),
-    const FundEntry(
-      id: 'fe_3',
-      campaignId: 'fund_gioto',
-      kind: 'in',
-      personName: 'Cô Lan',
-      amount: 500000,
-      units: 1,
-      atIso: '2026-11-26T21:10:00.000',
-      confirmed: false,
-      note: 'Chuyển khoản qua mã QR',
-    ),
-    const FundEntry(
-      id: 'fe_4',
-      campaignId: 'fund_gioto',
-      kind: 'out',
-      personName: 'Thủ quỹ',
-      amount: 300000,
-      note: 'Đặt cọc mâm lễ',
-      atIso: '2026-11-20T10:00:00.000',
-    ),
-    const FundEntry(
-      id: 'fe_5',
-      campaignId: 'fund_khuyenhoc',
-      kind: 'in',
-      personName: 'Anh Nguyễn Văn Nam',
-      amount: 2000000,
-      atIso: '2026-10-20T08:00:00.000',
-      confirmedBy: 'Thủ quỹ',
-    ),
-  ];
-  FundAccount _fundAccount = const FundAccount(
-    bankBin: '970436',
-    accountNo: '0011004567890',
-    accountName: 'NGUYEN KHAC CUONG',
-  );
+  final List<FundCampaign> _fundCampaigns = [];
+  final List<FundEntry> _fundEntries = [];
+  FundAccount _fundAccount = const FundAccount();
 
   FundAccount get fundAccount => _fundAccount;
 
@@ -11154,77 +11675,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // ==================== VAULT & EMERGENCY ACCESS ====================
-  final List<VaultDocument> _vaultDocs = [
-    const VaultDocument(
-      id: 'v1',
-      title: 'Căn Cước Công Dân (Nguyễn Hùng)',
-      type: 'CCCD',
-      encryptedSize: '1.2 MB · đã khoá',
-      updatedAt: '12/10/2026',
-      spaceOwner: 'PERSONAL',
-      note: 'Số CCCD: 03008800**** • Cấp tại Cục CSQLHC về TTXH',
-      expiryDate: '15/01/2027',
-    ),
-    const VaultDocument(
-      id: 'v6',
-      title: 'Hộ chiếu Trần Thị Mai',
-      type: 'Hộ chiếu',
-      encryptedSize: '900 KB · đã khoá',
-      updatedAt: '02/02/2020',
-      spaceOwner: 'FAMILY',
-      note: 'Cần làm lại trước chuyến đi Tết',
-      expiryDate: '20/12/2026',
-    ),
-    const VaultDocument(
-      id: 'v2',
-      title: 'Căn Cước Công Dân (Trần Thị Mai)',
-      type: 'CCCD',
-      encryptedSize: '1.1 MB · đã khoá',
-      updatedAt: '12/10/2026',
-      spaceOwner: 'FAMILY',
-      note: 'Lưu bản chụp 2 mặt trong két giấy tờ gia đình',
-    ),
-    const VaultDocument(
-      id: 'v3',
-      title: 'Sổ Đỏ Nhà Đất Thổ Cư Căn hộ A12',
-      type: 'Sổ Đỏ',
-      encryptedSize: '4.8 MB · đã khoá',
-      updatedAt: '05/08/2026',
-      spaceOwner: 'FAMILY',
-      note: 'Bản gốc cất trong két sắt tại phòng ngủ chính',
-    ),
-    const VaultDocument(
-      id: 'v4',
-      title: 'Thẻ BHYT & Sổ Bệnh Án Ông Nội',
-      type: 'BHYT',
-      encryptedSize: '850 KB · đã khoá',
-      updatedAt: '19/11/2026',
-      spaceOwner: 'FAMILY',
-      note: 'Hồ sơ khám tim mạch BV Bạch Mai • Có ủy quyền khẩn cấp cho người thân',
-    ),
-    const VaultDocument(
-      id: 'v5',
-      title: 'Giấy tờ đất & Bản sao Sắc phong Nhà thờ Họ',
-      type: 'Sắc phong',
-      encryptedSize: '3.4 MB · đã khoá',
-      updatedAt: '01/11/2026',
-      spaceOwner: 'CLAN',
-      note: 'Bản lưu trữ điện tử do Ban quản trị dòng họ bảo quản',
-    ),
-  ];
+  final List<VaultDocument> _vaultDocs = [];
 
-  final List<VaultAuditEntry> _vaultAuditLogs = [
-    const VaultAuditEntry(
-      timestamp: 'Hôm nay 08:00',
-      action: 'Khởi tạo két giấy tờ bảo mật trên thiết bị',
-    ),
-  ];
+  final List<VaultAuditEntry> _vaultAuditLogs = [];
 
   EmergencyBreakGlassGrant _emergencyGrant = EmergencyBreakGlassGrant(
-    grantedToName: 'Trần Thị Mai',
-    grantedToRelation: 'Vợ (Quản trị Quỹ)',
+    grantedToName: '',
+    grantedToRelation: '',
     active: false,
-    expiresAt: DateTime.now().add(const Duration(hours: 24)),
+    expiresAt: DateTime.fromMillisecondsSinceEpoch(0),
   );
 
   List<VaultDocument> get vaultDocs => List.unmodifiable(_vaultDocs);
@@ -11292,47 +11751,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // ==================== HEALTH / VACCINATION ====================
-  final List<VaccineShot> _vaccines = [
-    const VaccineShot(
-      id: 'vac_1',
-      memberName: 'Bé Bắp (18 tháng)',
-      memberIds: ['fm4'],
-      name: '6 trong 1 (Mũi nhắc lại 18 tháng)',
-      scheduledDate: '12/09/2026',
-      clinicNote: 'VNVC Trường Chinh • Không sốt sau tiêm',
-      completed: true,
-      spaceOwner: AppSpace.family,
-    ),
-    const VaccineShot(
-      id: 'vac_2',
-      memberName: 'Bé Bắp (18 tháng)',
-      memberIds: ['fm4'],
-      name: 'Viêm não Nhật Bản (Mũi 2)',
-      scheduledDate: '20/10/2026',
-      clinicNote: 'VNVC Trường Chinh',
-      completed: true,
-      spaceOwner: AppSpace.family,
-    ),
-    const VaccineShot(
-      id: 'vac_3',
-      memberName: 'Bé Bắp (18 tháng)',
-      memberIds: ['fm4'],
-      name: 'Sởi - Quai bị - Rubella (MMR II)',
-      scheduledDate: '10/12/2026',
-      clinicNote: 'Dự kiến đặt lịch sáng Thứ 5',
-      completed: false,
-      spaceOwner: AppSpace.family,
-    ),
-    const VaccineShot(
-      id: 'vac_4',
-      memberName: 'Nguyễn Hùng',
-      name: 'Tiêm phòng Cúm mùa hàng năm',
-      scheduledDate: '28/11/2026',
-      clinicNote: 'Phòng tiêm chủng gần cơ quan',
-      completed: false,
-      spaceOwner: AppSpace.personal,
-    ),
-  ];
+  final List<VaccineShot> _vaccines = [];
 
   List<VaccineShot> get vaccines => List.unmodifiable(_vaccines);
   List<VaccineShot> vaccinesForSpace([AppSpace? space]) {
@@ -11368,46 +11787,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // ==================== VEHICLES ====================
-  final List<VehicleRecord> _vehicles = [
-    const VehicleRecord(
-      id: 'veh_1',
-      name: 'Mazda 3 Luxury',
-      plate: '30G-882.91',
-      driver: 'Bố Hùng',
-      driverId: 'fm1',
-      odometerKm: 34200,
-      inspectionDue: '16/12/2026',
-      insuranceDue: '01/03/2027',
-      maintenanceNote: 'Thay dầu định kỳ mốc 35,000 km tại Mazda Giải Phóng.',
-      spaceOwner: AppSpace.family,
-    ),
-    const VehicleRecord(
-      id: 'veh_2',
-      name: 'Honda Lead 125',
-      plate: '29D2-514.20',
-      driver: 'Mẹ Mai',
-      driverId: 'fm2',
-      kind: 'moto',
-      odometerKm: 18900,
-      inspectionDue: '',
-      insuranceDue: '15/05/2027',
-      maintenanceNote: 'Vừa thay dầu máy & dầu láp ở mốc 18,500 km.',
-      spaceOwner: AppSpace.family,
-    ),
-    const VehicleRecord(
-      id: 'veh_3',
-      name: 'Honda SH 150i (Đi làm)',
-      plate: '29E1-776.12',
-      driver: 'Nguyễn Hùng',
-      driverId: 'fm1',
-      kind: 'moto',
-      odometerKm: 14500,
-      inspectionDue: '',
-      insuranceDue: '30/11/2026',
-      maintenanceNote: 'Bảo dưỡng định kỳ 15,000 km.',
-      spaceOwner: AppSpace.personal,
-    ),
-  ];
+  final List<VehicleRecord> _vehicles = [];
 
   List<VehicleRecord> get vehicles => List.unmodifiable(_vehicles);
   List<VehicleRecord> vehiclesForSpace([AppSpace? space]) {
@@ -11455,43 +11835,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // ==================== SHARED NOTES ====================
-  final List<SharedNote> _sharedNotes = [
-    const SharedNote(
-      id: 'note_1',
-      title: 'Mật Khẩu Wifi & Khóa Cửa Thông Minh',
-      content:
-          '• Wifi phòng khách: ToAmHungMai_5G / Pass: HungMai2026@\n• Mã cửa từ (Khách khẩn cấp): *#889922#',
-      updatedBy: 'Nguyễn Hùng',
-      spaceOwner: 'FAMILY',
-      pinned: true,
-      isSensitive: true,
-    ),
-    const SharedNote(
-      id: 'note_2',
-      title: 'Số điện thoại Thợ Sửa Điện Nước & Bác Sĩ Nhi',
-      content:
-          '• Anh Toàn (Điện nước chung cư): 0988.112.334\n• BS. Minh (Phòng khám Nhi gần nhà): 0912.667.889',
-      updatedBy: 'Trần Thị Mai',
-      spaceOwner: 'FAMILY',
-    ),
-    const SharedNote(
-      id: 'note_3',
-      title: 'Ghi chú cá nhân công việc',
-      content: 'Chuẩn bị tài liệu kiểm tra sức khỏe định kỳ tháng 12.',
-      updatedBy: 'Nguyễn Hùng',
-      spaceOwner: 'PERSONAL',
-      pinned: true,
-    ),
-    const SharedNote(
-      id: 'note_4',
-      title: 'Quy ước cúng giỗ & họp mặt cuối năm Đại Tộc',
-      content:
-          '• Giỗ tổ hàng năm tổ chức tập trung tại Nhà thờ Họ.\n• Mức đóng góp Quỹ Khuyến Học tuỳ tâm từ 500k/hộ.',
-      updatedBy: 'Bác Cả Nguyễn Khắc Cường',
-      spaceOwner: 'CLAN',
-      pinned: true,
-    ),
-  ];
+  final List<SharedNote> _sharedNotes = [];
 
   List<SharedNote> get sharedNotes => List.unmodifiable(_sharedNotes);
 
@@ -11564,45 +11908,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // ==================== EDUCATION & SCHOLARSHIP FUND ====================
-  final List<ExamSchedule> _examSchedules = [
-    const ExamSchedule(
-      id: 'ex_1',
-      studentName: 'Nguyễn Minh An',
-      memberIds: ['fm3'],
-      title: 'Thi học kỳ I',
-      subject: 'Toán, Tiếng Anh',
-      time: '07:30',
-      examDate: '18/12/2026',
-      notes: 'Ôn tập chương Hình học tam giác & Unit 4-6',
-      spaceOwner: AppSpace.family,
-    ),
-  ];
+  final List<ExamSchedule> _examSchedules = [];
 
-  final List<ScholarshipAward> _scholarshipAwards = [
-    const ScholarshipAward(
-      id: 'sch_1',
-      studentName: 'Nguyễn Minh An',
-      memberIds: ['m8'],
-      category: 'hsg_huyen',
-      achievement: 'môn Toán',
-      schoolYear: '2024–2025',
-      rewardAmount: 300000,
-      claimed: true,
-      spaceOwner: AppSpace.clan,
-      roundId: 'sr_2024',
-    ),
-    const ScholarshipAward(
-      id: 'sch_2',
-      studentName: 'Nguyễn Khắc Bảo',
-      category: 'dai_hoc',
-      achievement: 'Đại học Bách khoa Hà Nội',
-      schoolYear: '2024–2025',
-      rewardAmount: 1000000,
-      claimed: true,
-      spaceOwner: AppSpace.clan,
-      roundId: 'sr_2024',
-    ),
-  ];
+  final List<ScholarshipAward> _scholarshipAwards = [];
 
   List<ExamSchedule> get examSchedules => List.unmodifiable(_examSchedules);
   List<ExamSchedule> examsForSpace([AppSpace? space]) {
@@ -11665,20 +11973,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // ==================== SENIOR SPEED-DIAL CONTACTS ====================
-  final List<SeniorContact> _seniorContacts = [
-    const SeniorContact(
-      id: 'sc_1',
-      name: 'Nguyễn Hùng',
-      relation: 'Con Trai',
-      phone: '0987654321',
-    ),
-    const SeniorContact(
-      id: 'sc_2',
-      name: 'Trần Thị Mai',
-      relation: 'Con Dâu',
-      phone: '0909112233',
-    ),
-  ];
+  final List<SeniorContact> _seniorContacts = [];
 
   /// Most called first (order kept for ties).
   List<SeniorContact> get seniorContacts {
@@ -11861,51 +12156,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   // ==================== UNIFIED CALENDAR AGGREGATOR ====================
   // Only true standalone events are stored here; module deadlines (Vaccines,
   // Vehicles, Exams, Bills, Loans, Genealogy Anniversaries) aggregate live.
-  final List<CustomCalendarEvent> _customEvents = [
-    const CustomCalendarEvent(
-      id: 'ev_4',
-      title: 'Lễ Giỗ Tổ Đại Tộc',
-      solarDate: SolarDate(day: 3, month: 12, year: 2026),
-      lunarLabel: '25/10',
-      isClanAnniversary: true,
-      branch: 'Dòng họ',
-      note: 'Nhà thờ Tổ Đông Sơn, 10:00',
-      spaceOwner: AppSpace.clan,
-      lunarDay: 25,
-      lunarMonth: 10,
-      repeatYearlyLunar: true,
-    ),
-    const CustomCalendarEvent(
-      id: 'ev_1',
-      title: 'Họp trù bị Ban Trị Sự Dòng Họ',
-      solarDate: SolarDate(day: 26, month: 11, year: 2026),
-      lunarLabel: '17/10 Âm lịch • 19:30',
-      isClanAnniversary: false,
-      branch: 'Đại Tôn',
-      note: 'Thống nhất lịch tu bổ Nhà thờ Họ & Quỹ Khuyến Học 2027',
-      spaceOwner: AppSpace.clan,
-    ),
-    const CustomCalendarEvent(
-      id: 'ev_2',
-      title: 'Bữa cơm cuối tuần mời Ông Bà sang chơi',
-      solarDate: SolarDate(day: 29, month: 11, year: 2026),
-      lunarLabel: '20/10 Âm lịch • 11:30',
-      isClanAnniversary: false,
-      branch: 'Gia Đình',
-      note: 'Chuẩn bị lẩu gà lá é và đón Ông Bà lúc 10h sáng',
-      spaceOwner: AppSpace.family,
-    ),
-    const CustomCalendarEvent(
-      id: 'ev_3',
-      title: 'Khám sức khỏe tổng quát định kỳ',
-      solarDate: SolarDate(day: 27, month: 11, year: 2026),
-      lunarLabel: '18/10 Âm lịch • 08:00',
-      isClanAnniversary: false,
-      branch: 'Cá Nhân',
-      note: 'Nhịn ăn sáng trước khi xét nghiệm máu',
-      spaceOwner: AppSpace.personal,
-    ),
-  ];
+  final List<CustomCalendarEvent> _customEvents = [];
 
   List<CustomCalendarEvent> get customEvents =>
       List.unmodifiable(_customEvents);
@@ -12764,13 +13015,16 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   Future<void> resetToDefaultData() async {
-    final fresh = FamilyHubState(
+    final fresh = FamilyHubState.sample(
       alarmService: alarmService,
       storage: MemoryKeyValueStore(),
       cryptoService: cryptoService,
+      isExploreMode: true,
     );
     _applyJson(fresh.toJson());
     fresh.dispose();
+    _authAccount = _authAccount.copyWith(isExploreMode: false);
+    await _scheduleInitialAlarms();
     _invalidateComputedCaches();
     await _persist();
     notifyListeners();

@@ -4,7 +4,7 @@ import 'package:family_hub/core/state/app_state.dart';
 // Nếp nhà: người sửa gần nhất, quyền sửa ở Dòng họ, dịp lễ sắp tới.
 void main() {
   test('edits record who changed the article; clan needs Ban lễ nghi', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final a = s.heritageArticles.firstWhere((x) => x.spaceOwner == AppSpace.clan);
     s.setActingMember('cm1'); // clan admin
     s.updateHeritageArticle(a.copyWith(summary: 'Sửa tóm tắt'));
@@ -17,7 +17,7 @@ void main() {
   });
 
   test('clan occasions list giỗ with who looks after them', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.setActingMember('cm1');
     s.setClanDuty('cm2', ClanDuty.rites, true);
     final occ = s.clanOccasions(days: 400);

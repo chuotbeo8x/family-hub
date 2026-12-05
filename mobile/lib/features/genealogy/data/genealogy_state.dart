@@ -502,10 +502,27 @@ class GenealogyState extends ChangeNotifier {
     if (_history.length > 500) _history.removeRange(0, _history.length - 500);
   }
 
-  String _egoMemberId = 'm5';
+  GenealogyState();
 
-  final List<ClanMember> _members = [
-    const ClanMember(
+  GenealogyState.sample() : _egoMemberId = 'm5' {
+    _members.addAll(_sampleMembers);
+    _edges.addAll(_sampleEdges);
+  }
+
+  void clearHistory() {
+    if (_history.isEmpty) return;
+    _history.clear();
+    notifyListeners();
+  }
+
+  String _egoMemberId = '';
+
+  final List<ClanMember> _members = [];
+
+  final List<RelationEdge> _edges = [];
+
+  static const List<ClanMember> _sampleMembers = [
+    ClanMember(
       id: 'm1',
       name: 'Nguyễn Khắc Khởi',
       relation: 'Cụ Khởi Tổ',
@@ -526,7 +543,7 @@ class GenealogyState extends ChangeNotifier {
       burialLng: 106.338200,
       childrenIds: ['m2', 'm3'],
     ),
-    const ClanMember(
+    ClanMember(
       id: 'm2',
       name: 'Nguyễn Khắc Trưởng',
       relation: 'Cụ Trưởng Chi',
@@ -548,7 +565,7 @@ class GenealogyState extends ChangeNotifier {
       parentId: 'm1',
       childrenIds: ['m4'],
     ),
-    const ClanMember(
+    ClanMember(
       id: 'm3',
       name: 'Nguyễn Bá Thứ',
       relation: 'Cụ Thứ Chi',
@@ -569,7 +586,7 @@ class GenealogyState extends ChangeNotifier {
       parentId: 'm1',
       childrenIds: ['m5'],
     ),
-    const ClanMember(
+    ClanMember(
       id: 'm4',
       name: 'Nguyễn Khắc Cường',
       relation: 'Bác Cả Trưởng Họ',
@@ -585,7 +602,7 @@ class GenealogyState extends ChangeNotifier {
       parentId: 'm2',
       childrenIds: [],
     ),
-    const ClanMember(
+    ClanMember(
       id: 'm5',
       name: 'Nguyễn Hùng',
       relation: 'Tôi (Chủ hộ)',
@@ -602,7 +619,7 @@ class GenealogyState extends ChangeNotifier {
       side: 'SELF',
       childrenIds: ['m8'],
     ),
-    const ClanMember(
+    ClanMember(
       id: 'm6',
       name: 'Trần Thị Mai',
       relation: 'Vợ (Quản trị Quỹ)',
@@ -617,7 +634,7 @@ class GenealogyState extends ChangeNotifier {
       side: 'SPOUSE',
       childrenIds: ['m8'],
     ),
-    const ClanMember(
+    ClanMember(
       id: 'm7',
       name: 'Bà Lê Thị Lan',
       relation: 'Mẹ Vợ (Bên Ngoại)',
@@ -630,7 +647,7 @@ class GenealogyState extends ChangeNotifier {
       side: 'MATERNAL',
       childrenIds: ['m6'],
     ),
-    const ClanMember(
+    ClanMember(
       id: 'm8',
       name: 'Nguyễn Minh An',
       relation: 'Con Trai (Lớp 7)',
@@ -644,14 +661,14 @@ class GenealogyState extends ChangeNotifier {
     ),
   ];
 
-  final List<RelationEdge> _edges = [
-    const RelationEdge(from: 'm1', to: 'm2', type: 'PARENT_CHILD'),
-    const RelationEdge(from: 'm1', to: 'm3', type: 'PARENT_CHILD'),
-    const RelationEdge(from: 'm2', to: 'm4', type: 'PARENT_CHILD'),
-    const RelationEdge(from: 'm3', to: 'm5', type: 'PARENT_CHILD'),
-    const RelationEdge(from: 'm5', to: 'm6', type: 'SPOUSE'),
-    const RelationEdge(from: 'm7', to: 'm6', type: 'PARENT_CHILD'),
-    const RelationEdge(from: 'm5', to: 'm8', type: 'PARENT_CHILD'),
+  static const List<RelationEdge> _sampleEdges = [
+    RelationEdge(from: 'm1', to: 'm2', type: 'PARENT_CHILD'),
+    RelationEdge(from: 'm1', to: 'm3', type: 'PARENT_CHILD'),
+    RelationEdge(from: 'm2', to: 'm4', type: 'PARENT_CHILD'),
+    RelationEdge(from: 'm3', to: 'm5', type: 'PARENT_CHILD'),
+    RelationEdge(from: 'm5', to: 'm6', type: 'SPOUSE'),
+    RelationEdge(from: 'm7', to: 'm6', type: 'PARENT_CHILD'),
+    RelationEdge(from: 'm5', to: 'm8', type: 'PARENT_CHILD'),
   ];
 
   List<ClanMember> get members => List.unmodifiable(_members);
@@ -1282,15 +1299,15 @@ class GenealogyState extends ChangeNotifier {
       };
 
   void loadFromJson(Map<String, dynamic> json) {
+    _history.clear();
     final rawHistory = json['history'] as List<dynamic>?;
     if (rawHistory != null) {
-      _history
-        ..clear()
-        ..addAll(rawHistory.map((e) => TreeEdit.fromJson(Map<String, dynamic>.from(e as Map))));
+      _history.addAll(rawHistory.map(
+          (e) => TreeEdit.fromJson(Map<String, dynamic>.from(e as Map))));
     }
     final rawMembers = json['members'] as List<dynamic>?;
     final rawEdges = json['edges'] as List<dynamic>?;
-    if (rawMembers != null && rawMembers.isNotEmpty) {
+    if (rawMembers != null) {
       _members
         ..clear()
         ..addAll(rawMembers

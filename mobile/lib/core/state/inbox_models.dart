@@ -357,7 +357,7 @@ class FamilyMessage {
         (c) => c.name == j['channel'],
         orElse: () => MessageChannelType.familyChat,
       ),
-      senderPersonId: j['senderPersonId'] as String? ?? 'm5',
+      senderPersonId: j['senderPersonId'] as String? ?? '',
       senderName: j['senderName'] as String? ?? '',
       recipientName: j['recipientName'] as String? ?? 'Cả nhà',
       content: j['content'] as String? ?? '',

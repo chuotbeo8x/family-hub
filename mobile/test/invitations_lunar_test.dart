@@ -34,7 +34,7 @@ EventInvitation invite(FamilyHubState s, {int seats = 6}) {
 void main() {
   group('Invitations', () {
     test('sending posts in the family chat, notifies and links the event', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final inv = invite(s);
       expect(s.invitationForEventKey('ev_test')?.id, inv.id);
       final msg = s.messageById(inv.messageId!)!;
@@ -51,7 +51,7 @@ void main() {
     });
 
     test('not answered list and tables follow the chosen seats per table', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final inv = invite(s, seats: 8);
       expect(s.notAnsweredIds(inv), ['m6', 'm8', 'p_hoa']);
       s.setActingMember('fm2'); // Mai answers
@@ -71,7 +71,7 @@ void main() {
     });
 
     test('locked or past the deadline: answers are refused', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final inv = invite(s);
       s.setInvitationLocked(inv.id, true);
       s.setActingMember('fm2');
@@ -92,7 +92,7 @@ void main() {
     });
 
     test('nudging someone sends them a private message', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final inv = invite(s);
       final msg = s.remindInvitee(inv, 'm8')!;
       expect(msg.channel, MessageChannelType.direct);
@@ -101,7 +101,7 @@ void main() {
     });
 
     test('invitee sees it as pending until they answer', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final inv = invite(s);
       s.setActingMember('fm3'); // An
       expect(s.pendingInvitationsForMe().map((i) => i.id), contains(inv.id));
@@ -117,7 +117,7 @@ void main() {
 
     test('invitation survives a save and reload', () async {
       final storage = MemoryKeyValueStore();
-      final s = FamilyHubState(storage: storage);
+      final s = FamilyHubState.sample(storage: storage);
       final inv = invite(s, seats: 10);
       await Future<void>.delayed(const Duration(milliseconds: 50));
       final r = FamilyHubState(storage: storage);
@@ -130,7 +130,7 @@ void main() {
 
     testWidgets('host sees numbers, who has not answered and can lock',
         (t) async {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final inv = invite(s);
       await pumpIn(t, s, InvitationScreen(invitationId: inv.id));
       expect(find.text('Bạn là người mời'), findsOneWidget);
@@ -142,7 +142,7 @@ void main() {
     });
 
     testWidgets('invitee answers Đi with head counts', (t) async {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final inv = invite(s);
       s.setActingMember('fm2');
       await pumpIn(t, s, InvitationScreen(invitationId: inv.id));
@@ -161,7 +161,7 @@ void main() {
 
   group('Senior mode', () {
     testWidgets('grandma answers an invitation with one big tap', (t) async {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       // Keep the sample event ahead of today whatever the date.
       s.updateInvitation(s.invitationById('inv_2')!.copyWith(
           clearDeadline: true,
@@ -222,7 +222,7 @@ void main() {
     });
 
     test('a giỗ shows in the calendar on its solar day', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final items = s.unifiedEventsForDate(DateTime(2026, 12, 3));
       expect(items.any((i) => i.title == 'Lễ Giỗ Tổ Đại Tộc'), isTrue);
       final key = s.invitationKeyForItem(

@@ -3,7 +3,7 @@ import 'package:family_hub/core/sync/sync_routes.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  final json = FamilyHubState().toJson();
+  final json = FamilyHubState.sample().toJson();
 
   test('khong sot khoa: moi khoa cua toJson deu co trong syncRoutes', () {
     final missing = json.keys.where((k) => !syncRoutes.containsKey(k)).toList();

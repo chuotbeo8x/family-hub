@@ -13,7 +13,7 @@ void main() {
     });
 
     test('seed: Amlodipine counted on 1/11 with 30 pills runs out', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final low = s.lowMedicines(DateTime(2026, 11, 28));
       expect(low.map((l) => l.dose.alarmId), contains(101));
       expect(low.first.daysLeft, 3);
@@ -39,7 +39,7 @@ void main() {
     });
 
     test('an out-of-range reading tells the family', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       List<FamilyMessage> msgs() => s.messagesForChannel(MessageChannelType.familyChat);
       final before = msgs().length;
       s.addVital(personId: 'fm5', personName: 'Bà Hoa', kind: 'sugar', value: 8.4);
@@ -53,7 +53,7 @@ void main() {
 
   group('DEC-013 meals and classes', () {
     test('allergy tags flag dishes through their ingredients', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final c = s.dietConflictsForDishes(['Sườn xào chua ngọt', 'Canh bí xanh tôm']);
       expect(c.single, contains('Dị ứng tôm'));
       // Tôm rim thịt: the name and the ingredient both say tôm.
@@ -62,7 +62,7 @@ void main() {
     });
 
     test('extra classes repeat on their weekdays and show in the calendar', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final tue = DateTime(2026, 12, 1); // Thứ 3
       expect(tue.weekday, 2);
       expect(s.classesOn(tue).map((c) => c.subject), contains('Tiếng Anh'));
@@ -74,7 +74,7 @@ void main() {
 
   group('DEC-014 papers, vehicles, appliances', () {
     test('papers within 90 days are reminded and sit on the calendar', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final now = DateTime(2026, 11, 28);
       final list = s.expiringDocs(now);
       expect(list.map((e) => e.doc.id), containsAll(['v6', 'v1']));
@@ -88,7 +88,7 @@ void main() {
     });
 
     test('maintenance by km: next mark, reminder, ODO follows', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       // Mazda at 34.200 km, oil due at 34.500.
       final due = s.servicesDue;
       expect(due.any((d) => d.vehicle.id == 'veh_1' && d.kmLeft == 300), isTrue);
@@ -101,7 +101,7 @@ void main() {
     });
 
     test('appliances are saved', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       s.saveAppliance(const HomeAppliance(id: 'ap_x', name: 'Tủ lạnh', repairerPhone: '0900000000'));
       final back = FamilyHubState()..importBackupJson(s.exportBackupJson());
       expect(back.appliances.any((a) => a.id == 'ap_x' && a.repairerPhone == '0900000000'), isTrue);
@@ -110,7 +110,7 @@ void main() {
 
   group('DEC-016 golden board', () {
     test('a certificate waits, then goes on the board when approved', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final awards = s.scholarshipsForSpace(AppSpace.clan).length;
       final sub = s.submitScholarship(
           studentName: 'Bé Bắp', achievement: 'Bé ngoan', schoolYear: '2026-2027')!;
@@ -126,7 +126,7 @@ void main() {
     });
 
     test('rejected keeps the reason and adds nothing', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final awards = s.scholarshipsForSpace(AppSpace.clan).length;
       s.reviewScholarship('ss_1', approve: false, note: 'Thiếu ảnh');
       if (s.canReviewScholarship) {

@@ -18,7 +18,7 @@ void main() {
   });
 
   test('quick add: child gets father, generation, branch and next order', () {
-    final g = GenealogyState();
+    final g = GenealogyState.sample();
     final dad = g.findMember('m3')!;
     final before = g.childrenOf('m3').length;
     expect(g.addChildOf(dad, name: 'Nguyễn Văn Út', gender: 'male', birthYear: 1990).valid, isTrue);
@@ -31,7 +31,7 @@ void main() {
   });
 
   test('two wives: each child keeps its mother; eldest first', () {
-    final g = GenealogyState();
+    final g = GenealogyState.sample();
     final dad = g.findMember('m3')!;
     g.addSpouseOf(dad, name: 'Bà Cả');
     g.addSpouseOf(dad, name: 'Bà Hai');
@@ -48,7 +48,7 @@ void main() {
   });
 
   test('several children from lines', () {
-    final g = GenealogyState();
+    final g = GenealogyState.sample();
     final dad = g.findMember('m2')!;
     final n = g.addChildrenFromLines(dad, ['Nguyễn Văn Bình, 1975', 'Nguyễn Thị Hoa, nữ, 1978', 'Nguyễn Văn Cả, 1950, đã mất']);
     expect(n, 3);
@@ -59,7 +59,7 @@ void main() {
   });
 
   test('a father added above the root shifts everyone down a generation', () {
-    final g = GenealogyState();
+    final g = GenealogyState.sample();
     final root = g.findMember('m1')!;
     expect(g.addParentOf(root, name: 'Cụ Tổ').valid, isTrue);
     final top = g.members.firstWhere((m) => m.name == 'Cụ Tổ');
@@ -69,7 +69,7 @@ void main() {
   });
 
   test('đinh counts living men of the paternal tree', () {
-    final g = GenealogyState();
+    final g = GenealogyState.sample();
     final before = g.dinhCount();
     g.addChildOf(g.findMember('m3')!, name: 'Nguyễn Văn Mới', gender: 'male');
     g.addChildOf(g.findMember('m3')!, name: 'Nguyễn Thị Mới', gender: 'female');
@@ -80,9 +80,7 @@ void main() {
   });
 
   test('big sample clan: ~150 people, folded by default, book order by line', () {
-    FamilyHubState.withDemoExtras = true;
-    addTearDown(() => FamilyHubState.withDemoExtras = false);
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample(withDemoExtras: true);
     final g = s.genealogy;
     final paternal = g.members.where((m) => m.side == 'PATERNAL' || m.side == 'SELF').length;
     expect(paternal, greaterThan(120));
@@ -134,7 +132,7 @@ void main() {
   });
 
   test('edits are logged with who and what; saved and read back', () {
-    final g = GenealogyState()..actorName = () => 'Thư ký Hùng';
+    final g = GenealogyState.sample()..actorName = () => 'Thư ký Hùng';
     final m = g.findMember('m4')!;
     g.updateMember(m.copyWith(phone: '0900000000', birthYear: 1971));
     final e = g.historyOf('m4').first;

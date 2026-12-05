@@ -14,7 +14,7 @@ Future<void> openInbox(WidgetTester tester, FamilyHubState state) async {
 void main() {
   testWidgets('notifications are split into sections with one-line filters',
       (tester) async {
-    final state = FamilyHubState();
+    final state = FamilyHubState.sample();
     await openInbox(tester, state);
 
     expect(find.textContaining('Cần làm ngay ('), findsOneWidget);
@@ -26,7 +26,7 @@ void main() {
 
   testWidgets('medicine reminders are grouped and can be confirmed',
       (tester) async {
-    final state = FamilyHubState();
+    final state = FamilyHubState.sample();
     final pending = state.medicineDoses.where((d) => !d.taken).length;
     await openInbox(tester, state);
 
@@ -44,7 +44,7 @@ void main() {
 
   testWidgets('tapping a bill reminder opens the finance module',
       (tester) async {
-    final state = FamilyHubState();
+    final state = FamilyHubState.sample();
     // Due today whatever the date, so it is reminded.
     state.addRecurringBill(RecurringBill(
         id: 'bill_t', title: 'Internet Cáp Quang & Truyền Hình', estimatedAmount: 265000,
@@ -67,7 +67,7 @@ void main() {
   });
 
   testWidgets('hiding a notification can be undone', (tester) async {
-    final state = FamilyHubState();
+    final state = FamilyHubState.sample();
     await openInbox(tester, state);
     final before = state.computeInboxNotifications().length;
 

@@ -16,7 +16,7 @@ void main() {
   });
 
   test('only my messages can be deleted; a root takes its replies', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final root = s.sendFamilyMessage(channel: MessageChannelType.familyChat, content: 'Tối nay ăn gì?')!;
     s.setActingMember('fm3');
     final reply = s.sendFamilyMessage(
@@ -31,7 +31,7 @@ void main() {
   });
 
   test('cancelling an invitation tells the thread and drops the answer notice', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final inv = s.createInvitation(
         eventKey: 'k1', title: 'Cơm cuối tuần', eventDate: DateTime.now().add(const Duration(days: 5)),
         space: AppSpace.family, inviteeIds: ['fm2', 'fm3']);
@@ -44,7 +44,7 @@ void main() {
   });
 
   test('changing the deadline posts a note; going counts at least one', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final inv = s.createInvitation(
         eventKey: 'k2', title: 'Giỗ ông', eventDate: DateTime.now().add(const Duration(days: 10)),
         space: AppSpace.family, inviteeIds: ['fm2']);
@@ -58,7 +58,7 @@ void main() {
   });
 
   test('no direct chat with myself', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     expect(s.sendFamilyMessage(channel: MessageChannelType.direct, content: 'hi',
         directPeerId: s.currentActorPersonId), isNull);
   });

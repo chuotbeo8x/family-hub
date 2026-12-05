@@ -11,7 +11,7 @@ void main() {
   tearDown(() => FamilyHubState.withDemoExtras = false);
 
   test('long lists: enough to page with "Xem thêm"', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final now = DateTime.now();
     expect(s.expensesInMonth(now.year, now.month, space: AppSpace.family).length,
         greaterThan(20));
@@ -25,7 +25,7 @@ void main() {
   });
 
   test('every main case has at least one record', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
 
@@ -67,7 +67,7 @@ void main() {
   });
 
   test('a new account still starts empty', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.completeOnboardingCreateNew(fullName: 'Lê Văn Nam', familyName: 'Nhà Nam');
     expect(s.expenses, isEmpty);
     expect(s.tasks, isEmpty);
@@ -78,7 +78,7 @@ void main() {
   });
 
   test('saved and read back unchanged', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final back = FamilyHubState()..importBackupJson(s.exportBackupJson());
     expect(back.expenses.length, s.expenses.length);
     expect(back.splits.length, s.splits.length);
@@ -90,7 +90,7 @@ void main() {
     t.view.physicalSize = const Size(390, 4000) * 2;
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     await t.pumpWidget(FamilyHubScope(
       state: s,
       child: MaterialApp(theme: AppTheme.lightTheme, home: const SplitScreen()),

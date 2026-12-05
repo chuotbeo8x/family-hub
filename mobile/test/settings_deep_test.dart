@@ -7,7 +7,7 @@ import 'package:family_hub/core/state/app_state.dart';
 // tạo mới thì không còn dữ liệu mẫu.
 void main() {
   test('a wrong or broken backup leaves the data as it was', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final n = s.expenses.length;
     final notes = s.sharedNotes.length;
     expect(s.importBackupJson('không phải json'), isFalse);

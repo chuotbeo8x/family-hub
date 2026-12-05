@@ -4,7 +4,7 @@ import 'package:family_hub/core/state/app_state.dart';
 // Ghi chú: sửa thì ghi người sửa và lên đầu, mật khẩu Wi-Fi hợp lệ.
 void main() {
   test('an edited note records who changed it and moves to the top', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.addSharedNote('A', 'một', spaceOwner: 'FAMILY');
     s.addSharedNote('B', 'hai', spaceOwner: 'FAMILY');
     final a = s.notesForSpace(AppSpace.family).firstWhere((n) => n.title == 'A');

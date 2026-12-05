@@ -33,7 +33,7 @@ void main() {
     });
 
     test('sample prayers carry the placeholders', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final prayers =
           s.heritageArticles.where((a) => hasPrayerPlaceholders(a.content));
       expect(prayers.length, greaterThanOrEqualTo(2));
@@ -42,7 +42,7 @@ void main() {
 
   group('DEC-012 shopping checkout', () {
     test('bought items become one expense and leave the list', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final before = s.shoppingList.length;
       final fresh = s.shoppingList.firstWhere((i) => !i.bought);
       s.toggleShoppingItem(fresh.id);
@@ -61,7 +61,7 @@ void main() {
 
   group('DEC-012 checklist templates', () {
     test('a template becomes a plan with its steps', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final tet = planTemplates.firstWhere((t) => t.id == 'tet');
       final plan = s.createPlanFromTemplate(tet, from: DateTime(2026, 12, 1));
       expect(plan.steps.length, tet.steps.length);
@@ -70,7 +70,7 @@ void main() {
     });
 
     test('the giỗ checklist ends on the next giỗ', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final gio = planTemplates.firstWhere((t) => t.id == 'gio');
       final now = DateTime(2026, 11, 28);
       final next = s.getNextAnniversary(now)!;
@@ -108,14 +108,14 @@ void main() {
 
   group('Văn khấn gán vào dịp', () {
     test('only assigned occasions get a prayer, nothing guessed', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       expect(s.prayerForOccasion('Giỗ'), isNotNull);
       expect(s.prayerForOccasion('Rằm'), isNotNull);
       expect(s.prayerForOccasion('Tết'), isNull);
     });
 
     test('one event first, then its kind; one prayer per occasion', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final gio = s.prayerForOccasion('Giỗ')!;
       final ram = s.prayerForOccasion('Rằm')!;
       final item = UnifiedCalendarItem(

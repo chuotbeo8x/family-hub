@@ -5,7 +5,7 @@ import 'package:family_hub/core/utils/lunar_calendar.dart';
 // Người cao tuổi: việc hôm nay của ông bà, người hay gọi lên đầu.
 void main() {
   test('today for grandma: her event, follow-up visit, task given to her', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.setActingMember('fm5');
     final me = s.actingDisplayName;
     final now = DateTime.now();
@@ -25,7 +25,7 @@ void main() {
   });
 
   test('most called contact comes first', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final last = s.seniorContacts.last;
     s.noteSeniorCall(last.id);
     expect(s.seniorContacts.first.id, last.id);

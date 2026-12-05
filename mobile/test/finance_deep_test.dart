@@ -6,7 +6,7 @@ import 'package:family_hub/core/state/app_state.dart';
 // báo cáo năm, xuất Excel, ghi nhanh "hôm qua".
 void main() {
   test('a bill paid this month is unpaid again next month', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final now = DateTime(2026, 11, 20);
     s.toggleRecurringBillPaid('bill_2', amount: 270000, now: now);
     final b = s.recurringBills.firstWhere((x) => x.id == 'bill_2');
@@ -28,7 +28,7 @@ void main() {
   });
 
   test('bills are reminded 3 days ahead and when late', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.addRecurringBill(const RecurringBill(id: 'bx', title: 'Nước', estimatedAmount: 200000, dueDayOfMonth: 12));
     expect(s.billsDue(now: DateTime(2026, 12, 8)).any((d) => d.bill.id == 'bx'), isFalse);
     expect(s.billsDue(now: DateTime(2026, 12, 10)).any((d) => d.bill.id == 'bx'), isTrue);
@@ -37,7 +37,7 @@ void main() {
   });
 
   test('loan installment resets monthly; lending back is income', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.addLoan(const LoanRecord(
         id: 'lend', title: 'Cho em mượn', lender: 'Lan', originalAmount: 10000000,
         remainingAmount: 10000000, monthlyPayment: 2000000, dueDate: '', direction: 'lend', dueDay: 10));
@@ -67,7 +67,7 @@ void main() {
   });
 
   test('family: who paid, per person; year report and CSV', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final now = DateTime.now();
     s.addExpense(ExpenseRecord(
       id: 'p1', title: 'Chợ', amount: 300000, category: 'Sinh hoạt', isShared: true,

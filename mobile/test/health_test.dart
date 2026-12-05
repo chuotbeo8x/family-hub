@@ -13,7 +13,7 @@ void main() {
   final today = DateTime(now.year, now.month, now.day);
 
   test('a dose ticked today is due again tomorrow', () async {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     await s.toggleMedicineTaken(101);
     final d = s.medicineDoses.firstWhere((x) => x.alarmId == 101);
     expect(d.takenOnDay(today), isTrue);
@@ -23,7 +23,7 @@ void main() {
   });
 
   test('an hour past the time and not ticked: forgotten, family told', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final at = DateTime(today.year, today.month, today.day, 9, 30); // dose 101 at 08:00
     expect(s.missedDoses(now: at).map((d) => d.alarmId), contains(101));
     expect(s.missedDoses(now: DateTime(today.year, today.month, today.day, 8, 30)).map((d) => d.alarmId),
@@ -33,7 +33,7 @@ void main() {
   });
 
   test('ticking logs who and when; unticking removes it', () async {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     await s.toggleMedicineTaken(101);
     final key = s.medicineDoses.firstWhere((x) => x.alarmId == 101).groupKey;
     expect(s.medLogFor(key).single.byName, s.actingDisplayName);
@@ -43,7 +43,7 @@ void main() {
 
   test('one medicine, two times; a finished course stops', () async {
     final alarms = MockLocalAlarmService();
-    final s = FamilyHubState(alarmService: alarms);
+    final s = FamilyHubState.sample(alarmService: alarms);
     final gid = await s.saveMedicine(
       title: 'Kháng sinh',
       times: ['07:00', '19:00'],
@@ -67,7 +67,7 @@ void main() {
   });
 
   test('ticked pills come off the count at once', () async {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final gid = await s.saveMedicine(
         title: 'Canxi', times: ['08:00', '20:00'], dosage: '', memberName: 'Nguyễn Hùng', pillsPerDose: 2);
     final first = s.medicineDoses.firstWhere((d) => d.groupKey == gid);
@@ -80,7 +80,7 @@ void main() {
   });
 
   test('shots 3 days ahead and follow-up visits are reminded and on the calendar', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.addVaccine(VaccineShot(
         id: 'vx', memberName: 'Bé Bắp', name: 'Sởi', scheduledDate: dmy(today.add(const Duration(days: 2)))));
     s.saveMedicalVisit(MedicalVisit(
@@ -95,7 +95,7 @@ void main() {
   });
 
   test('visit cost goes to Thu chi once', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final before = s.expenses.length;
     final v = MedicalVisit(id: 'mvc', personName: 'An', date: dmy(today), cost: 350000);
     s.saveMedicalVisit(v, toFinance: true);
@@ -105,7 +105,7 @@ void main() {
   });
 
   test('childhood shots dated from the birth day; past ones marked given', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final n = s.addVaccineSeries(
       memberName: 'Bé Na',
       memberIds: const ['x_na'],
@@ -123,7 +123,7 @@ void main() {
   });
 
   test('the person cared for ticks only their own doses', () async {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final hoa = s.spaceSettings(AppSpace.family).members.firstWhere((m) => m.id == 'fm5');
     s.updateSpaceMember(AppSpace.family, hoa.copyWith(accessLevel: SpaceAccessLevel.viewer));
     s.setActingMember('fm5');
@@ -141,7 +141,7 @@ void main() {
       'alarmId': 5, 'title': 'X', 'timeLabel': '08:00', 'dosage': '', 'memberName': 'A', 'taken': true,
     });
     expect(old.taken, isFalse);
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final gid = await s.saveMedicine(
         title: 'Y', times: ['06:00', '18:00'], dosage: '', memberName: 'A', endDate: '31/12/2026', pillsPerDose: 2);
     await s.toggleMedicineTaken(s.medicineDoses.firstWhere((d) => d.groupKey == gid).alarmId);

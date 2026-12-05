@@ -4,7 +4,7 @@ import 'package:family_hub/features/senior/presentation/emergency_card.dart';
 
 void main() {
   test('card shows what is filled in and hides what the owner turned off', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.updateUserProfile(s.userProfile.copyWith(
       bloodType: 'O+',
       medicalNotes: 'Dị ứng penicillin',
@@ -20,7 +20,7 @@ void main() {
   });
 
   test('SOS button is off by default and is saved', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     expect(s.appSettings.showSosButton, isFalse);
     s.updateAppSettings(s.appSettings.copyWith(showSosButton: true));
     final back = FamilyHubState()..importBackupJson(s.exportBackupJson());

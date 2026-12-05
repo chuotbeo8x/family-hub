@@ -16,7 +16,7 @@ void main() {
     });
 
     test('months are split and compared', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final now = DateTime(2026, 11, 28);
       final nov = s.monthSummary(2026, 11, space: AppSpace.family, now: now);
       final oct = s.monthSummary(2026, 10, space: AppSpace.family, now: now);
@@ -34,7 +34,7 @@ void main() {
     });
 
     test('category budgets are saved, 0 removes', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       s.setCategoryBudget('Y tế', 2000000, space: AppSpace.family);
       expect(s.categoryBudgetsFor(AppSpace.family)['Y tế'], 2000000);
       final back = FamilyHubState()..importBackupJson(s.exportBackupJson());
@@ -46,7 +46,7 @@ void main() {
 
   group('DEC-011 loan installment', () {
     test('Đóng kỳ takes one payment off and logs an expense, again undoes', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final now = DateTime(2026, 11, 28);
       final loan = s.loans.firstWhere((l) => !l.paidIn(now) && l.remainingAmount > 0);
       final before = s.expenses.length;
@@ -93,7 +93,7 @@ void main() {
 
   group('DEC-008 clan fund ledger', () {
     test('transfer waits for the treasurer, then counts', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final t0 = s.fundTotals('fund_gioto');
       final e = s.recordFundContribution(
           campaignId: 'fund_gioto', personName: 'Hùng', amount: 500000, units: 1, byTransfer: true);
@@ -105,7 +105,7 @@ void main() {
     });
 
     test('a void entry cancels without deleting', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final count = s.fundEntriesFor('fund_gioto').length;
       final t0 = s.fundTotals('fund_gioto');
       final v = s.voidFundEntry('fe_1', reason: 'Ghi trùng')!;
@@ -120,7 +120,7 @@ void main() {
     });
 
     test('campaign and ledger survive save and load', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final c = s.createFundCampaign(
           title: 'Tu sửa từ đường', goal: 50000000, mode: 'dinh', perUnit: 200000);
       s.recordFundExpense(campaignId: c.id, title: 'Mua ngói', amount: 3000000);
@@ -131,7 +131,7 @@ void main() {
     });
 
     test('hidden amounts for people who are not on the board', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final c = s.fundCampaignById('fund_gioto')!;
       expect(c.hideAmounts, isTrue);
       expect(s.canSeeFundAmount(c), s.canManageFund);

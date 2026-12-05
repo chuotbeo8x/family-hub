@@ -14,7 +14,7 @@ Set<String> giOverYear(FamilyHubState s) => s
 void main() {
   group('DEC-005 sides and giỗ scope', () {
     test('scope 1 shows fewer giỗ than the whole clan', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final scoped = giOverYear(s);
       s.updateSpaceSettings(
           s.spaceSettings(AppSpace.clan).copyWith(anniversaryScope: 3));
@@ -31,7 +31,7 @@ void main() {
     });
 
     test('a giỗ carries its family side', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       s.updateSpaceSettings(
           s.spaceSettings(AppSpace.clan).copyWith(anniversaryScope: 3));
       final items = s
@@ -57,7 +57,7 @@ void main() {
 
   group('DEC-006 privacy rings', () {
     test('close family and my own family see the phone; others do not', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       expect(s.canSeeContactOf('m6'), isTrue); // wife, my family
       // A distant clan member: not under my grandparents, not my family.
       const far = ClanMember(
@@ -80,7 +80,7 @@ void main() {
 
   group('DEC-006 marriages and adoption', () {
     test('a divorce keeps the record; the new marriage is current', () {
-      final g = GenealogyState();
+      final g = GenealogyState.sample();
       final a = g.members.firstWhere((m) => m.isAlive).id;
       final others =
           g.members.where((m) => m.id != a).map((m) => m.id).toList();
@@ -97,7 +97,7 @@ void main() {
     });
 
     test('adopted child is remembered through save and load', () {
-      final g = GenealogyState();
+      final g = GenealogyState.sample();
       final child = g.members.firstWhere((m) => m.parentId != null).id;
       g.setAdopted(child, true);
       final back = GenealogyState()..loadFromJson(g.toJson());
@@ -108,7 +108,7 @@ void main() {
   group('DEC-006 self edit and change requests', () {
     test('I can edit myself; structure changes wait for admins', () async {
       final storage = MemoryKeyValueStore();
-      final s = FamilyHubState(storage: storage);
+      final s = FamilyHubState.sample(storage: storage);
       expect(s.canSelfEditTreePerson(s.currentActorPersonId), isTrue);
       final target =
           s.genealogy.members.firstWhere((m) => m.generation > 1).id;

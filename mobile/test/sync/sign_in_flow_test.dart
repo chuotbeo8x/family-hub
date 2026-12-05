@@ -27,7 +27,7 @@ class _Device {
 
   /// Máy mới cài: dữ liệu mẫu, đang ở màn chào.
   void fresh() {
-    state = FamilyHubState(storage: store);
+    state = FamilyHubState.sample(storage: store);
     state.restartOnboarding();
     _wire();
   }
@@ -258,7 +258,7 @@ void main() {
   testWidgets('Dữ liệu mẫu, dùng thử, rồi đăng nhập tạo sổ: Két còn nguyên',
       (t) async {
     final d = _Device(MemoryBackend(), 'A');
-    d.state = FamilyHubState(storage: d.store);
+    d.state = FamilyHubState.sample(storage: d.store);
     d.state.addVaultDocument(_myDoc());
     d.state.completeOnboardingExploreMode();
     d.state.restartOnboarding(); // "Tạo gia đình thật"
@@ -462,7 +462,7 @@ void main() {
   });
 
   testWidgets('Không có máy chủ: màn chào và Cài đặt như cũ', (t) async {
-    final state = FamilyHubState()..restartOnboarding();
+    final state = FamilyHubState.sample()..restartOnboarding();
     await t.binding.setSurfaceSize(const Size(800, 1600));
     addTearDown(() => t.binding.setSurfaceSize(null));
     await t.pumpWidget(FamilyHubApp(initialState: state));

@@ -8,7 +8,7 @@ void main() {
       s.spaceSettings(AppSpace.clan).members.firstWhere((m) => m.id == id);
 
   test('treasurer only: fund yes, scholarship review no', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     expect(s.setClanDuty('cm2', ClanDuty.scholarship, false), isTrue);
     s.setActingMember('cm2'); // Tuấn, Biên tập chi 2 + Thủ quỹ
     expect(s.canManageFund, isTrue);
@@ -19,7 +19,7 @@ void main() {
   });
 
   test('scholarship board only: review yes, fund no', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.setClanDuty('cm2', ClanDuty.treasurer, false);
     s.setActingMember('cm2');
     expect(s.canReviewScholarship, isTrue);
@@ -27,7 +27,7 @@ void main() {
   });
 
   test('branch editor edits own branch only', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.setActingMember('cm2'); // note "Chi 2"
     expect(s.myClanBranch, 'Chi 2');
     expect(s.canEditGenealogy, isTrue);
@@ -37,7 +37,7 @@ void main() {
   });
 
   test('branch editor reviews tree changes of own branch only', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final a = s.requestTreeChange(personId: 'm8', kind: 'edit', note: 'Sửa năm sinh');
     final b = s.requestTreeChange(personId: 'm2', kind: 'edit', note: 'Sửa tên');
     s.setActingMember('cm2');
@@ -51,7 +51,7 @@ void main() {
   });
 
   test('only admins change levels or duties', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.setActingMember('cm2');
     expect(s.canAssignRoles(AppSpace.clan), isFalse);
     final cuong = clanMember(s, 'cm1');
@@ -67,7 +67,7 @@ void main() {
   });
 
   test('family space: only admins change levels', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final fam = s.spaceSettings(AppSpace.family).members;
     final nonAdmin = fam.firstWhere((m) => m.accessLevel == SpaceAccessLevel.member);
     final other = fam.firstWhere((m) => m.id != nonAdmin.id && m.accessLevel == SpaceAccessLevel.member,
@@ -79,7 +79,7 @@ void main() {
   });
 
   test('unheld duty falls back to admins', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     expect(s.clanDutyHolders(ClanDuty.rites), isEmpty);
     s.setActingMember('cm1');
     expect(s.hasClanDuty(ClanDuty.rites), isTrue);
@@ -95,7 +95,7 @@ void main() {
       'accessLevel': 'member',
     });
     expect(old.dutyList, containsAll([ClanDuty.treasurer, ClanDuty.secretary]));
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.setClanDuty('cm1', ClanDuty.rites, true);
     final back = FamilyHubState()..importBackupJson(s.exportBackupJson());
     expect(clanMember(back, 'cm1').hasDuty(ClanDuty.rites), isTrue);

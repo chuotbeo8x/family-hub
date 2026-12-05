@@ -84,7 +84,7 @@ class _Device {
 
   /// Máy còn dữ liệu mẫu (chưa bấm "Bắt đầu sổ mới").
   void createDemo() {
-    state = FamilyHubState(storage: store);
+    state = FamilyHubState.sample(storage: store);
     _wire();
   }
 

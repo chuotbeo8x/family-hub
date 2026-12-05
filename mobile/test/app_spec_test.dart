@@ -56,14 +56,14 @@ void main() {
 
   group('Genealogy Graph Review Focus & Full CRUD', () {
     test('rejects cyclic parent-child relationship with CYCLIC_RELATIONSHIP_ERROR', () {
-      final g = GenealogyState();
+      final g = GenealogyState.sample();
       final res = g.linkParentChild('m4', 'm1');
       expect(res.valid, isFalse);
       expect(res.error, 'CYCLIC_RELATIONSHIP_ERROR');
     });
 
     test('detects duplicate shadow profiles by name, branch, and birth year', () {
-      final g = GenealogyState();
+      final g = GenealogyState.sample();
       final dups = g.findPotentialDuplicates(
         name: 'Nguyễn Bá Thứ',
         branch: 'Chi 2 (Thứ)',
@@ -74,7 +74,7 @@ void main() {
     });
 
     test('updates member details, switches Ego focus, and filters by search/branch', () {
-      final g = GenealogyState();
+      final g = GenealogyState.sample();
       final m8 = g.findMember('m8')!;
       final res = g.updateMember(m8.copyWith(biography: 'Giải Nhất Toán cấp Quận'));
       expect(res.valid, isTrue);
@@ -92,7 +92,7 @@ void main() {
   group('Phase 1 Persistence, Space Isolation & Full CRUD', () {
     test('persists and restores all modules across app restarts via LocalKeyValueStore', () async {
       final store = MemoryKeyValueStore();
-      final s1 = FamilyHubState(storage: store);
+      final s1 = FamilyHubState.sample(storage: store);
 
       s1.addExpense(const ExpenseRecord(
         id: 'persisted_exp',
@@ -138,7 +138,7 @@ void main() {
     });
 
     test('promotes only selected personal expense to family without leaking others', () {
-      final state = FamilyHubState();
+      final state = FamilyHubState.sample();
       state.addExpense(const ExpenseRecord(
         id: 'priv_a',
         title: 'Chi tiêu cá nhân A',
@@ -179,7 +179,7 @@ void main() {
 
     test('keeps the daily alarm when a dose is taken; cancels it when deleted', () async {
       final alarmService = MockLocalAlarmService();
-      final state = FamilyHubState(alarmService: alarmService);
+      final state = FamilyHubState.sample(alarmService: alarmService);
       await Future<void>.delayed(Duration.zero);
 
       final beforeAlarms = await alarmService.getActiveAlarms();
@@ -199,7 +199,7 @@ void main() {
   group('3-Tier Settings, Per-Space Modules, Unified Calendar & Backup', () {
     test('persists AppSettings, UserProfileSettings, and SpaceSettings across restarts', () async {
       final store = MemoryKeyValueStore();
-      final s1 = FamilyHubState(storage: store);
+      final s1 = FamilyHubState.sample(storage: store);
 
       s1.updateAppSettings(s1.appSettings.copyWith(
         themePreference: AppThemePreference.dark,
@@ -241,7 +241,7 @@ void main() {
     });
 
     test('toggles optional modules independently per space', () {
-      final state = FamilyHubState();
+      final state = FamilyHubState.sample();
       // Default: mealPlan is ON in family, OFF in personal & clan
       expect(state.isModuleEnabled(OptionalModule.mealPlan, AppSpace.family), isTrue);
       expect(state.isModuleEnabled(OptionalModule.mealPlan, AppSpace.personal), isFalse);
@@ -254,7 +254,7 @@ void main() {
     });
 
     test('aggregates module deadlines into UnifiedCalendarItem and filters by space', () {
-      final state = FamilyHubState();
+      final state = FamilyHubState.sample();
       // Seed vaccine vac_3 is on 10/12/2026 (family)
       final dec10All = state.unifiedEventsForDate(DateTime(2026, 12, 10));
       expect(
@@ -284,7 +284,7 @@ void main() {
     });
 
     test('exports and imports JSON backup cleanly', () {
-      final s1 = FamilyHubState();
+      final s1 = FamilyHubState.sample();
       s1.updateUserProfile(s1.userProfile.copyWith(fullName: 'Trần Văn Nam'));
       final backup = s1.exportBackupJson();
 
@@ -299,7 +299,7 @@ void main() {
     testWidgets(
         'renders 4-tab navigation, Week Calendar, Feature Grid Notebook, 3-Tier Settings, and Senior Mode',
         (WidgetTester tester) async {
-      await tester.pumpWidget(const FamilyHubApp());
+      await tester.pumpWidget(FamilyHubApp(initialState: FamilyHubState.sample()));
       await tester.pumpAndSettle();
 
       // Tab 1: Hôm Nay shows icon-only all-spaces filter & Nhịp cầu yêu thương
@@ -361,7 +361,7 @@ void main() {
     testWidgets(
         'opens spacious full-screen form page instead of AlertDialog when adding a calendar event',
         (WidgetTester tester) async {
-      await tester.pumpWidget(const FamilyHubApp());
+      await tester.pumpWidget(FamilyHubApp(initialState: FamilyHubState.sample()));
       await tester.pumpAndSettle();
 
       // Go to Tab 2 (Lịch)
@@ -394,7 +394,7 @@ void main() {
 
     test('persists HouseholdTask, FamilyPlan, and HeritageArticle and syncs tasks/plans to Calendar', () async {
       final store = MemoryKeyValueStore();
-      final s1 = FamilyHubState(storage: store);
+      final s1 = FamilyHubState.sample(storage: store);
       await s1.loadFromStorage();
 
       s1.addTask(const HouseholdTask(
@@ -457,7 +457,7 @@ void main() {
 
     test('enforces SpaceAccessLevel permissions, last-admin protection, dynamic member resolution, and sensitive note persistence', () async {
       final store = MemoryKeyValueStore();
-      final state = FamilyHubState(storage: store);
+      final state = FamilyHubState.sample(storage: store);
       await state.loadFromStorage();
 
       // Default Family has 2 admins (fm1, fm2). Demote fm2 -> succeeds.
@@ -516,7 +516,7 @@ void main() {
     testWidgets(
         'opens Nếp Nhà reader from 2-tier Sổ Tay; delete offers Hoàn tác',
         (WidgetTester tester) async {
-      final state = FamilyHubState();
+      final state = FamilyHubState.sample();
       await tester.pumpWidget(FamilyHubApp(initialState: state));
       await tester.pumpAndSettle();
 
@@ -565,7 +565,7 @@ void main() {
     testWidgets(
         'masks sensitive notes in list and requires Method A App PIN verification before revealing content',
         (WidgetTester tester) async {
-      final state = FamilyHubState();
+      final state = FamilyHubState.sample();
       state.updateAppPin('1234');
       await tester.pumpWidget(FamilyHubApp(initialState: state));
       await tester.pumpAndSettle();
@@ -712,7 +712,7 @@ void main() {
       expect(crypto.verifyPin('2468', hashed), isTrue);
       expect(crypto.verifyPin('9999', hashed), isFalse);
 
-      final state = FamilyHubState();
+      final state = FamilyHubState.sample();
       expect(state.isSecuritySessionUnlocked, isFalse);
       state.updateAppPin('2468');
       expect(state.verifyAppPin('2468'), isTrue);
@@ -726,7 +726,7 @@ void main() {
     });
 
     test('CareEngine auto-ranks by weather, GPS distance, snooze, mute, and contact status', () {
-      final state = FamilyHubState();
+      final state = FamilyHubState.sample();
       // User is in Hà Nội, relatives in Hải Dương (~58km) get severe weather boost
       state.setUserLocationForTest(21.0285, 105.8542);
       state.setProvinceWeatherForTest(
@@ -774,7 +774,7 @@ void main() {
 
     test('persists ClanMember burial GPS/place and applies Privacy Mode masking', () async {
       final store = MemoryKeyValueStore();
-      final s1 = FamilyHubState(storage: store);
+      final s1 = FamilyHubState.sample(storage: store);
       final m1 = s1.genealogy.findMember('m1')!;
       expect(m1.hasBurialCoords, isTrue);
       expect(m1.burialMapsUrl, contains('google.com/maps'));
@@ -799,7 +799,7 @@ void main() {
     });
 
     test('memoizes CareEngine and unifiedEventsForDate by stateRevision and invalidates on mutation', () {
-      final state = FamilyHubState();
+      final state = FamilyHubState.sample();
       final today = DateTime.now();
       final rev0 = state.stateRevision;
 
@@ -857,7 +857,7 @@ void main() {
     });
 
     testWidgets('renders all 4 tabs cleanly in Dark Mode with dynamic space accent', (tester) async {
-      final state = FamilyHubState();
+      final state = FamilyHubState.sample();
       state.updateAppSettings(
         state.appSettings.copyWith(themePreference: AppThemePreference.dark),
       );
@@ -890,7 +890,7 @@ void main() {
 
   group('v11 Member Lifecycle, Identity, Onboarding, Invites, Merge & Multi-Space', () {
     test('RelativeKinshipResolver computes perspective-aware Vietnamese relations', () {
-      final state = FamilyHubState();
+      final state = FamilyHubState.sample();
       // From Nguyễn Hùng (m5)
       expect(state.relativeRelationFor('m5'), 'Bản thân');
       expect(state.relativeRelationFor('m6'), 'Vợ');
@@ -911,7 +911,7 @@ void main() {
     });
 
     test('Unified PersonRegistry syncs edits across Family, Clan, Genealogy and respects sharePhoneWithClan', () {
-      final state = FamilyHubState();
+      final state = FamilyHubState.sample();
       // Verify seed bug fix: linkedGenealogyMemberId points to m5 and Mai phone matches
       expect(state.userProfile.linkedGenealogyMemberId, 'm5');
       expect(state.genealogy.findMember('m6')?.phone, '0988222333');
@@ -996,7 +996,7 @@ void main() {
     });
 
     test('Direct 1-1 invite, Senior Companion QR pairing, Group verified-phone auto-claim & Admin claim approval', () {
-      final state = FamilyHubState();
+      final state = FamilyHubState.sample();
 
       // 1. Direct 1-1 Invite for Trần Thị Mai (m6)
       final directInv = state.createSpaceInvite(
@@ -1059,7 +1059,7 @@ void main() {
 
     test('Duplicate merge preserves edges without self-loops, admin transfer is safe, and Multi-Space 1-N persists', () async {
       final storage = MemoryKeyValueStore();
-      final state = FamilyHubState(storage: storage);
+      final state = FamilyHubState.sample(storage: storage);
 
       // Add a duplicate shadow person for Nguyễn Minh An
       state.addSpaceMember(
@@ -1126,7 +1126,7 @@ void main() {
     });
 
     testWidgets('OnboardingScreen renders 4 paths and creates a clean Family workspace', (tester) async {
-      final state = FamilyHubState();
+      final state = FamilyHubState.sample();
       state.restartOnboarding();
 
       await tester.pumpWidget(FamilyHubApp(initialState: state));
@@ -1153,7 +1153,7 @@ void main() {
   group('v12 Notifications, Action Inbox, Contextual Messaging & Event RSVP', () {
     test('Quiet Hours defers P2 reminders but ALWAYS delivers P0 Emergency alerts', () async {
       final mockAlarm = MockLocalAlarmService();
-      final state = FamilyHubState(alarmService: mockAlarm);
+      final state = FamilyHubState.sample(alarmService: mockAlarm);
 
       expect(isWithinQuietHours(DateTime(2026, 11, 26, 23, 15), '22:00', '06:30'), isTrue);
       expect(isWithinQuietHours(DateTime(2026, 11, 26, 7, 30), '22:00', '06:30'), isFalse);
@@ -1202,7 +1202,7 @@ void main() {
     });
 
     test('3-Channel Messaging supports Smart Expense/Task conversion, reactions, Clan permission, and Senior 1-tap reply', () {
-      final state = FamilyHubState();
+      final state = FamilyHubState.sample();
       final initialExpenses = state.expenses.length;
       final initialTasks = state.tasks.length;
 
@@ -1247,7 +1247,7 @@ void main() {
 
     test('Event RSVP calculates banquet tables accurately and persists across restarts', () async {
       final storage = MemoryKeyValueStore();
-      final state = FamilyHubState(storage: storage);
+      final state = FamilyHubState.sample(storage: storage);
 
       // Keep the seed invitation open whatever today's date is.
       state.updateInvitation(
@@ -1280,7 +1280,7 @@ void main() {
     });
 
     testWidgets('AppBar Bell opens InboxHubScreen and navigates Notifications, Messages & RSVP tabs', (tester) async {
-      final state = FamilyHubState();
+      final state = FamilyHubState.sample();
       await tester.pumpWidget(FamilyHubApp(initialState: state));
       await tester.pumpAndSettle();
 
@@ -1319,7 +1319,7 @@ void main() {
     test('MedicineDose v13 schedule fields & toggleMedicineAlarmEnabled persist cleanly', () async {
       final storage = MemoryKeyValueStore();
       final mockAlarm = MockLocalAlarmService();
-      final state = FamilyHubState(storage: storage, alarmService: mockAlarm);
+      final state = FamilyHubState.sample(storage: storage, alarmService: mockAlarm);
 
       await state.addMedicineDose(
         title: 'Vitamin D3 + Canxi',
@@ -1361,7 +1361,7 @@ void main() {
     });
 
     test('CalendarNavIntent opens Calendar tab with Week Summary scroll intent and consumes once', () {
-      final state = FamilyHubState();
+      final state = FamilyHubState.sample();
       expect(state.pendingCalendarIntent, isNull);
 
       state.openCalendarWithIntent(
@@ -1395,7 +1395,7 @@ void main() {
     });
 
     testWidgets('Today screen shows Dynamic Hero, Care Carousel, My Tasks count chips & Week Summary deep-link', (tester) async {
-      final state = FamilyHubState();
+      final state = FamilyHubState.sample();
       await tester.pumpWidget(FamilyHubApp(initialState: state));
       await tester.pumpAndSettle();
 
@@ -1441,7 +1441,7 @@ void main() {
     });
 
     testWidgets('Finances screen clarifies Quick Expense vs Detailed FAB and paginates 25+ expenses', (tester) async {
-      final state = FamilyHubState();
+      final state = FamilyHubState.sample();
       // Seed 24 additional expenses so total > 20 triggers windowed pagination
       for (var i = 0; i < 24; i++) {
         state.addExpense(ExpenseRecord(
@@ -1545,7 +1545,7 @@ void main() {
 
     test('AppSettings persists autoSeasonalTheme & seasonalThemeOverride across restarts', () async {
       final storage = MemoryKeyValueStore();
-      final state = FamilyHubState(storage: storage);
+      final state = FamilyHubState.sample(storage: storage);
       state.updateAppSettings(state.appSettings.copyWith(
         autoSeasonalTheme: false,
         seasonalThemeOverride: 'tet',
@@ -1560,7 +1560,7 @@ void main() {
     });
 
     testWidgets('Today Hero Card uses Option A layout and reacts live to Seasonal Theme override', (tester) async {
-      final state = FamilyHubState();
+      final state = FamilyHubState.sample();
       state.updateAppSettings(state.appSettings.copyWith(
         seasonalThemeOverride: 'tet',
       ));

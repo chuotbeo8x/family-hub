@@ -8,7 +8,7 @@ import 'package:family_hub/core/utils/lunar_calendar.dart';
 // ngày quá dày trên Lịch.
 void main() {
   test('read one batch of notes, then take it back', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final unread = s.computeInboxNotifications().where((n) => !n.isRead).toList();
     expect(unread.length, greaterThan(1));
     final batch = unread.take(2).map((n) => n.id).toList();
@@ -37,7 +37,7 @@ void main() {
   });
 
   testWidgets('a crowded day lists 5, then "Xem thêm N mục"', (tester) async {
-    final state = FamilyHubState();
+    final state = FamilyHubState.sample();
     final t = DateTime.now();
     final today = SolarDate(day: t.day, month: t.month, year: t.year);
     for (var i = 0; i < 8; i++) {

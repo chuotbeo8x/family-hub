@@ -18,7 +18,7 @@ void main() {
   late Map<String, dynamic> before;
 
   setUp(() {
-    state = FamilyHubState();
+    state = FamilyHubState.sample();
     before = clone(state.toJson());
   });
 

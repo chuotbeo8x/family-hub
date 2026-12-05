@@ -4,7 +4,7 @@ import 'package:family_hub/core/state/app_state.dart';
 // Hộp thư: tắt một loại nhắc, nhắc quá hạn lên đầu, tìm trong tin nhắn.
 void main() {
   test('muting bills turns their reminders off; unmuting brings them back', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.addRecurringBill(RecurringBill(
         id: 'b_now', title: 'Nước', estimatedAmount: 100000, dueDayOfMonth: DateTime.now().day));
     expect(s.computeInboxNotifications().any((n) => n.id == 'live_bill_b_now'), isTrue);
@@ -16,7 +16,7 @@ void main() {
   });
 
   test('late reminders come before others of the same priority', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final now = DateTime.now();
     final late = DateTime(now.year, now.month, now.day).subtract(const Duration(days: 5));
     s.addTask(HouseholdTask(
@@ -30,7 +30,7 @@ void main() {
   });
 
   test('search finds messages by words without accents', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final key = s.messagesForChannel(MessageChannelType.familyChat).first.conversationKey;
     final hits = s.searchConversation(key, 'a');
     expect(hits, isNotEmpty);

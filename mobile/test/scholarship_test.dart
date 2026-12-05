@@ -5,7 +5,7 @@ import 'package:family_hub/core/state/app_state.dart';
 // over (clan fund expense) and undo, permissions, older saves.
 void main() {
   test('submit goes into the open round; approve uses its rate', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final round = s.openScholarshipRound!;
     expect(round.schoolYear, '2025–2026');
     final sub = s.submitScholarship(
@@ -22,7 +22,7 @@ void main() {
   });
 
   test('returned with a reason, fixed and resent, sender is told', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final sub = s.submitScholarship(studentName: 'Bé Bắp', personId: 'p_bap', achievement: '', category: 'khac')!;
     s.reviewScholarship(sub.id, approve: false, note: 'Thiếu ảnh giấy khen');
     expect(s.computeInboxNotifications().any((n) => n.title.contains('được trả lại')), isTrue);
@@ -36,7 +36,7 @@ void main() {
   });
 
   test('handing over writes a clan fund expense; undo voids it', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final round = s.openScholarshipRound!;
     final before = s.fundTotals(round.fundCampaignId).spent;
     final sub = s.submitScholarship(studentName: 'Nguyễn Minh An', personId: 'm8', achievement: '', category: 'dai_hoc')!;
@@ -53,7 +53,7 @@ void main() {
   });
 
   test('only the board reviews, writes, edits and hands over', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.setActingMember('fm5'); // grandma: not on the clan board
     expect(s.canReviewScholarship, isFalse);
     final sub = s.submitScholarship(studentName: 'Nguyễn Minh An', personId: 'm8', achievement: '', category: 'hsg_truong')!;
@@ -77,7 +77,7 @@ void main() {
     });
     expect(a.schoolYear, '2024–2025');
     expect(a.claimed, isTrue);
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.importBackupJson(s.exportBackupJson());
     expect(s.roundOfAward(a)?.id, 'sr_2024');
     expect(s.scholarshipRounds.length, 2);

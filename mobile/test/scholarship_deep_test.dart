@@ -6,7 +6,7 @@ import 'package:family_hub/core/state/app_state.dart';
 // nhắc lễ trao thưởng.
 void main() {
   test('no submission after the deadline; no duplicate in the round', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final r = s.openScholarshipRound!;
     final due = FamilyHubState.parseDdMmYyyy(r.deadline)!;
     expect(
@@ -20,7 +20,7 @@ void main() {
   });
 
   test('the sender can take back a submission not yet reviewed', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final sub = s.submitScholarship(studentName: 'Bắp', personId: 'p_x', achievement: '', category: 'hsg_truong')!;
     expect(s.withdrawScholarship(sub.id), isTrue);
     expect(s.scholarshipSubmissions.any((x) => x.id == sub.id), isFalse);
@@ -29,7 +29,7 @@ void main() {
   });
 
   test('closed fund: not handed over; removing a paid award returns the money', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final r = s.openScholarshipRound!;
     final sub = s.submitScholarship(studentName: 'An', personId: 'm8', achievement: '', category: 'dai_hoc')!;
     s.reviewScholarship(sub.id, approve: true, reward: 1000000);
@@ -48,7 +48,7 @@ void main() {
   });
 
   test('award day reminder for the family of a student still to be awarded', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final r = s.openScholarshipRound!;
     final sub = s.submitScholarship(
         studentName: 'Con tôi', personId: s.currentActorPersonId, achievement: '', category: 'hsg_truong')!;

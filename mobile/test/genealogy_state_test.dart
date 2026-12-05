@@ -4,14 +4,14 @@ import 'package:family_hub/features/genealogy/data/genealogy_state.dart';
 void main() {
   group('Genealogy State Tests', () {
     test('initializes with seed clan members across 3 generations', () {
-      final state = GenealogyState();
+      final state = GenealogyState.sample();
       expect(state.members.length, greaterThanOrEqualTo(5));
       expect(state.members.first.name, 'Nguyễn Khắc Khởi');
       expect(state.members.first.generation, 1);
     });
 
     test('adds new clan member dynamically and updates hierarchy', () {
-      final state = GenealogyState();
+      final state = GenealogyState.sample();
       final initialCount = state.members.length;
 
       state.addMember(const ClanMember(

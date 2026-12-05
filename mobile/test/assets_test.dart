@@ -57,7 +57,7 @@ void main() {
   });
 
   test('car dates: inspection, road fee, insurance; inspection logged', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final now = DateTime(2026, 11, 29);
     // Seed Mazda: inspection 16/12/2026.
     expect(

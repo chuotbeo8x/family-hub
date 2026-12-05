@@ -5,7 +5,7 @@ import 'package:family_hub/main.dart';
 
 void main() {
   testWidgets('opening screen plays once, then gets out of the way', (t) async {
-    await t.pumpWidget(FamilyHubApp(initialState: FamilyHubState(), showIntro: true));
+    await t.pumpWidget(FamilyHubApp(initialState: FamilyHubState.sample(), showIntro: true));
     expect(find.byType(IntroSplash), findsOneWidget);
     await t.pump(const Duration(milliseconds: 2300));
     await t.pump();
@@ -13,7 +13,7 @@ void main() {
   });
 
   testWidgets('no opening screen unless asked', (t) async {
-    await t.pumpWidget(FamilyHubApp(initialState: FamilyHubState()));
+    await t.pumpWidget(FamilyHubApp(initialState: FamilyHubState.sample()));
     expect(find.byType(IntroSplash), findsNothing);
   });
 }

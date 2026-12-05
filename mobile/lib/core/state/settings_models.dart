@@ -150,6 +150,35 @@ class AppSettings {
     this.dailyDigestEnabled = true,
     this.dailyDigestTime = '07:30',
     this.biometricVaultEnabled = true,
+    this.vaultPin = '',
+    this.vaultPinInitialized = false,
+    this.autoLockMinutes = 5,
+    this.privacyModeEnabled = false,
+    this.showPrivacyButtonOnAppBar = true,
+    this.autoSeasonalTheme = true,
+    this.seasonalThemeOverride = 'auto',
+    this.locationConsent = 'ask',
+    this.showSosButton = false,
+    this.cardShowMedical = true,
+    this.cardShowMedicines = true,
+    this.cardShowAddress = true,
+  });
+
+  const AppSettings.sample({
+    this.themePreference = AppThemePreference.light,
+    this.textScale = 1.0,
+    this.launchInSeniorMode = false,
+    this.defaultStartupSpace,
+    this.notifyMedicine = true,
+    this.notifyAnniversary = true,
+    this.notifyBillsAndVehicles = true,
+    this.notifyCareCircle = true,
+    this.quietHoursEnabled = true,
+    this.quietStart = '22:00',
+    this.quietEnd = '06:30',
+    this.dailyDigestEnabled = true,
+    this.dailyDigestTime = '07:30',
+    this.biometricVaultEnabled = true,
     this.vaultPin = '1234',
     this.vaultPinInitialized = true,
     this.autoLockMinutes = 5,
@@ -269,44 +298,48 @@ class AppSettings {
         'cardShowAddress': cardShowAddress,
       };
 
-  factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
-        themePreference: AppThemePreference.values.firstWhere(
-          (e) => e.name == json['themePreference'],
-          orElse: () => AppThemePreference.light,
-        ),
-        textScale: (json['textScale'] as num?)?.toDouble() ?? 1.0,
-        launchInSeniorMode: json['launchInSeniorMode'] as bool? ?? false,
-        defaultStartupSpace: json['defaultStartupSpace'] != null
-            ? AppSpace.values.firstWhere(
-                (s) => s.name == json['defaultStartupSpace'],
-                orElse: () => AppSpace.family,
-              )
-            : null,
-        notifyMedicine: json['notifyMedicine'] as bool? ?? true,
-        notifyAnniversary: json['notifyAnniversary'] as bool? ?? true,
-        notifyBillsAndVehicles: json['notifyBillsAndVehicles'] as bool? ?? true,
-        notifyCareCircle: json['notifyCareCircle'] as bool? ?? true,
-        quietHoursEnabled: json['quietHoursEnabled'] as bool? ?? true,
-        quietStart: json['quietStart'] as String? ?? '22:00',
-        quietEnd: json['quietEnd'] as String? ?? '06:30',
-        dailyDigestEnabled: json['dailyDigestEnabled'] as bool? ?? true,
-        dailyDigestTime: json['dailyDigestTime'] as String? ?? '07:30',
-        biometricVaultEnabled: json['biometricVaultEnabled'] as bool? ?? true,
-        vaultPin: json['vaultPin'] as String? ?? '1234',
-        vaultPinInitialized: json['vaultPinInitialized'] as bool? ?? true,
-        autoLockMinutes: (json['autoLockMinutes'] as num?)?.toInt() ?? 5,
-        privacyModeEnabled: json['privacyModeEnabled'] as bool? ?? false,
-        showPrivacyButtonOnAppBar:
-            json['showPrivacyButtonOnAppBar'] as bool? ?? true,
-        autoSeasonalTheme: json['autoSeasonalTheme'] as bool? ?? true,
-        seasonalThemeOverride:
-            json['seasonalThemeOverride'] as String? ?? 'auto',
-        locationConsent: json['locationConsent'] as String? ?? 'ask',
-        showSosButton: json['showSosButton'] as bool? ?? false,
-        cardShowMedical: json['cardShowMedical'] as bool? ?? true,
-        cardShowMedicines: json['cardShowMedicines'] as bool? ?? true,
-        cardShowAddress: json['cardShowAddress'] as bool? ?? true,
-      );
+  factory AppSettings.fromJson(Map<String, dynamic> json) {
+    final pin = json['vaultPin'] as String? ?? '';
+    return AppSettings(
+      themePreference: AppThemePreference.values.firstWhere(
+        (e) => e.name == json['themePreference'],
+        orElse: () => AppThemePreference.light,
+      ),
+      textScale: (json['textScale'] as num?)?.toDouble() ?? 1.0,
+      launchInSeniorMode: json['launchInSeniorMode'] as bool? ?? false,
+      defaultStartupSpace: json['defaultStartupSpace'] != null
+          ? AppSpace.values.firstWhere(
+              (s) => s.name == json['defaultStartupSpace'],
+              orElse: () => AppSpace.family,
+            )
+          : null,
+      notifyMedicine: json['notifyMedicine'] as bool? ?? true,
+      notifyAnniversary: json['notifyAnniversary'] as bool? ?? true,
+      notifyBillsAndVehicles: json['notifyBillsAndVehicles'] as bool? ?? true,
+      notifyCareCircle: json['notifyCareCircle'] as bool? ?? true,
+      quietHoursEnabled: json['quietHoursEnabled'] as bool? ?? true,
+      quietStart: json['quietStart'] as String? ?? '22:00',
+      quietEnd: json['quietEnd'] as String? ?? '06:30',
+      dailyDigestEnabled: json['dailyDigestEnabled'] as bool? ?? true,
+      dailyDigestTime: json['dailyDigestTime'] as String? ?? '07:30',
+      biometricVaultEnabled: json['biometricVaultEnabled'] as bool? ?? true,
+      vaultPin: pin,
+      vaultPinInitialized:
+          json['vaultPinInitialized'] as bool? ?? pin.isNotEmpty,
+      autoLockMinutes: (json['autoLockMinutes'] as num?)?.toInt() ?? 5,
+      privacyModeEnabled: json['privacyModeEnabled'] as bool? ?? false,
+      showPrivacyButtonOnAppBar:
+          json['showPrivacyButtonOnAppBar'] as bool? ?? true,
+      autoSeasonalTheme: json['autoSeasonalTheme'] as bool? ?? true,
+      seasonalThemeOverride:
+          json['seasonalThemeOverride'] as String? ?? 'auto',
+      locationConsent: json['locationConsent'] as String? ?? 'ask',
+      showSosButton: json['showSosButton'] as bool? ?? false,
+      cardShowMedical: json['cardShowMedical'] as bool? ?? true,
+      cardShowMedicines: json['cardShowMedicines'] as bool? ?? true,
+      cardShowAddress: json['cardShowAddress'] as bool? ?? true,
+    );
+  }
 }
 
 /// One person called / texted by SOS, in order (DEC-029).
@@ -351,6 +384,27 @@ class UserProfileSettings {
   final String homeAddress;
 
   const UserProfileSettings({
+    this.fullName = '',
+    this.nickname = '',
+    this.phone = '',
+    this.email = '',
+    this.birthDate = '',
+    this.bloodType = '',
+    this.medicalNotes = '',
+    this.linkedGenealogyMemberId = '',
+    this.defaultExpenseShared = false,
+    this.sharePhoneWithClan = true,
+    this.shareBirthYearWithClan = true,
+    this.emergencyContactName = '',
+    this.emergencyContactPhone = '',
+    this.breakGlassDelegateName = '',
+    this.breakGlassWaitHours = 48,
+    this.sosContacts = const [],
+    this.sosCallFirst = 'family',
+    this.homeAddress = '',
+  });
+
+  const UserProfileSettings.sample({
     this.fullName = 'Nguyễn Hùng',
     this.nickname = 'Anh Hùng',
     this.phone = '0987.654.321',
@@ -440,25 +494,22 @@ class UserProfileSettings {
 
   factory UserProfileSettings.fromJson(Map<String, dynamic> json) =>
       UserProfileSettings(
-        fullName: json['fullName'] as String? ?? 'Nguyễn Hùng',
-        nickname: json['nickname'] as String? ?? 'Anh Hùng',
-        phone: json['phone'] as String? ?? '0987.654.321',
-        email: json['email'] as String? ?? 'hung.nguyen@familyhub.vn',
-        birthDate: json['birthDate'] as String? ?? '15/08/1988',
-        bloodType: json['bloodType'] as String? ?? 'O+',
-        medicalNotes:
-            json['medicalNotes'] as String? ?? 'Không có tiền sử dị ứng thuốc',
+        fullName: json['fullName'] as String? ?? '',
+        nickname: json['nickname'] as String? ?? '',
+        phone: json['phone'] as String? ?? '',
+        email: json['email'] as String? ?? '',
+        birthDate: json['birthDate'] as String? ?? '',
+        bloodType: json['bloodType'] as String? ?? '',
+        medicalNotes: json['medicalNotes'] as String? ?? '',
         linkedGenealogyMemberId:
-            json['linkedGenealogyMemberId'] as String? ?? 'm5',
+            json['linkedGenealogyMemberId'] as String? ?? '',
         defaultExpenseShared: json['defaultExpenseShared'] as bool? ?? false,
         sharePhoneWithClan: json['sharePhoneWithClan'] as bool? ?? true,
         shareBirthYearWithClan: json['shareBirthYearWithClan'] as bool? ?? true,
-        emergencyContactName:
-            json['emergencyContactName'] as String? ?? 'Trần Thị Mai (Vợ)',
-        emergencyContactPhone:
-            json['emergencyContactPhone'] as String? ?? '0988.222.333',
+        emergencyContactName: json['emergencyContactName'] as String? ?? '',
+        emergencyContactPhone: json['emergencyContactPhone'] as String? ?? '',
         breakGlassDelegateName:
-            json['breakGlassDelegateName'] as String? ?? 'Trần Thị Mai (Vợ)',
+            json['breakGlassDelegateName'] as String? ?? '',
         breakGlassWaitHours:
             (json['breakGlassWaitHours'] as num?)?.toInt() ?? 48,
         sosContacts: (json['sosContacts'] as List?)
@@ -843,15 +894,14 @@ class SpaceSettings {
     required this.subtitle,
     required this.accentColorValue,
     required this.enabledModules,
-    this.monthlyBudget = 15000000,
+    this.monthlyBudget = 0,
     this.billingCutoffDay = 1,
     this.careCycleDays = 5,
-    this.clanBranch = 'Chi 2',
+    this.clanBranch = '',
     this.clanSide = '',
-    this.clanHeadName = 'Bác Cả Nguyễn Khắc Cường',
-    this.clanHometown = 'Xã Đông Sơn, Huyện Chương Mỹ, Hà Nội',
-    this.genealogyBookPreface =
-        'Cây có cội, nước có nguồn. Cuốn gia phả ghi lại công đức tổ tiên để con cháu đời sau biết cội rễ và gắn kết yêu thương.',
+    this.clanHeadName = '',
+    this.clanHometown = '',
+    this.genealogyBookPreface = '',
     this.anniversaryRemindDaysBefore = 3,
     this.anniversaryScope = 1,
     this.hideFormerSpouses = false,
@@ -982,6 +1032,87 @@ class SpaceSettings {
   }
 
   static Map<AppSpace, SpaceSettings> createDefaults() => {
+        AppSpace.personal: const SpaceSettings(
+          space: AppSpace.personal,
+          name: 'Sổ Cá Nhân',
+          subtitle: 'Thu chi riêng, sức khỏe, giấy tờ cá nhân',
+          accentColorValue: 0xFF059669,
+          monthlyBudget: 0,
+          billingCutoffDay: 1,
+          careCycleDays: 5,
+          enabledModules: {
+            OptionalModule.tasks: true,
+            OptionalModule.plans: true,
+            OptionalModule.heritage: false,
+            OptionalModule.vehicles: true,
+            OptionalModule.education: false,
+            OptionalModule.loans: true,
+            OptionalModule.health: true,
+            OptionalModule.notes: true,
+            OptionalModule.mealPlan: false,
+            OptionalModule.scholarship: false,
+            OptionalModule.genealogyBook: false,
+          },
+          members: [],
+        ),
+        AppSpace.family: const SpaceSettings(
+          space: AppSpace.family,
+          name: 'Gia đình',
+          subtitle: 'Hỏi thăm người thân, quỹ chung, việc nhà & giấy tờ',
+          accentColorValue: 0xFF0284C7,
+          monthlyBudget: 0,
+          billingCutoffDay: 1,
+          careCycleDays: 5,
+          enabledModules: {
+            OptionalModule.tasks: true,
+            OptionalModule.plans: true,
+            OptionalModule.heritage: true,
+            OptionalModule.vehicles: true,
+            OptionalModule.education: true,
+            OptionalModule.loans: true,
+            OptionalModule.health: true,
+            OptionalModule.notes: true,
+            OptionalModule.mealPlan: true,
+            OptionalModule.scholarship: false,
+            OptionalModule.genealogyBook: false,
+            OptionalModule.shopping: true,
+            OptionalModule.appliances: true,
+          },
+          members: [],
+        ),
+        AppSpace.clan: const SpaceSettings(
+          space: AppSpace.clan,
+          name: '',
+          subtitle: 'Gia phả, Nếp nhà, lịch giỗ họ & Quỹ Khuyến Học',
+          accentColorValue: 0xFFD97706,
+          monthlyBudget: 0,
+          billingCutoffDay: 1,
+          careCycleDays: 14,
+          clanBranch: '',
+          clanSide: '',
+          clanHeadName: '',
+          clanHometown: '',
+          genealogyBookPreface: '',
+          anniversaryRemindDaysBefore: 3,
+          requireApprovalForGenealogy: false,
+          enabledModules: {
+            OptionalModule.tasks: true,
+            OptionalModule.plans: true,
+            OptionalModule.heritage: true,
+            OptionalModule.vehicles: false,
+            OptionalModule.education: false,
+            OptionalModule.loans: false,
+            OptionalModule.health: false,
+            OptionalModule.notes: false,
+            OptionalModule.mealPlan: false,
+            OptionalModule.scholarship: true,
+            OptionalModule.genealogyBook: true,
+          },
+          members: [],
+        ),
+      };
+
+  static Map<AppSpace, SpaceSettings> createSampleDefaults() => {
         AppSpace.personal: const SpaceSettings(
           space: AppSpace.personal,
           name: 'Sổ Cá Nhân',

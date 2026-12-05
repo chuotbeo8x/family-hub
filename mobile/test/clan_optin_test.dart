@@ -29,7 +29,7 @@ void main() {
     });
 
     test('the sample data still has a clan', () {
-      expect(FamilyHubState().hasClan, isTrue);
+      expect(FamilyHubState.sample().hasClan, isTrue);
     });
 
     testWidgets('the start panel offers join by code and start new',
@@ -62,7 +62,7 @@ void main() {
     });
 
     test('Trưởng họ is a title on a person, and only one at a time', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       expect(s.clanHeadDisplayName, 'Nguyễn Khắc Cường');
       expect(s.traditionalTitleOf('m4'), 'Trưởng họ');
       s.setTraditionalTitle('m5', 'Trưởng họ');

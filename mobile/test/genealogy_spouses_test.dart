@@ -6,7 +6,7 @@ import 'package:family_hub/features/genealogy/widgets/spouse_palette.dart';
 // Gia phả: người có hai vợ — thứ tự vợ cố định, con chia theo mẹ.
 void main() {
   test('two wives keep their order; children are grouped by mother', () {
-    final g = FamilyHubState().genealogy;
+    final g = FamilyHubState.sample().genealogy;
     final root = g.members.firstWhere((m) => m.parentId == null && m.side == 'PATERNAL');
     ClanMember add(String id, String name, {String? parent, String? mother, String side = 'PATERNAL', int gen = 2, String gender = 'male', int? year}) {
       final m = ClanMember(id: id, name: name, relation: '', branch: root.branch, generation: gen,

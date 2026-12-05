@@ -18,7 +18,7 @@ Future<void> pumpIn(WidgetTester t, FamilyHubState s, Widget child) async {
 void main() {
   group('Conversations & threads', () {
     test('list has the family channels and the seeded direct chat', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       expect(s.currentActorPersonId, 'm5');
       final keys = s.messageConversations().map((c) => c.key).toList();
       expect(keys.take(3), ['familyChat', 'seniorMailbox', 'clanBroadcast']);
@@ -32,7 +32,7 @@ void main() {
     });
 
     test('replies attach to the thread root, even a reply to a reply', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final root = s.sendToConversation('familyChat', content: 'Tối nay ăn gì?')!;
       final r1 = s.sendToConversation('familyChat',
           content: 'Ăn phở', threadRootId: root.id)!;
@@ -46,7 +46,7 @@ void main() {
     });
 
     test('direct message stores both people and a stable key', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final key = s.directKeyWith('m8');
       expect(key, directConversationKey('m8', 'm5'));
       final msg = s.sendToConversation(key, content: 'Con học xong chưa?')!;
@@ -63,7 +63,7 @@ void main() {
 
     test('opening a conversation leaves thread replies unread until the '
         'thread is opened', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       expect(s.unreadInThread('fmsg_2'), 1); // An's reply
       s.markConversationRead('familyChat');
       expect(s.unreadInThread('fmsg_2'), 1);
@@ -73,7 +73,7 @@ void main() {
     });
 
     test('clan board: only admins start posts, anyone replies', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       expect(s.canStartThreadIn('clanBroadcast'),
           s.canPostToChannel(MessageChannelType.clanBroadcast));
       final reply = s.sendToConversation('clanBroadcast',
@@ -84,7 +84,7 @@ void main() {
 
     testWidgets('thread screen shows the root, replies and sends a reply',
         (t) async {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       await pumpIn(t, s, const ThreadScreen(rootId: 'fmsg_2'));
       expect(find.text('Chuỗi trả lời'), findsOneWidget);
       expect(find.text('2 trả lời'), findsOneWidget);
@@ -98,7 +98,7 @@ void main() {
 
   group('Member profile', () {
     test('items are gathered by the names a person goes by', () {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       expect(s.medicinesForPerson('m5').map((d) => d.title),
           contains('Vitamin Tổng Hợp & Omega 3'));
       expect(s.openTasksForPerson('m6'), isNotEmpty);
@@ -109,7 +109,7 @@ void main() {
     });
 
     test('items saved with member ids are found by id, not by name', () async {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       await s.addMedicineDose(
         title: 'Siro ho',
         timeLabel: '20:00',
@@ -126,7 +126,7 @@ void main() {
 
     testWidgets('profile shows call, message and edit; Nhắn opens the chat',
         (t) async {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       await pumpIn(t, s, const MemberProfileScreen(personId: 'm6'));
       expect(find.text('Trần Thị Mai'), findsWidgets);
       expect(find.text('Gọi'), findsOneWidget);
@@ -139,7 +139,7 @@ void main() {
     });
 
     testWidgets('own profile has no call or message buttons', (t) async {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       await pumpIn(t, s, const MemberProfileScreen(personId: 'm5'));
       expect(find.text('Hồ sơ của bạn'), findsOneWidget);
       expect(find.text('Nhắn'), findsNothing);
@@ -149,7 +149,7 @@ void main() {
 
   group('Detail before edit', () {
     testWidgets('medicine opens a detail sheet with Sửa and Xoá', (t) async {
-      final s = FamilyHubState();
+      final s = FamilyHubState.sample();
       final dose = s.medicinesForPerson('m5').first;
       await pumpIn(
         t,

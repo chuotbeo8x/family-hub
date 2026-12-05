@@ -14,7 +14,7 @@ void main() {
   testWidgets('app still builds Today screen without Firebase', (t) async {
     await FirebaseBootstrap.init();
     expect(FirebaseBootstrap.isReady, isFalse);
-    await t.pumpWidget(FamilyHubApp(initialState: FamilyHubState()));
+    await t.pumpWidget(FamilyHubApp(initialState: FamilyHubState.sample()));
     await t.pumpAndSettle();
     final vertical = find.byWidgetPredicate(
       (w) => w is Scrollable && w.axisDirection == AxisDirection.down,

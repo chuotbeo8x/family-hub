@@ -26,7 +26,7 @@ void main() {
   });
 
   test('holidays show in every space filter, marked common', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final d = DateTime(2026, 11, 23); // Rằm tháng 10 âm
     for (final sp in AppSpace.values) {
       final items = s.unifiedEventsForDate(d, spaceFilter: sp);
@@ -37,7 +37,7 @@ void main() {
   });
 
   test('overdue: one-time task past its date and not done', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final now = DateTime(2026, 11, 28);
     s.addTask(HouseholdTask(
       id: 't_old',
@@ -72,7 +72,7 @@ void main() {
   });
 
   test('greeting uses whoever is using the phone', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     expect(s.greetingName, s.userProfile.nickname);
     s.setActingMember('fm5');
     expect(s.greetingName, 'Bà Hoa');
@@ -85,7 +85,7 @@ void main() {
     for (final t in ['Bữa cơm cuối tuần mời Ông Bà sang chơi', 'Đi Ba Vì', 'Họp phụ huynh', 'Lễ hội hoa']) {
       expect(isRitualTitle(t), isFalse, reason: t);
     }
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final meal = s.unifiedEventsForDate(DateTime(2026, 11, 29)).firstWhere((i) => i.sourceId == 'ev_2');
     expect(FamilyHubState.isRitualCalendarItem(meal), isFalse);
     final gio = s.unifiedEventsForDate(DateTime(2026, 12, 3)).firstWhere((i) => i.sourceId == 'ev_4');

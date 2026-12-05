@@ -27,7 +27,7 @@ void main() {
   final t0 = DateTime(today.year, today.month, today.day);
 
   test('one-time task past its day stays visible as overdue', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.addTask(task('late', due: dmy(t0.subtract(const Duration(days: 3)))));
     s.addTask(task('daily', due: dmy(t0.subtract(const Duration(days: 3))), rec: 'Hằng ngày'));
     expect(s.todayTasks().map((t) => t.id), containsAll(['late', 'daily']));
@@ -52,7 +52,7 @@ void main() {
   });
 
   test('tasks are grouped: overdue, today, upcoming, no due, done', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final list = [
       task('a', due: dmy(t0.subtract(const Duration(days: 1)))),
       task('b', due: dmy(t0)),
@@ -73,7 +73,7 @@ void main() {
   });
 
   test('ticking done records who and when; unticking takes it back', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.addTask(task('chore', due: dmy(t0), rec: 'Hằng ngày'));
     s.toggleTaskCompleted('chore');
     var t = s.tasks.firstWhere((x) => x.id == 'chore');
@@ -86,7 +86,7 @@ void main() {
 
   test('timed task schedules a reminder before its time', () async {
     final alarms = MockLocalAlarmService();
-    final s = FamilyHubState(alarmService: alarms);
+    final s = FamilyHubState.sample(alarmService: alarms);
     final tomorrow = t0.add(const Duration(days: 1));
     s.addTask(task('dentist', due: dmy(tomorrow), time: '08:00', remind: 60));
     final at = s.taskReminderTime(s.tasks.firstWhere((t) => t.id == 'dentist'))!;
@@ -100,7 +100,7 @@ void main() {
   });
 
   test('people given a task get a note in Hộp thư; giving it to yourself does not', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final me = s.currentActorPersonId;
     s.addTask(task('mine', due: dmy(t0), ids: [me]));
     s.addTask(task('theirs', due: dmy(t0), ids: const ['fm2']));
@@ -111,7 +111,7 @@ void main() {
   });
 
   test('clan tasks: members only tick off their own, editors manage', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.addSpaceMember(
       AppSpace.clan,
       const SpaceMember(id: 'cm_x', name: 'Nguyễn Văn Lâm', relation: 'Chú', role: 'Thành viên họ'),
@@ -133,7 +133,7 @@ void main() {
   });
 
   test('plan steps with a due day show up when due; finished plans move away', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.addPlan(FamilyPlan(
       id: 'p1',
       title: 'Sửa nhà',
@@ -158,7 +158,7 @@ void main() {
   });
 
   test('plan spending goes to Thu chi, or to Quỹ họ for clan plans', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.addPlan(const FamilyPlan(id: 'pf', title: 'Du lịch', startDate: '01/12/2026', endDate: '', leader: ''));
     final before = s.expenses.length;
     expect(s.recordPlanExpense('pf', amount: 1200000, title: 'Vé xe'), isTrue);
@@ -177,7 +177,7 @@ void main() {
   });
 
   test('templates: nobody pre-assigned, every step has a due day', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final t = planTemplatesFor(AppSpace.family).firstWhere((x) => x.id == 'khambenh');
     final p = s.createPlanFromTemplate(t, from: DateTime(2027, 3, 1));
     expect(p.leader, '');
@@ -187,7 +187,7 @@ void main() {
   });
 
   test('new fields saved and read back', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     s.addTask(task('rt', due: dmy(t0), rec: 'Hằng ngày', time: '19:00', remind: 15));
     s.toggleTaskCompleted('rt');
     s.addPlan(FamilyPlan(

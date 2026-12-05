@@ -1558,7 +1558,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [
                     _kvRow(
                       'Hạn mức ngân sách tháng',
-                      '${(cfg.monthlyBudget / 1000000).toStringAsFixed(1)} triệu đ',
+                      cfg.monthlyBudget <= 0
+                          ? 'Chưa đặt'
+                          : '${(cfg.monthlyBudget / 1000000).toStringAsFixed(1)} triệu đ',
                     ),
                     _kvRow('Ngày chốt sổ hàng tháng',
                         'Ngày ${cfg.billingCutoffDay}'),
@@ -2420,7 +2422,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     SpaceSettings cfg,
   ) {
     final budgetCtrl = TextEditingController(
-        text: (cfg.monthlyBudget / 1000000).toStringAsFixed(1));
+      text: cfg.monthlyBudget <= 0
+          ? ''
+          : (cfg.monthlyBudget / 1000000).toStringAsFixed(1),
+    );
     int cutoff = cfg.billingCutoffDay;
     int careDays = cfg.careCycleDays;
 
@@ -2430,10 +2435,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       saveLabel: 'Lưu',
       accentColor: cfg.accentColor,
       onSave: (pageCtx, setFormState) {
-        final millions =
-            double.tryParse(budgetCtrl.text.replaceAll(',', '.')) ?? 15;
+        final raw = budgetCtrl.text.trim().replaceAll(',', '.');
+        final millions = raw.isEmpty ? 0.0 : (double.tryParse(raw) ?? 0.0);
+        final nextBudget = millions <= 0
+            ? 0.0
+            : (millions * 1000000).clamp(500000, 999000000).toDouble();
         state.updateSpaceSettings(cfg.copyWith(
-          monthlyBudget: (millions * 1000000).clamp(500000, 999000000),
+          monthlyBudget: nextBudget,
           billingCutoffDay: cutoff,
           careCycleDays: careDays,
         ));

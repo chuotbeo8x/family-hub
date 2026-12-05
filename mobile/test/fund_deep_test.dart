@@ -5,7 +5,7 @@ import 'package:family_hub/core/state/app_state.dart';
 // người đóng được báo lại, nhắc hạn, chuyển số dư, dự kiến theo đinh.
 void main() {
   test('no zero amounts, nothing new on a closed campaign', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final c = s.createFundCampaign(title: 'Giỗ Tổ 2027');
     expect(s.recordFundContribution(campaignId: c.id, personName: 'An', amount: 0), isNull);
     expect(s.recordFundContribution(campaignId: c.id, personName: ' ', amount: 1000), isNull);
@@ -16,7 +16,7 @@ void main() {
   });
 
   test('a transfer the treasurer never saw is sent back to the sender', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final c = s.createFundCampaign(title: 'Tu sửa từ đường');
     final e = s.recordFundContribution(
         campaignId: c.id,
@@ -33,7 +33,7 @@ void main() {
   });
 
   test('deadline reminder only for those who have not given', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final now = DateTime.now();
     final d = now.add(const Duration(days: 3));
     final dl = '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
@@ -45,7 +45,7 @@ void main() {
   });
 
   test('carry what is left into the next campaign', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final a = s.createFundCampaign(title: 'Giỗ Tổ 2026');
     final b = s.createFundCampaign(title: 'Giỗ Tổ 2027');
     s.recordFundContribution(campaignId: a.id, personName: 'An', amount: 1000000);
@@ -58,7 +58,7 @@ void main() {
   });
 
   test('per đinh: expected from the tree, đinh paid counted', () {
-    final s = FamilyHubState();
+    final s = FamilyHubState.sample();
     final c = s.createFundCampaign(title: 'Đóng đinh', mode: 'dinh', perUnit: 100000);
     expect(s.fundExpected(c), 100000 * s.genealogy.dinhCount());
     s.recordFundContribution(campaignId: c.id, personName: 'An', amount: 300000, units: 3);
