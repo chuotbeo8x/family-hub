@@ -427,7 +427,7 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
 /// 1-tap Choice Chips for short 2–5 option selections directly inline on a form.
 class HubChoiceChips<T> extends StatelessWidget {
   final String label;
-  final T value;
+  final T? value;
   final List<HubSelectOption<T>> options;
   final ValueChanged<T> onChanged;
   final Color? accentColor;

@@ -67,18 +67,21 @@ class CloudFamilyService {
           alphabet.codeUnitAt(_random.nextInt(alphabet.length)),
       ]);
 
-  static String _nameOf(AuthUser user) {
-    final name = user.displayName?.trim() ?? '';
-    return name.isNotEmpty ? name : (user.email ?? '');
+  String _memberNameOf(AuthUser user, {String? overrideName}) {
+    final override = overrideName?.trim() ?? '';
+    if (override.isNotEmpty) return override;
+    final profileName = _state.userProfile.fullName.trim();
+    if (profileName.isNotEmpty) return profileName;
+    final fbName = user.displayName?.trim() ?? '';
+    if (fbName.isNotEmpty) return fbName;
+    return user.email ?? '';
   }
 
   /// Người của chủ tài khoản trên máy (không phải người đang xem thử).
-  String _myPersonId() {
-    final claimed = _state.authAccount.claimedPersonId;
-    if (claimed != null && claimed.isNotEmpty) return claimed;
-    final linked = _state.userProfile.linkedGenealogyMemberId;
-    if (linked.isNotEmpty) return linked;
-    return _state.currentActorPersonId;
+  String _resolveMyPersonId() {
+    final existing = _state.myPersonId;
+    if (existing.isNotEmpty) return existing;
+    return 'p_self_${_now().microsecondsSinceEpoch}';
   }
 
   /// Mỗi lúc chỉ một việc tạo/vào/rời nhà; việc thứ hai ném [StateError].
@@ -110,6 +113,7 @@ class CloudFamilyService {
     String fid, {
     required String personId,
     required String level,
+    String? memberName,
   }) async {
     await _sync.stop();
     _state.clearFamilyData();
@@ -119,6 +123,7 @@ class CloudFamilyService {
       level: FamilyHubState.accessLevelOfCloud(level),
       familyId: fid,
       cloudLevel: level,
+      memberName: memberName,
     );
     _state.syncFromFirebaseUser(user);
     _state.setCloudSessionExpired(false);
@@ -133,7 +138,8 @@ class CloudFamilyService {
   ///
   /// Ném [StateError] khi đang dùng thử, khi đã ở trong một nhà, hoặc khi
   /// đang xử lý việc khác.
-  Future<String> createFamily(AuthUser user) => _exclusive(() async {
+  Future<String> createFamily(AuthUser user, {String? displayName}) =>
+      _exclusive(() async {
         if (_state.isExploreMode) {
           throw StateError('Đang dùng thử: không tạo nhà trên server');
         }
@@ -142,7 +148,8 @@ class CloudFamilyService {
         }
         final fid = 'f_${_pick(_idAlphabet, 20)}';
         final at = _nowIso();
-        final personId = _myPersonId();
+        final personId = _resolveMyPersonId();
+        final name = _memberNameOf(user, overrideName: displayName);
         await _remote.apply([
           UpsertOp(_families, fid, {
             'name': _state.spaceSettings(AppSpace.family).name,
@@ -151,7 +158,7 @@ class CloudFamilyService {
           }),
           UpsertOp(_members(fid), user.uid, {
             'personId': personId,
-            'name': _nameOf(user),
+            'name': name,
             'level': 'admin',
             'joinedAt': at,
           }),
@@ -162,6 +169,7 @@ class CloudFamilyService {
           personId: personId,
           level: SpaceAccessLevel.admin,
           familyId: fid,
+          memberName: name,
         );
         _state.syncFromFirebaseUser(user);
         _state.setCloudSessionExpired(false);
@@ -208,7 +216,11 @@ class CloudFamilyService {
   /// [JoinResult.alreadyMember].
   ///
   /// Mất mạng thì ném [RemoteOfflineException] và máy giữ nguyên.
-  Future<JoinResult> joinWithCode(AuthUser user, String code) =>
+  Future<JoinResult> joinWithCode(
+    AuthUser user,
+    String code, {
+    String? displayName,
+  }) =>
       _exclusive(() async {
         final c = code.trim().toUpperCase();
         if (c.isEmpty || c.contains('/')) return JoinResult.notFound;
@@ -226,6 +238,7 @@ class CloudFamilyService {
               fid,
               personId: _personIdOf(member),
               level: _levelOf(member['level']),
+              memberName: member['name'] as String?,
             );
           }
           return JoinResult.alreadyMember;
@@ -243,19 +256,26 @@ class CloudFamilyService {
         if (_state.isCloudBound) {
           throw StateError('Đang ở một nhà khác: rời nhà đó trước');
         }
-        final personId = _myPersonId();
+        final personId = _resolveMyPersonId();
+        final name = _memberNameOf(user, overrideName: displayName);
         await _remote.apply([
           IncrementOp(_invites, c, 'uses', 1),
           UpsertOp(_members(fid), user.uid, {
             'personId': personId,
-            'name': _nameOf(user),
+            'name': name,
             'level': 'member',
             'joinedAt': _nowIso(),
             'inviteCode': c,
           }),
           UpsertOp(_users, user.uid, {'familyId': fid}),
         ], deviceId: _sync.deviceId);
-        await _enter(user, fid, personId: personId, level: 'member');
+        await _enter(
+          user,
+          fid,
+          personId: personId,
+          level: 'member',
+          memberName: name,
+        );
         return JoinResult.joined;
       });
 
@@ -267,7 +287,7 @@ class CloudFamilyService {
 
   String _personIdOf(Map<String, dynamic> member) {
     final p = member['personId'];
-    return p is String && p.isNotEmpty ? p : _myPersonId();
+    return p is String && p.isNotEmpty ? p : _resolveMyPersonId();
   }
 
   /// Máy đang có bản ghi Gia đình (vào một nhà trên server sẽ thay hết).
@@ -302,6 +322,7 @@ class CloudFamilyService {
       found.familyId,
       personId: _personIdOf(found.member),
       level: _levelOf(found.member['level']),
+      memberName: found.member['name'] as String?,
     );
   }
 

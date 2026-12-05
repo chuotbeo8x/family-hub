@@ -212,11 +212,19 @@ void main() {
       expect(a.engine.status.value, SyncStatus.synced);
     });
 
-    test('Không có tên hiển thị thì dùng email', () async {
+    test('Không có tên hồ sơ hay tên hiển thị thì dùng email; có tên hồ sơ thì ưu tiên tên hồ sơ', () async {
       const u = AuthUser(uid: 'uid_mail', email: 'a@nha.vn');
       final fid = await a.cloud.createFamily(u);
       final member = await a.remote.getDoc('families/$fid/members', 'uid_mail');
-      expect(member!['name'], 'a@nha.vn');
+      expect(member!['name'], 'Người A');
+
+      final emptyDev = _Device('EMPTY', backend, clock)..state = FamilyHubState();
+      emptyDev._wire();
+      final fid2 = await emptyDev.cloud.createFamily(u);
+      final member2 =
+          await emptyDev.remote.getDoc('families/$fid2/members', 'uid_mail');
+      expect(member2!['name'], 'a@nha.vn');
+      await emptyDev.engine.stop();
     });
 
     test('Tạo nhà lần hai khi đã có nhà: StateError', () async {
@@ -727,7 +735,21 @@ void main() {
 
       a.state.unbindCloudIdentity();
       expect(a.state.isCloudBound, isFalse);
-      expect(a.state.currentActorPersonId, isNot('p_cloud'));
+      expect(a.state.authAccount.cloudPersonId, isNull);
+      expect(a.state.myPersonId, 'p_cloud');
+      a.state.addSpaceMember(
+        AppSpace.family,
+        const SpaceMember(
+          id: 'fm_other',
+          personId: 'p_other',
+          name: 'Người Khác',
+          relation: 'Vợ',
+          role: 'Thành viên',
+        ),
+      );
+      a.state.setActingMember('fm_other');
+      expect(a.state.actingMemberId, 'fm_other');
+      expect(a.state.currentActorPersonId, 'p_other');
     });
 
     test('AuthAccount: các trường cloud qua toJson/fromJson; clearCloud xoá',

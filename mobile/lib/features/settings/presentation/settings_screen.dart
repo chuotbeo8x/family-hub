@@ -816,31 +816,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              HubSelectField<String>(
-                label: 'Tôi trên cây gia phả',
-                sheetTitle: 'Chọn bạn trên gia phả',
-                value: linkedExists
-                    ? profile.linkedGenealogyMemberId
-                    : (members.isNotEmpty ? members.first.id : null),
-                enableSearch: true,
-                searchHint: 'Tìm tên hoặc đời...',
-                options: members
-                    .map((m) => HubSelectOption<String>(
-                          value: m.id,
-                          label: m.name,
-                          subtitle: '${m.relation} • Đời ${m.generation} • ${m.branch}',
-                          group: 'Đời ${m.generation}',
-                          icon: Icons.account_tree_rounded,
-                        ))
-                    .toList(),
-                onChanged: (v) {
-                  if (v != null) {
-                    state.updateUserProfile(
-                      profile.copyWith(linkedGenealogyMemberId: v),
-                    );
-                  }
-                },
-              ),
+              if (members.isEmpty)
+                Text(
+                  'Chưa có thành viên trên cây gia phả.',
+                  style: TextStyle(
+                    fontSize: HubFontSize.small,
+                    color: AppTheme.muted(context),
+                  ),
+                )
+              else
+                HubSelectField<String>(
+                  label: 'Tôi trên cây gia phả',
+                  sheetTitle: 'Chọn bạn trên gia phả',
+                  value: linkedExists ? profile.linkedGenealogyMemberId : null,
+                  enableSearch: true,
+                  searchHint: 'Tìm tên hoặc đời...',
+                  options: members
+                      .map((m) => HubSelectOption<String>(
+                            value: m.id,
+                            label: m.name,
+                            subtitle:
+                                '${m.relation} • Đời ${m.generation} • ${m.branch}',
+                            group: 'Đời ${m.generation}',
+                            icon: Icons.account_tree_rounded,
+                          ))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) {
+                      state.linkMyGenealogyMember(v);
+                    }
+                  },
+                ),
             ],
           ),
         ),
@@ -1302,7 +1308,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       ),
                                     )
                                   : null,
-                              if (canManageMembers)
+                              if (canManageMembers ||
+                                  (state.myPersonId.isNotEmpty &&
+                                      m.effectivePersonId == state.myPersonId))
                                 const Icon(Icons.chevron_right_rounded,
                                     size: 20, color: AppTheme.inkMuted),
                             ],
@@ -1883,6 +1891,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _showEditProfileDialog(BuildContext context, FamilyHubState state) {
     final p = state.userProfile;
+    final selfPerson = state.personForId(state.myPersonId);
     final nameCtrl = TextEditingController(text: p.fullName);
     final nickCtrl = TextEditingController(text: p.nickname);
     final phoneCtrl = TextEditingController(text: p.phone);
@@ -1890,6 +1899,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final birthCtrl = TextEditingController(text: p.birthDate);
     final bloodCtrl = TextEditingController(text: p.bloodType);
     final medCtrl = TextEditingController(text: p.medicalNotes);
+    PersonGender? gender = p.gender ?? selfPerson?.gender;
+    if (gender == PersonGender.other) gender = null;
+    String province =
+        p.province.isNotEmpty ? p.province : (selfPerson?.province ?? '');
+    final isFirebaseSignedIn =
+        CloudScope.maybeOf(context)?.auth.currentUser != null;
 
     openFullScreenForm(
       context: context,
@@ -1904,9 +1919,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         state.updateUserProfile(p.copyWith(
           fullName: nameCtrl.text.trim(),
           nickname: nickCtrl.text.trim(),
+          gender: gender,
+          clearGender: gender == null,
           phone: phoneCtrl.text.trim(),
-          email: emailCtrl.text.trim(),
+          email: isFirebaseSignedIn ? p.email : emailCtrl.text.trim(),
           birthDate: birthCtrl.text.trim(),
+          province: province.trim(),
           bloodType: bloodCtrl.text.trim(),
           medicalNotes: medCtrl.text.trim(),
         ));
@@ -1924,6 +1942,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             TextField(
               controller: nickCtrl,
               decoration: const InputDecoration(labelText: 'Tên gọi trong nhà'),
+            ),
+            const SizedBox(height: HubSpacing.sm),
+            HubChoiceChips<PersonGender>(
+              label: 'Giới tính',
+              value: gender,
+              options: const [
+                HubSelectOption(value: PersonGender.male, label: 'Nam'),
+                HubSelectOption(value: PersonGender.female, label: 'Nữ'),
+              ],
+              onChanged: (v) => setFormState(() => gender = v),
             ),
             const SizedBox(height: HubSpacing.sm),
             HubDatePickerField(
@@ -1949,8 +1977,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: emailCtrl,
+              enabled: !isFirebaseSignedIn,
+              readOnly: isFirebaseSignedIn,
               keyboardType: TextInputType.emailAddress,
               decoration: const InputDecoration(labelText: 'Email'),
+            ),
+            const SizedBox(height: HubSpacing.sm),
+            HubProvincePicker(
+              label: 'Tỉnh, thành phố',
+              value: province,
+              onChanged: (v) => setFormState(() => province = v),
             ),
           ],
         ),
@@ -2458,6 +2494,7 @@ void showSpaceMemberEditor(
   Set<ClanDuty> duties = {...?existing?.dutyList};
   final canAssign = state.canAssignRoles(space);
   final canRemove = existing != null &&
+      state.canManageMembers(space) &&
       state.canRemoveSpaceMember(space, existing.id);
   final existingSpacePids = state
       .spaceSettings(space)
@@ -2764,7 +2801,10 @@ void showSpaceMemberEditor(
                 style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
               ),
             ],
-            if (existing != null && !canRemove) ...[
+            if (existing != null &&
+                state.canManageMembers(space) &&
+                existing.accessLevel == SpaceAccessLevel.admin &&
+                !state.canRemoveSpaceMember(space, existing.id)) ...[
               const SizedBox(height: HubSpacing.sm),
               Text(
                 'Đây là quản trị viên duy nhất. Thêm quản trị viên khác trước khi xoá hoặc hạ quyền.',

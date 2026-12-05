@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'identity_models.dart';
 
 enum AppSpace {
   personal,
@@ -359,9 +360,11 @@ class SosContact {
 class UserProfileSettings {
   final String fullName;
   final String nickname;
+  final PersonGender? gender;
   final String phone;
   final String email;
   final String birthDate;
+  final String province;
   final String bloodType;
   final String medicalNotes;
   final String linkedGenealogyMemberId;
@@ -386,9 +389,11 @@ class UserProfileSettings {
   const UserProfileSettings({
     this.fullName = '',
     this.nickname = '',
+    this.gender,
     this.phone = '',
     this.email = '',
     this.birthDate = '',
+    this.province = '',
     this.bloodType = '',
     this.medicalNotes = '',
     this.linkedGenealogyMemberId = '',
@@ -407,9 +412,11 @@ class UserProfileSettings {
   const UserProfileSettings.sample({
     this.fullName = 'Nguyễn Hùng',
     this.nickname = 'Anh Hùng',
+    this.gender = PersonGender.male,
     this.phone = '0987.654.321',
     this.email = 'hung.nguyen@familyhub.vn',
     this.birthDate = '15/08/1988',
+    this.province = 'Hà Nội',
     this.bloodType = 'O+',
     this.medicalNotes = 'Không có tiền sử dị ứng thuốc',
     this.linkedGenealogyMemberId = 'm5',
@@ -428,9 +435,12 @@ class UserProfileSettings {
   UserProfileSettings copyWith({
     String? fullName,
     String? nickname,
+    PersonGender? gender,
+    bool clearGender = false,
     String? phone,
     String? email,
     String? birthDate,
+    String? province,
     String? bloodType,
     String? medicalNotes,
     String? linkedGenealogyMemberId,
@@ -448,9 +458,11 @@ class UserProfileSettings {
     return UserProfileSettings(
       fullName: fullName ?? this.fullName,
       nickname: nickname ?? this.nickname,
+      gender: clearGender ? null : (gender ?? this.gender),
       phone: phone ?? this.phone,
       email: email ?? this.email,
       birthDate: birthDate ?? this.birthDate,
+      province: province ?? this.province,
       bloodType: bloodType ?? this.bloodType,
       medicalNotes: medicalNotes ?? this.medicalNotes,
       linkedGenealogyMemberId:
@@ -474,9 +486,11 @@ class UserProfileSettings {
   Map<String, dynamic> toJson() => {
         'fullName': fullName,
         'nickname': nickname,
+        if (gender != null) 'gender': gender!.name,
         'phone': phone,
         'email': email,
         'birthDate': birthDate,
+        'province': province,
         'bloodType': bloodType,
         'medicalNotes': medicalNotes,
         'linkedGenealogyMemberId': linkedGenealogyMemberId,
@@ -496,9 +510,13 @@ class UserProfileSettings {
       UserProfileSettings(
         fullName: json['fullName'] as String? ?? '',
         nickname: json['nickname'] as String? ?? '',
+        gender: PersonGender.values
+            .where((g) => g.name == json['gender'])
+            .firstOrNull,
         phone: json['phone'] as String? ?? '',
         email: json['email'] as String? ?? '',
         birthDate: json['birthDate'] as String? ?? '',
+        province: json['province'] as String? ?? '',
         bloodType: json['bloodType'] as String? ?? '',
         medicalNotes: json['medicalNotes'] as String? ?? '',
         linkedGenealogyMemberId:

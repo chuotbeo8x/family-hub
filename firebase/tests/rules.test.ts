@@ -174,6 +174,16 @@ describe('Thành viên', () => {
     await assertFails(deleteDoc(doc(f, 'families/F1/members/senior')));
   });
 
+  it('member tự sửa tên của mình (chỉ name, không rỗng, không kèm trường khác)', async () => {
+    const f = db('member');
+    await assertSucceeds(updateDoc(doc(f, 'families/F1/members/member'), { name: 'Tên Mới', ...stamp() }));
+    await assertSucceeds(setDoc(doc(f, 'families/F1/members/member'), { name: 'Tên Merge', ...stamp() }, { merge: true }));
+    await assertFails(updateDoc(doc(f, 'families/F1/members/member'), { name: '', ...stamp() }));
+    await assertFails(updateDoc(doc(f, 'families/F1/members/member'), { name: 'Tên Mới', level: 'admin', ...stamp() }));
+    await assertFails(updateDoc(doc(f, 'families/F1/members/member'), { name: 'Tên Mới', personId: 'hack', ...stamp() }));
+    await assertFails(updateDoc(doc(f, 'families/F1/members/senior'), { name: 'X', ...stamp() }));
+  });
+
   it('không tự nâng quyền của mình', async () => {
     const f = db('member');
     await assertFails(updateDoc(doc(f, 'families/F1/members/member'), { level: 'admin', ...stamp() }));
@@ -309,6 +319,14 @@ describe('Ông bà (senior)', () => {
 
   it('vẫn đọc được dữ liệu nhà', async () => {
     await assertSucceeds(getDoc(doc(db('senior'), 'families/F1/tasks/t1')));
+  });
+
+  it('senior tự sửa tên của mình (chỉ name, không rỗng, không kèm trường khác)', async () => {
+    const f = db('senior');
+    await assertSucceeds(updateDoc(doc(f, 'families/F1/members/senior'), { name: 'Bà Mới', ...stamp() }));
+    await assertFails(updateDoc(doc(f, 'families/F1/members/senior'), { name: '', ...stamp() }));
+    await assertFails(updateDoc(doc(f, 'families/F1/members/senior'), { name: 'Bà Mới', level: 'member', ...stamp() }));
+    await assertFails(updateDoc(doc(f, 'families/F1/members/member'), { name: 'X', ...stamp() }));
   });
 });
 

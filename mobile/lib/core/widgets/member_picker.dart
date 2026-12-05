@@ -381,7 +381,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
     final noteCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
     String relation = RelationPresets.forSpace(targetSpace).first;
-    String province = 'Hà Nội';
+    String province = '';
     SpaceAccessLevel accessLevel = SpaceAccessLevel.member;
     SpaceMember? created;
 

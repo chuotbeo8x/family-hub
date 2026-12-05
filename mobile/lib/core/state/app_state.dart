@@ -3424,14 +3424,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (_appSettings.defaultStartupSpace != null) {
         _activeSpace = _appSettings.defaultStartupSpace!;
       }
-      final egoTarget =
-          _authAccount.claimedPersonId ?? _userProfile.linkedGenealogyMemberId;
-      if (genealogy.members.any((m) => m.id == egoTarget)) {
+      final egoTarget = myPersonId;
+      if (egoTarget.isNotEmpty &&
+          genealogy.members.any((m) => m.id == egoTarget)) {
         _suppressGenealogyListener = true;
         genealogy.setEgoMember(egoTarget);
         _suppressGenealogyListener = false;
       }
-      _rebuildPersonRegistry();
+      _rebuildPersonRegistry(preserveExisting: true);
     } catch (_) {
       // Keep default empty state if storage is unavailable
     } finally {
@@ -3673,6 +3673,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         if (now.containsKey(k)) k: now[k],
     })) as Map<String, dynamic>;
     final alarmsBefore = _alarmSnapshot(partial.keys);
+    final hasPersons = partial.containsKey('persons');
+    final personsBefore = hasPersons
+        ? Map<String, PersonRecord>.from(_persons)
+        : const <String, PersonRecord>{};
+    final selfIdBefore = myPersonId;
+    final selfBefore = (hasPersons && selfIdBefore.isNotEmpty)
+        ? _persons[selfIdBefore]
+        : null;
     try {
       _applyJson(partial, partial: true);
     } catch (_) {
@@ -3682,6 +3690,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       _invalidateComputedCaches();
       rethrow;
     }
+    if (hasPersons) {
+      _syncProfileAndMembersFromRemotePersons(
+        personsBefore: personsBefore,
+        selfBefore: selfBefore,
+      );
+    }
     _reconcileAlarms(alarmsBefore, partial.keys);
     // Giữ bản sao cài đặt trong SpaceInstance khớp, kẻo mở lại app thì
     // bản cũ ghi đè lên cài đặt vừa nhận.
@@ -3689,6 +3703,118 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _invalidateComputedCaches();
     _schedulePersist();
     notifyListeners();
+  }
+
+  static bool _personProfileFieldsChanged(PersonRecord a, PersonRecord b) =>
+      a.fullName != b.fullName ||
+      a.nickname != b.nickname ||
+      a.gender != b.gender ||
+      a.birthDate != b.birthDate ||
+      a.phone != b.phone ||
+      a.province != b.province;
+
+  void _syncProfileAndMembersFromRemotePersons({
+    required Map<String, PersonRecord> personsBefore,
+    required PersonRecord? selfBefore,
+  }) {
+    final pid = myPersonId;
+    if (pid.isNotEmpty) {
+      final selfAfter = _persons[pid];
+      if (selfAfter != null &&
+          (selfBefore == null ||
+              _personProfileFieldsChanged(selfBefore, selfAfter))) {
+        _userProfile = _userProfile.copyWith(
+          fullName: selfAfter.fullName.isNotEmpty ? selfAfter.fullName : null,
+          nickname: selfAfter.nickname,
+          gender: selfAfter.gender == PersonGender.other
+              ? null
+              : selfAfter.gender,
+          clearGender: selfAfter.gender == PersonGender.other,
+          birthDate: selfAfter.birthDate ?? '',
+          phone: selfAfter.phone,
+          province: selfAfter.province,
+        );
+        if (selfAfter.fullName.isNotEmpty) {
+          _authAccount =
+              _authAccount.copyWith(displayName: selfAfter.fullName);
+        }
+      }
+    }
+
+    final changedIds = <String>{
+      for (final p in _persons.values)
+        if (personsBefore[p.id] == null ||
+            personsBefore[p.id]!.fullName != p.fullName ||
+            personsBefore[p.id]!.phone != p.phone ||
+            personsBefore[p.id]!.province != p.province ||
+            personsBefore[p.id]!.birthDate != p.birthDate)
+          p.id,
+    };
+    if (changedIds.isEmpty) return;
+
+    final fam = _spaceSettings[AppSpace.family];
+    if (fam != null) {
+      var listChanged = false;
+      final updatedMembers = fam.members.map((m) {
+        final targetPid = m.effectivePersonId;
+        if (!changedIds.contains(targetPid)) return m;
+        final p = _persons[targetPid];
+        if (p == null) return m;
+        final nextName = p.fullName.isNotEmpty ? p.fullName : m.name;
+        final nextPhone = p.phone;
+        final nextProvince = p.province;
+        final nextBirthDate = p.birthDate;
+        if (m.name == nextName &&
+            m.phone == nextPhone &&
+            m.province == nextProvince &&
+            m.birthDate == nextBirthDate) {
+          return m;
+        }
+        listChanged = true;
+        return m.copyWith(
+          name: nextName,
+          phone: nextPhone,
+          province: nextProvince,
+          birthDate: nextBirthDate,
+          clearBirthDate: nextBirthDate == null,
+        );
+      }).toList();
+      if (listChanged) {
+        _spaceSettings[AppSpace.family] = fam.copyWith(members: updatedMembers);
+      }
+    }
+
+    for (final id in changedIds) {
+      final p = _persons[id];
+      final gm = p == null ? null : genealogy.findMember(id);
+      if (p != null && gm != null) {
+        final allowPhone = id != pid || _userProfile.sharePhoneWithClan;
+        final nextGender = p.gender == PersonGender.male
+            ? 'male'
+            : (p.gender == PersonGender.female ? 'female' : gm.gender);
+        final nextName = p.fullName.isNotEmpty ? p.fullName : gm.name;
+        final nextPhone = allowPhone ? p.phone : gm.phone;
+        if (gm.name != nextName ||
+            gm.gender != nextGender ||
+            gm.phone != nextPhone ||
+            gm.province != p.province ||
+            gm.birthDate != p.birthDate ||
+            gm.birthYear != p.birthYear) {
+          _suppressGenealogyListener = true;
+          genealogy.updateMember(gm.copyWith(
+            name: nextName,
+            gender: nextGender,
+            phone: nextPhone,
+            province: p.province,
+            birthDate: p.birthDate,
+            clearBirthDate: p.birthDate == null,
+            birthYear: p.birthYear,
+            clearBirthYear: p.birthDate == null && p.birthYear == null,
+          ));
+          _suppressGenealogyListener = false;
+        }
+      }
+    }
   }
 
   /// Chuỗi JSON của từng liều/việc/sự kiện, chỉ cho các khoá có trong
@@ -3758,6 +3884,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   bool get isCloudBound => _authAccount.cloudFamilyId != null;
   String? get cloudFamilyId => _authAccount.cloudFamilyId;
 
+  /// Nguồn chuẩn duy nhất cho mã người của chủ tài khoản trên máy.
+  String get myPersonId {
+    final cloud = _authAccount.cloudPersonId;
+    if (cloud != null && cloud.isNotEmpty) return cloud;
+    final claimed = _authAccount.claimedPersonId;
+    if (claimed != null && claimed.isNotEmpty) return claimed;
+    return _userProfile.linkedGenealogyMemberId;
+  }
+
   /// Gắn máy với tài khoản trên server: từ giờ người dùng máy là [personId]
   /// và không đổi "Ai đang dùng máy" được nữa. Chỉ lưu trên máy.
   void bindCloudIdentity({
@@ -3766,13 +3901,76 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     required SpaceAccessLevel level,
     required String familyId,
     String? cloudLevel,
+    String? memberName,
   }) {
     _authAccount = _authAccount.copyWith(
       cloudUid: uid,
       cloudPersonId: personId,
       cloudFamilyId: familyId,
       cloudLevel: cloudLevel ?? cloudLevelOf(level),
+      claimedPersonId: personId,
     );
+    final trimmedMemberName = memberName?.trim() ?? '';
+    final nextProfileName =
+        _userProfile.fullName.trim().isEmpty && trimmedMemberName.isNotEmpty
+            ? trimmedMemberName
+            : null;
+    _userProfile = _userProfile.copyWith(
+      linkedGenealogyMemberId: personId,
+      fullName: nextProfileName,
+    );
+    final fam = _spaceSettings[AppSpace.family];
+    if (fam != null &&
+        fam.members.any((m) => m.id == 'fm_self' && m.personId != personId)) {
+      _spaceSettings[AppSpace.family] = fam.copyWith(
+        members: [
+          for (final m in fam.members)
+            m.id == 'fm_self' ? m.copyWith(personId: personId) : m,
+        ],
+      );
+    }
+    for (var i = 0; i < _spaceInstances.length; i++) {
+      final inst = _spaceInstances[i];
+      if (inst.type == AppSpace.family &&
+          inst.settings.members
+              .any((m) => m.id == 'fm_self' && m.personId != personId)) {
+        _spaceInstances[i] = inst.copyWith(
+          settings: inst.settings.copyWith(
+            members: [
+              for (final m in inst.settings.members)
+                m.id == 'fm_self' ? m.copyWith(personId: personId) : m,
+            ],
+          ),
+        );
+      }
+    }
+    if (genealogy.findMember(personId) != null) {
+      _suppressGenealogyListener = true;
+      genealogy.setEgoMember(personId);
+      _suppressGenealogyListener = false;
+    }
+    final seedName = _userProfile.fullName.trim().isNotEmpty
+        ? _userProfile.fullName.trim()
+        : trimmedMemberName;
+    if (personId.isNotEmpty &&
+        !_persons.containsKey(personId) &&
+        seedName.isNotEmpty) {
+      _persons[personId] = PersonRecord(
+        id: personId,
+        fullName: seedName,
+        nickname: _userProfile.nickname,
+        gender: _userProfile.gender ?? PersonGender.other,
+        birthDate:
+            _userProfile.birthDate.isEmpty ? null : _userProfile.birthDate,
+        birthYear: int.tryParse(_userProfile.birthDate.split('/').last),
+        phone: _userProfile.phone,
+        province: _userProfile.province,
+        bloodType: _userProfile.bloodType,
+        isAlive: true,
+        lifecycleStatus: PersonLifecycleStatus.claimed,
+        claimedByAccountId: _authAccount.id,
+      );
+    }
     _actingMemberId = null;
     _changedWithoutSync();
   }
@@ -3890,10 +4088,21 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           accessLevel: level,
         ));
         changed = true;
-      } else if (next[i].id.startsWith('cm_') &&
-          next[i].accessLevel != level) {
-        next[i] = next[i].copyWith(accessLevel: level, role: role);
-        changed = true;
+      } else {
+        var m = next[i];
+        var itemChanged = false;
+        if (m.id.startsWith('cm_') && m.accessLevel != level) {
+          m = m.copyWith(accessLevel: level, role: role);
+          itemChanged = true;
+        }
+        if (cm.name.isNotEmpty && m.name != cm.name) {
+          m = m.copyWith(name: cm.name);
+          itemChanged = true;
+        }
+        if (itemChanged) {
+          next[i] = m;
+          changed = true;
+        }
       }
     }
     if (!changed) return;
@@ -3976,9 +4185,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
     // Giá trị của một nhà mới trống (như completeOnboardingCreateNew).
     partial['mealSlots'] = ['toi'];
-    final me = _authAccount.cloudPersonId ??
-        _authAccount.claimedPersonId ??
-        _userProfile.linkedGenealogyMemberId;
+    final me = myPersonId;
     final family = SpaceSettings.createDefaults()[AppSpace.family]!.copyWith(
       name: 'Gia đình',
       members: [
@@ -4205,8 +4412,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _initDefaultSpaceInstances();
     if (type == AppSpace.clan) _clanEnabled = true;
     final defaults = SpaceSettings.createDefaults()[type]!;
-    final selfPersonId =
-        _authAccount.claimedPersonId ?? _userProfile.linkedGenealogyMemberId;
+    final selfPersonId = myPersonId;
     final selfMember = SpaceMember(
       id: 'mem_self_${DateTime.now().millisecondsSinceEpoch}',
       personId: selfPersonId,
@@ -4236,7 +4442,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _activeSpaceInstanceIds[type] = instance.id;
     _spaceSettings[type] = instance.settings;
     _activeSpace = type;
-    _rebuildPersonRegistry();
+    _rebuildPersonRegistry(preserveExisting: true);
     _commit();
     return instance;
   }
@@ -4285,13 +4491,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return PersonGender.other;
   }
 
-  void _rebuildPersonRegistry() {
-    final selfId =
-        _authAccount.claimedPersonId ?? _userProfile.linkedGenealogyMemberId;
+  void _rebuildPersonRegistry({bool preserveExisting = false}) {
+    final selfId = myPersonId;
 
     // 1. Seed from Genealogy members
     for (final gm in genealogy.members) {
       final existing = _persons[gm.id];
+      if (preserveExisting && existing != null) continue;
       final isSelf = selfId.isNotEmpty && gm.id == selfId;
       final status = !gm.isAlive
           ? PersonLifecycleStatus.deceased
@@ -4301,7 +4507,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       _persons[gm.id] = PersonRecord(
         id: gm.id,
         fullName: gm.name,
-        nickname: isSelf ? _userProfile.nickname : (existing?.nickname ?? ''),
+        nickname: existing != null
+            ? existing.nickname
+            : (isSelf ? _userProfile.nickname : ''),
         gender: gm.gender == 'male'
             ? PersonGender.male
             : (gm.gender == 'female'
@@ -4312,7 +4520,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         phone: gm.phone.isNotEmpty ? gm.phone : (existing?.phone ?? ''),
         province:
             gm.province.isNotEmpty ? gm.province : (existing?.province ?? ''),
-        bloodType: isSelf ? _userProfile.bloodType : (existing?.bloodType ?? ''),
+        bloodType: existing != null
+            ? existing.bloodType
+            : (isSelf ? _userProfile.bloodType : ''),
         isAlive: gm.isAlive,
         lifecycleStatus: status,
         claimedByAccountId: isSelf
@@ -4327,11 +4537,16 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       for (final m in inst.settings.members) {
         final pid = m.effectivePersonId;
         final existing = _persons[pid];
+        if (preserveExisting && existing != null) continue;
         final isSelf = selfId.isNotEmpty && pid == selfId;
         _persons[pid] = PersonRecord(
           id: pid,
-          fullName: existing?.fullName.isNotEmpty == true ? existing!.fullName : m.name,
-          nickname: isSelf ? _userProfile.nickname : (existing?.nickname ?? ''),
+          fullName: existing?.fullName.isNotEmpty == true
+              ? existing!.fullName
+              : m.name,
+          nickname: existing != null
+              ? existing.nickname
+              : (isSelf ? _userProfile.nickname : ''),
           gender: existing?.gender ?? _inferGender(m.name, m.relation),
           birthDate: existing?.birthDate ?? m.birthDate,
           birthYear: existing?.birthYear,
@@ -4339,8 +4554,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           province: existing?.province.isNotEmpty == true
               ? existing!.province
               : m.province,
-          bloodType:
-              isSelf ? _userProfile.bloodType : (existing?.bloodType ?? ''),
+          bloodType: existing != null
+              ? existing.bloodType
+              : (isSelf ? _userProfile.bloodType : ''),
           isAlive: existing?.isAlive ?? true,
           lifecycleStatus: isSelf
               ? PersonLifecycleStatus.claimed
@@ -4351,19 +4567,20 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       }
     }
 
-    // 3. Ensure self profile always exists in registry when selfId is set
-    if (selfId.isNotEmpty) {
-      final existingSelf = _persons[selfId];
+    // 3. Seed self profile only if missing and name is filled (never overwrite existing)
+    if (selfId.isNotEmpty &&
+        !_persons.containsKey(selfId) &&
+        _userProfile.fullName.trim().isNotEmpty) {
       _persons[selfId] = PersonRecord(
         id: selfId,
-        fullName: _userProfile.fullName,
+        fullName: _userProfile.fullName.trim(),
         nickname: _userProfile.nickname,
-        gender: existingSelf?.gender ?? _inferGender(_userProfile.fullName, ''),
-        birthDate: _userProfile.birthDate,
-        birthYear: existingSelf?.birthYear ??
-            int.tryParse(_userProfile.birthDate.split('/').last),
+        gender: _userProfile.gender ?? PersonGender.other,
+        birthDate:
+            _userProfile.birthDate.isEmpty ? null : _userProfile.birthDate,
+        birthYear: int.tryParse(_userProfile.birthDate.split('/').last),
         phone: _userProfile.phone,
-        province: existingSelf?.province ?? 'Hà Nội',
+        province: _userProfile.province,
         bloodType: _userProfile.bloodType,
         isAlive: true,
         lifecycleStatus: PersonLifecycleStatus.claimed,
@@ -4376,24 +4593,40 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   void syncPersonFields({
     required String personId,
     String? fullName,
+    String? nickname,
     String? phone,
     String? province,
     String? birthDate,
+    bool clearBirthDate = false,
+    bool allowEmptyProvince = false,
     PersonGender? gender,
     PersonLifecycleStatus? lifecycleStatus,
     String? claimedByAccountId,
+    bool clearClaimedAccount = false,
   }) {
     _syncActiveSpaceInstance();
     final prev = _persons[personId];
+    int? parsedBirthYear;
+    if (!clearBirthDate && birthDate != null && birthDate.trim().isNotEmpty) {
+      final lastPart = birthDate.trim().split('/').last.trim();
+      if (RegExp(r'^\d{4}$').hasMatch(lastPart)) {
+        parsedBirthYear = int.tryParse(lastPart);
+      }
+    }
     final next = (prev ?? PersonRecord(id: personId, fullName: fullName ?? ''))
         .copyWith(
       fullName: fullName,
+      nickname: nickname,
       phone: phone,
       province: province,
       birthDate: birthDate,
+      clearBirthDate: clearBirthDate,
+      birthYear: parsedBirthYear,
+      clearBirthYear: clearBirthDate,
       gender: gender,
       lifecycleStatus: lifecycleStatus,
       claimedByAccountId: claimedByAccountId,
+      clearClaimedAccount: clearClaimedAccount,
     );
     _persons[personId] = next;
 
@@ -4405,14 +4638,17 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         if (m.effectivePersonId != personId) return m;
         changed = true;
         final allowPhone = inst.type != AppSpace.clan ||
-            personId != _authAccount.claimedPersonId ||
+            personId != myPersonId ||
             _userProfile.sharePhoneWithClan;
         return m.copyWith(
           personId: personId,
           name: next.fullName,
           phone: allowPhone ? next.phone : m.phone,
-          province: next.province.isNotEmpty ? next.province : m.province,
-          birthDate: next.birthDate ?? m.birthDate,
+          province: allowEmptyProvince
+              ? next.province
+              : (next.province.isNotEmpty ? next.province : m.province),
+          birthDate: clearBirthDate ? null : (next.birthDate ?? m.birthDate),
+          clearBirthDate: clearBirthDate,
         );
       }).toList();
       if (changed) {
@@ -4427,14 +4663,24 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     // Reflect into Genealogy node if present
     final gm = genealogy.findMember(personId);
     if (gm != null) {
-      final allowPhone = personId != _authAccount.claimedPersonId ||
-          _userProfile.sharePhoneWithClan;
+      final allowPhone =
+          personId != myPersonId || _userProfile.sharePhoneWithClan;
+      final nextGender = next.gender == PersonGender.male
+          ? 'male'
+          : (next.gender == PersonGender.female ? 'female' : gm.gender);
       _suppressGenealogyListener = true;
       genealogy.updateMember(gm.copyWith(
         name: next.fullName,
+        gender: nextGender,
         phone: allowPhone ? next.phone : gm.phone,
-        province: next.province.isNotEmpty ? next.province : gm.province,
-        birthDate: next.birthDate ?? gm.birthDate,
+        province: allowEmptyProvince
+            ? next.province
+            : (next.province.isNotEmpty ? next.province : gm.province),
+        birthDate: clearBirthDate ? null : (next.birthDate ?? gm.birthDate),
+        clearBirthDate: clearBirthDate,
+        birthYear:
+            clearBirthDate ? null : (parsedBirthYear ?? next.birthYear ?? gm.birthYear),
+        clearBirthYear: clearBirthDate,
       ));
       _suppressGenealogyListener = false;
     }
@@ -4472,9 +4718,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     String fallback = 'Thành viên',
   }) {
     final actingMem = actingMemberForSpace();
-    final egoId = actingMem?.effectivePersonId ??
-        _authAccount.claimedPersonId ??
-        _userProfile.linkedGenealogyMemberId;
+    final egoId = actingMem?.effectivePersonId ?? myPersonId;
     return RelativeKinshipResolver.resolve(
       egoId: egoId,
       targetId: targetPersonId,
@@ -4543,7 +4787,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (realSaved != null) {
       _applyJson(realSaved);
       _authAccount = _authAccount.copyWith(isExploreMode: false);
-      _rebuildPersonRegistry();
+      _rebuildPersonRegistry(preserveExisting: true);
       if (_authAccount.onboardingCompleted) {
         await _rescheduleAllRealAlarms();
       }
@@ -4561,7 +4805,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   void completeOnboardingCreateNew({
     required String fullName,
     String nickname = '',
-    PersonGender gender = PersonGender.male,
+    PersonGender? gender,
     String birthDate = '',
     String phone = '',
     String province = '',
@@ -4690,6 +4934,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         phone: phone.trim(),
         province: province.trim(),
         side: 'SELF',
+        gender: gender == PersonGender.male
+            ? 'male'
+            : (gender == PersonGender.female ? 'female' : ''),
       ),
     ];
     final genEdges = <RelationEdge>[];
@@ -4777,8 +5024,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _userProfile = blankProfile.copyWith(
       fullName: cleanName,
       nickname: cleanNick,
+      gender: gender,
+      clearGender: gender == null,
       phone: phone.trim(),
       birthDate: birthDate.trim(),
+      province: province.trim(),
       linkedGenealogyMemberId: selfPersonId,
       emergencyContactName: quickRelatives.isNotEmpty
           ? '${quickRelatives.first.name} (${quickRelatives.first.relation})'
@@ -4845,7 +5095,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       id: selfPersonId,
       fullName: cleanName,
       nickname: cleanNick,
-      gender: gender,
+      gender: gender ?? PersonGender.other,
       birthDate: birthDate.trim().isEmpty ? null : birthDate.trim(),
       birthYear: parsedBirthYear,
       phone: phone.trim(),
@@ -4855,7 +5105,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       claimedByAccountId: _authAccount.id,
     );
 
-    _rebuildPersonRegistry();
+    _rebuildPersonRegistry(preserveExisting: true);
     unawaited(storage.deleteKey(demoStorageKey).catchError((Object _) {}));
     _commit();
   }
@@ -5176,8 +5426,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     // 5. No shadow match. If I already have my own profile (my own family),
     // keep it and link that same person into the new space (DEC-003).
     consumeInvite();
-    final mine = _authAccount.claimedPersonId;
-    if (mine != null && _persons.containsKey(mine)) {
+    final mine = myPersonId;
+    if (mine.isNotEmpty && _persons.containsKey(mine)) {
       _authAccount = _authAccount.copyWith(
         onboardingCompleted: true,
         isExploreMode: false,
@@ -5481,8 +5731,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   void updateUserProfile(UserProfileSettings updated) {
+    final pid = myPersonId;
     _userProfile = updated;
-    if (genealogy.members.any((m) => m.id == updated.linkedGenealogyMemberId)) {
+    if (updated.linkedGenealogyMemberId.isNotEmpty &&
+        genealogy.members.any((m) => m.id == updated.linkedGenealogyMemberId)) {
       _suppressGenealogyListener = true;
       genealogy.setEgoMember(updated.linkedGenealogyMemberId);
       _suppressGenealogyListener = false;
@@ -5491,22 +5743,101 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       displayName: updated.fullName,
       phone: updated.phone,
       email: updated.email,
-      claimedPersonId: updated.linkedGenealogyMemberId,
     );
-    syncPersonFields(
-      personId: updated.linkedGenealogyMemberId,
-      fullName: updated.fullName,
-      phone: updated.phone,
-      birthDate: updated.birthDate,
-      lifecycleStatus: PersonLifecycleStatus.claimed,
-      claimedByAccountId: _authAccount.id,
-    );
+    if (pid.isNotEmpty) {
+      syncPersonFields(
+        personId: pid,
+        fullName: updated.fullName,
+        nickname: updated.nickname,
+        gender: updated.gender ?? PersonGender.other,
+        phone: updated.phone,
+        province: updated.province,
+        birthDate: updated.birthDate.isEmpty ? null : updated.birthDate,
+        clearBirthDate: updated.birthDate.isEmpty,
+        allowEmptyProvince: true,
+        lifecycleStatus: PersonLifecycleStatus.claimed,
+        claimedByAccountId: _authAccount.id,
+      );
+    }
+    if (updated.linkedGenealogyMemberId.isNotEmpty &&
+        updated.linkedGenealogyMemberId != pid) {
+      final linkedGm = genealogy.findMember(updated.linkedGenealogyMemberId);
+      if (linkedGm != null) {
+        final clearBday = updated.birthDate.isEmpty;
+        int? parsedYear;
+        if (!clearBday) {
+          final lastPart = updated.birthDate.trim().split('/').last.trim();
+          if (RegExp(r'^\d{4}$').hasMatch(lastPart)) {
+            parsedYear = int.tryParse(lastPart);
+          }
+        }
+        final nextGender = updated.gender == PersonGender.male
+            ? 'male'
+            : (updated.gender == PersonGender.female
+                ? 'female'
+                : linkedGm.gender);
+        _suppressGenealogyListener = true;
+        genealogy.updateMember(linkedGm.copyWith(
+          name: updated.fullName,
+          gender: nextGender,
+          phone: updated.sharePhoneWithClan ? updated.phone : linkedGm.phone,
+          province: updated.province,
+          birthDate: clearBday ? null : updated.birthDate,
+          clearBirthDate: clearBday,
+          birthYear: clearBday ? null : (parsedYear ?? linkedGm.birthYear),
+          clearBirthYear: clearBday,
+        ));
+        _suppressGenealogyListener = false;
+      }
+    }
     _emergencyGrant = EmergencyBreakGlassGrant(
       grantedToName: updated.breakGlassDelegateName,
       grantedToRelation: 'Người thân được ủy quyền',
       active: _emergencyGrant.active,
       expiresAt: _emergencyGrant.expiresAt,
     );
+    _commit();
+  }
+
+  /// Chỉ nối tài khoản với một thành viên trên cây gia phả (không chép tên,
+  /// SĐT, ngày sinh hay tỉnh của hồ sơ sang người đó).
+  void linkMyGenealogyMember(String targetMemberId) {
+    if (targetMemberId.isEmpty || genealogy.findMember(targetMemberId) == null) {
+      return;
+    }
+    final oldIds = <String>{
+      _userProfile.linkedGenealogyMemberId,
+      if (!isCloudBound && _authAccount.claimedPersonId != null)
+        _authAccount.claimedPersonId!,
+    };
+    final primaryCloudId = myPersonId;
+    for (final oldId in oldIds) {
+      if (oldId.isEmpty || oldId == targetMemberId) continue;
+      if (isCloudBound && oldId == primaryCloudId) continue;
+      final prev = _persons[oldId];
+      if (prev != null && prev.lifecycleStatus == PersonLifecycleStatus.claimed) {
+        _persons[oldId] = prev.copyWith(
+          lifecycleStatus: prev.isAlive
+              ? PersonLifecycleStatus.managed
+              : PersonLifecycleStatus.deceased,
+          clearClaimedAccount: true,
+        );
+      }
+    }
+    _userProfile = _userProfile.copyWith(linkedGenealogyMemberId: targetMemberId);
+    if (!isCloudBound) {
+      _authAccount = _authAccount.copyWith(claimedPersonId: targetMemberId);
+    }
+    _suppressGenealogyListener = true;
+    genealogy.setEgoMember(targetMemberId);
+    _suppressGenealogyListener = false;
+    final target = _persons[targetMemberId];
+    if (target != null) {
+      _persons[targetMemberId] = target.copyWith(
+        lifecycleStatus: PersonLifecycleStatus.claimed,
+        claimedByAccountId: _authAccount.id,
+      );
+    }
     _commit();
   }
 
@@ -5586,7 +5917,21 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       phone: updated.phone,
       province: updated.province,
       birthDate: updated.birthDate,
+      clearBirthDate: updated.birthDate == null,
+      allowEmptyProvince: true,
     );
+    if (updated.effectivePersonId == myPersonId) {
+      _userProfile = _userProfile.copyWith(
+        fullName: updated.name,
+        phone: updated.phone,
+        province: updated.province,
+        birthDate: updated.birthDate ?? '',
+      );
+      _authAccount = _authAccount.copyWith(
+        displayName: updated.name,
+        phone: updated.phone,
+      );
+    }
     _commit();
     return true;
   }
@@ -5629,7 +5974,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final members = spaceSettings(target).members;
     if (target == AppSpace.family && isCloudBound) {
       // Gắn tài khoản trên server: chính là người của tài khoản đó.
-      final me = _authAccount.cloudPersonId;
+      final me = myPersonId;
       for (final m in members) {
         if (m.effectivePersonId == me) return m;
       }
@@ -6883,7 +7228,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (selfPerson != null && selfPerson.province.trim().isNotEmpty) {
       return selfPerson.province.trim();
     }
-    return 'Hà Nội';
+    return _userProfile.province.trim();
   }
 
   // Where the user is right now (GPS, when allowed) — separate from the
@@ -7503,12 +7848,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   List<HubNotification>? _cachedInboxNotifications;
 
   String get currentActorPersonId {
-    final cloud = _authAccount.cloudPersonId;
-    if (isCloudBound && cloud != null) return cloud;
-    final acting = actingMemberForSpace();
-    return acting?.effectivePersonId ??
-        _authAccount.claimedPersonId ??
-        _userProfile.linkedGenealogyMemberId;
+    if (isCloudBound) return myPersonId;
+    if (_actingMemberId != null) {
+      return actingMemberForSpace()?.effectivePersonId ?? myPersonId;
+    }
+    return myPersonId;
   }
 
   /// Dynamically aggregates actionable notifications from all modules + saved history.
@@ -13576,7 +13920,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       genealogy.loadFromJson(j['genealogy'] as Map<String, dynamic>);
       _suppressGenealogyListener = false;
     }
-    _rebuildPersonRegistry();
+    _rebuildPersonRegistry(
+      preserveExisting: partial || j.containsKey('persons'),
+    );
   }
 }
 

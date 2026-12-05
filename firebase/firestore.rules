@@ -75,6 +75,14 @@ service cloud.firestore {
           && validLevel(request.resource.data.level);
         allow delete: if isAdmin(fid);
 
+        // Thành viên tự đổi tên của mình (không đổi được quyền hay trường khác).
+        allow update: if isMember(fid)
+          && uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['name', '_by', '_at'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0;
+
         // Người tạo nhà tự thêm mình làm quản trị, cùng lô tạo nhà.
         allow create: if signedIn()
           && uid == request.auth.uid

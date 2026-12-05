@@ -44,23 +44,33 @@ class MemberProfileScreen extends StatelessWidget {
       pid,
       fallback: member?.relation ?? treeMember?.relation ?? 'Thành viên',
     );
-    final isSelf = pid == state.currentActorPersonId;
+    final isSelf = pid == state.currentActorPersonId ||
+        (state.myPersonId.isNotEmpty && pid == state.myPersonId);
     // Phone only for close family or when shared with the clan (DEC-006).
     final phone = state.canSeeContactOf(pid)
-        ? [member?.phone, person?.phone, treeMember?.phone].firstWhere(
+        ? [person?.phone, member?.phone, treeMember?.phone].firstWhere(
             (p) => p != null && p.trim().isNotEmpty,
             orElse: () => '')!
         : '';
-    final province = [member?.province, person?.province, treeMember?.province]
+    final province = [person?.province, member?.province, treeMember?.province]
         .firstWhere((p) => p != null && p.trim().isNotEmpty, orElse: () => '')!;
-    final birthDate =
-        member?.birthDate ?? person?.birthDate ?? treeMember?.birthDate;
+    final birthDate = [person?.birthDate, member?.birthDate, treeMember?.birthDate]
+        .firstWhere((d) => d != null && d.trim().isNotEmpty, orElse: () => null);
     final birthYear = person?.birthYear ?? treeMember?.birthYear;
+    final genderLabel = switch (person?.gender) {
+      PersonGender.male => 'Nam',
+      PersonGender.female => 'Nữ',
+      _ => switch (treeMember?.effectiveGender) {
+          'male' => 'Nam',
+          'female' => 'Nữ',
+          _ => '',
+        },
+    };
     final age = FamilyHubState.ageOn(birthDate, birthYear, DateTime.now());
     final isAlive = person?.isAlive ?? treeMember?.isAlive ?? true;
     final canEdit = member != null &&
         memberSpace != null &&
-        state.canManageMembers(memberSpace);
+        (state.canManageMembers(memberSpace) || isSelf);
     final accent = Theme.of(context).colorScheme.primary;
 
     final meds = state.medicinesForPerson(pid);
@@ -178,11 +188,20 @@ class MemberProfileScreen extends StatelessWidget {
           ),
 
           // ---- Contact ----
-          if (phone.isNotEmpty || province.isNotEmpty || birthDate != null)
+          if (phone.isNotEmpty ||
+              province.isNotEmpty ||
+              birthDate != null ||
+              genderLabel.isNotEmpty)
             HubSection(
               title: 'Thông tin',
               child: HubListGroup(
                 children: [
+                  if (genderLabel.isNotEmpty)
+                    HubListRow(
+                      icon: Icons.person_outline_rounded,
+                      title: genderLabel,
+                      subtitle: 'Giới tính',
+                    ),
                   if (phone.isNotEmpty)
                     HubListRow(
                       icon: Icons.phone_outlined,

@@ -582,7 +582,16 @@ class SyncEngine {
       scope: _family,
       basePath: _base,
     );
-    if (ops.isEmpty) {
+    final uid = _pulled ? _state.authAccount.cloudUid : null;
+    final myServer = uid == null ? null : _members?[uid];
+    final localName = _state.userProfile.fullName.trim();
+    final needsMemberNamePush = _pulled &&
+        _familyId != null &&
+        uid != null &&
+        myServer != null &&
+        localName.isNotEmpty &&
+        localName != myServer.name;
+    if (ops.isEmpty && !needsMemberNamePush) {
       // Chưa tải được từ server: vẫn là chờ mạng, chưa "đã đồng bộ".
       if (!_pulled) return;
       if (_status.value == SyncStatus.syncing ||
@@ -614,10 +623,31 @@ class SyncEngine {
       // Còn một khe rất nhỏ: app bị tắt sau khi server đã nhận mà trước khi
       // shadow kịp lưu thì lần mở sau gửi lại cùng thao tác; IncrementOp khi
       // đó bị cộng hai lần. Chấp nhận ở giai đoạn này.
-      _shadow = {
-        for (final e in after.entries)
-          e.key: _sentShadow(e.key, before[e.key], e.value),
-      };
+      if (ops.isNotEmpty) {
+        _shadow = {
+          for (final e in after.entries)
+            e.key: _sentShadow(e.key, before[e.key], e.value),
+        };
+      }
+      if (needsMemberNamePush) {
+        await _remote.apply([
+          UpsertOp(
+            '$_base/$_membersWatch',
+            uid,
+            {'name': localName},
+            merge: true,
+          ),
+        ], deviceId: _deviceId);
+        final membersMap = _members;
+        if (membersMap != null) {
+          membersMap[uid] = CloudMemberInfo(
+            uid: myServer.uid,
+            personId: myServer.personId,
+            name: localName,
+            level: myServer.level,
+          );
+        }
+      }
       sentSome = false;
       await _persistThenSaveShadow();
       if (_pulled) {

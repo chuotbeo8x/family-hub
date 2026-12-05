@@ -983,46 +983,52 @@ class _TodayScreenState extends State<TodayScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Flexible(
-                                child: GestureDetector(
-                                  onTap: () => _refreshCareSignals(context, state),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.16),
-                                      borderRadius: HubRadius.pillAll,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          weatherIcon,
-                                          size: 14,
-                                          color: const Color(0xFFFDE68A),
-                                        ),
-                                        const SizedBox(width: 5),
-                                        Flexible(
-                                          child: Text(
-                                            userWeather != null
-                                                ? '${userWeather.tempC.round()}°C • ${state.currentWeatherPlace}'
-                                                : state.currentWeatherPlace,
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                              color: Colors.white,
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
+                              if (userWeather != null ||
+                                  state.currentWeatherPlace.isNotEmpty) ...[
+                                Flexible(
+                                  child: GestureDetector(
+                                    onTap: () =>
+                                        _refreshCareSignals(context, state),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color:
+                                            Colors.white.withValues(alpha: 0.16),
+                                        borderRadius: HubRadius.pillAll,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            weatherIcon,
+                                            size: 14,
+                                            color: const Color(0xFFFDE68A),
                                           ),
-                                        ),
-                                      ],
+                                          const SizedBox(width: 5),
+                                          Flexible(
+                                            child: Text(
+                                              userWeather != null
+                                                  ? '${userWeather.tempC.round()}°C • ${state.currentWeatherPlace}'
+                                                  : state.currentWeatherPlace,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: Colors.white,
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
+                                const SizedBox(width: 8),
+                              ] else
+                                const SizedBox.shrink(),
                               GestureDetector(
                                 onTap: () {
                                   final targetCtx =
