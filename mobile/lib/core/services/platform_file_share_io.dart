@@ -10,14 +10,6 @@ import 'package:share_plus/share_plus.dart';
 
 import 'platform_file_share.dart';
 
-String _safeTempFileName(String rawName, int index) {
-  final base = p.basename(rawName.trim()).replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-  if (base.isEmpty || base == '.' || base == '..') {
-    return 'tep_chia_se_$index';
-  }
-  return base;
-}
-
 Future<Directory> _resolveTempDir(PlatformTempDirectoryResolver? resolver) async {
   if (resolver == null) {
     return getTemporaryDirectory();
@@ -53,14 +45,16 @@ Future<void> shareGeneratedFilesImpl({
   if (!await dir.exists()) {
     await dir.create(recursive: true);
   }
+  final normalizedDirPath = p.normalize(dir.path);
+  final safeNames = PlatformFileShare.resolveSafeFileNames(files);
   final tempFiles = <File>[];
   final xfiles = <XFile>[];
   try {
     for (var i = 0; i < files.length; i++) {
       final item = files[i];
-      final safeName = _safeTempFileName(item.fileName, i);
-      final targetPath = p.normalize(p.join(dir.path, safeName));
-      if (!p.isWithin(dir.path, targetPath)) {
+      final safeName = safeNames[i];
+      final targetPath = p.normalize(p.join(normalizedDirPath, safeName));
+      if (!p.isWithin(normalizedDirPath, targetPath)) {
         throw ArgumentError.value(
           item.fileName,
           'fileName',

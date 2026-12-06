@@ -21,20 +21,23 @@ Future<void> shareGeneratedFilesImpl({
   onBeforeShare?.call();
   if (files.isEmpty) return;
 
+  final safeNames = PlatformFileShare.resolveSafeFileNames(files);
   if (shareFilesOverride != null) {
     final xfiles = <XFile>[
-      for (final f in files)
+      for (var i = 0; i < files.length; i++)
         XFile.fromData(
-          f.bytes,
-          name: f.fileName,
-          mimeType: f.mimeType,
+          files[i].bytes,
+          name: safeNames[i],
+          mimeType: files[i].mimeType,
         ),
     ];
     await shareFilesOverride(xfiles, subject: subject);
     return;
   }
 
-  for (final item in files) {
+  for (var i = 0; i < files.length; i++) {
+    final item = files[i];
+    final safeName = safeNames[i];
     final blob = web.Blob(
       <web.BlobPart>[item.bytes.toJS].toJS,
       web.BlobPropertyBag(type: item.mimeType),
@@ -43,7 +46,7 @@ Future<void> shareGeneratedFilesImpl({
     try {
       final anchor = web.document.createElement('a') as web.HTMLAnchorElement
         ..href = url
-        ..download = item.fileName
+        ..download = safeName
         ..style.display = 'none';
       final parent = web.document.body ?? web.document.documentElement;
       parent?.appendChild(anchor);

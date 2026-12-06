@@ -13,6 +13,30 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'remote_store_contract.dart';
 
+class _FakeSettingsFirestore extends Fake implements FirebaseFirestore {
+  _FakeSettingsFirestore({
+    this.firstError,
+    this.throwAlways = false,
+  });
+
+  Object? firstError;
+  final bool throwAlways;
+  final List<Settings> assigned = <Settings>[];
+
+  @override
+  set settings(Settings value) {
+    if (throwAlways && firstError != null) {
+      throw firstError!;
+    }
+    if (firstError != null) {
+      final err = firstError!;
+      firstError = null;
+      throw err;
+    }
+    assigned.add(value);
+  }
+}
+
 class _RecordingFirestore implements RemoteStore {
   _RecordingFirestore(this._inner);
 
@@ -169,6 +193,80 @@ void main() {
     test('cai dat: bat luu tam offline, bo nho dem 100 MB', () {
       expect(FirestoreRemoteStore.settings.persistenceEnabled, isTrue);
       expect(FirestoreRemoteStore.settings.cacheSizeBytes, 100 * 1024 * 1024);
+      expect(FirestoreRemoteStore.webSettings.persistenceEnabled, isTrue);
+      expect(FirestoreRemoteStore.webMemoryFallbackSettings.persistenceEnabled,
+          isFalse);
+    });
+
+    test(
+        'configureSettings roi ve persistenceEnabled: false tren Web khi gap failed-precondition, unimplemented hoac loi khac',
+        () {
+      // 1. Mobile (isWeb: false) gan settings thuong
+      final mobileDb = _FakeSettingsFirestore();
+      FirestoreRemoteStore.configureSettings(mobileDb, isWeb: false);
+      expect(mobileDb.assigned, [FirestoreRemoteStore.settings]);
+
+      // 2. Web binh thuong gan webSettings
+      final okWebDb = _FakeSettingsFirestore();
+      FirestoreRemoteStore.configureSettings(okWebDb, isWeb: true);
+      expect(okWebDb.assigned, [FirestoreRemoteStore.webSettings]);
+
+      // 3. Web gap failed-precondition (nhieu tab / IndexedDB bi chan) -> roi ve RAM
+      final failedPreconditionDb = _FakeSettingsFirestore(
+        firstError: FirebaseException(
+          plugin: 'cloud_firestore',
+          code: 'failed-precondition',
+        ),
+      );
+      FirestoreRemoteStore.configureSettings(failedPreconditionDb, isWeb: true);
+      expect(failedPreconditionDb.assigned, hasLength(1));
+      expect(
+        failedPreconditionDb.assigned.single.persistenceEnabled,
+        isFalse,
+      );
+
+      // 4. Web gap unimplemented -> roi ve persistenceEnabled: false
+      final unimplementedDb = _FakeSettingsFirestore(
+        firstError: FirebaseException(
+          plugin: 'cloud_firestore',
+          code: 'unimplemented',
+        ),
+      );
+      FirestoreRemoteStore.configureSettings(unimplementedDb, isWeb: true);
+      expect(unimplementedDb.assigned, hasLength(1));
+      expect(unimplementedDb.assigned.single.persistenceEnabled, isFalse);
+
+      // 5. Web gap ngoai le khac (StateError) -> roi ve persistenceEnabled: false
+      final genericErrDb = _FakeSettingsFirestore(
+        firstError: StateError('IndexedDB khong kha dung'),
+      );
+      FirestoreRemoteStore.configureSettings(genericErrDb, isWeb: true);
+      expect(genericErrDb.assigned, hasLength(1));
+      expect(genericErrDb.assigned.single.persistenceEnabled, isFalse);
+
+      // 6. Neu ca fallback cung nem loi thi van khong vang crash app
+      final alwaysThrowDb = _FakeSettingsFirestore(
+        firstError: FirebaseException(
+          plugin: 'cloud_firestore',
+          code: 'failed-precondition',
+        ),
+        throwAlways: true,
+      );
+      expect(
+        () => FirestoreRemoteStore.configureSettings(alwaysThrowDb, isWeb: true),
+        returnsNormally,
+      );
+      expect(alwaysThrowDb.assigned, isEmpty);
+
+      // 7. Mobile (isWeb: false) loi khong roi sang webMemoryFallbackSettings
+      final mobileErrDb = _FakeSettingsFirestore(
+        firstError: FirebaseException(
+          plugin: 'cloud_firestore',
+          code: 'failed-precondition',
+        ),
+      );
+      FirestoreRemoteStore.configureSettings(mobileErrDb, isWeb: false);
+      expect(mobileErrDb.assigned, isEmpty);
     });
   });
 

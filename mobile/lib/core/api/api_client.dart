@@ -5,9 +5,18 @@ import 'package:http/http.dart' as http;
 class ApiClient {
   final String baseUrl;
   final http.Client _httpClient;
+  final bool _ownsClient;
 
   ApiClient({this.baseUrl = 'http://10.0.2.2:3000', http.Client? httpClient})
-      : _httpClient = httpClient ?? http.Client();
+      : _httpClient = httpClient ?? http.Client(),
+        _ownsClient = httpClient == null;
+
+  /// Đóng HTTP client do [ApiClient] tự tạo (giữ nguyên nếu client được truyền từ ngoài).
+  void close() {
+    if (_ownsClient) {
+      _httpClient.close();
+    }
+  }
 
   Future<Map<String, dynamic>> checkHealth() async {
     final response = await _httpClient

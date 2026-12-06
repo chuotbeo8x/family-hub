@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -36,13 +36,13 @@ String? parseVaultRecoveryCode(String raw) {
 
 /// Full-screen camera that returns the invite code it finds.
 Future<String?> scanInviteQr(BuildContext context) => Navigator.of(context)
-    .push<String>(HubPageRoute<String>(builder: (_) => const _QrScanScreen()));
+    .push<String>(HubPageRoute<String>(builder: (_) => const QrScanScreen()));
 
 /// Quét mã QR chứa Mã dự phòng 24 ký tự của Két bảo mật.
 Future<String?> scanVaultRecoveryQr(BuildContext context) =>
     Navigator.of(context).push<String>(
       HubPageRoute<String>(
-        builder: (_) => const _QrScanScreen(
+        builder: (_) => const QrScanScreen(
           title: 'Quét mã dự phòng Két',
           promptText: 'Đưa mã QR dự phòng 24 ký tự vào khung.',
           invalidMessage: 'Mã QR này không phải Mã dự phòng Két hợp lệ.',
@@ -51,34 +51,48 @@ Future<String?> scanVaultRecoveryQr(BuildContext context) =>
       ),
     );
 
-class _QrScanScreen extends StatefulWidget {
-  const _QrScanScreen({
+class QrScanScreen extends StatefulWidget {
+  const QrScanScreen({
+    super.key,
     this.title = 'Quét mã mời',
     this.promptText = 'Đưa mã QR người thân gửi vào khung.',
     this.invalidMessage = 'Mã QR này không phải mã mời Gia Ký.',
     this.parser = inviteCodeFromQr,
+    @visibleForTesting this.controller,
   });
 
   final String title;
   final String promptText;
   final String invalidMessage;
   final String? Function(String raw) parser;
+  final MobileScannerController? controller;
 
   @override
-  State<_QrScanScreen> createState() => _QrScanScreenState();
+  State<QrScanScreen> createState() => _QrScanScreenState();
 }
 
-class _QrScanScreenState extends State<_QrScanScreen> {
-  final _controller = MobileScannerController(
-    detectionSpeed: DetectionSpeed.noDuplicates,
-    formats: const [BarcodeFormat.qrCode],
-  );
+class _QrScanScreenState extends State<QrScanScreen> {
+  late final MobileScannerController _controller;
+  late final bool _ownsController;
   bool _done = false;
   String? _wrong;
 
   @override
+  void initState() {
+    super.initState();
+    _ownsController = widget.controller == null;
+    _controller = widget.controller ??
+        MobileScannerController(
+          detectionSpeed: DetectionSpeed.noDuplicates,
+          formats: const [BarcodeFormat.qrCode],
+        );
+  }
+
+  @override
   void dispose() {
-    _controller.dispose();
+    if (_ownsController) {
+      _controller.dispose();
+    }
     super.dispose();
   }
 

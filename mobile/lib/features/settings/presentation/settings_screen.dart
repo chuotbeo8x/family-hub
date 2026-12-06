@@ -838,9 +838,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   _checkingServer = true;
                                   _serverStatus = null;
                                 });
+                                final client =
+                                    ApiClient(baseUrl: state.backendUrl);
                                 try {
-                                  final client =
-                                      ApiClient(baseUrl: state.backendUrl);
                                   final res = await client.checkHealth();
                                   if (!mounted) return;
                                   setState(() {
@@ -854,6 +854,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                         'Chưa kết nối được.';
                                   });
                                 } finally {
+                                  client.close();
                                   if (mounted) {
                                     setState(() => _checkingServer = false);
                                   }
