@@ -17,6 +17,8 @@ import 'package:family_hub/core/security/vault_key_storage.dart';
 import 'package:family_hub/core/security/vault_key_storage_io.dart';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
+import 'package:family_hub/features/inbox/presentation/inbox_hub_screen.dart';
+import 'package:family_hub/features/settings/presentation/settings_screen.dart';
 import 'package:family_hub/features/vault/presentation/vault_screen.dart';
 
 /// VaultFileStore bọc MemoryVaultFileStore cho phép giả lập lỗi ghi hoặc
@@ -164,6 +166,20 @@ class _FakeFlutterSecureStorage extends Fake implements FlutterSecureStorage {
     WindowsOptions? wOptions,
   }) async {
     values.remove(key);
+  }
+}
+
+class _DeniedConfigureBreakGlassState extends FamilyHubState {
+  _DeniedConfigureBreakGlassState({super.storage});
+
+  @override
+  bool configureEmergencyBreakGlass({
+    required String grantedToName,
+    required String grantedToRelation,
+    required bool active,
+    required Duration duration,
+  }) {
+    return false;
   }
 }
 
@@ -1576,6 +1592,611 @@ void main() {
 
       expect(shareCalled, isTrue);
       expect(tempDir.listSync(), isEmpty);
+    });
+
+    test(
+        'VaultCryptoService.setActiveDek(persist: true) giữ nguyên _activeDek trong RAM nếu keyStorage.saveDek ném lỗi',
+        () async {
+      final faultingStorage = _FaultingVaultKeyStorage();
+      final crypto = VaultCryptoService(
+        fileStore: MemoryVaultFileStore(),
+        keyStorage: faultingStorage,
+      );
+      final dek1 = crypto.cryptoV2.generateDek();
+      final dek2 = crypto.cryptoV2.generateDek();
+
+      // 1. Khi RAM chưa có DEK (_activeDek == null), saveDek lỗi -> RAM vẫn là null
+      faultingStorage.failNextSave = true;
+      await expectLater(
+        crypto.setActiveDek(dek1, persist: true),
+        throwsA(isA<StateError>()),
+      );
+      expect(crypto.hasActiveDek, isFalse);
+      expect(crypto.activeDek, isNull);
+      expect(await faultingStorage.readDek(), isNull);
+
+      // 2. Lưu dek1 thành công vào Keystore & RAM
+      await crypto.setActiveDek(dek1, persist: true);
+      expect(crypto.hasActiveDek, isTrue);
+      expect(crypto.activeDek, equals(dek1));
+      expect(await faultingStorage.readDek(), equals(dek1));
+
+      // 3. Đổi sang dek2 nhưng saveDek lỗi -> RAM vẫn giữ nguyên dek1 cũ
+      faultingStorage.failNextSave = true;
+      await expectLater(
+        crypto.setActiveDek(dek2, persist: true),
+        throwsA(isA<StateError>()),
+      );
+      expect(crypto.hasActiveDek, isTrue);
+      expect(crypto.activeDek, equals(dek1));
+      expect(await faultingStorage.readDek(), equals(dek1));
+    });
+
+    test(
+        'updateUserProfile không bao giờ làm thay đổi _emergencyGrant đang hoạt động (admin, member, isPreviewingOtherMember)',
+        () {
+      // 1. Quản trị viên Gia đình đang bật grant cho người A
+      final state = FamilyHubState(storage: MemoryKeyValueStore());
+      state.bindCloudIdentity(
+        uid: 'u_admin',
+        personId: 'p_admin',
+        level: SpaceAccessLevel.admin,
+        familyId: 'fam_1',
+        cloudLevel: 'admin',
+        memberName: 'Nguyễn Hùng',
+      );
+      expect(
+        state.configureEmergencyBreakGlass(
+          grantedToName: 'Nguyễn Minh An',
+          grantedToRelation: 'Con trai',
+          active: true,
+          duration: const Duration(hours: 24),
+        ),
+        isTrue,
+      );
+      final beforeExpires = state.emergencyGrant.expiresAt;
+
+      // Admin đổi breakGlassDelegateName trong userProfile -> _emergencyGrant vẫn giữ nguyên
+      state.updateUserProfile(
+        state.userProfile.copyWith(
+          breakGlassDelegateName: 'Người Khác Trong Hồ Sơ',
+          breakGlassWaitHours: 72,
+        ),
+      );
+      expect(state.emergencyGrant.active, isTrue);
+      expect(state.emergencyGrant.grantedToName, 'Nguyễn Minh An');
+      expect(state.emergencyGrant.grantedToRelation, 'Con trai');
+      expect(state.emergencyGrant.expiresAt, beforeExpires);
+
+      // Khi chưa kích hoạt break-glass, admin lưu breakGlassDelegateName cũng không tự bật/đổi _emergencyGrant
+      expect(
+        state.configureEmergencyBreakGlass(
+          grantedToName: 'Nguyễn Minh An',
+          grantedToRelation: 'Con trai',
+          active: false,
+          duration: const Duration(hours: 24),
+        ),
+        isTrue,
+      );
+      state.updateUserProfile(
+        state.userProfile.copyWith(
+          breakGlassDelegateName: 'Trần Thị Mai',
+          breakGlassWaitHours: 48,
+        ),
+      );
+      expect(state.emergencyGrant.active, isFalse);
+      expect(state.emergencyGrant.grantedToName, 'Nguyễn Minh An');
+
+      // 2. Thành viên thường (member) gọi updateUserProfile không thể chiếm/đổi _emergencyGrant
+      final memberState = FamilyHubState(storage: MemoryKeyValueStore());
+      memberState.bindCloudIdentity(
+        uid: 'u_member',
+        personId: 'p_member',
+        level: SpaceAccessLevel.member,
+        familyId: 'fam_1',
+        cloudLevel: 'member',
+        memberName: 'Thành viên Thường',
+      );
+      memberState.applyRemoteJson({
+        'emergencyGrant': EmergencyBreakGlassGrant(
+          grantedToName: 'Trần Thị Mai',
+          grantedToRelation: 'Vợ',
+          active: true,
+          expiresAt: DateTime.now().add(const Duration(hours: 24)),
+        ).toJson(),
+      });
+      memberState.updateUserProfile(
+        memberState.userProfile.copyWith(
+          breakGlassDelegateName: 'Thành viên Thường',
+          breakGlassWaitHours: 24,
+        ),
+      );
+      expect(memberState.emergencyGrant.grantedToName, 'Trần Thị Mai');
+      expect(memberState.emergencyGrant.active, isTrue);
+      expect(memberState.canAccessSharedVault(AppSpace.family), isFalse);
+
+      // 3. Chế độ Xem như thành viên (isPreviewingOtherMember) cũng không làm đổi _emergencyGrant
+      final previewState = FamilyHubState.sample();
+      expect(
+        previewState.configureEmergencyBreakGlass(
+          grantedToName: 'Trần Thị Mai',
+          grantedToRelation: 'Vợ',
+          active: true,
+          duration: const Duration(hours: 24),
+        ),
+        isTrue,
+      );
+      final previewExpires = previewState.emergencyGrant.expiresAt;
+      previewState.setActingMember('fm2');
+      expect(previewState.isPreviewingOtherMember, isTrue);
+      previewState.updateUserProfile(
+        previewState.userProfile.copyWith(
+          breakGlassDelegateName: 'Người Giả Mạo',
+          breakGlassWaitHours: 24,
+        ),
+      );
+      expect(previewState.emergencyGrant.grantedToName, 'Trần Thị Mai');
+      expect(previewState.emergencyGrant.active, isTrue);
+      expect(previewState.emergencyGrant.expiresAt, previewExpires);
+    });
+
+    testWidgets(
+        'SettingsScreen ẩn mục & form ủy quyền mở Két với thành viên thường và isPreviewingOtherMember, vẫn hiện cho quản trị viên Gia đình',
+        (WidgetTester tester) async {
+      Future<void> scrollToSosAndOpen(FamilyHubState state) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: FamilyHubScope(
+              state: state,
+              child: SettingsScreen(key: ValueKey(state), initialTab: 1),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final personalScrollable = find.ancestor(
+          of: find.byTooltip('Sửa hồ sơ'),
+          matching: find.byType(Scrollable),
+        );
+        await tester.scrollUntilVisible(
+          find.text('SOS'),
+          250,
+          scrollable: personalScrollable,
+        );
+        await tester.pumpAndSettle();
+      }
+
+      // 1. Thành viên thường (member) -> không thấy mục 'Người thân được ủy quyền mở Két giấy tờ'
+      final memberState = FamilyHubState(storage: MemoryKeyValueStore());
+      memberState.bindCloudIdentity(
+        uid: 'u_mem',
+        personId: 'p_mem',
+        level: SpaceAccessLevel.member,
+        familyId: 'fam_1',
+        cloudLevel: 'member',
+        memberName: 'Nguyễn Minh Khôi',
+      );
+      memberState.updateUserProfile(
+        memberState.userProfile.copyWith(
+          breakGlassDelegateName: 'Trần Thị Mai',
+          breakGlassWaitHours: 48,
+        ),
+      );
+
+      await scrollToSosAndOpen(memberState);
+      expect(find.text('SOS'), findsOneWidget);
+      expect(
+        find.text('Người thân được ủy quyền mở Két giấy tờ'),
+        findsNothing,
+      );
+
+      await tester.tap(find.text('SOS'));
+      await tester.pumpAndSettle();
+      expect(find.text('Thông tin khẩn cấp'), findsOneWidget);
+      expect(find.text('Khẩn cấp & Ủy quyền Két'), findsNothing);
+      expect(
+        find.text('Ủy quyền mở Két giấy tờ khi khẩn cấp'),
+        findsNothing,
+      );
+
+      await tester.tap(find.text('Lưu'));
+      await tester.pumpAndSettle();
+      expect(memberState.userProfile.breakGlassDelegateName, 'Trần Thị Mai');
+      expect(memberState.userProfile.breakGlassWaitHours, 48);
+      expect(memberState.emergencyGrant.active, isFalse);
+
+      // 2. isPreviewingOtherMember -> cũng ẩn mục & phần form ủy quyền Két, giữ nguyên delegate cũ
+      final previewState = FamilyHubState.sample();
+      previewState.setActingMember('fm2');
+      expect(previewState.isPreviewingOtherMember, isTrue);
+
+      await scrollToSosAndOpen(previewState);
+      expect(
+        find.text('Người thân được ủy quyền mở Két giấy tờ'),
+        findsNothing,
+      );
+      await tester.tap(find.text('SOS'));
+      await tester.pumpAndSettle();
+      expect(find.text('Thông tin khẩn cấp'), findsOneWidget);
+      expect(find.text('Khẩn cấp & Ủy quyền Két'), findsNothing);
+      expect(
+        find.text('Ủy quyền mở Két giấy tờ khi khẩn cấp'),
+        findsNothing,
+      );
+      await tester.tap(find.text('Lưu'));
+      await tester.pumpAndSettle();
+      expect(
+        previewState.userProfile.breakGlassDelegateName,
+        'Trần Thị Mai (Vợ)',
+      );
+      expect(previewState.userProfile.breakGlassWaitHours, 48);
+
+      // 3. Quản trị viên Gia đình đang mở app ở không gian Cá nhân (AppSpace.personal)
+      // vẫn thấy mục ủy quyền Két và khi Lưu không làm đổi _emergencyGrant đang bật.
+      final adminState = FamilyHubState(storage: MemoryKeyValueStore());
+      adminState.bindCloudIdentity(
+        uid: 'u_admin',
+        personId: 'p_admin',
+        level: SpaceAccessLevel.admin,
+        familyId: 'fam_1',
+        cloudLevel: 'admin',
+        memberName: 'Nguyễn Hùng',
+      );
+      adminState.configureEmergencyBreakGlass(
+        grantedToName: 'Nguyễn Minh An',
+        grantedToRelation: 'Con trai',
+        active: true,
+        duration: const Duration(hours: 24),
+      );
+      final adminGrantExpiresBefore = adminState.emergencyGrant.expiresAt;
+      adminState.updateUserProfile(
+        adminState.userProfile.copyWith(
+          breakGlassDelegateName: 'Trần Thị Mai',
+          breakGlassWaitHours: 72,
+        ),
+      );
+      adminState.setSpace(AppSpace.personal);
+
+      await scrollToSosAndOpen(adminState);
+      expect(
+        find.text('Người thân được ủy quyền mở Két giấy tờ'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Người thân được ủy quyền mở Két giấy tờ'));
+      await tester.pumpAndSettle();
+      expect(find.text('Khẩn cấp & Ủy quyền Két'), findsOneWidget);
+      expect(
+        find.text('Ủy quyền mở Két giấy tờ khi khẩn cấp'),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(find.text('24 giờ'));
+      await tester.tap(find.text('24 giờ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lưu'));
+      await tester.pumpAndSettle();
+      expect(adminState.userProfile.breakGlassWaitHours, 24);
+      expect(adminState.emergencyGrant.grantedToName, 'Nguyễn Minh An');
+      expect(adminState.emergencyGrant.active, isTrue);
+      expect(adminState.emergencyGrant.expiresAt, adminGrantExpiresBefore);
+    });
+
+    testWidgets(
+        'InboxHubScreen & computeInboxNotifications phân quyền đúng hành động thu hồi Break-Glass',
+        (WidgetTester tester) async {
+      // 1. Quản trị viên Gia đình dù đang ở AppSpace.clan vẫn thấy action cancelBreakGlass & thu hồi được
+      final adminState = FamilyHubState(storage: MemoryKeyValueStore());
+      adminState.bindCloudIdentity(
+        uid: 'u_admin',
+        personId: 'p_admin',
+        level: SpaceAccessLevel.admin,
+        familyId: 'fam_1',
+        cloudLevel: 'admin',
+        memberName: 'Nguyễn Hùng',
+      );
+      adminState.bindCloudClan(
+        uid: 'u_admin',
+        clanId: 'clan_1',
+        personId: 'cp_admin',
+        level: SpaceAccessLevel.member,
+        memberName: 'Nguyễn Hùng',
+      );
+      adminState.setSpace(AppSpace.clan);
+      expect(
+        adminState.configureEmergencyBreakGlass(
+          grantedToName: 'Nguyễn Minh An',
+          grantedToRelation: 'Con trai',
+          active: true,
+          duration: const Duration(hours: 24),
+        ),
+        isTrue,
+      );
+
+      final adminNotif = adminState
+          .computeInboxNotifications()
+          .firstWhere((n) => n.id == 'live_break_glass');
+      expect(adminNotif.actionType, NotificationActionType.cancelBreakGlass);
+      expect(adminNotif.actionTargetId, 'break_glass');
+      expect(adminNotif.actionLabel, 'Thu hồi ngay');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FamilyHubScope(
+            state: adminState,
+            child: const InboxHubScreen(
+              key: ValueKey('inbox_admin'),
+              initialTab: 0,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cần duyệt (1)'), findsOneWidget);
+      expect(find.text('Thu hồi'), findsOneWidget);
+
+      // Bấm vào dòng cảnh báo chuyển sang tab Cần duyệt và thấy thẻ thu hồi
+      await tester.tap(find.text('Cảnh báo: Ủy quyền mở Két khẩn cấp đang bật'));
+      await tester.pumpAndSettle();
+      expect(find.text('Đang cho người thân mở Két'), findsOneWidget);
+      expect(find.text('Thu hồi quyền mở két ngay'), findsOneWidget);
+
+      // Thu hồi thành công ở tab Cần duyệt
+      await tester.tap(find.text('Thu hồi quyền mở két ngay'));
+      await tester.pumpAndSettle();
+      expect(adminState.emergencyGrant.active, isFalse);
+      expect(find.text('Đã thu hồi quyền mở Két.'), findsOneWidget);
+
+      // Thu hồi qua action trên tab Thông báo cũng thành công
+      expect(
+        adminState.configureEmergencyBreakGlass(
+          grantedToName: 'Nguyễn Minh An',
+          grantedToRelation: 'Con trai',
+          active: true,
+          duration: const Duration(hours: 24),
+        ),
+        isTrue,
+      );
+      adminState.markNotificationsUnread(['live_break_glass']);
+      ScaffoldMessenger.of(tester.element(find.byType(InboxHubScreen)))
+          .clearSnackBars();
+      await tester.tap(find.textContaining('Thông báo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thu hồi'));
+      await tester.pumpAndSettle();
+      expect(adminState.emergencyGrant.active, isFalse);
+      expect(find.text('Đã thu hồi quyền mở Két.'), findsOneWidget);
+
+      // 2. Thành viên thường chỉ thấy thông báo chỉ-đọc, không cộng pendingApprovals và không hiện thẻ ở Cần duyệt
+      final memberState = FamilyHubState(storage: MemoryKeyValueStore());
+      memberState.bindCloudIdentity(
+        uid: 'u_mem',
+        personId: 'p_mem',
+        level: SpaceAccessLevel.member,
+        familyId: 'fam_1',
+        cloudLevel: 'member',
+        memberName: 'Thành viên Thường',
+      );
+      memberState.applyRemoteJson({
+        'emergencyGrant': EmergencyBreakGlassGrant(
+          grantedToName: 'Nguyễn Minh An',
+          grantedToRelation: 'Con trai',
+          active: true,
+          expiresAt: DateTime.now().add(const Duration(hours: 24)),
+        ).toJson(),
+      });
+
+      final memberNotif = memberState
+          .computeInboxNotifications()
+          .firstWhere((n) => n.id == 'live_break_glass');
+      expect(memberNotif.actionType, NotificationActionType.none);
+      expect(memberNotif.actionTargetId, isNull);
+      expect(memberNotif.actionLabel, isNull);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FamilyHubScope(
+            state: memberState,
+            child: const InboxHubScreen(
+              key: ValueKey('inbox_member'),
+              initialTab: 0,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Cảnh báo: Ủy quyền mở Két khẩn cấp đang bật'),
+        findsOneWidget,
+      );
+      expect(find.text('Thu hồi'), findsNothing);
+      expect(find.text('Cần duyệt'), findsOneWidget);
+      expect(find.text('Cần duyệt (1)'), findsNothing);
+
+      // Bấm vào dòng cảnh báo ở tab Thông báo không được chuyển sang tab Cần duyệt
+      await tester.tap(find.text('Cảnh báo: Ủy quyền mở Két khẩn cấp đang bật'));
+      await tester.pumpAndSettle();
+      expect(find.text('Đang cho người thân mở Két'), findsNothing);
+
+      // Chuyển thủ công sang tab Cần duyệt cũng không thấy thẻ hay nút thu hồi
+      await tester.tap(find.text('Cần duyệt'));
+      await tester.pumpAndSettle();
+      expect(find.text('Đang cho người thân mở Két'), findsNothing);
+      expect(find.text('Thu hồi quyền mở két ngay'), findsNothing);
+
+      // 3. Chế độ isPreviewingOtherMember cũng chỉ thấy thông báo chỉ-đọc và không cộng pendingApprovals
+      final previewState = FamilyHubState.sample();
+      expect(
+        previewState.configureEmergencyBreakGlass(
+          grantedToName: 'Nguyễn Minh An',
+          grantedToRelation: 'Con trai',
+          active: true,
+          duration: const Duration(hours: 24),
+        ),
+        isTrue,
+      );
+      final adminPendingCount = previewState.reviewableClaimRequests.length +
+          1 +
+          previewState.reviewableTreeChanges.length +
+          (previewState.canManageFund
+              ? previewState.pendingFundEntries.length
+              : 0) +
+          (previewState.canReviewScholarship
+              ? previewState.pendingScholarships.length
+              : 0);
+
+      previewState.setActingMember('fm2');
+      expect(previewState.isPreviewingOtherMember, isTrue);
+      final previewNotif = previewState
+          .computeInboxNotifications()
+          .firstWhere((n) => n.id == 'live_break_glass');
+      expect(previewNotif.actionType, NotificationActionType.none);
+      expect(previewNotif.actionTargetId, isNull);
+      expect(previewNotif.actionLabel, isNull);
+
+      final expectedPreviewApprovals =
+          previewState.reviewableClaimRequests.length +
+              previewState.reviewableTreeChanges.length +
+              (previewState.canManageFund
+                  ? previewState.pendingFundEntries.length
+                  : 0) +
+              (previewState.canReviewScholarship
+                  ? previewState.pendingScholarships.length
+                  : 0);
+      expect(expectedPreviewApprovals, lessThan(adminPendingCount));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FamilyHubScope(
+            state: previewState,
+            child: const InboxHubScreen(
+              key: ValueKey('inbox_preview'),
+              initialTab: 0,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Thu hồi'), findsNothing);
+      expect(
+        find.text(
+          expectedPreviewApprovals > 0
+              ? 'Cần duyệt ($expectedPreviewApprovals)'
+              : 'Cần duyệt',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cảnh báo: Ủy quyền mở Két khẩn cấp đang bật'));
+      await tester.pumpAndSettle();
+      expect(find.text('Đang cho người thân mở Két'), findsNothing);
+
+      await tester.tap(find.textContaining('Cần duyệt'));
+      await tester.pumpAndSettle();
+      expect(find.text('Đang cho người thân mở Két'), findsNothing);
+      expect(find.text('Thu hồi quyền mở két ngay'), findsNothing);
+
+      // 4. Khi action bị gọi trực tiếp mà configureEmergencyBreakGlass trả về false -> không hiện SnackBar thành công giả
+      final deniedState = _DeniedConfigureBreakGlassState(
+        storage: MemoryKeyValueStore(),
+      );
+      deniedState.bindCloudIdentity(
+        uid: 'u_admin',
+        personId: 'p_admin',
+        level: SpaceAccessLevel.admin,
+        familyId: 'fam_1',
+        cloudLevel: 'admin',
+        memberName: 'Nguyễn Hùng',
+      );
+      deniedState.applyRemoteJson({
+        'emergencyGrant': EmergencyBreakGlassGrant(
+          grantedToName: 'Nguyễn Minh An',
+          grantedToRelation: 'Con trai',
+          active: true,
+          expiresAt: DateTime.now().add(const Duration(hours: 24)),
+        ).toJson(),
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FamilyHubScope(
+            state: deniedState,
+            child: const InboxHubScreen(
+              key: ValueKey('inbox_denied'),
+              initialTab: 0,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Thu hồi'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Chỉ quản trị viên mới được thu hồi mở két khẩn cấp.'),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
+      expect(find.text('Đã thu hồi quyền mở Két.'), findsNothing);
+      expect(deniedState.emergencyGrant.active, isTrue);
+
+      ScaffoldMessenger.of(tester.element(find.byType(InboxHubScreen)))
+          .clearSnackBars();
+      await tester.tap(find.text('Cần duyệt (1)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thu hồi quyền mở két ngay'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Chỉ quản trị viên mới được thu hồi mở két khẩn cấp.'),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
+      expect(find.text('Đã thu hồi quyền mở Két.'), findsNothing);
+      expect(deniedState.emergencyGrant.active, isTrue);
+    });
+
+    testWidgets(
+        'VaultScreen nút mở Két dùng hubButtonLabel (FittedBox + Text 1 dòng)',
+        (WidgetTester tester) async {
+      final state = FamilyHubState.sample();
+      state.updateAppPin('2468');
+      state.lockSecurityNow();
+      state.setSpace(AppSpace.family);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FamilyHubScope(
+            state: state,
+            child: const Scaffold(body: VaultScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final openText = tester.widget<Text>(find.text('Mở két'));
+      expect(openText.maxLines, 1);
+      expect(openText.softWrap, isFalse);
+      expect(
+        find.ancestor(
+          of: find.text('Mở két'),
+          matching: find.byType(FittedBox),
+        ),
+        findsOneWidget,
+      );
+
+      state.setActingMember('fm3');
+      await tester.pumpAndSettle();
+
+      final deniedText =
+          tester.widget<Text>(find.text('Cần quyền Quản trị để mở'));
+      expect(deniedText.maxLines, 1);
+      expect(deniedText.softWrap, isFalse);
+      expect(
+        find.ancestor(
+          of: find.text('Cần quyền Quản trị để mở'),
+          matching: find.byType(FittedBox),
+        ),
+        findsOneWidget,
+      );
     });
   });
 }

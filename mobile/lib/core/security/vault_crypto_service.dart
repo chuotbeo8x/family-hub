@@ -89,11 +89,11 @@ class VaultCryptoService {
   /// Nạp DEK vào RAM và tuỳ chọn lưu xuống [keyStorage] (Android Keystore / iOS Keychain / RAM trên Web).
   Future<void> setActiveDek(Uint8List dek, {bool persist = true}) async {
     validateVaultDekLength(dek);
-    _zeroActiveDek();
-    _activeDek = Uint8List.fromList(dek);
     if (persist) {
       await keyStorage.saveDek(dek);
     }
+    _zeroActiveDek();
+    _activeDek = Uint8List.fromList(dek);
   }
 
   /// Đọc lại DEK từ [keyStorage] vào RAM nếu thiết bị đã lưu.

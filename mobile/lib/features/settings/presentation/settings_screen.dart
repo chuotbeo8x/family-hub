@@ -1137,27 +1137,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 trailing: const Icon(Icons.edit_rounded, size: 18),
                 onTap: () => _showEditEmergencyDialog(context, state),
               ),
-              const Divider(height: 16),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const SoftIconBadge(
-                  icon: Icons.verified_user_rounded,
-                  color: AppTheme.accentSky,
-                  size: 42,
+              if (state.canManageVaultBreakGlass(AppSpace.family)) ...[
+                const Divider(height: 16),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const SoftIconBadge(
+                    icon: Icons.verified_user_rounded,
+                    color: AppTheme.accentSky,
+                    size: 42,
+                  ),
+                  title: const Text(
+                    'Người thân được ủy quyền mở Két giấy tờ',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
+                  ),
+                  subtitle: Text(
+                    profile.breakGlassDelegateName.trim().isEmpty
+                        ? 'Chưa chọn · chờ ${profile.breakGlassWaitHours} giờ'
+                        : '${profile.breakGlassDelegateName} · chờ ${profile.breakGlassWaitHours} giờ',
+                    style: const TextStyle(fontSize: HubFontSize.caption),
+                  ),
+                  trailing: const Icon(Icons.edit_rounded, size: 18),
+                  onTap: () => _showEditEmergencyDialog(context, state),
                 ),
-                title: const Text(
-                  'Người thân được ủy quyền mở Két giấy tờ',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
-                ),
-                subtitle: Text(
-                  profile.breakGlassDelegateName.trim().isEmpty
-                      ? 'Chưa chọn · chờ ${profile.breakGlassWaitHours} giờ'
-                      : '${profile.breakGlassDelegateName} · chờ ${profile.breakGlassWaitHours} giờ',
-                  style: const TextStyle(fontSize: HubFontSize.caption),
-                ),
-                trailing: const Icon(Icons.edit_rounded, size: 18),
-                onTap: () => _showEditEmergencyDialog(context, state),
-              ),
+              ],
             ],
           ),
         ),
@@ -2363,6 +2365,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final bloodCtrl = TextEditingController(text: p.bloodType);
     final medicalCtrl = TextEditingController(text: p.medicalNotes);
     var cfg = state.appSettings;
+    final canManageBreakGlass = state.canManageVaultBreakGlass(AppSpace.family);
 
     List<String> delegateIds = HubMemberPicker.resolveInitialIds(
       state,
@@ -2374,7 +2377,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     openFullScreenForm(
       context: context,
-      title: 'Khẩn cấp & Ủy quyền Két',
+      title: canManageBreakGlass
+          ? 'Khẩn cấp & Ủy quyền Két'
+          : 'Thông tin khẩn cấp',
       saveLabel: 'Lưu',
       accentColor: AppTheme.loveRose,
       onSave: (pageCtx, setFormState) {
@@ -2404,8 +2409,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           emergencyContactPhone: contacts.isNotEmpty
               ? contacts.first.phone
               : p.emergencyContactPhone,
-          breakGlassDelegateName: delegateName.trim(),
-          breakGlassWaitHours: waitHours,
+          breakGlassDelegateName: canManageBreakGlass
+              ? delegateName.trim()
+              : p.breakGlassDelegateName,
+          breakGlassWaitHours:
+              canManageBreakGlass ? waitHours : p.breakGlassWaitHours,
         ));
         state.updateAppSettings(state.appSettings.copyWith(
           showSosButton: cfg.showSosButton,
@@ -2571,41 +2579,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ],
         ),
-        const SizedBox(height: HubSpacing.md),
-        HubFormSection(
-          title: 'Ủy quyền mở Két giấy tờ khi khẩn cấp',
-          children: [
-            HubMemberPicker(
-              state: state,
-              space: AppSpace.family,
-              label: 'Người thân được ủy quyền',
-              selectedIds: delegateIds,
-              fallbackSelectedText: delegateName,
-              onSelected: (picked) {
-                setFormState(() {
-                  delegateIds = picked.map((c) => c.id).toList();
-                  if (picked.isNotEmpty) {
-                    final c = picked.first;
-                    delegateName = c.relation.isNotEmpty
-                        ? '${c.name} (${c.relation.split(' • ').first})'
-                        : c.name;
-                  }
-                });
-              },
-            ),
-            const SizedBox(height: HubSpacing.sm),
-            HubChoiceChips<int>(
-              label: 'Chờ trước khi mở',
-              value: waitHours,
-              options: const [
-                HubSelectOption(value: 24, label: '24 giờ'),
-                HubSelectOption(value: 48, label: '48 giờ'),
-                HubSelectOption(value: 72, label: '72 giờ'),
-              ],
-              onChanged: (v) => setFormState(() => waitHours = v),
-            ),
-          ],
-        ),
+        if (canManageBreakGlass) ...[
+          const SizedBox(height: HubSpacing.md),
+          HubFormSection(
+            title: 'Ủy quyền mở Két giấy tờ khi khẩn cấp',
+            children: [
+              HubMemberPicker(
+                state: state,
+                space: AppSpace.family,
+                label: 'Người thân được ủy quyền',
+                selectedIds: delegateIds,
+                fallbackSelectedText: delegateName,
+                onSelected: (picked) {
+                  setFormState(() {
+                    delegateIds = picked.map((c) => c.id).toList();
+                    if (picked.isNotEmpty) {
+                      final c = picked.first;
+                      delegateName = c.relation.isNotEmpty
+                          ? '${c.name} (${c.relation.split(' • ').first})'
+                          : c.name;
+                    }
+                  });
+                },
+              ),
+              const SizedBox(height: HubSpacing.sm),
+              HubChoiceChips<int>(
+                label: 'Chờ trước khi mở',
+                value: waitHours,
+                options: const [
+                  HubSelectOption(value: 24, label: '24 giờ'),
+                  HubSelectOption(value: 48, label: '48 giờ'),
+                  HubSelectOption(value: 72, label: '72 giờ'),
+                ],
+                onChanged: (v) => setFormState(() => waitHours = v),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

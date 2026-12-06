@@ -995,7 +995,7 @@ class _VaultScreenState extends State<VaultScreen> {
                                 ),
                                 icon: const Icon(Icons.fingerprint_rounded,
                                     size: 26),
-                                label: Text(canAccessVault
+                                label: hubButtonLabel(canAccessVault
                                     ? 'Mở két'
                                     : 'Cần quyền Quản trị để mở'),
                                 onPressed: canAccessVault

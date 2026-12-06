@@ -7132,12 +7132,6 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         }
       }
     }
-    _emergencyGrant = EmergencyBreakGlassGrant(
-      grantedToName: effectiveUpdated.breakGlassDelegateName,
-      grantedToRelation: 'Người thân được ủy quyền',
-      active: _emergencyGrant.active,
-      expiresAt: _emergencyGrant.expiresAt,
-    );
     _commit();
   }
 
@@ -9499,6 +9493,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
       // 1. P0 Emergency: Active Break-Glass 48h Vault Unlock Alert
       if (_emergencyGrant.isValidAt(now)) {
+        final canManageBreakGlass = canManageVaultBreakGlass(AppSpace.family);
         addItem(HubNotification(
           id: 'live_break_glass',
           space: AppSpace.family,
@@ -9509,9 +9504,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
               '${_emergencyGrant.grantedToName} đang có quyền truy cập Két giấy tờ đến ${_emergencyGrant.expiresAt.hour}:${_emergencyGrant.expiresAt.minute.toString().padLeft(2, '0')}.',
           createdAtIso: nowIso,
           timeLabel: 'Đang kích hoạt',
-          actionType: NotificationActionType.cancelBreakGlass,
-          actionTargetId: 'break_glass',
-          actionLabel: 'Thu hồi ngay',
+          actionType: canManageBreakGlass
+              ? NotificationActionType.cancelBreakGlass
+              : NotificationActionType.none,
+          actionTargetId: canManageBreakGlass ? 'break_glass' : null,
+          actionLabel: canManageBreakGlass ? 'Thu hồi ngay' : null,
         ));
       }
 

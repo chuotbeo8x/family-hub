@@ -42,7 +42,10 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     final unreadNotifs = state.unreadNotificationCount;
     final unreadMsgs = state.unreadMessagesCount();
     final pendingApprovals = state.reviewableClaimRequests.length +
-        (state.emergencyGrant.isValidAt(DateTime.now()) ? 1 : 0) +
+        (state.canManageVaultBreakGlass(AppSpace.family) &&
+                state.emergencyGrant.isValidAt(DateTime.now())
+            ? 1
+            : 0) +
         state.reviewableTreeChanges.length +
         (state.canManageFund ? state.pendingFundEntries.length : 0) +
         (state.canReviewScholarship ? state.pendingScholarships.length : 0);
@@ -477,7 +480,9 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         _openModule(context, state, 'tasks', item);
       case NotificationCategory.security:
         if (item.id == 'live_break_glass') {
-          setState(() => _activeTab = 2);
+          if (state.canManageVaultBreakGlass(AppSpace.family)) {
+            setState(() => _activeTab = 2);
+          }
         } else if (item.id.startsWith('live_docexp_')) {
           _openModule(context, state, 'vault', item);
         } else if (item.id.startsWith('live_asset_')) {
@@ -643,7 +648,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
           }
         }
       case NotificationActionType.cancelBreakGlass:
-        state.configureEmergencyBreakGlass(
+        final ok = state.configureEmergencyBreakGlass(
           grantedToName: state.emergencyGrant.grantedToName,
           grantedToRelation: state.emergencyGrant.grantedToRelation,
           active: false,
@@ -651,8 +656,10 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         );
         showHubSnackBar(
           context,
-          'Đã thu hồi quyền mở Két.',
-          icon: Icons.shield_rounded,
+          ok
+              ? 'Đã thu hồi quyền mở Két.'
+              : 'Chỉ quản trị viên mới được thu hồi mở két khẩn cấp.',
+          icon: ok ? Icons.shield_rounded : Icons.lock_rounded,
         );
       case NotificationActionType.openRsvp:
         if (state.invitationById(item.actionTargetId) != null) {
@@ -684,7 +691,8 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
   // =========================================================================
   Widget _buildApprovalsAndRsvpTab(BuildContext context, FamilyHubState state) {
     final pendingClaims = state.reviewableClaimRequests;
-    final breakGlassActive = state.emergencyGrant.isValidAt(DateTime.now());
+    final breakGlassActive = state.canManageVaultBreakGlass(AppSpace.family) &&
+        state.emergencyGrant.isValidAt(DateTime.now());
     final activeInvites = state.spaceInvites
         .where((i) => i.isValidAt(DateTime.now()))
         .toList();
@@ -736,7 +744,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                   icon: const Icon(Icons.shield_rounded, size: 18),
                   label: const Text('Thu hồi quyền mở két ngay'),
                   onPressed: () {
-                    state.configureEmergencyBreakGlass(
+                    final ok = state.configureEmergencyBreakGlass(
                       grantedToName: state.emergencyGrant.grantedToName,
                       grantedToRelation: state.emergencyGrant.grantedToRelation,
                       active: false,
@@ -744,8 +752,12 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                     );
                     showHubSnackBar(
                       context,
-                      'Đã thu hồi quyền mở Két.',
-                      icon: Icons.verified_user_rounded,
+                      ok
+                          ? 'Đã thu hồi quyền mở Két.'
+                          : 'Chỉ quản trị viên mới được thu hồi mở két khẩn cấp.',
+                      icon: ok
+                          ? Icons.verified_user_rounded
+                          : Icons.lock_rounded,
                     );
                   },
                 ),
