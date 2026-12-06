@@ -1676,9 +1676,10 @@ describe('Nhiệm vụ, quản trị thành viên và tài liệu họ', () => {
     );
   });
 
-  it('clans/{cid}: chỉ admin sửa được tên họ, không ai xoá được họ; thành viên tự rời họ được', async () => {
+  it('clans/{cid}: chỉ admin sửa được tên họ, không ai xoá được họ; chặn tự xoá/hạ quyền chính mình từ client nhưng admin vẫn tự sửa tên/avatar và xoá người khác', async () => {
+    const a = db('admin');
     await assertSucceeds(
-      updateDoc(doc(db('admin'), 'clans/C1'), {
+      updateDoc(doc(a, 'clans/C1'), {
         name: 'Họ Nguyễn Đổi Tên',
         ...stamp(),
       }),
@@ -1686,13 +1687,46 @@ describe('Nhiệm vụ, quản trị thành viên và tài liệu họ', () => {
     await assertFails(
       updateDoc(doc(db('mgr2'), 'clans/C1'), { name: 'Hack', ...stamp() }),
     );
-    await assertFails(deleteDoc(doc(db('admin'), 'clans/C1')));
+    await assertFails(deleteDoc(doc(a, 'clans/C1')));
 
-    // Thành viên tự rời họ, không xoá được người khác.
+    // Chặn tự xoá members/{uid} trực tiếp từ client (kể cả admin, member, viewer).
     await assertFails(deleteDoc(doc(db('member'), 'clans/C1/members/viewer')));
+    await assertFails(deleteDoc(doc(db('member'), 'clans/C1/members/member')));
+    await assertFails(deleteDoc(doc(db('viewer'), 'clans/C1/members/viewer')));
+    await assertFails(deleteDoc(doc(a, 'clans/C1/members/admin')));
+
+    // Chặn admin tự hạ quyền chính mình qua client (kể cả updateDoc và setDoc).
+    for (const lower of ['manager', 'member', 'viewer']) {
+      await assertFails(
+        updateDoc(doc(a, 'clans/C1/members/admin'), {
+          level: lower,
+          ...stamp(),
+        }),
+      );
+      await assertFails(
+        setDoc(doc(a, 'clans/C1/members/admin'), {
+          ...clanMemberDoc(lower, { personId: 'p_admin', branchKey: 'chi 1' }),
+          ...stamp(),
+        }),
+      );
+    }
+
+    // Admin vẫn tự sửa tên và avatarPath của chính mình bình thường.
     await assertSucceeds(
-      deleteDoc(doc(db('viewer'), 'clans/C1/members/viewer')),
+      updateDoc(doc(a, 'clans/C1/members/admin'), {
+        name: 'Trưởng họ mới',
+        ...stamp(),
+      }),
     );
+    await assertSucceeds(
+      updateDoc(doc(a, 'clans/C1/members/admin'), {
+        avatarPath: 'storage:clans/C1/media/genealogy/p_admin/av.jpg',
+        ...stamp(),
+      }),
+    );
+
+    // Admin vẫn xoá được thành viên khác (uid != request.auth.uid).
+    await assertSucceeds(deleteDoc(doc(a, 'clans/C1/members/viewer')));
   });
 });
 

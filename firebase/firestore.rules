@@ -156,10 +156,15 @@ service cloud.firestore {
           || (signedIn() && uid == request.auth.uid);
         allow list: if isMember(fid);
 
-        // Quản trị ghi được mọi thành viên.
-        allow create, update: if isAdmin(fid)
+        // Quản trị thêm và sửa thành viên (chặn tự hạ quyền mình để né luật admin cuối).
+        allow create: if isAdmin(fid)
           && validLevel(request.resource.data.level);
-        allow delete: if isAdmin(fid);
+        allow update: if isAdmin(fid)
+          && validLevel(request.resource.data.level)
+          && !(uid == request.auth.uid
+               && resource.data.level == 'admin'
+               && request.resource.data.level != 'admin');
+        allow delete: if isAdmin(fid) && uid != request.auth.uid;
 
         // Thành viên tự đổi tên hoặc ảnh đại diện của mình (không đổi được quyền hay trường khác;
         // cấp senior không đổi được ảnh đại diện, khớp luật Cloud Storage).
@@ -183,9 +188,6 @@ service cloud.firestore {
           && request.resource.data.level == 'admin'
           && !exists(/databases/$(database)/documents/families/$(fid))
           && getAfter(/databases/$(database)/documents/families/$(fid)).data.createdBy == uid;
-
-        // Rời nhà: tự xoá mình.
-        allow delete: if signedIn() && uid == request.auth.uid;
       }
 
       match /familyMessages/{id} {
@@ -290,13 +292,24 @@ service cloud.firestore {
           || (signedIn() && uid == request.auth.uid);
         allow list: if isClanMember(cid);
 
-        // Quản trị viên số gán cấp, nhiệm vụ, chi, personId cho thành viên.
-        allow create, update: if isClanMember(cid)
+        // Quản trị viên số gán cấp, nhiệm vụ, chi, personId cho thành viên
+        // (chặn tự hạ quyền mình để né luật admin cuối).
+        allow create: if isClanMember(cid)
           && clanLevel(cid) == 'admin'
           && validClanLevel(request.resource.data.level)
           && validClanDuties(request.resource.data)
           && request.resource.data.get('branchKey', '') is string;
-        allow delete: if isClanMember(cid) && clanLevel(cid) == 'admin';
+        allow update: if isClanMember(cid)
+          && clanLevel(cid) == 'admin'
+          && validClanLevel(request.resource.data.level)
+          && validClanDuties(request.resource.data)
+          && request.resource.data.get('branchKey', '') is string
+          && !(uid == request.auth.uid
+               && resource.data.level == 'admin'
+               && request.resource.data.level != 'admin');
+        allow delete: if isClanMember(cid)
+          && clanLevel(cid) == 'admin'
+          && uid != request.auth.uid;
 
         // Thành viên tự sửa tên hoặc ảnh đại diện của chính mình (viewer chỉ sửa tên, không sửa ảnh);
         // personId/level/duties/branchKey bất biến.
@@ -322,9 +335,6 @@ service cloud.firestore {
           && request.resource.data.get('branchKey', '') is string
           && !exists(/databases/$(database)/documents/clans/$(cid))
           && getAfter(/databases/$(database)/documents/clans/$(cid)).data.createdBy == uid;
-
-        // Rời họ: tự xoá mình.
-        allow delete: if signedIn() && uid == request.auth.uid;
       }
 
       match /clanPersons/{pid} {

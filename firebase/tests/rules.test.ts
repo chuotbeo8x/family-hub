@@ -256,12 +256,15 @@ describe('Thành viên', () => {
     await assertFails(updateDoc(doc(f, 'families/F1'), { name: 'Đổi tên' }));
   });
 
-  it('rời nhà: tự xoá mình và con trỏ users của mình', async () => {
+  it('không tự xoá trực tiếp members/{uid} từ client khi rời nhà (phải qua Cloud Function); vẫn dọn được users/{uid}', async () => {
     const f = db('member');
+    await assertFails(deleteDoc(doc(f, 'families/F1/members/member')));
     const b = writeBatch(f);
     b.delete(doc(f, 'families/F1/members/member'));
     b.delete(doc(f, 'users/member'));
-    await assertSucceeds(b.commit());
+    await assertFails(b.commit());
+    await assertFails(deleteDoc(doc(db('senior'), 'families/F1/members/senior')));
+    await assertSucceeds(deleteDoc(doc(f, 'users/member')));
   });
 
   it('không ghi vào collection lồng sâu hơn', async () => {
@@ -270,11 +273,26 @@ describe('Thành viên', () => {
 });
 
 describe('Quản trị', () => {
-  it('ghi được members/*', async () => {
+  it('ghi và xoá được members của người khác, không tự xoá hay tự hạ quyền chính mình', async () => {
     const f = db('admin');
     await assertSucceeds(updateDoc(doc(f, 'families/F1/members/member'), { level: 'senior', ...stamp() }));
     await assertSucceeds(setDoc(doc(f, 'families/F1/members/newbie'), { ...member('member'), ...stamp() }));
     await assertSucceeds(deleteDoc(doc(f, 'families/F1/members/newbie')));
+
+    // Chặn admin tự xoá mình hoặc tự hạ quyền để né luật admin cuối.
+    await assertFails(deleteDoc(doc(f, 'families/F1/members/admin')));
+    await assertFails(updateDoc(doc(f, 'families/F1/members/admin'), { level: 'member', ...stamp() }));
+    await assertFails(updateDoc(doc(f, 'families/F1/members/admin'), { level: 'senior', ...stamp() }));
+    await assertFails(setDoc(doc(f, 'families/F1/members/admin'), { ...member('member', 'p_admin'), ...stamp() }));
+
+    // Admin vẫn tự sửa tên và avatarPath của chính mình bình thường.
+    await assertSucceeds(updateDoc(doc(f, 'families/F1/members/admin'), { name: 'Quản trị mới', ...stamp() }));
+    await assertSucceeds(
+      updateDoc(doc(f, 'families/F1/members/admin'), {
+        avatarPath: 'storage:families/F1/media/avatars/p_admin/av.jpg',
+        ...stamp(),
+      }),
+    );
   });
 
   it('không đặt được level lạ', async () => {
