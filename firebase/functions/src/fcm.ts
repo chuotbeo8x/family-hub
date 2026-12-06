@@ -13,6 +13,13 @@ export interface DeviceDoc {
   quietStart?: unknown;
   quietEnd?: unknown;
   timezoneOffsetMinutes?: unknown;
+  showDmPreviewOnLockScreen?: unknown;
+  notifyMessages?: unknown;
+  notifyTasks?: unknown;
+  notifyInvitations?: unknown;
+  notifyMemberJoined?: unknown;
+  notifyAnniversary?: unknown;
+  notifyBillsAndVehicles?: unknown;
   [key: string]: unknown;
 }
 
@@ -24,6 +31,7 @@ export interface SendPushParams {
   uids: string[];
   title: string;
   body: string;
+  bodyForDevice?: (device: DeviceDoc) => string;
   channelId: string;
   data: Record<string, string>;
   categoryKey?: string;
@@ -120,7 +128,12 @@ export async function sendPushToUids(
     uniqueUids.map((uid) => db.collection(`users/${uid}/devices`).get()),
   );
 
-  const targets: Array<{ ref: DocumentReference; token: string }> = [];
+  const groups = new Map<
+    string,
+    Array<{ ref: DocumentReference; token: string }>
+  >();
+  let attemptedTokens = 0;
+
   for (const snap of deviceSnaps) {
     for (const doc of snap.docs) {
       const device = (doc.data() ?? {}) as DeviceDoc;
@@ -137,11 +150,20 @@ export async function sendPushToUids(
         }
       }
 
-      targets.push({ ref: doc.ref, token });
+      const body = params.bodyForDevice
+        ? params.bodyForDevice(device)
+        : params.body;
+      const existingGroup = groups.get(body);
+      if (existingGroup) {
+        existingGroup.push({ ref: doc.ref, token });
+      } else {
+        groups.set(body, [{ ref: doc.ref, token }]);
+      }
+      attemptedTokens += 1;
     }
   }
 
-  if (targets.length === 0) {
+  if (attemptedTokens === 0) {
     return {
       attemptedTokens: 0,
       successCount: 0,
@@ -155,34 +177,36 @@ export async function sendPushToUids(
   let failureCount = 0;
   const staleRefs: DocumentReference[] = [];
 
-  for (let i = 0; i < targets.length; i += MAX_MULTICAST_TOKENS) {
-    const chunk = targets.slice(i, i + MAX_MULTICAST_TOKENS);
-    const batchResp = await messaging.sendEachForMulticast({
-      tokens: chunk.map((t) => t.token),
-      notification: {
-        title: params.title,
-        body: params.body,
-      },
-      data: payloadData,
-      android: {
-        priority: isEmergency ? 'high' : 'normal',
+  for (const [body, groupTargets] of groups.entries()) {
+    for (let i = 0; i < groupTargets.length; i += MAX_MULTICAST_TOKENS) {
+      const chunk = groupTargets.slice(i, i + MAX_MULTICAST_TOKENS);
+      const batchResp = await messaging.sendEachForMulticast({
+        tokens: chunk.map((t) => t.token),
         notification: {
-          channelId: params.channelId,
+          title: params.title,
+          body,
         },
-      },
-    });
+        data: payloadData,
+        android: {
+          priority: isEmergency ? 'high' : 'normal',
+          notification: {
+            channelId: params.channelId,
+          },
+        },
+      });
 
-    successCount += batchResp.successCount;
-    failureCount += batchResp.failureCount;
+      successCount += batchResp.successCount;
+      failureCount += batchResp.failureCount;
 
-    batchResp.responses.forEach((resp, idx) => {
-      if (!resp.success && isInvalidTokenError(resp.error?.code)) {
-        const target = chunk[idx];
-        if (target) {
-          staleRefs.push(target.ref);
+      batchResp.responses.forEach((resp, idx) => {
+        if (!resp.success && isInvalidTokenError(resp.error?.code)) {
+          const target = chunk[idx];
+          if (target) {
+            staleRefs.push(target.ref);
+          }
         }
-      }
-    });
+      });
+    }
   }
 
   let removedTokenCount = 0;
@@ -200,7 +224,7 @@ export async function sendPushToUids(
   }
 
   return {
-    attemptedTokens: targets.length,
+    attemptedTokens,
     successCount,
     failureCount,
     removedTokenCount,
