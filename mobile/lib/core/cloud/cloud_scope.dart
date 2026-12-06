@@ -16,6 +16,7 @@ import '../sync/sync_engine.dart';
 import 'cloud_clan_service.dart';
 import 'cloud_family_service.dart';
 import 'invite_redeem_client.dart';
+import 'sos_alert_service.dart';
 
 class CloudServices {
   const CloudServices({
@@ -26,6 +27,7 @@ class CloudServices {
     this.clanSync,
     this.inviteClient,
     this.push,
+    this.sosAlerts,
   });
 
   final AuthService auth;
@@ -35,6 +37,7 @@ class CloudServices {
   final SyncEngine? clanSync;
   final InviteRedeemClient? inviteClient;
   final PushTokenService? push;
+  final SosAlertService? sosAlerts;
 
   Future<void> signOutAndClear() async {
     final uid = family.currentUidOrNull ?? auth.currentUser?.uid;

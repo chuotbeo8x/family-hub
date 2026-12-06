@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/services/sos_service.dart';
 import '../../../core/state/app_state.dart';
@@ -53,6 +54,7 @@ class _SosScreenState extends State<SosScreen> {
   bool _logged = false;
   bool _started = false;
   bool _locFresh = false;
+  bool _alertDispatched = false;
   SosCallResult? _firstResult;
 
   @override
@@ -101,6 +103,24 @@ class _SosScreenState extends State<SosScreen> {
     if (widget.isTest) {
       _done.add('thử: lúc thật sẽ gọi ${first.name}');
     } else {
+      final sosAlerts =
+          mounted ? CloudScope.maybeOf(context)?.sosAlerts : null;
+      if (!_alertDispatched && sosAlerts != null) {
+        _alertDispatched = true;
+        unawaited(
+          sosAlerts
+              .sendSosAlert(
+                lat: _loc?.lat,
+                lng: _loc?.lng,
+                accuracyM: _loc?.accuracyM,
+                locationIsOld: _loc != null && !_locFresh,
+                batteryPercent: _battery,
+                calledName: first.name,
+                calledPhone: first.phone,
+              )
+              .catchError((_) => null),
+        );
+      }
       final r = await SosService.call(first.phone);
       _firstResult = r;
       _done.add(switch (r) {

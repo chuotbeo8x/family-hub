@@ -10,6 +10,7 @@ import 'core/cloud/cloud_family_service.dart';
 import 'core/cloud/cloud_scope.dart';
 import 'core/cloud/firebase_bootstrap.dart';
 import 'core/cloud/invite_redeem_client.dart';
+import 'core/cloud/sos_alert_service.dart';
 import 'core/notifications/local_alarm_service.dart';
 import 'core/notifications/push_token_service.dart';
 import 'core/state/app_state.dart';
@@ -94,6 +95,7 @@ Future<CloudServices> buildCloudServicesWith({
   InviteRedeemClient? inviteClient,
   PushMessagingAdapter? pushAdapter,
   PushTokenService? push,
+  SosAlertService? sosAlerts,
 }) async {
   await migrateSyncKeys(
     appStore,
@@ -145,6 +147,13 @@ Future<CloudServices> buildCloudServicesWith({
               isExploreMode: () => state.isExploreMode,
             )
           : null);
+  final resolvedSosAlerts = sosAlerts ??
+      SosAlertService(
+        remote: remote,
+        state: state,
+        deviceId: deviceId,
+        auth: auth,
+      );
   return CloudServices(
     auth: auth,
     family: CloudFamilyService(
@@ -163,6 +172,7 @@ Future<CloudServices> buildCloudServicesWith({
     clanSync: clanSync,
     inviteClient: inviteClient,
     push: resolvedPush,
+    sosAlerts: resolvedSosAlerts,
   );
 }
 

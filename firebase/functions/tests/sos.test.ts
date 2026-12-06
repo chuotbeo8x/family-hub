@@ -1,0 +1,396 @@
+import { getApps, initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import type { BatchResponse, MulticastMessage } from 'firebase-admin/messaging';
+import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import {
+  sendPushToUids,
+  shouldSuppressByQuietHours,
+  type MessagingLike,
+} from '../src/fcm';
+import { handleSosAlertCreated } from '../src/sos';
+
+const PROJECT_ID = 'demo-familyhub';
+
+if (getApps().length === 0) {
+  initializeApp({ projectId: PROJECT_ID });
+}
+
+const db = getFirestore();
+
+const EMOJI_RE = /[\p{Extended_Pictographic}\u2600-\u27BF]/u;
+
+class FakeMessaging implements MessagingLike {
+  readonly sent: MulticastMessage[] = [];
+  nextResponseFactory?: (msg: MulticastMessage) => BatchResponse;
+
+  async sendEachForMulticast(msg: MulticastMessage): Promise<BatchResponse> {
+    this.sent.push(msg);
+    if (this.nextResponseFactory) {
+      return this.nextResponseFactory(msg);
+    }
+    return {
+      successCount: msg.tokens.length,
+      failureCount: 0,
+      responses: msg.tokens.map((_, i) => ({
+        success: true,
+        messageId: `msg_${i}`,
+      })),
+    };
+  }
+}
+
+async function clearEmulatorFirestore(): Promise<void> {
+  const host = process.env.FIRESTORE_EMULATOR_HOST;
+  if (!host) {
+    throw new Error(
+      'Thiếu FIRESTORE_EMULATOR_HOST (phải chạy qua Firebase Emulator)',
+    );
+  }
+  const resp = await fetch(
+    `http://${host}/emulator/v1/projects/${PROJECT_ID}/databases/(default)/documents`,
+    { method: 'DELETE' },
+  );
+  if (!resp.ok) {
+    throw new Error(
+      `Không xoá được dữ liệu Firestore Emulator: ${resp.status}`,
+    );
+  }
+}
+
+describe('shouldSuppressByQuietHours', () => {
+  test('xử lý đúng khoảng vắt qua nửa đêm 22:00–06:30, start === end và 00:00..23:59', () => {
+    const overnight = {
+      quietHoursEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '06:30',
+    };
+    expect(shouldSuppressByQuietHours(overnight, 22 * 60)).toBe(true);
+    expect(shouldSuppressByQuietHours(overnight, 23 * 60 + 45)).toBe(true);
+    expect(shouldSuppressByQuietHours(overnight, 0)).toBe(true);
+    expect(shouldSuppressByQuietHours(overnight, 6 * 60 + 30)).toBe(true);
+    expect(shouldSuppressByQuietHours(overnight, 6 * 60 + 31)).toBe(false);
+    expect(shouldSuppressByQuietHours(overnight, 12 * 60)).toBe(false);
+    expect(shouldSuppressByQuietHours(overnight, 21 * 60 + 59)).toBe(false);
+
+    expect(
+      shouldSuppressByQuietHours(
+        { quietHoursEnabled: false, quietStart: '22:00', quietEnd: '06:30' },
+        23 * 60,
+      ),
+    ).toBe(false);
+
+    expect(
+      shouldSuppressByQuietHours(
+        { quietHoursEnabled: true, quietStart: '22:00', quietEnd: '22:00' },
+        22 * 60,
+      ),
+    ).toBe(false);
+
+    const fullDay = {
+      quietHoursEnabled: true,
+      quietStart: '00:00',
+      quietEnd: '23:59',
+    };
+    expect(shouldSuppressByQuietHours(fullDay, 0)).toBe(true);
+    expect(shouldSuppressByQuietHours(fullDay, 12 * 60)).toBe(true);
+    expect(shouldSuppressByQuietHours(fullDay, 23 * 60 + 59)).toBe(true);
+  });
+});
+
+describe('Cloud Functions sos.ts & fcm.ts', () => {
+  beforeAll(() => {
+    if (!process.env.FIRESTORE_EMULATOR_HOST) {
+      throw new Error('Cần chạy với FIRESTORE_EMULATOR_HOST');
+    }
+  });
+
+  beforeEach(async () => {
+    await clearEmulatorFirestore();
+  });
+
+  test('onSosAlertCreated gửi thông báo kênh family_hub_emergency tới mọi thành viên trong nhà trừ senderUid', async () => {
+    await db.doc('families/F1/members/u_senior').set({
+      personId: 'p_senior',
+      name: 'Bà Hoa',
+      level: 'senior',
+    });
+    await db.doc('families/F1/members/u_son').set({
+      personId: 'p_son',
+      name: 'Anh Hùng',
+      level: 'admin',
+    });
+    await db.doc('families/F1/members/u_daughter').set({
+      personId: 'p_daughter',
+      name: 'Chị Lan',
+      level: 'member',
+    });
+
+    await db.doc('users/u_senior/devices/d_senior').set({
+      fcmToken: 'tok_senior_should_not_receive',
+      platform: 'android',
+    });
+    await db.doc('users/u_son/devices/d_son_1').set({
+      fcmToken: 'tok_son_1',
+      platform: 'android',
+    });
+    await db.doc('users/u_son/devices/d_son_empty').set({
+      fcmToken: '   ',
+      platform: 'android',
+    });
+    await db.doc('users/u_daughter/devices/d_daughter_1').set({
+      fcmToken: 'tok_daughter_1',
+      platform: 'ios',
+    });
+
+    const messaging = new FakeMessaging();
+    const res = await handleSosAlertCreated({
+      db,
+      messaging,
+      familyId: 'F1',
+      alertId: 'sos_1',
+      alert: {
+        id: 'sos_1',
+        familyId: 'F1',
+        senderUid: 'u_senior',
+        senderPersonId: 'p_senior',
+        senderName: 'Bà Hoa',
+        atIso: '2026-12-06T02:15:00.000Z',
+        lat: 21.0285,
+        lng: 105.8542,
+        accuracyM: 15,
+        locationIsOld: false,
+        batteryPercent: 18,
+        homeAddress: 'Số 12 ngõ 5 Đông Sơn',
+        calledName: 'Anh Hùng',
+        calledPhone: '0987654321',
+      },
+    });
+
+    expect(res.attemptedTokens).toBe(2);
+    expect(res.successCount).toBe(2);
+    expect(messaging.sent).toHaveLength(1);
+
+    const msg = messaging.sent[0];
+    expect(msg.tokens).toHaveLength(2);
+    expect(msg.tokens).toContain('tok_son_1');
+    expect(msg.tokens).toContain('tok_daughter_1');
+    expect(msg.tokens).not.toContain('tok_senior_should_not_receive');
+
+    expect(msg.android?.priority).toBe('high');
+    expect(msg.android?.notification?.channelId).toBe('family_hub_emergency');
+    expect(msg.data).toEqual({
+      type: 'sos',
+      space: 'family',
+      targetId: 'sos_1',
+      familyId: 'F1',
+      clanId: '',
+      alertId: 'sos_1',
+    });
+    for (const v of Object.values(msg.data ?? {})) {
+      expect(typeof v).toBe('string');
+    }
+  });
+
+  test('bỏ qua giờ yên tĩnh và mọi công tắc tắt thông báo khi gửi SOS', async () => {
+    await db.doc('families/F1/members/u_senior').set({
+      personId: 'p_senior',
+      name: 'Bà Hoa',
+      level: 'senior',
+    });
+    await db.doc('families/F1/members/u_son').set({
+      personId: 'p_son',
+      name: 'Anh Hùng',
+      level: 'admin',
+    });
+    await db.doc('users/u_son/devices/d_son_quiet').set({
+      fcmToken: 'tok_son_quiet',
+      platform: 'android',
+      quietHoursEnabled: true,
+      quietStart: '22:00',
+      quietEnd: '06:30',
+      notifyMessages: false,
+      notifyTasks: false,
+      notifyInvitations: false,
+      notifyMemberJoined: false,
+      notifyAnniversary: false,
+      notifyBillsAndVehicles: false,
+    });
+
+    // 23:30 giờ Việt Nam (16:30 UTC) — đang giữa giờ yên tĩnh 22:00–06:30.
+    const quietNightVn = new Date('2026-12-05T16:30:00.000Z');
+
+    const nonEmergencyMessaging = new FakeMessaging();
+    const normalRes = await sendPushToUids(db, nonEmergencyMessaging, {
+      uids: ['u_son'],
+      title: 'Nhắc việc',
+      body: 'Kiểm tra công tắc & giờ yên tĩnh',
+      channelId: 'family_hub_reminders',
+      categoryKey: 'notifyTasks',
+      data: {
+        type: 'task',
+        space: 'family',
+        targetId: 't1',
+        familyId: 'F1',
+        clanId: '',
+      },
+      nowDate: quietNightVn,
+    });
+    expect(normalRes.attemptedTokens).toBe(0);
+    expect(nonEmergencyMessaging.sent).toHaveLength(0);
+
+    const sosMessaging = new FakeMessaging();
+    const sosRes = await handleSosAlertCreated({
+      db,
+      messaging: sosMessaging,
+      familyId: 'F1',
+      alertId: 'sos_night',
+      alert: {
+        id: 'sos_night',
+        familyId: 'F1',
+        senderUid: 'u_senior',
+        senderName: 'Bà Hoa',
+      },
+      nowDate: quietNightVn,
+    });
+
+    expect(sosRes.attemptedTokens).toBe(1);
+    expect(sosMessaging.sent).toHaveLength(1);
+    expect(sosMessaging.sent[0].tokens).toEqual(['tok_son_quiet']);
+    expect(sosMessaging.sent[0].android?.priority).toBe('high');
+  });
+
+  test('tự động xoá fcmToken khi FCM báo registration-token-not-registered', async () => {
+    await db.doc('families/F1/members/u_senior').set({
+      personId: 'p_senior',
+      name: 'Bà Hoa',
+      level: 'senior',
+    });
+    await db.doc('families/F1/members/u_son').set({
+      personId: 'p_son',
+      name: 'Anh Hùng',
+      level: 'admin',
+    });
+    await db.doc('families/F1/members/u_daughter').set({
+      personId: 'p_daughter',
+      name: 'Chị Lan',
+      level: 'member',
+    });
+
+    await db.doc('users/u_son/devices/d_dead_1').set({
+      fcmToken: 'tok_dead_prefixed',
+      platform: 'android',
+      quietHoursEnabled: true,
+    });
+    await db.doc('users/u_son/devices/d_dead_2').set({
+      fcmToken: 'tok_dead_unprefixed',
+      platform: 'ios',
+      quietHoursEnabled: false,
+    });
+    await db.doc('users/u_daughter/devices/d_alive').set({
+      fcmToken: 'tok_alive',
+      platform: 'android',
+      quietHoursEnabled: false,
+    });
+
+    const messaging = new FakeMessaging();
+    messaging.nextResponseFactory = (msg) => ({
+      successCount: 1,
+      failureCount: 2,
+      responses: msg.tokens.map((tok) => {
+        if (tok === 'tok_dead_prefixed') {
+          return {
+            success: false,
+            error: {
+              code: 'messaging/registration-token-not-registered',
+              message: 'Requested entity was not found.',
+            } as never,
+          };
+        }
+        if (tok === 'tok_dead_unprefixed') {
+          return {
+            success: false,
+            error: {
+              code: 'invalid-registration-token',
+              message: 'Invalid registration token.',
+            } as never,
+          };
+        }
+        return { success: true, messageId: 'ok_1' };
+      }),
+    });
+
+    const res = await handleSosAlertCreated({
+      db,
+      messaging,
+      familyId: 'F1',
+      alertId: 'sos_cleanup',
+      alert: {
+        id: 'sos_cleanup',
+        familyId: 'F1',
+        senderUid: 'u_senior',
+        senderName: 'Bà Hoa',
+      },
+    });
+
+    expect(res.attemptedTokens).toBe(3);
+    expect(res.successCount).toBe(1);
+    expect(res.failureCount).toBe(2);
+    expect(res.removedTokenCount).toBe(2);
+
+    const dead1Snap = await db.doc('users/u_son/devices/d_dead_1').get();
+    expect(dead1Snap.exists).toBe(true);
+    expect(dead1Snap.data()?.fcmToken).toBeUndefined();
+    expect(dead1Snap.data()?.platform).toBe('android');
+
+    const dead2Snap = await db.doc('users/u_son/devices/d_dead_2').get();
+    expect(dead2Snap.exists).toBe(true);
+    expect(dead2Snap.data()?.fcmToken).toBeUndefined();
+    expect(dead2Snap.data()?.platform).toBe('ios');
+
+    const aliveSnap = await db.doc('users/u_daughter/devices/d_alive').get();
+    expect(aliveSnap.data()?.fcmToken).toBe('tok_alive');
+  });
+
+  test('tiêu đề và nội dung SOS tiếng Việt đơn giản, không chứa emoji', async () => {
+    await db.doc('families/F1/members/u_senior').set({
+      personId: 'p_senior',
+      name: 'Bà Hoa',
+      level: 'senior',
+    });
+    await db.doc('families/F1/members/u_son').set({
+      personId: 'p_son',
+      name: 'Anh Hùng',
+      level: 'admin',
+    });
+    await db.doc('users/u_son/devices/d1').set({
+      fcmToken: 'tok_1',
+      platform: 'android',
+    });
+
+    const messaging = new FakeMessaging();
+    await handleSosAlertCreated({
+      db,
+      messaging,
+      familyId: 'F1',
+      alertId: 'sos_text',
+      alert: {
+        id: 'sos_text',
+        familyId: 'F1',
+        senderUid: 'u_senior',
+        senderName: 'Bà Hoa',
+        batteryPercent: 18,
+        lat: 21.0285,
+        lng: 105.8542,
+        homeAddress: 'Số 12 ngõ 5 Đông Sơn',
+      },
+    });
+
+    const notif = messaging.sent[0]?.notification;
+    expect(notif?.title).toBeTruthy();
+    expect(notif?.body).toBeTruthy();
+    expect(notif?.title).toContain('Bà Hoa');
+    expect(notif?.title).toContain('SOS');
+    expect(EMOJI_RE.test(notif?.title ?? '')).toBe(false);
+    expect(EMOJI_RE.test(notif?.body ?? '')).toBe(false);
+  });
+});

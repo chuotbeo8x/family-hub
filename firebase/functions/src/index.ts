@@ -4,3 +4,4 @@ setGlobalOptions({ region: 'asia-southeast1' });
 
 export * from './lunar';
 export * from './invites';
+export * from './sos';
