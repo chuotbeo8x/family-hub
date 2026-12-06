@@ -11,7 +11,8 @@ Tài liệu này dành cho phiên làm việc tiếp theo, để làm tiếp t�
 | Tài khoản & Hồ sơ | `docs/superpowers/plans/2026-12-05-tai-khoan-ho-so.md` | **Xong** (669 test Flutter, đã merge `main`) |
 | Phần 2: Dòng họ | `docs/superpowers/plans/2026-12-04-dong-bo-dong-ho.md` | **Xong** (795 test Flutter + 81 test luật Firestore, không thêm cảnh báo mới; commit `04bcfb3`) |
 | Phần 3: Thông báo đẩy | `docs/superpowers/plans/2026-12-06-thong-bao-day.md` | **Xong** (842 test Flutter + 79 test luật Firestore + 35 test Cloud Functions; đã merge `main` tại `ed97ef5`) |
-| Phần 4: Ảnh, web, Két | `docs/superpowers/plans/2026-12-06-anh-web-ket.md` | **Xong** (950 test Flutter + 95 test luật Firestore & Storage + 38 test Cloud Functions + build Web thành công; nhánh `claude/anh-web-ket` từ `8272915`, chuẩn bị merge `main`) |
+| Phần 4: Ảnh, web, Két | `docs/superpowers/plans/2026-12-06-anh-web-ket.md` | **Xong** (950 test Flutter + 95 test luật Firestore & Storage + 38 test Cloud Functions + build Web thành công; đã merge `main` tại `352b54a`) |
+| Vá sau Phần 4: Chặn quản trị cuối rời & xoá nhà/họ | Nhánh `claude/roi-nha-quan-tri` | **Xong** (972 test Flutter + 60 test Cloud Functions + 95 test Firebase rules + build Web thành công; code tại `2c80dd1`, chuẩn bị merge `main`) |
 
 Các commit của phần 1.5 (nhánh `claude/wonderful-sagan-es6zcz`, đã merge vào `main`):
 
@@ -56,10 +57,16 @@ Kế hoạch Dòng họ đã viết theo đúng ba lựa chọn này. Phần s�
 - **Bản Web & Firebase Hosting (`IndexedDbKeyValueStore`, `NoopLocalAlarmService`, `PlatformFileShare`, `PlatformCapabilities`, `mobile/web/`, `firebase/firebase.json`):** tách sạch `dart:io`, `HttpClient`, `sqflite`, `path_provider`, `flutter_local_notifications`, `timezone`, `flutter_secure_storage`, `Image.file` và `Platform.is*` qua conditional import; chạy Web qua IndexedDB + Firebase Hosting SPA (`mobile/lib/firebase_options.dart` tự fallback cục bộ khi chưa cấu hình Web), ẩn Két/chuông cục bộ/vân tay trên Web và chuyển SOS sang Thẻ khẩn cấp kèm lời nhắc gọi bằng điện thoại.
 - **Kiểm thử sau commit `8272915`:** Flutter `950 tests passed` (`All tests passed!`), `flutter analyze lib` có `0` cảnh báo/lỗi mới (giữ 64 baseline info sẵn có), Firebase rules `4 files, 95 tests passed` (Firestore + Storage trên emulator), Cloud Functions `6 files, 38 tests passed`, và `flutter build web --release` thành công.
 
+### Kết quả Vá chặn quản trị cuối rời nhà/họ (nhánh `claude/roi-nha-quan-tri`, code tại `2c80dd1`)
+- Luật Firestore (`firebase/firestore.rules`): khoá tự xoá `members/{uid}` qua client và khoá admin tự hạ quyền mình ở cả Gia đình lẫn Dòng họ.
+- 4 Cloud Functions callable (`firebase/functions/src/membership.ts`, vùng `asia-southeast1`): `leaveFamily`, `deleteFamily`, `leaveClan`, `deleteClan` — chặn quản trị duy nhất rời khi còn người khác (`failed-precondition`, `'Hãy chọn người quản lý thay bạn trước khi rời.'`), hỗ trợ chọn và trao quyền người quản lý thay trước khi rời trong giao dịch nguyên tử, và cho phép quản trị duy nhất còn một mình xoá vĩnh viễn nhà/họ (gồm subcollections, mã mời, ảnh Storage) giữ nguyên không gian kia.
+- Flutter (`SpaceMembershipClient`, `SyncEngine.membersListenable`, `space_leave_dialogs.dart`, `account_sync_section.dart`, `clan_cloud_section.dart`): nút viền đỏ `'Rời nhà'`/`'Rời dòng họ'` vs `'Xoá nhà'`/`'Xoá họ'` theo server, mở picker chung `'Chọn người quản lý nhà thay bạn'` / `'Chọn người quản lý họ thay bạn'`, hỏi lại 2 bước và gõ tên xác nhận chuẩn hoá NFC để xoá.
+- **Kiểm thử sau commit `2c80dd1`:** Flutter `972 tests passed` (`All tests passed!`), `flutter analyze lib` có `0` cảnh báo/lỗi mới, Cloud Functions `7 files, 60 tests passed`, Firebase rules `4 files, 95 tests passed`, và `flutter build web --release` thành công.
+
 ## 2. Cách làm tiếp
 
 1. Kiểm tra và cài đặt môi trường theo Mục 3 (`flutter`, Android SDK, Node 22 và Java cho Firebase Emulator).
-2. **Phần 4 (Ảnh Cloud Storage, Đồng bộ Két E2EE và Bản Web) đã hoàn tất** (Tasks 1–9 trên `claude/anh-web-ket`, sổ tiến độ lưu tại `.superpowers/sdd/2026-12-06-anh-web-ket/progress.md`): việc còn lại để đưa vào sử dụng là merge fast-forward `claude/anh-web-ket` vào `main`, push cả `claude/anh-web-ket` và `main`, build APK v8 mới (`mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`), cấu hình Web App cho `mobile/lib/firebase_options.dart` (`flutterfire configure --project=gia-ky` hoặc `--dart-define`), build Web và triển khai đồng bộ lên dự án `gia-ky` theo Mục 6 trước khi thử thực tế trên 2 điện thoại và 1 trình duyệt.
+2. **Phần 4 đã merge `main` (`352b54a`) và Vá chặn quản trị cuối rời nhà/họ (`2c80dd1`) trên `claude/roi-nha-quan-tri` đã hoàn tất kiểm chứng** (`972` test Flutter, `60` test Cloud Functions, `95` test Firebase rules; sổ tiến độ lưu tại `.superpowers/sdd/2026-12-06-roi-nha-quan-tri/progress.md`): việc còn lại để đưa vào sử dụng là merge fast-forward `claude/roi-nha-quan-tri` vào `main`, push cả `claude/roi-nha-quan-tri` và `main`, build APK v8 mới (`mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`), cấu hình Web App cho `mobile/lib/firebase_options.dart` (`flutterfire configure --project=gia-ky` hoặc `--dart-define`), build Web và triển khai đồng bộ lên dự án `gia-ky` theo Mục 6 (bắt buộc kèm `functions` và `firestore:rules` mới) trước khi thử thực tế trên 2 điện thoại và 1 trình duyệt.
 3. Khi phát triển các phần tiếp theo: giữ đúng quy trình mỗi task 1 agent mới làm theo TDD -> 1 agent mới kiểm tra `git diff`; kiểm tra tổng cuối nhánh bằng model mạnh nhất, vá một lượt, cập nhật tài liệu, merge vào `main` và push.
 
 Chọn model:
@@ -129,24 +136,29 @@ Minor deferred (để kiểm tra tổng của 1.5 phân loại):
 
 - **Điều kiện nền tảng (từ Phần 3 — kiểm tra đã bật đủ trên dự án `gia-ky`):**
   1. Bật gói **Blaze** (kèm cảnh báo ngân sách trên Google Cloud Billing), bật **Cloud Functions**, **Firebase Cloud Messaging API (V1)** và **IAM Service Account Credentials API (`iamcredentials.googleapis.com`)** cùng vai trò **Service Account Token Creator** cho tài khoản dịch vụ runtime của Cloud Functions (phục vụ Custom Token `"Máy của ông bà"`).
-- **Việc cần làm cho Phần 4 (sau khi xong nhánh `claude/anh-web-ket`, trước khi dùng APK v8 mới và bản Web):**
-  1. **Bật Cloud Storage:**
+- **Việc cần làm cho Phần 4 và bản vá chặn quản trị cuối rời nhà/họ (trước khi dùng APK v8 mới và bản Web):**
+  1. **Lưu ý bắt buộc về bản vá `2c80dd1` (`claude/roi-nha-quan-tri`):**
+     - Bản APK v8 và Web mới phụ thuộc **4 hàm callable mới** (`leaveFamily`, `deleteFamily`, `leaveClan`, `deleteClan`) và **`firestore.rules` mới** (khoá tự xoá `members/{uid}` qua client và khoá admin tự hạ quyền).
+     - **Bắt buộc deploy đồng bộ `functions` + `firestore:rules` trước khi cài dùng APK v8 mới** (nếu đã deploy Phần 4 trước đó thì chạy `npx firebase deploy --only functions,firestore:rules --project gia-ky`; nếu chưa deploy Phần 4 thì dùng lệnh gộp `npx firebase deploy --only storage,firestore:rules,firestore:indexes,functions,hosting --project gia-ky` ở bước 5 bên dưới).
+  2. **Bật Cloud Storage:**
      - Mở Firebase Console → dự án `gia-ky` → menu trái chọn **Build → Storage** → bấm **Get started**.
      - Chọn **Start in production mode** → Next → chọn đúng vùng **`asia-southeast1`** (cùng vùng với Firestore) → **Done**.
      - Kiểm tra tên bucket là `gia-ky.firebasestorage.app` (khớp `mobile/android/app/google-services.json` và `mobile/lib/firebase_options.dart`).
-  2. **Đăng ký ứng dụng Web và cấu hình `mobile/lib/firebase_options.dart`:**
+  3. **Đăng ký ứng dụng Web và cấu hình `mobile/lib/firebase_options.dart`:**
      - Mở Firebase Console (`gia-ky`) → bấm biểu tượng bánh răng **Project settings → General → Your apps** → bấm **Add app → Web (`</>`)**.
      - Đặt tên ứng dụng (ví dụ `Gia Ky Web`), tích chọn **Also set up Firebase Hosting for this app**, bấm **Register app**.
      - Chạy `flutterfire configure --project=gia-ky` (hoặc chép `apiKey`, `appId` Web vào `mobile/lib/firebase_options.dart`, hoặc truyền khi build bằng `--dart-define=FIREBASE_WEB_API_KEY=... --dart-define=FIREBASE_WEB_APP_ID=...`).
-  3. **Kiểm tra tên miền được phép đăng nhập Google trên Web:**
+  4. **Kiểm tra tên miền được phép đăng nhập Google trên Web:**
      - Mở Firebase Console (`gia-ky`) → **Build → Authentication → Settings → Authorized domains**.
      - Kiểm tra đã có sẵn `gia-ky.web.app`, `gia-ky.firebaseapp.com` và `localhost` (nếu dùng tên miền riêng thì bấm **Add domain** để thêm).
-  4. **Build bản Web, build Cloud Functions và deploy đồng bộ lên `gia-ky`:**
+  5. **Build bản Web, build Cloud Functions và deploy đồng bộ lên `gia-ky`:**
      - `cd mobile && flutter build web --release` (thêm `--dart-define=...` nếu không sửa file `firebase_options.dart`)
      - `cd ../firebase/functions && npm ci && npm run build`
      - `cd .. && npm ci && npx firebase login`
-     - `npx firebase deploy --only storage,firestore:rules,firestore:indexes,functions,hosting --project gia-ky`
-  5. **Thử thực tế trên 2 điện thoại (APK v8 mới) và 1 trình duyệt máy tính (`https://gia-ky.web.app`):**
+     - Nếu chưa deploy Phần 4 (deploy đầy đủ lần đầu): `npx firebase deploy --only storage,firestore:rules,firestore:indexes,functions,hosting --project gia-ky`
+     - Nếu đã deploy Phần 4 rồi (chỉ cập nhật bản vá `2c80dd1`): `npx firebase deploy --only functions,firestore:rules --project gia-ky` (kèm `hosting` nếu cập nhật bản Web)
+  6. **Thử thực tế trên 2 điện thoại (APK v8 mới) và 1 trình duyệt máy tính (`https://gia-ky.web.app`):**
      - **Ảnh & đồng bộ:** Máy A đổi ảnh đại diện, thêm ảnh chân dung trên gia phả, ảnh bài Nếp nhà (nhiều ảnh) và ảnh thiết bị → Máy B thấy đủ. A bật chế độ máy bay, nộp ảnh Khuyến học rồi tắt máy bay → B duyệt xong, ảnh vẫn hiện trên Bảng vàng. A xoá bài viết bấm **Hoàn tác** trong 5 giây → ảnh còn nguyên; xoá hẳn → ảnh tự dọn trên Storage (hoá đơn Quỹ họ giữ bất biến).
      - **Bản Web:** Mở `https://gia-ky.web.app`, đăng nhập Google → vào được Gia đình và Dòng họ, xem ảnh, xuất CSV/PDF; kiểm tra chuông nhắc cục bộ/vân tay bị ẩn, SOS mở Thẻ khẩn cấp, và Két giấy tờ ẩn với thông báo *"Két giấy tờ chỉ mở trên điện thoại để bảo vệ an toàn"*.
      - **Két mã hoá đầu cuối:** Trên Máy A mở Két (APK v8), bật **Đồng bộ Két**, đặt Mật khẩu Két riêng (>= 8 ký tự) và lưu **Mã dự phòng 24 ký tự / QR**. Kiểm tra Firebase Console (`users/{uid}/vaultDocs/...`) chỉ có chuỗi mã hoá. Trên Máy B đăng nhập cùng tài khoản Google, mở Két bằng Mật khẩu Két để lấy đủ giấy tờ và ảnh; thử mở lại bằng Mã dự phòng 24 ký tự để xác nhận khôi phục.
+     - **Rời nhà/họ, trao quyền quản lý & xoá nhà/họ khi còn 1 mình:** Máy A là quản trị duy nhất khi nhà/họ còn Máy B → bấm `Rời nhà` / `Rời dòng họ` phải mở picker chọn người quản lý thay, chọn Máy B để trao quyền admin rồi rời (Máy B thành quản trị, Máy A rời sạch không gian đó nhưng giữ nguyên không gian kia, Cá nhân và Két). Khi không gian chỉ còn 1 mình quản trị duy nhất → nút chuyển thành `Xoá nhà` / `Xoá họ` viền đỏ, xác nhận 2 bước và gõ đúng tên nhà/họ để xoá sạch dữ liệu máy chủ (subcollections, mã mời, ảnh Storage) mà giữ nguyên không gian còn lại.
