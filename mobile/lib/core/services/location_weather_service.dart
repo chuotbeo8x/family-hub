@@ -1,6 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+
+import '../platform/platform_runtime.dart';
 
 /// Weather snapshot fetched from Open-Meteo (free, no API key required) with local TTL cache.
 class WeatherSnapshot {
@@ -68,7 +71,7 @@ class LocationWeatherService {
     Duration timeout = const Duration(seconds: 4),
     bool requestPermissionIfNeeded = true,
   }) async {
-    if (!Platform.isAndroid && !Platform.isIOS) {
+    if (!isMobileNative) {
       return _lastMemoryLocation;
     }
     try {
@@ -118,19 +121,21 @@ class LocationWeatherService {
   /// Fetches real current weather at `(lat, lng)` via Open-Meteo (cached for 4 hours).
   static Future<WeatherSnapshot?> fetchWeatherForCoords(
     double lat,
-    double lng,
-  ) async {
+    double lng, {
+    http.Client? httpClient,
+  }) async {
     final key = '${lat.toStringAsFixed(2)},${lng.toStringAsFixed(2)}';
     final cached = _weatherCache[key];
     if (cached != null &&
         DateTime.now().difference(cached.fetchedAt).inHours < 4) {
       return cached;
     }
-    if (!Platform.isAndroid && !Platform.isIOS) {
+    if (!isMobileNative && !kIsWeb && httpClient == null) {
       return cached;
     }
 
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+    final ownsClient = httpClient == null;
+    final client = httpClient ?? http.Client();
     try {
       final uri = Uri.parse(
         'https://api.open-meteo.com/v1/forecast'
@@ -139,11 +144,10 @@ class LocationWeatherService {
         '&current=temperature_2m,weather_code'
         '&timezone=Asia%2FBangkok',
       );
-      final req = await client.getUrl(uri).timeout(const Duration(seconds: 4));
-      final resp = await req.close().timeout(const Duration(seconds: 4));
+      final resp = await client.get(uri).timeout(const Duration(seconds: 4));
       if (resp.statusCode != 200) return cached;
-      final body = await resp.transform(utf8.decoder).join();
-      final decoded = jsonDecode(body) as Map<String, dynamic>;
+      final decoded =
+          jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
       final current = decoded['current'] as Map<String, dynamic>?;
       if (current == null) return cached;
       final temp = (current['temperature_2m'] as num?)?.toDouble();
@@ -159,7 +163,9 @@ class LocationWeatherService {
     } catch (_) {
       return cached;
     } finally {
-      client.close(force: true);
+      if (ownsClient) {
+        client.close();
+      }
     }
   }
 

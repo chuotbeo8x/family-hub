@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'remote_store.dart';
 
@@ -89,6 +90,43 @@ class FirestoreRemoteStore implements RemoteStore {
     persistenceEnabled: true,
     cacheSizeBytes: 100 * 1024 * 1024,
   );
+
+  /// Cài đặt Firestore cho bản Web: hỗ trợ mở nhiều tab đồng thời qua
+  /// [WebPersistentMultipleTabManager].
+  static const Settings webSettings = Settings(
+    persistenceEnabled: true,
+    cacheSizeBytes: 100 * 1024 * 1024,
+    webPersistentTabManager: WebPersistentMultipleTabManager(),
+  );
+
+  static const Settings webMemoryFallbackSettings = Settings(
+    persistenceEnabled: false,
+  );
+
+  /// Cấu hình [FirebaseFirestore] an toàn cho cả Mobile và Web; trên Web nếu
+  /// nhiều tab hoặc trình duyệt chặn IndexedDB (`failed-precondition`), rơi về
+  /// bộ nhớ RAM để app không bị lỗi khi khởi động.
+  static void configureSettings(
+    FirebaseFirestore db, {
+    bool isWeb = kIsWeb,
+  }) {
+    try {
+      db.settings = isWeb ? webSettings : settings;
+    } on FirebaseException catch (e) {
+      if (isWeb &&
+          (e.code == 'failed-precondition' || e.code == 'unimplemented')) {
+        try {
+          db.settings = webMemoryFallbackSettings;
+        } catch (_) {}
+      }
+    } catch (_) {
+      if (isWeb) {
+        try {
+          db.settings = webMemoryFallbackSettings;
+        } catch (_) {}
+      }
+    }
+  }
 
   final FirebaseFirestore _db;
   final String _deviceId;

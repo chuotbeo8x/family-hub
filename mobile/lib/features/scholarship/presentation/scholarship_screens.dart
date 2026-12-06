@@ -1,16 +1,12 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:image_picker/image_picker.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/media/media_pick_helper.dart';
 import '../../../core/media/media_refs.dart';
+import '../../../core/services/platform_file_share.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/money_format.dart';
@@ -1052,11 +1048,11 @@ Future<void> exportHonourListPdf(BuildContext context, ScholarshipRound round) a
     ],
   ));
   final bytes = await doc.save();
-  final dir = await getApplicationDocumentsDirectory();
-  final path = p.join(dir.path, 'vinh_danh_khuyen_hoc_${round.schoolYear.replaceAll('–', '_')}.pdf');
-  await File(path).writeAsBytes(bytes, flush: true);
-  await SharePlus.instance.share(ShareParams(
-    files: [XFile(path)],
+  await PlatformFileShare.shareGeneratedFile(
+    bytes: bytes,
+    fileName:
+        'vinh_danh_khuyen_hoc_${round.schoolYear.replaceAll('–', '_')}.pdf',
+    mimeType: 'application/pdf',
     subject: 'Vinh danh khuyến học ${round.schoolYear}',
-  ));
+  );
 }

@@ -1,10 +1,7 @@
-import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/services.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:flutter/material.dart';
+import '../../../core/services/platform_file_share.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/state/app_state.dart';
@@ -15,15 +12,12 @@ import '../../care/presentation/care_screens.dart';
 import '../../../core/widgets/member_picker.dart';
 import 'vault_sync_sheets.dart';
 
-typedef VaultTempShareCallback = Future<void> Function(
-  List<XFile> files, {
-  String? subject,
-});
+typedef VaultTempShareCallback = PlatformShareFilesOverride;
 
-typedef VaultTempDirectoryResolver = Future<Directory> Function();
+typedef VaultTempDirectoryResolver = PlatformTempDirectoryResolver;
 
-/// Ghi tạm ảnh Két đã giải mã ra thư mục tạm để chia sẻ và luôn dọn sạch
-/// tệp `giay_to_*.jpg` trong `finally`, kể cả khi hàm chia sẻ ném lỗi.
+/// Ghi tạm ảnh Két đã giải mã qua [PlatformFileShare] để chia sẻ (Mobile) hoặc
+/// tải xuống (Web) và luôn dọn sạch tệp `giay_to_*.jpg` trong `finally`.
 Future<void> shareVaultPagesWithTempCleanup({
   required String docId,
   required String title,
@@ -32,34 +26,22 @@ Future<void> shareVaultPagesWithTempCleanup({
   VaultTempShareCallback? shareFiles,
   VaultTempDirectoryResolver? tempDirectoryResolver,
 }) async {
-  final dir = await (tempDirectoryResolver ?? getTemporaryDirectory)();
-  final tempFiles = <File>[];
-  final files = <XFile>[];
-  try {
-    final stamp = DateTime.now().microsecondsSinceEpoch;
-    for (var i = 0; i < pages.length; i++) {
-      final f = File(
-        p.join(dir.path, 'giay_to_${docId}_${stamp}_$i.jpg'),
-      );
-      tempFiles.add(f);
-      await f.writeAsBytes(pages[i], flush: true);
-      files.add(XFile(f.path));
-    }
-    onBeforeShare();
-    final doShare = shareFiles ??
-        (List<XFile> xfiles, {String? subject}) => SharePlus.instance.share(
-              ShareParams(files: xfiles, subject: subject),
-            );
-    await doShare(files, subject: title);
-  } finally {
-    for (final f in tempFiles) {
-      try {
-        if (await f.exists()) {
-          await f.delete();
-        }
-      } catch (_) {}
-    }
-  }
+  final stamp = DateTime.now().microsecondsSinceEpoch;
+  final payload = <PlatformShareFile>[
+    for (var i = 0; i < pages.length; i++)
+      PlatformShareFile(
+        bytes: pages[i],
+        fileName: 'giay_to_${docId}_${stamp}_$i.jpg',
+        mimeType: 'image/jpeg',
+      ),
+  ];
+  await PlatformFileShare.shareGeneratedFiles(
+    files: payload,
+    subject: title,
+    onBeforeShare: onBeforeShare,
+    shareFilesOverride: shareFiles,
+    tempDirectoryResolver: tempDirectoryResolver,
+  );
 }
 
 class VaultScreen extends StatefulWidget {

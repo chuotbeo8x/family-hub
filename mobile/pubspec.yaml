@@ -33,6 +33,8 @@ dependencies:
   firebase_messaging: ^17.1.0
   firebase_storage: ^14.1.0
   google_sign_in: ^7.2.0
+  http: ^1.6.0
+  web: ^1.1.2
 
 dev_dependencies:
   flutter_test:

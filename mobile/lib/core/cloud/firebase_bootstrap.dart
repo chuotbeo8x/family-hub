@@ -1,7 +1,7 @@
-import 'dart:io' show Platform;
-
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+
+import '../platform/platform_runtime.dart';
 
 /// Starts Firebase when the build carries its config. Never throws: without
 /// `google-services.json` (or under flutter test) the app simply stays local.
@@ -14,7 +14,7 @@ class FirebaseBootstrap {
 
   static Future<bool> init() async {
     if (_ready) return true;
-    if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) {
+    if (isFlutterTestEnvironment) {
       return false;
     }
     try {

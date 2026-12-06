@@ -1,22 +1,22 @@
-import 'dart:io';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/services.dart' show MethodChannel;
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../features/genealogy/data/genealogy_state.dart';
+import '../platform/platform_runtime.dart';
 import '../state/clan_fund_models.dart';
 import '../utils/lunar_calendar.dart';
+import 'platform_file_share.dart';
 
 /// Native OS bridge for Phone Calls (`tel:`), Emergency SMS (`sms:`),
 /// and printable Genealogy Book / Anniversary Calendar PDF generation + native Android share sheet.
 class NativeActionsService {
   /// Keeps the screen on while reading a prayer (Android only).
   static Future<void> keepScreenOn(bool on) async {
-    if (kIsWeb || !Platform.isAndroid) return;
+    if (!isAndroidNative) return;
     try {
       await const MethodChannel('familyhub/sos')
           .invokeMethod('keepScreenOn', {'on': on});
@@ -61,7 +61,7 @@ class NativeActionsService {
         .where((p) => p.isNotEmpty)
         .toList();
     if (cleaned.isEmpty) return false;
-    final sep = Platform.isIOS ? ',' : ';';
+    final sep = isIosNative ? ',' : ';';
     final uri = Uri(
       scheme: 'sms',
       path: cleaned.join(sep),
@@ -316,21 +316,18 @@ class NativeActionsService {
     );
 
     final bytes = await pdf.save();
-    final dir = await getApplicationDocumentsDirectory();
-    final filePath = p.join(dir.path, 'family_hub_gia_pha_$currentYear.pdf');
-    await File(filePath).writeAsBytes(bytes, flush: true);
-
+    final fileName = 'family_hub_gia_pha_$currentYear.pdf';
     if (shareImmediately) {
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(filePath)],
-          subject: 'Sách Gia Phả $clanName ($currentYear)',
-          text: 'Sách Gia Phả xuất từ Gia Ký',
-        ),
+      await PlatformFileShare.shareGeneratedFile(
+        bytes: bytes,
+        fileName: fileName,
+        mimeType: 'application/pdf',
+        subject: 'Sách Gia Phả $clanName ($currentYear)',
+        text: 'Sách Gia Phả xuất từ Gia Ký',
       );
     }
 
-    return filePath;
+    return fileName;
   }
 
   /// Generates a dedicated chronological Anniversary Calendar PDF for a selected year.
@@ -490,21 +487,18 @@ class NativeActionsService {
     );
 
     final bytes = await pdf.save();
-    final dir = await getApplicationDocumentsDirectory();
-    final filePath = p.join(dir.path, 'family_hub_lich_gio_$year.pdf');
-    await File(filePath).writeAsBytes(bytes, flush: true);
-
+    final fileName = 'family_hub_lich_gio_$year.pdf';
     if (shareImmediately) {
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(filePath)],
-          subject: 'Lịch Giỗ Chạp $clanName năm $year',
-          text: 'Lịch giỗ năm $year từ Gia Ký',
-        ),
+      await PlatformFileShare.shareGeneratedFile(
+        bytes: bytes,
+        fileName: fileName,
+        mimeType: 'application/pdf',
+        subject: 'Lịch Giỗ Chạp $clanName năm $year',
+        text: 'Lịch giỗ năm $year từ Gia Ký',
       );
     }
 
-    return filePath;
+    return fileName;
   }
 
   /// Thu – Chi report of one fund campaign, to print at the ancestral hall
@@ -621,37 +615,33 @@ class NativeActionsService {
     );
 
     final bytes = await pdf.save();
-    final dir = await getApplicationDocumentsDirectory();
-    final filePath = p.join(dir.path, 'bao_cao_quy_${campaign.id}.pdf');
-    await File(filePath).writeAsBytes(bytes, flush: true);
+    final fileName = 'bao_cao_quy_${campaign.id}.pdf';
     if (shareImmediately) {
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(filePath)],
-          subject: 'Báo cáo thu chi ${campaign.title}',
-          text: 'Báo cáo thu chi ${campaign.title} từ Gia Ký',
-        ),
+      await PlatformFileShare.shareGeneratedFile(
+        bytes: bytes,
+        fileName: fileName,
+        mimeType: 'application/pdf',
+        subject: 'Báo cáo thu chi ${campaign.title}',
+        text: 'Báo cáo thu chi ${campaign.title} từ Gia Ký',
       );
     }
-    return filePath;
+    return fileName;
   }
 
-  /// Writes the JSON backup to local storage and opens the native share sheet.
+  /// Shares or downloads the JSON backup across Mobile and Web.
   static Future<String> shareBackupJsonFile(String jsonContent) async {
     final now = DateTime.now();
     final stamp =
         '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}';
-    final dir = await getApplicationDocumentsDirectory();
-    final filePath = p.join(dir.path, 'family_hub_backup_$stamp.json');
-    await File(filePath).writeAsString(jsonContent, flush: true);
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile(filePath)],
-        subject: 'Bản sao lưu dữ liệu Gia Ký ($stamp)',
-        text: 'Bản sao lưu Gia Ký.',
-      ),
+    final fileName = 'family_hub_backup_$stamp.json';
+    await PlatformFileShare.shareGeneratedFile(
+      bytes: Uint8List.fromList(utf8.encode(jsonContent)),
+      fileName: fileName,
+      mimeType: 'application/json',
+      subject: 'Bản sao lưu dữ liệu Gia Ký ($stamp)',
+      text: 'Bản sao lưu Gia Ký.',
     );
-    return filePath;
+    return fileName;
   }
 
   static String _stripVietnameseDiacritics(String str) {

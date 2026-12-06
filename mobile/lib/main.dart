@@ -19,12 +19,13 @@ import 'core/media/media_refs.dart';
 import 'core/media/media_upload_queue.dart';
 import 'core/media/memory_storage_backend.dart';
 import 'core/media/storage_backend.dart';
-import 'core/notifications/local_alarm_service.dart';
+import 'core/notifications/local_alarm_service_factory.dart';
 import 'core/notifications/notification_deep_link.dart';
 import 'core/notifications/push_token_service.dart';
 import 'core/security/vault_crypto_v2.dart';
 import 'core/state/app_state.dart';
 import 'core/storage/local_database.dart';
+import 'core/storage/local_database_factory.dart';
 import 'core/sync/firestore_remote_store.dart';
 import 'core/sync/remote_store.dart';
 import 'core/sync/sync_engine.dart';
@@ -63,10 +64,10 @@ Future<void> main() async {
   await FirebaseBootstrap.init()
       .timeout(const Duration(seconds: 3), onTimeout: () => false)
       .catchError((_) => false);
-  final storage = SqliteKeyValueStore();
+  final storage = createPlatformKeyValueStore();
   final state = FamilyHubState(
     storage: storage,
-    alarmService: NativeLocalAlarmService(),
+    alarmService: createPlatformAlarmService(),
   );
   await state.loadFromStorage(
     enableFirstRunOnboarding: true,
@@ -91,7 +92,7 @@ FirestoreRemoteStore? _remoteStore(
 }) {
   if (!FirebaseBootstrap.isReady) return null;
   final db = FirebaseFirestore.instance;
-  if (configure) db.settings = FirestoreRemoteStore.settings;
+  if (configure) FirestoreRemoteStore.configureSettings(db);
   return FirestoreRemoteStore(db, deviceId: deviceId);
 }
 
@@ -227,7 +228,7 @@ Future<CloudServices?> _buildCloudServices(
   LocalKeyValueStore storage,
 ) async {
   if (!FirebaseBootstrap.isReady) return null;
-  final syncStore = SqliteKeyValueStore(dbName: 'family_hub_sync.db');
+  final syncStore = createPlatformKeyValueStore(dbName: 'family_hub_sync.db');
   var configured = false;
   return buildCloudServicesWith(
     state: state,

@@ -1,7 +1,6 @@
-import 'dart:io' show Platform;
-
 import 'package:flutter/material.dart';
 import '../../hub/presentation/clan_start.dart';
+import '../../../core/platform/platform_runtime.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -37,7 +36,7 @@ class _TodayScreenState extends State<TodayScreen> {
   /// there is no device location elsewhere.
   void _maybeAskLocation(FamilyHubState state) {
     if (_locationSheetShown || !state.shouldAskLocation) return;
-    if (!(Platform.isAndroid || Platform.isIOS)) return;
+    if (!isMobileNative) return;
     _locationSheetShown = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;

@@ -1,10 +1,8 @@
 import 'dart:convert';
-import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:flutter/material.dart';
+import '../../../core/services/platform_file_share.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -542,13 +540,12 @@ class _FinancesScreenState extends State<FinancesScreen> {
 
   Future<void> _exportYear(FamilyHubState state, AppSpace space, int year) async {
     final csv = state.expensesCsv(year, space: space);
-    final dir = await getApplicationDocumentsDirectory();
-    final path = p.join(dir.path, 'thu_chi_${space.name}_$year.csv');
-    await File(path).writeAsBytes(utf8.encode(csv), flush: true);
-    await SharePlus.instance.share(ShareParams(
-      files: [XFile(path, mimeType: 'text/csv')],
+    await PlatformFileShare.shareGeneratedFile(
+      bytes: Uint8List.fromList(utf8.encode(csv)),
+      fileName: 'thu_chi_${space.name}_$year.csv',
+      mimeType: 'text/csv',
       subject: 'Thu chi năm $year (mở bằng Excel)',
-    ));
+    );
   }
 
   void _showAddBillDialog(FamilyHubState state, {RecurringBill? existing}) {

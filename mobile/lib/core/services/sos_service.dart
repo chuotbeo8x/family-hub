@@ -1,7 +1,6 @@
-import 'dart:io' show Platform;
-
 import 'package:flutter/services.dart';
 
+import '../platform/platform_runtime.dart';
 import 'native_actions_service.dart';
 
 /// Result of [SosService.call].
@@ -18,12 +17,12 @@ class SosService {
   static Future<SosCallResult> Function(String number)? debugCallOverride;
   static int? debugBatteryOverride;
 
-  static bool get _android => !_isTest && Platform.isAndroid;
+  static bool get _android => !_isTest && isAndroidNative;
   static bool get _isTest => debugCallOverride != null;
 
   static Future<SosCallResult> call(String number) async {
     if (debugCallOverride != null) return debugCallOverride!(number);
-    if (Platform.isAndroid) {
+    if (isAndroidNative) {
       try {
         final r = await _channel.invokeMethod<String>('call', {'number': number});
         return switch (r) {
@@ -62,7 +61,7 @@ class SosService {
   /// Battery percent, or null when unknown.
   static Future<int?> batteryLevel() async {
     if (debugBatteryOverride != null) return debugBatteryOverride;
-    if (!Platform.isAndroid) return null;
+    if (!isAndroidNative) return null;
     try {
       final v = await _channel.invokeMethod<int>('batteryLevel');
       return (v == null || v < 0) ? null : v;

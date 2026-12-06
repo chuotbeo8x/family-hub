@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -108,7 +109,18 @@ class _QrScanScreenState extends State<_QrScanScreen> {
           IconButton(
             tooltip: 'Bật đèn',
             icon: const Icon(Icons.flashlight_on_rounded),
-            onPressed: () => _controller.toggleTorch(),
+            onPressed: () async {
+              try {
+                await _controller.toggleTorch();
+              } catch (_) {
+                if (mounted) {
+                  showHubSnackBar(
+                    context,
+                    'Thiết bị này không hỗ trợ bật đèn.',
+                  );
+                }
+              }
+            },
           ),
         ],
       ),
@@ -122,8 +134,12 @@ class _QrScanScreenState extends State<_QrScanScreen> {
                 padding: const EdgeInsets.all(HubSpacing.lg),
                 child: Text(
                   error.errorCode == MobileScannerErrorCode.permissionDenied
-                      ? 'Gia Ký cần quyền máy ảnh để quét mã. Mở Cài đặt điện thoại để cho phép, hoặc quay lại nhập mã bằng tay.'
-                      : 'Không mở được máy ảnh. Quay lại nhập mã bằng tay nhé.',
+                      ? (kIsWeb
+                          ? 'Gia Ký cần quyền máy ảnh trên trình duyệt để quét mã. Cho phép quyền máy ảnh trong thanh địa chỉ rồi tải lại, hoặc quay lại nhập mã bằng tay.'
+                          : 'Gia Ký cần quyền máy ảnh để quét mã. Mở Cài đặt điện thoại để cho phép, hoặc quay lại nhập mã bằng tay.')
+                      : (error.errorCode == MobileScannerErrorCode.unsupported
+                          ? 'Trình duyệt hoặc thiết bị này không hỗ trợ quét máy ảnh. Quay lại nhập mã bằng tay nhé.'
+                          : 'Không mở được máy ảnh. Quay lại nhập mã bằng tay nhé.'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white, fontSize: HubFontSize.body),
                 ),
