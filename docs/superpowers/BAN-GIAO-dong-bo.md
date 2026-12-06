@@ -1,4 +1,4 @@
-# Bàn giao: đồng bộ Firebase (tạm dừng 2026-12-04)
+# Bàn giao: đồng bộ Firebase (cập nhật 2026-12-06)
 
 Tài liệu này dành cho phiên làm việc tiếp theo, để làm tiếp từ đúng chỗ dừng mà không cần lịch sử trò chuyện.
 
@@ -10,7 +10,7 @@ Tài liệu này dành cho phiên làm việc tiếp theo, để làm tiếp t�
 | Phần 1.5: vá sau kiểm tra | `docs/superpowers/plans/2026-12-04-dong-bo-1-5.md` | **Xong** (đã merge `main`) |
 | Tài khoản & Hồ sơ | `docs/superpowers/plans/2026-12-05-tai-khoan-ho-so.md` | **Xong** (669 test Flutter, đã merge `main`) |
 | Phần 2: Dòng họ | `docs/superpowers/plans/2026-12-04-dong-bo-dong-ho.md` | **Xong** (795 test Flutter + 81 test luật Firestore, không thêm cảnh báo mới; commit `04bcfb3`) |
-| Phần 3: Thông báo đẩy | `docs/superpowers/plans/2026-12-06-thong-bao-day.md` | **Đang triển khai** (đã duyệt, chọn A cho tất cả; nhánh `claude/thong-bao-day`) |
+| Phần 3: Thông báo đẩy | `docs/superpowers/plans/2026-12-06-thong-bao-day.md` | **Xong** (842 test Flutter + 79 test luật Firestore + 35 test Cloud Functions, không thêm cảnh báo mới; sẽ merge main) |
 | Phần 4: Ảnh, web, Két | `docs/superpowers/plans/2026-12-06-anh-web-ket.md` | **Đã duyệt** (chọn A cho tất cả; làm sau Phần 3 trên nhánh `claude/anh-web-ket`) |
 
 Các commit của phần 1.5 (nhánh `claude/wonderful-sagan-es6zcz`, đã merge vào `main`):
@@ -32,12 +32,23 @@ Số test lúc dừng: 565, tất cả đều qua.
 
 Kế hoạch Dòng họ đã viết theo đúng ba lựa chọn này. Phần sửa kế hoạch (Task 1 thu gọn về bật phạm vi `clan` + `spaceSubKey` và ghi "Đã chốt" mục "Cần bạn quyết định") đã hoàn tất triển khai cùng toàn bộ Phần 2 Dòng họ (commit `04bcfb3`).
 
+### Kết quả Phần 3 (Tasks 1–10 trên `claude/thong-bao-day`, commit `47ba7f9`)
+- Dựng `firebase/functions` (Node 22, TypeScript, vùng `asia-southeast1`) + thư viện lịch âm `lunar.ts` (Hồ Ngọc Đức GMT+7, quy đổi an toàn ngày thiếu/tháng nhuận).
+- Khoá `directMessages` lọc theo `participantIds` (`QueryFilter` + luật Firestore) + tự chuyển an toàn DM cũ từ `familyMessages` sang `directMessages` + mở luật `users/{uid}/devices/{deviceId}`, `sosAlerts`, khoá `sentReminders`.
+- Chuyển kiểm tra mã mời sang callable `redeemFamilyInvite` / `redeemClanInvite` / `redeemSeniorInvite` + xử lý lỗi offline/chưa deploy không treo spinner và không tạo nhà/họ ngầm.
+- Mở lại `"Máy của ông bà"` dùng Custom Token (`signInWithCustomToken`, gắn `senior_<familyId>_<id>`, hỗ trợ `targetPersonId`).
+- Đăng ký/xoá FCM token theo máy tại `users/{uid}/devices/{deviceId}` (xoá trước khi đăng xuất, Dùng thử không gửi token) + tách xin quyền thông báo ra khỏi lúc mở app.
+- SOS tức thì qua `families/{fid}/sosAlerts/{id}` + `onSosAlertCreated` (bỏ qua Giờ yên tĩnh và công tắc thông báo) + màn `IncomingSosAlertScreen`.
+- Triggers sự kiện 9 kênh (`onFamilyMessageCreated`, `onDirectMessageCreated`, `onClanMessageCreated`, `onEventInvitationCreated`, `onTaskWritten`, `onFamilyMemberJoined`, `onClanMemberJoined`) + mặc định ẩn nội dung DM trên màn khoá.
+- Nhắc giỗ âm lịch & hạn xe (30/7/1 ngày) lúc `07:30` giờ Việt Nam với `sentReminders` chống trùng + nhắc hạn giấy tờ Két cục bộ dải `1.2B`.
+- Deep link mở đúng màn hình cho 9 loại thông báo (`NotificationDeepLinkRouter`) + Cài đặt bật/tắt từng loại với SOS luôn bật.
+- **Kiểm thử sau commit `47ba7f9`:** Flutter `842 tests passed` (`All tests passed!`), `flutter analyze lib` có `0` cảnh báo/lỗi mới (chỉ giữ 63 baseline info sẵn có), Firestore rules `3 files, 79 tests passed`, và Cloud Functions `5 files, 35 tests passed`.
+
 ## 2. Cách làm tiếp
 
 1. Kiểm tra và cài đặt môi trường theo Mục 3 (`flutter`, Android SDK, Node 22 và Java cho Firebase Emulator).
-2. **Trước khi thử Phần 2 trên điện thoại:** đưa bản `firebase/firestore.rules` mới nhất lên dự án `gia-ky` theo Mục 6.
-3. **Phần 3 (Thông báo đẩy):** đã duyệt `docs/superpowers/plans/2026-12-06-thong-bao-day.md` và chốt Lựa chọn A cho cả 4 mục; triển khai lần lượt từng task trên nhánh `claude/thong-bao-day` (mỗi task 1 agent mới làm, 1 agent mới kiểm tra; xong toàn nhánh thì kiểm tra tổng bằng model mạnh nhất, vá một lượt, cập nhật tài liệu, merge vào `main`, push và build APK v8). Lưu sổ tiến độ tại `.superpowers/sdd/2026-12-06-thong-bao-day/progress.md`.
-4. **Phần 4 (Ảnh, Web và Két):** chỉ bắt đầu **sau khi Phần 3 đã gộp vào `main`**. Tạo nhánh mới `claude/anh-web-ket` từ `main`, làm lần lượt từng task theo `docs/superpowers/plans/2026-12-06-anh-web-ket.md`, kiểm tra tổng bằng model mạnh nhất, vá một lượt, cập nhật tài liệu, merge vào `main`, push, build APK v8 và build web (`flutter build web --release`). Lưu sổ tiến độ tại `.superpowers/sdd/2026-12-06-anh-web-ket/progress.md`.
+2. **Phần 3 (Thông báo đẩy) đã hoàn tất** (Tasks 1–10 trên `claude/thong-bao-day`, commit `47ba7f9`): việc còn lại của Phần 3 là gộp fast-forward vào `main`, push cả `claude/thong-bao-day` và `main`, build APK v8 mới và triển khai đồng thời `functions`, `firestore:rules`, `firestore:indexes` lên dự án `gia-ky` theo Mục 6 trước khi thử trên điện thoại.
+3. **Bước tiếp theo — Phần 4 (Ảnh, Web và Két):** triển khai theo `docs/superpowers/plans/2026-12-06-anh-web-ket.md` trên nhánh mới `claude/anh-web-ket` tách từ `main` (sau khi Phần 3 đã gộp vào `main`). Làm lần lượt từng task (mỗi task 1 agent mới làm, 1 agent mới kiểm tra; xong toàn nhánh thì kiểm tra tổng bằng model mạnh nhất, vá một lượt, cập nhật tài liệu, merge vào `main`, push, build APK v8 và build web `flutter build web --release`). Lưu sổ tiến độ tại `.superpowers/sdd/2026-12-06-anh-web-ket/progress.md`.
 
 Chọn model:
 - Làm từng bước và kiểm tra từng bước: **Sonnet** (theo yêu cầu người dùng).
@@ -51,6 +62,7 @@ Flutter và Android SDK của phiên trước nằm trong thư mục tạm, nên
 - **Android SDK** (chỉ cần để build APK): cài cmdline-tools, rồi `flutter config --android-sdk <đường dẫn>`. Java có sẵn trong container.
 - **Chạy test:** `cd mobile && flutter pub get && flutter test`. Phải in "All tests passed".
 - **Test luật Firestore** (khi sửa `firebase/firestore.rules`): `cd firebase && npm install && npm test`. Lệnh này cần Java cho emulator.
+- **Build & test Cloud Functions** (khi sửa `firebase/functions/`): `cd firebase/functions && npm install && npm run build && npm test`. Lệnh này cần Node 22 và Java cho emulator.
 
 ## 4. Quy tắc dự án
 
@@ -103,8 +115,9 @@ Minor deferred (để kiểm tra tổng của 1.5 phân loại):
 
 ## 6. Việc người dùng cần làm trên Firebase
 
-- **Cần làm ngay (trước khi thử trên điện thoại):** đưa bản luật `firebase/firestore.rules` mới nhất (đã gồm Phần 1, Tài khoản/Hồ sơ và Phần 2 Dòng họ) lên dự án `gia-ky`.
-  - Cách 1: `cd firebase && npx firebase login && npx firebase deploy --only firestore:rules,firestore:indexes --project gia-ky`.
-  - Cách 2: dán nội dung `firebase/firestore.rules` vào Console → Firestore → Rules → Publish.
-- **Khi đưa Phần 3 lên máy chủ (BẮT BUỘC làm CÙNG LÚC với cài APK v8 mới):** bật gói Blaze, Cloud Functions, Cloud Messaging và `iamcredentials.googleapis.com` (cho Custom Token `"Máy của ông bà"`), rồi deploy đồng thời `functions`, `firestore:rules` và `firestore:indexes` với lúc cài APK v8 mới (APK cũ sẽ không vào nhà/họ bằng mã mời được nữa).
+- **Cần làm ngay (BẮT BUỘC trước khi thử Phần 3 trên điện thoại với APK v8 mới):**
+  1. Kiểm tra dự án `gia-ky` đã bật gói **Blaze** (kèm cảnh báo ngân sách trên Google Cloud Billing), bật **Cloud Functions**, **Firebase Cloud Messaging API (V1)** và **IAM Service Account Credentials API (`iamcredentials.googleapis.com`)** cùng vai trò **Service Account Token Creator** cho tài khoản dịch vụ runtime của Cloud Functions (phục vụ Custom Token `"Máy của ông bà"`).
+  2. **PHẢI deploy đồng thời `functions`, `firestore:rules` và `firestore:indexes` CÙNG LÚC với cài APK v8 mới** (do kiểm tra mã mời đã chuyển sang hàm callable và luật cũ trên `invites`/`clanInvites` bị khoá; **APK cũ sẽ không vào nhà/họ bằng mã mời được nữa**):
+     - `cd firebase/functions && npm ci && npm run build`
+     - `cd .. && npx firebase login && npx firebase deploy --only functions,firestore:rules,firestore:indexes --project gia-ky`
 - **Trước phần 4:** bật Storage và đăng ký app web.

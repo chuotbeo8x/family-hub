@@ -51,27 +51,43 @@ File APK đầu ra trong `mobile/build/app/outputs/flutter-apk/`:
 
 `build/symbols` giữ bảng ký hiệu để đọc báo lỗi của bản đã làm rối mã; không commit, nhưng nên lưu lại cho mỗi bản phát hành.
 
-### 3. Cài Firebase (đăng nhập, đồng bộ Gia đình và Dòng họ)
+### 3. Cài Firebase (đăng nhập, đồng bộ Gia đình, Dòng họ và Thông báo đẩy)
 
 Project Firebase `gia-ky` đã tạo sẵn: Firestore ở `asia-southeast1`, đăng nhập Google và Email/Mật khẩu đã bật, app Android `com.giaky.familyhub` đã thêm. File cấu hình nằm ở `mobile/android/app/google-services.json`. Thiếu file này thì app vẫn chạy bình thường, chỉ không có đăng nhập và đồng bộ (màn chào chỉ có dùng trên máy và dùng thử).
 
-**Quan trọng:** Firestore được tạo ở chế độ production, nghĩa là chặn mọi lượt đọc ghi cho tới khi đưa luật lên. Trước khi thử nghiệm và sau mỗi lần sửa `firebase/firestore.rules`, cần chạy `npx firebase deploy --only firestore:rules,firestore:indexes --project gia-ky` để đưa bản luật mới nhất (bao gồm cả `families/{fid}` và 23 collection dưới `clans/{cid}`, `clanInvites/{code}`, `users/{uid}`, phân quyền 4 cấp + 4 nhiệm vụ + chi) lên máy chủ:
+**Quan trọng:**
+- Firestore được tạo ở chế độ production, nghĩa là chặn mọi lượt đọc ghi cho tới khi đưa luật lên. Ngoài ra, Phần 3 đã chuyển kiểm tra mã mời sang Cloud Functions callable và khoá đọc/cập nhật trực tiếp trên `invites`/`clanInvites`.
+- Trước khi thử Phần 3 trên điện thoại với APK v8 mới, cần bật gói **Blaze**, **Cloud Functions**, **Firebase Cloud Messaging API (V1)** và **IAM Service Account Credentials API (`iamcredentials.googleapis.com`)** kèm vai trò **Service Account Token Creator** cho tài khoản dịch vụ runtime của Cloud Functions (phục vụ Custom Token `"Máy của ông bà"`), rồi **deploy đồng thời `functions`, `firestore:rules` và `firestore:indexes` cùng lúc với cài APK v8 mới** (APK cũ sẽ không vào nhà/họ bằng mã mời được nữa):
 
 ```bash
-cd firebase
+cd firebase/functions
+npm ci
+npm run build
+cd ..
 npm ci
 npx firebase login
-npx firebase deploy --only firestore:rules,firestore:indexes --project gia-ky
+npx firebase deploy --only functions,firestore:rules,firestore:indexes --project gia-ky
 ```
 
-Chạy test luật (trên máy giả lập, cần Java):
+Chạy test luật Firestore và Cloud Functions (trên máy giả lập, cần Node 22 và Java):
 
 ```bash
+# Luật bảo mật Firestore (3 files, 79 tests passed)
 cd firebase
 npm test
+
+# Cloud Functions TypeScript + emulator (5 files, 35 tests passed)
+cd firebase/functions
+npm run build && npm test
 ```
 
-Cách dữ liệu nằm trên server và quyền của từng mức ở Gia đình (quản trị, thành viên, ông bà) lẫn Dòng họ (4 cấp, 4 nhiệm vụ và chi) ghi ở đầu file `firebase/firestore.rules`.
+Số liệu kiểm thử mới nhất toàn dự án (sau Phần 3, commit `47ba7f9`):
+- Flutter (`cd mobile && flutter test`): **842 tests passed** (`All tests passed!`)
+- Phân tích tĩnh (`cd mobile && flutter analyze lib`): **0 cảnh báo/lỗi mới** (chỉ giữ 63 baseline info sẵn có)
+- Luật bảo mật Firestore (`cd firebase && npm test`): **3 files, 79 tests passed**
+- Cloud Functions (`cd firebase/functions && npm run build && npm test`): **5 files, 35 tests passed**
+
+Cách dữ liệu nằm trên server (gồm `families/{fid}`, `directMessages`, `sosAlerts`, `sentReminders`, 23 collection dưới `clans/{cid}`, `clanInvites/{code}`, `users/{uid}/devices/{deviceId}`) và quyền của từng mức ở Gia đình (quản trị, thành viên, ông bà) lẫn Dòng họ (4 cấp, 4 nhiệm vụ và chi) ghi ở đầu file `firebase/firestore.rules`.
 
 **Tài khoản, hồ sơ và đồng bộ Gia đình hiện hỗ trợ:**
 - Tài khoản mới bắt đầu bằng sổ trống; chế độ "Dùng thử" chạy trên kho mẫu riêng (`family_hub_demo`), không gửi lên máy chủ và thoát ra không ảnh hưởng sổ thật hay Két.
@@ -92,3 +108,14 @@ Cách dữ liệu nằm trên server và quyền của từng mức ở Gia đì
 - Khuyến học (`scholarshipRounds`, `scholarshipSubmissions`, `scholarshipAwards`), đề nghị sửa cây (`treeChanges`), bảng tin họ (`clanBroadcast`) và sinh mã ID ngẫu nhiên tránh trùng.
 - Phân quyền 4 cấp (`admin`, `manager` theo chi, `member`, `viewer` chỉ đọc) và 4 nhiệm vụ (`treasurer`, `scholarship`, `secretary`, `rites`) thống nhất giữa app và `firebase/firestore.rules`.
 - Màn Cài đặt → Dòng họ và tự khôi phục dữ liệu họ khi mở lại app hay đăng nhập trên máy mới (kể cả tài khoản chỉ gắn Dòng họ).
+
+**Thông báo đẩy, Cloud Functions & bảo mật tin nhắn riêng hiện hỗ trợ:**
+- Dựng `firebase/functions` (TypeScript, Node 22, vùng `asia-southeast1`) và thư viện lịch âm `lunar.ts` (Hồ Ngọc Đức GMT+7, quy đổi an toàn ngày thiếu/tháng nhuận và đọc hạn xe `dd/mm/yyyy`).
+- Khoá tin nhắn riêng sang `families/{fid}/directMessages/{id}` lọc truy vấn theo `participantIds` (`QueryFilter` ở app + luật Firestore ở server) và tự động chuyển an toàn các tin nhắn riêng cũ từ `families/{fid}/familyMessages`.
+- Kiểm tra và nhận mã mời nhà, họ, ông bà qua 3 hàm callable chạy transaction (`redeemFamilyInvite`, `redeemClanInvite`, `redeemSeniorInvite`), đơn giản hoá luật `invites`/`clanInvites`/`members/{uid}`, xử lý lỗi mất mạng hoặc hàm chưa deploy không treo spinner và không tạo nhà/họ ngầm.
+- Mở lại luồng `"Máy của ông bà"` dùng Custom Token (`signInWithCustomToken`, tài khoản `senior_<familyId>_<id>`), vào thẳng chế độ Người cao tuổi và hỗ trợ gán `targetPersonId`.
+- Đăng ký và xoá FCM token theo máy tại `users/{uid}/devices/{deviceId}` (dùng chung `deviceId` của `family_hub_sync.db`), tách xin quyền thông báo ra khỏi lúc mở app, tự xoá token khi đăng xuất hoặc token hết hạn, và không gửi token ở chế độ Dùng thử (`isExploreMode`).
+- Cảnh báo SOS tức thì ghi thẳng `families/{fid}/sosAlerts/{id}` kèm trigger `onSosAlertCreated` (bỏ qua Giờ yên tĩnh và mọi công tắc tắt thông báo) và màn nhận `IncomingSosAlertScreen` (tên, giờ, pin, vị trí GPS, mở bản đồ và gọi 1 chạm).
+- Thông báo đẩy sự kiện cho 9 kênh (`onFamilyMessageCreated`, `onDirectMessageCreated`, `onClanMessageCreated`, `onEventInvitationCreated`, `onTaskWritten`, `onFamilyMemberJoined`, `onClanMemberJoined`), bỏ qua tin tự động kèm `linkedEventId`, mặc định ẩn nội dung tin nhắn riêng trên màn khoá và tôn trọng Giờ yên tĩnh (`22:00–06:30`).
+- Nhắc lịch hằng ngày `sendDailyReminders` lúc `07:30` giờ Việt Nam (`Asia/Ho_Chi_Minh`) cho ngày giỗ âm lịch và hạn đăng kiểm/bảo hiểm/phí đường bộ xe (30/7/1 ngày) chống trùng qua `sentReminders`, kết hợp nhắc hạn giấy tờ Két cục bộ trên máy ở dải `1.2B` (nội dung trung tính, không trùng nhắc thuốc/việc/sự kiện).
+- Mở đúng màn hình khi bấm thông báo cho đủ 9 loại payload (`NotificationDeepLinkRouter`) và Cài đặt bật/tắt từng loại thông báo (riêng SOS khoá cứng luôn bật).
