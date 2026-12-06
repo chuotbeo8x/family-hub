@@ -62,6 +62,44 @@ String _friendlyVaultSyncError(Object error) {
   return cloudErrorMessage(error);
 }
 
+void _showVaultSyncResultSnackBar(
+  BuildContext context,
+  CloudVaultSyncService vaultSync, {
+  bool unlocked = false,
+}) {
+  if (!context.mounted) return;
+  switch (vaultSync.status.value) {
+    case VaultSyncStatus.synced:
+      showHubSnackBar(
+        context,
+        unlocked
+            ? 'Đã mở khoá và đồng bộ Két giấy tờ.'
+            : 'Đã đồng bộ Két giấy tờ.',
+      );
+    case VaultSyncStatus.offline:
+      showHubSnackBar(
+        context,
+        'Mất mạng, sẽ tự đồng bộ khi có mạng lại.',
+      );
+    case VaultSyncStatus.error:
+      final err = vaultSync.lastError;
+      showHubSnackBar(
+        context,
+        err != null
+            ? _friendlyVaultSyncError(err)
+            : 'Chưa đồng bộ được Két giấy tờ.',
+      );
+    case VaultSyncStatus.needsUnlock:
+      showHubSnackBar(
+        context,
+        'Cần mở khoá Két đồng bộ bằng Mật khẩu Két hoặc Mã dự phòng.',
+      );
+    case VaultSyncStatus.syncing:
+    case VaultSyncStatus.off:
+      break;
+  }
+}
+
 /// Hiển thị sheet thiết lập Mật khẩu Két đồng bộ (>= 8 ký tự) và sau đó
 /// trình bày Mã dự phòng 24 ký tự kèm QR code để người dùng lưu cất tủ.
 Future<bool> showEnableVaultSyncSheet({
@@ -279,8 +317,18 @@ Future<void> showRecoveryCodeBackupSheet({
     isDismissible: false,
     enableDrag: false,
     builder: (sheetCtx) => StatefulBuilder(
-      builder: (ctx, setSheetState) => SafeArea(
-        child: SingleChildScrollView(
+      builder: (ctx, setSheetState) => PopScope(
+        canPop: savedConfirmed,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && !savedConfirmed) {
+            setSheetState(() {
+              warnText =
+                  'Hãy xác nhận bạn đã lưu Mã dự phòng trước khi đóng.';
+            });
+          }
+        },
+        child: SafeArea(
+          child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
             HubSpacing.lg,
             HubSpacing.md,
@@ -411,6 +459,7 @@ Future<void> showRecoveryCodeBackupSheet({
         ),
       ),
     ),
+    ),
   );
 }
 
@@ -438,13 +487,16 @@ Future<bool> showUnlockRemoteVaultSheet({
     );
     if (resetOk) {
       await vaultSync.pullAll(uid: uid);
+      if (context.mounted && vaultSync.status.value != VaultSyncStatus.synced) {
+        _showVaultSyncResultSnackBar(context, vaultSync);
+      }
     }
     return resetOk;
   }
 
   final unlocked = actionAfter == 'unlocked';
   if (unlocked && context.mounted) {
-    showHubSnackBar(context, 'Đã mở khoá và đồng bộ Két giấy tờ.');
+    _showVaultSyncResultSnackBar(context, vaultSync, unlocked: true);
   }
   return unlocked;
 }
@@ -835,6 +887,7 @@ class _ChangeVaultPassphraseSheetState
               decoration: InputDecoration(
                 labelText: 'Mật khẩu Két hiện tại',
                 suffixIcon: IconButton(
+                  tooltip: _obscureOld ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
                   icon: Icon(
                     _obscureOld
                         ? Icons.visibility_outlined
@@ -853,6 +906,7 @@ class _ChangeVaultPassphraseSheetState
               decoration: InputDecoration(
                 labelText: 'Mật khẩu Két mới (tối thiểu 8 ký tự)',
                 suffixIcon: IconButton(
+                  tooltip: _obscureNew ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
                   icon: Icon(
                     _obscureNew
                         ? Icons.visibility_outlined
@@ -1101,6 +1155,7 @@ class _ResetVaultPassphraseSheetState
               decoration: InputDecoration(
                 labelText: 'Mật khẩu Két mới (tối thiểu 8 ký tự)',
                 suffixIcon: IconButton(
+                  tooltip: _obscureNew ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
                   icon: Icon(
                     _obscureNew
                         ? Icons.visibility_outlined
@@ -1171,6 +1226,7 @@ class VaultCloudSyncCard extends StatefulWidget {
 class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
   String? _checkedUid;
   bool _checking = false;
+  bool _checkingRemote = false;
 
   Future<void> _ensureChecked(
     CloudVaultSyncService vaultSync,
@@ -1220,7 +1276,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
         try {
           await vaultSync.pullAll(uid: uid);
           if (context.mounted) {
-            showHubSnackBar(context, 'Đã đồng bộ Két giấy tờ.');
+            _showVaultSyncResultSnackBar(context, vaultSync);
           }
         } catch (e) {
           if (context.mounted) {
@@ -1275,9 +1331,7 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
       return const SizedBox.shrink();
     }
 
-    final uid =
-        (cloud.auth.currentUser?.uid ?? widget.state.authAccount.cloudUid ?? '')
-            .trim();
+    final uid = (cloud.auth.currentUser?.uid ?? '').trim();
     if (uid.isEmpty || widget.state.cloudSessionExpired) {
       if (!widget.showEnablePrompt) return const SizedBox.shrink();
       return Padding(
@@ -1507,9 +1561,22 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
                   icon: const Icon(Icons.shield_outlined, size: 18),
                   label: hubButtonLabel('Bật đồng bộ Két'),
                   onPressed: () async {
-                    final hasRemote = await vaultSync
-                        .hasRemoteVault(uid)
-                        .catchError((Object _) => false);
+                    if (_checkingRemote) return;
+                    _checkingRemote = true;
+                    final bool hasRemote;
+                    try {
+                      hasRemote = await vaultSync.hasRemoteVault(uid);
+                    } catch (_) {
+                      if (context.mounted) {
+                        showHubSnackBar(
+                          context,
+                          'Cần kết nối mạng để kiểm tra Két đồng bộ trước khi thiết lập.',
+                        );
+                      }
+                      return;
+                    } finally {
+                      _checkingRemote = false;
+                    }
                     if (!context.mounted) return;
                     if (hasRemote) {
                       await showUnlockRemoteVaultSheet(

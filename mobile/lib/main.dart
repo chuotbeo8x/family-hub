@@ -285,6 +285,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
   SyncStatus? _lastClanSyncStatus;
   String? _lastBoundFamilyId;
   String? _lastBoundClanId;
+  String? _vaultSyncResumingUid;
 
   @override
   void initState() {
@@ -387,31 +388,46 @@ class _FamilyHubAppState extends State<FamilyHubApp>
       });
     }
     unawaited(_resumeSync());
-    if (cloud != null) {
+    if (cloud != null && !_state.isAnyCloudBound) {
       unawaited(_resumeVaultSync(cloud));
     }
   }
 
-  Future<void> _resumeVaultSync(CloudServices cloud) async {
-    final vaultSync = cloud.vaultSync;
+  String? _eligibleVaultSyncUid(CloudServices? cloud) {
+    final vaultSync = cloud?.vaultSync;
     if (vaultSync == null ||
         _state.isExploreMode ||
         _state.cloudSessionExpired ||
+        _state.isSeniorAccount ||
         (_state.needsOnboarding && !_state.isAnyCloudBound)) {
-      return;
+      return null;
     }
-    final user = cloud.auth.currentUser;
-    if (user == null) return;
+    final user = cloud!.auth.currentUser;
+    if (user == null) return null;
     final expectedUid = _state.authAccount.cloudUid;
     if (_state.isAnyCloudBound &&
         expectedUid != null &&
         expectedUid.isNotEmpty &&
         user.uid != expectedUid) {
-      return;
+      return null;
     }
+    return user.uid;
+  }
+
+  Future<void> _resumeVaultSync(CloudServices cloud) async {
+    final uid = _eligibleVaultSyncUid(cloud);
+    final vaultSync = cloud.vaultSync;
+    if (uid == null || vaultSync == null) return;
+    if (_vaultSyncResumingUid == uid) return;
+    _vaultSyncResumingUid = uid;
     try {
-      await vaultSync.refreshAndSyncOnLaunch(uid: user.uid);
-    } catch (_) {}
+      await vaultSync.refreshAndSyncOnLaunch(uid: uid);
+    } catch (_) {
+    } finally {
+      if (_vaultSyncResumingUid == uid) {
+        _vaultSyncResumingUid = null;
+      }
+    }
   }
 
   /// Máy đã gắn một nhà hoặc họ trên server: bật lại đồng bộ. Lỗi thì trạng
@@ -659,6 +675,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
       _state.setCloudSessionExpired(true);
       await cloud.sync.stop();
       await cloud.clanSync?.stop();
+      await cloud.vaultSync?.stop();
     }
   }
 
@@ -752,9 +769,10 @@ class _FamilyHubAppState extends State<FamilyHubApp>
       unawaited(_state.refreshLocationIfStale());
       unawaited(_syncPushIfReady(widget.cloud, force: true));
       _flushMediaIfReady(widget.cloud);
-      final vaultSync = widget.cloud?.vaultSync;
-      if (vaultSync != null && !_state.cloudSessionExpired) {
-        unawaited(vaultSync.syncIfReady());
+      final cloud = widget.cloud;
+      final vaultUid = _eligibleVaultSyncUid(cloud);
+      if (vaultUid != null && cloud?.vaultSync != null) {
+        unawaited(cloud!.vaultSync!.syncIfReady(uid: vaultUid));
       }
     }
     if ((state == AppLifecycleState.paused ||

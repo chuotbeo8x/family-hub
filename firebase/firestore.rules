@@ -652,8 +652,12 @@ service cloud.firestore {
         && (!('id' in d) || d.id == docId)
         && deleted is bool
         && d.get('updatedAtIso', '') is string && d.updatedAtIso.size() > 0
-        && (deleted == true
-            || (d.get('envelopeIvBase64', '') is string
+        && ((deleted == true
+                && (!('envelopeCipherBase64' in d) || d.envelopeCipherBase64 == '')
+                && (!('envelopeIvBase64' in d) || d.envelopeIvBase64 == '')
+                && (!('envelopeTagBase64' in d) || d.envelopeTagBase64 == ''))
+            || (deleted == false
+                && d.get('envelopeIvBase64', '') is string
                 && d.envelopeIvBase64.size() > 0
                 && d.get('envelopeCipherBase64', '') is string
                 && d.envelopeCipherBase64.size() > 0
@@ -681,10 +685,18 @@ service cloud.firestore {
       // không có ngoại lệ cho quản trị gia đình hay dòng họ.
       match /vaultMeta/{id} {
         allow read, delete: if signedIn() && uid == request.auth.uid;
-        allow create, update: if signedIn()
+        allow create: if signedIn()
           && uid == request.auth.uid
           && id == 'keyBundle'
           && validVaultMetaWrite();
+        allow update: if signedIn()
+          && uid == request.auth.uid
+          && id == 'keyBundle'
+          && validVaultMetaWrite()
+          && request.resource.data.version == resource.data.version
+          && request.resource.data.saltBase64 == resource.data.saltBase64
+          && request.resource.data.iterations == resource.data.iterations
+          && request.resource.data.wrappedByRecovery == resource.data.wrappedByRecovery;
       }
 
       match /vaultDocs/{docId} {

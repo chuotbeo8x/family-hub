@@ -584,6 +584,123 @@ describe('Két bảo mật riêng theo tài khoản (users/{uid}/vault*) và ch�
     );
   });
 
+  it('update users/{uid}/vaultMeta/keyBundle chỉ được đổi wrappedByPassphrase; cấm thay saltBase64, iterations hoặc wrappedByRecovery', async () => {
+    const owner = db('member');
+    const initial = validKeyBundle();
+    await assertSucceeds(
+      setDoc(doc(owner, 'users/member/vaultMeta/keyBundle'), initial),
+    );
+
+    const newWrappedPass = {
+      nonceBase64: 'DDDDDDDDDDDDDDDD',
+      cipherBase64: 'EEEEEEEEEEEEEEEEEEEEEEEE',
+      tagBase64: 'FFFFFFFFFFFFFFFFFFFFFF==',
+    };
+
+    // Đổi mật khẩu bằng updateDoc giữ nguyên các trường bất biến -> ĐƯỢC.
+    await assertSucceeds(
+      updateDoc(doc(owner, 'users/member/vaultMeta/keyBundle'), {
+        wrappedByPassphrase: newWrappedPass,
+        updatedAtIso: '2026-12-06T10:15:00.000Z',
+        ...stamp(),
+      }),
+    );
+
+    // Đổi mật khẩu bằng setDoc (giống UpsertOp của app) giữ nguyên trường bất biến -> ĐƯỢC.
+    await assertSucceeds(
+      setDoc(doc(owner, 'users/member/vaultMeta/keyBundle'), {
+        ...initial,
+        wrappedByPassphrase: {
+          nonceBase64: 'GGGGGGGGGGGGGGGG',
+          cipherBase64: 'HHHHHHHHHHHHHHHHHHHHHHHH',
+          tagBase64: 'IIIIIIIIIIIIIIIIIIIIII==',
+        },
+        updatedAtIso: '2026-12-06T10:20:00.000Z',
+        ...stamp(),
+      }),
+    );
+
+    // Thay saltBase64 -> PERMISSION_DENIED.
+    await assertFails(
+      updateDoc(doc(owner, 'users/member/vaultMeta/keyBundle'), {
+        saltBase64: 'TkVXU0FMVDEyMzQ1Njc4OQ==',
+        updatedAtIso: '2026-12-06T10:25:00.000Z',
+        ...stamp(),
+      }),
+    );
+
+    // Thay iterations -> PERMISSION_DENIED.
+    await assertFails(
+      updateDoc(doc(owner, 'users/member/vaultMeta/keyBundle'), {
+        iterations: 100000,
+        updatedAtIso: '2026-12-06T10:26:00.000Z',
+        ...stamp(),
+      }),
+    );
+
+    // Thay wrappedByRecovery -> PERMISSION_DENIED.
+    await assertFails(
+      updateDoc(doc(owner, 'users/member/vaultMeta/keyBundle'), {
+        wrappedByRecovery: {
+          nonceBase64: 'XXXXXXXXXXXXXXXX',
+          cipherBase64: 'YYYYYYYYYYYYYYYYYYYYYYYY',
+          tagBase64: 'ZZZZZZZZZZZZZZZZZZZZZZ==',
+        },
+        updatedAtIso: '2026-12-06T10:27:00.000Z',
+        ...stamp(),
+      }),
+    );
+
+    // Ghi đè toàn bộ bằng keyBundle mới (mô phỏng TOCTOU máy 2 tạo khoá đè lên) -> PERMISSION_DENIED.
+    await assertFails(
+      setDoc(doc(owner, 'users/member/vaultMeta/keyBundle'), {
+        ...validKeyBundle(),
+        saltBase64: 'T1ZFUldSSVRFU0FMVDEyMzQ=',
+        wrappedByRecovery: {
+          nonceBase64: '1111111111111111',
+          cipherBase64: '222222222222222222222222',
+          tagBase64: '3333333333333333333333==',
+        },
+      }),
+    );
+  });
+
+  it('vaultDocs khi deleted == true cấm giữ envelopeCipherBase64 khác rỗng', async () => {
+    const owner = db('member');
+    await assertSucceeds(
+      setDoc(doc(owner, 'users/member/vaultDocs/v_tomb'), validVaultDoc('v_tomb')),
+    );
+
+    // updateDoc chỉ đặt deleted: true mà giữ lại envelopeCipherBase64 cũ -> PERMISSION_DENIED.
+    await assertFails(
+      updateDoc(doc(owner, 'users/member/vaultDocs/v_tomb'), {
+        deleted: true,
+        updatedAtIso: '2026-12-06T10:30:00.000Z',
+        ...stamp(),
+      }),
+    );
+
+    // setDoc gửi đồng thời deleted: true và envelopeCipherBase64 khác rỗng -> PERMISSION_DENIED.
+    await assertFails(
+      setDoc(doc(owner, 'users/member/vaultDocs/v_tomb'), {
+        ...validVaultDoc('v_tomb'),
+        deleted: true,
+        updatedAtIso: '2026-12-06T10:31:00.000Z',
+      }),
+    );
+
+    // Tombstone sạch không chứa envelopeCipherBase64 -> ĐƯỢC.
+    await assertSucceeds(
+      setDoc(doc(owner, 'users/member/vaultDocs/v_tomb'), {
+        id: 'v_tomb',
+        version: 2,
+        updatedAtIso: '2026-12-06T10:32:00.000Z',
+        deleted: true,
+        ...stamp(),
+      }),
+    );
+  });
+
   it('chặn lưu DEK trần, mật khẩu hoặc metadata plaintext lên users/{uid}/vaultMeta và vaultDocs', async () => {
     const owner = db('member');
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -9,6 +10,7 @@ import 'package:family_hub/core/auth/auth_service.dart';
 import 'package:family_hub/core/cloud/cloud_scope.dart';
 import 'package:family_hub/core/cloud/cloud_vault_sync_service.dart';
 import 'package:family_hub/core/media/memory_storage_backend.dart';
+import 'package:family_hub/core/media/storage_backend.dart';
 import 'package:family_hub/core/security/vault_crypto_service.dart';
 import 'package:family_hub/core/security/vault_crypto_v2.dart';
 import 'package:family_hub/core/security/vault_file_store.dart';
@@ -24,6 +26,78 @@ import 'package:family_hub/core/theme/app_theme.dart';
 import 'package:family_hub/core/widgets/qr_scan_screen.dart';
 import 'package:family_hub/features/vault/presentation/vault_screen.dart';
 import 'package:family_hub/main.dart';
+
+class _TrackingVaultRemote implements RemoteStore {
+  _TrackingVaultRemote(this.inner);
+
+  final MemoryRemoteStore inner;
+  final List<({String path, bool serverOnly})> fetchAllCalls = [];
+  Future<void> Function(List<RemoteOp> ops)? beforeApply;
+
+  @override
+  Future<void> apply(List<RemoteOp> ops, {required String deviceId}) async {
+    if (beforeApply != null) {
+      await beforeApply!(ops);
+    }
+    await inner.apply(ops, deviceId: deviceId);
+  }
+
+  @override
+  Stream<List<RemoteChange>> watch(
+    String collectionPath, {
+    QueryFilter? filter,
+  }) =>
+      inner.watch(collectionPath, filter: filter);
+
+  @override
+  Future<Map<String, Map<String, dynamic>>> fetchAll(
+    String collectionPath, {
+    bool serverOnly = false,
+    QueryFilter? filter,
+  }) {
+    fetchAllCalls.add((path: collectionPath, serverOnly: serverOnly));
+    return inner.fetchAll(
+      collectionPath,
+      serverOnly: serverOnly,
+      filter: filter,
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>?> getDoc(String collectionPath, String id) =>
+      inner.getDoc(collectionPath, id);
+}
+
+class _FailOnNthWriteVaultFileStore extends MemoryVaultFileStore {
+  int? failOnWriteNumber;
+  int _writeCount = 0;
+
+  @override
+  Future<String> writeEncryptedBytes(String fileId, Uint8List bytes) async {
+    _writeCount++;
+    if (failOnWriteNumber != null && _writeCount == failOnWriteNumber) {
+      throw StateError('Lỗi ghi tệp giả lập ở lần ghi thứ $_writeCount');
+    }
+    return super.writeEncryptedBytes(fileId, bytes);
+  }
+}
+
+class _DelayedKeyValueStore extends MemoryKeyValueStore {
+  Completer<void>? pauseNextRead;
+  String? pauseKeyPrefix;
+
+  @override
+  Future<Map<String, dynamic>?> readJson(String key) async {
+    final res = await super.readJson(key);
+    final gate = pauseNextRead;
+    if (gate != null &&
+        (pauseKeyPrefix == null || key.startsWith(pauseKeyPrefix!))) {
+      pauseNextRead = null;
+      await gate.future;
+    }
+    return res;
+  }
+}
 
 class _VaultTestDevice {
   _VaultTestDevice({
@@ -1411,6 +1485,1132 @@ void main() {
         await tester.pumpAndSettle();
       } finally {
         await _awaitInWidgetTest(tester, devC.dispose());
+        await _awaitInWidgetTest(tester, devA.dispose());
+      }
+    });
+  });
+
+  group('Vá lỗi Critical, Important và Minor Task 6', () {
+    test(
+        '[Critical #1] hasRemoteVault dùng serverOnly: true và enableSync báo rõ khi keyBundle đã tồn tại do race PERMISSION_DENIED',
+        () async {
+      final backend = MemoryBackend();
+      final storageBackend = MemoryStorageBackend();
+      final rawRemote = MemoryRemoteStore.client(backend, 'dev_TOCTOU');
+      final trackingRemote = _TrackingVaultRemote(rawRemote);
+      final appStore = MemoryKeyValueStore();
+      final syncStore = MemoryKeyValueStore();
+      final keyStorage = MemoryVaultKeyStorage();
+      final fileStore = MemoryVaultFileStore();
+      final crypto = VaultCryptoService(
+        keyStorage: keyStorage,
+        fileStore: fileStore,
+      );
+      final state = FamilyHubState(storage: appStore, cryptoService: crypto);
+      state.completeOnboardingCreateNew(
+        fullName: 'Người A',
+        familyName: 'Nhà A',
+      );
+      final service = CloudVaultSyncService(
+        remote: trackingRemote,
+        storage: storageBackend,
+        state: state,
+        local: syncStore,
+        deviceId: 'dev_TOCTOU',
+        pbkdf2Iterations: 1000,
+      );
+      addTearDown(() async {
+        await service.stop();
+        state.dispose();
+      });
+
+      // hasRemoteVault phải gọi fetchAll(..., serverOnly: true).
+      expect(await service.hasRemoteVault('uid_race'), isFalse);
+      expect(
+        trackingRemote.fetchAllCalls.any(
+          (c) =>
+              c.path == CloudVaultSyncService.vaultMetaCollection('uid_race') &&
+              c.serverOnly,
+        ),
+        isTrue,
+      );
+
+      // Giả lập TOCTOU: lúc hasRemoteVault trả false, nhưng ngay lúc apply keyBundle
+      // thì máy khác đã tạo xong trên server nên server trả PERMISSION_DENIED.
+      final otherRemote = MemoryRemoteStore.client(backend, 'dev_OTHER');
+      trackingRemote.beforeApply = (ops) async {
+        if (ops.any((o) =>
+            o.path == CloudVaultSyncService.vaultMetaCollection('uid_race') &&
+            o.id == CloudVaultSyncService.keyBundleDocId)) {
+          final otherCreated = VaultCryptoV2().createVaultKeyBundle(
+            passphrase: 'MatKhauMayKhac123',
+            iterations: 1000,
+            aad: CloudVaultSyncService.wrapDekAad('uid_race'),
+          );
+          await otherRemote.apply([
+            UpsertOp(
+              CloudVaultSyncService.vaultMetaCollection('uid_race'),
+              CloudVaultSyncService.keyBundleDocId,
+              {
+                ...otherCreated.bundle.toJson(),
+                'updatedAtIso': DateTime.now().toUtc().toIso8601String(),
+              },
+            ),
+          ], deviceId: 'dev_OTHER');
+          throw const RemotePermissionException('update denied');
+        }
+      };
+
+      await expectLater(
+        () => service.enableSync(
+          uid: 'uid_race',
+          vaultPassphrase: 'MatKhauMayNay123',
+        ),
+        throwsA(
+          isA<VaultCryptoException>().having(
+            (e) => e.message,
+            'message',
+            contains('đã có Két đồng bộ trên máy chủ'),
+          ),
+        ),
+      );
+      // Không được lưu DEK rác xuống Keystore khi bật đồng bộ thất bại.
+      expect(await keyStorage.readDek(), isNull);
+      expect(service.remoteVaultExists, isTrue);
+    });
+
+    test(
+        '[Critical #2] sửa giấy tờ + ảnh mới khi offline (pendingPushIds) không bị pullAll hoặc watch ghi đè hay xoá tệp .enc mới',
+        () async {
+      final backend = MemoryBackend();
+      final storageBackend = MemoryStorageBackend();
+      final devA = _VaultTestDevice(
+        deviceId: 'dev_A',
+        backend: backend,
+        storageBackend: storageBackend,
+      );
+      await devA.init();
+      addTearDown(devA.dispose);
+
+      final user = await devA.signInGoogleAs(
+        email: 'c2@example.com',
+        name: 'Người A',
+      );
+      devA.state.completeOnboardingCreateNew(
+        fullName: 'Người A',
+        familyName: 'Nhà A',
+      );
+      await devA.vaultSync.enableSync(
+        uid: user.uid,
+        vaultPassphrase: 'MatKhauC2AnToan!',
+      );
+
+      final imgOld = Uint8List.fromList([..._samplePng, 1, 1, 1]);
+      final encOld = await devA.crypto.encryptBytesAndStore(
+        imgOld,
+        'c2_old',
+        docId: 'doc_c2',
+      );
+      final oldIso = '2026-12-06T08:00:00.000Z';
+      final docV1 = VaultDocument(
+        id: 'doc_c2',
+        title: 'Bản cũ trên server',
+        type: 'CCCD',
+        encryptedSize: '1 ảnh · đã khoá',
+        updatedAt: '06/12/2026',
+        encryptedFilePath: encOld.encryptedFilePath,
+        ivBase64: encOld.ivBase64,
+        updatedAtIso: oldIso,
+      );
+      devA.state.addVaultDocument(docV1);
+      await _settle();
+
+      // Máy A mất mạng Storage (nhưng Firestore vẫn đọc được bản cũ) rồi sửa giấy tờ + chụp ảnh mới.
+      storageBackend.offline = true;
+      final imgNew = Uint8List.fromList([..._samplePng, 9, 9, 9]);
+      final encNew = await devA.crypto.encryptBytesAndStore(
+        imgNew,
+        'c2_new',
+        docId: 'doc_c2',
+      );
+      final newIso = '2026-12-06T09:00:00.000Z';
+      devA.state.updateVaultDocument(docV1.copyWith(
+        title: 'Bản mới sửa offline',
+        encryptedFilePath: encNew.encryptedFilePath,
+        ivBase64: encNew.ivBase64,
+        updatedAtIso: newIso,
+      ));
+      await _settle();
+
+      // pullAll() lúc Storage vẫn offline -> pendingPushIds vẫn chứa doc_c2 -> KHÔNG được ghi đè bản cục bộ hay xoá ảnh mới.
+      await devA.vaultSync.pullAll(uid: user.uid);
+      final localAfterPull =
+          devA.state.vaultDocs.firstWhere((d) => d.id == 'doc_c2');
+      expect(localAfterPull.title, 'Bản mới sửa offline');
+      expect(localAfterPull.encryptedFilePath, encNew.encryptedFilePath);
+      expect(
+        await devA.crypto.decryptStoredFile(
+          localAfterPull.encryptedFilePath!,
+          localAfterPull.ivBase64!,
+          docId: 'doc_c2',
+        ),
+        equals(imgNew),
+      );
+      expect(devA.vaultSync.status.value, VaultSyncStatus.offline);
+
+      // Watch nhận một bản cũ hơn từ máy khác (updatedAtIso cũ hơn 08:30 < 09:00) -> KHÔNG được ghi đè.
+      final otherRemote = MemoryRemoteStore.client(backend, 'dev_OTHER');
+      final staleEnvelope = devA.crypto.cryptoV2.encryptJson(
+        {
+          'id': 'doc_c2',
+          'title': 'Bản cũ từ máy khác',
+          'type': 'CCCD',
+          'encryptedSize': '1 ảnh · đã khoá',
+          'updatedAt': '06/12/2026',
+          'spaceOwner': 'FAMILY',
+          'note': '',
+          'expiryDate': '',
+          'ownerName': '',
+          'docNumber': '',
+          'pageIvs': const <String>[],
+          'updatedAtIso': '2026-12-06T08:30:00.000Z',
+        },
+        devA.crypto.activeDek!,
+        aad: CloudVaultSyncService.docEnvelopeAad(user.uid, 'doc_c2'),
+      );
+      await otherRemote.apply([
+        UpsertOp(
+          CloudVaultSyncService.vaultDocsCollection(user.uid),
+          'doc_c2',
+          {
+            'id': 'doc_c2',
+            'version': 2,
+            'updatedAtIso': '2026-12-06T08:30:00.000Z',
+            'deleted': false,
+            'envelopeIvBase64': staleEnvelope.nonceBase64,
+            'envelopeCipherBase64': staleEnvelope.cipherBase64,
+            'envelopeTagBase64': staleEnvelope.tagBase64,
+          },
+        ),
+      ], deviceId: 'dev_OTHER');
+      await _settle();
+
+      final localAfterWatch =
+          devA.state.vaultDocs.firstWhere((d) => d.id == 'doc_c2');
+      expect(localAfterWatch.title, 'Bản mới sửa offline');
+      expect(localAfterWatch.encryptedFilePath, encNew.encryptedFilePath);
+
+      // Khi Storage có mạng lại -> pullAll đẩy bản mới lên server thành công!
+      storageBackend.offline = false;
+      await devA.vaultSync.pullAll(uid: user.uid);
+      expect(devA.vaultSync.status.value, VaultSyncStatus.synced);
+
+      // Kể cả khi không còn trong pendingPushIds, tombstone cũ hơn local updatedAtIso cũng bị bỏ qua.
+      await otherRemote.apply([
+        UpsertOp(
+          CloudVaultSyncService.vaultDocsCollection(user.uid),
+          'doc_c2',
+          {
+            'id': 'doc_c2',
+            'version': 2,
+            'updatedAtIso': '2026-12-06T08:45:00.000Z',
+            'deleted': true,
+          },
+        ),
+      ], deviceId: 'dev_OTHER');
+      await _settle();
+      expect(
+        devA.state.vaultDocs.any((d) => d.id == 'doc_c2'),
+        isTrue,
+      );
+    });
+
+    test(
+        '[Critical #3] re-encrypt 2 tài liệu nhiều trang (gồm tiền tố v2_reenc_) an toàn 5 bước và rollback sạch nếu lỗi giữa chừng',
+        () async {
+      final backend = MemoryBackend();
+      final storageBackend = MemoryStorageBackend();
+      final devA = _VaultTestDevice(
+        deviceId: 'dev_A',
+        backend: backend,
+        storageBackend: storageBackend,
+      );
+      await devA.init();
+      addTearDown(devA.dispose);
+      final user = await devA.signInGoogleAs(
+        email: 'c3@example.com',
+        name: 'Người C3',
+      );
+      devA.state.completeOnboardingCreateNew(
+        fullName: 'Người C3',
+        familyName: 'Nhà C3',
+      );
+      await devA.vaultSync.enableSync(
+        uid: user.uid,
+        vaultPassphrase: 'MatKhauServerC3!',
+      );
+
+      // Máy B có 2 tài liệu nhiều trang đã mã hoá sẵn bằng localDek khác (kể cả trùng tiền tố v2_reenc_).
+      final failingFileStore = _FailOnNthWriteVaultFileStore();
+      final devB = _VaultTestDevice(
+        deviceId: 'dev_B',
+        backend: backend,
+        storageBackend: storageBackend,
+        fileStore: failingFileStore,
+      );
+      await devB.init();
+      addTearDown(devB.dispose);
+      await devB.signInGoogleAs(email: 'c3@example.com', name: 'Người C3');
+      devB.state.completeOnboardingCreateNew(
+        fullName: 'Người C3',
+        familyName: 'Nhà B',
+      );
+
+      final localDek = VaultCryptoV2().generateDek();
+      await devB.crypto.setActiveDek(localDek, persist: true);
+
+      final d1CoverBytes = Uint8List.fromList([..._samplePng, 11, 12]);
+      final d1Page1Bytes = Uint8List.fromList([..._samplePng, 13, 14]);
+      final d2CoverBytes = Uint8List.fromList([..._samplePng, 21, 22]);
+      final d2Page1Bytes = Uint8List.fromList([..._samplePng, 23, 24]);
+
+      final d1Cover = await devB.crypto.encryptBytesAndStore(
+        d1CoverBytes,
+        'v2_reenc_doc1_cover',
+        docId: 'doc1',
+      );
+      final d1Page1 = await devB.crypto.encryptBytesAndStore(
+        d1Page1Bytes,
+        'v2_reenc_doc1_p0',
+        docId: 'doc1',
+      );
+      final d2Cover = await devB.crypto.encryptBytesAndStore(
+        d2CoverBytes,
+        'v2_reenc_doc2_cover',
+        docId: 'doc2',
+      );
+      final d2Page1 = await devB.crypto.encryptBytesAndStore(
+        d2Page1Bytes,
+        'v2_reenc_doc2_p0',
+        docId: 'doc2',
+      );
+
+      devB.state.addVaultDocument(VaultDocument(
+        id: 'doc1',
+        title: 'Tài liệu 1',
+        type: 'CCCD',
+        encryptedSize: '2 ảnh',
+        updatedAt: '06/12/2026',
+        encryptedFilePath: d1Cover.encryptedFilePath,
+        ivBase64: d1Cover.ivBase64,
+        pagePaths: [d1Page1.encryptedFilePath],
+        pageIvs: [d1Page1.ivBase64],
+      ));
+      devB.state.addVaultDocument(VaultDocument(
+        id: 'doc2',
+        title: 'Tài liệu 2',
+        type: 'Sổ Đỏ',
+        encryptedSize: '2 ảnh',
+        updatedAt: '06/12/2026',
+        encryptedFilePath: d2Cover.encryptedFilePath,
+        ivBase64: d2Cover.ivBase64,
+        pagePaths: [d2Page1.encryptedFilePath],
+        pageIvs: [d2Page1.ivBase64],
+      ));
+      await devB.state.flushPersistence();
+
+      final oldRefs = Set<String>.from(failingFileStore.storedRefs);
+      expect(oldRefs, hasLength(4));
+
+      // Bước A: Giả lập lỗi ở trang thứ 4 trong khi re-encrypt -> phải rollback sạch,
+      // dọn tệp mới dở dang, giữ nguyên 4 tệp cũ và localDek trong Keystore.
+      failingFileStore.failOnWriteNumber = 8; // 4 lần ghi ban đầu + 4 lần trong re-encrypt
+      await expectLater(
+        () => devB.vaultSync.unlockOnSecondDevice(
+          uid: user.uid,
+          vaultPassphrase: 'MatKhauServerC3!',
+        ),
+        throwsStateError,
+      );
+      expect(failingFileStore.storedRefs, equals(oldRefs));
+      expect(await devB.keyStorage.readDek(), equals(localDek));
+      expect(
+        await devB.crypto.decryptStoredFile(
+          d1Cover.encryptedFilePath,
+          d1Cover.ivBase64,
+          docId: 'doc1',
+          dek: localDek,
+        ),
+        equals(d1CoverBytes),
+      );
+      expect(
+        await devB.crypto.decryptStoredFile(
+          d2Page1.encryptedFilePath,
+          d2Page1.ivBase64,
+          docId: 'doc2',
+          dek: localDek,
+        ),
+        equals(d2Page1Bytes),
+      );
+
+      // Bước B: Gỡ lỗi và mở khoá lại -> re-encrypt cả 2 tài liệu thành công, ref mới khác ref cũ, tệp cũ đã dọn!
+      failingFileStore.failOnWriteNumber = null;
+      expect(
+        await devB.vaultSync.unlockOnSecondDevice(
+          uid: user.uid,
+          vaultPassphrase: 'MatKhauServerC3!',
+        ),
+        isTrue,
+      );
+      final newDoc1 = devB.state.vaultDocs.firstWhere((d) => d.id == 'doc1');
+      final newDoc2 = devB.state.vaultDocs.firstWhere((d) => d.id == 'doc2');
+      expect(newDoc1.encryptedFilePath, isNot(d1Cover.encryptedFilePath));
+      expect(newDoc1.pagePaths.single, isNot(d1Page1.encryptedFilePath));
+      expect(newDoc2.encryptedFilePath, isNot(d2Cover.encryptedFilePath));
+      expect(newDoc2.pagePaths.single, isNot(d2Page1.encryptedFilePath));
+      for (final oldRef in oldRefs) {
+        expect(failingFileStore.storedRefs, isNot(contains(oldRef)));
+      }
+      expect(
+        await devB.crypto.decryptStoredFile(
+          newDoc1.encryptedFilePath!,
+          newDoc1.ivBase64!,
+          docId: 'doc1',
+        ),
+        equals(d1CoverBytes),
+      );
+      expect(
+        await devB.crypto.decryptStoredFile(
+          newDoc1.pagePaths.single,
+          newDoc1.pageIvs.single,
+          docId: 'doc1',
+        ),
+        equals(d1Page1Bytes),
+      );
+      expect(
+        await devB.crypto.decryptStoredFile(
+          newDoc2.encryptedFilePath!,
+          newDoc2.ivBase64!,
+          docId: 'doc2',
+        ),
+        equals(d2CoverBytes),
+      );
+      expect(
+        await devB.crypto.decryptStoredFile(
+          newDoc2.pagePaths.single,
+          newDoc2.pageIvs.single,
+          docId: 'doc2',
+        ),
+        equals(d2Page1Bytes),
+      );
+    });
+
+    test(
+        '[Critical #4] enableSync vẫn trả về recoveryCode và xếp pendingPushIds khi đẩy 1 giấy tờ gặp StorageUnauthorizedException',
+        () async {
+      final backend = MemoryBackend();
+      var rejectDocBad = true;
+      final storageBackend = MemoryStorageBackend(
+        shouldRejectUnauthorized: (path, op) =>
+            rejectDocBad && op == 'put' && path.contains('/doc_bad/'),
+      );
+      final devA = _VaultTestDevice(
+        deviceId: 'dev_A',
+        backend: backend,
+        storageBackend: storageBackend,
+      );
+      await devA.init();
+      addTearDown(devA.dispose);
+
+      final user = await devA.signInGoogleAs(
+        email: 'c4@example.com',
+        name: 'Người C4',
+      );
+      devA.state.completeOnboardingCreateNew(
+        fullName: 'Người C4',
+        familyName: 'Nhà C4',
+      );
+
+      final encBad = await devA.crypto.encryptBytesAndStore(
+        Uint8List.fromList([..._samplePng, 3]),
+        'bad_img',
+        docId: 'doc_bad',
+      );
+      final encGood = await devA.crypto.encryptBytesAndStore(
+        Uint8List.fromList([..._samplePng, 4]),
+        'good_img',
+        docId: 'doc_good',
+      );
+      devA.state.addVaultDocument(VaultDocument(
+        id: 'doc_bad',
+        title: 'Giấy tờ lỗi Storage',
+        type: 'CCCD',
+        encryptedSize: '1 ảnh',
+        updatedAt: '06/12/2026',
+        encryptedFilePath: encBad.encryptedFilePath,
+        ivBase64: encBad.ivBase64,
+      ));
+      devA.state.addVaultDocument(VaultDocument(
+        id: 'doc_good',
+        title: 'Giấy tờ bình thường',
+        type: 'Hộ chiếu',
+        encryptedSize: '1 ảnh',
+        updatedAt: '06/12/2026',
+        encryptedFilePath: encGood.encryptedFilePath,
+        ivBase64: encGood.ivBase64,
+      ));
+
+      final recoveryCode = await devA.vaultSync.enableSync(
+        uid: user.uid,
+        vaultPassphrase: 'MatKhauC4AnToan!',
+      );
+      expect(VaultCryptoV2.isValidRecoveryCode(recoveryCode), isTrue);
+      expect(devA.vaultSync.status.value, VaultSyncStatus.error);
+      expect(devA.vaultSync.lastError, isA<StorageUnauthorizedException>());
+
+      // doc_good đã lên server, doc_bad nằm trong pendingPushIds.
+      final serverDocsBefore = await devA.remote.fetchAll(
+        CloudVaultSyncService.vaultDocsCollection(user.uid),
+      );
+      expect(serverDocsBefore.keys, contains('doc_good'));
+      expect(serverDocsBefore.keys, isNot(contains('doc_bad')));
+      final manifestJson =
+          await devA.syncStore.readJson('vault_sync_manifest_${user.uid}');
+      expect(manifestJson?['pendingPushIds'], contains('doc_bad'));
+
+      // Gỡ lỗi quyền và pullAll -> doc_bad được đẩy bù thành công.
+      rejectDocBad = false;
+      await devA.vaultSync.pullAll(uid: user.uid);
+      expect(devA.vaultSync.status.value, VaultSyncStatus.synced);
+      final serverDocsAfter = await devA.remote.fetchAll(
+        CloudVaultSyncService.vaultDocsCollection(user.uid),
+      );
+      expect(serverDocsAfter.keys, containsAll(['doc_good', 'doc_bad']));
+    });
+
+    test(
+        '[Critical #5] pullAll vẫn hoàn tất & bật watch khi 1 tệp .enc thiếu (throwOnNotFound: true); xoá giấy tờ khi Firestore offline KHÔNG xoá Storage trước',
+        () async {
+      final backend = MemoryBackend();
+      final storageBackend = MemoryStorageBackend(throwOnNotFound: true);
+      final devA = _VaultTestDevice(
+        deviceId: 'dev_A',
+        backend: backend,
+        storageBackend: storageBackend,
+      );
+      await devA.init();
+      addTearDown(devA.dispose);
+
+      final user = await devA.signInGoogleAs(
+        email: 'c5@example.com',
+        name: 'Người C5',
+      );
+      devA.state.completeOnboardingCreateNew(
+        fullName: 'Người C5',
+        familyName: 'Nhà C5',
+      );
+      await devA.vaultSync.enableSync(
+        uid: user.uid,
+        vaultPassphrase: 'MatKhauC5AnToan!',
+      );
+
+      final img1 = Uint8List.fromList([..._samplePng, 51]);
+      final img2 = Uint8List.fromList([..._samplePng, 52]);
+      final enc1 =
+          await devA.crypto.encryptBytesAndStore(img1, 'f5_1', docId: 'd_miss');
+      final enc2 =
+          await devA.crypto.encryptBytesAndStore(img2, 'f5_2', docId: 'd_ok');
+      devA.state.addVaultDocument(VaultDocument(
+        id: 'd_miss',
+        title: 'Giấy tờ thiếu tệp Storage',
+        type: 'CCCD',
+        encryptedSize: '1 ảnh',
+        updatedAt: '06/12/2026',
+        encryptedFilePath: enc1.encryptedFilePath,
+        ivBase64: enc1.ivBase64,
+      ));
+      devA.state.addVaultDocument(VaultDocument(
+        id: 'd_ok',
+        title: 'Giấy tờ đủ ảnh',
+        type: 'Hộ chiếu',
+        encryptedSize: '1 ảnh',
+        updatedAt: '06/12/2026',
+        encryptedFilePath: enc2.encryptedFilePath,
+        ivBase64: enc2.ivBase64,
+      ));
+      await _settle();
+
+      // Xoá tay tệp .enc của d_miss trên Storage để giả lập tệp thiếu (StorageNotFoundException).
+      final missPath = storageBackend.paths
+          .firstWhere((p) => p.contains('/d_miss/'));
+      await storageBackend.delete(missPath);
+
+      // Máy B mở khoá & kéo về: KHÔNG huỷ pullAll, tải đủ d_ok, và bật watch nhận doc mới!
+      final devB = _VaultTestDevice(
+        deviceId: 'dev_B',
+        backend: backend,
+        storageBackend: storageBackend,
+      );
+      await devB.init();
+      addTearDown(devB.dispose);
+      await devB.signInGoogleAs(email: 'c5@example.com', name: 'Người C5');
+      devB.state.completeOnboardingCreateNew(
+        fullName: 'Người C5',
+        familyName: 'Nhà B',
+      );
+
+      expect(
+        await devB.vaultSync.unlockOnSecondDevice(
+          uid: user.uid,
+          vaultPassphrase: 'MatKhauC5AnToan!',
+        ),
+        isTrue,
+      );
+      expect(devB.vaultSync.status.value, VaultSyncStatus.synced);
+      expect(devB.state.vaultDocs.map((d) => d.id), containsAll(['d_miss', 'd_ok']));
+      final docOkB = devB.state.vaultDocs.firstWhere((d) => d.id == 'd_ok');
+      expect(
+        await devB.crypto.decryptStoredFile(
+          docOkB.encryptedFilePath!,
+          docOkB.ivBase64!,
+          docId: 'd_ok',
+        ),
+        equals(img2),
+      );
+
+      // Watch đã bật trên máy B: máy A thêm d_watch -> máy B nhận ngay qua watch.
+      devA.state.addVaultDocument(const VaultDocument(
+        id: 'd_watch',
+        title: 'Giấy tờ realtime',
+        type: 'Khác',
+        encryptedSize: '0 ảnh',
+        updatedAt: '06/12/2026',
+      ));
+      await _settle();
+      expect(devB.state.vaultDocs.any((d) => d.id == 'd_watch'), isTrue);
+
+      // Xoá d_ok trên máy A khi Firestore offline (nhưng Storage vẫn online) -> Storage CHƯA bị xoá!
+      final okStoragePath = storageBackend.paths
+          .firstWhere((p) => p.contains('/d_ok/'));
+      devA.remote.offline = true;
+      await devA.state.removeVaultDocument('d_ok');
+      await _settle();
+      expect(storageBackend.contains(okStoragePath), isTrue);
+
+      // Khi Firestore có mạng lại nhưng Storage offline -> tombstone lên Firestore trước,
+      // Storage giữ trong pendingDeletes, sau đó Storage có mạng lại -> dọn sạch.
+      devA.remote.offline = false;
+      storageBackend.offline = true;
+      await devA.vaultSync.flushPending(uid: user.uid);
+      final tomb = await devA.remote.getDoc(
+        CloudVaultSyncService.vaultDocsCollection(user.uid),
+        'd_ok',
+      );
+      expect(tomb?['deleted'], isTrue);
+      expect(tomb?.containsKey('envelopeCipherBase64'), isFalse);
+      expect(storageBackend.contains(okStoragePath), isTrue);
+
+      storageBackend.offline = false;
+      await devA.vaultSync.flushPending(uid: user.uid);
+      expect(storageBackend.contains(okStoragePath), isFalse);
+    });
+
+    test(
+        '[Important #1] trang 0 thiếu tệp cục bộ, trang 1 có tệp -> máy 2 giải mã đúng trang 1 không lệch nonce',
+        () async {
+      final backend = MemoryBackend();
+      final storageBackend = MemoryStorageBackend();
+      final devA = _VaultTestDevice(
+        deviceId: 'dev_A',
+        backend: backend,
+        storageBackend: storageBackend,
+      );
+      await devA.init();
+      addTearDown(devA.dispose);
+      final user = await devA.signInGoogleAs(
+        email: 'i1@example.com',
+        name: 'Người I1',
+      );
+      devA.state.completeOnboardingCreateNew(
+        fullName: 'Người I1',
+        familyName: 'Nhà I1',
+      );
+      await devA.vaultSync.enableSync(
+        uid: user.uid,
+        vaultPassphrase: 'MatKhauImp1Test!',
+      );
+
+      final page0Bytes = Uint8List.fromList([..._samplePng, 60]);
+      final page1Bytes = Uint8List.fromList([..._samplePng, 61, 62]);
+      final encP0 = await devA.crypto.encryptBytesAndStore(
+        page0Bytes,
+        'i1_p0',
+        docId: 'doc_i1',
+      );
+      final encP1 = await devA.crypto.encryptBytesAndStore(
+        page1Bytes,
+        'i1_p1',
+        docId: 'doc_i1',
+      );
+      // Xoá tệp cục bộ của trang 0 để giả lập trang 0 bị thiếu tệp trên đĩa.
+      await devA.crypto.deleteStoredFile(encP0.encryptedFilePath);
+
+      devA.state.addVaultDocument(VaultDocument(
+        id: 'doc_i1',
+        title: 'Giấy tờ lệch trang',
+        type: 'Sổ Đỏ',
+        encryptedSize: '2 ảnh',
+        updatedAt: '06/12/2026',
+        pagePaths: [encP0.encryptedFilePath, encP1.encryptedFilePath],
+        pageIvs: [encP0.ivBase64, encP1.ivBase64],
+      ));
+      await _settle();
+
+      final devB = _VaultTestDevice(
+        deviceId: 'dev_B',
+        backend: backend,
+        storageBackend: storageBackend,
+      );
+      await devB.init();
+      addTearDown(devB.dispose);
+      await devB.signInGoogleAs(email: 'i1@example.com', name: 'Người I1');
+      devB.state.completeOnboardingCreateNew(
+        fullName: 'Người I1',
+        familyName: 'Nhà B',
+      );
+
+      expect(
+        await devB.vaultSync.unlockOnSecondDevice(
+          uid: user.uid,
+          vaultPassphrase: 'MatKhauImp1Test!',
+        ),
+        isTrue,
+      );
+      final docB = devB.state.vaultDocs.firstWhere((d) => d.id == 'doc_i1');
+      expect(docB.pagePaths, hasLength(1));
+      expect(docB.pageIvs, hasLength(1));
+      expect(
+        await devB.crypto.decryptStoredFile(
+          docB.pagePaths.single,
+          docB.pageIvs.single,
+          docId: 'doc_i1',
+        ),
+        equals(page1Bytes),
+      );
+    });
+
+    test(
+        '[Important #2] clearLocalOnSignOut giữa chừng khi refreshAndSyncOnLaunch đang chờ không cho bật lại đồng bộ',
+        () async {
+      final backend = MemoryBackend();
+      final storageBackend = MemoryStorageBackend();
+      final delayedSyncStore = _DelayedKeyValueStore();
+      final devA = _VaultTestDevice(
+        deviceId: 'dev_A',
+        backend: backend,
+        storageBackend: storageBackend,
+        syncStore: delayedSyncStore,
+      );
+      await devA.init();
+      addTearDown(devA.dispose);
+      final user = await devA.signInGoogleAs(
+        email: 'i2@example.com',
+        name: 'Người I2',
+      );
+      devA.state.completeOnboardingCreateNew(
+        fullName: 'Người I2',
+        familyName: 'Nhà I2',
+      );
+      await devA.vaultSync.enableSync(
+        uid: user.uid,
+        vaultPassphrase: 'MatKhauImp2Test!',
+      );
+      await devA.vaultSync.stop();
+
+      // Trường hợp 1: stop() giữa chừng (DEK vẫn còn trong Keystore và manifest.enabled == true)
+      // không được để refreshAndSyncOnLaunch tự bật lại _syncEnabled hay chạy pullAll.
+      final gate1 = Completer<void>();
+      delayedSyncStore.pauseKeyPrefix = 'vault_sync_manifest_';
+      delayedSyncStore.pauseNextRead = gate1;
+
+      final launchFuture1 = devA.vaultSync.refreshAndSyncOnLaunch(uid: user.uid);
+      await Future<void>.delayed(Duration.zero);
+      await devA.vaultSync.stop();
+      gate1.complete();
+      await launchFuture1;
+      await _settle();
+      expect(devA.vaultSync.status.value, VaultSyncStatus.off);
+
+      // Trường hợp 2: clearLocalOnSignOut() giữa chừng khi refreshAndSyncOnLaunch đang chờ.
+      final gate2 = Completer<void>();
+      delayedSyncStore.pauseKeyPrefix = 'vault_sync_manifest_';
+      delayedSyncStore.pauseNextRead = gate2;
+
+      final launchFuture2 = devA.vaultSync.refreshAndSyncOnLaunch(uid: user.uid);
+      await Future<void>.delayed(Duration.zero);
+      await devA.vaultSync.clearLocalOnSignOut();
+      gate2.complete();
+      await launchFuture2;
+      await _settle();
+
+      expect(devA.vaultSync.isSyncEnabled, isFalse);
+      expect(devA.vaultSync.activeUid, isNull);
+      expect(devA.vaultSync.status.value, VaultSyncStatus.off);
+    });
+
+    test(
+        '[Important #3] resetPassphraseWithRecoveryCode bật đầy đủ trạng thái đồng bộ; lần mở sau không rơi lại vào needsUnlock dù pullAll offline',
+        () async {
+      final backend = MemoryBackend();
+      final storageBackend = MemoryStorageBackend();
+      final devA = _VaultTestDevice(
+        deviceId: 'dev_A',
+        backend: backend,
+        storageBackend: storageBackend,
+      );
+      await devA.init();
+      addTearDown(devA.dispose);
+      final user = await devA.signInGoogleAs(
+        email: 'i3@example.com',
+        name: 'Người I3',
+      );
+      devA.state.completeOnboardingCreateNew(
+        fullName: 'Người I3',
+        familyName: 'Nhà I3',
+      );
+      final recoveryCode = await devA.vaultSync.enableSync(
+        uid: user.uid,
+        vaultPassphrase: 'MatKhauGocI3!',
+      );
+      devA.state.addVaultDocument(const VaultDocument(
+        id: 'd_i3',
+        title: 'Giấy tờ I3',
+        type: 'CCCD',
+        encryptedSize: '0 ảnh',
+        updatedAt: '06/12/2026',
+      ));
+      await _settle();
+
+      // Máy B dùng Mã dự phòng đặt lại mật khẩu rồi bị mất mạng ngay trước khi pullAll.
+      final syncStoreB = MemoryKeyValueStore();
+      final keyStorageB = MemoryVaultKeyStorage();
+      final devB1 = _VaultTestDevice(
+        deviceId: 'dev_B',
+        backend: backend,
+        storageBackend: storageBackend,
+        syncStore: syncStoreB,
+        keyStorage: keyStorageB,
+      );
+      await devB1.init();
+      addTearDown(devB1.dispose);
+      await devB1.signInGoogleAs(email: 'i3@example.com', name: 'Người I3');
+      devB1.state.completeOnboardingCreateNew(
+        fullName: 'Người I3',
+        familyName: 'Nhà B',
+      );
+
+      await devB1.vaultSync.resetPassphraseWithRecoveryCode(
+        uid: user.uid,
+        recoveryCode: recoveryCode,
+        newPassphrase: 'MatKhauMoiI3!!',
+      );
+      expect(devB1.vaultSync.isSyncEnabled, isTrue);
+      expect(devB1.vaultSync.activeUid, user.uid);
+      expect(devB1.vaultSync.remoteVaultExists, isTrue);
+
+      devB1.remote.offline = true;
+      await devB1.vaultSync.pullAll(uid: user.uid);
+      expect(devB1.vaultSync.status.value, VaultSyncStatus.offline);
+      await devB1.vaultSync.stop();
+
+      // Giả lập mở lại app trên máy B (cùng syncStore + keyStorage): KHÔNG được rơi lại needsUnlock!
+      final devB2 = _VaultTestDevice(
+        deviceId: 'dev_B',
+        backend: backend,
+        storageBackend: storageBackend,
+        syncStore: syncStoreB,
+        keyStorage: keyStorageB,
+      );
+      await devB2.init();
+      addTearDown(devB2.dispose);
+      await devB2.signInGoogleAs(email: 'i3@example.com', name: 'Người I3');
+      devB2.state.completeOnboardingCreateNew(
+        fullName: 'Người I3',
+        familyName: 'Nhà B',
+      );
+
+      devB2.remote.offline = true;
+      await devB2.vaultSync.refreshAndSyncOnLaunch(uid: user.uid);
+      expect(devB2.vaultSync.status.value, isNot(VaultSyncStatus.needsUnlock));
+      expect(devB2.vaultSync.status.value, VaultSyncStatus.offline);
+      expect(devB2.vaultSync.isSyncEnabled, isTrue);
+
+      devB2.remote.offline = false;
+      await devB2.vaultSync.syncIfReady();
+      expect(devB2.vaultSync.status.value, VaultSyncStatus.synced);
+      expect(devB2.state.vaultDocs.any((d) => d.id == 'd_i3'), isTrue);
+    });
+
+    test(
+        '[Important #4] chạy PBKDF2 qua compute(...) isolate thật khi iterations > 2000 cho đủ 5 thao tác khoá',
+        () async {
+      final backend = MemoryBackend();
+      final storageBackend = MemoryStorageBackend();
+      final devA = _VaultTestDevice(
+        deviceId: 'dev_ISO_A',
+        backend: backend,
+        storageBackend: storageBackend,
+      );
+      await devA.init(pbkdf2Iterations: 2500);
+      addTearDown(devA.dispose);
+      final user = await devA.signInGoogleAs(
+        email: 'iso@example.com',
+        name: 'Isolate',
+      );
+      devA.state.completeOnboardingCreateNew(
+        fullName: 'Isolate',
+        familyName: 'Nhà ISO',
+      );
+
+      final recoveryCode = await devA.vaultSync.enableSync(
+        uid: user.uid,
+        vaultPassphrase: 'MatKhauIsolate1!',
+      );
+      expect(VaultCryptoV2.isValidRecoveryCode(recoveryCode), isTrue);
+
+      final devB = _VaultTestDevice(
+        deviceId: 'dev_ISO_B',
+        backend: backend,
+        storageBackend: storageBackend,
+      );
+      await devB.init(pbkdf2Iterations: 2500);
+      addTearDown(devB.dispose);
+      await devB.signInGoogleAs(email: 'iso@example.com', name: 'Isolate');
+      devB.state.completeOnboardingCreateNew(
+        fullName: 'Isolate',
+        familyName: 'Nhà B',
+      );
+
+      await expectLater(
+        () => devB.vaultSync.unlockOnSecondDevice(
+          uid: user.uid,
+          vaultPassphrase: 'SaiMatKhauIso!',
+        ),
+        throwsA(isA<VaultCryptoException>()),
+      );
+      expect(
+        await devB.vaultSync.unlockOnSecondDevice(
+          uid: user.uid,
+          vaultPassphrase: 'MatKhauIsolate1!',
+        ),
+        isTrue,
+      );
+
+      await devB.vaultSync.changePassphrase(
+        uid: user.uid,
+        currentPassphraseOrRecovery: 'MatKhauIsolate1!',
+        newPassphrase: 'MatKhauIsolate2!',
+      );
+      await devB.vaultSync.resetPassphraseWithRecoveryCode(
+        uid: user.uid,
+        recoveryCode: recoveryCode,
+        newPassphrase: 'MatKhauIsolate3!',
+      );
+
+      final devC = _VaultTestDevice(
+        deviceId: 'dev_ISO_C',
+        backend: backend,
+        storageBackend: storageBackend,
+      );
+      await devC.init(pbkdf2Iterations: 2500);
+      addTearDown(devC.dispose);
+      await devC.signInGoogleAs(email: 'iso@example.com', name: 'Isolate');
+      devC.state.completeOnboardingCreateNew(
+        fullName: 'Isolate',
+        familyName: 'Nhà C',
+      );
+      expect(
+        await devC.vaultSync.unlockOnSecondDevice(
+          uid: user.uid,
+          vaultPassphrase: 'MatKhauIsolate3!',
+        ),
+        isTrue,
+      );
+    });
+
+    test(
+        '[Minor #2 & #5] parseRecoveryInput hỗ trợ khoảng trắng và pullAll lần 2 không đổi không gọi notifyListeners thừa',
+        () async {
+      expect(
+        CloudVaultSyncService.parseRecoveryInput(
+          'giaky://vault-recovery?code=ABCD EFGH JKLM NPQR STUV WXYZ',
+        ),
+        'ABCD EFGH JKLM NPQR STUV WXYZ',
+      );
+
+      final backend = MemoryBackend();
+      final storageBackend = MemoryStorageBackend();
+      final devA = _VaultTestDevice(
+        deviceId: 'dev_A',
+        backend: backend,
+        storageBackend: storageBackend,
+      );
+      await devA.init();
+      addTearDown(devA.dispose);
+      final user = await devA.signInGoogleAs(
+        email: 'm5@example.com',
+        name: 'Minor 5',
+      );
+      devA.state.completeOnboardingCreateNew(
+        fullName: 'Minor 5',
+        familyName: 'Nhà M5',
+      );
+      await devA.vaultSync.enableSync(
+        uid: user.uid,
+        vaultPassphrase: 'MatKhauMinor5!!',
+      );
+      devA.state.addVaultDocument(const VaultDocument(
+        id: 'd_m5',
+        title: 'Giấy tờ không đổi',
+        type: 'CCCD',
+        encryptedSize: '0 ảnh',
+        updatedAt: '06/12/2026',
+        updatedAtIso: '2026-12-06T10:00:00.000Z',
+      ));
+      await _settle();
+
+      await devA.vaultSync.pullAll(uid: user.uid);
+      var notifyCount = 0;
+      void listener() => notifyCount++;
+      devA.state.addListener(listener);
+      addTearDown(() => devA.state.removeListener(listener));
+
+      await devA.vaultSync.pullAll(uid: user.uid);
+      expect(notifyCount, 0);
+    });
+
+    testWidgets(
+        '[Critical #1 UI, Important #5, Minor #1] chặn bật đồng bộ khi mất mạng, PopScope chặn Back trước khi xác nhận, SnackBar báo đúng trạng thái offline và chỉ dùng uid khi currentUser != null',
+        (tester) async {
+      final backend = MemoryBackend();
+      final storageBackend = MemoryStorageBackend();
+      final devA = _VaultTestDevice(
+        deviceId: 'dev_UI_FIX',
+        backend: backend,
+        storageBackend: storageBackend,
+      );
+      await devA.init();
+      try {
+        devA.state.completeOnboardingCreateNew(
+          fullName: 'Người UI',
+          familyName: 'Nhà UI',
+        );
+        // [Minor #1] Chưa đăng nhập Firebase Auth nhưng authAccount có cloudUid cũ -> không được hiện nút bật đồng bộ.
+        devA.state.bindCloudIdentity(
+          uid: 'stale_uid',
+          personId: 'p1',
+          level: SpaceAccessLevel.admin,
+          familyId: 'F1',
+        );
+        devA.state.updateAppPin('2468');
+        devA.state.setSpace(AppSpace.personal);
+        devA.state.markSecurityUnlocked();
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: CloudScope(
+              services: devA.cloud,
+              child: FamilyHubScope(
+                state: devA.state,
+                child: const Scaffold(body: VaultScreen()),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Bật đồng bộ Két'), findsNothing);
+        expect(
+          find.textContaining('Đăng nhập tài khoản ở Cài đặt'),
+          findsOneWidget,
+        );
+
+        // Đăng nhập thật rồi bật offline -> bấm "Bật đồng bộ Két" phải báo cần mạng và KHÔNG mở sheet tạo khoá mới.
+        final user = await devA.signInGoogleAs(
+          email: 'uifix@example.com',
+          name: 'Người UI',
+        );
+        devA.state.bindCloudIdentity(
+          uid: user.uid,
+          personId: 'p1',
+          level: SpaceAccessLevel.admin,
+          familyId: 'F1',
+        );
+        devA.state.syncFromFirebaseUser(user);
+        devA.remote.offline = true;
+        await tester.pumpAndSettle();
+
+        expect(find.text('Bật đồng bộ Két'), findsOneWidget);
+        await tester.tap(find.text('Bật đồng bộ Két'));
+        await tester.pumpAndSettle();
+        expect(find.text('Thiết lập Mật khẩu Két'), findsNothing);
+        expect(
+          find.textContaining('Cần kết nối mạng để kiểm tra Két đồng bộ'),
+          findsOneWidget,
+        );
+
+        // Có mạng lại -> bật đồng bộ -> trên sheet Mã dự phòng, nút Back (maybePop) bị chặn khi chưa xác nhận.
+        devA.remote.offline = false;
+        await tester.tap(find.text('Bật đồng bộ Két'));
+        await tester.pumpAndSettle();
+        final fields = find.byType(TextField);
+        await tester.enterText(fields.at(0), 'MatKhauPopScope1!');
+        await tester.enterText(fields.at(1), 'MatKhauPopScope1!');
+        await tester.tap(find.text('Tạo khoá và bật đồng bộ'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Mã dự phòng 24 ký tự'), findsOneWidget);
+        final sheetNav = Navigator.of(
+          tester.element(find.text('Mã dự phòng 24 ký tự')),
+        );
+        final poppedBeforeConfirm = await sheetNav.maybePop();
+        await tester.pumpAndSettle();
+        // PopScope chặn đóng sheet và đánh dấu sự kiện Back đã được xử lý (true).
+        expect(poppedBeforeConfirm, isTrue);
+        expect(find.text('Mã dự phòng 24 ký tự'), findsOneWidget);
+        expect(
+          find.text('Hãy xác nhận bạn đã lưu Mã dự phòng trước khi đóng.'),
+          findsOneWidget,
+        );
+
+        // Xác nhận đã lưu rồi đóng được.
+        await tester.ensureVisible(
+          find.text('Tôi đã lưu Mã dự phòng ở nơi an toàn'),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Tôi đã lưu Mã dự phòng ở nơi an toàn'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Hoàn tất'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Hoàn tất'));
+        await tester.pumpAndSettle();
+        expect(find.text('Mã dự phòng 24 ký tự'), findsNothing);
+
+        // [Important #5] Mất mạng rồi bấm menu ⋮ -> "Đồng bộ ngay" phải hiện thông báo mất mạng, không nói "Đã đồng bộ".
+        devA.remote.offline = true;
+        await tester.tap(find.byIcon(Icons.more_vert_rounded));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Đồng bộ ngay'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Mất mạng, sẽ tự đồng bộ khi có mạng lại.'),
+          findsOneWidget,
+        );
+        expect(find.text('Đã đồng bộ Két giấy tờ.'), findsNothing);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      } finally {
         await _awaitInWidgetTest(tester, devA.dispose());
       }
     });
