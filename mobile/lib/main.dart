@@ -8,6 +8,7 @@ import 'core/auth/firebase_auth_service.dart';
 import 'core/cloud/cloud_clan_service.dart';
 import 'core/cloud/cloud_family_service.dart';
 import 'core/cloud/cloud_scope.dart';
+import 'core/cloud/cloud_vault_sync_service.dart';
 import 'core/cloud/firebase_bootstrap.dart';
 import 'core/cloud/invite_redeem_client.dart';
 import 'core/cloud/sos_alert_service.dart';
@@ -21,6 +22,7 @@ import 'core/media/storage_backend.dart';
 import 'core/notifications/local_alarm_service.dart';
 import 'core/notifications/notification_deep_link.dart';
 import 'core/notifications/push_token_service.dart';
+import 'core/security/vault_crypto_v2.dart';
 import 'core/state/app_state.dart';
 import 'core/storage/local_database.dart';
 import 'core/sync/firestore_remote_store.dart';
@@ -107,6 +109,8 @@ Future<CloudServices> buildCloudServicesWith({
   CloudMediaService? media,
   StorageBackend? storageBackend,
   MediaLocalCache? mediaCache,
+  CloudVaultSyncService? vaultSync,
+  int vaultPbkdf2Iterations = VaultCryptoV2.defaultPbkdf2Iterations,
 }) async {
   await migrateSyncKeys(
     appStore,
@@ -165,18 +169,30 @@ Future<CloudServices> buildCloudServicesWith({
         deviceId: deviceId,
         auth: auth,
       );
+  final resolvedStorageBackend = storageBackend ??
+      (FirebaseBootstrap.isReady
+          ? FirebaseStorageBackend()
+          : MemoryStorageBackend());
   final resolvedMedia = media ??
       CloudMediaService(
-        storage: storageBackend ??
-            (FirebaseBootstrap.isReady
-                ? FirebaseStorageBackend()
-                : MemoryStorageBackend()),
+        storage: resolvedStorageBackend,
         cache: mediaCache ??
             (syncStore is MemoryKeyValueStore
                 ? MemoryMediaLocalCache()
                 : createPlatformMediaLocalCache()),
         queue: MediaUploadQueue(store: syncStore),
       );
+  final resolvedVaultSync = vaultSync ??
+      CloudVaultSyncService(
+        remote: remote,
+        storage: resolvedStorageBackend,
+        state: state,
+        local: syncStore,
+        deviceId: deviceId,
+        auth: auth,
+        pbkdf2Iterations: vaultPbkdf2Iterations,
+      );
+  resolvedVaultSync.attachToState();
   state.mediaService = resolvedMedia;
   state.onClearSpaceMediaCache = (spaceScope, spaceId) =>
       unawaited(resolvedMedia.clearLocalCacheForSpace(spaceScope, spaceId));
@@ -201,6 +217,7 @@ Future<CloudServices> buildCloudServicesWith({
     push: resolvedPush,
     sosAlerts: resolvedSosAlerts,
     media: resolvedMedia,
+    vaultSync: resolvedVaultSync,
   );
 }
 
@@ -341,6 +358,8 @@ class _FamilyHubAppState extends State<FamilyHubApp>
             unawaited(cloud.sync.stop());
             final clanSync = cloud.clanSync;
             if (clanSync != null) unawaited(clanSync.stop());
+            final vaultSync = cloud.vaultSync;
+            if (vaultSync != null) unawaited(vaultSync.stop());
             return;
           }
           if (!_state.needsOnboarding || _state.isAnyCloudBound) {
@@ -349,6 +368,8 @@ class _FamilyHubAppState extends State<FamilyHubApp>
           if (_state.isAnyCloudBound && _state.cloudSessionExpired) {
             _state.setCloudSessionExpired(false);
             unawaited(_resumeSync());
+          } else {
+            unawaited(_resumeVaultSync(cloud));
           }
         } else {
           if (_state.isAnyCloudBound) {
@@ -356,11 +377,41 @@ class _FamilyHubAppState extends State<FamilyHubApp>
             unawaited(cloud.sync.stop());
             final clanSync = cloud.clanSync;
             if (clanSync != null) unawaited(clanSync.stop());
+            final vaultSync = cloud.vaultSync;
+            if (vaultSync != null) unawaited(vaultSync.stop());
+          } else {
+            final vaultSync = cloud.vaultSync;
+            if (vaultSync != null) unawaited(vaultSync.stop());
           }
         }
       });
     }
     unawaited(_resumeSync());
+    if (cloud != null) {
+      unawaited(_resumeVaultSync(cloud));
+    }
+  }
+
+  Future<void> _resumeVaultSync(CloudServices cloud) async {
+    final vaultSync = cloud.vaultSync;
+    if (vaultSync == null ||
+        _state.isExploreMode ||
+        _state.cloudSessionExpired ||
+        (_state.needsOnboarding && !_state.isAnyCloudBound)) {
+      return;
+    }
+    final user = cloud.auth.currentUser;
+    if (user == null) return;
+    final expectedUid = _state.authAccount.cloudUid;
+    if (_state.isAnyCloudBound &&
+        expectedUid != null &&
+        expectedUid.isNotEmpty &&
+        user.uid != expectedUid) {
+      return;
+    }
+    try {
+      await vaultSync.refreshAndSyncOnLaunch(uid: user.uid);
+    } catch (_) {}
   }
 
   /// Máy đã gắn một nhà hoặc họ trên server: bật lại đồng bộ. Lỗi thì trạng
@@ -383,6 +434,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
       _state.setCloudSessionExpired(true);
       await cloud.sync.stop();
       await cloud.clanSync?.stop();
+      await cloud.vaultSync?.stop();
       return;
     }
     _state.setCloudSessionExpired(false);
@@ -406,6 +458,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     unawaited(_verifyCloudSession(cloud));
     unawaited(_syncPushIfReady(cloud));
     _flushMediaIfReady(cloud);
+    unawaited(_resumeVaultSync(cloud));
   }
 
   void _handleForegroundPush(Map<String, dynamic> msg) {
@@ -699,6 +752,10 @@ class _FamilyHubAppState extends State<FamilyHubApp>
       unawaited(_state.refreshLocationIfStale());
       unawaited(_syncPushIfReady(widget.cloud, force: true));
       _flushMediaIfReady(widget.cloud);
+      final vaultSync = widget.cloud?.vaultSync;
+      if (vaultSync != null && !_state.cloudSessionExpired) {
+        unawaited(vaultSync.syncIfReady());
+      }
     }
     if ((state == AppLifecycleState.paused ||
             state == AppLifecycleState.hidden) &&
@@ -730,6 +787,8 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     if (sync != null) unawaited(sync.stop());
     final clanSync = widget.cloud?.clanSync;
     if (clanSync != null) unawaited(clanSync.stop());
+    final vaultSync = widget.cloud?.vaultSync;
+    if (vaultSync != null) unawaited(vaultSync.stop());
     final push = widget.cloud?.push;
     if (push != null) unawaited(push.dispose());
     if (widget.initialState == null) {

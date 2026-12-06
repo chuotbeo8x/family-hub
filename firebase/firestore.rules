@@ -235,10 +235,33 @@ service cloud.firestore {
       }
 
       // Dữ liệu đồng bộ. Không có collection lồng sâu hơn.
+      // Tuyệt đối chặn Két bảo mật (vaultDocs, vaultAuditLogs, emergencyGrant, vaultMeta) khỏi families/.
       match /{coll}/{docId} {
-        allow read: if !(coll in ['members', 'directMessages', 'sosAlerts', 'sentReminders'])
+        allow read: if !(coll in [
+            'members',
+            'invites',
+            'audit',
+            'directMessages',
+            'sosAlerts',
+            'sentReminders',
+            'vaultDocs',
+            'vaultAuditLogs',
+            'emergencyGrant',
+            'vaultMeta'
+          ])
           && isMember(fid);
-        allow write: if !(coll in ['members', 'directMessages', 'sosAlerts', 'sentReminders'])
+        allow write: if !(coll in [
+            'members',
+            'invites',
+            'audit',
+            'directMessages',
+            'sosAlerts',
+            'sentReminders',
+            'vaultDocs',
+            'vaultAuditLogs',
+            'emergencyGrant',
+            'vaultMeta'
+          ])
           && isMember(fid)
           && (!adminOnly(coll) || levelOf(fid) == 'admin')
           && (levelOf(fid) != 'senior' || seniorWritable(coll))
@@ -584,6 +607,60 @@ service cloud.firestore {
         || (c is string && c.size() > 0);
     }
 
+    function validEncryptedBlock(b) {
+      return b is map
+        && b.keys().hasOnly(['nonceBase64', 'cipherBase64', 'tagBase64'])
+        && b.get('nonceBase64', '') is string && b.nonceBase64.size() > 0
+        && b.get('cipherBase64', '') is string && b.cipherBase64.size() > 0
+        && b.get('tagBase64', '') is string && b.tagBase64.size() > 0;
+    }
+
+    function validVaultMetaWrite() {
+      let d = request.resource.data;
+      return d.keys().hasOnly([
+          'version',
+          'saltBase64',
+          'iterations',
+          'wrappedByPassphrase',
+          'wrappedByRecovery',
+          'updatedAtIso',
+          '_by',
+          '_at'
+        ])
+        && d.get('version', 0) == 2
+        && d.get('saltBase64', '') is string && d.saltBase64.size() > 0
+        && d.get('iterations', 0) is int && d.iterations > 0
+        && validEncryptedBlock(d.get('wrappedByPassphrase', null))
+        && validEncryptedBlock(d.get('wrappedByRecovery', null));
+    }
+
+    function validVaultDocWrite(docId) {
+      let d = request.resource.data;
+      let deleted = d.get('deleted', false);
+      return d.keys().hasOnly([
+          'id',
+          'version',
+          'updatedAtIso',
+          'deleted',
+          'envelopeIvBase64',
+          'envelopeCipherBase64',
+          'envelopeTagBase64',
+          '_by',
+          '_at'
+        ])
+        && d.get('version', 0) == 2
+        && (!('id' in d) || d.id == docId)
+        && deleted is bool
+        && d.get('updatedAtIso', '') is string && d.updatedAtIso.size() > 0
+        && (deleted == true
+            || (d.get('envelopeIvBase64', '') is string
+                && d.envelopeIvBase64.size() > 0
+                && d.get('envelopeCipherBase64', '') is string
+                && d.envelopeCipherBase64.size() > 0
+                && d.get('envelopeTagBase64', '') is string
+                && d.envelopeTagBase64.size() > 0));
+    }
+
     match /users/{uid} {
       allow read, delete: if signedIn() && uid == request.auth.uid;
 
@@ -598,6 +675,23 @@ service cloud.firestore {
 
       match /devices/{deviceId} {
         allow read, write: if signedIn() && uid == request.auth.uid;
+      }
+
+      // Két bảo mật E2EE riêng theo tài khoản: tuyệt đối chỉ chính chủ uid đọc/ghi,
+      // không có ngoại lệ cho quản trị gia đình hay dòng họ.
+      match /vaultMeta/{id} {
+        allow read, delete: if signedIn() && uid == request.auth.uid;
+        allow create, update: if signedIn()
+          && uid == request.auth.uid
+          && id == 'keyBundle'
+          && validVaultMetaWrite();
+      }
+
+      match /vaultDocs/{docId} {
+        allow read, delete: if signedIn() && uid == request.auth.uid;
+        allow create, update: if signedIn()
+          && uid == request.auth.uid
+          && validVaultDocWrite(docId);
       }
     }
 

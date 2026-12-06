@@ -519,13 +519,20 @@ class SyncEngine {
     } catch (_) {}
     if (gen != _gen) return;
     if (saved != null) {
-      if (_space.scope == SyncScope.family &&
-          saved['familyMessages'] is List) {
+      if (vaultPrivateKeys.any(saved.containsKey) ||
+          (_space.scope == SyncScope.family &&
+              saved['familyMessages'] is List)) {
         saved = Map<String, dynamic>.from(saved);
-        saved['familyMessages'] = [
-          for (final item in saved['familyMessages'] as List)
-            if (item is! Map || item['channel'] != 'direct') item,
-        ];
+        for (final k in vaultPrivateKeys) {
+          saved.remove(k);
+        }
+        if (_space.scope == SyncScope.family &&
+            saved['familyMessages'] is List) {
+          saved['familyMessages'] = [
+            for (final item in saved['familyMessages'] as List)
+              if (item is! Map || item['channel'] != 'direct') item,
+          ];
+        }
       }
       _shadow = saved;
       _shadowFromDisk = true;

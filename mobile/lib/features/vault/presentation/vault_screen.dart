@@ -13,6 +13,7 @@ import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../care/presentation/care_screens.dart';
 import '../../../core/widgets/member_picker.dart';
+import 'vault_sync_sheets.dart';
 
 typedef VaultTempShareCallback = Future<void> Function(
   List<XFile> files, {
@@ -1061,6 +1062,13 @@ class _VaultScreenState extends State<VaultScreen> {
                   ),
                 ),
               ],
+              if (canAccessVault) ...[
+                const SizedBox(height: HubSpacing.sm),
+                VaultCloudSyncCard(
+                  state: state,
+                  showEnablePrompt: false,
+                ),
+              ],
             ],
           );
         }
@@ -1171,6 +1179,10 @@ class _VaultScreenState extends State<VaultScreen> {
               ),
             ],
             const SizedBox(height: HubSpacing.sm),
+            VaultCloudSyncCard(
+              state: state,
+              showEnablePrompt: true,
+            ),
             if (docs.isEmpty)
               SoftSurfaceCard(
                 padding: const EdgeInsets.all(20),

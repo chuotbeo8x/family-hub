@@ -48,11 +48,12 @@ void main() {
     expect(scopeOfItem(r, {'spaceOwner': 'la'}), SyncScope.family);
   });
 
-  test('vaultDocs, sosLog la localOnly bat ke noi dung', () {
-    for (final k in ['vaultDocs', 'sosLog']) {
+  test('vaultDocs, vaultAuditLogs, emergencyGrant, sosLog la localOnly bat ke noi dung', () {
+    for (final k in ['vaultDocs', 'vaultAuditLogs', 'emergencyGrant', 'sosLog']) {
       final r = syncRoutes[k]!;
       expect(r.defaultScope, SyncScope.localOnly);
       expect(scopeOfItem(r, {'spaceOwner': 'family'}), SyncScope.localOnly);
+      expect(scopeOfItem(r, {'spaceOwner': 'clan'}), SyncScope.localOnly);
     }
   });
 

@@ -16,6 +16,7 @@ import '../storage/local_database.dart';
 import '../sync/sync_engine.dart';
 import 'cloud_clan_service.dart';
 import 'cloud_family_service.dart';
+import 'cloud_vault_sync_service.dart';
 import 'invite_redeem_client.dart';
 import 'sos_alert_service.dart';
 
@@ -30,6 +31,7 @@ class CloudServices {
     this.push,
     this.sosAlerts,
     this.media,
+    this.vaultSync,
   });
 
   final AuthService auth;
@@ -41,10 +43,12 @@ class CloudServices {
   final PushTokenService? push;
   final SosAlertService? sosAlerts;
   final CloudMediaService? media;
+  final CloudVaultSyncService? vaultSync;
 
   Future<void> signOutAndClear() async {
     final uid = family.currentUidOrNull ?? auth.currentUser?.uid;
     await push?.unregisterCurrentDevice(uid);
+    await vaultSync?.clearLocalOnSignOut();
     await clan?.signOutAndClearClan();
     await family.signOutAndClear();
     await media?.clearAll();

@@ -518,3 +518,251 @@ describe('Đường dẫn khác', () => {
     await assertFails(getDocs(collection(f, 'users')));
   });
 });
+
+describe('Két bảo mật riêng theo tài khoản (users/{uid}/vault*) và chặn ở families/clans', () => {
+  const validEncryptedBlock = () => ({
+    nonceBase64: 'AAAAAAAAAAAAAAAA',
+    cipherBase64: 'BBBBBBBBBBBBBBBBBBBBBBBB',
+    tagBase64: 'CCCCCCCCCCCCCCCCCCCCCC==',
+  });
+
+  const validKeyBundle = () => ({
+    version: 2,
+    saltBase64: 'U0FMVDEyMzQ1Njc4OTAxMg==',
+    iterations: 210000,
+    wrappedByPassphrase: validEncryptedBlock(),
+    wrappedByRecovery: validEncryptedBlock(),
+    updatedAtIso: '2026-12-06T10:00:00.000Z',
+    ...stamp(),
+  });
+
+  const validVaultDoc = (id = 'v1') => ({
+    id,
+    version: 2,
+    updatedAtIso: '2026-12-06T10:00:00.000Z',
+    deleted: false,
+    envelopeIvBase64: 'AAAAAAAAAAAAAAAA',
+    envelopeCipherBase64: 'ZW5jcnlwdGVkX2pzb25fcGF5bG9hZA==',
+    envelopeTagBase64: 'CCCCCCCCCCCCCCCCCCCCCC==',
+    ...stamp(),
+  });
+
+  it('chính chủ uid đọc, ghi, cập nhật và xoá được users/{uid}/vaultMeta/keyBundle và users/{uid}/vaultDocs/{docId}', async () => {
+    const owner = db('member');
+
+    await assertSucceeds(
+      setDoc(doc(owner, 'users/member/vaultMeta/keyBundle'), validKeyBundle()),
+    );
+    await assertSucceeds(
+      getDoc(doc(owner, 'users/member/vaultMeta/keyBundle')),
+    );
+    await assertSucceeds(
+      updateDoc(doc(owner, 'users/member/vaultMeta/keyBundle'), {
+        wrappedByPassphrase: validEncryptedBlock(),
+        updatedAtIso: '2026-12-06T10:05:00.000Z',
+        ...stamp(),
+      }),
+    );
+
+    await assertSucceeds(
+      setDoc(doc(owner, 'users/member/vaultDocs/v1'), validVaultDoc('v1')),
+    );
+    await assertSucceeds(getDoc(doc(owner, 'users/member/vaultDocs/v1')));
+    await assertSucceeds(getDocs(collection(owner, 'users/member/vaultDocs')));
+    await assertSucceeds(
+      setDoc(doc(owner, 'users/member/vaultDocs/v1'), {
+        id: 'v1',
+        version: 2,
+        updatedAtIso: '2026-12-06T10:10:00.000Z',
+        deleted: true,
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(deleteDoc(doc(owner, 'users/member/vaultDocs/v1')));
+    await assertSucceeds(
+      deleteDoc(doc(owner, 'users/member/vaultMeta/keyBundle')),
+    );
+  });
+
+  it('chặn lưu DEK trần, mật khẩu hoặc metadata plaintext lên users/{uid}/vaultMeta và vaultDocs', async () => {
+    const owner = db('member');
+
+    // vaultMeta chứa DEK trần hoặc mật khẩu hoặc thiếu gói bọc -> bị chặn.
+    await assertFails(
+      setDoc(doc(owner, 'users/member/vaultMeta/keyBundle'), {
+        ...validKeyBundle(),
+        dek: 'plaintext-dek',
+      }),
+    );
+    await assertFails(
+      setDoc(doc(owner, 'users/member/vaultMeta/keyBundle'), {
+        ...validKeyBundle(),
+        passphrase: 'MatKhauKetPlaintext',
+      }),
+    );
+    await assertFails(
+      setDoc(doc(owner, 'users/member/vaultMeta/keyBundle'), {
+        ...validKeyBundle(),
+        recoveryCode: 'ABCD-EFGH-JKLM-NPQR-STUV-WXYZ',
+      }),
+    );
+    await assertFails(
+      setDoc(doc(owner, 'users/member/vaultMeta/keyBundle'), {
+        version: 2,
+        saltBase64: 'abc',
+        iterations: 210000,
+        ...stamp(),
+      }),
+    );
+
+    // vaultDocs chứa trường chữ thường (title/docNumber/ownerName/note) hoặc thiếu bản mã khi deleted=false -> bị chặn.
+    await assertFails(
+      setDoc(doc(owner, 'users/member/vaultDocs/v_plain'), {
+        ...validVaultDoc('v_plain'),
+        title: 'CCCD Nguyễn Văn A',
+      }),
+    );
+    await assertFails(
+      setDoc(doc(owner, 'users/member/vaultDocs/v_plain2'), {
+        ...validVaultDoc('v_plain2'),
+        docNumber: '001190012345',
+      }),
+    );
+    await assertFails(
+      setDoc(doc(owner, 'users/member/vaultDocs/v_missing_enc'), {
+        id: 'v_missing_enc',
+        version: 2,
+        updatedAtIso: '2026-12-06T10:00:00.000Z',
+        deleted: false,
+        ...stamp(),
+      }),
+    );
+  });
+
+  it('người khác (kể cả admin cùng nhà, admin nhà khác, admin họ, người lạ, chưa đăng nhập) bị PERMISSION_DENIED với users/{uid}/vault*', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const f = ctx.firestore() as unknown as Firestore;
+      await setDoc(doc(f, 'clans/C1'), {
+        name: 'Họ 1',
+        createdBy: 'clanAdmin',
+        createdAt: '2026-12-01T00:00:00.000Z',
+      });
+      await setDoc(doc(f, 'clans/C1/members/clanAdmin'), {
+        personId: 'p_ca',
+        name: 'Trưởng họ',
+        level: 'admin',
+        duties: [],
+        branchKey: 'chi 1',
+        joinedAt: '2026-12-01T00:00:00.000Z',
+      });
+      await setDoc(doc(f, 'clans/C1/members/member'), {
+        personId: 'p_cm',
+        name: 'Thành viên',
+        level: 'member',
+        duties: [],
+        branchKey: 'chi 1',
+        joinedAt: '2026-12-01T00:00:00.000Z',
+      });
+      await setDoc(doc(f, 'users/member/vaultMeta/keyBundle'), validKeyBundle());
+      await setDoc(doc(f, 'users/member/vaultDocs/v1'), validVaultDoc('v1'));
+    });
+
+    for (const other of [
+      db('admin'), // admin cùng gia đình F1
+      db('senior'), // thành viên khác cùng gia đình F1
+      db('admin2'), // admin gia đình khác F2
+      db('clanAdmin'), // admin cùng dòng họ C1
+      db('stranger'),
+      anon(),
+    ]) {
+      await assertFails(
+        getDoc(doc(other, 'users/member/vaultMeta/keyBundle')),
+      );
+      await assertFails(
+        getDocs(collection(other, 'users/member/vaultMeta')),
+      );
+      await assertFails(
+        setDoc(doc(other, 'users/member/vaultMeta/keyBundle'), validKeyBundle()),
+      );
+      await assertFails(
+        updateDoc(doc(other, 'users/member/vaultMeta/keyBundle'), {
+          updatedAtIso: '2026-12-06T11:00:00.000Z',
+          ...stamp(),
+        }),
+      );
+      await assertFails(
+        deleteDoc(doc(other, 'users/member/vaultMeta/keyBundle')),
+      );
+
+      await assertFails(getDoc(doc(other, 'users/member/vaultDocs/v1')));
+      await assertFails(getDocs(collection(other, 'users/member/vaultDocs')));
+      await assertFails(
+        setDoc(doc(other, 'users/member/vaultDocs/v2'), validVaultDoc('v2')),
+      );
+      await assertFails(
+        updateDoc(doc(other, 'users/member/vaultDocs/v1'), {
+          deleted: true,
+          ...stamp(),
+        }),
+      );
+      await assertFails(deleteDoc(doc(other, 'users/member/vaultDocs/v1')));
+    }
+  });
+
+  it('mọi thao tác đọc/ghi vaultDocs, vaultAuditLogs, emergencyGrant vào families/{fid} hoặc clans/{cid} đều bị PERMISSION_DENIED (kể cả admin)', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const f = ctx.firestore() as unknown as Firestore;
+      await setDoc(doc(f, 'clans/C1'), {
+        name: 'Họ 1',
+        createdBy: 'clanAdmin',
+        createdAt: '2026-12-01T00:00:00.000Z',
+      });
+      await setDoc(doc(f, 'clans/C1/members/clanAdmin'), {
+        personId: 'p_ca',
+        name: 'Trưởng họ',
+        level: 'admin',
+        duties: [],
+        branchKey: 'chi 1',
+        joinedAt: '2026-12-01T00:00:00.000Z',
+      });
+      await setDoc(doc(f, 'families/F1/vaultDocs/legacy'), { id: 'legacy' });
+      await setDoc(doc(f, 'families/F1/vaultAuditLogs/value'), { value: [] });
+      await setDoc(doc(f, 'families/F1/emergencyGrant/value'), { active: false });
+    });
+
+    for (const famUser of [db('admin'), db('member'), db('senior')]) {
+      for (const coll of ['vaultDocs', 'vaultAuditLogs', 'emergencyGrant', 'vaultMeta']) {
+        await assertFails(getDoc(doc(famUser, `families/F1/${coll}/legacy`)));
+        await assertFails(getDocs(collection(famUser, `families/F1/${coll}`)));
+        await assertFails(
+          setDoc(doc(famUser, `families/F1/${coll}/x1`), {
+            id: 'x1',
+            ...stamp(),
+          }),
+        );
+        await assertFails(
+          updateDoc(doc(famUser, `families/F1/${coll}/legacy`), {
+            updatedAtIso: '2026-12-06T12:00:00.000Z',
+            ...stamp(),
+          }),
+        );
+        await assertFails(
+          deleteDoc(doc(famUser, `families/F1/${coll}/legacy`)),
+        );
+      }
+    }
+
+    const clanAdm = db('clanAdmin');
+    for (const coll of ['vaultDocs', 'vaultAuditLogs', 'emergencyGrant', 'vaultMeta']) {
+      await assertFails(getDoc(doc(clanAdm, `clans/C1/${coll}/x1`)));
+      await assertFails(getDocs(collection(clanAdm, `clans/C1/${coll}`)));
+      await assertFails(
+        setDoc(doc(clanAdm, `clans/C1/${coll}/x1`), {
+          id: 'x1',
+          ...stamp(),
+        }),
+      );
+      await assertFails(deleteDoc(doc(clanAdm, `clans/C1/${coll}/x1`)));
+    }
+  });
+});

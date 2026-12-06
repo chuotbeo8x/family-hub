@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../security/vault_crypto_v2.dart';
 import '../theme/app_theme.dart';
 import 'hub_components.dart';
 
@@ -18,12 +19,49 @@ String? inviteCodeFromQr(String raw) {
   return null;
 }
 
+/// Nội dung QR chứa Mã dự phòng 24 ký tự của Két.
+String vaultRecoveryQrPayload(String code) =>
+    'giaky://vault-recovery?code=${VaultCryptoV2.formatRecoveryCode(code)}';
+
+/// Tách và kiểm tra Mã dự phòng 24 ký tự từ chuỗi QR hoặc văn bản người dùng dán vào.
+String? parseVaultRecoveryCode(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return null;
+  final fromLink = RegExp(r'[?&]code=([A-Za-z0-9\-_\s]+)').firstMatch(trimmed);
+  final candidate = fromLink != null ? fromLink.group(1)! : trimmed;
+  if (!VaultCryptoV2.isValidRecoveryCode(candidate)) return null;
+  return VaultCryptoV2.formatRecoveryCode(candidate);
+}
+
 /// Full-screen camera that returns the invite code it finds.
 Future<String?> scanInviteQr(BuildContext context) => Navigator.of(context)
     .push<String>(HubPageRoute<String>(builder: (_) => const _QrScanScreen()));
 
+/// Quét mã QR chứa Mã dự phòng 24 ký tự của Két bảo mật.
+Future<String?> scanVaultRecoveryQr(BuildContext context) =>
+    Navigator.of(context).push<String>(
+      HubPageRoute<String>(
+        builder: (_) => const _QrScanScreen(
+          title: 'Quét mã dự phòng Két',
+          promptText: 'Đưa mã QR dự phòng 24 ký tự vào khung.',
+          invalidMessage: 'Mã QR này không phải Mã dự phòng Két hợp lệ.',
+          parser: parseVaultRecoveryCode,
+        ),
+      ),
+    );
+
 class _QrScanScreen extends StatefulWidget {
-  const _QrScanScreen();
+  const _QrScanScreen({
+    this.title = 'Quét mã mời',
+    this.promptText = 'Đưa mã QR người thân gửi vào khung.',
+    this.invalidMessage = 'Mã QR này không phải mã mời Gia Ký.',
+    this.parser = inviteCodeFromQr,
+  });
+
+  final String title;
+  final String promptText;
+  final String invalidMessage;
+  final String? Function(String raw) parser;
 
   @override
   State<_QrScanScreen> createState() => _QrScanScreenState();
@@ -48,13 +86,13 @@ class _QrScanScreenState extends State<_QrScanScreen> {
     for (final b in capture.barcodes) {
       final raw = b.rawValue;
       if (raw == null) continue;
-      final code = inviteCodeFromQr(raw);
+      final code = widget.parser(raw);
       if (code != null) {
         _done = true;
         Navigator.of(context).pop(code);
         return;
       }
-      setState(() => _wrong = 'Mã QR này không phải mã mời Gia Ký.');
+      setState(() => _wrong = widget.invalidMessage);
     }
   }
 
@@ -65,7 +103,7 @@ class _QrScanScreenState extends State<_QrScanScreen> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: const Text('Quét mã mời'),
+        title: Text(widget.title),
         actions: [
           IconButton(
             tooltip: 'Bật đèn',
@@ -107,7 +145,7 @@ class _QrScanScreenState extends State<_QrScanScreen> {
             right: HubSpacing.lg,
             bottom: HubSpacing.xl,
             child: Text(
-              _wrong ?? 'Đưa mã QR người thân gửi vào khung.',
+              _wrong ?? widget.promptText,
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: _wrong == null ? Colors.white : const Color(0xFFFCA5A5),

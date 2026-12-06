@@ -61,6 +61,13 @@ const retiredFromFamily = {
   'scholarshipAwards',
 };
 
+/// Các khoá Két bảo mật không bao giờ đồng bộ lên `families/` hay `clans/`.
+const vaultPrivateKeys = {
+  'vaultDocs',
+  'vaultAuditLogs',
+  'emergencyGrant',
+};
+
 /// Các khoá ảo ngoài `FamilyHubState.toJson()`, được chiếu từ `genealogy`
 /// khi đồng bộ Dòng họ.
 const clanVirtualRoutes = <String, SyncRoute>{

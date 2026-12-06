@@ -875,6 +875,7 @@ class VaultDocument {
   /// encrypted with its own IV.
   final List<String> pagePaths;
   final List<String> pageIvs;
+  final String updatedAtIso;
 
   const VaultDocument({
     required this.id,
@@ -891,6 +892,7 @@ class VaultDocument {
     this.docNumber = '',
     this.pagePaths = const [],
     this.pageIvs = const [],
+    this.updatedAtIso = '',
   });
 
   int get pageCount => (hasEncryptedAttachment ? 1 : 0) + pagePaths.length;
@@ -922,6 +924,7 @@ class VaultDocument {
     String? docNumber,
     List<String>? pagePaths,
     List<String>? pageIvs,
+    String? updatedAtIso,
     bool clearPhotos = false,
   }) =>
       VaultDocument(
@@ -939,6 +942,7 @@ class VaultDocument {
         encryptedFilePath: clearPhotos ? null : (encryptedFilePath ?? this.encryptedFilePath),
         ivBase64: clearPhotos ? null : (ivBase64 ?? this.ivBase64),
         expiryDate: expiryDate ?? this.expiryDate,
+        updatedAtIso: updatedAtIso ?? this.updatedAtIso,
       );
 
   Map<String, dynamic> toJson() => {
@@ -956,6 +960,7 @@ class VaultDocument {
         if (docNumber.isNotEmpty) 'docNumber': docNumber,
         if (pagePaths.isNotEmpty) 'pagePaths': pagePaths,
         if (pageIvs.isNotEmpty) 'pageIvs': pageIvs,
+        if (updatedAtIso.isNotEmpty) 'updatedAtIso': updatedAtIso,
       };
 
   factory VaultDocument.fromJson(Map<String, dynamic> j) => VaultDocument(
@@ -973,6 +978,7 @@ class VaultDocument {
         docNumber: j['docNumber'] as String? ?? '',
         pagePaths: (j['pagePaths'] as List<dynamic>? ?? const []).map((e) => '$e').toList(),
         pageIvs: (j['pageIvs'] as List<dynamic>? ?? const []).map((e) => '$e').toList(),
+        updatedAtIso: j['updatedAtIso'] as String? ?? '',
       );
 }
 
@@ -1835,6 +1841,8 @@ class FamilyHubState extends ChangeNotifier {
   CloudMediaService? _fallbackMediaService;
   void Function(String spaceScope, String spaceId)? onClearSpaceMediaCache;
   Future<void> Function()? onClearAllMediaCache;
+  Future<void> Function(VaultDocument doc)? onVaultDocumentUpserted;
+  Future<void> Function(String docId)? onVaultDocumentDeleted;
 
   CloudMediaService get activeMediaService =>
       mediaService ?? ensureMediaService();
@@ -14733,27 +14741,48 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   void addVaultDocument(VaultDocument doc) {
-    _vaultDocs.insert(0, doc);
+    final normalized = doc.updatedAtIso.isEmpty
+        ? doc.copyWith(updatedAtIso: DateTime.now().toUtc().toIso8601String())
+        : doc;
+    _vaultDocs.insert(0, normalized);
     if (!isExploreMode &&
         _appSettings.notifyBillsAndVehicles &&
-        _hasFutureVaultReminder(doc)) {
+        _hasFutureVaultReminder(normalized)) {
       unawaited(requestNotificationPermissionIfNeeded());
     }
-    unawaited(_scheduleVaultDocReminders(doc));
-    logVaultAudit('Thêm giấy tờ bảo mật: ${doc.title}');
+    unawaited(_scheduleVaultDocReminders(normalized));
+    logVaultAudit('Thêm giấy tờ bảo mật: ${normalized.title}');
+    if (!isExploreMode) {
+      final cb = onVaultDocumentUpserted;
+      if (cb != null) {
+        unawaited(cb(normalized).catchError((Object _) {}));
+      }
+    }
   }
 
   void updateVaultDocument(VaultDocument updated) {
     final idx = _vaultDocs.indexWhere((d) => d.id == updated.id);
     if (idx != -1) {
-      _vaultDocs[idx] = updated;
+      final previous = _vaultDocs[idx];
+      final nextIso = (updated.updatedAtIso.isEmpty ||
+              updated.updatedAtIso == previous.updatedAtIso)
+          ? DateTime.now().toUtc().toIso8601String()
+          : updated.updatedAtIso;
+      final normalized = updated.copyWith(updatedAtIso: nextIso);
+      _vaultDocs[idx] = normalized;
       if (!isExploreMode &&
           _appSettings.notifyBillsAndVehicles &&
-          _hasFutureVaultReminder(updated)) {
+          _hasFutureVaultReminder(normalized)) {
         unawaited(requestNotificationPermissionIfNeeded());
       }
-      unawaited(_scheduleVaultDocReminders(updated));
-      logVaultAudit('Cập nhật giấy tờ: ${updated.title}');
+      unawaited(_scheduleVaultDocReminders(normalized));
+      logVaultAudit('Cập nhật giấy tờ: ${normalized.title}');
+      if (!isExploreMode) {
+        final cb = onVaultDocumentUpserted;
+        if (cb != null) {
+          unawaited(cb(normalized).catchError((Object _) {}));
+        }
+      }
     }
   }
 
@@ -14769,6 +14798,56 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       await cryptoService.deleteStoredFile(pth);
     }
     logVaultAudit('Xóa giấy tờ: ${removed.title}');
+    if (!isExploreMode) {
+      final cb = onVaultDocumentDeleted;
+      if (cb != null) {
+        try {
+          await cb(removed.id);
+        } catch (_) {}
+      }
+    }
+  }
+
+  /// Áp một giấy tờ Két từ luồng đồng bộ riêng theo tài khoản (`users/{uid}/vault*`)
+  /// mà không kích hoạt callback đẩy ngược hay phát `localChanges`.
+  void upsertVaultDocumentFromSync(VaultDocument doc) {
+    final idx = _vaultDocs.indexWhere((d) => d.id == doc.id);
+    if (idx == -1) {
+      _vaultDocs.insert(0, doc);
+    } else {
+      _vaultDocs[idx] = doc;
+    }
+    if (!isExploreMode) {
+      unawaited(_scheduleVaultDocReminders(doc));
+    }
+    _changedWithoutSync();
+  }
+
+  /// Cập nhật tham chiếu tệp v2 sau khi re-encrypt hoặc nạp lại mà không ghi đè cloud.
+  void updateVaultDocumentLocalRefsOnly(VaultDocument updated) {
+    final idx = _vaultDocs.indexWhere((d) => d.id == updated.id);
+    if (idx == -1) return;
+    _vaultDocs[idx] = updated;
+    _changedWithoutSync();
+  }
+
+  /// Xoá giấy tờ Két nhận lệnh xoá (`deleted: true`) từ máy khác, kèm huỷ nhắc hạn và tệp `.enc` cục bộ.
+  Future<void> removeVaultDocumentFromSync(String id) async {
+    final idx = _vaultDocs.indexWhere((d) => d.id == id);
+    if (idx == -1) return;
+    final removed = _vaultDocs.removeAt(idx);
+    if (!isExploreMode) {
+      await _cancelVaultDocReminders(removed.id);
+    }
+    try {
+      await cryptoService.deleteStoredFile(removed.encryptedFilePath);
+    } catch (_) {}
+    for (final pth in removed.pagePaths) {
+      try {
+        await cryptoService.deleteStoredFile(pth);
+      } catch (_) {}
+    }
+    _changedWithoutSync();
   }
 
   bool configureEmergencyBreakGlass({

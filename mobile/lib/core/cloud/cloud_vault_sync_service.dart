@@ -1,0 +1,1726 @@
+/// Dịch vụ đồng bộ Két bảo mật mã hoá đầu-cuối (E2EE) riêng theo tài khoản
+/// (`users/{uid}/vaultMeta/keyBundle`, `users/{uid}/vaultDocs/{docId}` và
+/// Cloud Storage `users/{uid}/vault/{docId}/{pageId}.enc`).
+///
+/// Tuyệt đối không đồng bộ Két lên `families/` hay `clans/`, không gửi DEK/KEK/
+/// mật khẩu/Mã dự phòng lên máy chủ, và không nhập `dart:io` để dùng chung Web/Mobile.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../auth/auth_service.dart';
+import '../media/storage_backend.dart';
+import '../security/vault_crypto_service.dart';
+import '../security/vault_crypto_v2.dart';
+import '../state/app_state.dart';
+import '../storage/local_database.dart';
+import '../sync/remote_store.dart';
+
+/// Trạng thái đồng bộ Két mã hoá đầu-cuối của tài khoản hiện tại.
+enum VaultSyncStatus {
+  off,
+  syncing,
+  synced,
+  needsUnlock,
+  offline,
+  error,
+}
+
+/// Dịch vụ điều phối tạo khoá Két đồng bộ, mở khoá trên máy mới, đổi/khôi phục
+/// mật khẩu Két và đồng bộ hai chiều các giấy tờ/tệp `.enc` riêng theo `uid`.
+class CloudVaultSyncService {
+  CloudVaultSyncService({
+    required RemoteStore remote,
+    required StorageBackend storage,
+    required FamilyHubState state,
+    required LocalKeyValueStore local,
+    required String deviceId,
+    AuthService? auth,
+    DateTime Function()? now,
+    int pbkdf2Iterations = VaultCryptoV2.defaultPbkdf2Iterations,
+  })  : _remote = remote,
+        _storage = storage,
+        _state = state,
+        _local = local,
+        _deviceId = deviceId,
+        _auth = auth,
+        _now = now ?? DateTime.now,
+        _pbkdf2Iterations = pbkdf2Iterations {
+    attachToState();
+  }
+
+  final RemoteStore _remote;
+  final StorageBackend _storage;
+  final FamilyHubState _state;
+  final LocalKeyValueStore _local;
+  final String _deviceId;
+  final AuthService? _auth;
+  final DateTime Function() _now;
+  final int _pbkdf2Iterations;
+
+  static const String keyBundleDocId = 'keyBundle';
+  static const String _activeUidKey = 'vault_sync_active_uid';
+  static String _manifestKey(String uid) => 'vault_sync_manifest_$uid';
+
+  static String vaultMetaCollection(String uid) => 'users/$uid/vaultMeta';
+  static String vaultDocsCollection(String uid) => 'users/$uid/vaultDocs';
+  static String vaultStorageDir(String uid, String docId) =>
+      'users/$uid/vault/$docId';
+
+  static String wrapDekAad(String uid) => 'family-hub:vault:v2:dek:$uid';
+  static String docEnvelopeAad(String uid, String docId) =>
+      'family-hub:vault:v2:doc:$uid:$docId';
+
+  VaultCryptoService get _crypto => _state.cryptoService;
+
+  final ValueNotifier<VaultSyncStatus> _status =
+      ValueNotifier(VaultSyncStatus.off);
+  ValueListenable<VaultSyncStatus> get status => _status;
+
+  final ValueNotifier<Object?> _lastError = ValueNotifier(null);
+  ValueListenable<Object?> get lastErrorListenable => _lastError;
+  Object? get lastError => _lastError.value;
+
+  DateTime? _lastSyncedAt;
+  DateTime? get lastSyncedAt => _lastSyncedAt;
+
+  String? _activeUid;
+  String? get activeUid => _activeUid;
+
+  bool _syncEnabled = false;
+  bool get isSyncEnabled => _syncEnabled && !_state.isExploreMode;
+
+  bool get hasUnlockedDek => _crypto.hasActiveDek;
+
+  bool? _remoteVaultExists;
+  bool? get remoteVaultExists => _remoteVaultExists;
+
+  StreamSubscription<List<RemoteChange>>? _watchSub;
+  String? _watchingUid;
+  int _gen = 0;
+  Future<void> _opChain = Future<void>.value();
+
+  /// Đính kèm các hook lên [FamilyHubState] để thêm/sửa/xoá giấy tờ tự đồng bộ.
+  void attachToState() {
+    _state.onVaultDocumentUpserted = handleLocalDocumentUpsert;
+    _state.onVaultDocumentDeleted = handleLocalDocumentDelete;
+  }
+
+  /// Huỷ gắn các hook khỏi [FamilyHubState] nếu không còn dùng.
+  void detachFromState() {
+    if (identical(_state.onVaultDocumentUpserted, handleLocalDocumentUpsert)) {
+      _state.onVaultDocumentUpserted = null;
+    }
+    if (identical(_state.onVaultDocumentDeleted, handleLocalDocumentDelete)) {
+      _state.onVaultDocumentDeleted = null;
+    }
+  }
+
+  String _validateUid(String rawUid) {
+    final uid = rawUid.trim();
+    if (uid.isEmpty || uid.contains('/') || uid == '.' || uid == '..') {
+      throw ArgumentError.value(rawUid, 'uid', 'Mã tài khoản không hợp lệ.');
+    }
+    return uid;
+  }
+
+  String? _resolveCurrentUid([String? explicitUid]) {
+    final raw = explicitUid?.trim() ??
+        _activeUid ??
+        _auth?.currentUser?.uid ??
+        _state.authAccount.cloudUid;
+    if (raw == null || raw.trim().isEmpty) return null;
+    return raw.trim();
+  }
+
+  void _requireNotExplore() {
+    if (_state.isExploreMode) {
+      throw StateError('Không đồng bộ Két ở chế độ dùng thử.');
+    }
+  }
+
+  int _inFlightOps = 0;
+
+  Future<T> _enqueue<T>(Future<T> Function() action) {
+    _inFlightOps++;
+    final next = _opChain.then((_) => action());
+    _opChain = next.then<void>(
+      (_) => _inFlightOps--,
+      onError: (Object _) => _inFlightOps--,
+    );
+    return next;
+  }
+
+  static Map<String, dynamic> _strip(Map<String, dynamic> raw) {
+    final copy = Map<String, dynamic>.from(raw);
+    copy.remove('_by');
+    copy.remove('_at');
+    return copy;
+  }
+
+  static String _cleanToken(String raw) {
+    final out = StringBuffer();
+    for (final code in raw.codeUnits) {
+      final ok = (code >= 0x30 && code <= 0x39) ||
+          (code >= 0x41 && code <= 0x5A) ||
+          (code >= 0x61 && code <= 0x7A) ||
+          code == 0x2D ||
+          code == 0x5F;
+      if (ok) {
+        out.writeCharCode(code);
+      } else if (code == 0x2B) {
+        out.write('-');
+      } else if (code == 0x2F) {
+        out.write('_');
+      }
+    }
+    final res = out.toString();
+    return res.isEmpty ? 'b' : (res.length > 24 ? res.substring(0, 24) : res);
+  }
+
+  static bool _bytesEqual(Uint8List a, Uint8List b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  // ==================== MANIFEST CỤC BỘ (CHỈ LƯU ÁNH XẠ ĐỒNG BỘ) ====================
+
+  Future<_VaultSyncManifest> _loadManifest(String uid) async {
+    try {
+      final raw = await _local.readJson(_manifestKey(uid));
+      if (raw != null) return _VaultSyncManifest.fromJson(raw);
+    } catch (_) {}
+    return _VaultSyncManifest.empty();
+  }
+
+  Future<void> _saveManifest(String uid, _VaultSyncManifest manifest) async {
+    await _local.writeJson(_activeUidKey, {'uid': uid});
+    await _local.writeJson(_manifestKey(uid), manifest.toJson());
+  }
+
+  Future<void> _clearAllLocalManifests() async {
+    String? savedUid;
+    try {
+      final active = await _local.readJson(_activeUidKey);
+      final raw = active?['uid'];
+      if (raw is String && raw.isNotEmpty) savedUid = raw;
+    } catch (_) {}
+    for (final uid in <String>{
+      if (_activeUid != null && _activeUid!.isNotEmpty) _activeUid!,
+      if (_watchingUid != null && _watchingUid!.isNotEmpty) _watchingUid!,
+      if (savedUid != null && savedUid.isNotEmpty) savedUid,
+    }) {
+      await _local.deleteKey(_manifestKey(uid)).catchError((Object _) {});
+    }
+    await _local.deleteKey(_activeUidKey).catchError((Object _) {});
+  }
+
+  // ==================== KIỂM TRA & BẬT ĐỒNG BỘ / MỞ KHOÁ ====================
+
+  /// Kiểm tra máy chủ đã có `users/{uid}/vaultMeta/keyBundle` hay chưa.
+  Future<bool> hasRemoteVault(String uid) async {
+    if (_state.isExploreMode) return false;
+    final cleanUid = _validateUid(uid);
+    final doc = await _remote.getDoc(
+      vaultMetaCollection(cleanUid),
+      keyBundleDocId,
+    );
+    final exists = doc != null;
+    _remoteVaultExists = exists;
+    return exists;
+  }
+
+  /// Tải gói bọc khoá `VaultWrappedKeyBundle` từ Firestore (`null` nếu chưa có).
+  Future<VaultWrappedKeyBundle?> fetchRemoteKeyBundle(String uid) async {
+    if (_state.isExploreMode) return null;
+    final cleanUid = _validateUid(uid);
+    final raw = await _remote.getDoc(
+      vaultMetaCollection(cleanUid),
+      keyBundleDocId,
+    );
+    if (raw == null) {
+      _remoteVaultExists = false;
+      return null;
+    }
+    _remoteVaultExists = true;
+    return VaultWrappedKeyBundle.fromJson(_strip(raw));
+  }
+
+  /// Bật đồng bộ Két lần đầu cho [uid] với [vaultPassphrase] (>= 8 ký tự).
+  ///
+  /// - Từ chối nếu máy chủ đã có `users/{uid}/vaultMeta/keyBundle` để không bao giờ
+  ///   tạo DEK mới ghi đè lên Két cũ trên server.
+  /// - Nâng cấp giấy tờ v1 cục bộ sang v2 (nếu có), đẩy `keyBundle` và toàn bộ
+  ///   giấy tờ Két hiện có đã mã hoá lên `users/{uid}/vaultDocs` + Storage.
+  /// - Trả về **Mã dự phòng 24 ký tự** (chỉ trả một lần lúc tạo để người dùng lưu).
+  Future<String> enableSync({
+    required String uid,
+    required String vaultPassphrase,
+  }) =>
+      _enqueue(() async {
+        _requireNotExplore();
+        final cleanUid = _validateUid(uid);
+        final gen = _gen;
+
+        if (!VaultCryptoV2.isValidPassphrase(vaultPassphrase)) {
+          throw const VaultCryptoException(
+            'Mật khẩu Két cần tối thiểu ${VaultCryptoV2.minPassphraseLength} ký tự.',
+          );
+        }
+
+        _lastError.value = null;
+        _status.value = VaultSyncStatus.syncing;
+
+        try {
+          if (await hasRemoteVault(cleanUid)) {
+            throw const VaultCryptoException(
+              'Tài khoản này đã có Két đồng bộ trên máy chủ. Hãy dùng chức năng Mở khoá Két để tải dữ liệu về, không tạo khoá mới đè lên.',
+            );
+          }
+
+          final existingDek =
+              _crypto.activeDek ?? await _crypto.restoreDekFromStorage();
+          final created = _crypto.cryptoV2.createVaultKeyBundle(
+            passphrase: vaultPassphrase,
+            iterations: _pbkdf2Iterations,
+            existingDek: existingDek,
+            aad: wrapDekAad(cleanUid),
+          );
+
+          await _crypto.setActiveDek(created.dek, persist: true);
+          await _state.migrateVaultV1ToV2(
+            dek: created.dek,
+            persistDekToKeyStorage: true,
+          );
+
+          final metaPayload = <String, dynamic>{
+            ...created.bundle.toJson(),
+            'updatedAtIso': _now().toUtc().toIso8601String(),
+          };
+          await _remote.apply([
+            UpsertOp(
+              vaultMetaCollection(cleanUid),
+              keyBundleDocId,
+              metaPayload,
+            ),
+          ], deviceId: _deviceId);
+
+          if (gen != _gen) {
+            throw StateError('Phiên đồng bộ Két đã bị dừng.');
+          }
+
+          _activeUid = cleanUid;
+          _syncEnabled = true;
+          _remoteVaultExists = true;
+
+          final manifest = await _loadManifest(cleanUid);
+          manifest.enabled = true;
+          await _saveManifest(cleanUid, manifest);
+
+          for (final doc in List<VaultDocument>.from(_state.vaultDocs)) {
+            await _pushDocumentInternal(doc, uid: cleanUid, dek: created.dek);
+          }
+
+          final refreshedManifest = await _loadManifest(cleanUid);
+          if (gen == _gen) {
+            await _startWatchingInternal(cleanUid, gen);
+            if (refreshedManifest.pendingPushIds.isEmpty) {
+              _lastSyncedAt = _now();
+              _lastError.value = null;
+              _status.value = VaultSyncStatus.synced;
+            } else {
+              _status.value = VaultSyncStatus.offline;
+            }
+          }
+          return created.recoveryCode;
+        } catch (e) {
+          if (gen == _gen) {
+            _lastError.value = e;
+            _status.value = e is RemoteOfflineException ||
+                    e is StorageNetworkException
+                ? VaultSyncStatus.offline
+                : VaultSyncStatus.error;
+          }
+          rethrow;
+        }
+      });
+
+  /// Mở khoá Két đồng bộ trên máy thứ hai bằng [vaultPassphrase] hoặc [recoveryCode],
+  /// lưu bền vững DEK vào [VaultKeyStorage], kéo toàn bộ giấy tờ & ảnh `.enc` về máy.
+  Future<bool> unlockOnSecondDevice({
+    required String uid,
+    String? vaultPassphrase,
+    String? recoveryCode,
+  }) =>
+      _enqueue(() async {
+        _requireNotExplore();
+        final cleanUid = _validateUid(uid);
+        final gen = _gen;
+
+        final pass = vaultPassphrase ?? '';
+        final rec = recoveryCode?.trim() ?? '';
+        if (pass.isEmpty && rec.isEmpty) {
+          throw const VaultCryptoException(
+            'Vui lòng nhập Mật khẩu Két hoặc Mã dự phòng 24 ký tự.',
+          );
+        }
+
+        _lastError.value = null;
+        _status.value = VaultSyncStatus.syncing;
+
+        try {
+          final bundle = await fetchRemoteKeyBundle(cleanUid);
+          if (bundle == null) {
+            throw const VaultCryptoException(
+              'Tài khoản này chưa bật đồng bộ Két trên máy chủ.',
+            );
+          }
+
+          final Uint8List serverDek;
+          if (pass.isNotEmpty) {
+            try {
+              serverDek = _crypto.cryptoV2.unlockWithPassphrase(
+                bundle,
+                pass,
+                aad: wrapDekAad(cleanUid),
+              );
+            } on VaultCryptoException {
+              throw const VaultCryptoException(
+                'Mật khẩu Két chưa đúng. Vui lòng kiểm tra lại hoặc dùng Mã dự phòng 24 ký tự.',
+              );
+            }
+          } else {
+            final parsedRec = parseRecoveryInput(rec);
+            if (!VaultCryptoV2.isValidRecoveryCode(parsedRec)) {
+              throw const VaultCryptoException(
+                'Mã dự phòng 24 ký tự chưa đúng định dạng.',
+              );
+            }
+            try {
+              serverDek = _crypto.cryptoV2.unlockWithRecoveryCode(
+                bundle,
+                parsedRec,
+                aad: wrapDekAad(cleanUid),
+              );
+            } on VaultCryptoException {
+              throw const VaultCryptoException(
+                'Mã dự phòng 24 ký tự chưa đúng. Vui lòng kiểm tra lại.',
+              );
+            }
+          }
+
+          if (gen != _gen) return false;
+
+          // Nếu máy hiện tại trước đó có dữ liệu v1 hoặc v2 tạo bằng một DEK cục bộ
+          // khác, chuyển đổi an toàn sang [serverDek] trước khi ghi đè Keystore.
+          final previousLocalDek =
+              _crypto.activeDek ?? await _crypto.restoreDekFromStorage();
+          if (previousLocalDek != null &&
+              !_bytesEqual(previousLocalDek, serverDek)) {
+            await _reencryptLocalV2Documents(
+              fromDek: previousLocalDek,
+              toDek: serverDek,
+            );
+          }
+          await _state.migrateVaultV1ToV2(
+            dek: serverDek,
+            persistDekToKeyStorage: true,
+          );
+          await _crypto.setActiveDek(serverDek, persist: true);
+
+          _activeUid = cleanUid;
+          _syncEnabled = true;
+          _remoteVaultExists = true;
+
+          final manifest = await _loadManifest(cleanUid);
+          manifest.enabled = true;
+          await _saveManifest(cleanUid, manifest);
+
+          await _pullAllInternal(uid: cleanUid, dek: serverDek, gen: gen);
+          if (gen == _gen) {
+            await _startWatchingInternal(cleanUid, gen);
+          }
+          return true;
+        } catch (e) {
+          if (gen == _gen) {
+            _lastError.value = e;
+            _status.value = e is RemoteOfflineException ||
+                    e is StorageNetworkException
+                ? VaultSyncStatus.offline
+                : (e is VaultCryptoException && !_crypto.hasActiveDek
+                    ? (_remoteVaultExists == true
+                        ? VaultSyncStatus.needsUnlock
+                        : VaultSyncStatus.error)
+                    : VaultSyncStatus.error);
+          }
+          rethrow;
+        }
+      });
+
+  /// Tách chuỗi mã dự phòng từ link QR `giaky://vault-recovery?code=...` hoặc chuỗi thường.
+  static String parseRecoveryInput(String raw) {
+    final trimmed = raw.trim();
+    final match = RegExp(r'[?&]code=([A-Za-z0-9\-_]+)').firstMatch(trimmed);
+    if (match != null) {
+      return match.group(1)!;
+    }
+    return trimmed;
+  }
+
+  /// Đổi Mật khẩu Két (chỉ bọc lại DEK trên `users/{uid}/vaultMeta/keyBundle`,
+  /// chấp nhận mật khẩu Két hiện tại hoặc Mã dự phòng 24 ký tự).
+  Future<void> changePassphrase({
+    required String uid,
+    required String currentPassphraseOrRecovery,
+    required String newPassphrase,
+  }) =>
+      _enqueue(() async {
+        _requireNotExplore();
+        final cleanUid = _validateUid(uid);
+        if (!VaultCryptoV2.isValidPassphrase(newPassphrase)) {
+          throw const VaultCryptoException(
+            'Mật khẩu Két mới cần tối thiểu ${VaultCryptoV2.minPassphraseLength} ký tự.',
+          );
+        }
+        final bundle = await fetchRemoteKeyBundle(cleanUid);
+        if (bundle == null) {
+          throw const VaultCryptoException(
+            'Tài khoản này chưa bật đồng bộ Két trên máy chủ.',
+          );
+        }
+
+        Uint8List? dek;
+        if (currentPassphraseOrRecovery.isNotEmpty) {
+          try {
+            dek = _crypto.cryptoV2.unlockWithPassphrase(
+              bundle,
+              currentPassphraseOrRecovery,
+              aad: wrapDekAad(cleanUid),
+            );
+          } on VaultCryptoException {
+            // Thử tiếp như Mã dự phòng nếu hợp lệ.
+          }
+        }
+        if (dek == null) {
+          final parsedRec = parseRecoveryInput(currentPassphraseOrRecovery);
+          if (VaultCryptoV2.isValidRecoveryCode(parsedRec)) {
+            try {
+              dek = _crypto.cryptoV2.unlockWithRecoveryCode(
+                bundle,
+                parsedRec,
+                aad: wrapDekAad(cleanUid),
+              );
+            } on VaultCryptoException {
+              dek = null;
+            }
+          }
+        }
+        if (dek == null) {
+          throw const VaultCryptoException(
+            'Mật khẩu Két hiện tại hoặc Mã dự phòng chưa đúng.',
+          );
+        }
+
+        final newKek = _crypto.cryptoV2.deriveKek(
+          newPassphrase,
+          bundle.saltBytes,
+          iterations: bundle.iterations,
+        );
+        final updatedBundle = bundle.copyWith(
+          wrappedByPassphrase: _crypto.cryptoV2.wrapDek(
+            dek,
+            newKek,
+            aad: wrapDekAad(cleanUid),
+          ),
+        );
+
+        await _remote.apply([
+          UpsertOp(
+            vaultMetaCollection(cleanUid),
+            keyBundleDocId,
+            {
+              ...updatedBundle.toJson(),
+              'updatedAtIso': _now().toUtc().toIso8601String(),
+            },
+          ),
+        ], deviceId: _deviceId);
+
+        final previousLocalDek =
+            _crypto.activeDek ?? await _crypto.restoreDekFromStorage();
+        if (previousLocalDek != null && !_bytesEqual(previousLocalDek, dek)) {
+          await _reencryptLocalV2Documents(
+            fromDek: previousLocalDek,
+            toDek: dek,
+          );
+        }
+        await _state.migrateVaultV1ToV2(
+          dek: dek,
+          persistDekToKeyStorage: true,
+        );
+        await _crypto.setActiveDek(dek, persist: true);
+        _lastSyncedAt = _now();
+      });
+
+  /// Đặt lại Mật khẩu Két mới bằng Mã dự phòng 24 ký tự (không đổi DEK hay giấy tờ).
+  Future<void> resetPassphraseWithRecoveryCode({
+    required String uid,
+    required String recoveryCode,
+    required String newPassphrase,
+  }) =>
+      _enqueue(() async {
+        _requireNotExplore();
+        final cleanUid = _validateUid(uid);
+        if (!VaultCryptoV2.isValidPassphrase(newPassphrase)) {
+          throw const VaultCryptoException(
+            'Mật khẩu Két mới cần tối thiểu ${VaultCryptoV2.minPassphraseLength} ký tự.',
+          );
+        }
+        final bundle = await fetchRemoteKeyBundle(cleanUid);
+        if (bundle == null) {
+          throw const VaultCryptoException(
+            'Tài khoản này chưa bật đồng bộ Két trên máy chủ.',
+          );
+        }
+        final parsedRec = parseRecoveryInput(recoveryCode);
+        if (!VaultCryptoV2.isValidRecoveryCode(parsedRec)) {
+          throw const VaultCryptoException(
+            'Mã dự phòng 24 ký tự chưa đúng định dạng.',
+          );
+        }
+        final Uint8List dek;
+        try {
+          dek = _crypto.cryptoV2.unlockWithRecoveryCode(
+            bundle,
+            parsedRec,
+            aad: wrapDekAad(cleanUid),
+          );
+        } on VaultCryptoException {
+          throw const VaultCryptoException(
+            'Mã dự phòng 24 ký tự chưa đúng. Vui lòng kiểm tra lại.',
+          );
+        }
+
+        final newKek = _crypto.cryptoV2.deriveKek(
+          newPassphrase,
+          bundle.saltBytes,
+          iterations: bundle.iterations,
+        );
+        final updatedBundle = bundle.copyWith(
+          wrappedByPassphrase: _crypto.cryptoV2.wrapDek(
+            dek,
+            newKek,
+            aad: wrapDekAad(cleanUid),
+          ),
+        );
+
+        await _remote.apply([
+          UpsertOp(
+            vaultMetaCollection(cleanUid),
+            keyBundleDocId,
+            {
+              ...updatedBundle.toJson(),
+              'updatedAtIso': _now().toUtc().toIso8601String(),
+            },
+          ),
+        ], deviceId: _deviceId);
+
+        final previousLocalDek =
+            _crypto.activeDek ?? await _crypto.restoreDekFromStorage();
+        if (previousLocalDek != null && !_bytesEqual(previousLocalDek, dek)) {
+          await _reencryptLocalV2Documents(
+            fromDek: previousLocalDek,
+            toDek: dek,
+          );
+        }
+        await _state.migrateVaultV1ToV2(
+          dek: dek,
+          persistDekToKeyStorage: true,
+        );
+        await _crypto.setActiveDek(dek, persist: true);
+        _lastSyncedAt = _now();
+      });
+
+  // ==================== ĐẨY / XOÁ / KÉO GIẤY TỜ KÉT ====================
+
+  Future<void> handleLocalDocumentUpsert(VaultDocument doc) {
+    if (!isSyncEnabled) return Future<void>.value();
+    return pushDocument(doc);
+  }
+
+  Future<void> handleLocalDocumentDelete(String docId) {
+    if (!isSyncEnabled) return Future<void>.value();
+    return deleteDocument(docId);
+  }
+
+  /// Mã hoá metadata giấy tờ + đẩy nguyên trạng tệp `.enc` lên Storage & Firestore.
+  Future<void> pushDocument(VaultDocument doc, {String? uid}) =>
+      _enqueue(() async {
+        _requireNotExplore();
+        final resolvedUid = _resolveCurrentUid(uid);
+        if (resolvedUid == null || !_syncEnabled) return;
+        final dek = _crypto.activeDek ?? await _crypto.restoreDekFromStorage();
+        if (dek == null) {
+          _status.value = VaultSyncStatus.needsUnlock;
+          return;
+        }
+        await _pushDocumentInternal(doc, uid: resolvedUid, dek: dek);
+      });
+
+  Future<void> _pushDocumentInternal(
+    VaultDocument doc, {
+    required String uid,
+    required Uint8List dek,
+  }) async {
+    final manifest = await _loadManifest(uid);
+    final entry = manifest.docs[doc.id] ?? _VaultDocManifest.empty();
+    final oldRemotePaths = entry.allRemotePaths();
+
+    try {
+      var effectiveDoc = doc;
+      if (_needsV1Migration(effectiveDoc)) {
+        await _state.migrateVaultV1ToV2(
+          dek: dek,
+          persistDekToKeyStorage: true,
+        );
+        effectiveDoc =
+            _state.vaultDocs.where((d) => d.id == doc.id).firstOrNull ?? doc;
+      }
+
+      final nextLocalToRemote = <String, String>{};
+      String? remoteCoverPath;
+      final remotePagePaths = <String>[];
+
+      if (effectiveDoc.hasEncryptedAttachment) {
+        final localCover = effectiveDoc.encryptedFilePath!;
+        final coverIv = effectiveDoc.ivBase64!;
+        remoteCoverPath = await _ensureUploadedAttachment(
+          uid: uid,
+          docId: effectiveDoc.id,
+          localFileRef: localCover,
+          ivBase64: coverIv,
+          slotTag: 'cover',
+          existingRemote: entry.localToRemote[localCover],
+        );
+        if (remoteCoverPath != null) {
+          nextLocalToRemote[localCover] = remoteCoverPath;
+        }
+      }
+
+      final pageCount = effectiveDoc.pagePaths.length < effectiveDoc.pageIvs.length
+          ? effectiveDoc.pagePaths.length
+          : effectiveDoc.pageIvs.length;
+      for (var i = 0; i < pageCount; i++) {
+        final localPage = effectiveDoc.pagePaths[i];
+        final pageIv = effectiveDoc.pageIvs[i];
+        final remotePage = await _ensureUploadedAttachment(
+          uid: uid,
+          docId: effectiveDoc.id,
+          localFileRef: localPage,
+          ivBase64: pageIv,
+          slotTag: 'p$i',
+          existingRemote: entry.localToRemote[localPage],
+        );
+        if (remotePage != null) {
+          remotePagePaths.add(remotePage);
+          nextLocalToRemote[localPage] = remotePage;
+        }
+      }
+
+      final keepPaths = <String>{
+        if (remoteCoverPath != null) remoteCoverPath,
+        ...remotePagePaths,
+      };
+
+      final updatedAtIso = effectiveDoc.updatedAtIso.isNotEmpty
+          ? effectiveDoc.updatedAtIso
+          : _now().toUtc().toIso8601String();
+      final plainEnvelope = <String, dynamic>{
+        'id': effectiveDoc.id,
+        'title': effectiveDoc.title,
+        'type': effectiveDoc.type,
+        'encryptedSize': effectiveDoc.encryptedSize,
+        'updatedAt': effectiveDoc.updatedAt,
+        'spaceOwner': effectiveDoc.spaceOwner,
+        'note': effectiveDoc.note,
+        'ivBase64': effectiveDoc.ivBase64,
+        'expiryDate': effectiveDoc.expiryDate,
+        'ownerName': effectiveDoc.ownerName,
+        'docNumber': effectiveDoc.docNumber,
+        'pageIvs': effectiveDoc.pageIvs,
+        'updatedAtIso': updatedAtIso,
+        if (remoteCoverPath != null) 'remoteCoverPath': remoteCoverPath,
+        if (remotePagePaths.isNotEmpty) 'remotePagePaths': remotePagePaths,
+      };
+
+      final encryptedEnvelope = _crypto.cryptoV2.encryptJson(
+        plainEnvelope,
+        dek,
+        aad: docEnvelopeAad(uid, effectiveDoc.id),
+      );
+
+      await _remote.apply([
+        UpsertOp(
+          vaultDocsCollection(uid),
+          effectiveDoc.id,
+          {
+            'id': effectiveDoc.id,
+            'version': VaultCryptoV2.currentVersion,
+            'updatedAtIso': updatedAtIso,
+            'deleted': false,
+            'envelopeIvBase64': encryptedEnvelope.nonceBase64,
+            'envelopeCipherBase64': encryptedEnvelope.cipherBase64,
+            'envelopeTagBase64': encryptedEnvelope.tagBase64,
+          },
+        ),
+      ], deviceId: _deviceId);
+
+      // Chỉ dọn các tệp Storage cũ sau khi metadata mới trên Firestore đã ghi thành công.
+      for (final oldPath in oldRemotePaths) {
+        if (!keepPaths.contains(oldPath)) {
+          try {
+            await _safeDeleteStorage(oldPath);
+          } on StorageNetworkException {
+            // Bỏ qua nếu mất mạng tức thời ngay sau khi Firestore đã ghi; không làm hỏng trạng thái.
+          }
+        }
+      }
+
+      manifest.docs[effectiveDoc.id] = _VaultDocManifest(
+        updatedAtIso: updatedAtIso,
+        deleted: false,
+        remoteCoverPath: remoteCoverPath,
+        remotePagePaths: remotePagePaths,
+        localToRemote: nextLocalToRemote,
+      );
+      manifest.pendingPushIds.remove(effectiveDoc.id);
+      manifest.pendingDeletes.remove(effectiveDoc.id);
+      await _saveManifest(uid, manifest);
+
+      _lastSyncedAt = _now();
+      _lastError.value = null;
+      _status.value = VaultSyncStatus.synced;
+    } on RemoteOfflineException {
+      manifest.pendingPushIds.add(doc.id);
+      manifest.pendingDeletes.remove(doc.id);
+      await _saveManifest(uid, manifest);
+      _lastError.value = null;
+      _status.value = VaultSyncStatus.offline;
+    } on StorageNetworkException {
+      manifest.pendingPushIds.add(doc.id);
+      manifest.pendingDeletes.remove(doc.id);
+      await _saveManifest(uid, manifest);
+      _lastError.value = null;
+      _status.value = VaultSyncStatus.offline;
+    } catch (e) {
+      _lastError.value = e;
+      _status.value = VaultSyncStatus.error;
+      rethrow;
+    }
+  }
+
+  Future<String?> _ensureUploadedAttachment({
+    required String uid,
+    required String docId,
+    required String localFileRef,
+    required String ivBase64,
+    required String slotTag,
+    String? existingRemote,
+  }) async {
+    if (localFileRef.isEmpty || !VaultCryptoService.isV2Iv(ivBase64)) {
+      return null;
+    }
+    final expectedNonce = ivBase64.substring(VaultCryptoService.v2IvPrefix.length);
+    final nonceToken = _cleanToken(expectedNonce);
+    final remotePath =
+        '${vaultStorageDir(uid, docId)}/${slotTag}_$nonceToken.enc';
+    if (existingRemote != null && existingRemote == remotePath) {
+      return existingRemote;
+    }
+    final wireBytes = await _crypto.fileStore.readEncryptedBytes(localFileRef);
+    if (wireBytes == null || wireBytes.isEmpty) {
+      return null;
+    }
+    // Xác minh cấu trúc wire bytes trước khi tải nguyên trạng lên Storage.
+    final parsed = VaultEncryptedBytes.fromWireBytes(wireBytes);
+    if (parsed.nonceBase64 != expectedNonce) {
+      throw const VaultCryptoException(
+        'Nonce của tệp Két cục bộ không khớp thông tin giấy tờ.',
+      );
+    }
+    await _storage.putBytes(
+      remotePath,
+      wireBytes,
+      contentType: 'application/octet-stream',
+    );
+    return remotePath;
+  }
+
+  /// Xoá giấy tờ đồng bộ: xoá toàn bộ tệp `.enc` dưới `users/{uid}/vault/{docId}/`
+  /// trên Storage và ghi tombstone `deleted: true` ở `users/{uid}/vaultDocs/{docId}`.
+  Future<void> deleteDocument(String docId, {String? uid}) =>
+      _enqueue(() async {
+        _requireNotExplore();
+        final resolvedUid = _resolveCurrentUid(uid);
+        if (resolvedUid == null || !_syncEnabled) return;
+        await _deleteDocumentInternal(docId, uid: resolvedUid);
+      });
+
+  Future<void> _deleteDocumentInternal(
+    String docId, {
+    required String uid,
+    List<String>? extraKnownRemotePaths,
+  }) async {
+    final manifest = await _loadManifest(uid);
+    final entry = manifest.docs[docId];
+    final pathsToDelete = <String>{
+      ...?entry?.allRemotePaths(),
+      ...?manifest.pendingDeletes[docId]?.paths,
+      ...?extraKnownRemotePaths,
+    };
+
+    try {
+      // Nếu máy này chưa biết paths trên Storage (doc tạo từ máy khác),
+      // thử lấy từ metadata trên Firestore nếu còn tồn tại và đang có DEK.
+      final dek = _crypto.activeDek ?? await _crypto.restoreDekFromStorage();
+      if (dek != null) {
+        final remoteDoc = await _remote.getDoc(vaultDocsCollection(uid), docId);
+        if (remoteDoc != null && remoteDoc['deleted'] != true) {
+          final plain = _tryDecryptEnvelope(
+            uid: uid,
+            docId: docId,
+            raw: remoteDoc,
+            dek: dek,
+          );
+          if (plain != null) {
+            final cover = plain['remoteCoverPath'];
+            if (cover is String && cover.isNotEmpty) {
+              pathsToDelete.add(cover);
+            }
+            final pages = plain['remotePagePaths'];
+            if (pages is List) {
+              for (final p in pages) {
+                if (p is String && p.isNotEmpty) pathsToDelete.add(p);
+              }
+            }
+          }
+        }
+      }
+
+      for (final path in pathsToDelete) {
+        await _safeDeleteStorage(path);
+      }
+
+      final deletedAtIso = _now().toUtc().toIso8601String();
+      await _remote.apply([
+        UpsertOp(
+          vaultDocsCollection(uid),
+          docId,
+          {
+            'id': docId,
+            'version': VaultCryptoV2.currentVersion,
+            'updatedAtIso': deletedAtIso,
+            'deleted': true,
+          },
+        ),
+      ], deviceId: _deviceId);
+
+      manifest.pendingPushIds.remove(docId);
+      manifest.pendingDeletes.remove(docId);
+      manifest.docs[docId] = _VaultDocManifest(
+        updatedAtIso: deletedAtIso,
+        deleted: true,
+      );
+      await _saveManifest(uid, manifest);
+
+      _lastSyncedAt = _now();
+      _lastError.value = null;
+      _status.value = VaultSyncStatus.synced;
+    } on RemoteOfflineException {
+      manifest.pendingPushIds.remove(docId);
+      manifest.pendingDeletes[docId] = _PendingVaultDelete(
+        deletedAtIso: _now().toUtc().toIso8601String(),
+        paths: pathsToDelete.toList(),
+      );
+      await _saveManifest(uid, manifest);
+      _lastError.value = null;
+      _status.value = VaultSyncStatus.offline;
+    } on StorageNetworkException {
+      manifest.pendingPushIds.remove(docId);
+      manifest.pendingDeletes[docId] = _PendingVaultDelete(
+        deletedAtIso: _now().toUtc().toIso8601String(),
+        paths: pathsToDelete.toList(),
+      );
+      await _saveManifest(uid, manifest);
+      _lastError.value = null;
+      _status.value = VaultSyncStatus.offline;
+    } catch (e) {
+      _lastError.value = e;
+      _status.value = VaultSyncStatus.error;
+      rethrow;
+    }
+  }
+
+  /// Đẩy nốt các thao tác thêm/sửa/xoá Két đang chờ từ lúc mất mạng.
+  Future<void> flushPending({String? uid}) => _enqueue(() async {
+        _requireNotExplore();
+        final resolvedUid = _resolveCurrentUid(uid);
+        if (resolvedUid == null || !_syncEnabled) return;
+        final dek = _crypto.activeDek ?? await _crypto.restoreDekFromStorage();
+        if (dek == null) return;
+        await _flushPendingInternal(uid: resolvedUid, dek: dek);
+      });
+
+  Future<void> _flushPendingInternal({
+    required String uid,
+    required Uint8List dek,
+  }) async {
+    final manifest = await _loadManifest(uid);
+    for (final entry in manifest.pendingDeletes.entries.toList()) {
+      await _deleteDocumentInternal(
+        entry.key,
+        uid: uid,
+        extraKnownRemotePaths: entry.value.paths,
+      );
+    }
+    for (final docId in manifest.pendingPushIds.toList()) {
+      final localDoc =
+          _state.vaultDocs.where((d) => d.id == docId).firstOrNull;
+      if (localDoc == null) {
+        final refreshed = await _loadManifest(uid);
+        refreshed.pendingPushIds.remove(docId);
+        await _saveManifest(uid, refreshed);
+        continue;
+      }
+      await _pushDocumentInternal(localDoc, uid: uid, dek: dek);
+    }
+  }
+
+  /// Kéo toàn bộ giấy tờ Két từ Firestore + tệp `.enc` từ Storage về máy.
+  /// Khi gặp `deleted: true` sẽ xoá luôn bản ghi và tệp `.enc` tương ứng trên máy.
+  Future<void> pullAll({String? uid}) => _enqueue(() async {
+        _requireNotExplore();
+        final resolvedUid = _resolveCurrentUid(uid);
+        if (resolvedUid == null) return;
+        final dek = _crypto.activeDek ?? await _crypto.restoreDekFromStorage();
+        if (dek == null) {
+          final exists = await hasRemoteVault(resolvedUid);
+          _status.value =
+              exists ? VaultSyncStatus.needsUnlock : VaultSyncStatus.off;
+          return;
+        }
+        await _pullAllInternal(uid: resolvedUid, dek: dek, gen: _gen);
+      });
+
+  Future<void> _pullAllInternal({
+    required String uid,
+    required Uint8List dek,
+    required int gen,
+  }) async {
+    _status.value = VaultSyncStatus.syncing;
+    try {
+      await _flushPendingInternal(uid: uid, dek: dek);
+      if (gen != _gen) return;
+
+      final remoteDocs = await _remote.fetchAll(
+        vaultDocsCollection(uid),
+        serverOnly: true,
+      );
+      if (gen != _gen) return;
+
+      final manifest = await _loadManifest(uid);
+      final serverDeletedIds = <String>{};
+
+      for (final entry in remoteDocs.entries) {
+        if (gen != _gen) return;
+        final docId = entry.key;
+        final data = _strip(entry.value);
+        if (data['deleted'] == true) {
+          serverDeletedIds.add(docId);
+          await _applyRemoteTombstone(
+            uid: uid,
+            docId: docId,
+            remoteUpdatedAtIso: data['updatedAtIso'] as String? ?? '',
+            manifest: manifest,
+          );
+          continue;
+        }
+        await _applyRemoteUpsert(
+          uid: uid,
+          docId: docId,
+          raw: data,
+          dek: dek,
+          manifest: manifest,
+        );
+      }
+
+      manifest.enabled = true;
+      await _saveManifest(uid, manifest);
+
+      // Đẩy các giấy tờ cục bộ chưa từng có trên server (nhưng không hồi sinh bản đã xoá).
+      final localDocsSnapshot = List<VaultDocument>.from(_state.vaultDocs);
+      for (final localDoc in localDocsSnapshot) {
+        if (gen != _gen) return;
+        if (!remoteDocs.containsKey(localDoc.id) &&
+            !serverDeletedIds.contains(localDoc.id) &&
+            !(manifest.docs[localDoc.id]?.deleted ?? false)) {
+          await _pushDocumentInternal(localDoc, uid: uid, dek: dek);
+        }
+      }
+
+      if (gen == _gen) {
+        _activeUid = uid;
+        _syncEnabled = true;
+        await _startWatchingInternal(uid, gen);
+        _lastSyncedAt = _now();
+        _lastError.value = null;
+        _status.value = VaultSyncStatus.synced;
+      }
+    } on RemoteOfflineException {
+      if (gen == _gen) {
+        _lastError.value = null;
+        _status.value = VaultSyncStatus.offline;
+      }
+    } on StorageNetworkException {
+      if (gen == _gen) {
+        _lastError.value = null;
+        _status.value = VaultSyncStatus.offline;
+      }
+    } catch (e) {
+      if (gen == _gen) {
+        _lastError.value = e;
+        _status.value = VaultSyncStatus.error;
+      }
+    }
+  }
+
+  /// Kiểm tra trạng thái khi mở app / đăng nhập:
+  /// - Nếu đã có DEK trong `VaultKeyStorage` (và đã bật hoặc server có vault khớp):
+  ///   chạy `pullAll()` và bật watch realtime.
+  /// - Nếu server đã có `keyBundle` mà máy chưa có DEK: chuyển trạng thái `needsUnlock`.
+  Future<void> refreshAndSyncOnLaunch({required String uid}) async {
+    if (_state.isExploreMode) return;
+    final cleanUid = uid.trim();
+    if (cleanUid.isEmpty) return;
+    final gen = _gen;
+    _activeUid = cleanUid;
+
+    final manifest = await _loadManifest(cleanUid);
+    final dek = _crypto.activeDek ?? await _crypto.restoreDekFromStorage();
+
+    if (manifest.enabled && dek != null) {
+      _syncEnabled = true;
+      await pullAll(uid: cleanUid);
+      if (gen == _gen) {
+        await startWatching(cleanUid);
+      }
+      return;
+    }
+
+    try {
+      final exists = await hasRemoteVault(cleanUid);
+      if (gen != _gen) return;
+      if (!exists) {
+        _syncEnabled = false;
+        _status.value = VaultSyncStatus.off;
+        return;
+      }
+      _syncEnabled = false;
+      _status.value = VaultSyncStatus.needsUnlock;
+    } on RemoteOfflineException {
+      if (gen == _gen) {
+        _status.value =
+            manifest.enabled ? VaultSyncStatus.offline : VaultSyncStatus.off;
+      }
+    } catch (e) {
+      if (gen == _gen) {
+        _lastError.value = e;
+      }
+    }
+  }
+
+  /// Tự động đồng bộ bù khi app quay lại foreground nếu đã mở khoá.
+  Future<void> syncIfReady() async {
+    final uid = _resolveCurrentUid();
+    if (uid == null || _state.isExploreMode) return;
+    if (_syncEnabled && _crypto.hasActiveDek) {
+      await pullAll(uid: uid);
+    } else {
+      await refreshAndSyncOnLaunch(uid: uid);
+    }
+  }
+
+  /// Bật lắng nghe thay đổi realtime trên `users/{uid}/vaultDocs`.
+  Future<void> startWatching(String uid) => _enqueue(() async {
+        _requireNotExplore();
+        final cleanUid = _validateUid(uid);
+        await _startWatchingInternal(cleanUid, _gen);
+      });
+
+  Future<void> _startWatchingInternal(String uid, int gen) async {
+    if (gen != _gen) return;
+    if (_watchingUid == uid && _watchSub != null) return;
+    await _watchSub?.cancel();
+    _watchingUid = uid;
+    _watchSub = _remote.watch(vaultDocsCollection(uid)).listen(
+      (changes) {
+        if (gen != _gen) return;
+        unawaited(_enqueue(() => _handleWatchChanges(uid, changes, gen)));
+      },
+      onError: (Object e) {
+        if (gen != _gen) return;
+        _lastError.value = e;
+        if (e is RemoteOfflineException) {
+          _status.value = VaultSyncStatus.offline;
+        }
+      },
+    );
+  }
+
+  Future<void> _handleWatchChanges(
+    String uid,
+    List<RemoteChange> changes,
+    int gen,
+  ) async {
+    if (gen != _gen || !_syncEnabled || _state.isExploreMode) return;
+    final dek = _crypto.activeDek ?? await _crypto.restoreDekFromStorage();
+    if (dek == null) return;
+
+    final manifest = await _loadManifest(uid);
+    var changed = false;
+    for (final c in changes) {
+      if (gen != _gen) return;
+      if (c.fromThisDevice) continue;
+      final data = c.data == null ? null : _strip(c.data!);
+      if (data == null || data['deleted'] == true) {
+        await _applyRemoteTombstone(
+          uid: uid,
+          docId: c.id,
+          remoteUpdatedAtIso: (data?['updatedAtIso'] as String?) ?? '',
+          manifest: manifest,
+        );
+        changed = true;
+      } else {
+        await _applyRemoteUpsert(
+          uid: uid,
+          docId: c.id,
+          raw: data,
+          dek: dek,
+          manifest: manifest,
+        );
+        changed = true;
+      }
+    }
+    if (changed && gen == _gen) {
+      await _saveManifest(uid, manifest);
+      _lastSyncedAt = _now();
+      _status.value = VaultSyncStatus.synced;
+    }
+  }
+
+  /// Dừng lắng nghe đồng bộ (giữ nguyên DEK trong Keystore khi đóng app bình thường).
+  Future<void> stop() async {
+    _gen++;
+    await _watchSub?.cancel();
+    _watchSub = null;
+    _watchingUid = null;
+    if (_inFlightOps > 0) {
+      await _opChain;
+    }
+    _opChain = Future<void>.value();
+    _status.value = VaultSyncStatus.off;
+  }
+
+  /// Khi đăng xuất tài khoản: dừng mọi lắng nghe, xoá sạch DEK trong RAM &
+  /// `VaultKeyStorage`, xoá tệp `.enc` cục bộ & manifest trên máy, tuyệt đối
+  /// KHÔNG xoá bất kỳ dữ liệu nào trên server của người dùng.
+  Future<void> clearLocalOnSignOut() async {
+    _gen++;
+    await _watchSub?.cancel();
+    _watchSub = null;
+    _watchingUid = null;
+    if (_inFlightOps > 0) {
+      await _opChain;
+    }
+    _opChain = Future<void>.value();
+    await _clearAllLocalManifests();
+    _syncEnabled = false;
+    _activeUid = null;
+    _remoteVaultExists = null;
+    _lastSyncedAt = null;
+    _lastError.value = null;
+    _status.value = VaultSyncStatus.off;
+    await _crypto.clearAllVaultKeyAndFiles();
+  }
+
+  // ==================== GIẢI MÃ & NẠP TỆP TỪ CLOUD STORAGE ====================
+
+  Map<String, dynamic>? _tryDecryptEnvelope({
+    required String uid,
+    required String docId,
+    required Map<String, dynamic> raw,
+    required Uint8List dek,
+  }) {
+    final iv = raw['envelopeIvBase64'];
+    final cipher = raw['envelopeCipherBase64'];
+    final tag = raw['envelopeTagBase64'];
+    if (iv is! String ||
+        iv.isEmpty ||
+        cipher is! String ||
+        cipher.isEmpty ||
+        tag is! String ||
+        tag.isEmpty) {
+      return null;
+    }
+    try {
+      return _crypto.cryptoV2.decryptJson(
+        VaultEncryptedBytes(
+          nonceBase64: iv,
+          cipherBase64: cipher,
+          tagBase64: tag,
+        ),
+        dek,
+        aad: docEnvelopeAad(uid, docId),
+      );
+    } on VaultCryptoException {
+      return null;
+    }
+  }
+
+  Future<void> _applyRemoteTombstone({
+    required String uid,
+    required String docId,
+    required String remoteUpdatedAtIso,
+    required _VaultSyncManifest manifest,
+  }) async {
+    await _state.removeVaultDocumentFromSync(docId);
+    manifest.pendingPushIds.remove(docId);
+    manifest.pendingDeletes.remove(docId);
+    manifest.docs[docId] = _VaultDocManifest(
+      updatedAtIso: remoteUpdatedAtIso,
+      deleted: true,
+    );
+  }
+
+  Future<void> _applyRemoteUpsert({
+    required String uid,
+    required String docId,
+    required Map<String, dynamic> raw,
+    required Uint8List dek,
+    required _VaultSyncManifest manifest,
+  }) async {
+    final plain = _tryDecryptEnvelope(
+      uid: uid,
+      docId: docId,
+      raw: raw,
+      dek: dek,
+    );
+    if (plain == null) {
+      throw VaultCryptoException(
+        'Không thể giải mã thông tin giấy tờ "$docId".',
+      );
+    }
+
+    final existingLocal =
+        _state.vaultDocs.where((d) => d.id == docId).firstOrNull;
+    final entry = manifest.docs[docId];
+    final remoteToLocal = <String, String>{
+      if (entry != null)
+        for (final kv in entry.localToRemote.entries) kv.value: kv.key,
+    };
+
+    String? localCoverPath;
+    final remoteCoverPath = plain['remoteCoverPath'] as String?;
+    final coverIv = plain['ivBase64'] as String?;
+    if (remoteCoverPath != null &&
+        remoteCoverPath.isNotEmpty &&
+        coverIv != null &&
+        coverIv.isNotEmpty) {
+      final candidateCoverRef = remoteToLocal[remoteCoverPath] ??
+          (existingLocal?.ivBase64 == coverIv
+              ? existingLocal?.encryptedFilePath
+              : null);
+      localCoverPath = await _downloadAndStoreEncryptedAttachment(
+        docId: docId,
+        remotePath: remoteCoverPath,
+        expectedIvBase64: coverIv,
+        slotTag: 'cover',
+        dek: dek,
+        existingLocalRef: candidateCoverRef,
+      );
+    }
+
+    final rawPagePaths = plain['remotePagePaths'] as List<dynamic>? ?? const [];
+    final rawPageIvs = plain['pageIvs'] as List<dynamic>? ?? const [];
+    final localPagePaths = <String>[];
+    final pageIvs = <String>[];
+    final nextLocalToRemote = <String, String>{
+      if (localCoverPath != null && remoteCoverPath != null)
+        localCoverPath: remoteCoverPath,
+    };
+
+    final n = rawPagePaths.length < rawPageIvs.length
+        ? rawPagePaths.length
+        : rawPageIvs.length;
+    for (var i = 0; i < n; i++) {
+      final rp = rawPagePaths[i]?.toString() ?? '';
+      final piv = rawPageIvs[i]?.toString() ?? '';
+      if (rp.isEmpty || piv.isEmpty) continue;
+      String? existingPageRef = remoteToLocal[rp];
+      if (existingPageRef == null && existingLocal != null) {
+        final matchIdx = existingLocal.pageIvs.indexOf(piv);
+        if (matchIdx != -1 && matchIdx < existingLocal.pagePaths.length) {
+          existingPageRef = existingLocal.pagePaths[matchIdx];
+        }
+      }
+      final localPage = await _downloadAndStoreEncryptedAttachment(
+        docId: docId,
+        remotePath: rp,
+        expectedIvBase64: piv,
+        slotTag: 'p$i',
+        dek: dek,
+        existingLocalRef: existingPageRef,
+      );
+      if (localPage != null) {
+        localPagePaths.add(localPage);
+        pageIvs.add(piv);
+        nextLocalToRemote[localPage] = rp;
+      }
+    }
+
+    final remoteUpdatedAtIso = (raw['updatedAtIso'] as String?) ??
+        (plain['updatedAtIso'] as String?) ??
+        '';
+    final doc = VaultDocument(
+      id: docId,
+      title: plain['title'] as String? ?? '',
+      type: plain['type'] as String? ?? 'Khác',
+      encryptedSize: plain['encryptedSize'] as String? ?? '',
+      updatedAt: plain['updatedAt'] as String? ?? '',
+      spaceOwner: plain['spaceOwner'] as String? ?? 'PERSONAL',
+      note: plain['note'] as String? ?? '',
+      encryptedFilePath: localCoverPath,
+      ivBase64: localCoverPath == null ? null : coverIv,
+      expiryDate: plain['expiryDate'] as String? ?? '',
+      ownerName: plain['ownerName'] as String? ?? '',
+      docNumber: plain['docNumber'] as String? ?? '',
+      pagePaths: localPagePaths,
+      pageIvs: pageIvs,
+      updatedAtIso: remoteUpdatedAtIso,
+    );
+
+    _state.upsertVaultDocumentFromSync(doc);
+
+    // Dọn các tệp `.enc` cục bộ cũ không còn được giấy tờ này tham chiếu.
+    if (existingLocal != null) {
+      final keepLocalRefs = <String>{
+        if (localCoverPath != null && localCoverPath.isNotEmpty) localCoverPath,
+        ...localPagePaths,
+      };
+      final previousLocalRefs = <String>{
+        if (existingLocal.encryptedFilePath != null &&
+            existingLocal.encryptedFilePath!.isNotEmpty)
+          existingLocal.encryptedFilePath!,
+        ...existingLocal.pagePaths.where((p) => p.isNotEmpty),
+      };
+      for (final oldRef in previousLocalRefs) {
+        if (!keepLocalRefs.contains(oldRef)) {
+          try {
+            await _crypto.deleteStoredFile(oldRef);
+          } catch (_) {}
+        }
+      }
+    }
+
+    manifest.docs[docId] = _VaultDocManifest(
+      updatedAtIso: remoteUpdatedAtIso,
+      deleted: false,
+      remoteCoverPath: remoteCoverPath,
+      remotePagePaths: [for (final p in rawPagePaths) '$p'],
+      localToRemote: nextLocalToRemote,
+    );
+  }
+
+  Future<String?> _downloadAndStoreEncryptedAttachment({
+    required String docId,
+    required String remotePath,
+    required String expectedIvBase64,
+    required String slotTag,
+    required Uint8List dek,
+    String? existingLocalRef,
+  }) async {
+    final expectedNonce = VaultCryptoService.isV2Iv(expectedIvBase64)
+        ? expectedIvBase64.substring(VaultCryptoService.v2IvPrefix.length)
+        : null;
+    if (existingLocalRef != null && existingLocalRef.isNotEmpty) {
+      final localExisting =
+          await _crypto.fileStore.readEncryptedBytes(existingLocalRef);
+      if (localExisting != null && localExisting.isNotEmpty) {
+        if (expectedNonce == null) {
+          return existingLocalRef;
+        }
+        try {
+          final parsedLocal = VaultEncryptedBytes.fromWireBytes(localExisting);
+          if (parsedLocal.nonceBase64 == expectedNonce) {
+            return existingLocalRef;
+          }
+        } on VaultCryptoException {
+          // Tệp cục bộ không khớp/hỏng -> tải lại bản chuẩn từ Storage.
+        }
+      }
+    }
+    final wireBytes = await _storage.getBytes(remotePath);
+    if (wireBytes == null || wireBytes.isEmpty) {
+      return null;
+    }
+    // Xác minh toàn vẹn AES-256-GCM trước khi ghi xuống kho tệp cục bộ.
+    final parsed = VaultEncryptedBytes.fromWireBytes(wireBytes);
+    if (expectedNonce != null && parsed.nonceBase64 != expectedNonce) {
+      throw const VaultCryptoException(
+        'Nonce tệp ảnh tải về không khớp thông tin giấy tờ.',
+      );
+    }
+    _crypto.cryptoV2.decryptBytes(
+      parsed,
+      dek,
+      aad: VaultCryptoService.vaultFileAad(docId),
+    );
+    final fileId =
+        'v2_sync_${docId}_${slotTag}_${_cleanToken(parsed.nonceBase64)}';
+    return _crypto.fileStore.writeEncryptedBytes(fileId, wireBytes);
+  }
+
+  Future<void> _reencryptLocalV2Documents({
+    required Uint8List fromDek,
+    required Uint8List toDek,
+  }) async {
+    for (final doc in List<VaultDocument>.from(_state.vaultDocs)) {
+      var changed = false;
+      String? nextCoverPath = doc.encryptedFilePath;
+      String? nextCoverIv = doc.ivBase64;
+      final nextPagePaths = <String>[];
+      final nextPageIvs = <String>[];
+
+      if (doc.hasEncryptedAttachment &&
+          VaultCryptoService.isV2Iv(doc.ivBase64)) {
+        try {
+          final plain = await _crypto.decryptStoredFile(
+            doc.encryptedFilePath!,
+            doc.ivBase64!,
+            docId: doc.id,
+            dek: fromDek,
+          );
+          if (plain != null) {
+            final re = await _crypto.encryptBytesAndStore(
+              plain,
+              'v2_reenc_${doc.id}_cover',
+              docId: doc.id,
+              dek: toDek,
+            );
+            await _crypto.deleteStoredFile(doc.encryptedFilePath);
+            nextCoverPath = re.encryptedFilePath;
+            nextCoverIv = re.ivBase64;
+            changed = true;
+          }
+        } on VaultCryptoException {
+          // Có thể tệp đã mã hoá sẵn bằng toDek.
+        }
+      }
+
+      for (var i = 0; i < doc.pagePaths.length && i < doc.pageIvs.length; i++) {
+        final pth = doc.pagePaths[i];
+        final iv = doc.pageIvs[i];
+        if (VaultCryptoService.isV2Iv(iv)) {
+          try {
+            final plain = await _crypto.decryptStoredFile(
+              pth,
+              iv,
+              docId: doc.id,
+              dek: fromDek,
+            );
+            if (plain != null) {
+              final re = await _crypto.encryptBytesAndStore(
+                plain,
+                'v2_reenc_${doc.id}_p$i',
+                docId: doc.id,
+                dek: toDek,
+              );
+              await _crypto.deleteStoredFile(pth);
+              nextPagePaths.add(re.encryptedFilePath);
+              nextPageIvs.add(re.ivBase64);
+              changed = true;
+              continue;
+            }
+          } on VaultCryptoException {
+            // Giữ nguyên nếu không giải mã bằng fromDek.
+          }
+        }
+        nextPagePaths.add(pth);
+        nextPageIvs.add(iv);
+      }
+
+      if (changed) {
+        _state.updateVaultDocumentLocalRefsOnly(
+          doc.copyWith(
+            encryptedFilePath: nextCoverPath,
+            ivBase64: nextCoverIv,
+            pagePaths: nextPagePaths,
+            pageIvs: nextPageIvs,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _safeDeleteStorage(String path) async {
+    try {
+      await _storage.delete(path);
+    } on StorageNotFoundException {
+      // Đã được xoá trước đó.
+    }
+  }
+
+  bool _needsV1Migration(VaultDocument doc) {
+    if (doc.hasEncryptedAttachment && !VaultCryptoService.isV2Iv(doc.ivBase64)) {
+      return true;
+    }
+    return doc.pageIvs.any((iv) => !VaultCryptoService.isV2Iv(iv));
+  }
+}
+
+class _VaultDocManifest {
+  _VaultDocManifest({
+    required this.updatedAtIso,
+    required this.deleted,
+    this.remoteCoverPath,
+    List<String>? remotePagePaths,
+    Map<String, String>? localToRemote,
+  })  : remotePagePaths = remotePagePaths ?? <String>[],
+        localToRemote = localToRemote ?? <String, String>{};
+
+  factory _VaultDocManifest.empty() => _VaultDocManifest(
+        updatedAtIso: '',
+        deleted: false,
+      );
+
+  final String updatedAtIso;
+  final bool deleted;
+  final String? remoteCoverPath;
+  final List<String> remotePagePaths;
+  final Map<String, String> localToRemote;
+
+  Set<String> allRemotePaths() => <String>{
+        if (remoteCoverPath != null && remoteCoverPath!.isNotEmpty)
+          remoteCoverPath!,
+        ...remotePagePaths.where((p) => p.isNotEmpty),
+        ...localToRemote.values.where((p) => p.isNotEmpty),
+      };
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'updatedAtIso': updatedAtIso,
+        'deleted': deleted,
+        if (remoteCoverPath != null) 'remoteCoverPath': remoteCoverPath,
+        if (remotePagePaths.isNotEmpty) 'remotePagePaths': remotePagePaths,
+        if (localToRemote.isNotEmpty) 'localToRemote': localToRemote,
+      };
+
+  factory _VaultDocManifest.fromJson(Map<String, dynamic> j) =>
+      _VaultDocManifest(
+        updatedAtIso: j['updatedAtIso'] as String? ?? '',
+        deleted: j['deleted'] == true,
+        remoteCoverPath: j['remoteCoverPath'] as String?,
+        remotePagePaths: [
+          for (final x in j['remotePagePaths'] as List<dynamic>? ?? const [])
+            '$x',
+        ],
+        localToRemote: {
+          for (final e
+              in (j['localToRemote'] as Map<String, dynamic>? ?? const {})
+                  .entries)
+            e.key: '${e.value}',
+        },
+      );
+}
+
+class _PendingVaultDelete {
+  _PendingVaultDelete({
+    required this.deletedAtIso,
+    required this.paths,
+  });
+
+  final String deletedAtIso;
+  final List<String> paths;
+
+  Map<String, dynamic> toJson() => {
+        'deletedAtIso': deletedAtIso,
+        'paths': paths,
+      };
+
+  factory _PendingVaultDelete.fromJson(Map<String, dynamic> j) =>
+      _PendingVaultDelete(
+        deletedAtIso: j['deletedAtIso'] as String? ?? '',
+        paths: [
+          for (final x in j['paths'] as List<dynamic>? ?? const []) '$x',
+        ],
+      );
+}
+
+class _VaultSyncManifest {
+  _VaultSyncManifest({
+    required this.enabled,
+    Map<String, _VaultDocManifest>? docs,
+    Set<String>? pendingPushIds,
+    Map<String, _PendingVaultDelete>? pendingDeletes,
+  })  : docs = docs ?? <String, _VaultDocManifest>{},
+        pendingPushIds = pendingPushIds ?? <String>{},
+        pendingDeletes = pendingDeletes ?? <String, _PendingVaultDelete>{};
+
+  factory _VaultSyncManifest.empty() => _VaultSyncManifest(enabled: false);
+
+  bool enabled;
+  final Map<String, _VaultDocManifest> docs;
+  final Set<String> pendingPushIds;
+  final Map<String, _PendingVaultDelete> pendingDeletes;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'enabled': enabled,
+        'docs': {
+          for (final e in docs.entries) e.key: e.value.toJson(),
+        },
+        if (pendingPushIds.isNotEmpty)
+          'pendingPushIds': pendingPushIds.toList(),
+        if (pendingDeletes.isNotEmpty)
+          'pendingDeletes': {
+            for (final e in pendingDeletes.entries) e.key: e.value.toJson(),
+          },
+      };
+
+  factory _VaultSyncManifest.fromJson(Map<String, dynamic> j) =>
+      _VaultSyncManifest(
+        enabled: j['enabled'] == true,
+        docs: {
+          for (final e
+              in (j['docs'] as Map<String, dynamic>? ?? const {}).entries)
+            if (e.value is Map<String, dynamic>)
+              e.key:
+                  _VaultDocManifest.fromJson(e.value as Map<String, dynamic>),
+        },
+        pendingPushIds: {
+          for (final x in j['pendingPushIds'] as List<dynamic>? ?? const [])
+            '$x',
+        },
+        pendingDeletes: {
+          for (final e
+              in (j['pendingDeletes'] as Map<String, dynamic>? ?? const {})
+                  .entries)
+            if (e.value is Map<String, dynamic>)
+              e.key: _PendingVaultDelete.fromJson(
+                e.value as Map<String, dynamic>,
+              ),
+        },
+      );
+}
