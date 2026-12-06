@@ -12,6 +12,7 @@ import '../media/media_upload_queue.dart';
 import '../media/memory_storage_backend.dart';
 import '../notifications/local_alarm_service.dart';
 import '../security/vault_crypto_service.dart';
+import '../security/vault_key_storage.dart';
 import '../services/location_weather_service.dart';
 import '../storage/local_database.dart';
 import '../sync/clan_permissions.dart';
@@ -1889,7 +1890,12 @@ class FamilyHubState extends ChangeNotifier {
     this.mediaService,
   })  : alarmService = alarmService ?? MockLocalAlarmService(),
         storage = storage ?? MemoryKeyValueStore(),
-        cryptoService = cryptoService ?? VaultCryptoService(),
+        cryptoService = cryptoService ??
+            VaultCryptoService(
+              keyStorage: (storage == null || storage is MemoryKeyValueStore)
+                  ? MemoryVaultKeyStorage()
+                  : null,
+            ),
         genealogy = genealogy ?? GenealogyState() {
     this.genealogy.addListener(_onGenealogyChanged);
     this.genealogy.actorName = () => actingDisplayName;
@@ -5973,6 +5979,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         } catch (_) {}
       }
     }
+    try {
+      await cryptoService.clearAllVaultKeyAndFiles();
+    } catch (_) {}
     _securityUnlockedUntil = null;
     await alarmService.cancelAll().catchError((Object _) {});
     final clearAllCb = onClearAllMediaCache;
@@ -7639,6 +7648,27 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
   }
 
+  bool canManageVaultBreakGlass([AppSpace? space]) {
+    final target = space ?? _activeSpace;
+    if (target == AppSpace.personal) return true;
+    final lvl = currentAccessLevel(target);
+    return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
+  }
+
+  static String _normalizeDelegateName(String raw) {
+    final stripped = raw.replaceAll(RegExp(r'\s*\([^)]*\)'), '');
+    return stripped.trim().toLowerCase();
+  }
+
+  bool _isValidEmergencyGrantForActor([DateTime? now]) {
+    final at = now ?? DateTime.now();
+    if (!_emergencyGrant.isValidAt(at)) return false;
+    final granted = _normalizeDelegateName(_emergencyGrant.grantedToName);
+    if (granted.isEmpty) return false;
+    final actor = _normalizeDelegateName(actingDisplayName);
+    return actor.isNotEmpty && actor == granted;
+  }
+
   bool canAccessSharedVault([AppSpace? space]) {
     final target = space ?? _activeSpace;
     if (target == AppSpace.personal) return true;
@@ -7646,7 +7676,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager) {
       return true;
     }
-    return _emergencyGrant.isValidAt(DateTime.now());
+    return _isValidEmergencyGrantForActor();
   }
 
   /// Shows the tree editing tools at all: admins, the secretary and
@@ -14743,12 +14773,17 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     logVaultAudit('Xóa giấy tờ: ${removed.title}');
   }
 
-  void configureEmergencyBreakGlass({
+  bool configureEmergencyBreakGlass({
     required String grantedToName,
     required String grantedToRelation,
     required bool active,
     required Duration duration,
   }) {
+    final allowed = active
+        ? canManageVaultBreakGlass()
+        : (canManageVaultBreakGlass() ||
+            canManageVaultBreakGlass(AppSpace.family));
+    if (!allowed) return false;
     _emergencyGrant = EmergencyBreakGlassGrant(
       grantedToName: grantedToName,
       grantedToRelation: grantedToRelation,
@@ -14758,6 +14793,68 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     logVaultAudit(active
         ? 'Bật ủy quyền khẩn cấp cho $grantedToName (${duration.inHours}h)'
         : 'Thu hồi quyền ủy quyền khẩn cấp');
+    return true;
+  }
+
+  /// Nâng cấp an toàn toàn bộ tệp giấy tờ Két từ v1 lên v2 (AES-256-GCM):
+  /// ghi tệp v2 tách biệt -> đọc lại xác minh -> lưu bền vững state -> chỉ sau đó mới xoá v1.
+  Future<VaultMigrationReport> migrateVaultV1ToV2({
+    required Uint8List dek,
+    bool persistDekToKeyStorage = true,
+  }) async {
+    final docsToMigrate = <VaultMigratableDocument>[
+      for (final doc in _vaultDocs)
+        VaultMigratableDocument(
+          docId: doc.id,
+          mainAttachment: doc.hasEncryptedAttachment
+              ? VaultFileRefPair(
+                  fileRef: doc.encryptedFilePath!,
+                  ivBase64: doc.ivBase64!,
+                )
+              : null,
+          pageAttachments: [
+            for (var i = 0;
+                i < doc.pagePaths.length && i < doc.pageIvs.length;
+                i++)
+              VaultFileRefPair(
+                fileRef: doc.pagePaths[i],
+                ivBase64: doc.pageIvs[i],
+              ),
+          ],
+        ),
+    ];
+
+    final report = await cryptoService.migrateV1DocumentsToV2(
+      documents: docsToMigrate,
+      dek: dek,
+      onDocumentUpdated: (migrated) async {
+        final idx = _vaultDocs.indexWhere((d) => d.id == migrated.docId);
+        if (idx == -1) return;
+        final previous = _vaultDocs[idx];
+        final updated = previous.copyWith(
+          encryptedFilePath: migrated.mainAttachment?.fileRef,
+          ivBase64: migrated.mainAttachment?.ivBase64,
+          pagePaths: [
+            for (final p in migrated.pageAttachments) p.fileRef,
+          ],
+          pageIvs: [
+            for (final p in migrated.pageAttachments) p.ivBase64,
+          ],
+        );
+        _vaultDocs[idx] = updated;
+        try {
+          await storage.writeJson(_activeStorageKey, toJson());
+        } catch (_) {
+          _vaultDocs[idx] = previous;
+          rethrow;
+        }
+        _invalidateComputedCaches();
+        notifyListeners();
+      },
+    );
+
+    await cryptoService.setActiveDek(dek, persist: persistDekToKeyStorage);
+    return report;
   }
 
   // ==================== HEALTH / VACCINATION ====================

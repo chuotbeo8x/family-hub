@@ -52,7 +52,7 @@ class _VaultScreenState extends State<VaultScreen> {
     // between those two.
     final isClan = spaceOwner == 'CLAN';
     String? docType = existing?.type;
-    final pickedImages = <String>[];
+    final pickedImages = <XFile>[];
     var clearPhotos = false;
     final numberCtrl = TextEditingController(text: existing?.docNumber ?? '');
     List<String> ownerIds = const [];
@@ -97,7 +97,12 @@ class _VaultScreenState extends State<VaultScreen> {
         for (var i = 0; i < pickedImages.length; i++) {
           // First photo is the cover; the rest are extra pages.
           final fileId = encPath == null ? docId : '${docId}_p${now.microsecondsSinceEpoch}_$i';
-          final encRes = await state.cryptoService.encryptAndStoreFile(pickedImages[i], fileId);
+          final plainBytes = await pickedImages[i].readAsBytes();
+          final encRes = await state.cryptoService.encryptBytesAndStore(
+            plainBytes,
+            fileId,
+            docId: docId,
+          );
           totalKb += (encRes.plainSizeBytes / 1024).round();
           if (encPath == null) {
             encPath = encRes.encryptedFilePath;
@@ -338,7 +343,7 @@ class _VaultScreenState extends State<VaultScreen> {
                           imageQuality: 85,
                         );
                         if (xfile != null) {
-                          setFormState(() => pickedImages.add(xfile.path));
+                          setFormState(() => pickedImages.add(xfile));
                         }
                       } catch (_) {}
                     },
@@ -359,7 +364,7 @@ class _VaultScreenState extends State<VaultScreen> {
                           imageQuality: 85,
                         );
                         if (xfile != null) {
-                          setFormState(() => pickedImages.add(xfile.path));
+                          setFormState(() => pickedImages.add(xfile));
                         }
                       } catch (_) {}
                     },
@@ -401,15 +406,35 @@ class _VaultScreenState extends State<VaultScreen> {
   ) async {
     state.logVaultAudit('Mở ${item.title}');
     final pages = <Uint8List>[];
+    var decryptFailed = false;
     if (item.hasEncryptedAttachment) {
-      final b = await state.cryptoService.decryptStoredFile(item.encryptedFilePath!, item.ivBase64!);
-      if (b != null) pages.add(b);
+      try {
+        final b = await state.cryptoService.decryptStoredFile(
+          item.encryptedFilePath!,
+          item.ivBase64!,
+          docId: item.id,
+        );
+        if (b != null) pages.add(b);
+      } catch (_) {
+        decryptFailed = true;
+      }
     }
     for (var i = 0; i < item.pagePaths.length && i < item.pageIvs.length; i++) {
-      final b = await state.cryptoService.decryptStoredFile(item.pagePaths[i], item.pageIvs[i]);
-      if (b != null) pages.add(b);
+      try {
+        final b = await state.cryptoService.decryptStoredFile(
+          item.pagePaths[i],
+          item.pageIvs[i],
+          docId: item.id,
+        );
+        if (b != null) pages.add(b);
+      } catch (_) {
+        decryptFailed = true;
+      }
     }
     if (!mounted) return;
+    if (decryptFailed) {
+      showHubSnackBar(context, 'Không thể giải mã một số ảnh giấy tờ.');
+    }
 
     showModalBottomSheet(
       context: context,
@@ -551,14 +576,31 @@ class _VaultScreenState extends State<VaultScreen> {
                       );
                       if (!ok) return;
                       final dir = await getTemporaryDirectory();
+                      final tempFiles = <File>[];
                       final files = <XFile>[];
-                      for (var i = 0; i < pages.length; i++) {
-                        final f = File(p.join(dir.path, 'giay_to_${item.id}_$i.jpg'));
-                        await f.writeAsBytes(pages[i], flush: true);
-                        files.add(XFile(f.path));
+                      try {
+                        final stamp = DateTime.now().microsecondsSinceEpoch;
+                        for (var i = 0; i < pages.length; i++) {
+                          final f = File(
+                            p.join(dir.path, 'giay_to_${item.id}_${stamp}_$i.jpg'),
+                          );
+                          tempFiles.add(f);
+                          await f.writeAsBytes(pages[i], flush: true);
+                          files.add(XFile(f.path));
+                        }
+                        state.logVaultAudit('Gửi ảnh ${item.title}');
+                        await SharePlus.instance.share(
+                          ShareParams(files: files, subject: item.title),
+                        );
+                      } finally {
+                        for (final f in tempFiles) {
+                          try {
+                            if (await f.exists()) {
+                              await f.delete();
+                            }
+                          } catch (_) {}
+                        }
                       }
-                      state.logVaultAudit('Gửi ảnh ${item.title}');
-                      await SharePlus.instance.share(ShareParams(files: files, subject: item.title));
                     },
                   ),
                 ),
@@ -659,7 +701,24 @@ class _VaultScreenState extends State<VaultScreen> {
     );
   }
 
-  void _showBreakGlassDialog(FamilyHubState state) {
+  Future<void> _showBreakGlassDialog(FamilyHubState state) async {
+    if (!state.canManageVaultBreakGlass()) {
+      showHubSnackBar(
+        context,
+        'Chỉ quản trị viên mới được cài đặt mở két khẩn cấp.',
+      );
+      return;
+    }
+    if (!state.isSecuritySessionUnlocked) {
+      final ok = await verifySensitiveAccess(
+        context,
+        state,
+        title: 'Xác thực mở két khẩn cấp',
+        forcePrompt: true,
+      );
+      if (!mounted || !ok) return;
+    }
+
     final current = state.emergencyGrant;
     List<String> delegateIds = HubMemberPicker.resolveInitialIds(
       state,
@@ -671,13 +730,13 @@ class _VaultScreenState extends State<VaultScreen> {
     int selectedHours = 24;
     bool active = current.active;
 
-    openFullScreenForm(
+    await openFullScreenForm(
       context: context,
       title: 'Ủy quyền khẩn cấp',
       saveLabel: 'Cập nhật',
       accentColor: AppTheme.loveRose,
       onSave: (pageCtx, setFormState) {
-        state.configureEmergencyBreakGlass(
+        final ok = state.configureEmergencyBreakGlass(
           grantedToName: delegateName.trim().isNotEmpty
               ? delegateName.trim()
               : current.grantedToName,
@@ -687,7 +746,13 @@ class _VaultScreenState extends State<VaultScreen> {
           active: active,
           duration: Duration(hours: selectedHours),
         );
-        return true;
+        if (!ok) {
+          showHubSnackBar(
+            pageCtx,
+            'Chỉ quản trị viên mới được cài đặt mở két khẩn cấp.',
+          );
+        }
+        return ok;
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
@@ -784,6 +849,7 @@ class _VaultScreenState extends State<VaultScreen> {
         final grantValid = grant.isValidAt(DateTime.now());
         final docs = state.visibleVaultDocs;
         final canAccessVault = state.canAccessSharedVault();
+        final canManageBreakGlass = state.canManageVaultBreakGlass();
 
         if (!state.isSecuritySessionUnlocked || !canAccessVault) {
           return ListView(
@@ -934,7 +1000,9 @@ class _VaultScreenState extends State<VaultScreen> {
                           Text(
                             grantValid
                                 ? 'Đang bật cho ${grant.grantedToName}'
-                                : 'Đang tắt',
+                                : (canManageBreakGlass
+                                    ? 'Cần xác thực PIN để cài đặt'
+                                    : 'Chỉ quản trị viên được cài đặt'),
                             style: TextStyle(
                               fontSize: HubFontSize.caption,
                               color: AppTheme.muted(context),
@@ -944,7 +1012,7 @@ class _VaultScreenState extends State<VaultScreen> {
                       ),
                     ),
                     StatusPill(
-                      label: 'Cài đặt',
+                      label: canManageBreakGlass ? 'Xác thực' : 'Quản trị',
                       backgroundColor: AppTheme.surfaceSecondary(context),
                       textColor: AppTheme.ink(context),
                     ),
