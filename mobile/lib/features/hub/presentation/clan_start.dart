@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/auth/auth_service.dart';
@@ -194,6 +196,11 @@ Future<void> showCreateClanForm(
           !state.isClanCloudBound) {
         try {
           await cloud!.clan!.createClan(user);
+          if (pageCtx.mounted || context.mounted) {
+            unawaited(
+              requestNotificationPermissionAfterCloudJoin(cloud, state),
+            );
+          }
         } catch (e) {
           if (pageCtx.mounted) {
             showHubSnackBar(pageCtx, cloudErrorMessage(e));

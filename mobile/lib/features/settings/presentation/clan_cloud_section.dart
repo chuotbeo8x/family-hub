@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -11,6 +13,8 @@ import '../../../core/sync/sync_engine.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_select.dart';
+import '../../onboarding/presentation/account_identity_sheets.dart'
+    show requestNotificationPermissionAfterCloudJoin;
 import '../../onboarding/presentation/sign_in_screen.dart';
 import 'account_sync_section.dart';
 
@@ -68,6 +72,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
       try {
         final resumed = await cloud.clan!.resumeClan(user);
         if (resumed && mounted) {
+          unawaited(requestNotificationPermissionAfterCloudJoin(cloud, state));
           _snack('Đã vào lại dòng họ.');
         }
       } catch (_) {
@@ -78,13 +83,20 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
     }
   }
 
-  Future<void> _createClan(CloudServices cloud, AuthUser user) async {
+  Future<void> _createClan(
+    CloudServices cloud,
+    FamilyHubState state,
+    AuthUser user,
+  ) async {
     if (_busy || cloud.clan == null) return;
     HubHaptics.selection();
     setState(() => _busy = true);
     try {
       await cloud.clan!.createClan(user);
-      _snack('Đã lập dòng họ trên máy chủ.');
+      if (mounted) {
+        unawaited(requestNotificationPermissionAfterCloudJoin(cloud, state));
+        _snack('Đã lập dòng họ trên máy chủ.');
+      }
     } catch (e) {
       _snack(cloudErrorMessage(e));
     } finally {
@@ -116,6 +128,9 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
           if (result == JoinResult.joined ||
               (result == JoinResult.alreadyMember && state.isClanCloudBound)) {
             if (mounted) {
+              unawaited(
+                requestNotificationPermissionAfterCloudJoin(cloud, state),
+              );
               _snack(
                 result == JoinResult.alreadyMember
                     ? 'Bạn đã ở trong họ này.'
@@ -397,7 +412,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
                   )
                 : const Icon(Icons.cloud_upload_rounded, size: 18),
             label: hubButtonLabel('Lập dòng họ trên máy chủ'),
-            onPressed: _busy ? null : () => _createClan(cloud, user),
+            onPressed: _busy ? null : () => _createClan(cloud, state, user),
           ),
           const SizedBox(height: HubSpacing.xs),
         ],

@@ -78,10 +78,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     state.updateAppSettings(next);
     if (state.isExploreMode) return;
     final cloud = CloudScope.maybeOf(context);
-    final uid = cloud?.auth.currentUser?.uid ?? state.authAccount.cloudUid;
+    final rawUid = cloud?.auth.currentUser?.uid ?? state.authAccount.cloudUid;
+    final uid = (rawUid != null &&
+            rawUid.isNotEmpty &&
+            state.isAnyCloudBound &&
+            !state.cloudSessionExpired)
+        ? rawUid
+        : null;
+    final push = uid != null ? cloud?.push : null;
     if (askPermissionIfTurningOn) {
-      if (cloud?.push != null && uid != null && uid.isNotEmpty) {
-        final granted = await cloud!.push!.requestPermissionAndRegister(
+      if (push != null && uid != null) {
+        final granted = await push.requestPermissionAndRegister(
           uid: uid,
           settings: next,
         );
@@ -93,8 +100,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
       return;
     }
-    if (cloud?.push != null && uid != null && uid.isNotEmpty) {
-      await cloud!.push!.syncIfPermitted(uid: uid, settings: next);
+    if (push != null && uid != null) {
+      await push.syncIfPermitted(uid: uid, settings: next);
     }
   }
 

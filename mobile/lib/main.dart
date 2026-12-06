@@ -352,7 +352,8 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     } catch (_) {
       return;
     }
-    if (!permitted ||
+    if (!mounted ||
+        !permitted ||
         _state.isExploreMode ||
         !_state.isAnyCloudBound ||
         _state.cloudSessionExpired) {
@@ -397,6 +398,8 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     if (sync != null) unawaited(sync.stop());
     final clanSync = widget.cloud?.clanSync;
     if (clanSync != null) unawaited(clanSync.stop());
+    final push = widget.cloud?.push;
+    if (push != null) unawaited(push.dispose());
     if (widget.initialState == null) {
       _state.dispose();
     }

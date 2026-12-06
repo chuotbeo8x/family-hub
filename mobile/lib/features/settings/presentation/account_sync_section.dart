@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -10,6 +12,8 @@ import '../../../core/sync/sync_engine.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_select.dart';
+import '../../onboarding/presentation/account_identity_sheets.dart'
+    show requestNotificationPermissionAfterCloudJoin;
 import '../../onboarding/presentation/sign_in_screen.dart';
 
 const signOutWarning =
@@ -178,6 +182,8 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
       }
       try {
         await cloud.family.enterFamily(user, found);
+        if (!mounted) return;
+        unawaited(requestNotificationPermissionAfterCloudJoin(cloud, state));
         _snack('Đã vào lại nhà của bạn.');
       } catch (e) {
         _snack(cloudErrorMessage(e));
@@ -213,6 +219,8 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
       case _Connect.create:
         try {
           await cloud.family.createFamily(user);
+          if (!mounted) return;
+          unawaited(requestNotificationPermissionAfterCloudJoin(cloud, state));
           _snack('Đã đưa sổ lên máy chủ.');
         } catch (e) {
           _snack(cloudErrorMessage(e));
@@ -223,7 +231,14 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
           cloud: cloud,
           user: user,
           replacesLocalData: true,
-          onJoined: () => _snack('Đã vào nhà.'),
+          onJoined: () {
+            if (mounted) {
+              unawaited(
+                requestNotificationPermissionAfterCloudJoin(cloud, state),
+              );
+            }
+            _snack('Đã vào nhà.');
+          },
         );
     }
   }

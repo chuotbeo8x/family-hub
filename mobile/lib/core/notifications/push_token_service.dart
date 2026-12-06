@@ -308,6 +308,7 @@ class PushTokenService {
   String? _lastUid;
   AppSettings? _lastSettings;
   int _epoch = 0;
+  bool _disposed = false;
 
   static String _devicesCollection(String uid) => 'users/$uid/devices';
 
@@ -319,18 +320,30 @@ class PushTokenService {
     required String uid,
     required AppSettings settings,
   }) async {
-    if (uid.isEmpty || _isExploreMode?.call() == true) return false;
+    if (_disposed || uid.isEmpty || _isExploreMode?.call() == true) {
+      return false;
+    }
+    final opEpoch = _epoch;
     final bool granted;
     try {
       granted = await _adapter.requestPermission();
     } catch (_) {
       return false;
     }
-    if (!granted || _isExploreMode?.call() == true) return false;
+    if (_disposed ||
+        opEpoch != _epoch ||
+        !granted ||
+        _isExploreMode?.call() == true) {
+      return false;
+    }
     _lastUid = uid;
     _lastSettings = settings;
-    await _writeDeviceDoc(uid: uid, settings: settings);
-    return true;
+    await _writeDeviceDoc(
+      uid: uid,
+      settings: settings,
+      expectedEpoch: opEpoch,
+    );
+    return !_disposed && opEpoch == _epoch;
   }
 
   /// Đồng bộ lại token & tuỳ chọn lên server chỉ khi máy ĐÃ có quyền từ trước.
@@ -339,17 +352,32 @@ class PushTokenService {
     required String? uid,
     required AppSettings settings,
   }) async {
-    if (uid == null || uid.isEmpty || _isExploreMode?.call() == true) return;
+    if (_disposed ||
+        uid == null ||
+        uid.isEmpty ||
+        _isExploreMode?.call() == true) {
+      return;
+    }
+    final opEpoch = _epoch;
     final bool permitted;
     try {
       permitted = await _adapter.hasPermission();
     } catch (_) {
       return;
     }
-    if (!permitted || _isExploreMode?.call() == true) return;
+    if (_disposed ||
+        opEpoch != _epoch ||
+        !permitted ||
+        _isExploreMode?.call() == true) {
+      return;
+    }
     _lastUid = uid;
     _lastSettings = settings;
-    await _writeDeviceDoc(uid: uid, settings: settings);
+    await _writeDeviceDoc(
+      uid: uid,
+      settings: settings,
+      expectedEpoch: opEpoch,
+    );
   }
 
   /// Xoá bản ghi máy hiện tại trên `users/{uid}/devices/{deviceId}` khi đăng
@@ -370,7 +398,10 @@ class PushTokenService {
   }
 
   Future<void> _handleTokenRefresh(String newToken) async {
-    if (newToken.isEmpty || _isExploreMode?.call() == true) return;
+    if (_disposed || newToken.isEmpty || _isExploreMode?.call() == true) {
+      return;
+    }
+    final opEpoch = _epoch;
     final uid = _lastUid ?? _currentUid?.call();
     if (uid == null || uid.isEmpty) return;
     final settings = _lastSettings ?? _currentSettings?.call();
@@ -381,6 +412,11 @@ class PushTokenService {
       } catch (_) {
         return;
       }
+      if (_disposed ||
+          opEpoch != _epoch ||
+          _isExploreMode?.call() == true) {
+        return;
+      }
       _lastUid = uid;
       _lastSettings = settings;
     }
@@ -388,6 +424,7 @@ class PushTokenService {
       uid: uid,
       settings: settings,
       tokenOverride: newToken,
+      expectedEpoch: opEpoch,
     );
   }
 
@@ -395,12 +432,22 @@ class PushTokenService {
     required String uid,
     required AppSettings settings,
     String? tokenOverride,
+    int? expectedEpoch,
   }) async {
-    if (uid.isEmpty || _isExploreMode?.call() == true) return;
-    final opEpoch = _epoch;
+    final opEpoch = expectedEpoch ?? _epoch;
+    if (_disposed ||
+        opEpoch != _epoch ||
+        uid.isEmpty ||
+        _isExploreMode?.call() == true) {
+      return;
+    }
     try {
       final token = tokenOverride ?? await _adapter.getToken();
-      if (opEpoch != _epoch || _isExploreMode?.call() == true) return;
+      if (_disposed ||
+          opEpoch != _epoch ||
+          _isExploreMode?.call() == true) {
+        return;
+      }
       if (token == null || token.isEmpty) return;
       final prefs = DeviceNotificationPrefs.fromAppSettings(settings);
       final data = <String, dynamic>{
@@ -409,6 +456,7 @@ class PushTokenService {
         ...prefs.toMap(),
         'updatedAtIso': _now().toUtc().toIso8601String(),
       };
+      if (_disposed || opEpoch != _epoch) return;
       await _remote.apply(
         [UpsertOp(_devicesCollection(uid), deviceId, data)],
         deviceId: deviceId,
@@ -419,6 +467,7 @@ class PushTokenService {
   }
 
   Future<void> dispose() async {
+    _disposed = true;
     _epoch++;
     _lastUid = null;
     _lastSettings = null;
