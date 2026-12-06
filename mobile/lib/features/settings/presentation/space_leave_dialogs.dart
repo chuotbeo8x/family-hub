@@ -12,12 +12,13 @@ import '../../onboarding/presentation/sign_in_screen.dart';
 bool isSoloAdminMemberList(
   List<CloudMemberInfo>? members, {
   required String? uid,
-  required bool isLocalAdmin,
 }) {
-  if (!isLocalAdmin || uid == null || uid.isEmpty || members == null) {
+  if (uid == null || uid.isEmpty || members == null) {
     return false;
   }
-  return members.length == 1 && members.first.uid == uid;
+  return members.length == 1 &&
+      members.first.uid == uid &&
+      members.first.level == 'admin';
 }
 
 int _successorPriority(String level) => switch (level) {
@@ -57,7 +58,7 @@ Future<void> runLeaveSpaceFlow({
   required AppSpace space,
   required FamilyHubState state,
   required Future<List<CloudMemberInfo>> Function() fetchServerMembers,
-  required Future<String?> Function() fetchServerSpaceName,
+  required Future<String?> Function({bool requireOnline}) fetchServerSpaceName,
   required Future<void> Function({String? successorUid}) onLeave,
   required Future<void> Function({required String confirmName}) onDelete,
 }) async {
@@ -219,11 +220,19 @@ Future<void> runDeleteSpaceFlow({
   required BuildContext context,
   required AppSpace space,
   required FamilyHubState state,
-  required Future<String?> Function() fetchServerSpaceName,
+  required Future<String?> Function({bool requireOnline}) fetchServerSpaceName,
   required Future<void> Function({required String confirmName}) onDelete,
 }) async {
   final isFamily = space == AppSpace.family;
-  final serverName = await fetchServerSpaceName();
+  final String? serverName;
+  try {
+    serverName = await fetchServerSpaceName(requireOnline: true);
+  } catch (e) {
+    if (context.mounted) {
+      showHubSnackBar(context, cloudErrorMessage(e));
+    }
+    return;
+  }
   if (!context.mounted) return;
 
   final localName = state.spaceSettings(space).name.trim();

@@ -74,7 +74,8 @@ dynamic _fromFirestore(dynamic v) {
 Map<String, dynamic> _docData(Map<String, dynamic>? data) =>
     _fromFirestore(data ?? const <String, dynamic>{}) as Map<String, dynamic>;
 
-class FirestoreRemoteStore implements RemoteStore, StrictOnlineRemoteStore {
+class FirestoreRemoteStore
+    implements RemoteStore, StrictOnlineRemoteStore, ServerReadableRemoteStore {
   FirestoreRemoteStore(
     this._db, {
     required String deviceId,
@@ -287,6 +288,25 @@ class FirestoreRemoteStore implements RemoteStore, StrictOnlineRemoteStore {
   Future<Map<String, dynamic>?> getDoc(String collectionPath, String id) async {
     try {
       final snap = await _coll(collectionPath).doc(id).get();
+      if (!snap.exists) return null;
+      return _docData(snap.data());
+    } catch (e) {
+      throw mapFirestoreError(e);
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>?> getDocServerOnly(
+    String path,
+    String id,
+  ) async {
+    try {
+      final snap = await _coll(path)
+          .doc(id)
+          .get(const GetOptions(source: Source.server));
+      if (snap.metadata.isFromCache) {
+        throw const RemoteOfflineException();
+      }
       if (!snap.exists) return null;
       return _docData(snap.data());
     } catch (e) {

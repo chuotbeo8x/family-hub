@@ -1,19 +1,25 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:family_hub/core/auth/auth_service.dart';
 import 'package:family_hub/core/cloud/cloud_scope.dart';
 import 'package:family_hub/core/cloud/space_membership_client.dart';
+import 'package:family_hub/core/media/media_upload_queue.dart';
 import 'package:family_hub/core/media/memory_storage_backend.dart';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
+import 'package:family_hub/core/sync/cloud_member_info.dart';
+import 'package:family_hub/core/sync/firestore_remote_store.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
 import 'package:family_hub/core/sync/remote_store.dart';
 import 'package:family_hub/core/theme/app_theme.dart';
 import 'package:family_hub/features/onboarding/presentation/sign_in_screen.dart';
 import 'package:family_hub/features/settings/presentation/account_sync_section.dart';
 import 'package:family_hub/features/settings/presentation/clan_cloud_section.dart';
+import 'package:family_hub/features/settings/presentation/space_leave_dialogs.dart';
 import 'package:family_hub/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +27,73 @@ import 'package:flutter_test/flutter_test.dart';
 class _Clock {
   DateTime now = DateTime.utc(2026, 12, 6, 9);
   DateTime call() => now;
+}
+
+class _PlainRemoteStore implements RemoteStore {
+  _PlainRemoteStore(this._inner);
+  final RemoteStore _inner;
+
+  @override
+  Future<void> apply(List<RemoteOp> ops, {required String deviceId}) =>
+      _inner.apply(ops, deviceId: deviceId);
+
+  @override
+  Stream<List<RemoteChange>> watch(
+    String collectionPath, {
+    QueryFilter? filter,
+  }) =>
+      _inner.watch(collectionPath, filter: filter);
+
+  @override
+  Future<Map<String, Map<String, dynamic>>> fetchAll(
+    String collectionPath, {
+    bool serverOnly = false,
+    QueryFilter? filter,
+  }) =>
+      _inner.fetchAll(
+        collectionPath,
+        serverOnly: serverOnly,
+        filter: filter,
+      );
+
+  @override
+  Future<Map<String, dynamic>?> getDoc(String collectionPath, String id) =>
+      _inner.getDoc(collectionPath, id);
+}
+
+// ignore: subtype_of_sealed_class
+class _FailingDocRef extends Fake
+    implements DocumentReference<Map<String, dynamic>> {
+  _FailingDocRef(this._error);
+  final Object _error;
+
+  @override
+  Future<DocumentSnapshot<Map<String, dynamic>>> get([GetOptions? options]) {
+    if (options?.source != Source.server) {
+      return Future.error(StateError('Phải dùng Source.server'));
+    }
+    return Future<DocumentSnapshot<Map<String, dynamic>>>.error(_error);
+  }
+}
+
+// ignore: subtype_of_sealed_class
+class _FailingCollRef extends Fake
+    implements CollectionReference<Map<String, dynamic>> {
+  _FailingCollRef(this._error);
+  final Object _error;
+
+  @override
+  DocumentReference<Map<String, dynamic>> doc([String? path]) =>
+      _FailingDocRef(_error);
+}
+
+class _FailingGetDocFirestore extends Fake implements FirebaseFirestore {
+  _FailingGetDocFirestore(this._error);
+  final Object _error;
+
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String collectionPath) =>
+      _FailingCollRef(_error);
 }
 
 class _FakeFunctionsException extends FirebaseFunctionsException {
@@ -52,9 +125,17 @@ class _Device {
   final String? uidOverride;
   final store = MemoryKeyValueStore();
   final syncStore = MemoryKeyValueStore();
+  final List<MemoryRemoteStore> _cloudRemotes = [];
   late FamilyHubState state;
   late CloudServices cloud;
   late MemoryRemoteStore remote;
+
+  void setOffline(bool value) {
+    remote.offline = value;
+    for (final r in _cloudRemotes) {
+      r.offline = value;
+    }
+  }
 
   Future<void> init({
     String? fullName,
@@ -75,7 +156,11 @@ class _Device {
       syncStore: syncStore,
       auth: auth,
       storageBackend: storage,
-      remoteFactory: (deviceId) => MemoryRemoteStore.client(backend, deviceId),
+      remoteFactory: (deviceId) {
+        final r = MemoryRemoteStore.client(backend, deviceId);
+        _cloudRemotes.add(r);
+        return r;
+      },
     );
     remote = MemoryRemoteStore.client(backend, 'check_$id');
   }
@@ -342,6 +427,32 @@ void main() {
         fpFallback.messageVi,
         'Hãy chọn người quản lý thay bạn trước khi rời.',
       );
+
+      final iaServer = await captureError(
+        _FakeFunctionsException(
+          code: 'invalid-argument',
+          message: 'Tên nhà xác nhận chưa khớp.',
+        ),
+      );
+      expect(iaServer.code, 'invalid-argument');
+      expect(iaServer.messageVi, 'Tên nhà xác nhận chưa khớp.');
+      expect(cloudErrorMessage(iaServer), 'Tên nhà xác nhận chưa khớp.');
+
+      for (final rawMsg in [
+        '',
+        'INVALID_ARGUMENT',
+        'invalid argument',
+        '[firebase_functions/invalid-argument] bad',
+      ]) {
+        final iaFallback = await captureError(
+          _FakeFunctionsException(
+            code: 'invalid-argument',
+            message: rawMsg,
+          ),
+        );
+        expect(iaFallback.code, 'invalid-argument');
+        expect(iaFallback.messageVi, 'Thông tin chưa hợp lệ. Kiểm tra lại.');
+      }
 
       for (final (code, thrown) in [
         (
@@ -729,6 +840,287 @@ void main() {
 
       await a.dispose();
       await b.dispose();
+    });
+
+    test(
+        'ServerReadableRemoteStore đọc trực tiếp từ server và ném RemoteOfflineException khi mất mạng',
+        () async {
+      final backend = MemoryBackend();
+      final memRemote = MemoryRemoteStore.client(backend, 'm1');
+      expect(memRemote, isA<ServerReadableRemoteStore>());
+      await memRemote.apply([
+        const UpsertOp('families', 'F1', {'name': 'Nhà Thật'}),
+      ], deviceId: 'm1');
+
+      final readableMem = memRemote as ServerReadableRemoteStore;
+      expect(
+        (await readableMem.getDocServerOnly('families', 'F1'))?['name'],
+        'Nhà Thật',
+      );
+      expect(await readableMem.getDocServerOnly('families', 'NOPE'), isNull);
+      memRemote.offline = true;
+      await expectLater(
+        readableMem.getDocServerOnly('families', 'F1'),
+        throwsA(isA<RemoteOfflineException>()),
+      );
+
+      final fakeDb = FakeFirebaseFirestore();
+      final fsStore = FirestoreRemoteStore(fakeDb, deviceId: 'fs1');
+      expect(fsStore, isA<ServerReadableRemoteStore>());
+      await fakeDb.collection('clans').doc('C1').set({'name': 'Họ Thật'});
+      final readableFs = fsStore as ServerReadableRemoteStore;
+      expect(
+        (await readableFs.getDocServerOnly('clans', 'C1'))?['name'],
+        'Họ Thật',
+      );
+      expect(await readableFs.getDocServerOnly('clans', 'NOPE'), isNull);
+
+      final offlineFs = FirestoreRemoteStore(
+        _FailingGetDocFirestore(
+          FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'unavailable',
+            message: 'Client is offline',
+          ),
+        ),
+        deviceId: 'fs_off',
+      );
+      await expectLater(
+        offlineFs.getDocServerOnly('families', 'F1'),
+        throwsA(isA<RemoteOfflineException>()),
+      );
+    });
+
+    test(
+        'Minor #5: MemorySpaceMembershipClient fallback _backend == null xoá cả virtual routes (directMessages, clanPersons, clanEdges, treeEdits)',
+        () async {
+      final backend = MemoryBackend();
+      final memRemote = MemoryRemoteStore.client(backend, 'srv');
+      final plainRemote = _PlainRemoteStore(memRemote);
+      final client = MemorySpaceMembershipClient(remote: plainRemote);
+      const user = AuthUser(uid: 'u_admin', displayName: 'Admin');
+
+      await memRemote.apply([
+        const UpsertOp('families', 'F_FALLBACK', {'name': 'Nhà Fallback'}),
+        const UpsertOp('families/F_FALLBACK/members', 'u_admin', {
+          'personId': 'p1',
+          'name': 'Admin',
+          'level': 'admin',
+        }),
+        const UpsertOp('families/F_FALLBACK/directMessages', 'dm_1', {
+          'channel': 'direct',
+          'text': 'Xin chào',
+        }),
+        const UpsertOp('families/F_FALLBACK/tasks', 't_1', {'title': 'Việc'}),
+        const UpsertOp('clans', 'C_FALLBACK', {'name': 'Họ Fallback'}),
+        const UpsertOp('clans/C_FALLBACK/members', 'u_admin', {
+          'personId': 'p1',
+          'name': 'Admin',
+          'level': 'admin',
+        }),
+        const UpsertOp('clans/C_FALLBACK/clanPersons', 'cp_1', {'name': 'Cụ'}),
+        const UpsertOp('clans/C_FALLBACK/clanEdges', 'ce_1', {'from': 'cp_1'}),
+        const UpsertOp('clans/C_FALLBACK/treeEdits', 'te_1', {'kind': 'add'}),
+        const UpsertOp('clans/C_FALLBACK/tasks', 'ct_1', {'title': 'Việc họ'}),
+        const UpsertOp('users', 'u_admin', {
+          'familyId': 'F_FALLBACK',
+          'clanId': 'C_FALLBACK',
+        }),
+      ], deviceId: 'srv');
+
+      await client.deleteFamily(
+        user: user,
+        familyId: 'F_FALLBACK',
+        confirmName: 'Nhà Fallback',
+      );
+      expect(
+        await memRemote.fetchAll('families/F_FALLBACK/directMessages'),
+        isEmpty,
+      );
+      expect(await memRemote.fetchAll('families/F_FALLBACK/tasks'), isEmpty);
+
+      await client.deleteClan(
+        user: user,
+        clanId: 'C_FALLBACK',
+        confirmName: 'Họ Fallback',
+      );
+      expect(await memRemote.fetchAll('clans/C_FALLBACK/clanPersons'), isEmpty);
+      expect(await memRemote.fetchAll('clans/C_FALLBACK/clanEdges'), isEmpty);
+      expect(await memRemote.fetchAll('clans/C_FALLBACK/treeEdits'), isEmpty);
+      expect(await memRemote.fetchAll('clans/C_FALLBACK/tasks'), isEmpty);
+    });
+
+    test(
+        'Important #2 (service): fetchServerSpaceName(requireOnline: true) flush tên vừa đổi trong cửa sổ 800ms và ném RemoteOfflineException khi mất mạng',
+        () async {
+      final clock = _Clock();
+      final backend = MemoryBackend(clock: clock.call);
+      final storage = MemoryStorageBackend();
+      final a = _Device('A', backend, storage, clock);
+      await a.init(
+        fullName: 'Quản Trị A',
+        familyName: 'Nhà Ban Đầu',
+        clanName: 'Họ Ban Đầu',
+      );
+      final ua = await _signInUnique(a.auth, 0);
+      final fid = await a.cloud.family.createFamily(ua);
+      final cid = await a.cloud.clan!.createClan(ua);
+      await _settle();
+
+      // Đổi tên cục bộ (debounce 800ms chưa đẩy) rồi gọi fetchServerSpaceName(requireOnline: true).
+      a.state.updateSpaceSettings(
+        a.state.spaceSettings(AppSpace.family).copyWith(name: 'Nhà Vừa Đổi'),
+      );
+      a.state.updateSpaceSettings(
+        a.state.spaceSettings(AppSpace.clan).copyWith(name: 'Họ Vừa Đổi'),
+      );
+
+      expect(
+        await a.cloud.family.fetchServerSpaceName(requireOnline: true),
+        'Nhà Vừa Đổi',
+      );
+      expect(
+        await a.cloud.clan!.fetchServerSpaceName(requireOnline: true),
+        'Họ Vừa Đổi',
+      );
+      final famSettingsDoc =
+          await a.remote.getDoc('families/$fid/spaceSettings', 'value');
+      expect((famSettingsDoc?['value'] as Map?)?['name'], 'Nhà Vừa Đổi');
+      final clanSettingsDoc =
+          await a.remote.getDoc('clans/$cid/spaceSettings', 'value');
+      expect((clanSettingsDoc?['value'] as Map?)?['name'], 'Họ Vừa Đổi');
+
+      // Mất mạng -> requireOnline: true ném RemoteOfflineException, không nuốt lỗi.
+      a.setOffline(true);
+      await expectLater(
+        a.cloud.family.fetchServerSpaceName(requireOnline: true),
+        throwsA(isA<RemoteOfflineException>()),
+      );
+      await expectLater(
+        a.cloud.clan!.fetchServerSpaceName(requireOnline: true),
+        throwsA(isA<RemoteOfflineException>()),
+      );
+      expect(await a.cloud.family.fetchServerSpaceName(), isNull);
+      expect(await a.cloud.clan!.fetchServerSpaceName(), isNull);
+
+      a.setOffline(false);
+      await a.dispose();
+    });
+
+    test(
+        'Important #3: leaveFamily, deleteFamily, leaveClan, deleteClan await dọn sạch MediaUploadQueue & MediaLocalCache của đúng không gian ngay khi return',
+        () async {
+      final clock = _Clock();
+      final backend = MemoryBackend(clock: clock.call);
+      final storage = MemoryStorageBackend();
+      final a = _Device('A', backend, storage, clock);
+      final b = _Device('B', backend, storage, clock);
+      await a.init(fullName: 'A', familyName: 'Nhà A', clanName: 'Họ A');
+      await b.init(fullName: 'B', familyName: 'Nhà B');
+      final ua = await _signInUnique(a.auth, 0);
+      final ub = await _signInUnique(b.auth, 1);
+
+      // Cặp 1: A là thành viên thường rời nhà (leaveFamily) và solo admin xoá họ (deleteClan).
+      final fid1 = await a.cloud.family.createFamily(ua);
+      final famCode1 = await a.cloud.family.createInviteCode();
+      await b.cloud.family.joinWithCode(ub, famCode1);
+      final cid1 = await a.cloud.clan!.createClan(ua);
+      await _settle();
+      // Hạ A xuống member trong gia đình để A rời nhà trực tiếp.
+      await a.remote.apply([
+        UpsertOp('families/$fid1/members', ub.uid, {'level': 'admin'}, merge: true),
+        UpsertOp('families/$fid1/members', ua.uid, {'level': 'member'}, merge: true),
+      ], deviceId: 'srv');
+      await _settle();
+
+      Future<void> seedQueuedMedia(
+        _Device d,
+        String scope,
+        String spaceId,
+        String mediaId,
+        String path,
+      ) async {
+        final media = d.cloud.media!;
+        await media.cache.writeBytes(path, Uint8List.fromList([1, 2, 3]));
+        await media.cache.writeBytes(mediaId, Uint8List.fromList([4, 5]));
+        await media.queue.enqueue(MediaUploadTask(
+          mediaId: mediaId,
+          spaceScope: scope,
+          spaceId: spaceId,
+          storagePath: path,
+          recordCollection: 'avatars',
+          recordId: 'r1',
+          fieldName: 'avatarPath',
+          createdAtIso: clock().toUtc().toIso8601String(),
+        ));
+        await media.resolveBytes('storage:$path');
+      }
+
+      final famPath1 = 'families/$fid1/media/avatars/r1/m_f1.jpg';
+      final clanPath1 = 'clans/$cid1/media/genealogy/r1/m_c1.jpg';
+      await seedQueuedMedia(a, 'family', fid1, 'm_f1', famPath1);
+      await seedQueuedMedia(a, 'clan', cid1, 'm_c1', clanPath1);
+
+      await a.cloud.family.leaveFamily();
+      // Kiểm tra NGAY SAU KHI return (không _settle()):
+      expect(await a.cloud.media!.queue.pendingForScope('family', fid1), isEmpty);
+      expect(await a.cloud.media!.cache.readBytes(famPath1), isNull);
+      expect(await a.cloud.media!.cache.readBytes('m_f1'), isNull);
+      expect(a.cloud.media!.peekMemoryCache('storage:$famPath1'), isNull);
+      // Tác vụ & cache dòng họ còn nguyên:
+      expect(
+        (await a.cloud.media!.queue.pendingForScope('clan', cid1)).map((t) => t.mediaId),
+        ['m_c1'],
+      );
+      expect(await a.cloud.media!.cache.readBytes(clanPath1), isNotNull);
+
+      await a.cloud.clan!.deleteClan(confirmName: 'Họ A');
+      expect(await a.cloud.media!.queue.pendingForScope('clan', cid1), isEmpty);
+      expect(await a.cloud.media!.cache.readBytes(clanPath1), isNull);
+      expect(await a.cloud.media!.cache.readBytes('m_c1'), isNull);
+      expect(a.cloud.media!.peekMemoryCache('storage:$clanPath1'), isNull);
+
+      // Cặp 2: solo admin xoá nhà (deleteFamily) và rời họ (leaveClan).
+      final c = _Device('C', backend, storage, clock);
+      await c.init(fullName: 'C', familyName: 'Nhà C', clanName: 'Họ C');
+      final uc = await _signInUnique(c.auth, 2);
+      final fid2 = await c.cloud.family.createFamily(uc);
+      final cid2 = await c.cloud.clan!.createClan(uc);
+      final clanCode2 = await c.cloud.clan!.createClanInvite();
+      await b.cloud.clan!.joinClanWithCode(ub, clanCode2);
+      await _settle();
+      await c.remote.apply([
+        UpsertOp('clans/$cid2/members', ub.uid, {'level': 'admin'}, merge: true),
+        UpsertOp('clans/$cid2/members', uc.uid, {'level': 'member'}, merge: true),
+      ], deviceId: 'srv');
+      await _settle();
+
+      final famPath2 = 'families/$fid2/media/avatars/r1/m_f2.jpg';
+      final clanPath2 = 'clans/$cid2/media/genealogy/r1/m_c2.jpg';
+      await seedQueuedMedia(c, 'family', fid2, 'm_f2', famPath2);
+      await seedQueuedMedia(c, 'clan', cid2, 'm_c2', clanPath2);
+
+      await c.cloud.family.deleteFamily(confirmName: 'Nhà C');
+      expect(await c.cloud.media!.queue.pendingForScope('family', fid2), isEmpty);
+      expect(await c.cloud.media!.cache.readBytes(famPath2), isNull);
+      expect(await c.cloud.media!.cache.readBytes('m_f2'), isNull);
+      expect(c.cloud.media!.peekMemoryCache('storage:$famPath2'), isNull);
+      // Tác vụ & cache dòng họ còn nguyên:
+      expect(
+        (await c.cloud.media!.queue.pendingForScope('clan', cid2)).map((t) => t.mediaId),
+        ['m_c2'],
+      );
+      expect(await c.cloud.media!.cache.readBytes(clanPath2), isNotNull);
+
+      await c.cloud.clan!.leaveClan();
+      expect(await c.cloud.media!.queue.pendingForScope('clan', cid2), isEmpty);
+      expect(await c.cloud.media!.cache.readBytes(clanPath2), isNull);
+      expect(await c.cloud.media!.cache.readBytes('m_c2'), isNull);
+      expect(c.cloud.media!.peekMemoryCache('storage:$clanPath2'), isNull);
+
+      await a.dispose();
+      await b.dispose();
+      await c.dispose();
     });
   });
 
@@ -1303,6 +1695,252 @@ void main() {
 
       await _await(t, a.dispose());
       await _await(t, b.dispose());
+    });
+
+    testWidgets(
+        'Important #1: isSoloAdminMemberList tin server khi cloudLevel cục bộ bị cũ (hạ admin -> Rời nhà, nâng member -> tự đổi Xoá nhà)',
+        (t) async {
+      await t.binding.setSurfaceSize(const Size(800, 1600));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+
+      // Kiểm tra trực tiếp hàm isSoloAdminMemberList
+      expect(
+        isSoloAdminMemberList(
+          const [
+            CloudMemberInfo(uid: 'u1', personId: 'p1', name: 'A', level: 'member'),
+          ],
+          uid: 'u1',
+        ),
+        isFalse,
+      );
+      expect(
+        isSoloAdminMemberList(
+          const [
+            CloudMemberInfo(uid: 'u1', personId: 'p1', name: 'A', level: 'admin'),
+          ],
+          uid: 'u1',
+        ),
+        isTrue,
+      );
+
+      final clock = _Clock();
+      final backend = MemoryBackend(clock: clock.call);
+      final storage = MemoryStorageBackend();
+      final a = _Device('A', backend, storage, clock);
+      final b = _Device('B', backend, storage, clock);
+      await _await(t, a.init(fullName: 'A', familyName: 'Nhà Test'));
+      await _await(t, b.init(fullName: 'B', familyName: 'Nhà B'));
+
+      final ua = await _await(t, _signInUnique(a.auth, 0));
+      final ub = await _await(t, _signInUnique(b.auth, 1));
+      final fid = await _await(t, a.cloud.family.createFamily(ua));
+      final code = await _await(t, a.cloud.family.createInviteCode());
+      await _await(t, b.cloud.family.joinWithCode(ub, code));
+      await _pumpSettle(t);
+
+      // (a) A có cloudLevel == 'admin' cũ, trên server bị hạ xuống 'member' và thành người cuối.
+      await _await(
+        t,
+        a.remote.apply([
+          UpsertOp('families/$fid/members', ua.uid, {'level': 'member'}, merge: true),
+        ], deviceId: 'srv'),
+      );
+      await _await(t, b.cloud.family.leaveFamily());
+      await _pumpSettle(t);
+
+      expect(a.state.authAccount.cloudLevel, 'admin');
+      await t.pumpWidget(await hostSection(a, const AccountSyncSection()));
+      await _pumpSettle(t);
+      expect(find.widgetWithText(OutlinedButton, 'Rời nhà'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Xoá nhà'), findsNothing);
+
+      await _tapText(t, 'Rời nhà');
+      expect(find.text('Rời nhà?'), findsOneWidget);
+      await t.tap(find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Rời nhà'),
+      ));
+      await _pumpSettle(t, until: () => !a.state.isCloudBound);
+      expect(a.state.isCloudBound, isFalse);
+
+      // (b) B có cloudLevel == 'member' cũ, được nâng lên 'admin' trên server và thành người cuối.
+      final c = _Device('C', backend, storage, clock);
+      final d = _Device('D', backend, storage, clock);
+      await _await(t, c.init(fullName: 'C', familyName: 'Nhà Nâng Quyền'));
+      await _await(t, d.init(fullName: 'D', familyName: 'Nhà D'));
+      final uc = await _await(t, _signInUnique(c.auth, 2));
+      final ud = await _await(t, _signInUnique(d.auth, 3));
+      final fid2 = await _await(t, c.cloud.family.createFamily(uc));
+      final code2 = await _await(t, c.cloud.family.createInviteCode());
+      await _await(t, d.cloud.family.joinWithCode(ud, code2));
+      await _pumpSettle(t);
+
+      expect(d.state.authAccount.cloudLevel, 'member');
+      await t.pumpWidget(await hostSection(d, const AccountSyncSection()));
+      await _pumpSettle(t);
+      expect(find.widgetWithText(OutlinedButton, 'Rời nhà'), findsOneWidget);
+
+      await _await(
+        t,
+        c.remote.apply([
+          UpsertOp('families/$fid2/members', ud.uid, {'level': 'admin'}, merge: true),
+        ], deviceId: 'srv'),
+      );
+      await _await(t, c.cloud.family.leaveFamily());
+      await _pumpSettle(t);
+
+      expect(d.state.authAccount.cloudLevel, 'member');
+      expect(find.widgetWithText(OutlinedButton, 'Xoá nhà'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Rời nhà'), findsNothing);
+
+      await _tapText(t, 'Xoá nhà');
+      expect(find.text('Xoá nhà?'), findsOneWidget);
+      await _tapText(t, 'Tiếp tục');
+      await t.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'Nhà Nâng Quyền',
+      );
+      await _pumpSettle(t);
+      await t.tap(find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, 'Xoá nhà'),
+      ));
+      await _pumpSettle(t, until: () => !d.state.isCloudBound);
+      expect(d.state.isCloudBound, isFalse);
+      expect(await _await(t, d.remote.getDoc('families', fid2)), isNull);
+
+      await _await(t, a.dispose());
+      await _await(t, b.dispose());
+      await _await(t, c.dispose());
+      await _await(t, d.dispose());
+    });
+
+    testWidgets(
+        'Important #2 (UI): đổi tên trong cửa sổ 800ms rồi bấm Xoá khớp tên mới; mất mạng khi bấm Xoá báo SnackBar lỗi ngay không mở hộp thoại gõ tên',
+        (t) async {
+      await t.binding.setSurfaceSize(const Size(800, 1600));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+
+      final clock = _Clock();
+      final backend = MemoryBackend(clock: clock.call);
+      final storage = MemoryStorageBackend();
+      final a = _Device('A', backend, storage, clock);
+      await _await(
+        t,
+        a.init(
+          fullName: 'Quản Trị A',
+          familyName: 'Nhà Trước 800ms',
+          clanName: 'Họ Trước 800ms',
+        ),
+      );
+      final ua = await _await(t, _signInUnique(a.auth, 0));
+      final fid = await _await(t, a.cloud.family.createFamily(ua));
+      final cid = await _await(t, a.cloud.clan!.createClan(ua));
+      await _pumpSettle(t);
+
+      // 1. Mất mạng -> bấm Xoá nhà và Xoá họ đều báo lỗi ngay, không mở hộp thoại nào.
+      a.setOffline(true);
+      await t.pumpWidget(await hostSection(a, const AccountSyncSection()));
+      await _pumpSettle(t);
+      await _tapText(t, 'Xoá nhà');
+      expect(find.text('Chưa có mạng. Kết nối rồi thử lại.'), findsOneWidget);
+      expect(find.text('Xoá nhà?'), findsNothing);
+      expect(find.text('Xác nhận xoá nhà'), findsNothing);
+
+      await t.pumpWidget(await hostSection(a, const ClanCloudSection()));
+      await _pumpSettle(t);
+      await _tapText(t, 'Xoá họ');
+      expect(find.text('Chưa có mạng. Kết nối rồi thử lại.'), findsOneWidget);
+      expect(find.text('Xoá họ?'), findsNothing);
+      expect(find.text('Xác nhận xoá họ'), findsNothing);
+      a.setOffline(false);
+
+      // 2. Có mạng: đổi tên nhà cục bộ trong cửa sổ < 800ms rồi bấm Xoá nhà ngay.
+      await t.pumpWidget(await hostSection(a, const AccountSyncSection()));
+      await _pumpSettle(t);
+
+      a.state.updateSpaceSettings(
+        a.state.spaceSettings(AppSpace.family).copyWith(name: 'Nhà Sau 800ms'),
+      );
+      // Cho microtask _localSub chạy để Timer 800ms bắt đầu đếm, nhưng chưa tới 800ms.
+      await t.pump(const Duration(milliseconds: 10));
+      final rawFamBefore = await t.runAsync(
+        () => a.remote.getDoc('families/$fid/spaceSettings', 'value'),
+      );
+      expect((rawFamBefore?['value'] as Map?)?['name'], 'Nhà Trước 800ms');
+
+      // Chỉ pump tối thiểu (< 200ms, nhỏ hơn hẳn 800ms) và bấm Xoá nhà.
+      await t.tap(find.widgetWithText(OutlinedButton, 'Xoá nhà'));
+      for (var i = 0; i < 4; i++) {
+        await t.runAsync(() => Future<void>.delayed(Duration.zero));
+        await t.pump(const Duration(milliseconds: 20));
+      }
+      expect(find.text('Xoá nhà?'), findsOneWidget);
+      await _tapText(t, 'Tiếp tục');
+      expect(
+        find.text('Nhập chính xác tên "Nhà Sau 800ms" để xác nhận xoá vĩnh viễn.'),
+        findsOneWidget,
+      );
+      await t.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'Nhà Sau 800ms',
+      );
+      await _pumpSettle(t);
+      await t.tap(find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, 'Xoá nhà'),
+      ));
+      await _pumpSettle(t, until: () => !a.state.isCloudBound);
+      expect(a.state.isCloudBound, isFalse);
+      expect(await _await(t, a.remote.getDoc('families', fid)), isNull);
+
+      // 3. Tương tự cho Dòng họ trong cửa sổ < 800ms.
+      await t.pumpWidget(await hostSection(a, const ClanCloudSection()));
+      await _pumpSettle(t);
+
+      a.state.updateSpaceSettings(
+        a.state.spaceSettings(AppSpace.clan).copyWith(name: 'Họ Sau 800ms'),
+      );
+      await t.pump(const Duration(milliseconds: 10));
+      final rawClanBefore = await t.runAsync(
+        () => a.remote.getDoc('clans/$cid/spaceSettings', 'value'),
+      );
+      expect((rawClanBefore?['value'] as Map?)?['name'], 'Họ Trước 800ms');
+
+      await t.tap(find.widgetWithText(OutlinedButton, 'Xoá họ'));
+      for (var i = 0; i < 4; i++) {
+        await t.runAsync(() => Future<void>.delayed(Duration.zero));
+        await t.pump(const Duration(milliseconds: 20));
+      }
+      expect(find.text('Xoá họ?'), findsOneWidget);
+      await _tapText(t, 'Tiếp tục');
+      expect(
+        find.text('Nhập chính xác tên "Họ Sau 800ms" để xác nhận xoá vĩnh viễn.'),
+        findsOneWidget,
+      );
+      await t.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'Họ Sau 800ms',
+      );
+      await _pumpSettle(t);
+      await t.tap(find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, 'Xoá họ'),
+      ));
+      await _pumpSettle(t, until: () => !a.state.isClanCloudBound);
+      expect(a.state.isClanCloudBound, isFalse);
+      expect(await _await(t, a.remote.getDoc('clans', cid)), isNull);
+
+      await _await(t, a.dispose());
     });
   });
 }

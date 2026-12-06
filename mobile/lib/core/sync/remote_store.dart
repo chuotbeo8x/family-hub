@@ -112,3 +112,10 @@ abstract interface class StrictOnlineRemoteStore {
     required String deviceId,
   });
 }
+
+/// Giao diện tuỳ chọn cho kho từ xa hỗ trợ đọc trực tiếp một bản ghi từ
+/// server (không đọc bộ nhớ đệm cục bộ); mất mạng thì ném
+/// [RemoteOfflineException].
+abstract interface class ServerReadableRemoteStore {
+  Future<Map<String, dynamic>?> getDocServerOnly(String path, String id);
+}

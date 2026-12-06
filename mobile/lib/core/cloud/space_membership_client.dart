@@ -153,8 +153,14 @@ class CloudFunctionsMembershipClient implements SpaceMembershipClient {
           code: e.code,
         );
       case 'invalid-argument':
+        final msg = e.message?.trim() ?? '';
+        final usable = msg.isNotEmpty &&
+            !msg.startsWith('[') &&
+            msg != 'INVALID_ARGUMENT' &&
+            msg.toLowerCase() != 'invalid argument' &&
+            msg.contains(' ');
         return MembershipCallFailureException(
-          'Thông tin xác nhận chưa hợp lệ. Kiểm tra lại.',
+          usable ? msg : 'Thông tin chưa hợp lệ. Kiểm tra lại.',
           code: e.code,
         );
       case 'failed-precondition':
@@ -612,6 +618,10 @@ class MemorySpaceMembershipClient implements SpaceMembershipClient {
       'sosAlerts',
       'sentReminders',
       for (final r in syncRoutes.values) r.collection,
+      if (meta.rootCollection == 'families')
+        for (final r in familyVirtualRoutes.values) r.collection,
+      if (meta.rootCollection == 'clans')
+        for (final r in clanVirtualRoutes.values) r.collection,
     };
     final ops = <RemoteOp>[];
     for (final coll in collections) {

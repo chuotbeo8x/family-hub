@@ -139,7 +139,8 @@ bool _matchesFilter(Map<String, dynamic>? doc, QueryFilter? filter) {
   return value is List && value.contains(filter.arrayContains);
 }
 
-class MemoryRemoteStore implements RemoteStore, StrictOnlineRemoteStore {
+class MemoryRemoteStore
+    implements RemoteStore, StrictOnlineRemoteStore, ServerReadableRemoteStore {
   MemoryRemoteStore.client(this._backend, this._deviceId);
 
   final MemoryBackend _backend;
@@ -231,6 +232,16 @@ class MemoryRemoteStore implements RemoteStore, StrictOnlineRemoteStore {
   Future<Map<String, dynamic>?> getDoc(String collectionPath, String id) async {
     if (offline) throw const RemoteOfflineException();
     final doc = _backend._docs[collectionPath]?[id];
+    return doc == null ? null : _deepCopy(doc) as Map<String, dynamic>;
+  }
+
+  @override
+  Future<Map<String, dynamic>?> getDocServerOnly(
+    String path,
+    String id,
+  ) async {
+    if (offline) throw const RemoteOfflineException();
+    final doc = _backend._docs[path]?[id];
     return doc == null ? null : _deepCopy(doc) as Map<String, dynamic>;
   }
 }

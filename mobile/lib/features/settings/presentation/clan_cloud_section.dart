@@ -691,7 +691,6 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
                 final soloAdmin = isSoloAdminMemberList(
                   members,
                   uid: state.authAccount.cloudUid,
-                  isLocalAdmin: state.authAccount.cloudClanLevel == 'admin',
                 );
                 return OutlinedButton.icon(
                   style: hubDangerOutlinedStyle(context).copyWith(

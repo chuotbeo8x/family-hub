@@ -832,7 +832,6 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
               final soloAdmin = isSoloAdminMemberList(
                 members,
                 uid: state.authAccount.cloudUid,
-                isLocalAdmin: isAdmin,
               );
               return OutlinedButton.icon(
                 style: hubDangerOutlinedStyle(context).copyWith(

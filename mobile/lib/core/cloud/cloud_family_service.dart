@@ -575,14 +575,21 @@ class CloudFamilyService {
   }
 
   /// Đọc tên nhà trên server theo thứ tự ưu tiên giống Cloud Function
-  /// (`spaceSettings/value` -> `families/{fid}.name`). Trả `null` nếu thiếu
-  /// hoặc không đọc được.
-  Future<String?> fetchServerSpaceName() async {
+  /// (`spaceSettings/value` -> `families/{fid}.name`). Khi [requireOnline] bật:
+  /// đẩy nốt thay đổi chưa gửi (không nuốt lỗi mất mạng), đọc trực tiếp bản
+  /// server và ném lỗi mạng nếu không tới được server.
+  Future<String?> fetchServerSpaceName({bool requireOnline = false}) async {
     final fid = _state.cloudFamilyId;
     if (fid == null) return null;
     try {
-      final settingsDoc =
-          await _remote.getDoc('families/$fid/spaceSettings', 'value');
+      if (requireOnline) {
+        await _flushStrict();
+      }
+      final settingsDocs = await _remote.fetchAll(
+        'families/$fid/spaceSettings',
+        serverOnly: requireOnline,
+      );
+      final settingsDoc = settingsDocs['value'];
       if (settingsDoc != null) {
         final direct = settingsDoc['name'];
         if (direct is String && direct.trim().isNotEmpty) {
@@ -596,12 +603,20 @@ class CloudFamilyService {
           }
         }
       }
-      final famDoc = await _remote.getDoc(_families, fid);
+      final Map<String, dynamic>? famDoc;
+      if (_remote case final ServerReadableRemoteStore readable
+          when requireOnline) {
+        famDoc = await readable.getDocServerOnly(_families, fid);
+      } else {
+        famDoc = await _remote.getDoc(_families, fid);
+      }
       final famName = famDoc?['name'];
       if (famName is String && famName.trim().isNotEmpty) {
         return famName.trim();
       }
-    } catch (_) {}
+    } catch (_) {
+      if (requireOnline) rethrow;
+    }
     return null;
   }
 
@@ -659,10 +674,27 @@ class CloudFamilyService {
     } catch (_) {}
   }
 
+  Future<void> _flushStrict() async {
+    await _sync.flush();
+    if (_sync.spaceId != null && _sync.status.value == SyncStatus.offline) {
+      throw const RemoteOfflineException();
+    }
+    if (_sync.spaceId != null &&
+        _sync.status.value == SyncStatus.error &&
+        _sync.lastError is RemoteOfflineException) {
+      throw _sync.lastError!;
+    }
+  }
+
   Future<void> _clearLocal(String? fid) async {
     _activeInvite.value = null;
     await _sync.stop();
-    if (fid != null) await _sync.forgetShadow(fid);
+    if (fid != null) {
+      await _sync.forgetShadow(fid);
+      if (fid.isNotEmpty) {
+        await _state.mediaService?.clearLocalCacheForSpace('family', fid);
+      }
+    }
     _state.clearFamilyData();
     _state.unbindCloudIdentity();
     await _state.flushPersistence();

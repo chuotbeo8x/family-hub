@@ -155,6 +155,19 @@ class CloudClanService {
     } catch (_) {}
   }
 
+  Future<void> _flushStrict() async {
+    await _clanSync.flush();
+    if (_clanSync.spaceId != null &&
+        _clanSync.status.value == SyncStatus.offline) {
+      throw const RemoteOfflineException();
+    }
+    if (_clanSync.spaceId != null &&
+        _clanSync.status.value == SyncStatus.error &&
+        _clanSync.lastError is RemoteOfflineException) {
+      throw _clanSync.lastError!;
+    }
+  }
+
   static String _levelOf(Object? raw) =>
       raw == 'admin' || raw == 'manager' || raw == 'viewer'
           ? raw as String
@@ -667,14 +680,21 @@ class CloudClanService {
   }
 
   /// Đọc tên họ trên server theo thứ tự ưu tiên giống Cloud Function
-  /// (`spaceSettings/value` -> `clans/{cid}.name`). Trả `null` nếu thiếu
-  /// hoặc không đọc được.
-  Future<String?> fetchServerSpaceName() async {
+  /// (`spaceSettings/value` -> `clans/{cid}.name`). Khi [requireOnline] bật:
+  /// đẩy nốt thay đổi chưa gửi (không nuốt lỗi mất mạng), đọc trực tiếp bản
+  /// server và ném lỗi mạng nếu không tới được server.
+  Future<String?> fetchServerSpaceName({bool requireOnline = false}) async {
     final cid = _state.cloudClanId;
     if (cid == null) return null;
     try {
-      final settingsDoc =
-          await _remote.getDoc('clans/$cid/spaceSettings', 'value');
+      if (requireOnline) {
+        await _flushStrict();
+      }
+      final settingsDocs = await _remote.fetchAll(
+        'clans/$cid/spaceSettings',
+        serverOnly: requireOnline,
+      );
+      final settingsDoc = settingsDocs['value'];
       if (settingsDoc != null) {
         final direct = settingsDoc['name'];
         if (direct is String && direct.trim().isNotEmpty) {
@@ -688,12 +708,20 @@ class CloudClanService {
           }
         }
       }
-      final clanDoc = await _remote.getDoc(_clans, cid);
+      final Map<String, dynamic>? clanDoc;
+      if (_remote case final ServerReadableRemoteStore readable
+          when requireOnline) {
+        clanDoc = await readable.getDocServerOnly(_clans, cid);
+      } else {
+        clanDoc = await _remote.getDoc(_clans, cid);
+      }
       final clanName = clanDoc?['name'];
       if (clanName is String && clanName.trim().isNotEmpty) {
         return clanName.trim();
       }
-    } catch (_) {}
+    } catch (_) {
+      if (requireOnline) rethrow;
+    }
     return null;
   }
 
@@ -744,7 +772,12 @@ class CloudClanService {
   Future<void> _clearLocal(String? cid) async {
     _clearActiveInvite();
     await _clanSync.stop();
-    if (cid != null) await _clanSync.forgetShadow(cid);
+    if (cid != null) {
+      await _clanSync.forgetShadow(cid);
+      if (cid.isNotEmpty) {
+        await _state.mediaService?.clearLocalCacheForSpace('clan', cid);
+      }
+    }
     _state.clearClanData();
     _state.unbindCloudClanIdentity();
     await _state.flushPersistence();
