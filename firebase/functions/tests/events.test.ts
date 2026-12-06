@@ -11,6 +11,7 @@ import {
   handleFamilyMemberJoined,
   handleFamilyMessageCreated,
   handleTaskWritten,
+  truncatePreview,
 } from '../src/events';
 import * as functionsIndex from '../src/index';
 
@@ -25,9 +26,13 @@ const EMOJI_RE = /[\p{Extended_Pictographic}\u2600-\u27BF]/u;
 
 class FakeMessaging implements MessagingLike {
   readonly sent: MulticastMessage[] = [];
+  nextResponseFactory?: (msg: MulticastMessage) => BatchResponse;
 
   async sendEachForMulticast(msg: MulticastMessage): Promise<BatchResponse> {
     this.sent.push(msg);
+    if (this.nextResponseFactory) {
+      return this.nextResponseFactory(msg);
+    }
     return {
       successCount: msg.tokens.length,
       failureCount: 0,
@@ -104,6 +109,7 @@ describe('Cloud Functions events.ts', () => {
   });
 
   test('index.ts export đầy đủ các trigger sự kiện và sos/invites/lunar', () => {
+    // events.ts
     expect(functionsIndex.onFamilyMessageCreated).toBeDefined();
     expect(functionsIndex.onDirectMessageCreated).toBeDefined();
     expect(functionsIndex.onClanMessageCreated).toBeDefined();
@@ -113,6 +119,19 @@ describe('Cloud Functions events.ts', () => {
     expect(functionsIndex.onClanTaskWritten).toBeDefined();
     expect(functionsIndex.onFamilyMemberJoined).toBeDefined();
     expect(functionsIndex.onClanMemberJoined).toBeDefined();
+    // sos.ts
+    expect(functionsIndex.onSosAlertCreated).toBeDefined();
+    // invites.ts
+    expect(functionsIndex.redeemFamilyInvite).toBeDefined();
+    expect(functionsIndex.redeemClanInvite).toBeDefined();
+    expect(functionsIndex.redeemSeniorInvite).toBeDefined();
+    // lunar.ts
+    expect(functionsIndex.solarToLunar).toBeDefined();
+    expect(functionsIndex.lunarToSolar).toBeDefined();
+    expect(functionsIndex.lunarToSolarSafe).toBeDefined();
+    expect(functionsIndex.daysUntilLunarAnniversary).toBeDefined();
+    expect(functionsIndex.parseVnDate).toBeDefined();
+    expect(functionsIndex.toVnDateComponents).toBeDefined();
   });
 
   test('onFamilyMessageCreated bỏ qua tin tạo tự động kèm linkedEventId, đặt đúng targetId (familyChat/seniorMailbox) và không gửi lại cho chính người gửi', async () => {
@@ -697,9 +716,11 @@ describe('Cloud Functions events.ts', () => {
     expect(updateMessaging.sent[0].tokens).toEqual(['tok_an']);
     expectNoEmoji(updateMessaging.sent[0]);
 
-    // 2b. Giao việc dùng SpaceMember.id cũ ('fm2') ánh xạ qua spaceSettings/value.
+    // 2b. Giao việc dùng SpaceMember.id ('fm2') ánh xạ qua cấu trúc thật spaceSettings/value.
     await db.doc('families/F1/spaceSettings/value').set({
-      family: {
+      value: {
+        space: 'family',
+        name: 'Nhà Họ Nguyễn',
         members: [{ id: 'fm2', personId: 'm6', name: 'Trần Thị Mai' }],
       },
     });
@@ -1099,5 +1120,630 @@ describe('Cloud Functions events.ts', () => {
       expect(r.attemptedTokens).toBe(0);
     }
     expect(m.sent).toHaveLength(0);
+  });
+
+  test('đọc đúng spaceSettings/value cho cả Gia đình và Dòng họ, cập nhật đổi ID cùng 1 người không gửi trùng, và giữ fallback cấu trúc cũ', async () => {
+    await db.doc('families/F1/members/u_creator').set({
+      personId: 'm5',
+      name: 'Nguyễn Hùng',
+      level: 'admin',
+    });
+    await db.doc('families/F1/members/u_mai').set({
+      personId: 'm6',
+      name: 'Trần Thị Mai',
+      level: 'member',
+    });
+    await db.doc('families/F1/members/u_an').set({
+      personId: 'm8',
+      name: 'Nguyễn Minh An',
+      level: 'member',
+    });
+    await db.doc('users/u_creator/devices/d1').set({
+      fcmToken: 'tok_creator',
+      platform: 'android',
+      notifyTasks: true,
+    });
+    await db.doc('users/u_mai/devices/d1').set({
+      fcmToken: 'tok_mai',
+      platform: 'android',
+      notifyTasks: true,
+    });
+    await db.doc('users/u_an/devices/d1').set({
+      fcmToken: 'tok_an',
+      platform: 'android',
+      notifyTasks: true,
+    });
+
+    await db.doc('families/F1/spaceSettings/value').set({
+      value: {
+        space: 'family',
+        name: 'Gia đình',
+        members: [
+          { id: 'fm1', personId: 'm5', name: 'Nguyễn Hùng' },
+          { id: 'fm2', personId: 'm6', name: 'Trần Thị Mai' },
+          { id: 'mem_an', personId: 'm8', name: 'Nguyễn Minh An' },
+        ],
+      },
+    });
+
+    // Cập nhật đổi từ SpaceMember.id ('fm2') sang personId ('m6') của cùng 1 người -> KHÔNG gửi trùng.
+    const samePerson1 = new FakeMessaging();
+    const res1 = await handleTaskWritten({
+      db,
+      messaging: samePerson1,
+      space: 'family',
+      spaceId: 'F1',
+      taskId: 'task_rename_1',
+      before: { assigneeIds: ['fm2'], completed: false },
+      after: { title: 'Đón con', assigneeIds: ['m6'], completed: false },
+      nowDate: DAYTIME_VN,
+    });
+    expect(res1.attemptedTokens).toBe(0);
+    expect(samePerson1.sent).toHaveLength(0);
+
+    // Cập nhật đổi từ personId ('m6') sang SpaceMember.id ('fm2') và thêm 'mem_an' -> CHỈ gửi cho u_an.
+    const samePerson2 = new FakeMessaging();
+    const res2 = await handleTaskWritten({
+      db,
+      messaging: samePerson2,
+      space: 'family',
+      spaceId: 'F1',
+      taskId: 'task_rename_2',
+      before: { assigneeIds: ['m6'], completed: false },
+      after: {
+        title: 'Đón con',
+        assigneeIds: ['fm2', 'mem_an'],
+        completed: false,
+      },
+      nowDate: DAYTIME_VN,
+    });
+    expect(res2.attemptedTokens).toBe(1);
+    expect(samePerson2.sent).toHaveLength(1);
+    expect(samePerson2.sent[0].tokens).toEqual(['tok_an']);
+
+    // Dòng họ: clans/{cid}/spaceSettings/value cấu trúc thật { value: { space: 'clan', members: [...] } }.
+    await db.doc('clans/C1/members/u_clan_1').set({
+      personId: 'p_tuan',
+      name: 'Chú Tuấn',
+      level: 'manager',
+    });
+    await db.doc('clans/C1/members/u_clan_2').set({
+      personId: 'p_binh',
+      name: 'Anh Bình',
+      level: 'member',
+    });
+    await db.doc('users/u_clan_1/devices/d1').set({
+      fcmToken: 'tok_clan_1',
+      platform: 'android',
+      notifyTasks: true,
+    });
+    await db.doc('users/u_clan_2/devices/d1').set({
+      fcmToken: 'tok_clan_2',
+      platform: 'android',
+      notifyTasks: true,
+    });
+    await db.doc('clans/C1/spaceSettings/value').set({
+      value: {
+        space: 'clan',
+        name: 'Họ Nguyễn',
+        members: [
+          { id: 'mem_tuan', personId: 'p_tuan', name: 'Chú Tuấn' },
+          { id: 'mem_binh', personId: 'p_binh', name: 'Anh Bình' },
+        ],
+      },
+    });
+
+    const clanCreateMessaging = new FakeMessaging();
+    const clanCreateRes = await handleTaskWritten({
+      db,
+      messaging: clanCreateMessaging,
+      space: 'clan',
+      spaceId: 'C1',
+      taskId: 'ctask_space_1',
+      before: null,
+      after: {
+        title: 'Sửa cổng nhà thờ',
+        assigneeIds: ['mem_binh'],
+        completed: false,
+        createdById: 'mem_tuan',
+        createdByName: 'Chú Tuấn',
+      },
+      nowDate: DAYTIME_VN,
+    });
+    expect(clanCreateRes.attemptedTokens).toBe(1);
+    expect(clanCreateMessaging.sent[0].tokens).toEqual(['tok_clan_2']);
+
+    // Cập nhật việc dòng họ đổi 'mem_binh' -> 'p_binh' -> KHÔNG gửi trùng.
+    const clanRenameMessaging = new FakeMessaging();
+    const clanRenameRes = await handleTaskWritten({
+      db,
+      messaging: clanRenameMessaging,
+      space: 'clan',
+      spaceId: 'C1',
+      taskId: 'ctask_space_1',
+      before: { assigneeIds: ['mem_binh'], completed: false },
+      after: {
+        title: 'Sửa cổng nhà thờ',
+        assigneeIds: ['p_binh'],
+        completed: false,
+      },
+      nowDate: DAYTIME_VN,
+    });
+    expect(clanRenameRes.attemptedTokens).toBe(0);
+    expect(clanRenameMessaging.sent).toHaveLength(0);
+
+    // Fallback an toàn cho cấu trúc lồng cũ { family: { members: [...] } }.
+    await db.doc('families/F1/spaceSettings/value').set({
+      family: {
+        members: [{ id: 'fm_legacy', personId: 'm8', name: 'Nguyễn Minh An' }],
+      },
+    });
+    const legacyMessaging = new FakeMessaging();
+    const legacyRes = await handleTaskWritten({
+      db,
+      messaging: legacyMessaging,
+      space: 'family',
+      spaceId: 'F1',
+      taskId: 'task_legacy_nested',
+      before: null,
+      after: {
+        title: 'Kiểm tra điện nước',
+        assigneeIds: ['fm_legacy'],
+        completed: false,
+        createdById: 'm5',
+        createdByName: 'Nguyễn Hùng',
+      },
+      nowDate: DAYTIME_VN,
+    });
+    expect(legacyRes.attemptedTokens).toBe(1);
+    expect(legacyMessaging.sent[0].tokens).toEqual(['tok_an']);
+  });
+
+  test('chuẩn hoá và loại đúng createdById khi tạo việc mới dù createdById và assigneeIds dùng hai dạng ID khác nhau', async () => {
+    await db.doc('families/F1/members/u_creator').set({
+      personId: 'm_creator',
+      name: 'Nguyễn Hùng',
+      level: 'admin',
+    });
+    await db.doc('families/F1/members/u_other').set({
+      personId: 'm_other',
+      name: 'Trần Thị Mai',
+      level: 'member',
+    });
+    await db.doc('users/u_creator/devices/d1').set({
+      fcmToken: 'tok_creator',
+      platform: 'android',
+      notifyTasks: true,
+    });
+    await db.doc('users/u_other/devices/d1').set({
+      fcmToken: 'tok_other',
+      platform: 'android',
+      notifyTasks: true,
+    });
+    await db.doc('families/F1/spaceSettings/value').set({
+      value: {
+        space: 'family',
+        name: 'Gia đình',
+        members: [
+          { id: 'fm1', personId: 'm_creator', name: 'Nguyễn Hùng' },
+          { id: 'fm_self', personId: 'm_creator', name: 'Nguyễn Hùng' },
+          { id: 'fm2', personId: 'm_other', name: 'Trần Thị Mai' },
+        ],
+      },
+    });
+
+    // Case 1: createdById = 'fm1', assigneeIds = ['fm1', 'm_other']
+    const m1 = new FakeMessaging();
+    const r1 = await handleTaskWritten({
+      db,
+      messaging: m1,
+      space: 'family',
+      spaceId: 'F1',
+      taskId: 't_c1',
+      before: null,
+      after: {
+        title: 'Việc 1',
+        assigneeIds: ['fm1', 'm_other'],
+        completed: false,
+        createdById: 'fm1',
+        createdByName: 'Nguyễn Hùng',
+      },
+      nowDate: DAYTIME_VN,
+    });
+    expect(r1.attemptedTokens).toBe(1);
+    expect(m1.sent[0].tokens).toEqual(['tok_other']);
+
+    // Case 2: createdById = 'fm1', assigneeIds toàn personId thuần ['m_creator', 'm_other']
+    // -> vẫn phải tải spaceSettings/value để chuẩn hoá 'fm1' -> 'm_creator' và loại u_creator.
+    const m2 = new FakeMessaging();
+    const r2 = await handleTaskWritten({
+      db,
+      messaging: m2,
+      space: 'family',
+      spaceId: 'F1',
+      taskId: 't_c2',
+      before: null,
+      after: {
+        title: 'Việc 2',
+        assigneeIds: ['m_creator', 'm_other'],
+        completed: false,
+        createdById: 'fm1',
+        createdByName: 'Nguyễn Hùng',
+      },
+      nowDate: DAYTIME_VN,
+    });
+    expect(r2.attemptedTokens).toBe(1);
+    expect(m2.sent[0].tokens).toEqual(['tok_other']);
+
+    // Case 3: createdById = 'fm_self', assigneeIds = ['cm_u_creator', 'm_other']
+    const m3 = new FakeMessaging();
+    const r3 = await handleTaskWritten({
+      db,
+      messaging: m3,
+      space: 'family',
+      spaceId: 'F1',
+      taskId: 't_c3',
+      before: null,
+      after: {
+        title: 'Việc 3',
+        assigneeIds: ['cm_u_creator', 'm_other'],
+        completed: false,
+        createdById: 'fm_self',
+        createdByName: 'Nguyễn Hùng',
+      },
+      nowDate: DAYTIME_VN,
+    });
+    expect(r3.attemptedTokens).toBe(1);
+    expect(m3.sent[0].tokens).toEqual(['tok_other']);
+
+    // Case 4: createdById = 'cm_u_creator', assigneeIds = ['m_creator', 'm_other']
+    const m4 = new FakeMessaging();
+    const r4 = await handleTaskWritten({
+      db,
+      messaging: m4,
+      space: 'family',
+      spaceId: 'F1',
+      taskId: 't_c4',
+      before: null,
+      after: {
+        title: 'Việc 4',
+        assigneeIds: ['m_creator', 'm_other'],
+        completed: false,
+        createdById: 'cm_u_creator',
+        createdByName: 'Nguyễn Hùng',
+      },
+      nowDate: DAYTIME_VN,
+    });
+    expect(r4.attemptedTokens).toBe(1);
+    expect(m4.sent[0].tokens).toEqual(['tok_other']);
+
+    // Case 5: createdById = 'cm_u_creator', assigneeIds = ['fm1', 'fm2']
+    const m5 = new FakeMessaging();
+    const r5 = await handleTaskWritten({
+      db,
+      messaging: m5,
+      space: 'family',
+      spaceId: 'F1',
+      taskId: 't_c5',
+      before: null,
+      after: {
+        title: 'Việc 5',
+        assigneeIds: ['fm1', 'fm2'],
+        completed: false,
+        createdById: 'cm_u_creator',
+        createdByName: 'Nguyễn Hùng',
+      },
+      nowDate: DAYTIME_VN,
+    });
+    expect(r5.attemptedTokens).toBe(1);
+    expect(m5.sent[0].tokens).toEqual(['tok_other']);
+
+    // Case 6: createdById = 'gen_m_creator', assigneeIds = ['m_creator', 'cm_u_creator', 'fm1', 'm_other']
+    const m6 = new FakeMessaging();
+    const r6 = await handleTaskWritten({
+      db,
+      messaging: m6,
+      space: 'family',
+      spaceId: 'F1',
+      taskId: 't_c6',
+      before: null,
+      after: {
+        title: 'Việc 6',
+        assigneeIds: ['m_creator', 'cm_u_creator', 'fm1', 'm_other'],
+        completed: false,
+        createdById: 'gen_m_creator',
+        createdByName: 'Nguyễn Hùng',
+      },
+      nowDate: DAYTIME_VN,
+    });
+    expect(r6.attemptedTokens).toBe(1);
+    expect(m6.sent[0].tokens).toEqual(['tok_other']);
+
+    // Case 7: Dòng họ: createdById = 'mem_tuan', assigneeIds toàn personId ['p_tuan', 'p_binh']
+    await db.doc('clans/C1/members/u_clan_1').set({
+      personId: 'p_tuan',
+      name: 'Chú Tuấn',
+      level: 'manager',
+    });
+    await db.doc('clans/C1/members/u_clan_2').set({
+      personId: 'p_binh',
+      name: 'Anh Bình',
+      level: 'member',
+    });
+    await db.doc('users/u_clan_1/devices/d1').set({
+      fcmToken: 'tok_clan_1',
+      platform: 'android',
+      notifyTasks: true,
+    });
+    await db.doc('users/u_clan_2/devices/d1').set({
+      fcmToken: 'tok_clan_2',
+      platform: 'android',
+      notifyTasks: true,
+    });
+    await db.doc('clans/C1/spaceSettings/value').set({
+      value: {
+        space: 'clan',
+        name: 'Họ Nguyễn',
+        members: [
+          { id: 'mem_tuan', personId: 'p_tuan', name: 'Chú Tuấn' },
+          { id: 'mem_binh', personId: 'p_binh', name: 'Anh Bình' },
+        ],
+      },
+    });
+    const m7 = new FakeMessaging();
+    const r7 = await handleTaskWritten({
+      db,
+      messaging: m7,
+      space: 'clan',
+      spaceId: 'C1',
+      taskId: 'ct_c7',
+      before: null,
+      after: {
+        title: 'Việc họ',
+        assigneeIds: ['p_tuan', 'p_binh'],
+        completed: false,
+        createdById: 'mem_tuan',
+        createdByName: 'Chú Tuấn',
+      },
+      nowDate: DAYTIME_VN,
+    });
+    expect(r7.attemptedTokens).toBe(1);
+    expect(m7.sent[0].tokens).toEqual(['tok_clan_2']);
+
+    // Case 8: tự giao việc cho mình qua 2 SpaceMember.id khác nhau cùng trỏ tới m_creator -> 0 thông báo;
+    // và cm_<uid> khi không có spaceSettings/value vẫn loại đúng m_creator.
+    const m8 = new FakeMessaging();
+    const r8 = await handleTaskWritten({
+      db,
+      messaging: m8,
+      space: 'family',
+      spaceId: 'F1',
+      taskId: 't_c8',
+      before: null,
+      after: {
+        title: 'Việc tự nhắc',
+        assigneeIds: ['fm_self'],
+        completed: false,
+        createdById: 'fm1',
+        createdByName: 'Nguyễn Hùng',
+      },
+      nowDate: DAYTIME_VN,
+    });
+    expect(r8.attemptedTokens).toBe(0);
+    expect(m8.sent).toHaveLength(0);
+
+    await db.doc('families/F2/members/u_creator').set({
+      personId: 'm_creator',
+      name: 'Nguyễn Hùng',
+      level: 'admin',
+    });
+    await db.doc('families/F2/members/u_other').set({
+      personId: 'm_other',
+      name: 'Trần Thị Mai',
+      level: 'member',
+    });
+    const m9 = new FakeMessaging();
+    const r9 = await handleTaskWritten({
+      db,
+      messaging: m9,
+      space: 'family',
+      spaceId: 'F2',
+      taskId: 't_c9',
+      before: null,
+      after: {
+        title: 'Việc F2 không có spaceSettings',
+        assigneeIds: ['m_creator', 'm_other'],
+        completed: false,
+        createdById: 'cm_u_creator',
+        createdByName: 'Nguyễn Hùng',
+      },
+      nowDate: DAYTIME_VN,
+    });
+    expect(r9.attemptedTokens).toBe(1);
+    expect(m9.sent[0].tokens).toEqual(['tok_other']);
+  });
+
+  test('fcm.ts dọn fcmToken lỗi registration-token-not-registered khi onDirectMessageCreated tách 2 nhóm body và khi 1 nhóm vượt quá 500 token', async () => {
+    await db.doc('families/F1/members/u_hung').set({
+      personId: 'm5',
+      name: 'Nguyễn Hùng',
+      level: 'admin',
+    });
+    await db.doc('families/F1/members/u_mai').set({
+      personId: 'm6',
+      name: 'Trần Thị Mai',
+      level: 'member',
+    });
+
+    // Tạo 502 thiết bị ẩn DM (tách thành 2 chunk: 500 + 2) + 2 thiết bị bật xem trước DM.
+    const batch1 = db.batch();
+    for (let i = 0; i < 400; i++) {
+      const idx = String(i).padStart(3, '0');
+      batch1.set(db.doc(`users/u_mai/devices/d_hidden_${idx}`), {
+        fcmToken: `tok_hidden_${idx}`,
+        platform: 'android',
+        showDmPreviewOnLockScreen: false,
+      });
+    }
+    await batch1.commit();
+
+    const batch2 = db.batch();
+    for (let i = 400; i < 502; i++) {
+      const idx = String(i).padStart(3, '0');
+      batch2.set(db.doc(`users/u_mai/devices/d_hidden_${idx}`), {
+        fcmToken: `tok_hidden_${idx}`,
+        platform: 'android',
+        showDmPreviewOnLockScreen: false,
+      });
+    }
+    batch2.set(db.doc('users/u_mai/devices/d_preview_dead'), {
+      fcmToken: 'tok_preview_dead',
+      platform: 'ios',
+      showDmPreviewOnLockScreen: true,
+    });
+    batch2.set(db.doc('users/u_mai/devices/d_preview_alive'), {
+      fcmToken: 'tok_preview_alive',
+      platform: 'ios',
+      showDmPreviewOnLockScreen: true,
+    });
+    await batch2.commit();
+
+    const deadTokens = new Set([
+      'tok_hidden_010',
+      'tok_hidden_501',
+      'tok_preview_dead',
+    ]);
+    const messaging = new FakeMessaging();
+    messaging.nextResponseFactory = (msg) => {
+      let successCount = 0;
+      let failureCount = 0;
+      const responses = msg.tokens.map((tok, i) => {
+        if (deadTokens.has(tok)) {
+          failureCount += 1;
+          return {
+            success: false,
+            error: {
+              code:
+                tok === 'tok_hidden_501'
+                  ? 'messaging/registration-token-not-registered'
+                  : 'registration-token-not-registered',
+              message: 'Requested entity was not found.',
+            } as never,
+          };
+        }
+        successCount += 1;
+        return { success: true, messageId: `ok_${i}` };
+      });
+      return { successCount, failureCount, responses };
+    };
+
+    const res = await handleDirectMessageCreated({
+      db,
+      messaging,
+      familyId: 'F1',
+      msgId: 'dm_chunk_cleanup',
+      message: {
+        id: 'dm_chunk_cleanup',
+        channel: 'direct',
+        senderPersonId: 'm5',
+        senderName: 'Nguyễn Hùng',
+        content: 'Nội dung tin riêng cần bảo mật khi ở màn khoá',
+        participantIds: ['m5', 'm6'],
+      },
+      nowDate: DAYTIME_VN,
+    });
+
+    expect(res.attemptedTokens).toBe(504);
+    expect(res.successCount).toBe(501);
+    expect(res.failureCount).toBe(3);
+    expect(res.removedTokenCount).toBe(3);
+
+    // 3 lần gọi: nhóm ẩn chunk 1 (500), nhóm ẩn chunk 2 (2), nhóm xem trước (2).
+    expect(messaging.sent).toHaveLength(3);
+    expect(messaging.sent.map((m) => m.tokens.length)).toEqual([500, 2, 2]);
+    expect(messaging.sent[0].notification?.body).toBe(
+      'Tin nhắn mới từ Nguyễn Hùng',
+    );
+    expect(messaging.sent[1].notification?.body).toBe(
+      'Tin nhắn mới từ Nguyễn Hùng',
+    );
+    expect(messaging.sent[2].notification?.body).toBe(
+      'Nội dung tin riêng cần bảo mật khi ở màn khoá',
+    );
+
+    const [
+      deadChunk1Snap,
+      deadChunk2Snap,
+      deadPreviewSnap,
+      aliveChunk1Snap,
+      aliveChunk2Snap,
+      alivePreviewSnap,
+    ] = await Promise.all([
+      db.doc('users/u_mai/devices/d_hidden_010').get(),
+      db.doc('users/u_mai/devices/d_hidden_501').get(),
+      db.doc('users/u_mai/devices/d_preview_dead').get(),
+      db.doc('users/u_mai/devices/d_hidden_000').get(),
+      db.doc('users/u_mai/devices/d_hidden_500').get(),
+      db.doc('users/u_mai/devices/d_preview_alive').get(),
+    ]);
+
+    expect(deadChunk1Snap.data()?.fcmToken).toBeUndefined();
+    expect(deadChunk2Snap.data()?.fcmToken).toBeUndefined();
+    expect(deadPreviewSnap.data()?.fcmToken).toBeUndefined();
+    expect(aliveChunk1Snap.data()?.fcmToken).toBe('tok_hidden_000');
+    expect(aliveChunk2Snap.data()?.fcmToken).toBe('tok_hidden_500');
+    expect(alivePreviewSnap.data()?.fcmToken).toBe('tok_preview_alive');
+  });
+
+  test('truncatePreview cắt chuỗi dài có UTF-16 surrogate pair ngay tại ranh giới 80 không làm vỡ surrogate pair', () => {
+    const LONE_SURROGATE_RE =
+      /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+    const surrogateChar = '\uD835\uDC00'; // Ký tự surrogate pair (2 UTF-16 code units)
+
+    // 1. Surrogate pair nằm tại vị trí UTF-16 76..77 (với '...' thành 81 > 80) -> phải lùi trọn ký tự.
+    const at76 = `${'a'.repeat(76)}${surrogateChar}bcdef`;
+    const out76 = truncatePreview(at76, 80);
+    expect(out76).toBe(`${'a'.repeat(76)}...`);
+    expect(out76.length).toBeLessThanOrEqual(80);
+    expect(LONE_SURROGATE_RE.test(out76)).toBe(false);
+    expect(() => encodeURIComponent(out76)).not.toThrow();
+
+    // 2. Surrogate pair nằm tại vị trí UTF-16 75..76 (cộng '...' vừa tròn 80).
+    const at75 = `${'a'.repeat(75)}${surrogateChar}bcdef`;
+    const out75 = truncatePreview(at75, 80);
+    expect(out75).toBe(`${'a'.repeat(75)}${surrogateChar}...`);
+    expect(out75.length).toBe(80);
+    expect(LONE_SURROGATE_RE.test(out75)).toBe(false);
+    expect(() => encodeURIComponent(out75)).not.toThrow();
+
+    // 3. Surrogate pair vắt qua đúng ranh giới UTF-16 thứ 80 (vị trí 79..80).
+    const cross80 = `${'a'.repeat(79)}${surrogateChar}`;
+    const outCross80 = truncatePreview(cross80, 80);
+    expect(outCross80).toBe(`${'a'.repeat(77)}...`);
+    expect(outCross80.length).toBe(80);
+    expect(LONE_SURROGATE_RE.test(outCross80)).toBe(false);
+    expect(() => encodeURIComponent(outCross80)).not.toThrow();
+
+    // 4. Chuỗi dài vừa tròn 80 UTF-16 code units kết thúc bằng surrogate pair -> giữ nguyên.
+    const exact80 = `${'a'.repeat(78)}${surrogateChar}`;
+    const outExact80 = truncatePreview(exact80, 80);
+    expect(outExact80).toBe(exact80);
+    expect(outExact80.length).toBe(80);
+    expect(LONE_SURROGATE_RE.test(outExact80)).toBe(false);
+
+    // 5. Nhiều surrogate pair ở đầu làm UTF-16 length > 80 dù số code point < 80.
+    const manySurrogates = `${surrogateChar.repeat(10)}${'a'.repeat(65)}`;
+    const outMany = truncatePreview(manySurrogates, 80);
+    expect(outMany.length).toBeLessThanOrEqual(80);
+    expect(outMany.endsWith('...')).toBe(true);
+    expect(LONE_SURROGATE_RE.test(outMany)).toBe(false);
+    expect(() => encodeURIComponent(outMany)).not.toThrow();
+
+    // 6. Ranh giới maxLength <= 3 với surrogate pair không vượt maxLength và không vỡ surrogate.
+    const shortSurrogates = `${surrogateChar}${surrogateChar}`;
+    const outShort = truncatePreview(shortSurrogates, 3);
+    expect(outShort).toBe(surrogateChar);
+    expect(outShort.length).toBeLessThanOrEqual(3);
+    expect(LONE_SURROGATE_RE.test(outShort)).toBe(false);
   });
 });

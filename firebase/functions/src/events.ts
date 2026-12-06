@@ -52,15 +52,19 @@ function hasLinkedEvent(raw: unknown): boolean {
   return true;
 }
 
-function truncatePreview(raw: unknown, maxLength: number): string {
+export function truncatePreview(raw: unknown, maxLength: number): string {
   const normalized = cleanText(raw).replace(/\s+/g, ' ');
-  if (normalized.length === 0) return '';
+  if (normalized.length === 0 || maxLength <= 0) return '';
   const chars = Array.from(normalized);
   if (chars.length <= maxLength && normalized.length <= maxLength) {
     return normalized;
   }
   if (maxLength <= 3) {
-    return chars.slice(0, maxLength).join('');
+    const shortSlice = chars.slice(0, maxLength);
+    while (shortSlice.length > 0 && shortSlice.join('').length > maxLength) {
+      shortSlice.pop();
+    }
+    return shortSlice.join('');
   }
   const sliced = chars.slice(0, maxLength - 3);
   while (sliced.length > 0 && `${sliced.join('').trimEnd()}...`.length > maxLength) {
@@ -157,10 +161,104 @@ function resolveUidsForPersonIds(
   return uids;
 }
 
+interface TaskAssigneeExclusions {
+  rawIds: Set<string>;
+  personIds: Set<string>;
+  uids: Set<string>;
+}
+
+const EMPTY_EXCLUSIONS: TaskAssigneeExclusions = {
+  rawIds: new Set(),
+  personIds: new Set(),
+  uids: new Set(),
+};
+
+function buildMemberIndexes(members: MemberRecord[]): {
+  personUidMap: Map<string, string[]>;
+  uidPersonMap: Map<string, string>;
+} {
+  const personUidMap = new Map<string, string[]>();
+  const uidPersonMap = new Map<string, string>();
+  for (const m of members) {
+    if (m.personId.length > 0) {
+      uidPersonMap.set(m.uid, m.personId);
+      const list = personUidMap.get(m.personId);
+      if (list) {
+        list.push(m.uid);
+      } else {
+        personUidMap.set(m.personId, [m.uid]);
+      }
+    }
+  }
+  return { personUidMap, uidPersonMap };
+}
+
+function buildTaskCreatorExclusions(
+  createdById: string,
+  members: MemberRecord[],
+  spaceMemberPersonMap?: Map<string, string>,
+): TaskAssigneeExclusions {
+  const rawIds = new Set<string>();
+  const personIds = new Set<string>();
+  const uids = new Set<string>();
+  if (createdById.length === 0) {
+    return { rawIds, personIds, uids };
+  }
+
+  rawIds.add(createdById);
+  if (createdById === 'self') {
+    return { rawIds, personIds, uids };
+  }
+
+  const { personUidMap, uidPersonMap } = buildMemberIndexes(members);
+
+  const excludePersonAndUids = (pid: string) => {
+    if (pid.length === 0) return;
+    personIds.add(pid);
+    for (const u of personUidMap.get(pid) ?? []) {
+      uids.add(u);
+    }
+  };
+
+  if (createdById.startsWith('cm_')) {
+    const targetUid = createdById.slice(3);
+    if (targetUid.length > 0) {
+      uids.add(targetUid);
+      const pid =
+        uidPersonMap.get(targetUid) ?? spaceMemberPersonMap?.get(createdById);
+      if (pid) {
+        excludePersonAndUids(pid);
+      }
+    }
+    return { rawIds, personIds, uids };
+  }
+
+  const mappedFromSpace = spaceMemberPersonMap?.get(createdById);
+  const normalizedPid = mappedFromSpace
+    ? mappedFromSpace
+    : createdById.startsWith('gen_')
+      ? createdById.slice(4)
+      : createdById;
+  excludePersonAndUids(normalizedPid);
+
+  if (!mappedFromSpace && !createdById.startsWith('gen_')) {
+    for (const m of members) {
+      if (m.uid === createdById) {
+        uids.add(m.uid);
+        if (m.personId.length > 0) {
+          excludePersonAndUids(m.personId);
+        }
+      }
+    }
+  }
+
+  return { rawIds, personIds, uids };
+}
+
 function resolveTaskAssigneeUids(
   members: MemberRecord[],
   rawIds: string[],
-  excludedPersonIds: Set<string>,
+  exclusions: TaskAssigneeExclusions,
   spaceMemberPersonMap?: Map<string, string>,
 ): { uids: string[]; hasUnresolved: boolean } {
   const uids: string[] = [];
@@ -168,8 +266,8 @@ function resolveTaskAssigneeUids(
   let hasUnresolved = false;
 
   const addUid = (m: MemberRecord) => {
-    if (m.personId.length > 0 && excludedPersonIds.has(m.personId)) return;
-    if (excludedPersonIds.has(m.uid)) return;
+    if (m.personId.length > 0 && exclusions.personIds.has(m.personId)) return;
+    if (exclusions.uids.has(m.uid)) return;
     if (!seen.has(m.uid)) {
       seen.add(m.uid);
       uids.push(m.uid);
@@ -178,8 +276,12 @@ function resolveTaskAssigneeUids(
 
   for (const rawId of rawIds) {
     if (rawId.length === 0 || rawId === 'self') continue;
+    if (exclusions.rawIds.has(rawId)) continue;
+
     if (rawId.startsWith('cm_')) {
       const targetUid = rawId.slice(3);
+      if (targetUid.length === 0) continue;
+      if (exclusions.uids.has(targetUid)) continue;
       let matched = false;
       for (const m of members) {
         if (m.uid === targetUid) {
@@ -198,7 +300,7 @@ function resolveTaskAssigneeUids(
         ? rawId.slice(4)
         : rawId;
     if (normalizedPid.length === 0) continue;
-    if (excludedPersonIds.has(normalizedPid)) {
+    if (exclusions.personIds.has(normalizedPid)) {
       continue;
     }
 
@@ -211,6 +313,7 @@ function resolveTaskAssigneeUids(
     }
 
     if (!matchedByPerson && !rawId.startsWith('gen_')) {
+      if (exclusions.uids.has(rawId)) continue;
       let matchedByUid = false;
       for (const m of members) {
         if (m.uid === rawId) {
@@ -245,9 +348,14 @@ async function loadSpaceMemberPersonMap(
     raw.value && typeof raw.value === 'object'
       ? (raw.value as Record<string, unknown>)
       : raw;
-  const spaceObj = unwrapped[space];
-  if (!spaceObj || typeof spaceObj !== 'object') return map;
-  const rawMembers = (spaceObj as Record<string, unknown>).members;
+  const nestedSpace = unwrapped[space];
+  const rawMembers = Array.isArray(unwrapped.members)
+    ? unwrapped.members
+    : nestedSpace &&
+        typeof nestedSpace === 'object' &&
+        Array.isArray((nestedSpace as Record<string, unknown>).members)
+      ? (nestedSpace as Record<string, unknown>).members
+      : null;
   if (!Array.isArray(rawMembers)) return map;
   for (const item of rawMembers) {
     if (!item || typeof item !== 'object') continue;
@@ -517,41 +625,62 @@ export async function handleTaskWritten(params: {
   const newlyAddedIds = afterIdList.filter((id) => !beforeIdSet.has(id));
   if (newlyAddedIds.length === 0) return EMPTY_RESULT;
 
-  const createdById = cleanText(after.createdById);
-  const excludedPersonIds = new Set<string>();
-  if (isCreate && createdById.length > 0) {
-    excludedPersonIds.add(createdById);
-  }
-
   const members = await loadSpaceMembers(params.db, params.space, spaceId);
+  if (members.length === 0) return EMPTY_RESULT;
+
+  const createdById = cleanText(after.createdById);
+  const { personUidMap } = buildMemberIndexes(members);
+  let exclusions = isCreate
+    ? buildTaskCreatorExclusions(createdById, members)
+    : EMPTY_EXCLUSIONS;
+
   let beforeResolved = isCreate
     ? { uids: [] as string[], hasUnresolved: false }
-    : resolveTaskAssigneeUids(members, beforeIdList, new Set());
+    : resolveTaskAssigneeUids(members, beforeIdList, EMPTY_EXCLUSIONS);
   let addedResolved = resolveTaskAssigneeUids(
     members,
     newlyAddedIds,
-    excludedPersonIds,
+    exclusions,
   );
 
-  if (beforeResolved.hasUnresolved || addedResolved.hasUnresolved) {
+  const needsCreatorSpaceMap =
+    isCreate &&
+    createdById.length > 0 &&
+    createdById !== 'self' &&
+    !createdById.startsWith('cm_') &&
+    !createdById.startsWith('gen_') &&
+    !personUidMap.has(createdById);
+
+  if (
+    beforeResolved.hasUnresolved ||
+    addedResolved.hasUnresolved ||
+    (needsCreatorSpaceMap && addedResolved.uids.length > 0)
+  ) {
     const spaceMemberMap = await loadSpaceMemberPersonMap(
       params.db,
       params.space,
       spaceId,
     );
     if (spaceMemberMap.size > 0) {
+      if (isCreate) {
+        exclusions = buildTaskCreatorExclusions(
+          createdById,
+          members,
+          spaceMemberMap,
+        );
+      }
       if (!isCreate) {
         beforeResolved = resolveTaskAssigneeUids(
           members,
           beforeIdList,
-          new Set(),
+          EMPTY_EXCLUSIONS,
           spaceMemberMap,
         );
       }
       addedResolved = resolveTaskAssigneeUids(
         members,
         newlyAddedIds,
-        excludedPersonIds,
+        exclusions,
         spaceMemberMap,
       );
     }
