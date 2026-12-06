@@ -11,6 +11,13 @@ import 'core/cloud/cloud_scope.dart';
 import 'core/cloud/firebase_bootstrap.dart';
 import 'core/cloud/invite_redeem_client.dart';
 import 'core/cloud/sos_alert_service.dart';
+import 'core/media/cloud_media_service.dart';
+import 'core/media/firebase_storage_backend.dart';
+import 'core/media/media_local_cache.dart';
+import 'core/media/media_refs.dart';
+import 'core/media/media_upload_queue.dart';
+import 'core/media/memory_storage_backend.dart';
+import 'core/media/storage_backend.dart';
 import 'core/notifications/local_alarm_service.dart';
 import 'core/notifications/notification_deep_link.dart';
 import 'core/notifications/push_token_service.dart';
@@ -97,6 +104,9 @@ Future<CloudServices> buildCloudServicesWith({
   PushMessagingAdapter? pushAdapter,
   PushTokenService? push,
   SosAlertService? sosAlerts,
+  CloudMediaService? media,
+  StorageBackend? storageBackend,
+  MediaLocalCache? mediaCache,
 }) async {
   await migrateSyncKeys(
     appStore,
@@ -155,6 +165,18 @@ Future<CloudServices> buildCloudServicesWith({
         deviceId: deviceId,
         auth: auth,
       );
+  final resolvedMedia = media ??
+      CloudMediaService(
+        storage: storageBackend ??
+            (FirebaseBootstrap.isReady
+                ? FirebaseStorageBackend()
+                : MemoryStorageBackend()),
+        cache: mediaCache ??
+            (syncStore is MemoryKeyValueStore
+                ? MemoryMediaLocalCache()
+                : createPlatformMediaLocalCache()),
+        queue: MediaUploadQueue(store: syncStore),
+      );
   return CloudServices(
     auth: auth,
     family: CloudFamilyService(
@@ -174,6 +196,7 @@ Future<CloudServices> buildCloudServicesWith({
     inviteClient: inviteClient,
     push: resolvedPush,
     sosAlerts: resolvedSosAlerts,
+    media: resolvedMedia,
   );
 }
 
@@ -192,6 +215,8 @@ Future<CloudServices?> _buildCloudServices(
     auth: FirebaseAuthService(),
     inviteClient: CloudFunctionsInviteClient(),
     pushAdapter: FirebasePushMessagingAdapter(),
+    storageBackend: FirebaseStorageBackend(),
+    mediaCache: createPlatformMediaLocalCache(),
     remoteFactory: (deviceId) {
       final store = _remoteStore(deviceId, configure: !configured)!;
       configured = true;
@@ -233,12 +258,21 @@ class _FamilyHubAppState extends State<FamilyHubApp>
   int _foregroundNotifSeq = 0;
   String? _lastSyncedPushUid;
   DeviceNotificationPrefs? _lastSyncedPushPrefs;
+  SyncEngine? _watchedSync;
+  SyncEngine? _watchedClanSync;
+  SyncStatus? _lastFamilySyncStatus;
+  SyncStatus? _lastClanSyncStatus;
+  String? _lastBoundFamilyId;
+  String? _lastBoundClanId;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _lastBoundFamilyId = _state.cloudFamilyId;
+    _lastBoundClanId = _state.cloudClanId;
     _state.addListener(_onStateChangedForPush);
+    _state.addListener(_onStateChangedForMedia);
     _state.onAppSettingsChanged = _onStateChangedForPush;
     unawaited(
       _state.alarmService.initialize(
@@ -247,6 +281,17 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     );
     unawaited(_state.refreshLocationAndWeather());
     final cloud = widget.cloud;
+    if (cloud != null && cloud.media != null) {
+      _watchedSync = cloud.sync;
+      _lastFamilySyncStatus = cloud.sync.status.value;
+      cloud.sync.status.addListener(_onFamilySyncStatusChanged);
+      final clanSync = cloud.clanSync;
+      if (clanSync != null) {
+        _watchedClanSync = clanSync;
+        _lastClanSyncStatus = clanSync.status.value;
+        clanSync.status.addListener(_onClanSyncStatusChanged);
+      }
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(_handleInitialLaunchNotification(cloud?.push?.adapter));
@@ -353,6 +398,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     if (!mounted || _state.cloudSessionExpired) return;
     unawaited(_verifyCloudSession(cloud));
     unawaited(_syncPushIfReady(cloud));
+    _flushMediaIfReady(cloud);
   }
 
   void _handleForegroundPush(Map<String, dynamic> msg) {
@@ -556,6 +602,67 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     }
   }
 
+  void _onFamilySyncStatusChanged() {
+    final next = _watchedSync?.status.value;
+    final prev = _lastFamilySyncStatus;
+    _lastFamilySyncStatus = next;
+    if (next == SyncStatus.synced && prev != SyncStatus.synced) {
+      _flushMediaIfReady(widget.cloud);
+    }
+  }
+
+  void _onClanSyncStatusChanged() {
+    final next = _watchedClanSync?.status.value;
+    final prev = _lastClanSyncStatus;
+    _lastClanSyncStatus = next;
+    if (next == SyncStatus.synced && prev != SyncStatus.synced) {
+      _flushMediaIfReady(widget.cloud);
+    }
+  }
+
+  void _onStateChangedForMedia() {
+    final cloud = widget.cloud;
+    final media = cloud?.media;
+    final nextFid = _state.cloudFamilyId;
+    final nextCid = _state.cloudClanId;
+    final prevFid = _lastBoundFamilyId;
+    final prevCid = _lastBoundClanId;
+    _lastBoundFamilyId = nextFid;
+    _lastBoundClanId = nextCid;
+    if (media == null) return;
+    if (prevFid != null && prevFid.isNotEmpty && nextFid != prevFid) {
+      unawaited(media.clearLocalCacheForSpace('family', prevFid));
+    }
+    if (prevCid != null && prevCid.isNotEmpty && nextCid != prevCid) {
+      unawaited(media.clearLocalCacheForSpace('clan', prevCid));
+    }
+    final boundNewSpace =
+        (nextFid != null && nextFid.isNotEmpty && nextFid != prevFid) ||
+            (nextCid != null && nextCid.isNotEmpty && nextCid != prevCid);
+    if (boundNewSpace) {
+      _flushMediaIfReady(cloud);
+    }
+  }
+
+  void _flushMediaIfReady(CloudServices? cloud) {
+    final media = cloud?.media;
+    if (media == null) return;
+    if (_state.isExploreMode ||
+        !_state.isAnyCloudBound ||
+        _state.cloudSessionExpired) {
+      return;
+    }
+    if (cloud!.auth.currentUser == null) return;
+    unawaited(
+      media.flushQueue(
+        onItemUploaded: (task, storageRef) {
+          if (!mounted) return;
+          _state.replaceMediaRef(toLocalCacheRef(task.mediaId), storageRef);
+        },
+      ),
+    );
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Back in the foreground: refresh location & weather if older than 30
@@ -563,6 +670,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     if (state == AppLifecycleState.resumed) {
       unawaited(_state.refreshLocationIfStale());
       unawaited(_syncPushIfReady(widget.cloud, force: true));
+      _flushMediaIfReady(widget.cloud);
     }
     if ((state == AppLifecycleState.paused ||
             state == AppLifecycleState.hidden) &&
@@ -579,7 +687,12 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     _foregroundMsgSub = null;
     _openedAppSub?.cancel();
     _openedAppSub = null;
+    _watchedSync?.status.removeListener(_onFamilySyncStatusChanged);
+    _watchedSync = null;
+    _watchedClanSync?.status.removeListener(_onClanSyncStatusChanged);
+    _watchedClanSync = null;
     _state.removeListener(_onStateChangedForPush);
+    _state.removeListener(_onStateChangedForMedia);
     _state.onAppSettingsChanged = null;
     _state.onNotificationPermissionGranted = null;
     WidgetsBinding.instance.removeObserver(this);

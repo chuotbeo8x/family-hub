@@ -1708,6 +1708,7 @@ class ScholarshipAward {
     String? schoolYear,
     String? category,
     String? photoPath,
+    bool clearPhoto = false,
     String? fundEntryId,
   }) =>
       ScholarshipAward(
@@ -1721,7 +1722,7 @@ class ScholarshipAward {
         spaceOwner: spaceOwner,
         roundId: roundId ?? this.roundId,
         category: category ?? this.category,
-        photoPath: photoPath ?? this.photoPath,
+        photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
         fundEntryId: fundEntryId ?? this.fundEntryId,
       );
 
@@ -12751,12 +12752,158 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       achievement: achievement.trim(),
       category: category,
       photoPath: photoPath,
+      clearPhoto: photoPath == null,
       status: 'pending',
       reviewNote: '',
       submittedAtIso: DateTime.now().toIso8601String(),
     );
     _commit();
     return true;
+  }
+
+  /// Thay mọi tham chiếu ảnh [oldRef] sang [newRef] trên các bản ghi hiện có
+  /// (vd sau khi bản ghi cục bộ được gắn vào gia đình/dòng họ và tải lên Storage).
+  bool replaceMediaRef(String oldRef, String newRef) {
+    if (oldRef.isEmpty || oldRef == newRef) return false;
+    var changed = false;
+
+    final snap = genealogy.takeSnapshot();
+    var genChanged = false;
+    final nextMembers = <ClanMember>[];
+    for (final m in snap.members) {
+      final hitPortrait = m.portraitPath == oldRef;
+      final hitBurial = m.burialPhotoPath == oldRef;
+      if (hitPortrait || hitBurial) {
+        genChanged = true;
+        nextMembers.add(
+          m.copyWith(
+            portraitPath: hitPortrait ? newRef : null,
+            burialPhotoPath: hitBurial ? newRef : null,
+          ),
+        );
+      } else {
+        nextMembers.add(m);
+      }
+    }
+    if (genChanged) {
+      _suppressGenealogyListener = true;
+      try {
+        genealogy.restoreSnapshot((
+          egoMemberId: snap.egoMemberId,
+          members: nextMembers,
+          edges: snap.edges,
+          history: snap.history,
+        ));
+      } finally {
+        _suppressGenealogyListener = false;
+      }
+      changed = true;
+    }
+
+    for (var i = 0; i < _heritageArticles.length; i++) {
+      final a = _heritageArticles[i];
+      final hitSingle = a.imagePath == oldRef;
+      final hitList = a.imagePaths.contains(oldRef);
+      if (hitSingle || hitList) {
+        _heritageArticles[i] = a.copyWith(
+          imagePath: hitSingle ? newRef : a.imagePath,
+          imagePaths: hitList
+              ? [for (final p in a.imagePaths) p == oldRef ? newRef : p]
+              : a.imagePaths,
+        );
+        changed = true;
+      }
+    }
+
+    for (var i = 0; i < _appliances.length; i++) {
+      final a = _appliances[i];
+      if (a.photos.contains(oldRef)) {
+        _appliances[i] = a.copyWith(
+          photos: [for (final p in a.photos) p == oldRef ? newRef : p],
+        );
+        changed = true;
+      }
+    }
+
+    for (var i = 0; i < _medicalVisits.length; i++) {
+      final v = _medicalVisits[i];
+      if (v.prescriptionPhoto == oldRef) {
+        _medicalVisits[i] = MedicalVisit(
+          id: v.id,
+          personId: v.personId,
+          personName: v.personName,
+          date: v.date,
+          place: v.place,
+          diagnosis: v.diagnosis,
+          note: v.note,
+          prescriptionPhoto: newRef,
+          nextVisit: v.nextVisit,
+          cost: v.cost,
+        );
+        changed = true;
+      }
+    }
+
+    for (var i = 0; i < _termResults.length; i++) {
+      final r = _termResults[i];
+      if (r.photoPath == oldRef) {
+        _termResults[i] = TermResult(
+          id: r.id,
+          personId: r.personId,
+          schoolYear: r.schoolYear,
+          term: r.term,
+          average: r.average,
+          rating: r.rating,
+          note: r.note,
+          photoPath: newRef,
+        );
+        changed = true;
+      }
+    }
+
+    for (var i = 0; i < _scholarshipSubmissions.length; i++) {
+      final s = _scholarshipSubmissions[i];
+      if (s.photoPath == oldRef) {
+        _scholarshipSubmissions[i] = s.copyWith(photoPath: newRef);
+        changed = true;
+      }
+    }
+
+    for (var i = 0; i < _scholarshipAwards.length; i++) {
+      final a = _scholarshipAwards[i];
+      if (a.photoPath == oldRef) {
+        _scholarshipAwards[i] = a.copyWith(photoPath: newRef);
+        changed = true;
+      }
+    }
+
+    for (var i = 0; i < _fundEntries.length; i++) {
+      final e = _fundEntries[i];
+      if (e.receiptPath == oldRef) {
+        _fundEntries[i] = FundEntry(
+          id: e.id,
+          campaignId: e.campaignId,
+          kind: e.kind,
+          personName: e.personName,
+          personId: e.personId,
+          amount: e.amount,
+          units: e.units,
+          note: e.note,
+          atIso: e.atIso,
+          confirmed: e.confirmed,
+          confirmedBy: e.confirmedBy,
+          voidOf: e.voidOf,
+          receiptPath: newRef,
+          recordedBy: e.recordedBy,
+        );
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      _commit();
+    }
+    return changed;
   }
 
   /// Approve puts the student on the golden board with [reward];

@@ -10,6 +10,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import '../auth/auth_service.dart';
+import '../media/cloud_media_service.dart';
 import '../notifications/push_token_service.dart';
 import '../storage/local_database.dart';
 import '../sync/sync_engine.dart';
@@ -28,6 +29,7 @@ class CloudServices {
     this.inviteClient,
     this.push,
     this.sosAlerts,
+    this.media,
   });
 
   final AuthService auth;
@@ -38,12 +40,14 @@ class CloudServices {
   final InviteRedeemClient? inviteClient;
   final PushTokenService? push;
   final SosAlertService? sosAlerts;
+  final CloudMediaService? media;
 
   Future<void> signOutAndClear() async {
     final uid = family.currentUidOrNull ?? auth.currentUser?.uid;
     await push?.unregisterCurrentDevice(uid);
     await clan?.signOutAndClearClan();
     await family.signOutAndClear();
+    await media?.clearAll();
   }
 }
 
