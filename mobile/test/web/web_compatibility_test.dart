@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -65,9 +66,20 @@ class _FaultingIndexedDbSession implements IndexedDbSession {
       throw const IndexedDbConnectionException('Giả lập mất kết nối khi đọc');
     }
     if (_driver.failReadWithError) {
-      throw StateError('Giả lập lỗi đọc IndexedDB');
+      throw const IndexedDbOperationException('Giả lập lỗi đọc IndexedDB');
     }
-    return _driver.persisted[key];
+    final snapshot = _driver.persisted[key];
+    final blocker = _driver.nextGetBlocker;
+    if (blocker != null) {
+      _driver.nextGetBlocker = null;
+      final started = _driver.nextGetStarted;
+      _driver.nextGetStarted = null;
+      if (started != null && !started.isCompleted) {
+        started.complete();
+      }
+      await blocker.future;
+    }
+    return snapshot;
   }
 
   @override
@@ -82,6 +94,17 @@ class _FaultingIndexedDbSession implements IndexedDbSession {
     if (_driver.failWriteError) {
       throw const IndexedDbOperationException('Giả lập lỗi ghi IndexedDB');
     }
+    final blocker = _driver.nextPutBlocker;
+    if (blocker != null) {
+      _driver.nextPutBlocker = null;
+      final started = _driver.nextPutStarted;
+      _driver.nextPutStarted = null;
+      if (started != null && !started.isCompleted) {
+        started.complete();
+      }
+      await blocker.future;
+    }
+    _driver.operationLog.add('put:$key:$value');
     _driver.persisted[key] = value;
   }
 
@@ -97,6 +120,17 @@ class _FaultingIndexedDbSession implements IndexedDbSession {
     if (_driver.failDeleteError) {
       throw const IndexedDbOperationException('Giả lập lỗi xoá IndexedDB');
     }
+    final blocker = _driver.nextDeleteBlocker;
+    if (blocker != null) {
+      _driver.nextDeleteBlocker = null;
+      final started = _driver.nextDeleteStarted;
+      _driver.nextDeleteStarted = null;
+      if (started != null && !started.isCompleted) {
+        started.complete();
+      }
+      await blocker.future;
+    }
+    _driver.operationLog.add('delete:$key');
     _driver.persisted.remove(key);
   }
 
@@ -108,6 +142,7 @@ class _FaultingIndexedDbSession implements IndexedDbSession {
 
 class _FaultingIndexedDbDriver implements IndexedDbDriver {
   final Map<String, String> persisted = <String, String>{};
+  final List<String> operationLog = <String>[];
 
   bool returnNullOnOpen = false;
   bool failOpenError = false;
@@ -118,6 +153,13 @@ class _FaultingIndexedDbDriver implements IndexedDbDriver {
   bool failDeleteWithConnectionError = false;
   bool failReadWithConnectionError = false;
   int openAttempts = 0;
+
+  Completer<void>? nextGetBlocker;
+  Completer<void>? nextGetStarted;
+  Completer<void>? nextPutBlocker;
+  Completer<void>? nextPutStarted;
+  Completer<void>? nextDeleteBlocker;
+  Completer<void>? nextDeleteStarted;
 
   _FaultingIndexedDbSession? activeSession;
   void Function()? _onConnectionLost;
@@ -736,6 +778,213 @@ const rawStr = r'C:\\path\\to\\file // không phải comment';
         expect(await connStore.readJson('k_conn_write'), {'v': 5});
         expect(await connStore.readJson('k_before'), isNull);
         expect(await connStore.readJson('k_pre'), isNull);
+      },
+    );
+
+    test(
+      'IndexedDbKeyValueStore chống async race khi readJson đang chờ db.get '
+      'mà writeJson hoặc deleteKey xen kẽ hoàn tất',
+      () async {
+        final driver = _FaultingIndexedDbDriver();
+        final store = IndexedDbKeyValueStore(
+          dbName: 'race_read.db',
+          driver: driver,
+        );
+
+        // 1a. readJson treo khi khoá chưa có trong IDB (null), writeJson xen kẽ hoàn tất
+        var getStarted = Completer<void>();
+        var getBlocker = Completer<void>();
+        driver.nextGetStarted = getStarted;
+        driver.nextGetBlocker = getBlocker;
+
+        final readNullThenWrite = store.readJson('k_race_null');
+        await getStarted.future;
+
+        await store.writeJson('k_race_null', {'ver': 2});
+        getBlocker.complete();
+
+        expect(await readNullThenWrite, {'ver': 2});
+        expect(await store.readJson('k_race_null'), {'ver': 2});
+        expect(store.dirtyFallbackKeysForTest, isEmpty);
+
+        // 1b. readJson treo khi IDB có bản cũ, writeJson xen kẽ hoàn tất
+        driver.persisted['k_race_stale'] = jsonEncode({'ver': 1});
+        getStarted = Completer<void>();
+        getBlocker = Completer<void>();
+        driver.nextGetStarted = getStarted;
+        driver.nextGetBlocker = getBlocker;
+
+        final readOldThenWrite = store.readJson('k_race_stale');
+        await getStarted.future;
+
+        await store.writeJson('k_race_stale', {'ver': 2});
+        getBlocker.complete();
+
+        expect(await readOldThenWrite, {'ver': 2});
+        expect(await store.readJson('k_race_stale'), {'ver': 2});
+        expect(store.dirtyFallbackKeysForTest, isEmpty);
+
+        // 2. readJson treo khi IDB có bản cũ, deleteKey xen kẽ hoàn tất
+        driver.persisted['k_race_del'] = jsonEncode({'ver': 1});
+        getStarted = Completer<void>();
+        getBlocker = Completer<void>();
+        driver.nextGetStarted = getStarted;
+        driver.nextGetBlocker = getBlocker;
+
+        final readOldThenDelete = store.readJson('k_race_del');
+        await getStarted.future;
+
+        await store.deleteKey('k_race_del');
+        getBlocker.complete();
+
+        expect(await readOldThenDelete, isNull);
+        expect(await store.readJson('k_race_del'), isNull);
+        expect(store.deletedFallbackKeysForTest, isEmpty);
+      },
+    );
+
+    test(
+      'IndexedDbKeyValueStore tuần tự hoá ghi/xoá theo khoá và bỏ qua thao tác IDB lỗi thời',
+      () async {
+        final driver = _FaultingIndexedDbDriver();
+        final store = IndexedDbKeyValueStore(
+          dbName: 'serialize_write.db',
+          driver: driver,
+        );
+
+        // 1. writeJson v1 chậm đang ghi vào IDB, writeJson v2 gọi tiếp theo phải chạy sau và thắng
+        var putStarted = Completer<void>();
+        var putBlocker = Completer<void>();
+        driver.nextPutStarted = putStarted;
+        driver.nextPutBlocker = putBlocker;
+
+        final slowV1 = store.writeJson('k_seq_write', {'ver': 1});
+        await putStarted.future;
+
+        final fastV2 = store.writeJson('k_seq_write', {'ver': 2});
+        // Khi thao tác khác khoá được gọi song song, không bị nghẽn bởi k_seq_write
+        await store.writeJson('k_other', {'ok': true});
+        expect(driver.persisted.containsKey('k_other'), isTrue);
+        expect(driver.persisted.containsKey('k_seq_write'), isFalse);
+
+        putBlocker.complete();
+        await Future.wait([slowV1, fastV2]);
+
+        expect(jsonDecode(driver.persisted['k_seq_write']!), {'ver': 2});
+        expect(await store.readJson('k_seq_write'), {'ver': 2});
+        expect(store.dirtyFallbackKeysForTest, isEmpty);
+
+        // 2. writeJson v1 chậm đang ghi, nối tiếp writeJson v2 và deleteKey -> IDB xoá sạch, v2 bị bỏ qua
+        driver.operationLog.clear();
+        putStarted = Completer<void>();
+        putBlocker = Completer<void>();
+        driver.nextPutStarted = putStarted;
+        driver.nextPutBlocker = putBlocker;
+
+        final slowWrite = store.writeJson('k_seq_del', {'ver': 1});
+        await putStarted.future;
+
+        final queuedV2 = store.writeJson('k_seq_del', {'ver': 2});
+        final queuedDelete = store.deleteKey('k_seq_del');
+
+        putBlocker.complete();
+        await Future.wait([slowWrite, queuedV2, queuedDelete]);
+
+        expect(driver.persisted.containsKey('k_seq_del'), isFalse);
+        expect(await store.readJson('k_seq_del'), isNull);
+        expect(store.dirtyFallbackKeysForTest, isEmpty);
+        expect(store.deletedFallbackKeysForTest, isEmpty);
+        expect(
+          driver.operationLog,
+          [
+            'put:k_seq_del:${jsonEncode({'ver': 1})}',
+            'delete:k_seq_del',
+          ],
+        );
+
+        // 3. Gọi liên tiếp v1 rồi v2 trước khi v1 kịp chạy -> v1 bị bỏ qua hoàn toàn
+        driver.operationLog.clear();
+        await Future.wait([
+          store.writeJson('k_skip', {'ver': 1}),
+          store.writeJson('k_skip', {'ver': 2}),
+        ]);
+        expect(
+          driver.operationLog,
+          ['put:k_skip:${jsonEncode({'ver': 2})}'],
+        );
+        expect(jsonDecode(driver.persisted['k_skip']!), {'ver': 2});
+        expect(await store.readJson('k_skip'), {'ver': 2});
+
+        // 4. Thao tác trước trong hàng đợi lỗi -> thao tác sau vẫn chạy và hàng đợi dọn sạch
+        putStarted = Completer<void>();
+        putBlocker = Completer<void>();
+        driver.nextPutStarted = putStarted;
+        driver.nextPutBlocker = putBlocker;
+
+        final failedV1 = store.writeJson('k_err_queue', {'ver': 1});
+        await putStarted.future;
+        final recoveredV2 = store.writeJson('k_err_queue', {'ver': 2});
+
+        putBlocker.completeError(
+          const IndexedDbOperationException('Giả lập lỗi ghi giữa chừng'),
+        );
+        await Future.wait([failedV1, recoveredV2]);
+
+        expect(jsonDecode(driver.persisted['k_err_queue']!), {'ver': 2});
+        expect(await store.readJson('k_err_queue'), {'ver': 2});
+        expect(store.dirtyFallbackKeysForTest, isEmpty);
+        expect(store.pendingKeyQueueCountForTest, 0);
+      },
+    );
+
+    test(
+      'IndexedDbKeyValueStore kích hoạt đủ 3 nhánh fallback null open, failReadWithError và simulateExternalClose',
+      () async {
+        // 1. returnNullOnOpen = true -> bật memory fallback vĩnh viễn và không mở lại
+        final nullDriver = _FaultingIndexedDbDriver()..returnNullOnOpen = true;
+        final nullStore = IndexedDbKeyValueStore(
+          dbName: 'null_open.db',
+          driver: nullDriver,
+        );
+        expect(nullStore.isMemoryFallbackActiveForTest, isFalse);
+        await nullStore.writeJson('k_null_open', {'ok': true});
+        expect(nullStore.isMemoryFallbackActiveForTest, isTrue);
+        expect(nullStore.hasOpenConnectionForTest, isFalse);
+        expect(await nullStore.readJson('k_null_open'), {'ok': true});
+        await nullStore.deleteKey('k_null_open');
+        expect(await nullStore.readJson('k_null_open'), isNull);
+        expect(nullDriver.openAttempts, 1);
+
+        // 2. failReadWithError = true -> giữ kết nối mở (hasOpenConnectionForTest == true) và fallback RAM sạch
+        final readErrDriver = _FaultingIndexedDbDriver();
+        final readErrStore = IndexedDbKeyValueStore(
+          dbName: 'read_op_err.db',
+          driver: readErrDriver,
+        );
+        await readErrStore.writeJson('k_op_err', {'v': 10});
+        final openCountBeforeReadErr = readErrDriver.openAttempts;
+        expect(readErrStore.hasOpenConnectionForTest, isTrue);
+
+        readErrDriver.failReadWithError = true;
+        expect(await readErrStore.readJson('k_op_err'), {'v': 10});
+        expect(readErrStore.hasOpenConnectionForTest, isTrue);
+        expect(readErrStore.isMemoryFallbackActiveForTest, isFalse);
+        expect(readErrStore.dirtyFallbackKeysForTest, isEmpty);
+        expect(readErrStore.deletedFallbackKeysForTest, isEmpty);
+
+        // Hết lỗi đọc -> tiếp tục dùng lại kết nối đang mở không cần mở lại
+        readErrDriver.failReadWithError = false;
+        readErrDriver.persisted['k_op_err'] = jsonEncode({'v': 11});
+        expect(await readErrStore.readJson('k_op_err'), {'v': 11});
+        expect(readErrDriver.openAttempts, openCountBeforeReadErr);
+
+        // 3. simulateExternalClose() -> kích hoạt onConnectionLost và hạ hasOpenConnectionForTest
+        readErrDriver.simulateExternalClose();
+        expect(readErrStore.hasOpenConnectionForTest, isFalse);
+        await readErrStore.writeJson('k_reopen', {'v': 20});
+        expect(readErrDriver.openAttempts, openCountBeforeReadErr + 1);
+        expect(readErrStore.hasOpenConnectionForTest, isTrue);
+        expect(await readErrStore.readJson('k_reopen'), {'v': 20});
       },
     );
 
