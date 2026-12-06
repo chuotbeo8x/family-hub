@@ -49,9 +49,9 @@ flutter build apk --release --split-per-abi --target-platform android-arm64 --ob
 # Đưa lên Google Play: dùng gói .aab, Play tự gửi đúng phần cho từng máy
 flutter build appbundle --release --obfuscate --split-debug-info=build/symbols
 
-# Build bản Web cho Firebase Hosting (thư mục đầu ra: mobile/build/web/)
+# Build bản Web cho Firebase Hosting (thư mục đầu ra: mobile/build/web/, đã có sẵn cấu hình Web gia-ky)
 flutter build web --release
-# Hoặc truyền cấu hình Web lúc build nếu chưa chạy flutterfire configure:
+# Hoặc ghi đè cấu hình Web lúc build khi cần:
 # flutter build web --release --dart-define=FIREBASE_WEB_API_KEY=... --dart-define=FIREBASE_WEB_APP_ID=...
 ```
 
@@ -62,7 +62,11 @@ File APK đầu ra trong `mobile/build/app/outputs/flutter-apk/`:
 
 `build/symbols` giữ bảng ký hiệu để đọc báo lỗi của bản đã làm rối mã; không commit, nhưng nên lưu lại cho mỗi bản phát hành.
 
-Bản Web đầu ra nằm ở `mobile/build/web/` (cấu hình Firebase Hosting tại `firebase/firebase.json` trỏ `"public": "../mobile/build/web"` với SPA rewrite tới `/index.html` và `Cache-Control: no-cache` cho `index.html`, `flutter_bootstrap.js`, `flutter_service_worker.js`).
+Bản Web đầu ra nằm ở `mobile/build/web/`. Cấu hình Firebase Hosting tại `firebase/firebase.json` dùng `"public": "web-build"` (không trỏ ra ngoài thư mục `firebase/`) với SPA rewrite tới `/index.html` và `Cache-Control: no-cache` cho `index.html`, `flutter_bootstrap.js`, `flutter_service_worker.js`. Để build và deploy nhanh bản Web bằng một lệnh:
+- Linux/macOS: `./firebase/deploy-web.sh`
+- Windows (PowerShell): `.\firebase\deploy-web.ps1`
+
+Các script trên tự build `flutter build web --release`, copy `mobile/build/web` sang `firebase/web-build/` (đã ignore trong `.gitignore`) và chạy `npx firebase deploy --only hosting --project gia-ky`.
 
 ### 3. Cài Firebase (đăng nhập, đồng bộ Gia đình, Dòng họ, Ảnh Storage, Két E2EE, Thông báo đẩy và Bản Web)
 
@@ -73,20 +77,22 @@ Project Firebase `gia-ky` đã tạo sẵn: Firestore ở `asia-southeast1`, đ�
 - Cần bật gói **Blaze**, **Cloud Functions**, **Firebase Cloud Messaging API (V1)** và **IAM Service Account Credentials API (`iamcredentials.googleapis.com`)** kèm vai trò **Service Account Token Creator** cho tài khoản dịch vụ runtime của Cloud Functions (phục vụ Custom Token `"Máy của ông bà"`).
 - **Cho Phần 4 (Cloud Storage & Bản Web):**
   1. Bật **Cloud Storage** (production mode) ở vùng **`asia-southeast1`**, kiểm tra bucket `gia-ky.firebasestorage.app`.
-  2. Đăng ký **Web App** trong Firebase Console (`gia-ky`) kèm Firebase Hosting, rồi chạy `flutterfire configure --project=gia-ky` để cập nhật `mobile/lib/firebase_options.dart` (hoặc truyền `--dart-define=FIREBASE_WEB_API_KEY=... --dart-define=FIREBASE_WEB_APP_ID=...` khi chạy `flutter build web --release`).
+  2. Cấu hình Web trong `mobile/lib/firebase_options.dart` đã điền sẵn tham số công khai thật của dự án `gia-ky` (vẫn hỗ trợ ghi đè bằng `--dart-define=FIREBASE_WEB_API_KEY=... --dart-define=FIREBASE_WEB_APP_ID=... --dart-define=FIREBASE_WEB_MEASUREMENT_ID=...` khi chạy `flutter build web --release`).
   3. Kiểm tra **Authentication → Settings → Authorized domains** đã có `gia-ky.web.app`, `gia-ky.firebaseapp.com` và `localhost`.
   4. Build bản Web, build Cloud Functions và **deploy đồng thời Storage rules, Firestore rules, indexes, Functions và Hosting**:
 
 ```bash
-cd mobile
-flutter build web --release
-cd ../firebase/functions
+cd firebase/functions
 npm ci
 npm run build
 cd ..
 npm ci
 npx firebase login
-npx firebase deploy --only storage,firestore:rules,firestore:indexes,functions,hosting --project gia-ky
+npx firebase deploy --only storage,firestore:rules,firestore:indexes,functions --project gia-ky
+
+# Build bản Web, copy sang firebase/web-build/ và deploy Hosting (chọn 1 trong 2):
+./deploy-web.sh          # Linux/macOS (từ thư mục firebase/)
+# .\deploy-web.ps1       # Windows PowerShell (từ thư mục firebase/)
 ```
 
 Cấu trúc chạy kiểm thử toàn dự án (cần Node 22 và Java cho Firebase Emulator, Flutter SDK cho `mobile/`):

@@ -3,8 +3,8 @@
 // Tham số chung (`projectId`, `storageBucket`, `messagingSenderId`, `authDomain`)
 // khớp `mobile/android/app/google-services.json`.
 //
-// Đối với Web: chạy `flutterfire configure --project=gia-ky` để cập nhật
-// `apiKey` và `appId` thật, hoặc truyền khi build bằng:
+// Đối với Web: đã có sẵn cấu hình công khai thật của dự án `gia-ky`, vẫn hỗ trợ
+// ghi đè khi build bằng:
 // `--dart-define=FIREBASE_WEB_API_KEY=... --dart-define=FIREBASE_WEB_APP_ID=...`
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
@@ -15,21 +15,19 @@ import 'core/platform/platform_capabilities.dart';
 class DefaultFirebaseOptions {
   DefaultFirebaseOptions._();
 
-  static const String _webApiKeyPlaceholder = 'YOUR_FIREBASE_WEB_API_KEY';
-  static const String _webAppIdPlaceholder = 'YOUR_FIREBASE_WEB_APP_ID';
-
   static const String _webMeasurementId = String.fromEnvironment(
     'FIREBASE_WEB_MEASUREMENT_ID',
+    defaultValue: 'G-42V1N6ZTMV',
   );
 
   static const FirebaseOptions web = FirebaseOptions(
     apiKey: String.fromEnvironment(
       'FIREBASE_WEB_API_KEY',
-      defaultValue: _webApiKeyPlaceholder,
+      defaultValue: 'AIzaSyBi4OrV8s23sYUBDB9-8reJyUY-0lS8IaU',
     ),
     appId: String.fromEnvironment(
       'FIREBASE_WEB_APP_ID',
-      defaultValue: _webAppIdPlaceholder,
+      defaultValue: '1:1008634321046:web:d0acf96f6175eec42c8ab7',
     ),
     messagingSenderId: String.fromEnvironment(
       'FIREBASE_WEB_MESSAGING_SENDER_ID',

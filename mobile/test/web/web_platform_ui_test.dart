@@ -1110,9 +1110,18 @@ void main() {
       );
       expect(DefaultFirebaseOptions.web.messagingSenderId, '1008634321046');
       expect(DefaultFirebaseOptions.web.authDomain, 'gia-ky.firebaseapp.com');
+      expect(
+        DefaultFirebaseOptions.web.apiKey,
+        'AIzaSyBi4OrV8s23sYUBDB9-8reJyUY-0lS8IaU',
+      );
+      expect(
+        DefaultFirebaseOptions.web.appId,
+        '1:1008634321046:web:d0acf96f6175eec42c8ab7',
+      );
+      expect(DefaultFirebaseOptions.web.measurementId, 'G-42V1N6ZTMV');
 
-      // Mặc định không truyền --dart-define thì hasRealWebConfig là false.
-      expect(DefaultFirebaseOptions.hasRealWebConfig, isFalse);
+      // Mặc định đã mang cấu hình Web công khai thật của gia-ky.
+      expect(DefaultFirebaseOptions.hasRealWebConfig, isTrue);
 
       expect(
         DefaultFirebaseOptions.isRealWebConfigValues(
@@ -1367,7 +1376,7 @@ void main() {
           jsonDecode(fbJsonFile.readAsStringSync()) as Map<String, dynamic>;
       final hosting = parsed['hosting'] as Map<String, dynamic>?;
       expect(hosting, isNotNull);
-      expect(hosting!['public'], '../mobile/build/web');
+      expect(hosting!['public'], 'web-build');
       final rewrites = (hosting['rewrites'] as List).cast<Map<String, dynamic>>();
       expect(
         rewrites.any((r) => r['source'] == '**' && r['destination'] == '/index.html'),
@@ -1387,6 +1396,34 @@ void main() {
         headerSources.any((s) => s.contains('flutter_service_worker.js')),
         isTrue,
       );
+    });
+
+    test('có script deploy Web (ps1/sh) trỏ firebase/web-build và được gitignore',
+        () {
+      final ps1File = File('../firebase/deploy-web.ps1');
+      final shFile = File('../firebase/deploy-web.sh');
+      final gitignoreFile = File('../.gitignore');
+
+      expect(ps1File.existsSync(), isTrue);
+      expect(shFile.existsSync(), isTrue);
+      expect(gitignoreFile.existsSync(), isTrue);
+
+      final ps1 = ps1File.readAsStringSync();
+      expect(ps1, contains('web-build'));
+      expect(ps1, contains('gia-ky'));
+      expect(ps1, contains('flutter build web --release'));
+      expect(ps1, contains('firebase deploy --only hosting'));
+      expect(_containsEmoji(ps1), isFalse);
+
+      final sh = shFile.readAsStringSync();
+      expect(sh, contains('web-build'));
+      expect(sh, contains('gia-ky'));
+      expect(sh, contains('flutter build web --release'));
+      expect(sh, contains('firebase deploy --only hosting'));
+      expect(_containsEmoji(sh), isFalse);
+
+      final gitignore = gitignoreFile.readAsStringSync();
+      expect(gitignore, contains('firebase/web-build/'));
     });
   });
 }

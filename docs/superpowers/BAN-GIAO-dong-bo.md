@@ -144,19 +144,23 @@ Minor deferred (để kiểm tra tổng của 1.5 phân loại):
      - Mở Firebase Console → dự án `gia-ky` → menu trái chọn **Build → Storage** → bấm **Get started**.
      - Chọn **Start in production mode** → Next → chọn đúng vùng **`asia-southeast1`** (cùng vùng với Firestore) → **Done**.
      - Kiểm tra tên bucket là `gia-ky.firebasestorage.app` (khớp `mobile/android/app/google-services.json` và `mobile/lib/firebase_options.dart`).
-  3. **Đăng ký ứng dụng Web và cấu hình `mobile/lib/firebase_options.dart`:**
-     - Mở Firebase Console (`gia-ky`) → bấm biểu tượng bánh răng **Project settings → General → Your apps** → bấm **Add app → Web (`</>`)**.
-     - Đặt tên ứng dụng (ví dụ `Gia Ky Web`), tích chọn **Also set up Firebase Hosting for this app**, bấm **Register app**.
-     - Chạy `flutterfire configure --project=gia-ky` (hoặc chép `apiKey`, `appId` Web vào `mobile/lib/firebase_options.dart`, hoặc truyền khi build bằng `--dart-define=FIREBASE_WEB_API_KEY=... --dart-define=FIREBASE_WEB_APP_ID=...`).
+  3. **Kiểm tra cấu hình ứng dụng Web trong `mobile/lib/firebase_options.dart`:**
+     - File `mobile/lib/firebase_options.dart` đã điền sẵn cấu hình Web công khai thật của dự án `gia-ky` (vẫn hỗ trợ ghi đè khi build bằng `--dart-define=FIREBASE_WEB_API_KEY=... --dart-define=FIREBASE_WEB_APP_ID=... --dart-define=FIREBASE_WEB_MEASUREMENT_ID=...`).
+     - Nếu cần đối chiếu trên Firebase Console (`gia-ky`) → **Project settings → General → Your apps** để kiểm tra ứng dụng Web đã liên kết với Firebase Hosting.
   4. **Kiểm tra tên miền được phép đăng nhập Google trên Web:**
      - Mở Firebase Console (`gia-ky`) → **Build → Authentication → Settings → Authorized domains**.
      - Kiểm tra đã có sẵn `gia-ky.web.app`, `gia-ky.firebaseapp.com` và `localhost` (nếu dùng tên miền riêng thì bấm **Add domain** để thêm).
   5. **Build bản Web, build Cloud Functions và deploy đồng bộ lên `gia-ky`:**
-     - `cd mobile && flutter build web --release` (thêm `--dart-define=...` nếu không sửa file `firebase_options.dart`)
-     - `cd ../firebase/functions && npm ci && npm run build`
-     - `cd .. && npm ci && npx firebase login`
-     - Nếu chưa deploy Phần 4 (deploy đầy đủ lần đầu): `npx firebase deploy --only storage,firestore:rules,firestore:indexes,functions,hosting --project gia-ky`
-     - Nếu đã deploy Phần 4 rồi (chỉ cập nhật bản vá `2c80dd1`): `npx firebase deploy --only functions,firestore:rules --project gia-ky` (kèm `hosting` nếu cập nhật bản Web)
+     - `firebase/firebase.json` dùng `"public": "web-build"` để không trỏ ra ngoài thư mục `firebase/` (thư mục `firebase/web-build/` đã được ignore trong `.gitignore`).
+     - **Deploy nhanh riêng bản Web bằng một lệnh:**
+       - Linux/macOS: `./firebase/deploy-web.sh`
+       - Windows (PowerShell): `.\firebase\deploy-web.ps1`
+       - Script tự chạy `flutter build web --release`, copy `mobile/build/web` sang `firebase/web-build/` rồi chạy `npx firebase deploy --only hosting --project gia-ky`.
+     - **Nếu deploy đồng bộ Cloud Functions / rules / indexes / Storage:**
+       - `cd firebase/functions && npm ci && npm run build`
+       - `cd .. && npm ci && npx firebase login`
+       - Nếu chưa deploy Phần 4 (deploy đầy đủ lần đầu): chạy `npx firebase deploy --only storage,firestore:rules,firestore:indexes,functions --project gia-ky`, sau đó chạy `./firebase/deploy-web.sh` (hoặc `.\firebase\deploy-web.ps1`) để build và deploy Hosting qua `firebase/web-build/`.
+       - Nếu đã deploy Phần 4 rồi (chỉ cập nhật bản vá `2c80dd1`): `npx firebase deploy --only functions,firestore:rules --project gia-ky` (và chạy thêm `./firebase/deploy-web.sh` hoặc `.\firebase\deploy-web.ps1` nếu cập nhật bản Web).
   6. **Thử thực tế trên 2 điện thoại (APK v8 mới) và 1 trình duyệt máy tính (`https://gia-ky.web.app`):**
      - **Ảnh & đồng bộ:** Máy A đổi ảnh đại diện, thêm ảnh chân dung trên gia phả, ảnh bài Nếp nhà (nhiều ảnh) và ảnh thiết bị → Máy B thấy đủ. A bật chế độ máy bay, nộp ảnh Khuyến học rồi tắt máy bay → B duyệt xong, ảnh vẫn hiện trên Bảng vàng. A xoá bài viết bấm **Hoàn tác** trong 5 giây → ảnh còn nguyên; xoá hẳn → ảnh tự dọn trên Storage (hoá đơn Quỹ họ giữ bất biến).
      - **Bản Web:** Mở `https://gia-ky.web.app`, đăng nhập Google → vào được Gia đình và Dòng họ, xem ảnh, xuất CSV/PDF; kiểm tra chuông nhắc cục bộ/vân tay bị ẩn, SOS mở Thẻ khẩn cấp, và Két giấy tờ ẩn với thông báo *"Két giấy tờ chỉ mở trên điện thoại để bảo vệ an toàn"*.
