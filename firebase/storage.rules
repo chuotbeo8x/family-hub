@@ -1,0 +1,221 @@
+rules_version = '2';
+
+// Luật Cloud Storage của Family Hub.
+// Test: firebase/tests/storage_rules.test.ts (chạy cùng Firestore & Storage emulator).
+// Đối chiếu 100% quyền Gia đình và Dòng họ trong firebase/firestore.rules.
+//
+// Đường dẫn hợp lệ:
+// - Gia đình: families/{fid}/media/{avatars|heritage|appliances|medical|education}/{recordId}/{file}
+// - Dòng họ:  clans/{cid}/media/{genealogy|scholarship|heritage|fund}/{recordId}/{file}
+// - Két:      users/{uid}/vault/{docId}/{file}
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isImageUpload() {
+      return request.resource != null
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType != null
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    function isVaultBlobUpload() {
+      return request.resource != null
+        && request.resource.size <= 15 * 1024 * 1024
+        && request.resource.contentType != null
+        && request.resource.contentType == 'application/octet-stream';
+    }
+
+    // --- Helper cho Gia đình (khớp families/{fid}/members/{uid} trong firestore.rules) ---
+
+    function familyMemberPath(fid, uid) {
+      return /databases/(default)/documents/families/$(fid)/members/$(uid);
+    }
+
+    function isFamilyMember(fid) {
+      return signedIn()
+        && firestore.exists(familyMemberPath(fid, request.auth.uid));
+    }
+
+    function familyLevel(fid) {
+      return firestore.get(familyMemberPath(fid, request.auth.uid))
+        .data.get('level', '');
+    }
+
+    function validFamilyMediaCategory(category) {
+      return category in [
+        'avatars',
+        'heritage',
+        'appliances',
+        'medical',
+        'education'
+      ];
+    }
+
+    // --- Helper cho Dòng họ (khớp clans/{cid}/members/{uid} trong firestore.rules) ---
+
+    function clanMemberPath(cid, uid) {
+      return /databases/(default)/documents/clans/$(cid)/members/$(uid);
+    }
+
+    function clanPersonPath(cid, pid) {
+      return /databases/(default)/documents/clans/$(cid)/clanPersons/$(pid);
+    }
+
+    function scholarshipSubmissionPath(cid, subId) {
+      return /databases/(default)/documents/clans/$(cid)/scholarshipSubmissions/$(subId);
+    }
+
+    function isClanMember(cid) {
+      return signedIn()
+        && firestore.exists(clanMemberPath(cid, request.auth.uid));
+    }
+
+    function clanMemberData(cid) {
+      return firestore.get(clanMemberPath(cid, request.auth.uid)).data;
+    }
+
+    function clanLevel(cid) {
+      return clanMemberData(cid).get('level', '');
+    }
+
+    function isNonViewerClan(cid) {
+      return isClanMember(cid)
+        && clanLevel(cid) in ['admin', 'manager', 'member'];
+    }
+
+    function memberHasClanDuty(m, d) {
+      return m.get('level', '') == 'admin'
+        || (m.get('level', '') in ['manager', 'member']
+            && m.get('duties', []) is list
+            && d in m.get('duties', []));
+    }
+
+    function hasClanDuty(cid, d) {
+      return isClanMember(cid) && memberHasClanDuty(clanMemberData(cid), d);
+    }
+
+    function clanBranch(cid) {
+      return clanMemberData(cid).get('branchKey', '');
+    }
+
+    function clanPersonId(cid) {
+      return clanMemberData(cid).get('personId', '');
+    }
+
+    function personInMyClanBranch(cid, pid) {
+      let b = clanBranch(cid);
+      return b is string
+        && b != ''
+        && firestore.exists(clanPersonPath(cid, pid))
+        && firestore.get(clanPersonPath(cid, pid)).data.get('branchKey', '') == b;
+    }
+
+    function isChildOfMyClanPerson(cid, pid) {
+      let me = clanPersonId(cid);
+      return me is string
+        && me != ''
+        && firestore.exists(clanPersonPath(cid, pid))
+        && firestore.get(clanPersonPath(cid, pid)).data.get('parentId', null) == me;
+    }
+
+    function isSelfOrChildClanPerson(cid, pid) {
+      let me = clanPersonId(cid);
+      return me is string
+        && me != ''
+        && (pid == me || isChildOfMyClanPerson(cid, pid));
+    }
+
+    function isMyUnapprovedSubmission(cid, subId) {
+      let me = clanPersonId(cid);
+      return me is string
+        && me != ''
+        && firestore.exists(scholarshipSubmissionPath(cid, subId))
+        && firestore.get(scholarshipSubmissionPath(cid, subId))
+             .data.get('submittedById', '') == me
+        && firestore.get(scholarshipSubmissionPath(cid, subId))
+             .data.get('status', '') != 'approved';
+    }
+
+    function isNewOwnSubmissionPrefix(cid, subId) {
+      return !firestore.exists(scholarshipSubmissionPath(cid, subId))
+        && subId.matches('^sub_' + request.auth.uid + '_.*');
+    }
+
+    function validClanMediaCategory(category) {
+      return category in ['genealogy', 'scholarship', 'heritage', 'fund'];
+    }
+
+    function canWriteClanGenealogy(cid, recordId) {
+      return hasClanDuty(cid, 'secretary')
+        || (isClanMember(cid)
+            && clanLevel(cid) == 'manager'
+            && personInMyClanBranch(cid, recordId))
+        || (isNonViewerClan(cid)
+            && isSelfOrChildClanPerson(cid, recordId));
+    }
+
+    function canWriteClanScholarship(cid, recordId) {
+      return hasClanDuty(cid, 'scholarship')
+        || (isNonViewerClan(cid)
+            && (isMyUnapprovedSubmission(cid, recordId)
+                || isNewOwnSubmissionPrefix(cid, recordId)));
+    }
+
+    function canDeleteClanScholarship(cid, recordId) {
+      return hasClanDuty(cid, 'scholarship')
+        || (isNonViewerClan(cid)
+            && isMyUnapprovedSubmission(cid, recordId));
+    }
+
+    // --- Ảnh Gia đình ---
+    match /families/{fid}/media/{category}/{recordId}/{file} {
+      allow read: if validFamilyMediaCategory(category)
+        && isFamilyMember(fid);
+
+      allow create, update: if validFamilyMediaCategory(category)
+        && isFamilyMember(fid)
+        && familyLevel(fid) in ['admin', 'member']
+        && isImageUpload();
+
+      allow delete: if validFamilyMediaCategory(category)
+        && isFamilyMember(fid)
+        && familyLevel(fid) in ['admin', 'member'];
+    }
+
+    // --- Ảnh Dòng họ ---
+    match /clans/{cid}/media/{category}/{recordId}/{file} {
+      allow read: if validClanMediaCategory(category)
+        && isClanMember(cid);
+
+      allow create, update: if validClanMediaCategory(category)
+        && isImageUpload()
+        && ((category == 'genealogy' && canWriteClanGenealogy(cid, recordId))
+            || (category == 'scholarship' && canWriteClanScholarship(cid, recordId))
+            || (category == 'heritage' && hasClanDuty(cid, 'rites'))
+            || (category == 'fund'
+                && (hasClanDuty(cid, 'treasurer')
+                    || hasClanDuty(cid, 'scholarship'))));
+
+      // Lưu ý: category == 'fund' tuyệt đối không cho xoá (khớp fundEntries trong firestore.rules).
+      allow delete: if validClanMediaCategory(category)
+        && ((category == 'genealogy' && canWriteClanGenealogy(cid, recordId))
+            || (category == 'scholarship' && canDeleteClanScholarship(cid, recordId))
+            || (category == 'heritage' && hasClanDuty(cid, 'rites')));
+    }
+
+    // --- Két mã hoá cá nhân (chỉ chính chủ tài khoản đọc/ghi/xoá) ---
+    match /users/{uid}/vault/{docId}/{file} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && isVaultBlobUpload();
+    }
+
+    // Mọi đường dẫn khác: chặn (mặc định).
+  }
+}

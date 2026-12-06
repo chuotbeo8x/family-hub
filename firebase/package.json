@@ -4,7 +4,7 @@
   "description": "Luật Firestore của Family Hub và test luật trên emulator.",
   "type": "module",
   "scripts": {
-    "test": "firebase emulators:exec --only firestore --project demo-familyhub \"vitest run\"",
+    "test": "firebase emulators:exec --only firestore,storage --project demo-familyhub \"vitest run\"",
     "test:only": "vitest run"
   },
   "devDependencies": {
