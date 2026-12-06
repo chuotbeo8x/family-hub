@@ -4086,9 +4086,17 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             : (p.gender == PersonGender.female ? 'female' : gm.gender);
         final nextName = p.fullName.isNotEmpty ? p.fullName : gm.name;
         final nextPhone = allowPhone ? p.phone : gm.phone;
+        final prevPerson = personsBefore[id];
+        final resolvedGmProvince =
+            VietnamLocationCatalog.resolveCurrentProvinceName(gm.province);
         final keepLegacyClanProvince = gm.province.trim().isNotEmpty &&
-            VietnamLocationCatalog.resolveCurrentProvinceName(gm.province) ==
-                p.province;
+            (prevPerson == null ||
+                prevPerson.province == p.province ||
+                resolvedGmProvince == p.province ||
+                resolvedGmProvince == null ||
+                resolvedGmProvince !=
+                    VietnamLocationCatalog.resolveCurrentProvinceName(
+                        prevPerson.province));
         final nextProvince = keepLegacyClanProvince ? gm.province : p.province;
         if (gm.name != nextName ||
             gm.gender != nextGender ||
@@ -5868,15 +5876,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         birthDate: gm.birthDate ?? existing?.birthDate,
         birthYear: gm.birthYear ?? existing?.birthYear,
         phone: gm.phone.isNotEmpty ? gm.phone : (existing?.phone ?? ''),
-        province: (existing != null &&
-                existing.province.isNotEmpty &&
-                gm.province.isNotEmpty &&
-                VietnamLocationCatalog.resolveCurrentProvinceName(gm.province) ==
-                    existing.province)
+        province: (existing != null && existing.province.isNotEmpty)
             ? existing.province
-            : (gm.province.isNotEmpty
-                ? gm.province
-                : (existing?.province ?? '')),
+            : (VietnamLocationCatalog.resolveCurrentProvinceName(gm.province) ??
+                ''),
         bloodType: existing != null
             ? existing.bloodType
             : (isSelf ? _userProfile.bloodType : ''),
@@ -6052,14 +6055,27 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           (clearAvatar ||
               (avatarPath != null &&
                   (!_isFamilyStorageRef(avatarPath) || !isClanCloudBound)));
+      final resolvedGmProvince =
+          VietnamLocationCatalog.resolveCurrentProvinceName(gm.province);
+      final keepExistingGmProvince = gm.province.trim().isNotEmpty &&
+          (prev == null ||
+              prev.province == next.province ||
+              resolvedGmProvince == next.province ||
+              resolvedGmProvince == null ||
+              resolvedGmProvince !=
+                  VietnamLocationCatalog.resolveCurrentProvinceName(
+                      prev.province));
+      final nextGmProvince = keepExistingGmProvince
+          ? gm.province
+          : (allowEmptyProvince
+              ? next.province
+              : (next.province.isNotEmpty ? next.province : gm.province));
       _suppressGenealogyListener = true;
       genealogy.updateMember(gm.copyWith(
         name: next.fullName,
         gender: nextGender,
         phone: allowPhone ? next.phone : gm.phone,
-        province: allowEmptyProvince
-            ? next.province
-            : (next.province.isNotEmpty ? next.province : gm.province),
+        province: nextGmProvince,
         birthDate: clearBirthDate ? null : (next.birthDate ?? gm.birthDate),
         clearBirthDate: clearBirthDate,
         birthYear:
@@ -7178,6 +7194,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   void updateUserProfile(UserProfileSettings updated) {
     final pid = myPersonId;
     final prevAvatar = _userProfile.avatarPath;
+    final prevProfileProvince = _userProfile.province;
     final effectiveUpdated = !canEditMyAvatar
         ? updated.copyWith(
             avatarPath: prevAvatar,
@@ -7243,12 +7260,25 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         final allowLocalPortrait = avatarChanged &&
             !isClanCloudBound &&
             (nextAvatar == null || !_isFamilyStorageRef(nextAvatar));
+        final resolvedLinkedProvince =
+            VietnamLocationCatalog.resolveCurrentProvinceName(linkedGm.province);
+        final keepExistingLinkedProvince =
+            linkedGm.province.trim().isNotEmpty &&
+                (prevProfileProvince == effectiveUpdated.province ||
+                    resolvedLinkedProvince == effectiveUpdated.province ||
+                    resolvedLinkedProvince == null ||
+                    resolvedLinkedProvince !=
+                        VietnamLocationCatalog.resolveCurrentProvinceName(
+                            prevProfileProvince));
+        final nextLinkedProvince = keepExistingLinkedProvince
+            ? linkedGm.province
+            : effectiveUpdated.province;
         _suppressGenealogyListener = true;
         genealogy.updateMember(linkedGm.copyWith(
           name: effectiveUpdated.fullName,
           gender: nextGender,
           phone: effectiveUpdated.sharePhoneWithClan ? effectiveUpdated.phone : linkedGm.phone,
-          province: effectiveUpdated.province,
+          province: nextLinkedProvince,
           birthDate: clearBday ? null : effectiveUpdated.birthDate,
           clearBirthDate: clearBday,
           birthYear: clearBday ? null : (parsedYear ?? linkedGm.birthYear),

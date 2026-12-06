@@ -39,6 +39,7 @@ Future<HubSelectPickResult<T>?> showHubSelectSheet<T>({
   bool? searchable,
   String? searchHint,
   T? Function(String query)? customValueBuilder,
+  bool normalizePunctuationSearch = false,
 }) {
   final showSearch = searchable ?? (options.length >= 6);
   return showModalBottomSheet<HubSelectPickResult<T>>(
@@ -58,6 +59,7 @@ Future<HubSelectPickResult<T>?> showHubSelectSheet<T>({
       showSearch: showSearch,
       searchHint: searchHint,
       customValueBuilder: customValueBuilder,
+      normalizePunctuationSearch: normalizePunctuationSearch,
     ),
   );
 }
@@ -86,6 +88,7 @@ class HubSelectField<T> extends StatelessWidget {
   final bool enabled;
   final T? Function(String query)? customValueBuilder;
   final String? fallbackLabel;
+  final bool normalizePunctuationSearch;
 
   const HubSelectField({
     super.key,
@@ -105,6 +108,7 @@ class HubSelectField<T> extends StatelessWidget {
     this.enabled = true,
     this.customValueBuilder,
     this.fallbackLabel,
+    this.normalizePunctuationSearch = false,
   });
 
   HubSelectOption<T>? _findSelected() {
@@ -126,6 +130,7 @@ class HubSelectField<T> extends StatelessWidget {
       searchable: searchable ?? enableSearch,
       searchHint: searchHint,
       customValueBuilder: customValueBuilder,
+      normalizePunctuationSearch: normalizePunctuationSearch,
     );
     if (picked != null) {
       onChanged(picked.value);
@@ -262,6 +267,7 @@ class _HubSelectSheet<T> extends StatefulWidget {
   final bool showSearch;
   final String? searchHint;
   final T? Function(String query)? customValueBuilder;
+  final bool normalizePunctuationSearch;
 
   const _HubSelectSheet({
     required this.title,
@@ -272,6 +278,7 @@ class _HubSelectSheet<T> extends StatefulWidget {
     required this.showSearch,
     this.searchHint,
     this.customValueBuilder,
+    this.normalizePunctuationSearch = false,
   });
 
   @override
@@ -284,6 +291,9 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
   @override
   Widget build(BuildContext context) {
     final trimmedQuery = _query.trim();
+    final geoQuery = widget.normalizePunctuationSearch
+        ? VietnamLocationCatalog.normalizeGeo(trimmedQuery)
+        : '';
     final filtered = trimmedQuery.isEmpty
         ? widget.options
         : widget.options.where((o) {
@@ -291,16 +301,25 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
             final dynamicSub = o.subtitleForQuery?.call(_query);
             final hay =
                 '${o.label} ${dynamicLabel ?? ""} ${o.subtitle ?? ""} ${dynamicSub ?? ""} ${o.group ?? ""} ${o.searchKeywords ?? ""}';
-            return matchesVietnameseQuery(hay, _query);
+            if (matchesVietnameseQuery(hay, _query)) return true;
+            return geoQuery.isNotEmpty &&
+                VietnamLocationCatalog.normalizeGeo(hay).contains(geoQuery);
           }).toList();
 
     final normQuery = normalizeVietnamese(trimmedQuery);
     final hasExactOption = trimmedQuery.isNotEmpty &&
         widget.options.any((o) {
           final dynamicLabel = o.labelForQuery?.call(_query) ?? o.label;
-          return normalizeVietnamese(o.label) == normQuery ||
+          if (normalizeVietnamese(o.label) == normQuery ||
               normalizeVietnamese(dynamicLabel) == normQuery ||
-              normalizeVietnamese(o.value.toString()) == normQuery;
+              normalizeVietnamese(o.value.toString()) == normQuery) {
+            return true;
+          }
+          if (geoQuery.isEmpty) return false;
+          return VietnamLocationCatalog.normalizeGeo(o.label) == geoQuery ||
+              VietnamLocationCatalog.normalizeGeo(dynamicLabel) == geoQuery ||
+              VietnamLocationCatalog.normalizeGeo(o.value.toString()) ==
+                  geoQuery;
         });
     final customCandidate = (widget.customValueBuilder != null &&
             trimmedQuery.isNotEmpty &&
@@ -767,9 +786,17 @@ class HubProvincePicker extends StatelessWidget {
           icon: Icons.location_on_outlined,
           color: AppTheme.accentSky,
           searchKeywords: [
-            ...p.formerProvinces,
+            VietnamLocationCatalog.normalizeGeo(p.name),
+            for (final f in p.formerProvinces) ...[
+              f,
+              f.replaceAll(' - ', ' '),
+              VietnamLocationCatalog.normalizeGeo(f),
+            ],
             for (final e in VietnamLocationCatalog.legacyProvinceMap.entries)
-              if (e.value == p.name) e.key,
+              if (e.value == p.name) ...[
+                e.key,
+                VietnamLocationCatalog.normalizeGeo(e.key),
+              ],
           ].join(' '),
         ),
       if (includeLegacyProvinces)
@@ -780,8 +807,17 @@ class HubProvincePicker extends StatelessWidget {
             group: 'Tỉnh cũ (trước 7/2025)',
             icon: Icons.history_edu_outlined,
             color: AppTheme.primaryAmberDark,
-            searchKeywords:
-                '${h.oldName} ${h.oldName.replaceAll(' - ', ' ')} ${h.newName}',
+            searchKeywords: [
+              h.oldName,
+              h.oldName.replaceAll(' - ', ' '),
+              VietnamLocationCatalog.normalizeGeo(h.oldName),
+              for (final e in VietnamLocationCatalog.legacyProvinceMap.entries)
+                if (VietnamLocationCatalog.normalizeGeo(e.key) ==
+                    VietnamLocationCatalog.normalizeGeo(h.oldName))
+                  e.key,
+              h.newName,
+              VietnamLocationCatalog.normalizeGeo(h.newName),
+            ].join(' '),
           ),
     ];
 
@@ -805,6 +841,7 @@ class HubProvincePicker extends StatelessWidget {
       leadingIcon: Icons.location_on_outlined,
       allowClear: true,
       searchable: true,
+      normalizePunctuationSearch: true,
       customValueBuilder: allowCustomText ? (q) => q.trim() : null,
       fallbackLabel: allowCustomText ? effectiveValue : null,
       onChanged: (v) => onChanged(v ?? ''),

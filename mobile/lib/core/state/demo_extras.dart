@@ -1194,7 +1194,7 @@ extension _DemoExtras on FamilyHubState {
       ('Nguyễn Văn Nam', 'dai_hoc', 'Đại học Y Hà Nội', 1000000, true),
       ('Nguyễn Minh Khôi', 'hsg_huyen', 'môn Tiếng Anh', 300000, false),
       ('Nguyễn Ngọc Lan', 'hsg_truong', 'lớp 5A', 200000, false),
-      ('Nguyễn Đức Huy', 'thu_khoa', 'thủ khoa khối A00 tỉnh Hải Dương', 2000000, false),
+      ('Nguyễn Đức Huy', 'thu_khoa', 'thủ khoa khối A00 tỉnh Hải Phòng', 2000000, false),
       ('Nguyễn Bảo Châu', 'hsg_qg', 'môn Toán, giải Ba', 1000000, false),
     ];
     for (var i = 0; i < awards.length; i++) {

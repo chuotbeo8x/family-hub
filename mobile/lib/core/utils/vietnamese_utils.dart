@@ -447,44 +447,76 @@ class VietnamLocationCatalog {
     'Sài Gòn': 'TP. Hồ Chí Minh',
   };
 
+  static String _normGeo(String input) => normalizeVietnamese(input)
+      .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+      .trim();
+
+  static String normalizeGeo(String input) => _normGeo(input);
+
   static final Map<String, VietnamProvince> _provinceByName = {
     for (final p in provinces) p.name: p,
   };
 
   static final Map<String, String> _normalizedCurrentMap = {
-    for (final p in provinces) normalizeVietnamese(p.name): p.name,
+    for (final p in provinces) _normGeo(p.name): p.name,
   };
 
   static final Map<String, String> _normalizedLegacyMap = {
-    for (final e in legacyProvinceMap.entries) normalizeVietnamese(e.key): e.value,
+    for (final e in legacyProvinceMap.entries) _normGeo(e.key): e.value,
   };
 
-  static final List<({String pattern, String target})> _step1Patterns = (() {
-    final list = <({String pattern, String target})>[
-      for (final p in provinces)
-        (pattern: normalizeVietnamese(p.name), target: p.name),
+  static final List<({String pattern, String target, RegExp regex})>
+      _allGeoPatterns = (() {
+    final byPattern = <String, ({String target, bool isPrimary})>{};
+    void add(String raw, String target, {required bool isPrimary}) {
+      final norm = _normGeo(raw);
+      if (norm.isEmpty) return;
+      final existing = byPattern[norm];
+      if (existing == null || (!existing.isPrimary && isPrimary)) {
+        byPattern[norm] = (target: target, isPrimary: isPrimary);
+      }
+    }
+
+    for (final p in provinces) {
+      add(p.name, p.name, isPrimary: true);
+    }
+    const aliases = <({String pattern, String target})>[
       (pattern: 'ho chi minh', target: 'TP. Hồ Chí Minh'),
       (pattern: 'tp hcm', target: 'TP. Hồ Chí Minh'),
-      (pattern: 'tp.hcm', target: 'TP. Hồ Chí Minh'),
       (pattern: 'tphcm', target: 'TP. Hồ Chí Minh'),
       (pattern: 'sai gon', target: 'TP. Hồ Chí Minh'),
       (pattern: 'nam sach', target: 'Hải Phòng'),
     ];
-    list.sort((a, b) => b.pattern.length.compareTo(a.pattern.length));
-    return list;
-  })();
+    for (final a in aliases) {
+      add(a.pattern, a.target, isPrimary: true);
+    }
+    for (final e in legacyProvinceMap.entries) {
+      add(e.key, e.value, isPrimary: false);
+    }
 
-  static final List<({String pattern, String target})> _legacyPatterns = (() {
-    final list = <({String pattern, String target})>[
-      for (final e in legacyProvinceMap.entries)
-        (pattern: normalizeVietnamese(e.key), target: e.value),
+    final list = [
+      for (final e in byPattern.entries)
+        (
+          pattern: e.key,
+          target: e.value.target,
+          isPrimary: e.value.isPrimary,
+          regex: RegExp('(?:^| )${RegExp.escape(e.key)}(?:\$| )'),
+        ),
     ];
-    list.sort((a, b) => b.pattern.length.compareTo(a.pattern.length));
-    return list;
+    list.sort((a, b) {
+      final lenCmp = b.pattern.length.compareTo(a.pattern.length);
+      if (lenCmp != 0) return lenCmp;
+      if (a.isPrimary != b.isPrimary) return a.isPrimary ? -1 : 1;
+      return a.pattern.compareTo(b.pattern);
+    });
+    return [
+      for (final item in list)
+        (pattern: item.pattern, target: item.target, regex: item.regex),
+    ];
   })();
 
   static String? resolveCurrentProvinceName(String raw) {
-    final norm = normalizeVietnamese(raw);
+    final norm = _normGeo(raw);
     if (norm.isEmpty) return null;
     return _normalizedCurrentMap[norm] ?? _normalizedLegacyMap[norm];
   }
@@ -493,35 +525,50 @@ class VietnamLocationCatalog {
       resolveCurrentProvinceName(raw) ?? raw.trim();
 
   static String? matchedFormerProvince(VietnamProvince p, String query) {
-    if (query.trim().isEmpty || matchesVietnameseQuery(p.name, query)) {
+    final normQ = _normGeo(query);
+    if (normQ.isEmpty ||
+        matchesVietnameseQuery(p.name, query) ||
+        _normGeo(p.name).contains(normQ)) {
       return null;
     }
     for (final former in p.formerProvinces) {
-      if (matchesVietnameseQuery(former, query)) {
+      if (matchesVietnameseQuery(former, query) ||
+          _normGeo(former).contains(normQ)) {
         return former;
       }
     }
     return null;
   }
 
+  static VietnamProvince? _matchGeoPatterns(String normText) {
+    if (normText.isEmpty) return null;
+    for (final entry in _allGeoPatterns) {
+      if (entry.regex.hasMatch(normText)) {
+        return _provinceByName[entry.target];
+      }
+    }
+    return null;
+  }
+
   static VietnamProvince? findByText(String text) {
-    final norm = normalizeVietnamese(text);
+    final norm = _normGeo(text);
     if (norm.isEmpty) return null;
 
     final exact = resolveCurrentProvinceName(text);
     if (exact != null) return _provinceByName[exact];
 
-    for (final entry in _step1Patterns) {
-      if (norm == entry.pattern || norm.contains(entry.pattern)) {
-        return _provinceByName[entry.target];
+    if (text.contains(',')) {
+      for (final rawPart in text.split(',').reversed) {
+        final part = rawPart.trim();
+        if (part.isEmpty) continue;
+        final partExact = resolveCurrentProvinceName(part);
+        if (partExact != null) return _provinceByName[partExact];
+        final partMatch = _matchGeoPatterns(_normGeo(part));
+        if (partMatch != null) return partMatch;
       }
     }
-    for (final entry in _legacyPatterns) {
-      if (norm == entry.pattern || norm.contains(entry.pattern)) {
-        return _provinceByName[entry.target];
-      }
-    }
-    return null;
+
+    return _matchGeoPatterns(norm);
   }
 
   /// Great-circle distance in kilometers between two WGS-84 coordinates.

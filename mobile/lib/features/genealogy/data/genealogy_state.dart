@@ -643,7 +643,7 @@ class GenealogyState extends ChangeNotifier {
       birthYear: 1962,
       isAlive: true,
       phone: '0912345678',
-      province: 'Hải Dương',
+      province: 'Hải Phòng',
       biography:
           'Trưởng Ban Trị Sự Đại Tộc Nguyễn Văn, phụ trách tổ chức giỗ họ.',
       parentId: 'm2',
