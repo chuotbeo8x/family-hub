@@ -7650,8 +7650,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   bool canManageVaultBreakGlass([AppSpace? space]) {
     final target = space ?? _activeSpace;
-    if (target == AppSpace.personal) return true;
-    final lvl = currentAccessLevel(target);
+    if (target != AppSpace.family) return false;
+    if (isPreviewingOtherMember) return false;
+    final lvl = currentAccessLevel(AppSpace.family);
     return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
   }
 
@@ -7676,7 +7677,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager) {
       return true;
     }
-    return _isValidEmergencyGrantForActor();
+    return target == AppSpace.family && _isValidEmergencyGrantForActor();
   }
 
   /// Shows the tree editing tools at all: admins, the secretary and
@@ -14779,11 +14780,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     required bool active,
     required Duration duration,
   }) {
-    final allowed = active
-        ? canManageVaultBreakGlass()
-        : (canManageVaultBreakGlass() ||
-            canManageVaultBreakGlass(AppSpace.family));
-    if (!allowed) return false;
+    if (!canManageVaultBreakGlass(AppSpace.family)) return false;
     _emergencyGrant = EmergencyBreakGlassGrant(
       grantedToName: grantedToName,
       grantedToRelation: grantedToRelation,
@@ -14797,7 +14794,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   /// Nâng cấp an toàn toàn bộ tệp giấy tờ Két từ v1 lên v2 (AES-256-GCM):
-  /// ghi tệp v2 tách biệt -> đọc lại xác minh -> lưu bền vững state -> chỉ sau đó mới xoá v1.
+  /// ghi tệp v2 tách biệt -> đọc lại xác minh -> lưu bền vững state & DEK -> chỉ sau đó mới xoá v1.
   Future<VaultMigrationReport> migrateVaultV1ToV2({
     required Uint8List dek,
     bool persistDekToKeyStorage = true,
@@ -14824,6 +14821,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         ),
     ];
 
+    var dekPersisted = false;
     final report = await cryptoService.migrateV1DocumentsToV2(
       documents: docsToMigrate,
       dek: dek,
@@ -14842,10 +14840,24 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           ],
         );
         _vaultDocs[idx] = updated;
+        var wroteStorage = false;
         try {
           await storage.writeJson(_activeStorageKey, toJson());
+          wroteStorage = true;
+          if (!dekPersisted) {
+            await cryptoService.setActiveDek(
+              dek,
+              persist: persistDekToKeyStorage,
+            );
+            dekPersisted = true;
+          }
         } catch (_) {
           _vaultDocs[idx] = previous;
+          if (wroteStorage) {
+            try {
+              await storage.writeJson(_activeStorageKey, toJson());
+            } catch (_) {}
+          }
           rethrow;
         }
         _invalidateComputedCaches();
@@ -14853,7 +14865,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       },
     );
 
-    await cryptoService.setActiveDek(dek, persist: persistDekToKeyStorage);
+    if (!dekPersisted) {
+      await cryptoService.setActiveDek(dek, persist: persistDekToKeyStorage);
+    }
     return report;
   }
 

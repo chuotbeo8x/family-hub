@@ -418,6 +418,7 @@ class VaultCryptoV2 {
     required String passphrase,
     int iterations = defaultPbkdf2Iterations,
     Uint8List? existingDek,
+    String aad = defaultWrapDekAad,
   }) {
     if (!isValidPassphrase(passphrase)) {
       throw const VaultCryptoException(
@@ -442,8 +443,8 @@ class VaultCryptoV2 {
       version: currentVersion,
       saltBase64: base64Encode(salt),
       iterations: iterations,
-      wrappedByPassphrase: wrapDek(dek, passKek),
-      wrappedByRecovery: wrapDek(dek, recKek),
+      wrappedByPassphrase: wrapDek(dek, passKek, aad: aad),
+      wrappedByRecovery: wrapDek(dek, recKek, aad: aad),
     );
     return (dek: dek, recoveryCode: recoveryCode, bundle: bundle);
   }
@@ -451,21 +452,23 @@ class VaultCryptoV2 {
   /// Mở lấy DEK từ [bundle] bằng Mật khẩu Két.
   Uint8List unlockWithPassphrase(
     VaultWrappedKeyBundle bundle,
-    String passphrase,
-  ) {
+    String passphrase, {
+    String aad = defaultWrapDekAad,
+  }) {
     final kek = deriveKek(
       passphrase,
       bundle.saltBytes,
       iterations: bundle.iterations,
     );
-    return unwrapDek(bundle.wrappedByPassphrase, kek);
+    return unwrapDek(bundle.wrappedByPassphrase, kek, aad: aad);
   }
 
   /// Mở lấy DEK từ [bundle] bằng Mã dự phòng 24 ký tự (không phân biệt hoa thường/dấu gạch).
   Uint8List unlockWithRecoveryCode(
     VaultWrappedKeyBundle bundle,
-    String recoveryCode,
-  ) {
+    String recoveryCode, {
+    String aad = defaultWrapDekAad,
+  }) {
     final normalized = normalizeRecoveryCode(recoveryCode);
     if (normalized.isEmpty) {
       throw const VaultCryptoException('Vui lòng nhập Mã dự phòng.');
@@ -475,7 +478,7 @@ class VaultCryptoV2 {
       bundle.saltBytes,
       iterations: bundle.iterations,
     );
-    return unwrapDek(bundle.wrappedByRecovery, kek);
+    return unwrapDek(bundle.wrappedByRecovery, kek, aad: aad);
   }
 
   /// Đổi Mật khẩu Két: chỉ mở bọc DEK bằng mật khẩu cũ và bọc lại bằng KEK mới,
@@ -484,20 +487,21 @@ class VaultCryptoV2 {
     required VaultWrappedKeyBundle currentBundle,
     required String oldPassphrase,
     required String newPassphrase,
+    String aad = defaultWrapDekAad,
   }) {
     if (!isValidPassphrase(newPassphrase)) {
       throw const VaultCryptoException(
         'Mật khẩu Két mới cần tối thiểu $minPassphraseLength ký tự.',
       );
     }
-    final dek = unlockWithPassphrase(currentBundle, oldPassphrase);
+    final dek = unlockWithPassphrase(currentBundle, oldPassphrase, aad: aad);
     final newKek = deriveKek(
       newPassphrase,
       currentBundle.saltBytes,
       iterations: currentBundle.iterations,
     );
     return currentBundle.copyWith(
-      wrappedByPassphrase: wrapDek(dek, newKek),
+      wrappedByPassphrase: wrapDek(dek, newKek, aad: aad),
     );
   }
 
@@ -506,20 +510,22 @@ class VaultCryptoV2 {
     required VaultWrappedKeyBundle currentBundle,
     required String recoveryCode,
     required String newPassphrase,
+    String aad = defaultWrapDekAad,
   }) {
     if (!isValidPassphrase(newPassphrase)) {
       throw const VaultCryptoException(
         'Mật khẩu Két mới cần tối thiểu $minPassphraseLength ký tự.',
       );
     }
-    final dek = unlockWithRecoveryCode(currentBundle, recoveryCode);
+    final dek =
+        unlockWithRecoveryCode(currentBundle, recoveryCode, aad: aad);
     final newKek = deriveKek(
       newPassphrase,
       currentBundle.saltBytes,
       iterations: currentBundle.iterations,
     );
     return currentBundle.copyWith(
-      wrappedByPassphrase: wrapDek(dek, newKek),
+      wrappedByPassphrase: wrapDek(dek, newKek, aad: aad),
     );
   }
 

@@ -14,8 +14,62 @@ import '../../../core/widgets/hub_select.dart';
 import '../../care/presentation/care_screens.dart';
 import '../../../core/widgets/member_picker.dart';
 
+typedef VaultTempShareCallback = Future<void> Function(
+  List<XFile> files, {
+  String? subject,
+});
+
+typedef VaultTempDirectoryResolver = Future<Directory> Function();
+
+/// Ghi tạm ảnh Két đã giải mã ra thư mục tạm để chia sẻ và luôn dọn sạch
+/// tệp `giay_to_*.jpg` trong `finally`, kể cả khi hàm chia sẻ ném lỗi.
+Future<void> shareVaultPagesWithTempCleanup({
+  required String docId,
+  required String title,
+  required List<Uint8List> pages,
+  required VoidCallback onBeforeShare,
+  VaultTempShareCallback? shareFiles,
+  VaultTempDirectoryResolver? tempDirectoryResolver,
+}) async {
+  final dir = await (tempDirectoryResolver ?? getTemporaryDirectory)();
+  final tempFiles = <File>[];
+  final files = <XFile>[];
+  try {
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    for (var i = 0; i < pages.length; i++) {
+      final f = File(
+        p.join(dir.path, 'giay_to_${docId}_${stamp}_$i.jpg'),
+      );
+      tempFiles.add(f);
+      await f.writeAsBytes(pages[i], flush: true);
+      files.add(XFile(f.path));
+    }
+    onBeforeShare();
+    final doShare = shareFiles ??
+        (List<XFile> xfiles, {String? subject}) => SharePlus.instance.share(
+              ShareParams(files: xfiles, subject: subject),
+            );
+    await doShare(files, subject: title);
+  } finally {
+    for (final f in tempFiles) {
+      try {
+        if (await f.exists()) {
+          await f.delete();
+        }
+      } catch (_) {}
+    }
+  }
+}
+
 class VaultScreen extends StatefulWidget {
-  const VaultScreen({super.key});
+  final VaultTempShareCallback? shareTempFiles;
+  final VaultTempDirectoryResolver? tempDirectoryResolver;
+
+  const VaultScreen({
+    super.key,
+    this.shareTempFiles,
+    this.tempDirectoryResolver,
+  });
 
   @override
   State<VaultScreen> createState() => _VaultScreenState();
@@ -575,32 +629,15 @@ class _VaultScreenState extends State<VaultScreen> {
                         confirmLabel: 'Gửi',
                       );
                       if (!ok) return;
-                      final dir = await getTemporaryDirectory();
-                      final tempFiles = <File>[];
-                      final files = <XFile>[];
-                      try {
-                        final stamp = DateTime.now().microsecondsSinceEpoch;
-                        for (var i = 0; i < pages.length; i++) {
-                          final f = File(
-                            p.join(dir.path, 'giay_to_${item.id}_${stamp}_$i.jpg'),
-                          );
-                          tempFiles.add(f);
-                          await f.writeAsBytes(pages[i], flush: true);
-                          files.add(XFile(f.path));
-                        }
-                        state.logVaultAudit('Gửi ảnh ${item.title}');
-                        await SharePlus.instance.share(
-                          ShareParams(files: files, subject: item.title),
-                        );
-                      } finally {
-                        for (final f in tempFiles) {
-                          try {
-                            if (await f.exists()) {
-                              await f.delete();
-                            }
-                          } catch (_) {}
-                        }
-                      }
+                      await shareVaultPagesWithTempCleanup(
+                        docId: item.id,
+                        title: item.title,
+                        pages: pages,
+                        onBeforeShare: () =>
+                            state.logVaultAudit('Gửi ảnh ${item.title}'),
+                        shareFiles: widget.shareTempFiles,
+                        tempDirectoryResolver: widget.tempDirectoryResolver,
+                      );
                     },
                   ),
                 ),
@@ -702,7 +739,7 @@ class _VaultScreenState extends State<VaultScreen> {
   }
 
   Future<void> _showBreakGlassDialog(FamilyHubState state) async {
-    if (!state.canManageVaultBreakGlass()) {
+    if (!state.canManageVaultBreakGlass(AppSpace.family)) {
       showHubSnackBar(
         context,
         'Chỉ quản trị viên mới được cài đặt mở két khẩn cấp.',
@@ -848,8 +885,10 @@ class _VaultScreenState extends State<VaultScreen> {
         final grant = state.emergencyGrant;
         final grantValid = grant.isValidAt(DateTime.now());
         final docs = state.visibleVaultDocs;
+        final isFamilyVault = state.activeSpace == AppSpace.family;
         final canAccessVault = state.canAccessSharedVault();
-        final canManageBreakGlass = state.canManageVaultBreakGlass();
+        final canManageBreakGlass =
+            state.canManageVaultBreakGlass(AppSpace.family);
 
         if (!state.isSecuritySessionUnlocked || !canAccessVault) {
           return ListView(
@@ -972,53 +1011,56 @@ class _VaultScreenState extends State<VaultScreen> {
                 ),
               ),
 
-              const SizedBox(height: HubSpacing.sm),
-
-              SoftSurfaceCard(
-                padding: const EdgeInsets.all(HubSpacing.md),
-                onTap: () => _showBreakGlassDialog(state),
-                child: Row(
-                  children: [
-                    SoftIconBadge(
-                      icon: Icons.health_and_safety_rounded,
-                      color: grantValid ? AppTheme.primaryAmber : AppTheme.inkMuted,
-                    ),
-                    const SizedBox(width: HubSpacing.sm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Mở két khẩn cấp',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: HubFontSize.small,
-                              color: AppTheme.ink(context),
-                            ),
-                          ),
-                          const SizedBox(height: HubSpacing.xxs),
-                          Text(
-                            grantValid
-                                ? 'Đang bật cho ${grant.grantedToName}'
-                                : (canManageBreakGlass
-                                    ? 'Cần xác thực PIN để cài đặt'
-                                    : 'Chỉ quản trị viên được cài đặt'),
-                            style: TextStyle(
-                              fontSize: HubFontSize.caption,
-                              color: AppTheme.muted(context),
-                            ),
-                          ),
-                        ],
+              if (isFamilyVault) ...[
+                const SizedBox(height: HubSpacing.sm),
+                SoftSurfaceCard(
+                  padding: const EdgeInsets.all(HubSpacing.md),
+                  onTap: () => _showBreakGlassDialog(state),
+                  child: Row(
+                    children: [
+                      SoftIconBadge(
+                        icon: Icons.health_and_safety_rounded,
+                        color: grantValid
+                            ? AppTheme.primaryAmber
+                            : AppTheme.inkMuted,
                       ),
-                    ),
-                    StatusPill(
-                      label: canManageBreakGlass ? 'Xác thực' : 'Quản trị',
-                      backgroundColor: AppTheme.surfaceSecondary(context),
-                      textColor: AppTheme.ink(context),
-                    ),
-                  ],
+                      const SizedBox(width: HubSpacing.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Mở két khẩn cấp',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: HubFontSize.small,
+                                color: AppTheme.ink(context),
+                              ),
+                            ),
+                            const SizedBox(height: HubSpacing.xxs),
+                            Text(
+                              grantValid
+                                  ? 'Đang bật cho ${grant.grantedToName}'
+                                  : (canManageBreakGlass
+                                      ? 'Cần xác thực PIN để cài đặt'
+                                      : 'Chỉ quản trị viên được cài đặt'),
+                              style: TextStyle(
+                                fontSize: HubFontSize.caption,
+                                color: AppTheme.muted(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      StatusPill(
+                        label: canManageBreakGlass ? 'Xác thực' : 'Quản trị',
+                        backgroundColor: AppTheme.surfaceSecondary(context),
+                        textColor: AppTheme.ink(context),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ],
           );
         }
@@ -1071,45 +1113,63 @@ class _VaultScreenState extends State<VaultScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: HubSpacing.sm),
-            SoftSurfaceCard(
-              padding: const EdgeInsets.all(HubSpacing.md),
-              onTap: () => _showBreakGlassDialog(state),
-              child: Row(
-                children: [
-                  SoftIconBadge(
-                    icon: Icons.health_and_safety_rounded,
-                    color: grantValid ? AppTheme.primaryAmber : AppTheme.muted(context),
-                  ),
-                  const SizedBox(width: HubSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Mở két khẩn cấp',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: HubFontSize.small,
-                            color: AppTheme.ink(context),
-                          ),
-                        ),
-                        Text(
-                          grantValid
-                              ? 'Đang cấp tạm cho ${grant.grantedToName}'
-                              : 'Đang tắt',
-                          style: TextStyle(
-                            fontSize: HubFontSize.caption,
-                            color: AppTheme.muted(context),
-                          ),
-                        ),
-                      ],
+            if (isFamilyVault) ...[
+              const SizedBox(height: HubSpacing.sm),
+              SoftSurfaceCard(
+                padding: const EdgeInsets.all(HubSpacing.md),
+                onTap: canManageBreakGlass
+                    ? () => _showBreakGlassDialog(state)
+                    : null,
+                child: Row(
+                  children: [
+                    SoftIconBadge(
+                      icon: Icons.health_and_safety_rounded,
+                      color: grantValid
+                          ? AppTheme.primaryAmber
+                          : AppTheme.muted(context),
                     ),
-                  ),
-                  Icon(Icons.chevron_right_rounded, color: AppTheme.muted(context)),
-                ],
+                    const SizedBox(width: HubSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Mở két khẩn cấp',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: HubFontSize.small,
+                              color: AppTheme.ink(context),
+                            ),
+                          ),
+                          Text(
+                            grantValid
+                                ? 'Đang cấp tạm cho ${grant.grantedToName}'
+                                : (canManageBreakGlass
+                                    ? 'Đang tắt'
+                                    : 'Chỉ quản trị viên được cài đặt'),
+                            style: TextStyle(
+                              fontSize: HubFontSize.caption,
+                              color: AppTheme.muted(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (canManageBreakGlass)
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: AppTheme.muted(context),
+                      )
+                    else
+                      StatusPill(
+                        label: grantValid ? 'Đang bật' : 'Quản trị',
+                        backgroundColor: AppTheme.surfaceSecondary(context),
+                        textColor: AppTheme.ink(context),
+                      ),
+                  ],
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: HubSpacing.sm),
             if (docs.isEmpty)
               SoftSurfaceCard(

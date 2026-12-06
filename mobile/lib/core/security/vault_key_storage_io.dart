@@ -35,19 +35,31 @@ class IoVaultKeyStorage implements VaultKeyStorage {
       defaultTargetPlatform == TargetPlatform.android ||
       defaultTargetPlatform == TargetPlatform.iOS;
 
+  @visibleForTesting
+  bool get hasRamFallbackForTest => _ramFallback != null;
+
   @override
   Future<void> saveDek(Uint8List dek) async {
     validateVaultDekLength(dek);
     _zeroRam();
     final copy = Uint8List.fromList(dek);
-    _ramFallback = copy;
-    if (!_supportsNativeKeystore) return;
+    if (!_supportsNativeKeystore) {
+      _ramFallback = copy;
+      return;
+    }
     try {
       await _secureStorage.write(key: _storageKey, value: base64Encode(copy));
+      _zeroRam();
     } on MissingPluginException {
       // Môi trường test không gắn plugin native: giữ bản RAM tạm thời.
+      _ramFallback = copy;
     } on FlutterError {
       // Binding chưa khởi tạo trong unit test thuần Dart VM.
+      _ramFallback = copy;
+    } finally {
+      if (!identical(_ramFallback, copy)) {
+        copy.fillRange(0, copy.length, 0);
+      }
     }
   }
 

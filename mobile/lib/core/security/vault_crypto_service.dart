@@ -173,7 +173,7 @@ class VaultCryptoService {
   }) async {
     final effectiveDek = dek ?? _activeDek ?? await restoreDekFromStorage();
     if (effectiveDek != null) {
-      final effectiveAad = aad ?? vaultFileAad(docId ?? fileId);
+      final effectiveAad = aad ?? vaultFileAad(docId ?? '');
       final encrypted = cryptoV2.encryptBytes(
         plainBytes,
         effectiveDek,

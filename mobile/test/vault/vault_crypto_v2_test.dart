@@ -4,12 +4,17 @@ import 'dart:typed_data';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugDefaultTargetPlatformOverride;
+import 'package:flutter/services.dart' show MissingPluginException;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:family_hub/core/security/vault_crypto_service.dart';
 import 'package:family_hub/core/security/vault_crypto_v2.dart';
 import 'package:family_hub/core/security/vault_file_store.dart';
 import 'package:family_hub/core/security/vault_key_storage.dart';
+import 'package:family_hub/core/security/vault_key_storage_io.dart';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/features/vault/presentation/vault_screen.dart';
@@ -19,6 +24,7 @@ import 'package:family_hub/features/vault/presentation/vault_screen.dart';
 class _FaultingVaultFileStore implements VaultFileStore {
   final MemoryVaultFileStore inner;
   bool failNextWrite = false;
+  int? failAtWriteAttempt;
   bool corruptNextV2ReadBack = false;
   int writeAttempts = 0;
 
@@ -27,8 +33,11 @@ class _FaultingVaultFileStore implements VaultFileStore {
   @override
   Future<String> writeEncryptedBytes(String fileId, Uint8List bytes) async {
     writeAttempts++;
-    if (failNextWrite) {
+    if (failNextWrite || failAtWriteAttempt == writeAttempts) {
       failNextWrite = false;
+      if (failAtWriteAttempt == writeAttempts) {
+        failAtWriteAttempt = null;
+      }
       throw StateError('Giả lập lỗi ghi tệp v2 giữa chừng');
     }
     return inner.writeEncryptedBytes(fileId, bytes);
@@ -58,6 +67,7 @@ class _FaultingVaultFileStore implements VaultFileStore {
 class _FaultingKeyValueStore implements LocalKeyValueStore {
   final MemoryKeyValueStore inner = MemoryKeyValueStore();
   int failWritesRemaining = 0;
+  int? failAtWriteCount;
   int writeCount = 0;
 
   @override
@@ -70,11 +80,91 @@ class _FaultingKeyValueStore implements LocalKeyValueStore {
       failWritesRemaining--;
       throw StateError('Giả lập lỗi lưu trạng thái Két trước khi xoá v1');
     }
+    if (failAtWriteCount == writeCount) {
+      failAtWriteCount = null;
+      throw StateError('Giả lập lỗi lưu trạng thái Két ở lượt ghi thứ $writeCount');
+    }
     await inner.writeJson(key, value);
   }
 
   @override
   Future<void> deleteKey(String key) => inner.deleteKey(key);
+}
+
+class _FaultingVaultKeyStorage implements VaultKeyStorage {
+  final MemoryVaultKeyStorage inner = MemoryVaultKeyStorage();
+  bool failNextSave = false;
+
+  @override
+  Future<void> saveDek(Uint8List dek) async {
+    if (failNextSave) {
+      failNextSave = false;
+      throw StateError('Giả lập lỗi lưu DEK vào Keystore');
+    }
+    await inner.saveDek(dek);
+  }
+
+  @override
+  Future<Uint8List?> readDek() => inner.readDek();
+
+  @override
+  Future<void> clearDek() => inner.clearDek();
+}
+
+class _FakeFlutterSecureStorage extends Fake implements FlutterSecureStorage {
+  final Map<String, String> values = <String, String>{};
+  bool throwMissingPluginOnWrite = false;
+  bool throwMissingPluginOnRead = false;
+
+  @override
+  Future<void> write({
+    required String key,
+    required String? value,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    if (throwMissingPluginOnWrite) {
+      throw MissingPluginException('No implementation found for write');
+    }
+    if (value == null) {
+      values.remove(key);
+    } else {
+      values[key] = value;
+    }
+  }
+
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    if (throwMissingPluginOnRead) {
+      throw MissingPluginException('No implementation found for read');
+    }
+    return values[key];
+  }
+
+  @override
+  Future<void> delete({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    values.remove(key);
+  }
 }
 
 void main() {
@@ -324,6 +414,73 @@ void main() {
       );
       expect(
         crypto.unlockWithPassphrase(resetBundle, 'MatKhauMoiPhucHoi9'),
+        equals(created.dek),
+      );
+    });
+
+    test(
+        'hỗ trợ truyền AAD tuỳ chỉnh vào createVaultKeyBundle, unlock và đổi/đặt lại mật khẩu',
+        () {
+      final crypto = VaultCryptoV2();
+      const customAad = 'family-hub:vault:v2:dek:uid_123';
+      final created = crypto.createVaultKeyBundle(
+        passphrase: 'MatKhauRieng123',
+        iterations: 1000,
+        aad: customAad,
+      );
+
+      // AAD mặc định không mở được gói bọc bằng AAD tuỳ chỉnh
+      expect(
+        () => crypto.unlockWithPassphrase(created.bundle, 'MatKhauRieng123'),
+        throwsA(isA<VaultCryptoException>()),
+      );
+      expect(
+        () =>
+            crypto.unlockWithRecoveryCode(created.bundle, created.recoveryCode),
+        throwsA(isA<VaultCryptoException>()),
+      );
+
+      // Mở bằng đúng AAD tuỳ chỉnh
+      expect(
+        crypto.unlockWithPassphrase(
+          created.bundle,
+          'MatKhauRieng123',
+          aad: customAad,
+        ),
+        equals(created.dek),
+      );
+      expect(
+        crypto.unlockWithRecoveryCode(
+          created.bundle,
+          created.recoveryCode,
+          aad: customAad,
+        ),
+        equals(created.dek),
+      );
+
+      // Đổi mật khẩu và đặt lại bằng mã dự phòng giữ nguyên AAD tuỳ chỉnh
+      final changed = crypto.changePassphrase(
+        currentBundle: created.bundle,
+        oldPassphrase: 'MatKhauRieng123',
+        newPassphrase: 'MatKhauMoiAad456',
+        aad: customAad,
+      );
+      expect(
+        crypto.unlockWithPassphrase(changed, 'MatKhauMoiAad456', aad: customAad),
+        equals(created.dek),
+      );
+      final reset = crypto.resetPassphraseWithRecoveryCode(
+        currentBundle: changed,
+        recoveryCode: created.recoveryCode,
+        newPassphrase: 'MatKhauKhoiPhuc789',
+        aad: customAad,
+      );
+      expect(
+        crypto.unlockWithPassphrase(
+          reset,
+          'MatKhauKhoiPhuc789',
+          aad: customAad,
+        ),
         equals(created.dek),
       );
     });
@@ -658,6 +815,255 @@ void main() {
       await store.clearAll();
       expect(await store.readEncryptedBytes(savedRef), isNull);
     });
+
+    test(
+        'nâng cấp nhiều giấy tờ v1 -> v2: doc1 xong rồi doc2 lỗi thì VaultKeyStorage đã lưu DEK, doc1 giải mã được v2 và doc2 còn nguyên v1 để nâng cấp lại',
+        () async {
+      // Phần 1: doc1 xong Bước 5, doc2 lỗi Bước 2 (ghi file v2)
+      final rawStore = MemoryVaultFileStore();
+      final faultingFiles = _FaultingVaultFileStore(rawStore);
+      final keyStorage = MemoryVaultKeyStorage();
+      final crypto = VaultCryptoService(
+        fileStore: faultingFiles,
+        keyStorage: keyStorage,
+      );
+      final kvStore = _FaultingKeyValueStore();
+      final state = FamilyHubState(storage: kvStore, cryptoService: crypto);
+      state.completeOnboardingCreateNew(
+        fullName: 'Nguyễn Văn C',
+        familyName: 'Gia đình C',
+      );
+
+      final plain1 = Uint8List.fromList(utf8.encode('GIAY_TO_1_TRANG_BIA'));
+      final plain2 = Uint8List.fromList(utf8.encode('GIAY_TO_2_TRANG_BIA'));
+      final enc1 = crypto.encryptBytes(plain1);
+      final enc2 = crypto.encryptBytes(plain2);
+      final ref1 = await rawStore.writeEncryptedBytes('doc_1', enc1.cipherBytes);
+      final ref2 = await rawStore.writeEncryptedBytes('doc_2', enc2.cipherBytes);
+
+      state.addVaultDocument(VaultDocument(
+        id: 'doc_1',
+        title: 'Giấy tờ 1',
+        type: 'CCCD',
+        encryptedSize: '1 ảnh · đã khoá',
+        updatedAt: '06/12/2026',
+        spaceOwner: 'FAMILY',
+        encryptedFilePath: ref1,
+        ivBase64: enc1.ivBase64,
+      ));
+      state.addVaultDocument(VaultDocument(
+        id: 'doc_2',
+        title: 'Giấy tờ 2',
+        type: 'Sổ Đỏ',
+        encryptedSize: '1 ảnh · đã khoá',
+        updatedAt: '06/12/2026',
+        spaceOwner: 'FAMILY',
+        encryptedFilePath: ref2,
+        ivBase64: enc2.ivBase64,
+      ));
+      await state.flushPersistence();
+
+      final dek = crypto.cryptoV2.generateDek();
+      // doc_2 là doc đầu tiên trong _vaultDocs (addVaultDocument insert ở index 0),
+      // nên doc_2 chạy trước (write 1) và doc_1 chạy sau (write 2).
+      // Vì vậy để 1 doc xong trước rồi doc kế tiếp lỗi ở write 2, đặt failAtWriteAttempt = 2.
+      faultingFiles.failAtWriteAttempt = 2;
+
+      await expectLater(
+        state.migrateVaultV1ToV2(dek: dek),
+        throwsA(isA<StateError>()),
+      );
+
+      // DEK đã phải được lưu vào VaultKeyStorage trước khi tệp v1 của doc đầu tiên (doc_2) bị xoá!
+      expect(await keyStorage.readDek(), equals(dek));
+
+      // Mở lại app từ storage & keyStorage (RAM trống) -> doc_2 đã v2 giải mã được, doc_1 còn nguyên v1
+      final reopenedCrypto = VaultCryptoService(
+        fileStore: rawStore,
+        keyStorage: keyStorage,
+      );
+      final reopened = FamilyHubState(
+        storage: kvStore,
+        cryptoService: reopenedCrypto,
+      );
+      await reopened.loadFromStorage();
+      await reopenedCrypto.restoreDekFromStorage();
+
+      final d2 = reopened.vaultDocs.firstWhere((d) => d.id == 'doc_2');
+      final d1 = reopened.vaultDocs.firstWhere((d) => d.id == 'doc_1');
+      expect(VaultCryptoService.isV2Iv(d2.ivBase64), isTrue);
+      expect(await rawStore.readEncryptedBytes(ref2), isNull);
+      expect(
+        await reopenedCrypto.decryptStoredFile(
+          d2.encryptedFilePath!,
+          d2.ivBase64!,
+          docId: d2.id,
+        ),
+        equals(plain2),
+      );
+
+      expect(VaultCryptoService.isV2Iv(d1.ivBase64), isFalse);
+      expect(d1.encryptedFilePath, ref1);
+      expect(await rawStore.readEncryptedBytes(ref1), equals(enc1.cipherBytes));
+      expect(
+        await reopenedCrypto.decryptStoredFile(
+          d1.encryptedFilePath!,
+          d1.ivBase64!,
+          docId: d1.id,
+        ),
+        equals(plain1),
+      );
+
+      // Tiếp theo test thêm trường hợp doc còn lại lỗi ở Bước 4 (lưu storage) khi nâng cấp lại -> vẫn rollback sạch
+      kvStore.failWritesRemaining = 1;
+      await expectLater(
+        reopened.migrateVaultV1ToV2(dek: dek),
+        throwsA(isA<StateError>()),
+      );
+      expect(await rawStore.readEncryptedBytes(ref1), equals(enc1.cipherBytes));
+
+      // Nâng cấp lại lần cuối -> doc_2 được bỏ qua, doc_1 nâng cấp xong hoàn toàn
+      final finalReport = await reopened.migrateVaultV1ToV2(dek: dek);
+      expect(finalReport.skippedAlreadyV2, 1);
+      expect(finalReport.migratedDocuments, 1);
+      expect(await rawStore.readEncryptedBytes(ref1), isNull);
+      final d1Done = reopened.vaultDocs.firstWhere((d) => d.id == 'doc_1');
+      expect(
+        await reopenedCrypto.decryptStoredFile(
+          d1Done.encryptedFilePath!,
+          d1Done.ivBase64!,
+          docId: d1Done.id,
+        ),
+        equals(plain1),
+      );
+
+      // Phần 2: Nếu saveDek lỗi ngay ở lần persist đầu tiên thì state & storage phải rollback về v1
+      final rawStoreRollback = MemoryVaultFileStore();
+      final faultingKeyStorage = _FaultingVaultKeyStorage();
+      final cryptoRollback = VaultCryptoService(
+        fileStore: rawStoreRollback,
+        keyStorage: faultingKeyStorage,
+      );
+      final kvRollback = MemoryKeyValueStore();
+      final stateRollback = FamilyHubState(
+        storage: kvRollback,
+        cryptoService: cryptoRollback,
+      );
+      stateRollback.completeOnboardingCreateNew(
+        fullName: 'Nguyễn Văn D',
+        familyName: 'Gia đình D',
+      );
+      final plainR = Uint8List.fromList(utf8.encode('GIAY_TO_ROLLBACK'));
+      final encR = cryptoRollback.encryptBytes(plainR);
+      final refR = await rawStoreRollback.writeEncryptedBytes(
+        'doc_r',
+        encR.cipherBytes,
+      );
+      stateRollback.addVaultDocument(VaultDocument(
+        id: 'doc_r',
+        title: 'Giấy tờ R',
+        type: 'CCCD',
+        encryptedSize: '1 ảnh · đã khoá',
+        updatedAt: '06/12/2026',
+        spaceOwner: 'FAMILY',
+        encryptedFilePath: refR,
+        ivBase64: encR.ivBase64,
+      ));
+      await stateRollback.flushPersistence();
+
+      faultingKeyStorage.failNextSave = true;
+      final dekR = cryptoRollback.cryptoV2.generateDek();
+      await expectLater(
+        stateRollback.migrateVaultV1ToV2(dek: dekR),
+        throwsA(isA<StateError>()),
+      );
+      expect(await faultingKeyStorage.readDek(), isNull);
+      expect(
+        await rawStoreRollback.readEncryptedBytes(refR),
+        equals(encR.cipherBytes),
+      );
+      expect(rawStoreRollback.entryCount, 1);
+
+      final reopenedR = FamilyHubState(
+        storage: kvRollback,
+        cryptoService: cryptoRollback,
+      );
+      await reopenedR.loadFromStorage();
+      final docRAfter = reopenedR.vaultDocs.firstWhere((d) => d.id == 'doc_r');
+      expect(docRAfter.encryptedFilePath, refR);
+      expect(VaultCryptoService.isV2Iv(docRAfter.ivBase64), isFalse);
+      expect(
+        await cryptoRollback.decryptStoredFile(
+          docRAfter.encryptedFilePath!,
+          docRAfter.ivBase64!,
+          docId: docRAfter.id,
+        ),
+        equals(plainR),
+      );
+    });
+
+    test(
+        'encryptBytesAndStore và decryptStoredFile dùng chung fallback AAD khi không truyền docId',
+        () async {
+      final crypto = VaultCryptoService(
+        fileStore: MemoryVaultFileStore(),
+        keyStorage: MemoryVaultKeyStorage(),
+      );
+      final dek = crypto.cryptoV2.generateDek();
+      await crypto.setActiveDek(dek);
+
+      final plain = Uint8List.fromList(utf8.encode('ANH_KHONG_TRUYEN_DOC_ID'));
+      final stored = await crypto.encryptBytesAndStore(plain, 'file_abc_1');
+      expect(stored.ivBase64, startsWith(VaultCryptoService.v2IvPrefix));
+
+      final decrypted = await crypto.decryptStoredFile(
+        stored.encryptedFilePath,
+        stored.ivBase64,
+      );
+      expect(decrypted, equals(plain));
+
+      // Truyền sai docId vẫn bị GCM từ chối
+      await expectLater(
+        () => crypto.decryptStoredFile(
+          stored.encryptedFilePath,
+          stored.ivBase64,
+          docId: 'wrong_doc',
+        ),
+        throwsA(isA<VaultCryptoException>()),
+      );
+    });
+
+    test(
+        'IoVaultKeyStorage không giữ bản sao DEK trong _ramFallback khi Keystore hoạt động, chỉ fallback RAM khi thiếu plugin',
+        () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      final fakeSecure = _FakeFlutterSecureStorage();
+      final keyStorage = IoVaultKeyStorage(secureStorage: fakeSecure);
+      final crypto = VaultCryptoV2();
+      final dek1 = crypto.generateDek();
+      final dek2 = crypto.generateDek();
+
+      // 1. Khi thiếu plugin native -> fallback sang RAM tạm thời
+      fakeSecure.throwMissingPluginOnWrite = true;
+      await keyStorage.saveDek(dek1);
+      expect(keyStorage.hasRamFallbackForTest, isTrue);
+      fakeSecure.throwMissingPluginOnRead = true;
+      expect(await keyStorage.readDek(), equals(dek1));
+
+      // 2. Khi Keystore hoạt động bình thường -> không giữ bản sao DEK trong _ramFallback
+      // và dọn sạch mọi bản sao RAM cũ nếu có
+      fakeSecure.throwMissingPluginOnWrite = false;
+      fakeSecure.throwMissingPluginOnRead = false;
+      await keyStorage.saveDek(dek2);
+      expect(keyStorage.hasRamFallbackForTest, isFalse);
+      expect(await keyStorage.readDek(), equals(dek2));
+
+      // Nếu đọc Keystore gặp MissingPluginException sau đó, không được trả về bản RAM cũ
+      fakeSecure.throwMissingPluginOnRead = true;
+      expect(await keyStorage.readDek(), isNull);
+    });
   });
 
   group('Vá lỗi bảo mật Két & clearAllAccountData', () {
@@ -800,6 +1206,376 @@ void main() {
       expect(await keyStorage.readDek(), isNull);
       expect(fileStore.entryCount, 0);
       expect(state.vaultDocs, isEmpty);
+    });
+
+    test(
+        'chặn leo thang đặc quyền Mở két khẩn cấp qua AppSpace.personal, AppSpace.clan (kể cả manager) và khi đang isPreviewingOtherMember',
+        () {
+      // 1. Thành viên thường (member / viewer / senior) ở Gia đình:
+      // dù chuyển sang AppSpace.personal hay làm manager ở AppSpace.clan vẫn bị chặn.
+      for (final familyLevel in ['member', 'viewer', 'senior']) {
+        final state = FamilyHubState(storage: MemoryKeyValueStore());
+        state.bindCloudIdentity(
+          uid: 'u_$familyLevel',
+          personId: 'p_$familyLevel',
+          level: FamilyHubState.accessLevelOfCloud(familyLevel),
+          familyId: 'fam_1',
+          cloudLevel: familyLevel,
+          memberName: 'Thành viên $familyLevel',
+        );
+        state.bindCloudClan(
+          uid: 'u_$familyLevel',
+          clanId: 'clan_1',
+          personId: 'cp_$familyLevel',
+          level: SpaceAccessLevel.manager,
+          memberName: 'Thành viên $familyLevel',
+        );
+
+        for (final space in [
+          AppSpace.family,
+          AppSpace.personal,
+          AppSpace.clan,
+        ]) {
+          state.setSpace(space);
+          expect(state.canManageVaultBreakGlass(), isFalse);
+          expect(state.canManageVaultBreakGlass(space), isFalse);
+          expect(state.canManageVaultBreakGlass(AppSpace.family), isFalse);
+          expect(
+            state.configureEmergencyBreakGlass(
+              grantedToName: 'Thành viên $familyLevel',
+              grantedToRelation: 'Con',
+              active: true,
+              duration: const Duration(hours: 24),
+            ),
+            isFalse,
+          );
+          expect(state.emergencyGrant.active, isFalse);
+          expect(state.canAccessSharedVault(AppSpace.family), isFalse);
+        }
+      }
+
+      // 2. Ủy quyền khẩn cấp chỉ áp dụng cho AppSpace.family, không dùng chéo sang AppSpace.clan
+      final delegatedState = FamilyHubState(storage: MemoryKeyValueStore());
+      delegatedState.bindCloudIdentity(
+        uid: 'u_admin',
+        personId: 'p_admin',
+        level: SpaceAccessLevel.admin,
+        familyId: 'fam_1',
+        cloudLevel: 'admin',
+        memberName: 'Nguyễn Hùng',
+      );
+      expect(
+        delegatedState.configureEmergencyBreakGlass(
+          grantedToName: 'Nguyễn Minh An',
+          grantedToRelation: 'Con trai',
+          active: true,
+          duration: const Duration(hours: 24),
+        ),
+        isTrue,
+      );
+
+      // Khi quản trị viên Gia đình đang xem ở Personal hoặc Clan vẫn thu hồi được grant Gia đình,
+      // nhưng canManageVaultBreakGlass(personal/clan) vẫn trả về false.
+      delegatedState.setSpace(AppSpace.personal);
+      expect(delegatedState.canManageVaultBreakGlass(), isFalse);
+      expect(delegatedState.canManageVaultBreakGlass(AppSpace.clan), isFalse);
+      expect(delegatedState.canManageVaultBreakGlass(AppSpace.family), isTrue);
+      expect(
+        delegatedState.configureEmergencyBreakGlass(
+          grantedToName: 'Nguyễn Minh An',
+          grantedToRelation: 'Con trai',
+          active: false,
+          duration: const Duration(hours: 24),
+        ),
+        isTrue,
+      );
+      expect(delegatedState.emergencyGrant.active, isFalse);
+
+      // Bật lại grant cho 'Nguyễn Minh An' và mô phỏng máy của 'Nguyễn Minh An' (member ở cả nhà và họ)
+      expect(
+        delegatedState.configureEmergencyBreakGlass(
+          grantedToName: 'Nguyễn Minh An',
+          grantedToRelation: 'Con trai',
+          active: true,
+          duration: const Duration(hours: 24),
+        ),
+        isTrue,
+      );
+      final granteeState = FamilyHubState(storage: MemoryKeyValueStore());
+      granteeState.bindCloudIdentity(
+        uid: 'u_an',
+        personId: 'p_an',
+        level: SpaceAccessLevel.member,
+        familyId: 'fam_1',
+        cloudLevel: 'member',
+        memberName: 'Nguyễn Minh An',
+      );
+      granteeState.bindCloudClan(
+        uid: 'u_an',
+        clanId: 'clan_1',
+        personId: 'cp_an',
+        level: SpaceAccessLevel.member,
+        memberName: 'Nguyễn Minh An',
+      );
+      granteeState.applyRemoteJson({
+        'emergencyGrant': delegatedState.emergencyGrant.toJson(),
+      });
+      expect(granteeState.canAccessSharedVault(AppSpace.family), isTrue);
+      expect(granteeState.canAccessSharedVault(AppSpace.clan), isFalse);
+      expect(granteeState.canManageVaultBreakGlass(AppSpace.family), isFalse);
+
+      // 3. Đang ở chế độ Xem như thành viên (isPreviewingOtherMember) luôn bị chặn cấu hình Break-Glass
+      final previewState = FamilyHubState.sample();
+      // fm2 là admin trong dữ liệu mẫu, nhưng khi đang isPreviewingOtherMember vẫn bị chặn!
+      previewState.setActingMember('fm2');
+      expect(previewState.isPreviewingOtherMember, isTrue);
+      for (final space in [
+        AppSpace.family,
+        AppSpace.personal,
+        AppSpace.clan,
+      ]) {
+        previewState.setSpace(space);
+        expect(previewState.canManageVaultBreakGlass(), isFalse);
+        expect(previewState.canManageVaultBreakGlass(AppSpace.family), isFalse);
+        expect(
+          previewState.configureEmergencyBreakGlass(
+            grantedToName: 'Nguyễn Minh An',
+            grantedToRelation: 'Con trai',
+            active: true,
+            duration: const Duration(hours: 24),
+          ),
+          isFalse,
+        );
+      }
+    });
+
+    testWidgets(
+        'VaultScreen chỉ hiện thẻ Mở két khẩn cấp ở AppSpace.family và ẩn mũi tên/vô hiệu khi người được ủy quyền khẩn cấp mở Két',
+        (WidgetTester tester) async {
+      final state = FamilyHubState.sample();
+      state.updateAppPin('2468');
+      state.markSecurityUnlocked();
+
+      // 1. Ở Personal và Clan không hiện thẻ "Mở két khẩn cấp" (cả khi mở và khi khoá)
+      for (final space in [AppSpace.personal, AppSpace.clan]) {
+        state.setSpace(space);
+        state.markSecurityUnlocked();
+        await tester.pumpWidget(
+          MaterialApp(
+            home: FamilyHubScope(
+              state: state,
+              child: const Scaffold(body: VaultScreen()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Mở két khẩn cấp'), findsNothing);
+
+        state.lockSecurityNow();
+        await tester.pumpAndSettle();
+        expect(find.text('Mở két khẩn cấp'), findsNothing);
+      }
+
+      // 2. Người được ủy quyền khẩn cấp mở Két Gia đình (không có quyền quản trị):
+      // Không hiện mũi tên cài đặt và bấm vào thẻ không mở hộp thoại Ủy quyền khẩn cấp.
+      final granteeState = FamilyHubState(storage: MemoryKeyValueStore());
+      granteeState.updateAppPin('1357');
+      granteeState.bindCloudIdentity(
+        uid: 'u_an',
+        personId: 'p_an',
+        level: SpaceAccessLevel.member,
+        familyId: 'fam_1',
+        cloudLevel: 'member',
+        memberName: 'Nguyễn Minh An',
+      );
+      granteeState.applyRemoteJson({
+        'emergencyGrant': EmergencyBreakGlassGrant(
+          grantedToName: 'Nguyễn Minh An',
+          grantedToRelation: 'Con trai',
+          active: true,
+          expiresAt: DateTime.now().add(const Duration(hours: 24)),
+        ).toJson(),
+      });
+      granteeState.setSpace(AppSpace.family);
+      granteeState.markSecurityUnlocked();
+      expect(granteeState.canAccessSharedVault(AppSpace.family), isTrue);
+      expect(granteeState.canManageVaultBreakGlass(AppSpace.family), isFalse);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FamilyHubScope(
+            state: granteeState,
+            child: const Scaffold(body: VaultScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mở két khẩn cấp'), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+      await tester.tap(find.text('Mở két khẩn cấp'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ủy quyền khẩn cấp'), findsNothing);
+    });
+
+    test(
+        'shareVaultPagesWithTempCleanup xoá sạch tệp tạm giay_to_*.jpg sau finally cả khi chia sẻ thành công và khi hàm share ném lỗi',
+        () async {
+      final tempDir = Directory.systemTemp.createTempSync('fh_vault_share_');
+      addTearDown(() {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      });
+
+      final page1 = Uint8List.fromList([1, 2, 3, 4]);
+      final page2 = Uint8List.fromList([5, 6, 7, 8]);
+      var audited = 0;
+
+      // Trường hợp 1: Chia sẻ thành công
+      List<String> sharedNamesDuringCall = const [];
+      await shareVaultPagesWithTempCleanup(
+        docId: 'doc_share_ok',
+        title: 'CCCD mặt trước',
+        pages: [page1, page2],
+        onBeforeShare: () => audited++,
+        tempDirectoryResolver: () async => tempDir,
+        shareFiles: (files, {String? subject}) async {
+          expect(files.length, 2);
+          expect(subject, 'CCCD mặt trước');
+          sharedNamesDuringCall = [
+            for (final f in files) f.path,
+          ];
+          for (final path in sharedNamesDuringCall) {
+            expect(File(path).existsSync(), isTrue);
+            expect(path, contains('giay_to_doc_share_ok_'));
+            expect(path, endsWith('.jpg'));
+          }
+        },
+      );
+      expect(audited, 1);
+      expect(sharedNamesDuringCall.length, 2);
+      expect(tempDir.listSync(), isEmpty);
+
+      // Trường hợp 2: Hàm share ném lỗi -> finally vẫn xoá sạch toàn bộ tệp tạm
+      List<String> createdBeforeThrow = const [];
+      await expectLater(
+        () => shareVaultPagesWithTempCleanup(
+          docId: 'doc_share_err',
+          title: 'Sổ đỏ',
+          pages: [page1, page2],
+          onBeforeShare: () => audited++,
+          tempDirectoryResolver: () async => tempDir,
+          shareFiles: (files, {String? subject}) async {
+            createdBeforeThrow = [for (final f in files) f.path];
+            for (final path in createdBeforeThrow) {
+              expect(File(path).existsSync(), isTrue);
+            }
+            throw StateError('Chia sẻ hệ thống thất bại');
+          },
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(createdBeforeThrow.length, 2);
+      expect(tempDir.listSync(), isEmpty);
+    });
+
+    testWidgets(
+        'VaultScreen nút Gửi ảnh giấy tờ dọn sạch tệp tạm giay_to_*.jpg qua try/finally',
+        (WidgetTester tester) async {
+      final tempDir = Directory.systemTemp.createTempSync('fh_vault_ui_share_');
+      addTearDown(() {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      });
+
+      final crypto = VaultCryptoService(
+        fileStore: MemoryVaultFileStore(),
+        keyStorage: MemoryVaultKeyStorage(),
+      );
+      final dek = crypto.cryptoV2.generateDek();
+      await crypto.setActiveDek(dek);
+
+      // 1x1 PNG hợp lệ để Image.memory decode sạch trong widget test
+      final png1x1 = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      );
+      final cover = await crypto.encryptBytesAndStore(
+        Uint8List.fromList(png1x1),
+        'doc_ui_cover',
+        docId: 'doc_ui_1',
+      );
+      final page = await crypto.encryptBytesAndStore(
+        Uint8List.fromList(png1x1),
+        'doc_ui_p1',
+        docId: 'doc_ui_1',
+      );
+
+      final state = FamilyHubState(
+        storage: MemoryKeyValueStore(),
+        cryptoService: crypto,
+      );
+      state.completeOnboardingCreateNew(
+        fullName: 'Nguyễn Hùng',
+        familyName: 'Gia đình UI',
+      );
+      state.updateAppPin('2468');
+      state.setSpace(AppSpace.personal);
+      state.markSecurityUnlocked();
+      state.addVaultDocument(VaultDocument(
+        id: 'doc_ui_1',
+        title: 'Giấy tờ chia sẻ',
+        type: 'CCCD',
+        encryptedSize: '2 ảnh · đã khoá',
+        updatedAt: '06/12/2026',
+        spaceOwner: 'PERSONAL',
+        encryptedFilePath: cover.encryptedFilePath,
+        ivBase64: cover.ivBase64,
+        pagePaths: [page.encryptedFilePath],
+        pageIvs: [page.ivBase64],
+      ));
+
+      var shareCalled = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FamilyHubScope(
+            state: state,
+            child: Scaffold(
+              body: VaultScreen(
+                tempDirectoryResolver: () async => tempDir,
+                shareTempFiles: (files, {String? subject}) async {
+                  shareCalled = true;
+                  expect(files.length, 2);
+                  expect(subject, 'Giấy tờ chia sẻ');
+                  for (final f in files) {
+                    expect(File(f.path).existsSync(), isTrue);
+                    expect(f.path, contains('giay_to_doc_ui_1_'));
+                  }
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Giấy tờ chia sẻ'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Gửi ảnh giấy tờ'));
+      await tester.tap(find.text('Gửi ảnh giấy tờ'));
+      await tester.pumpAndSettle();
+      expect(find.text('Gửi ảnh giấy tờ?'), findsOneWidget);
+      await tester.tap(find.text('Gửi'));
+      await tester.pump();
+      for (var i = 0;
+          i < 100 && (!shareCalled || tempDir.listSync().isNotEmpty);
+          i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+
+      expect(shareCalled, isTrue);
+      expect(tempDir.listSync(), isEmpty);
     });
   });
 }
