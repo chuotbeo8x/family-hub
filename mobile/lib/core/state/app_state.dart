@@ -7276,11 +7276,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         final allowLocalPortrait = avatarChanged &&
             !isClanCloudBound &&
             (nextAvatar == null || !_isFamilyStorageRef(nextAvatar));
-        final keepExistingLinkedProvince = _shouldPreserveGenealogyProvince(
-          gmProvince: linkedGm.province,
-          prevProvince: prevProfileProvince,
-          nextProvince: effectiveUpdated.province,
-        );
+        final keepExistingLinkedProvince = isClanCloudBound ||
+            _shouldPreserveGenealogyProvince(
+              gmProvince: linkedGm.province,
+              prevProvince: prevProfileProvince,
+              nextProvince: effectiveUpdated.province,
+            );
         final nextLinkedProvince = keepExistingLinkedProvince
             ? linkedGm.province
             : effectiveUpdated.province;

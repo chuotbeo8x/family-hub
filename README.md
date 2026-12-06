@@ -18,7 +18,7 @@ Hệ điều hành gia đình và phả hệ dòng họ đa tầng theo mô hìn
 
 1. **Bộ Chọn Không Gian & 4 Nhóm Điều Hướng Chuẩn M3:** Chuyển nhanh `Cá Nhân / Gia Đình / Dòng Họ` trên thanh trên cùng + 4 tab `Hôm Nay`, `Lịch`, `Sổ Tay`, `Gia Đình / Dòng Họ`.
 2. **Cơ Chế Mô-Đun Động & Két Bảo Mật E2EE:** Mô-đun cốt lõi (Nhịp Cầu Yêu Thương, Thu Chi & Hoá Đơn, Két Giấy Tờ mã hoá đầu cuối AES-256-GCM + Mã dự phòng 24 ký tự, Cây Phả Hệ Dual-View & Lịch Giỗ Âm Lịch Hồ Ngọc Đức) + 8 Mô-đun tuỳ chọn bật/tắt tức thì (Xe cộ, Học tập, Vay & Nợ, Tiêm chủng & Tủ thuốc, Ghi chú chung, Thực đơn tuần, Khuyến học, Sách gia phả in ấn). Két giấy tờ **chỉ mở trên điện thoại để bảo vệ an toàn** (ẩn trên bản Web).
-3. **Linh Hồn Hệ Thống:** Nhịp Cầu Yêu Thương nhắc hỏi thăm người thân theo ngữ cảnh thời tiết/chu kỳ và đồng bộ trực tiếp sang Hộp Thư Yêu Thương ở Chế Độ Người Cao Tuổi.
+3. **Linh Hồn Hệ Thống:** Nhịp Cầu Yêu Thương nhắc hỏi thăm người thân theo ngữ cảnh thời tiết/chu kỳ (dùng danh mục 34 tỉnh/thành mới từ 01/7/2025, bỏ cấp huyện ở gợi ý/mẫu) và đồng bộ trực tiếp sang Hộp Thư Yêu Thương ở Chế Độ Người Cao Tuổi.
 4. **Chế Độ Người Cao Tuổi Thanh Lịch:** Cỡ chữ lớn 16–22px, tương phản cao, Lịch Âm–Dương Hồ Ngọc Đức, ngày giỗ chạp, xác nhận uống thuốc 1 chạm đồng bộ chuông báo cục bộ (trên điện thoại), và Nút Báo Động Khẩn Cấp SOS kèm 115.
 5. **Ảnh Cloud Storage & Bản Web Đa Nền Tảng:** Ảnh tự nén JPEG chuẩn, lưu cache bền vững trên máy, xếp hàng tải lên khi mất mạng và tự dọn rác qua Cloud Function; bản Web dùng chung mã nguồn Flutter không `dart:io`, lưu cục bộ bằng IndexedDB và triển khai qua Firebase Hosting.
 
@@ -79,7 +79,7 @@ Project Firebase `gia-ky` đã tạo sẵn: Firestore ở `asia-southeast1`, đ�
   1. Bật **Cloud Storage** (production mode) ở vùng **`asia-southeast1`**, kiểm tra bucket `gia-ky.firebasestorage.app`.
   2. Cấu hình Web trong `mobile/lib/firebase_options.dart` đã điền sẵn tham số công khai thật của dự án `gia-ky` (vẫn hỗ trợ ghi đè bằng `--dart-define=FIREBASE_WEB_API_KEY=... --dart-define=FIREBASE_WEB_APP_ID=... --dart-define=FIREBASE_WEB_MEASUREMENT_ID=...` khi chạy `flutter build web --release`).
   3. Kiểm tra **Authentication → Settings → Authorized domains** đã có `gia-ky.web.app`, `gia-ky.firebaseapp.com` và `localhost`.
-  4. Build bản Web, build Cloud Functions và **deploy đồng thời Storage rules, Firestore rules, indexes, Functions và Hosting**:
+  4. Build Cloud Functions, **deploy Storage rules, Firestore rules, indexes, Functions rồi build và deploy Hosting qua `./deploy-web.sh` hoặc `.\deploy-web.ps1`**:
 
 ```bash
 cd firebase/functions
@@ -102,22 +102,22 @@ Cấu trúc chạy kiểm thử toàn dự án (cần Node 22 và Java cho Fireb
 cd firebase
 npm test
 
-# 2. Cloud Functions TypeScript + Emulator (6 files, 38 tests passed)
+# 2. Cloud Functions TypeScript + Emulator (7 files, 60 tests passed)
 cd firebase/functions
 npm run build && npm test
 
-# 3. Toàn bộ kiểm thử Flutter & phân tích tĩnh (950 tests passed, 0 cảnh báo mới)
+# 3. Toàn bộ kiểm thử Flutter & phân tích tĩnh (997 tests passed, 0 cảnh báo mới)
 cd mobile
 flutter test
 flutter analyze lib
 flutter build web --release
 ```
 
-Số liệu kiểm thử mới nhất toàn dự án (sau Phần 4, tính đến commit `8272915`):
-- Flutter (`cd mobile && flutter test`): **950 tests passed** (`All tests passed!`)
-- Phân tích tĩnh (`cd mobile && flutter analyze lib`): **0 cảnh báo/lỗi mới** (giữ 64 baseline info sẵn có)
+Số liệu kiểm thử mới nhất toàn dự án (tính đến nhánh `claude/tinh-thanh-34`):
+- Flutter (`cd mobile && flutter test`): **997 tests passed** (`All tests passed!`)
+- Phân tích tĩnh (`cd mobile && flutter analyze lib`): **0 cảnh báo/lỗi mới** (giữ 65 baseline info sẵn có)
 - Luật bảo mật Firestore & Storage (`cd firebase && npm test`): **4 files, 95 tests passed**
-- Cloud Functions (`cd firebase/functions && npm run build && npm test`): **6 files, 38 tests passed**
+- Cloud Functions (`cd firebase/functions && npm run build && npm test`): **7 files, 60 tests passed**
 - Bản Web (`cd mobile && flutter build web --release`): build thành công ra `mobile/build/web/`
 
 Cách dữ liệu nằm trên server gồm: `families/{fid}` (dữ liệu nhà, `directMessages`, `sosAlerts`, `sentReminders`, Storage `families/{fid}/media/...`), 23 collection dưới `clans/{cid}` + `clanInvites/{code}` + Storage `clans/{cid}/media/...`, `users/{uid}` (con trỏ `familyId`/`clanId`, `devices/{deviceId}`, Két E2EE `vaultMeta/keyBundle`, `vaultDocs/{docId}` và Storage `users/{uid}/vault/{docId}/{pageId}.enc`). Chi tiết quyền truy cập được ghi và kiểm thử tại `firebase/firestore.rules` và `firebase/storage.rules`.
@@ -132,6 +132,7 @@ Cách dữ liệu nằm trên server gồm: `families/{fid}` (dữ liệu nhà, 
 - Đồng bộ hồ sơ người trong nhà và ngân sách gia đình (ngân sách cá nhân, quỹ họ và khuyến học vẫn ở lại máy, không lẫn lên dữ liệu nhà).
 - Mở app lúc mất mạng vẫn lưu được thay đổi, xếp hàng gửi khi có mạng và giữ nguyên sửa đổi chưa gửi.
 - Mã máy và trạng thái đồng bộ lưu ở kho riêng (`family_hub_sync.db`), tách khỏi bản sao lưu Android để đổi máy không bị trùng mã máy.
+- Hỗ trợ danh mục **34 tỉnh/thành mới từ 01/7/2025** (Nghị quyết 202/2025/QH15 & 60-NQ/TW, bỏ cấp huyện ở gợi ý/mẫu) với bộ chọn hai chế độ (chuẩn hoá nơi ở hiện tại và giữ nguyên tỉnh lịch sử/tự nhập trên gia phả) kèm di trú 1 lần đồng bộ máy chủ.
 
 **Đồng bộ Dòng họ hiện hỗ trợ:**
 - Lập họ trên máy chủ qua `clans/{cid}`, tạo mã mời có hạn và lượt dùng cho cấp `member` hoặc `viewer` (`clanInvites/{code}`), vào họ bằng mã (tự khớp hồ sơ sẵn có hoặc gửi yêu cầu chờ duyệt gán `personId`).

@@ -368,13 +368,21 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
                 ),
                 if (widget.allowClear && widget.selectedValue != null) ...[
                   const SizedBox(width: HubSpacing.xs),
-                  TextButton(
-                    onPressed: () => Navigator.of(context)
-                        .pop(HubSelectPickResult<T>(null)),
-                    child: Text(
-                      widget.clearLabel ?? 'Bỏ chọn',
-                      maxLines: 1,
-                      softWrap: false,
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: MediaQuery.sizeOf(context).width * 0.45,
+                    ),
+                    child: TextButton(
+                      onPressed: () => Navigator.of(context)
+                          .pop(HubSelectPickResult<T>(null)),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          widget.clearLabel ?? 'Bỏ chọn',
+                          maxLines: 1,
+                          softWrap: false,
+                        ),
+                      ),
                     ),
                   ),
                 ],

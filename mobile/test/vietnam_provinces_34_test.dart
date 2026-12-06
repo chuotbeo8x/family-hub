@@ -947,6 +947,52 @@ void main() {
       s3.dispose();
     });
 
+    test('isClanCloudBound: updateUserProfile (linkedGenealogyMemberId != pid) đổi nơi ở vẫn giữ nguyên tỉnh trên cây họ', () {
+      for (final initialGmProvince in ['Tuyên Quang', '']) {
+        final s = FamilyHubState();
+        s.completeOnboardingCreateNew(
+          fullName: 'Trần Minh',
+          province: 'Tuyên Quang',
+          familyName: 'Nhà Minh',
+        );
+        const linkedId = 'gm_clan_linked';
+        s.genealogy.addMember(
+          ClanMember(
+            id: linkedId,
+            name: 'Trần Minh (Phả)',
+            relation: 'Cháu',
+            branch: 'Chi 1',
+            generation: 2,
+            province: initialGmProvince,
+          ),
+        );
+        s.bindCloudClan(
+          uid: 'u_minh',
+          clanId: 'C_MINH',
+          personId: linkedId,
+          level: SpaceAccessLevel.admin,
+        );
+        expect(s.isClanCloudBound, isTrue);
+
+        s.updateUserProfile(
+          s.userProfile.copyWith(
+            fullName: 'Trần Minh Mới',
+            province: 'Hà Nội',
+            linkedGenealogyMemberId: linkedId,
+          ),
+        );
+        expect(s.userProfile.province, 'Hà Nội');
+        expect(s.personForId(s.myPersonId)!.province, 'Hà Nội');
+        expect(s.genealogy.findMember(linkedId)!.name, 'Trần Minh Mới');
+        expect(
+          s.genealogy.findMember(linkedId)!.province,
+          initialGmProvince,
+          reason: 'isClanCloudBound không đồng bộ tỉnh sang linkedGm (ban đầu="$initialGmProvince")',
+        );
+        s.dispose();
+      }
+    });
+
     test('SyncEngine: máy cũ nâng cấp (có shadow cũ) đẩy TP. Hồ Chí Minh lên server, giữ nguyên gia phả', () async {
       final backend = MemoryBackend();
       const fid = 'F_UPG';
@@ -1766,6 +1812,82 @@ void main() {
       await tester.enterText(find.byType(TextField).last, 'Xã Đông Sơn, Hải Dương cũ');
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('showHubSelectSheet với clearLabel dài không overflow và giữ 1 dòng ở 390x844, textScale 1.6', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      const longClear = 'Không có (người đứng đầu)';
+      const sheetTitle = 'Chọn cha trên gia phả';
+      HubSelectPickResult<String>? picked;
+
+      await tester.pumpWidget(_host(
+        Builder(
+          builder: (context) => FilledButton(
+            onPressed: () async {
+              picked = await showHubSelectSheet<String>(
+                context: context,
+                title: sheetTitle,
+                options: const [
+                  HubSelectOption(value: 'p1', label: 'Cụ Tổ'),
+                  HubSelectOption(value: 'p2', label: 'Ông Hai'),
+                ],
+                selectedValue: 'p1',
+                allowClear: true,
+                clearLabel: longClear,
+              );
+            },
+            child: const Text('Mở bảng chọn'),
+          ),
+        ),
+        textScale: 1.6,
+      ));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Mở bảng chọn'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final clearFinder = find.text(longClear);
+      expect(clearFinder, findsOneWidget);
+      final clearText = tester.widget<Text>(clearFinder);
+      expect(clearText.maxLines, 1);
+      expect(clearText.softWrap, isFalse);
+
+      final btnFinder = find.ancestor(
+        of: clearFinder,
+        matching: find.byType(TextButton),
+      );
+      expect(btnFinder, findsOneWidget);
+      final btnSize = tester.getSize(btnFinder);
+      expect(btnSize.width, lessThanOrEqualTo(390 * 0.45 + 0.01));
+
+      final titleSize = tester.getSize(find.text(sheetTitle));
+      expect(titleSize.width, greaterThanOrEqualTo(120));
+
+      final clearBox = tester.getSize(clearFinder);
+      final effectiveStyle =
+          DefaultTextStyle.of(tester.element(clearFinder))
+              .style
+              .merge(clearText.style);
+      final tp = TextPainter(
+        text: TextSpan(text: longClear, style: effectiveStyle),
+        textDirection: TextDirection.ltr,
+        textScaler: const TextScaler.linear(1.6),
+      )..layout();
+      expect(tp.computeLineMetrics().length, 1);
+      expect(clearBox.height, lessThanOrEqualTo(tp.height * 1.1));
+
+      await tester.tap(clearFinder);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(picked, isNotNull);
+      expect(picked!.value, isNull);
     });
   });
 
