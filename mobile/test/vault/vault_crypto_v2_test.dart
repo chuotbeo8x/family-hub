@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'package:family_hub/core/security/vault_crypto_service.dart';
 import 'package:family_hub/core/security/vault_crypto_v2.dart';
@@ -2197,6 +2198,191 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets(
+        '[Minor #4] sửa giấy tờ Két mã hoá xong toàn bộ ảnh mới rồi mới xoá ảnh cũ; lỗi giữa chừng dọn tệp mới dở và giữ nguyên ảnh cũ',
+        (WidgetTester tester) async {
+      final rawStore = MemoryVaultFileStore();
+      final faultingStore = _FaultingVaultFileStore(rawStore);
+      final crypto = VaultCryptoService(
+        fileStore: faultingStore,
+        keyStorage: MemoryVaultKeyStorage(),
+      );
+      final dek = crypto.cryptoV2.generateDek();
+      await crypto.setActiveDek(dek);
+
+      final png1x1 = Uint8List.fromList(
+        base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        ),
+      );
+      final oldCoverBytes = Uint8List.fromList([...png1x1, 1, 2, 3]);
+      final oldPageBytes = Uint8List.fromList([...png1x1, 4, 5, 6]);
+      final newCoverBytes = Uint8List.fromList([...png1x1, 7, 8, 9]);
+      final newPageBytes = Uint8List.fromList([...png1x1, 10, 11, 12]);
+
+      const docId = 'doc_replace_safe';
+      final oldCover = await crypto.encryptBytesAndStore(
+        oldCoverBytes,
+        docId,
+        docId: docId,
+      );
+      final oldPage = await crypto.encryptBytesAndStore(
+        oldPageBytes,
+        '${docId}_old_p1',
+        docId: docId,
+      );
+
+      final state = FamilyHubState(
+        storage: MemoryKeyValueStore(),
+        cryptoService: crypto,
+      );
+      addTearDown(state.dispose);
+      state.completeOnboardingCreateNew(
+        fullName: 'Nguyễn An',
+        familyName: 'Gia đình An',
+      );
+      state.setSpace(AppSpace.personal);
+      state.markSecurityUnlocked();
+      state.addVaultDocument(VaultDocument(
+        id: docId,
+        title: 'Sổ đỏ gia đình',
+        type: 'Sổ Đỏ',
+        encryptedSize: '2 ảnh · đã khoá',
+        updatedAt: '06/12/2026',
+        spaceOwner: 'PERSONAL',
+        encryptedFilePath: oldCover.encryptedFilePath,
+        ivBase64: oldCover.ivBase64,
+        pagePaths: [oldPage.encryptedFilePath],
+        pageIvs: [oldPage.ivBase64],
+      ));
+
+      final pickedQueue = <XFile>[
+        XFile.fromData(newCoverBytes, name: 'new_cover.png'),
+        XFile.fromData(newPageBytes, name: 'new_page.png'),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FamilyHubScope(
+            state: state,
+            child: Scaffold(
+              body: VaultScreen(
+                pickImageOverride: (_) async =>
+                    pickedQueue.isEmpty ? null : pickedQueue.removeAt(0),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Mở chi tiết -> Sửa / Đính kèm ảnh -> Bỏ các ảnh cũ, chụp lại -> chọn 2 ảnh mới.
+      await tester.tap(find.text('Sổ đỏ gia đình'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Sửa / Đính kèm ảnh'));
+      await tester.tap(find.text('Sửa / Đính kèm ảnh'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Bỏ các ảnh cũ, chụp lại'));
+      await tester.tap(find.text('Bỏ các ảnh cũ, chụp lại'));
+      await tester.pumpAndSettle();
+
+      // Ảnh cũ vẫn phải còn nguyên trên đĩa khi chưa bấm Lưu!
+      expect(rawStore.entryCount, 2);
+      expect(await rawStore.readEncryptedBytes(oldCover.encryptedFilePath), isNotNull);
+      expect(await rawStore.readEncryptedBytes(oldPage.encryptedFilePath), isNotNull);
+
+      await tester.ensureVisible(find.text('Chọn từ máy'));
+      await tester.tap(find.text('Chọn từ máy'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Chọn từ máy'));
+      await tester.pumpAndSettle();
+
+      // Giả lập lỗi ghi tệp ở ảnh mới thứ 2 (tổng số lần ghi trước đó là 2 -> lần ghi thứ 4 sẽ lỗi).
+      faultingStore.failAtWriteAttempt = faultingStore.writeAttempts + 2;
+
+      await tester.tap(find.text('Lưu bảo mật'));
+      await tester.pumpAndSettle();
+
+      // Ảnh cũ phải CÒN NGUYÊN VẸN và giải mã được; tệp mới tạo dở (lần ghi thứ 3) phải được dọn sạch!
+      expect(rawStore.entryCount, 2);
+      expect(
+        await crypto.decryptStoredFile(
+          oldCover.encryptedFilePath,
+          oldCover.ivBase64,
+          docId: docId,
+        ),
+        equals(oldCoverBytes),
+      );
+      expect(
+        await crypto.decryptStoredFile(
+          oldPage.encryptedFilePath,
+          oldPage.ivBase64,
+          docId: docId,
+        ),
+        equals(oldPageBytes),
+      );
+      final afterFailDoc = state.vaultDocs.firstWhere((d) => d.id == docId);
+      expect(afterFailDoc.encryptedFilePath, oldCover.encryptedFilePath);
+      expect(afterFailDoc.pagePaths, [oldPage.encryptedFilePath]);
+      expect(find.text('Chỉnh sửa giấy tờ'), findsOneWidget);
+      expect(
+        find.text('Không thể đọc hoặc mã hoá ảnh mới. Giữ nguyên ảnh cũ.'),
+        findsOneWidget,
+      );
+
+      // Xoá SnackBar đang che nút Lưu bảo mật ở đáy màn hình rồi lưu lại thành công -> mã hoá đủ 2 ảnh mới rồi mới xoá 2 ảnh cũ.
+      ScaffoldMessenger.of(tester.element(find.text('Chỉnh sửa giấy tờ')))
+          .clearSnackBars();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lưu bảo mật'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Chỉnh sửa giấy tờ'), findsNothing);
+      expect(rawStore.entryCount, 2);
+      expect(await rawStore.readEncryptedBytes(oldCover.encryptedFilePath), isNull);
+      expect(await rawStore.readEncryptedBytes(oldPage.encryptedFilePath), isNull);
+
+      final updatedDoc = state.vaultDocs.firstWhere((d) => d.id == docId);
+      expect(updatedDoc.encryptedFilePath, isNotNull);
+      expect(updatedDoc.encryptedFilePath, isNot(oldCover.encryptedFilePath));
+      expect(updatedDoc.pagePaths, hasLength(1));
+      expect(
+        await crypto.decryptStoredFile(
+          updatedDoc.encryptedFilePath!,
+          updatedDoc.ivBase64!,
+          docId: docId,
+        ),
+        equals(newCoverBytes),
+      );
+      expect(
+        await crypto.decryptStoredFile(
+          updatedDoc.pagePaths.single,
+          updatedDoc.pageIvs.single,
+          docId: docId,
+        ),
+        equals(newPageBytes),
+      );
+
+      // Trường hợp pickedImages.isEmpty và clearPhotos == true: chỉ xoá ảnh cũ khi bấm Lưu bảo mật.
+      await tester.tap(find.text('Sổ đỏ gia đình'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Sửa / Đính kèm ảnh'));
+      await tester.tap(find.text('Sửa / Đính kèm ảnh'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Bỏ các ảnh cũ, chụp lại'));
+      await tester.tap(find.text('Bỏ các ảnh cũ, chụp lại'));
+      await tester.pumpAndSettle();
+      expect(rawStore.entryCount, 2);
+
+      await tester.tap(find.text('Lưu bảo mật'));
+      await tester.pumpAndSettle();
+      expect(rawStore.entryCount, 0);
+      final clearedDoc = state.vaultDocs.firstWhere((d) => d.id == docId);
+      expect(clearedDoc.encryptedFilePath, isNull);
+      expect(clearedDoc.pagePaths, isEmpty);
     });
   });
 }

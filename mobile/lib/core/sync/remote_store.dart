@@ -101,3 +101,14 @@ abstract class RemoteStore {
   /// bộ sưu tập (ví dụ `invites`).
   Future<Map<String, dynamic>?> getDoc(String collectionPath, String id);
 }
+
+/// Giao diện tuỳ chọn cho kho từ xa hỗ trợ tạo duy nhất một bản ghi trực tuyến
+/// nghiêm ngặt qua transaction (không bao giờ xếp vào hàng đợi offline cục bộ).
+abstract interface class StrictOnlineRemoteStore {
+  Future<void> applySingleCreateStrictOnline({
+    required String collectionPath,
+    required String docId,
+    required Map<String, dynamic> data,
+    required String deviceId,
+  });
+}

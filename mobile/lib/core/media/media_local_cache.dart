@@ -25,8 +25,9 @@ void validateMediaCacheKey(String key) {
   }
 }
 
-/// Mã hoá khoá bất kỳ (kể cả `storagePath` có `/` hoặc chuỗi có `..`) thành tên
-/// tệp phẳng chỉ gồm `[a-z0-9_-]`.
+/// Mã hoá khoá bất kỳ (kể cả `storagePath` có `/` hoặc chuỗi có `..`) thành chuỗi
+/// định danh an toàn chỉ gồm `[a-z0-9_-]`, sau đó [IoMediaLocalCache] chia thành
+/// các thư mục con theo từng đoạn tối đa 100 ký tự để tránh giới hạn `NAME_MAX`.
 ///
 /// - Không bao giờ chứa `/`, `\`, `.` hay `..` (chặn tuyệt đối path traversal).
 /// - Đánh xạ 1-1 không đụng độ (kể cả trên hệ thống tệp không phân biệt hoa thường).
@@ -88,7 +89,8 @@ class MemoryMediaLocalCache implements MediaLocalCache {
 }
 
 /// Tạo bộ nhớ đệm phù hợp nền tảng hiện tại:
-/// - Android/iOS/Desktop (`dart.library.io`): [IoMediaLocalCache] lưu tệp phẳng.
+/// - Android/iOS/Desktop (`dart.library.io`): [IoMediaLocalCache] chia khoá mã hoá
+///   thành các thư mục con theo từng đoạn tối đa 100 ký tự để tránh giới hạn `NAME_MAX`.
 /// - Web: [WebMediaLocalCache] lưu trên bộ nhớ trình duyệt.
 MediaLocalCache createPlatformMediaLocalCache({
   String? directoryPath,

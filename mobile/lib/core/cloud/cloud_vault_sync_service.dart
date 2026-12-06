@@ -485,13 +485,22 @@ class CloudVaultSyncService {
           'updatedAtIso': _now().toUtc().toIso8601String(),
         };
         try {
-          await _remote.apply([
-            UpsertOp(
-              vaultMetaCollection(cleanUid),
-              keyBundleDocId,
-              metaPayload,
-            ),
-          ], deviceId: _deviceId);
+          if (_remote case final StrictOnlineRemoteStore strictRemote) {
+            await strictRemote.applySingleCreateStrictOnline(
+              collectionPath: vaultMetaCollection(cleanUid),
+              docId: keyBundleDocId,
+              data: metaPayload,
+              deviceId: _deviceId,
+            );
+          } else {
+            await _remote.apply([
+              UpsertOp(
+                vaultMetaCollection(cleanUid),
+                keyBundleDocId,
+                metaPayload,
+              ),
+            ], deviceId: _deviceId);
+          }
         } on RemotePermissionException {
           var existsOnServer = false;
           try {

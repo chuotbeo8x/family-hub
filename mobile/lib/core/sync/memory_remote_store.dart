@@ -110,7 +110,7 @@ bool _matchesFilter(Map<String, dynamic>? doc, QueryFilter? filter) {
   return value is List && value.contains(filter.arrayContains);
 }
 
-class MemoryRemoteStore implements RemoteStore {
+class MemoryRemoteStore implements RemoteStore, StrictOnlineRemoteStore {
   MemoryRemoteStore.client(this._backend, this._deviceId);
 
   final MemoryBackend _backend;
@@ -124,6 +124,23 @@ class MemoryRemoteStore implements RemoteStore {
   Future<void> apply(List<RemoteOp> ops, {required String deviceId}) async {
     if (offline) throw const RemoteOfflineException();
     _backend._apply(ops, deviceId);
+  }
+
+  @override
+  Future<void> applySingleCreateStrictOnline({
+    required String collectionPath,
+    required String docId,
+    required Map<String, dynamic> data,
+    required String deviceId,
+  }) async {
+    if (offline) throw const RemoteOfflineException();
+    final existing = _backend._docs[collectionPath]?[docId];
+    if (existing != null) {
+      throw const RemotePermissionException(
+        'Bản ghi đã tồn tại trên máy chủ.',
+      );
+    }
+    _backend._apply([UpsertOp(collectionPath, docId, data)], deviceId);
   }
 
   @override

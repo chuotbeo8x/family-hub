@@ -37,6 +37,31 @@ class _FakeSettingsFirestore extends Fake implements FirebaseFirestore {
   }
 }
 
+class _OfflineTransactionFirestore extends Fake implements FirebaseFirestore {
+  _OfflineTransactionFirestore(this._inner);
+
+  final FakeFirebaseFirestore _inner;
+
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String collectionPath) =>
+      _inner.collection(collectionPath);
+
+  @override
+  Future<T> runTransaction<T>(
+    TransactionHandler<T> transactionHandler, {
+    Duration timeout = const Duration(seconds: 30),
+    int maxAttempts = 5,
+  }) {
+    return Future<T>.error(
+      FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'unavailable',
+        message: 'Failed to get document because the client is offline.',
+      ),
+    );
+  }
+}
+
 class _RecordingFirestore implements RemoteStore {
   _RecordingFirestore(this._inner);
 
@@ -267,6 +292,64 @@ void main() {
       );
       FirestoreRemoteStore.configureSettings(mobileErrDb, isWeb: false);
       expect(mobileErrDb.assigned, isEmpty);
+    });
+
+    test(
+        'StrictOnlineRemoteStore.applySingleCreateStrictOnline tạo mới qua transaction, từ chối khi đã tồn tại và báo RemoteOfflineException khi mất mạng',
+        () async {
+      expect(a, isA<StrictOnlineRemoteStore>());
+      final strict = a as StrictOnlineRemoteStore;
+
+      // 1. Khi chưa tồn tại -> tạo thành công kèm _by, _at.
+      await strict.applySingleCreateStrictOnline(
+        collectionPath: 'users/u1/vaultMeta',
+        docId: 'keyBundle',
+        data: {'version': 2, 'saltBase64': 'abc'},
+        deviceId: 'A',
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      final created =
+          (await db.collection('users/u1/vaultMeta').doc('keyBundle').get())
+              .data();
+      expect(created, isNotNull);
+      expect(created!['version'], 2);
+      expect(created['saltBase64'], 'abc');
+      expect(created['_by'], 'A');
+      expect(created['_at'], isA<Timestamp>());
+
+      // 2. Khi đã tồn tại -> ném RemotePermissionException và KHÔNG ghi đè.
+      final b = FirestoreRemoteStore(db, deviceId: 'B');
+      await expectLater(
+        () => b.applySingleCreateStrictOnline(
+          collectionPath: 'users/u1/vaultMeta',
+          docId: 'keyBundle',
+          data: {'version': 2, 'saltBase64': 'ghi_de'},
+          deviceId: 'B',
+        ),
+        throwsA(isA<RemotePermissionException>()),
+      );
+      final afterCollision =
+          (await db.collection('users/u1/vaultMeta').doc('keyBundle').get())
+              .data();
+      expect(afterCollision!['saltBase64'], 'abc');
+      expect(afterCollision['_by'], 'A');
+
+      // 3. Khi transaction báo mất mạng (unavailable) -> ném RemoteOfflineException và không ghi gì.
+      final offlineDb = _OfflineTransactionFirestore(db);
+      final offlineStore = FirestoreRemoteStore(offlineDb, deviceId: 'C');
+      await expectLater(
+        () => offlineStore.applySingleCreateStrictOnline(
+          collectionPath: 'users/u2/vaultMeta',
+          docId: 'keyBundle',
+          data: {'version': 2, 'saltBase64': 'offline_write'},
+          deviceId: 'C',
+        ),
+        throwsA(isA<RemoteOfflineException>()),
+      );
+      final offlineSnap =
+          await db.collection('users/u2/vaultMeta').doc('keyBundle').get();
+      expect(offlineSnap.exists, isFalse);
     });
   });
 

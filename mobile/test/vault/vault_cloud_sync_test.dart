@@ -68,6 +68,63 @@ class _TrackingVaultRemote implements RemoteStore {
       inner.getDoc(collectionPath, id);
 }
 
+class _StrictTrackingVaultRemote implements RemoteStore, StrictOnlineRemoteStore {
+  _StrictTrackingVaultRemote(this.inner);
+
+  final MemoryRemoteStore inner;
+  final List<List<RemoteOp>> applyCalls = [];
+  final List<({String collectionPath, String docId})> strictCreateCalls = [];
+  Future<void> Function(String collectionPath, String docId)? beforeStrictCreate;
+
+  @override
+  Future<void> apply(List<RemoteOp> ops, {required String deviceId}) async {
+    applyCalls.add(ops);
+    await inner.apply(ops, deviceId: deviceId);
+  }
+
+  @override
+  Future<void> applySingleCreateStrictOnline({
+    required String collectionPath,
+    required String docId,
+    required Map<String, dynamic> data,
+    required String deviceId,
+  }) async {
+    strictCreateCalls.add((collectionPath: collectionPath, docId: docId));
+    if (beforeStrictCreate != null) {
+      await beforeStrictCreate!(collectionPath, docId);
+    }
+    await inner.applySingleCreateStrictOnline(
+      collectionPath: collectionPath,
+      docId: docId,
+      data: data,
+      deviceId: deviceId,
+    );
+  }
+
+  @override
+  Stream<List<RemoteChange>> watch(
+    String collectionPath, {
+    QueryFilter? filter,
+  }) =>
+      inner.watch(collectionPath, filter: filter);
+
+  @override
+  Future<Map<String, Map<String, dynamic>>> fetchAll(
+    String collectionPath, {
+    bool serverOnly = false,
+    QueryFilter? filter,
+  }) =>
+      inner.fetchAll(
+        collectionPath,
+        serverOnly: serverOnly,
+        filter: filter,
+      );
+
+  @override
+  Future<Map<String, dynamic>?> getDoc(String collectionPath, String id) =>
+      inner.getDoc(collectionPath, id);
+}
+
 class _FailOnNthWriteVaultFileStore extends MemoryVaultFileStore {
   int? failOnWriteNumber;
   int _writeCount = 0;
@@ -1577,6 +1634,130 @@ void main() {
       // Không được lưu DEK rác xuống Keystore khi bật đồng bộ thất bại.
       expect(await keyStorage.readDek(), isNull);
       expect(service.remoteVaultExists, isTrue);
+    });
+
+    test(
+        '[Minor #5] enableSync dùng StrictOnlineRemoteStore không ghi hàng đợi offline khi mất mạng tức thì và chặn ghi đè khi keyBundle vừa tồn tại',
+        () async {
+      final backend = MemoryBackend();
+      final storageBackend = MemoryStorageBackend();
+      final rawRemote = MemoryRemoteStore.client(backend, 'dev_STRICT');
+      final strictRemote = _StrictTrackingVaultRemote(rawRemote);
+      final appStore = MemoryKeyValueStore();
+      final syncStore = MemoryKeyValueStore();
+      final keyStorage = MemoryVaultKeyStorage();
+      final fileStore = MemoryVaultFileStore();
+      final crypto = VaultCryptoService(
+        keyStorage: keyStorage,
+        fileStore: fileStore,
+      );
+      final state = FamilyHubState(storage: appStore, cryptoService: crypto);
+      state.completeOnboardingCreateNew(
+        fullName: 'Người Strict',
+        familyName: 'Nhà Strict',
+      );
+      final service = CloudVaultSyncService(
+        remote: strictRemote,
+        storage: storageBackend,
+        state: state,
+        local: syncStore,
+        deviceId: 'dev_STRICT',
+        pbkdf2Iterations: 1000,
+      );
+      addTearDown(() async {
+        await service.stop();
+        state.dispose();
+      });
+
+      // 1. Mất mạng tức thì ngay tại bước ghi transaction strict online -> ném RemoteOfflineException,
+      //    không lưu DEK và KHÔNG để lại keyBundle trong remote store.
+      strictRemote.beforeStrictCreate = (collectionPath, docId) async {
+        rawRemote.offline = true;
+      };
+      await expectLater(
+        () => service.enableSync(
+          uid: 'uid_strict_offline',
+          vaultPassphrase: 'MatKhauStrict123',
+        ),
+        throwsA(isA<RemoteOfflineException>()),
+      );
+      expect(strictRemote.strictCreateCalls, hasLength(1));
+      expect(strictRemote.applyCalls, isEmpty);
+      expect(service.status.value, VaultSyncStatus.offline);
+      expect(service.isSyncEnabled, isFalse);
+      expect(await keyStorage.readDek(), isNull);
+
+      rawRemote.offline = false;
+      expect(
+        await rawRemote.getDoc(
+          CloudVaultSyncService.vaultMetaCollection('uid_strict_offline'),
+          CloudVaultSyncService.keyBundleDocId,
+        ),
+        isNull,
+      );
+
+      // 2. Máy khác vừa tạo keyBundle ngay trước khi strict create chạy -> báo đã tồn tại,
+      //    không ghi đè và không lưu DEK rác.
+      final otherRemote = MemoryRemoteStore.client(backend, 'dev_RACE_OTHER');
+      late String otherSalt;
+      strictRemote.beforeStrictCreate = (collectionPath, docId) async {
+        final otherCreated = VaultCryptoV2().createVaultKeyBundle(
+          passphrase: 'MatKhauMayKhac88',
+          iterations: 1000,
+          aad: CloudVaultSyncService.wrapDekAad('uid_strict_race'),
+        );
+        otherSalt = otherCreated.bundle.saltBase64;
+        await otherRemote.apply([
+          UpsertOp(
+            collectionPath,
+            docId,
+            {
+              ...otherCreated.bundle.toJson(),
+              'updatedAtIso': DateTime.now().toUtc().toIso8601String(),
+            },
+          ),
+        ], deviceId: 'dev_RACE_OTHER');
+      };
+
+      await expectLater(
+        () => service.enableSync(
+          uid: 'uid_strict_race',
+          vaultPassphrase: 'MatKhauMayNay88',
+        ),
+        throwsA(
+          isA<VaultCryptoException>().having(
+            (e) => e.message,
+            'message',
+            contains('đã có Két đồng bộ trên máy chủ'),
+          ),
+        ),
+      );
+      expect(await keyStorage.readDek(), isNull);
+      expect(service.remoteVaultExists, isTrue);
+      final keptMeta = await rawRemote.getDoc(
+        CloudVaultSyncService.vaultMetaCollection('uid_strict_race'),
+        CloudVaultSyncService.keyBundleDocId,
+      );
+      expect(keptMeta?['saltBase64'], otherSalt);
+
+      // 3. Khi có mạng và chưa có keyBundle -> enableSync tạo qua applySingleCreateStrictOnline thành công.
+      strictRemote.beforeStrictCreate = null;
+      strictRemote.strictCreateCalls.clear();
+      strictRemote.applyCalls.clear();
+      final recovery = await service.enableSync(
+        uid: 'uid_strict_ok',
+        vaultPassphrase: 'MatKhauHopLe123!',
+      );
+      expect(VaultCryptoV2.isValidRecoveryCode(recovery), isTrue);
+      expect(strictRemote.strictCreateCalls, hasLength(1));
+      expect(strictRemote.applyCalls, isEmpty);
+      expect(
+        await rawRemote.getDoc(
+          CloudVaultSyncService.vaultMetaCollection('uid_strict_ok'),
+          CloudVaultSyncService.keyBundleDocId,
+        ),
+        isNotNull,
+      );
     });
 
     test(

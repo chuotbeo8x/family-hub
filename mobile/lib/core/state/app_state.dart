@@ -12744,9 +12744,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (d.daysLeft >= 0 || !inSpace(d.space)) continue;
       out.add((kind: 'asset', id: d.assetId, title: '${d.what}: ${d.assetName}', detail: 'Quá hạn ${-d.daysLeft} ngày (${formatDdMmYyyy(d.date)})'));
     }
-    for (final e in expiringDocs(t)) {
-      if (e.daysLeft >= 0) continue;
-      out.add((kind: 'doc', id: e.doc.id, title: '${e.doc.title} đã hết hạn', detail: 'Hết hạn ${e.doc.expiryDate}'));
+    if (PlatformCapabilities.canAccessVault) {
+      for (final e in expiringDocs(t)) {
+        if (e.daysLeft >= 0) continue;
+        out.add((kind: 'doc', id: e.doc.id, title: '${e.doc.title} đã hết hạn', detail: 'Hết hạn ${e.doc.expiryDate}'));
+      }
     }
     return out;
   }

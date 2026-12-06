@@ -68,10 +68,13 @@ class _CountingStorageBackend implements StorageBackend {
 }
 
 class _SlowStorageBackend implements StorageBackend {
-  _SlowStorageBackend(this.inner);
+  _SlowStorageBackend(this.inner, {this.getGate});
 
   final MemoryStorageBackend inner;
   final Completer<void> gate = Completer<void>();
+  final Completer<void>? getGate;
+  Completer<void>? putStarted;
+  Completer<void>? getStarted;
 
   @override
   Future<void> putBytes(
@@ -79,6 +82,9 @@ class _SlowStorageBackend implements StorageBackend {
     Uint8List bytes, {
     required String contentType,
   }) async {
+    if (putStarted != null && !putStarted!.isCompleted) {
+      putStarted!.complete();
+    }
     await gate.future;
     await inner.putBytes(path, bytes, contentType: contentType);
   }
@@ -87,8 +93,15 @@ class _SlowStorageBackend implements StorageBackend {
   Future<Uint8List?> getBytes(
     String path, {
     int maxBytes = 15 * 1024 * 1024,
-  }) =>
-      inner.getBytes(path, maxBytes: maxBytes);
+  }) async {
+    if (getStarted != null && !getStarted!.isCompleted) {
+      getStarted!.complete();
+    }
+    if (getGate != null) {
+      await getGate!.future;
+    }
+    return inner.getBytes(path, maxBytes: maxBytes);
+  }
 
   @override
   Future<void> delete(String path) => inner.delete(path);
@@ -913,6 +926,101 @@ void main() {
         expect(await cache.readBytes(extractStoragePath(fam2Ref)), isNotNull);
         expect(fastService.peekMemoryCache(fam2Ref), isNotNull);
         expect(await queue.pendingForScope('family', 'f2'), hasLength(1));
+      },
+    );
+
+    test(
+      '[T3] clearLocalCacheForSpace và clearAll tăng _epoch để upload/download đang bay không ghi ngược bytes vào cache cục bộ',
+      () async {
+        // 1. Upload đang bay khi clearLocalCacheForSpace chạy:
+        //    giả lập trường hợp trước lúc putBytes kết thúc cache đĩa đã trống (hoặc bị dọn),
+        //    sau khi clearLocalCacheForSpace xong mới hoàn tất _storage.putBytes -> KHÔNG được ghi lại cache.
+        final store = MemoryKeyValueStore();
+        final cache = MemoryMediaLocalCache();
+        final queue = MediaUploadQueue(store: store);
+        final innerStorage = MemoryStorageBackend();
+        final slowStorage = _SlowStorageBackend(
+          innerStorage,
+          getGate: Completer<void>(),
+        );
+        slowStorage.putStarted = Completer<void>();
+        final service = CloudMediaService(
+          storage: slowStorage,
+          cache: cache,
+          queue: queue,
+        );
+
+        final rawPng = _makeSamplePng(width: 100, height: 80);
+        final compressed = await const MediaCompressService().compress(rawPng);
+        const uploadPath = 'families/f_race/media/heritage/h1/m_upload.jpg';
+        await cache.writeBytes(uploadPath, compressed.bytes);
+        await queue.enqueue(
+          const MediaUploadTask(
+            mediaId: 'm_upload',
+            spaceScope: 'family',
+            spaceId: 'f_race',
+            storagePath: uploadPath,
+            recordCollection: 'heritage',
+            recordId: 'h1',
+            fieldName: 'imagePaths',
+            createdAtIso: '2026-12-06T08:00:00.000Z',
+          ),
+        );
+
+        final flushFuture = service.flushQueue();
+        await slowStorage.putStarted!.future;
+        await service.clearLocalCacheForSpace('family', 'f_race');
+        slowStorage.gate.complete();
+        await flushFuture;
+
+        expect(await cache.readBytes(uploadPath), isNull);
+        expect(service.peekMemoryCache(toStorageRef(uploadPath)), isNull);
+        expect(await queue.pending(), isEmpty);
+
+        // 2. Download đang bay khi clearAll() chạy -> hoàn tất getBytes không ghi ngược vào cache đĩa/RAM.
+        const downloadPath = 'families/f_dl/media/heritage/h2/m_dl.jpg';
+        await innerStorage.putBytes(
+          downloadPath,
+          compressed.bytes,
+          contentType: 'image/jpeg',
+        );
+        slowStorage.getStarted = Completer<void>();
+        final downloadFuture = service.resolveBytes(toStorageRef(downloadPath));
+        await slowStorage.getStarted!.future;
+        await service.clearAll();
+        slowStorage.getGate!.complete();
+        await downloadFuture;
+
+        expect(await cache.readBytes(downloadPath), isNull);
+        expect(service.peekMemoryCache(toStorageRef(downloadPath)), isNull);
+
+        // 3. Download đang bay khi clearLocalCacheForSpace() chạy đúng không gian đó -> không ghi ngược cache.
+        final getGate2 = Completer<void>();
+        final slowStorage2 = _SlowStorageBackend(
+          innerStorage,
+          getGate: getGate2,
+        )..getStarted = Completer<void>();
+        final service2 = CloudMediaService(
+          storage: slowStorage2,
+          cache: cache,
+          queue: queue,
+        );
+        const spaceDownloadPath = 'clans/c_race/media/heritage/h3/m_dl2.jpg';
+        await innerStorage.putBytes(
+          spaceDownloadPath,
+          compressed.bytes,
+          contentType: 'image/jpeg',
+        );
+
+        final downloadFuture2 =
+            service2.resolveBytes(toStorageRef(spaceDownloadPath));
+        await slowStorage2.getStarted!.future;
+        await service2.clearLocalCacheForSpace('clan', 'c_race');
+        getGate2.complete();
+        await downloadFuture2;
+
+        expect(await cache.readBytes(spaceDownloadPath), isNull);
+        expect(service2.peekMemoryCache(toStorageRef(spaceDownloadPath)), isNull);
       },
     );
   });

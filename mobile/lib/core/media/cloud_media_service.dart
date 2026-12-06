@@ -46,6 +46,7 @@ class CloudMediaService {
       LinkedHashMap<String, Uint8List>();
   int _memoryBytes = 0;
   int _seq = 0;
+  int _epoch = 0;
 
   Future<int>? _inFlightFlush;
   final Set<String> _uploadingMediaIds = <String>{};
@@ -307,11 +308,18 @@ class CloudMediaService {
       final sourcePath = extractStoragePath(trimmed);
       final cachedBytes =
           _getMemory(sourcePath) ?? await _cache.readBytes(sourcePath);
+      final opEpoch = _epoch;
       try {
         await _storage.copy(sourcePath, targetPath);
-        if (cachedBytes != null && cachedBytes.isNotEmpty) {
+        if (opEpoch == _epoch &&
+            cachedBytes != null &&
+            cachedBytes.isNotEmpty) {
           await _cache.writeBytes(targetPath, cachedBytes);
-          _putMemory(targetPath, cachedBytes);
+          if (opEpoch != _epoch) {
+            await _cache.deleteBytes(targetPath);
+          } else {
+            _putMemory(targetPath, cachedBytes);
+          }
         }
         return targetRef;
       } on StorageBackendException {
@@ -383,12 +391,16 @@ class CloudMediaService {
     void Function(MediaUploadTask task, String storageRef)? onItemUploaded,
   }) async {
     if (!_uploadingMediaIds.add(task.mediaId)) return false;
+    final opEpoch = _epoch;
     try {
       final bytes = preloadedBytes ??
           _getMemory(task.storagePath) ??
           await _cache.readBytes(task.storagePath) ??
           _getMemory(task.mediaId) ??
           await _cache.readBytes(task.mediaId);
+      if (opEpoch != _epoch) {
+        return false;
+      }
       if (bytes == null || bytes.isEmpty) {
         await _queue.markCompleted(task.mediaId);
         return false;
@@ -399,9 +411,22 @@ class CloudMediaService {
         bytes,
         contentType: 'image/jpeg',
       );
+      if (opEpoch != _epoch) {
+        await _queue.markCompleted(task.mediaId);
+        return true;
+      }
       final diskBytes = await _cache.readBytes(task.storagePath);
+      if (opEpoch != _epoch) {
+        await _queue.markCompleted(task.mediaId);
+        return true;
+      }
       if (diskBytes == null) {
         await _cache.writeBytes(task.storagePath, bytes);
+        if (opEpoch != _epoch) {
+          await _cache.deleteBytes(task.storagePath);
+          await _queue.markCompleted(task.mediaId);
+          return true;
+        }
       }
       _putMemory(task.storagePath, bytes);
       await _queue.markCompleted(task.mediaId);
@@ -453,9 +478,11 @@ class CloudMediaService {
     final inMemory = _getMemory(storagePath);
     if (inMemory != null) return inMemory;
 
+    final readEpoch = _epoch;
     try {
       final cached = await _cache.readBytes(storagePath);
       if (cached != null && cached.isNotEmpty) {
+        if (readEpoch != _epoch) return null;
         _putMemory(storagePath, cached);
         return cached;
       }
@@ -476,10 +503,16 @@ class CloudMediaService {
   }
 
   Future<Uint8List?> _downloadAndCache(String storagePath) async {
+    final opEpoch = _epoch;
     try {
       final bytes = await _storage.getBytes(storagePath);
       if (bytes == null || bytes.isEmpty) return null;
+      if (opEpoch != _epoch) return null;
       await _cache.writeBytes(storagePath, bytes);
+      if (opEpoch != _epoch) {
+        await _cache.deleteBytes(storagePath);
+        return null;
+      }
       _putMemory(storagePath, bytes);
       return bytes;
     } on StorageBackendException {
@@ -498,7 +531,9 @@ class CloudMediaService {
     final cleanSpaceId = spaceId.trim();
     if (cleanSpaceId.isEmpty) return;
     _validateSegment(cleanSpaceId, 'spaceId');
+    _epoch++;
     final prefix = '$root/$cleanSpaceId/';
+    _inFlightDownloads.removeWhere((key, _) => key.startsWith(prefix));
     final removedTasks = await _queue.clearForScope(spaceScope, cleanSpaceId);
     await _cache.clearByPrefix(prefix);
     _removeMemoryByPrefix(prefix);
@@ -513,6 +548,8 @@ class CloudMediaService {
 
   /// Dọn sạch toàn bộ cache và hàng đợi ảnh khi đăng xuất tài khoản.
   Future<void> clearAll() async {
+    _epoch++;
+    _inFlightDownloads.clear();
     _memoryCache.clear();
     _memoryBytes = 0;
     await _queue.clearAll();

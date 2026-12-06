@@ -17,6 +17,8 @@ typedef VaultTempShareCallback = PlatformShareFilesOverride;
 
 typedef VaultTempDirectoryResolver = PlatformTempDirectoryResolver;
 
+typedef VaultPickImageCallback = Future<XFile?> Function(ImageSource source);
+
 /// Ghi tạm ảnh Két đã giải mã qua [PlatformFileShare] để chia sẻ (Mobile) hoặc
 /// tải xuống (Web) và luôn dọn sạch tệp `giay_to_*.jpg` trong `finally`.
 Future<void> shareVaultPagesWithTempCleanup({
@@ -48,11 +50,13 @@ Future<void> shareVaultPagesWithTempCleanup({
 class VaultScreen extends StatefulWidget {
   final VaultTempShareCallback? shareTempFiles;
   final VaultTempDirectoryResolver? tempDirectoryResolver;
+  final VaultPickImageCallback? pickImageOverride;
 
   const VaultScreen({
     super.key,
     this.shareTempFiles,
     this.tempDirectoryResolver,
+    this.pickImageOverride,
   });
 
   @override
@@ -62,6 +66,7 @@ class VaultScreen extends StatefulWidget {
 class _VaultScreenState extends State<VaultScreen> {
   late final FamilyHubState _fallbackState = FamilyHubState();
   final ImagePicker _picker = ImagePicker();
+  int _editFileSeq = 0;
 
   FamilyHubState _resolveState(BuildContext context) {
     return FamilyHubScope.maybeOf(context) ?? _fallbackState;
@@ -127,29 +132,54 @@ class _VaultScreenState extends State<VaultScreen> {
         String? ivBase64 = clearPhotos ? null : existing?.ivBase64;
         final pagePaths = [if (!clearPhotos) ...?existing?.pagePaths];
         final pageIvs = [if (!clearPhotos) ...?existing?.pageIvs];
-        if (clearPhotos && existing != null) {
-          await state.cryptoService.deleteStoredFile(existing.encryptedFilePath);
-          for (final pth in existing.pagePaths) {
-            await state.cryptoService.deleteStoredFile(pth);
-          }
-        }
+        final oldPathsToDelete = <String>[
+          if (clearPhotos && existing != null) ...[
+            if (existing.encryptedFilePath != null &&
+                existing.encryptedFilePath!.isNotEmpty)
+              existing.encryptedFilePath!,
+            ...existing.pagePaths.where((p) => p.isNotEmpty),
+          ],
+        ];
+        final newlyCreatedPaths = <String>[];
         var totalKb = 0;
-        for (var i = 0; i < pickedImages.length; i++) {
-          // First photo is the cover; the rest are extra pages.
-          final fileId = encPath == null ? docId : '${docId}_p${now.microsecondsSinceEpoch}_$i';
-          final plainBytes = await pickedImages[i].readAsBytes();
-          final encRes = await state.cryptoService.encryptBytesAndStore(
-            plainBytes,
-            fileId,
-            docId: docId,
-          );
-          totalKb += (encRes.plainSizeBytes / 1024).round();
-          if (encPath == null) {
-            encPath = encRes.encryptedFilePath;
-            ivBase64 = encRes.ivBase64;
-          } else {
-            pagePaths.add(encRes.encryptedFilePath);
-            pageIvs.add(encRes.ivBase64);
+        if (pickedImages.isNotEmpty) {
+          try {
+            for (var i = 0; i < pickedImages.length; i++) {
+              // First photo is the cover; the rest are extra pages.
+              // When editing an existing document, always allocate a fresh fileId
+              // so encrypting new pages never overwrites old files before save finishes.
+              final fileId = (encPath == null && existing == null)
+                  ? docId
+                  : '${docId}_p${now.microsecondsSinceEpoch}_${_editFileSeq++}_$i';
+              final plainBytes = await pickedImages[i].readAsBytes();
+              final encRes = await state.cryptoService.encryptBytesAndStore(
+                plainBytes,
+                fileId,
+                docId: docId,
+              );
+              newlyCreatedPaths.add(encRes.encryptedFilePath);
+              totalKb += (encRes.plainSizeBytes / 1024).round();
+              if (encPath == null) {
+                encPath = encRes.encryptedFilePath;
+                ivBase64 = encRes.ivBase64;
+              } else {
+                pagePaths.add(encRes.encryptedFilePath);
+                pageIvs.add(encRes.ivBase64);
+              }
+            }
+          } catch (_) {
+            for (final createdPath in newlyCreatedPaths) {
+              try {
+                await state.cryptoService.deleteStoredFile(createdPath);
+              } catch (_) {}
+            }
+            if (pageCtx.mounted) {
+              showHubSnackBar(
+                pageCtx,
+                'Không thể đọc hoặc mã hoá ảnh mới. Giữ nguyên ảnh cũ.',
+              );
+            }
+            return false;
           }
         }
         final pages = (encPath == null ? 0 : 1) + pagePaths.length;
@@ -193,6 +223,12 @@ class _VaultScreenState extends State<VaultScreen> {
             pageIvs: pageIvs,
             clearPhotos: encPath == null,
           ));
+        }
+        for (final oldPath in oldPathsToDelete) {
+          if (oldPath == encPath || pagePaths.contains(oldPath)) continue;
+          try {
+            await state.cryptoService.deleteStoredFile(oldPath);
+          } catch (_) {}
         }
         return true;
       },
@@ -378,10 +414,12 @@ class _VaultScreenState extends State<VaultScreen> {
                     label: hubButtonLabel('Chọn từ máy'),
                     onPressed: () async {
                       try {
-                        final xfile = await _picker.pickImage(
-                          source: ImageSource.gallery,
-                          imageQuality: 85,
-                        );
+                        final xfile = await (widget.pickImageOverride
+                                ?.call(ImageSource.gallery) ??
+                            _picker.pickImage(
+                              source: ImageSource.gallery,
+                              imageQuality: 85,
+                            ));
                         if (xfile != null) {
                           setFormState(() => pickedImages.add(xfile));
                         }
@@ -399,10 +437,12 @@ class _VaultScreenState extends State<VaultScreen> {
                     label: hubButtonLabel('Chụp ảnh'),
                     onPressed: () async {
                       try {
-                        final xfile = await _picker.pickImage(
-                          source: ImageSource.camera,
-                          imageQuality: 85,
-                        );
+                        final xfile = await (widget.pickImageOverride
+                                ?.call(ImageSource.camera) ??
+                            _picker.pickImage(
+                              source: ImageSource.camera,
+                              imageQuality: 85,
+                            ));
                         if (xfile != null) {
                           setFormState(() => pickedImages.add(xfile));
                         }

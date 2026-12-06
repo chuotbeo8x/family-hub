@@ -946,6 +946,7 @@ void main() {
         final today = DateTime.now();
         final todayDay = DateTime(today.year, today.month, today.day);
         final in20Days = todayDay.add(const Duration(days: 20));
+        final expired5Days = todayDay.subtract(const Duration(days: 5));
         state.addVaultDocument(
           VaultDocument(
             id: 'web_leak_doc',
@@ -957,6 +958,17 @@ void main() {
             expiryDate: FamilyHubState.formatDdMmYyyy(in20Days),
           ),
         );
+        state.addVaultDocument(
+          VaultDocument(
+            id: 'web_expired_doc',
+            title: 'Bằng lái thử hết hạn Web',
+            type: 'Bằng lái',
+            encryptedSize: '2 KB',
+            updatedAt: '01/12/2026',
+            spaceOwner: 'FAMILY',
+            expiryDate: FamilyHubState.formatDdMmYyyy(expired5Days),
+          ),
+        );
         state.configureEmergencyBreakGlass(
           grantedToName: 'Trần Thị Mai',
           grantedToRelation: 'Vợ',
@@ -964,7 +976,7 @@ void main() {
           duration: const Duration(hours: 24),
         );
 
-        // Kiểm tra trên Native trước để đảm bảo dữ liệu thử thực sự tạo sự kiện & thông báo
+        // Kiểm tra trên Native trước để đảm bảo dữ liệu thử thực sự tạo sự kiện, thông báo & urgentNow
         PlatformCapabilities.debugOverrideIsWeb = null;
         expect(
           state
@@ -978,8 +990,14 @@ void main() {
           nativeInbox.any((n) => n.id.startsWith('live_docexp_web_leak_doc')),
           isTrue,
         );
+        expect(
+          state
+              .urgentNow(now: todayDay)
+              .any((u) => u.kind == 'doc' && u.id == 'web_expired_doc'),
+          isTrue,
+        );
 
-        // Bật chế độ Web: Lịch và Hộp thư không được rò rỉ bất kỳ mục Két nào
+        // Bật chế độ Web: Lịch, Hộp thư và urgentNow không được rò rỉ bất kỳ mục Két nào
         PlatformCapabilities.debugOverrideIsWeb = true;
         expect(
           state
@@ -993,6 +1011,18 @@ void main() {
           webInbox.any((n) => n.id.startsWith('live_docexp_')),
           isFalse,
         );
+        expect(
+          state.urgentNow(now: todayDay).any((u) => u.kind == 'doc'),
+          isFalse,
+        );
+        for (final space in AppSpace.values) {
+          expect(
+            state
+                .urgentNow(space: space, now: todayDay)
+                .any((u) => u.kind == 'doc'),
+            isFalse,
+          );
+        }
       },
     );
 

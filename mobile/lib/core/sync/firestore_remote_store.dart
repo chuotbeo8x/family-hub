@@ -74,7 +74,7 @@ dynamic _fromFirestore(dynamic v) {
 Map<String, dynamic> _docData(Map<String, dynamic>? data) =>
     _fromFirestore(data ?? const <String, dynamic>{}) as Map<String, dynamic>;
 
-class FirestoreRemoteStore implements RemoteStore {
+class FirestoreRemoteStore implements RemoteStore, StrictOnlineRemoteStore {
   FirestoreRemoteStore(
     this._db, {
     required String deviceId,
@@ -194,6 +194,36 @@ class FirestoreRemoteStore implements RemoteStore {
       onQueued: () => onQueued?.call(),
       onLateDone: () => onLateDone?.call(),
     );
+  }
+
+  @override
+  Future<void> applySingleCreateStrictOnline({
+    required String collectionPath,
+    required String docId,
+    required Map<String, dynamic> data,
+    required String deviceId,
+  }) async {
+    final ref = _coll(collectionPath).doc(docId);
+    try {
+      await _db.runTransaction((tx) async {
+        final snap = await tx.get(ref);
+        if (snap.metadata.isFromCache) {
+          throw const RemoteOfflineException();
+        }
+        if (snap.exists) {
+          throw const RemotePermissionException(
+            'Bản ghi đã tồn tại trên máy chủ.',
+          );
+        }
+        tx.set(ref, {
+          ...data,
+          '_by': deviceId,
+          '_at': FieldValue.serverTimestamp(),
+        });
+      });
+    } catch (e) {
+      throw mapFirestoreError(e);
+    }
   }
 
   @override

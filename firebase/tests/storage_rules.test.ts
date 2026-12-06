@@ -188,6 +188,10 @@ beforeEach(async () => {
       clanMemberDoc('member', { personId: 'p_dual_clan', branchKey: 'chi 2' }),
     );
     await setDoc(
+      doc(f, 'clans/C1/members/con'),
+      clanMemberDoc('member', { personId: 'p_con', branchKey: 'chi 2' }),
+    );
+    await setDoc(
       doc(f, 'clans/C1/members/viewer'),
       clanMemberDoc('viewer', { personId: 'p_view', branchKey: 'chi 2' }),
     );
@@ -273,6 +277,14 @@ beforeEach(async () => {
       submittedById: 'p_other',
       status: 'pending',
     });
+    await setDoc(
+      doc(f, 'clans/C1/scholarshipSubmissions/sub_member_other'),
+      {
+        id: 'sub_member_other',
+        submittedById: 'p_other',
+        status: 'pending',
+      },
+    );
 
     // Họ C2.
     await setDoc(doc(f, 'clans/C2'), {
@@ -308,6 +320,7 @@ beforeEach(async () => {
     await upload(s, 'clans/C1/media/scholarship/ss_approved/seed.jpg');
     await upload(s, 'clans/C1/media/scholarship/sub_member_approved/seed.jpg');
     await upload(s, 'clans/C1/media/scholarship/ss_other/seed.jpg');
+    await upload(s, 'clans/C1/media/scholarship/sub_member_other/seed.jpg');
     await upload(s, 'clans/C1/media/scholarship/aw_1/seed.jpg');
     await upload(s, 'clans/C1/media/heritage/ha_1/seed.jpg');
     await upload(s, 'clans/C1/media/fund/fe_1/seed.jpg');
@@ -495,13 +508,48 @@ test('thành viên thường non-viewer tự sửa được ảnh genealogy/{myP
     removeObj(mem, 'clans/C1/media/scholarship/sub_member_approved/seed.jpg'),
   );
 
-  // Bị chặn sửa/xoá hồ sơ khuyến học của người khác và ảnh aw_* trên Bảng Vàng.
+  // Bị chặn sửa/xoá hồ sơ khuyến học của người khác (kể cả trùng tiền tố sub_<uid>_!) và ảnh aw_* trên Bảng Vàng.
   await assertFails(
     upload(mem, 'clans/C1/media/scholarship/ss_other/hack.jpg'),
   );
   await assertFails(
     removeObj(mem, 'clans/C1/media/scholarship/ss_other/seed.jpg'),
   );
+  await assertFails(
+    upload(mem, 'clans/C1/media/scholarship/sub_member_other/hack.jpg'),
+  );
+  await assertFails(
+    removeObj(mem, 'clans/C1/media/scholarship/sub_member_other/seed.jpg'),
+  );
+
+  // Thành viên thứ ba (p_con, không thuộc ban khuyến học) bị chặn ghi/xoá ảnh bài nộp của p_other;
+  // thành viên cùng họ đọc được ảnh theo luật họ (allow read: isClanMember), còn người ngoài họ bị chặn đọc/ghi/xoá.
+  const con = storageFor('con');
+  await assertSucceeds(
+    readObj(con, 'clans/C1/media/scholarship/sub_member_other/seed.jpg'),
+  );
+  await assertFails(
+    upload(con, 'clans/C1/media/scholarship/sub_member_other/hack.jpg'),
+  );
+  await assertFails(
+    upload(con, 'clans/C1/media/scholarship/sub_member_other/seed.jpg'),
+  );
+  await assertFails(
+    removeObj(con, 'clans/C1/media/scholarship/sub_member_other/seed.jpg'),
+  );
+  await assertFails(
+    readObj(
+      storageFor('stranger'),
+      'clans/C1/media/scholarship/sub_member_other/seed.jpg',
+    ),
+  );
+  await assertFails(
+    removeObj(
+      storageFor('stranger'),
+      'clans/C1/media/scholarship/sub_member_other/seed.jpg',
+    ),
+  );
+
   await assertFails(
     upload(mem, 'clans/C1/media/scholarship/aw_1/hack.jpg'),
   );
@@ -523,6 +571,12 @@ test('thành viên thường non-viewer tự sửa được ảnh genealogy/{myP
     );
     await assertSucceeds(
       removeObj(s, `clans/C1/media/scholarship/ss_approved/${uid}.jpg`),
+    );
+    await assertSucceeds(
+      upload(s, `clans/C1/media/scholarship/sub_member_other/${uid}.jpg`),
+    );
+    await assertSucceeds(
+      removeObj(s, `clans/C1/media/scholarship/sub_member_other/${uid}.jpg`),
     );
   }
 });
