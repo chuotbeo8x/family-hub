@@ -22,6 +22,7 @@ import 'core/media/storage_backend.dart';
 import 'core/notifications/local_alarm_service_factory.dart';
 import 'core/notifications/notification_deep_link.dart';
 import 'core/notifications/push_token_service.dart';
+import 'core/platform/platform_capabilities.dart';
 import 'core/security/vault_crypto_v2.dart';
 import 'core/state/app_state.dart';
 import 'core/storage/local_database.dart';
@@ -403,6 +404,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
   }
 
   String? _eligibleVaultSyncUid(CloudServices? cloud) {
+    if (!PlatformCapabilities.canAccessVault) return null;
     final vaultSync = cloud?.vaultSync;
     if (vaultSync == null ||
         _state.isExploreMode ||

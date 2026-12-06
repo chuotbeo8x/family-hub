@@ -347,17 +347,15 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                 ),
                               ),
                               const SizedBox(height: HubSpacing.xxs),
-                                Text(
-                                  PlatformCapabilities.canCallPhoneDirect
-                                      ? 'Gọi 115 & gửi vị trí cho con cháu'
-                                      : 'Mở Thẻ khẩn cấp & số người thân',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: HubFontSize.small,
-                                    color: Color(0xFFFEE2E2),
-                                  ),
+                              _oneLine(
+                                PlatformCapabilities.canCallPhoneDirect
+                                    ? 'Gọi 115 & gửi vị trí cho con cháu'
+                                    : 'Mở Thẻ khẩn cấp & số người thân',
+                                const TextStyle(
+                                  fontSize: HubFontSize.small,
+                                  color: Color(0xFFFEE2E2),
                                 ),
+                              ),
                               ],
                             ),
                           ),
@@ -756,16 +754,18 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
 
             // 5. DÒNG HỌ & GỌI CON CHÁU NHANH 1-CHẠM (Editable contacts!)
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Dòng họ & gọi nhanh',
-                  style: TextStyle(
-                    fontSize: HubFontSize.heading,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.inkPrimary,
+                Expanded(
+                  child: _oneLine(
+                    'Dòng họ & gọi nhanh',
+                    const TextStyle(
+                      fontSize: HubFontSize.heading,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.inkPrimary,
+                    ),
                   ),
                 ),
+                const SizedBox(width: HubSpacing.xs),
                 TextButton.icon(
                   icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
                   label: const Text('Thêm số'),
@@ -916,7 +916,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
           StatusPill(
             label: PlatformCapabilities.canCallPhoneDirect
                 ? 'Bấm để gọi'
-                : 'Xem số điện thoại',
+                : 'Xem số',
             icon: Icons.call_rounded,
             backgroundColor: const Color(0xFFD1FAE5),
             textColor: AppTheme.primaryEmeraldDark,

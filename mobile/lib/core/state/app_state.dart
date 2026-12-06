@@ -11,6 +11,7 @@ import '../media/media_refs.dart';
 import '../media/media_upload_queue.dart';
 import '../media/memory_storage_backend.dart';
 import '../notifications/local_alarm_service.dart';
+import '../platform/platform_capabilities.dart';
 import '../security/vault_crypto_service.dart';
 import '../security/vault_key_storage.dart';
 import '../services/location_weather_service.dart';
@@ -9424,6 +9425,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   final List<EventRsvp> _eventRsvps = [];
 
   int _inboxCacheRevision = -1;
+  bool? _inboxCacheCanAccessVault;
   List<HubNotification>? _cachedInboxNotifications;
 
   String get currentActorPersonId {
@@ -9458,6 +9460,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
     if (referenceTime == null &&
         _inboxCacheRevision == _stateRevision &&
+        _inboxCacheCanAccessVault == PlatformCapabilities.canAccessVault &&
         _cachedInboxNotifications != null) {
       base = _cachedInboxNotifications!;
     } else {
@@ -9500,7 +9503,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       }
 
       // 1. P0 Emergency: Active Break-Glass 48h Vault Unlock Alert
-      if (_emergencyGrant.isValidAt(now)) {
+      if (PlatformCapabilities.canAccessVault && _emergencyGrant.isValidAt(now)) {
         final canManageBreakGlass = canManageVaultBreakGlass(AppSpace.family);
         addItem(HubNotification(
           id: 'live_break_glass',
@@ -9728,21 +9731,23 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         ));
       }
       if (_appSettings.notifyBillsAndVehicles) {
-        for (final e in expiringDocs(now)) {
-          addItem(HubNotification(
-            id: 'live_docexp_${e.doc.id}_${e.daysLeft <= 30 ? 30 : 90}',
-            space: ownerCodeToSpace(e.doc.spaceOwner),
-            priority: e.daysLeft <= 30
-                ? NotificationPriority.p1Action
-                : NotificationPriority.p2Reminder,
-            category: NotificationCategory.security,
-            title: e.daysLeft < 0
-                ? 'Đã hết hạn: ${e.doc.title}'
-                : '${e.doc.type} hết hạn sau ${e.daysLeft} ngày',
-            body: '${e.doc.title} • hạn ${e.doc.expiryDate}',
-            createdAtIso: nowIso,
-            timeLabel: 'Hạn ${e.doc.expiryDate}',
-          ));
+        if (PlatformCapabilities.canAccessVault) {
+          for (final e in expiringDocs(now)) {
+            addItem(HubNotification(
+              id: 'live_docexp_${e.doc.id}_${e.daysLeft <= 30 ? 30 : 90}',
+              space: ownerCodeToSpace(e.doc.spaceOwner),
+              priority: e.daysLeft <= 30
+                  ? NotificationPriority.p1Action
+                  : NotificationPriority.p2Reminder,
+              category: NotificationCategory.security,
+              title: e.daysLeft < 0
+                  ? 'Đã hết hạn: ${e.doc.title}'
+                  : '${e.doc.type} hết hạn sau ${e.daysLeft} ngày',
+              body: '${e.doc.title} • hạn ${e.doc.expiryDate}',
+              createdAtIso: nowIso,
+              timeLabel: 'Hạn ${e.doc.expiryDate}',
+            ));
+          }
         }
         for (final d in servicesDue) {
           addItem(HubNotification(
@@ -9845,6 +9850,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (referenceTime == null) {
         _cachedInboxNotifications = base;
         _inboxCacheRevision = _stateRevision;
+        _inboxCacheCanAccessVault = PlatformCapabilities.canAccessVault;
       }
     }
 
@@ -15549,7 +15555,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }) {
     final date = DateTime(rawDate.year, rawDate.month, rawDate.day);
     final cacheKey =
-        '${date.year}-${date.month}-${date.day}-${spaceFilter?.name ?? 'all'}-${typeFilter?.name ?? 'all'}';
+        '${date.year}-${date.month}-${date.day}-${spaceFilter?.name ?? 'all'}-${typeFilter?.name ?? 'all'}-${PlatformCapabilities.canAccessVault}';
     if (_calendarCacheRevision != _stateRevision) {
       _calendarCache.clear();
       _calendarCacheRevision = _stateRevision;
@@ -15884,24 +15890,26 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
 
     // 11. Paper expiry and the 90/30-day reminders (DEC-014)
-    for (final d in _vaultDocs) {
-      final exp = parseDdMmYyyy(d.expiryDate);
-      if (exp == null) continue;
-      final space = ownerCodeToSpace(d.spaceOwner);
-      if (!matches(space, CalendarSourceType.event)) continue;
-      final left = exp.difference(date).inDays;
-      if (left == 0 || docExpiryRemindDays.contains(left)) {
-        items.add(UnifiedCalendarItem(
-          id: 'u_docexp_${d.id}_$left',
-          sourceId: d.id,
-          sourceType: CalendarSourceType.event,
-          space: space,
-          date: date,
-          title: left == 0
-              ? 'Hết hạn: ${d.title}'
-              : 'Còn $left ngày: ${d.title} hết hạn',
-          subtitle: '${d.type} • hạn ${d.expiryDate}',
-        ));
+    if (PlatformCapabilities.canAccessVault) {
+      for (final d in _vaultDocs) {
+        final exp = parseDdMmYyyy(d.expiryDate);
+        if (exp == null) continue;
+        final space = ownerCodeToSpace(d.spaceOwner);
+        if (!matches(space, CalendarSourceType.event)) continue;
+        final left = exp.difference(date).inDays;
+        if (left == 0 || docExpiryRemindDays.contains(left)) {
+          items.add(UnifiedCalendarItem(
+            id: 'u_docexp_${d.id}_$left',
+            sourceId: d.id,
+            sourceType: CalendarSourceType.event,
+            space: space,
+            date: date,
+            title: left == 0
+                ? 'Hết hạn: ${d.title}'
+                : 'Còn $left ngày: ${d.title} hết hạn',
+            subtitle: '${d.type} • hạn ${d.expiryDate}',
+          ));
+        }
       }
     }
 

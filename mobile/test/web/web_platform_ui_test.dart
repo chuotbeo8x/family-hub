@@ -17,10 +17,14 @@ import 'package:family_hub/core/services/sos_service.dart';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
+import 'package:family_hub/core/sync/remote_store.dart';
 import 'package:family_hub/core/sync/sync_engine.dart';
 import 'package:family_hub/core/theme/app_theme.dart';
+import 'package:family_hub/core/widgets/hub_components.dart';
+import 'package:family_hub/features/genealogy/presentation/genealogy_dual_view.dart';
 import 'package:family_hub/features/hub/presentation/space_hub_screen.dart';
 import 'package:family_hub/features/inbox/presentation/inbox_hub_screen.dart';
+import 'package:family_hub/features/members/presentation/member_profile_screen.dart';
 import 'package:family_hub/features/notebook/presentation/health_study_forms.dart';
 import 'package:family_hub/features/notebook/presentation/notebook_hub_screen.dart';
 import 'package:family_hub/features/senior/presentation/emergency_card.dart';
@@ -31,6 +35,7 @@ import 'package:family_hub/features/today/presentation/today_screen.dart';
 import 'package:family_hub/features/vault/presentation/vault_screen.dart';
 import 'package:family_hub/features/vault/presentation/vault_sync_sheets.dart';
 import 'package:family_hub/firebase_options.dart';
+import 'package:family_hub/main.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:firebase_core/firebase_core.dart';
 // ignore: deprecated_member_use
@@ -200,10 +205,40 @@ class _ThrowingPushAdapter implements PushMessagingAdapter {
   }
 }
 
-CloudServices _buildDummyCloudServices(FamilyHubState state) {
+class _TrackingRemoteStore extends MemoryRemoteStore {
+  _TrackingRemoteStore(super.backend, super.deviceId) : super.client();
+
+  final List<String> fetchedCollections = <String>[];
+  final List<String> getDocPaths = <String>[];
+
+  @override
+  Future<Map<String, Map<String, dynamic>>> fetchAll(
+    String collectionPath, {
+    bool serverOnly = false,
+    QueryFilter? filter,
+  }) {
+    fetchedCollections.add(collectionPath);
+    return super.fetchAll(
+      collectionPath,
+      serverOnly: serverOnly,
+      filter: filter,
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>?> getDoc(String collectionPath, String id) {
+    getDocPaths.add('$collectionPath/$id');
+    return super.getDoc(collectionPath, id);
+  }
+}
+
+CloudServices _buildDummyCloudServices(
+  FamilyHubState state, {
+  MemoryRemoteStore? remoteOverride,
+}) {
   final store = MemoryKeyValueStore();
   final backend = MemoryBackend();
-  final remote = MemoryRemoteStore.client(backend, 'dev_web_test');
+  final remote = remoteOverride ?? MemoryRemoteStore.client(backend, 'dev_web_test');
   final sync = SyncEngine(
     state: state,
     remote: remote,
@@ -692,6 +727,340 @@ void main() {
         expect(find.text('Mở két'), findsNothing);
       },
     );
+
+    testWidgets(
+      'Nút Gọi trên MemberProfileScreen và GenealogyDualView trên Web hiện SnackBar số điện thoại',
+      (tester) async {
+        PlatformCapabilities.debugOverrideIsWeb = true;
+        final state = FamilyHubState.sample();
+        addTearDown(state.dispose);
+
+        // 1. MemberProfileScreen: nút _ProfileAction "Gọi" & HubListRow số điện thoại
+        await tester.pumpWidget(
+          FamilyHubScope(
+            state: state,
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: const MemberProfileScreen(personId: 'm6'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final expectedProfileNotice = PlatformCapabilities.directCallPhoneNotice(
+          'Trần Thị Mai',
+          '0988222333',
+        );
+        await tester.tap(find.text('Gọi'));
+        await tester.pump();
+        expect(find.byType(SnackBar), findsOneWidget);
+        expect(find.text(expectedProfileNotice), findsOneWidget);
+
+        await tester.tap(find.text('0988222333'));
+        await tester.pump();
+        expect(find.byType(SnackBar), findsOneWidget);
+        expect(find.text(expectedProfileNotice), findsOneWidget);
+
+        // 2. GenealogyDualView: bottom sheet chi tiết thành viên bấm nút "Gọi"
+        await tester.pumpWidget(
+          FamilyHubScope(
+            state: state,
+            child: MaterialApp(
+              key: UniqueKey(),
+              theme: AppTheme.lightTheme,
+              home: Scaffold(
+                body: GenealogyDualView(state: state.genealogy),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Nguyễn Khắc Cường').first);
+        await tester.pumpAndSettle();
+        expect(find.text('Gọi'), findsOneWidget);
+
+        await tester.tap(find.text('Gọi'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            PlatformCapabilities.directCallPhoneNotice(
+              'Nguyễn Khắc Cường',
+              '0912345678',
+            ),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'SeniorDashboardScreen trên Web ở khung 390x844 và textScale 1.6 không tràn StatusPill, giữ phụ đề SOS 1 dòng & SettingsScreen đổi phụ đề',
+      (tester) async {
+        PlatformCapabilities.debugOverrideIsWeb = true;
+        final state = FamilyHubState.sample();
+        addTearDown(state.dispose);
+
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          FamilyHubScope(
+            state: state,
+            child: MaterialApp(
+              theme: AppTheme.seniorTheme,
+              home: const MediaQuery(
+                data: MediaQueryData(
+                  size: Size(390, 844),
+                  textScaler: TextScaler.linear(1.6),
+                ),
+                child: Scaffold(body: SeniorDashboardScreen()),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        final sosSubtitle = tester.widget<Text>(
+          find.text('Mở Thẻ khẩn cấp & số người thân'),
+        );
+        expect(sosSubtitle.softWrap, isFalse);
+        expect(sosSubtitle.maxLines, 1);
+
+        // Cuộn xuống lưới liên hệ Người cao tuổi và kiểm tra không có overflow hay tràn card
+        await tester.scrollUntilVisible(
+          find.byType(GridView),
+          250,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final callPills = find.descendant(
+          of: find.byType(GridView),
+          matching: find.byType(StatusPill),
+        );
+        expect(callPills, findsNWidgets(state.seniorContacts.length));
+        expect(find.text('Xem số'), findsNWidgets(state.seniorContacts.length));
+        for (final element in callPills.evaluate()) {
+          final pillBox = element.renderObject! as RenderBox;
+          final cardElement = find
+              .ancestor(
+                of: find.byWidget(element.widget),
+                matching: find.byType(SoftSurfaceCard),
+              )
+              .evaluate()
+              .first;
+          final cardBox = cardElement.renderObject! as RenderBox;
+          expect(pillBox.size.width, lessThanOrEqualTo(cardBox.size.width));
+        }
+
+        // StatusPill nhãn dài không tràn khi bị ép chiều rộng 120px hoặc đặt trong Row ngang không giới hạn
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            theme: AppTheme.lightTheme,
+            home: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(1.6)),
+              child: Scaffold(
+                body: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 120,
+                      child: StatusPill(
+                        label: 'Xem số điện thoại khẩn cấp rất dài',
+                        icon: Icons.call_rounded,
+                        backgroundColor: const Color(0xFFD1FAE5),
+                        textColor: AppTheme.primaryEmeraldDark,
+                        fontSize: HubFontSize.small,
+                      ),
+                    ),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          StatusPill(
+                            label: 'Nhãn không giới hạn chiều ngang',
+                            icon: Icons.info_outline_rounded,
+                            backgroundColor: const Color(0xFFD1FAE5),
+                            textColor: AppTheme.primaryEmeraldDark,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        // SettingsScreen Tab 0 trên Web cập nhật phụ đề Chế độ Người cao tuổi
+        await tester.pumpWidget(
+          FamilyHubScope(
+            state: state,
+            child: MaterialApp(
+              key: UniqueKey(),
+              theme: AppTheme.lightTheme,
+              home: const SettingsScreen(initialTab: 0),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Chữ lớn, Thẻ khẩn cấp và liên hệ'),
+          findsOneWidget,
+        );
+        expect(find.text('Chữ lớn, nút gọi nhanh và SOS'), findsNothing);
+
+        // SettingsScreen Tab 0 trên Native giữ phụ đề mặc định
+        PlatformCapabilities.debugOverrideIsWeb = null;
+        await tester.pumpWidget(
+          FamilyHubScope(
+            state: state,
+            child: MaterialApp(
+              key: UniqueKey(),
+              theme: AppTheme.lightTheme,
+              home: const SettingsScreen(initialTab: 0),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Chữ lớn, nút gọi nhanh và SOS'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    test(
+      'AppState trên Web chặn sự kiện u_docexp_* trên Lịch và thông báo live_break_glass / live_docexp_* trong Hộp thư',
+      () {
+        final state = FamilyHubState.sample();
+        addTearDown(state.dispose);
+
+        final today = DateTime.now();
+        final todayDay = DateTime(today.year, today.month, today.day);
+        final in20Days = todayDay.add(const Duration(days: 20));
+        state.addVaultDocument(
+          VaultDocument(
+            id: 'web_leak_doc',
+            title: 'Hộ chiếu thử rò rỉ Web',
+            type: 'Hộ chiếu',
+            encryptedSize: '2 KB',
+            updatedAt: '01/12/2026',
+            spaceOwner: 'FAMILY',
+            expiryDate: FamilyHubState.formatDdMmYyyy(in20Days),
+          ),
+        );
+        state.configureEmergencyBreakGlass(
+          grantedToName: 'Trần Thị Mai',
+          grantedToRelation: 'Vợ',
+          active: true,
+          duration: const Duration(hours: 24),
+        );
+
+        // Kiểm tra trên Native trước để đảm bảo dữ liệu thử thực sự tạo sự kiện & thông báo
+        PlatformCapabilities.debugOverrideIsWeb = null;
+        expect(
+          state
+              .unifiedEventsForDate(in20Days)
+              .any((e) => e.id.startsWith('u_docexp_web_leak_doc')),
+          isTrue,
+        );
+        final nativeInbox = state.computeInboxNotifications();
+        expect(nativeInbox.any((n) => n.id == 'live_break_glass'), isTrue);
+        expect(
+          nativeInbox.any((n) => n.id.startsWith('live_docexp_web_leak_doc')),
+          isTrue,
+        );
+
+        // Bật chế độ Web: Lịch và Hộp thư không được rò rỉ bất kỳ mục Két nào
+        PlatformCapabilities.debugOverrideIsWeb = true;
+        expect(
+          state
+              .unifiedEventsForDate(in20Days)
+              .any((e) => e.id.startsWith('u_docexp_')),
+          isFalse,
+        );
+        final webInbox = state.computeInboxNotifications();
+        expect(webInbox.any((n) => n.id == 'live_break_glass'), isFalse);
+        expect(
+          webInbox.any((n) => n.id.startsWith('live_docexp_')),
+          isFalse,
+        );
+      },
+    );
+
+    testWidgets(
+      'FamilyHubApp trên Web không đọc users/{uid}/vaultMeta/keyBundle khi khởi chạy',
+      (tester) async {
+        // 1. Trên Native (mặc định), khi đã đăng nhập thì app đọc vaultMeta để kiểm tra Két đồng bộ
+        PlatformCapabilities.debugOverrideIsWeb = null;
+        final nativeState = FamilyHubState.sample();
+        final nativeRemote = _TrackingRemoteStore(
+          MemoryBackend(),
+          'dev_native_launch',
+        );
+        final nativeCloud = _buildDummyCloudServices(
+          nativeState,
+          remoteOverride: nativeRemote,
+        );
+        await nativeCloud.auth.signInWithGoogle();
+        addTearDown(() {
+          nativeCloud.vaultSync?.detachFromState();
+          nativeState.dispose();
+        });
+
+        await tester.pumpWidget(
+          FamilyHubApp(initialState: nativeState, cloud: nativeCloud),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          nativeRemote.fetchedCollections.any((p) => p.contains('vaultMeta')),
+          isTrue,
+        );
+
+        // 2. Trên Web, _eligibleVaultSyncUid trả null ngay nên không đọc vaultMeta
+        PlatformCapabilities.debugOverrideIsWeb = true;
+        final webState = FamilyHubState.sample();
+        final webRemote = _TrackingRemoteStore(
+          MemoryBackend(),
+          'dev_web_launch',
+        );
+        final webCloud = _buildDummyCloudServices(
+          webState,
+          remoteOverride: webRemote,
+        );
+        await webCloud.auth.signInWithGoogle();
+        addTearDown(() {
+          webCloud.vaultSync?.detachFromState();
+          webState.dispose();
+        });
+
+        await tester.pumpWidget(
+          FamilyHubApp(
+            key: UniqueKey(),
+            initialState: webState,
+            cloud: webCloud,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          webRemote.fetchedCollections.any((p) => p.contains('vaultMeta')),
+          isFalse,
+        );
+        expect(
+          webRemote.getDocPaths.any((p) => p.contains('vaultMeta')),
+          isFalse,
+        );
+      },
+    );
   });
 
   group('DefaultFirebaseOptions & FirebaseBootstrap Web fallback', () {
@@ -925,16 +1294,21 @@ void main() {
       final html = indexFile.readAsStringSync();
       expect(html, contains('<html lang="vi">'));
       expect(html, contains('<base href="\$FLUTTER_BASE_HREF">'));
-      expect(html, contains('Gia Kỳ - Sổ tay Gia đình & Phả hệ'));
+      expect(html, contains('Gia Ký - Sổ tay Gia đình & Phả hệ'));
+      expect(html, contains('Gia Ký - Sổ tay Gia đình,'));
+      expect(html, contains('content="Gia Ký"'));
+      expect(html, isNot(contains('Gia K\u1EF3')));
       expect(html, contains('<script src="flutter_bootstrap.js" async></script>'));
       expect(_containsEmoji(html), isFalse);
 
-      final manifest =
-          jsonDecode(manifestFile.readAsStringSync()) as Map<String, dynamic>;
+      final manifestRaw = manifestFile.readAsStringSync();
+      final manifest = jsonDecode(manifestRaw) as Map<String, dynamic>;
       expect(manifest['lang'], 'vi');
       expect(manifest['display'], 'standalone');
-      expect(manifest['name'], 'Gia Kỳ - Sổ tay Gia đình & Phả hệ');
-      expect(_containsEmoji(manifestFile.readAsStringSync()), isFalse);
+      expect(manifest['name'], 'Gia Ký - Sổ tay Gia đình & Phả hệ');
+      expect(manifest['short_name'], 'Gia Ký');
+      expect(manifestRaw, isNot(contains('Gia K\u1EF3')));
+      expect(_containsEmoji(manifestRaw), isFalse);
 
       expect(File('web/favicon.png').existsSync(), isTrue);
       final icons = (manifest['icons'] as List).cast<Map<String, dynamic>>();

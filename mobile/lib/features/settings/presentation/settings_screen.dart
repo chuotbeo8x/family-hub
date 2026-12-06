@@ -334,9 +334,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   'Chế độ Người cao tuổi',
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
-                subtitle: const Text(
-                  'Chữ lớn, nút gọi nhanh và SOS',
-                  style: TextStyle(fontSize: HubFontSize.caption),
+                subtitle: Text(
+                  PlatformCapabilities.canCallPhoneDirect
+                      ? 'Chữ lớn, nút gọi nhanh và SOS'
+                      : 'Chữ lớn, Thẻ khẩn cấp và liên hệ',
+                  style: const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 value: state.isSeniorMode,
                 activeTrackColor: AppTheme.primaryEmerald,

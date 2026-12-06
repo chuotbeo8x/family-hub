@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/media/media_compress_service.dart';
 import '../../../core/media/media_pick_helper.dart';
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -841,6 +842,19 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                           label: _fitLabel('Gọi'),
                           onPressed: () {
                             Navigator.pop(ctx);
+                            if (!PlatformCapabilities.canCallPhoneDirect) {
+                              if (mounted) {
+                                showHubSnackBar(
+                                  context,
+                                  PlatformCapabilities.directCallPhoneNotice(
+                                    member.name,
+                                    member.phone,
+                                  ),
+                                  icon: Icons.call_rounded,
+                                );
+                              }
+                              return;
+                            }
                             NativeActionsService.dialPhone(member.phone);
                           },
                         ),

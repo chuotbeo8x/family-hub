@@ -4,6 +4,7 @@ import '../../scholarship/presentation/scholarship_screens.dart';
 
 import '../../../core/media/media_compress_service.dart';
 import '../../../core/media/media_pick_helper.dart';
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -184,6 +185,18 @@ class MemberProfileScreen extends StatelessWidget {
     final awards = state.scholarshipsForPerson(pid);
     final nextBirthday = isAlive ? FamilyHubState.daysToBirthday(birthDate, DateTime.now()) : null;
 
+    void callMember() {
+      if (!PlatformCapabilities.canCallPhoneDirect) {
+        showHubSnackBar(
+          context,
+          PlatformCapabilities.directCallPhoneNotice(name, phone),
+          icon: Icons.call_rounded,
+        );
+        return;
+      }
+      NativeActionsService.dialPhone(phone);
+    }
+
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
       appBar: AppBar(title: Text(isSelf ? 'Hồ sơ của bạn' : 'Hồ sơ')),
@@ -300,7 +313,7 @@ class MemberProfileScreen extends StatelessWidget {
                         _ProfileAction(
                           icon: Icons.call_rounded,
                           label: 'Gọi',
-                          onTap: () => NativeActionsService.dialPhone(phone),
+                          onTap: callMember,
                         ),
                       if (!isSelf)
                         _ProfileAction(
@@ -346,9 +359,7 @@ class MemberProfileScreen extends StatelessWidget {
                       icon: Icons.phone_outlined,
                       title: state.maskPhone(phone),
                       subtitle: 'Điện thoại',
-                      onTap: isSelf
-                          ? null
-                          : () => NativeActionsService.dialPhone(phone),
+                      onTap: isSelf ? null : callMember,
                     ),
                   if (birthDate != null && birthDate.isNotEmpty)
                     HubListRow(

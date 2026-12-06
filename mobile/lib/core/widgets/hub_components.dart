@@ -794,13 +794,21 @@ class StatusPill extends StatelessWidget {
             Icon(icon, size: fontSize + 2, color: textColor),
             const SizedBox(width: HubSpacing.xxs),
           ],
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: fontSize,
-              fontWeight: FontWeight.w700,
-              color: textColor,
-              letterSpacing: -0.1,
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  fontSize: fontSize,
+                  fontWeight: FontWeight.w700,
+                  color: textColor,
+                  letterSpacing: -0.1,
+                ),
+              ),
             ),
           ),
         ],
