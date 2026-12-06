@@ -1563,6 +1563,8 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             HubProvincePicker(
               value: province,
               label: 'Quê quán, nơi ở',
+              includeLegacyProvinces: true,
+              allowCustomText: true,
               onChanged: (v) => setFormState(() => province = v),
             ),
           ],

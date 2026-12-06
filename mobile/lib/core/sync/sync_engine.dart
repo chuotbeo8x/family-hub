@@ -387,8 +387,27 @@ class SyncEngine {
     }
     // stop() (hoặc start khác) chen vào lúc đang tải: dừng ở đây.
     if (gen != _gen || _spaceId != spaceId) return;
+    await _runProvinceMigrationIfNeeded(gen, spaceId);
+    if (gen != _gen || _spaceId != spaceId) return;
     _localSub = _state.localChanges.listen((_) => _schedulePush());
     await _push();
+  }
+
+  Future<void> _runProvinceMigrationIfNeeded(int gen, String spaceId) async {
+    if (!_pulled || _state.isExploreMode) return;
+    final migKey = 'migration_provinces34_sync_${_space.scope.name}_$spaceId';
+    var done = false;
+    try {
+      done = (await _local.readJson(migKey))?['done'] == true;
+    } catch (_) {}
+    if (gen != _gen || _spaceId != spaceId || done) return;
+    final changed = _state.migrateLegacyProvinces(notify: false);
+    if (changed) {
+      _state.notifyAfterSilentMigration();
+    }
+    try {
+      await _local.writeJson(migKey, {'done': true});
+    } catch (_) {}
   }
 
   Future<void> stop() async {
@@ -664,13 +683,19 @@ class SyncEngine {
     // Dữ liệu mẫu (dùng thử) không bao giờ gửi lên.
     if (_state.isExploreMode) return;
     if (!_pulled) {
+      final gen = _gen;
+      final sid = _spaceId!;
       _hold++;
       try {
         await _pull();
       } finally {
         _release();
       }
-      if (_spaceId == null) return;
+      if (_spaceId == null || gen != _gen || _spaceId != sid) return;
+      if (_pulled) {
+        await _runProvinceMigrationIfNeeded(gen, sid);
+        if (gen != _gen || _spaceId != sid) return;
+      }
       if (!_pulled && (!_shadowFromDisk || _status.value != SyncStatus.offline)) {
         return;
       }

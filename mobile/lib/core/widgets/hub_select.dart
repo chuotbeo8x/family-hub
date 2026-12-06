@@ -12,6 +12,8 @@ class HubSelectOption<T> {
   final IconData? icon;
   final Color? color;
   final String? searchKeywords;
+  final String Function(String query)? labelForQuery;
+  final String? Function(String query)? subtitleForQuery;
 
   const HubSelectOption({
     required this.value,
@@ -21,6 +23,8 @@ class HubSelectOption<T> {
     this.icon,
     this.color,
     this.searchKeywords,
+    this.labelForQuery,
+    this.subtitleForQuery,
   });
 }
 
@@ -34,6 +38,7 @@ Future<HubSelectPickResult<T>?> showHubSelectSheet<T>({
   String? clearLabel,
   bool? searchable,
   String? searchHint,
+  T? Function(String query)? customValueBuilder,
 }) {
   final showSearch = searchable ?? (options.length >= 6);
   return showModalBottomSheet<HubSelectPickResult<T>>(
@@ -52,6 +57,7 @@ Future<HubSelectPickResult<T>?> showHubSelectSheet<T>({
       clearLabel: clearLabel,
       showSearch: showSearch,
       searchHint: searchHint,
+      customValueBuilder: customValueBuilder,
     ),
   );
 }
@@ -78,6 +84,8 @@ class HubSelectField<T> extends StatelessWidget {
   final bool? enableSearch;
   final String? searchHint;
   final bool enabled;
+  final T? Function(String query)? customValueBuilder;
+  final String? fallbackLabel;
 
   const HubSelectField({
     super.key,
@@ -95,6 +103,8 @@ class HubSelectField<T> extends StatelessWidget {
     this.enableSearch,
     this.searchHint,
     this.enabled = true,
+    this.customValueBuilder,
+    this.fallbackLabel,
   });
 
   HubSelectOption<T>? _findSelected() {
@@ -115,6 +125,7 @@ class HubSelectField<T> extends StatelessWidget {
       clearLabel: clearLabel,
       searchable: searchable ?? enableSearch,
       searchHint: searchHint,
+      customValueBuilder: customValueBuilder,
     );
     if (picked != null) {
       onChanged(picked.value);
@@ -124,11 +135,20 @@ class HubSelectField<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selected = _findSelected();
+    final rawFallback = selected == null && value != null
+        ? (fallbackLabel ??
+            (customValueBuilder != null ? value.toString() : null))
+        : null;
+    final customText = rawFallback != null && rawFallback.trim().isNotEmpty
+        ? rawFallback.trim()
+        : null;
+    final hasSelection = selected != null || customText != null;
     final dark = AppTheme.isDark(context);
     final iconToShow = selected?.icon ?? leadingIcon;
     final iconColor = selected?.color ?? AppTheme.primaryEmeraldDark;
 
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (label.isNotEmpty) ...[
@@ -154,7 +174,7 @@ class HubSelectField<T> extends StatelessWidget {
                 color: dark ? AppTheme.primaryDeepPine : AppTheme.warmIvoryBg,
                 borderRadius: HubRadius.smAll,
                 border: Border.all(
-                  color: selected != null
+                  color: hasSelection
                       ? iconColor.withValues(alpha: 0.4)
                       : (dark
                           ? AppTheme.inkBody
@@ -193,13 +213,22 @@ class HubSelectField<T> extends StatelessWidget {
                               ],
                             ],
                           )
-                        : Text(
-                            placeholder ?? 'Chạm để chọn...',
-                            style: TextStyle(
-                              fontSize: HubFontSize.small,
-                              color: AppTheme.muted(context),
-                            ),
-                          ),
+                        : (customText != null
+                            ? Text(
+                                customText,
+                                style: TextStyle(
+                                  fontSize: HubFontSize.small,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.ink(context),
+                                ),
+                              )
+                            : Text(
+                                placeholder ?? 'Chạm để chọn...',
+                                style: TextStyle(
+                                  fontSize: HubFontSize.small,
+                                  color: AppTheme.muted(context),
+                                ),
+                              )),
                   ),
                   const SizedBox(width: HubSpacing.xs),
                   Icon(
@@ -232,6 +261,7 @@ class _HubSelectSheet<T> extends StatefulWidget {
   final String? clearLabel;
   final bool showSearch;
   final String? searchHint;
+  final T? Function(String query)? customValueBuilder;
 
   const _HubSelectSheet({
     required this.title,
@@ -241,6 +271,7 @@ class _HubSelectSheet<T> extends StatefulWidget {
     this.clearLabel,
     required this.showSearch,
     this.searchHint,
+    this.customValueBuilder,
   });
 
   @override
@@ -252,13 +283,30 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final filtered = _query.trim().isEmpty
+    final trimmedQuery = _query.trim();
+    final filtered = trimmedQuery.isEmpty
         ? widget.options
         : widget.options.where((o) {
+            final dynamicLabel = o.labelForQuery?.call(_query);
+            final dynamicSub = o.subtitleForQuery?.call(_query);
             final hay =
-                '${o.label} ${o.subtitle ?? ""} ${o.group ?? ""} ${o.searchKeywords ?? ""}';
+                '${o.label} ${dynamicLabel ?? ""} ${o.subtitle ?? ""} ${dynamicSub ?? ""} ${o.group ?? ""} ${o.searchKeywords ?? ""}';
             return matchesVietnameseQuery(hay, _query);
           }).toList();
+
+    final normQuery = normalizeVietnamese(trimmedQuery);
+    final hasExactOption = trimmedQuery.isNotEmpty &&
+        widget.options.any((o) {
+          final dynamicLabel = o.labelForQuery?.call(_query) ?? o.label;
+          return normalizeVietnamese(o.label) == normQuery ||
+              normalizeVietnamese(dynamicLabel) == normQuery ||
+              normalizeVietnamese(o.value.toString()) == normQuery;
+        });
+    final customCandidate = (widget.customValueBuilder != null &&
+            trimmedQuery.isNotEmpty &&
+            !hasExactOption)
+        ? widget.customValueBuilder!(trimmedQuery)
+        : null;
 
     final grouped = <String, List<HubSelectOption<T>>>{};
     for (final o in filtered) {
@@ -291,18 +339,26 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
                 Expanded(
                   child: Text(
                     widget.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: HubFontSize.title,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-                if (widget.allowClear && widget.selectedValue != null)
+                if (widget.allowClear && widget.selectedValue != null) ...[
+                  const SizedBox(width: HubSpacing.xs),
                   TextButton(
                     onPressed: () => Navigator.of(context)
                         .pop(HubSelectPickResult<T>(null)),
-                    child: Text(widget.clearLabel ?? 'Bỏ chọn'),
+                    child: Text(
+                      widget.clearLabel ?? 'Bỏ chọn',
+                      maxLines: 1,
+                      softWrap: false,
+                    ),
                   ),
+                ],
               ],
             ),
           ),
@@ -326,6 +382,41 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
               controller: scrollCtrl,
               padding: const EdgeInsets.fromLTRB(HubSpacing.md, 2, HubSpacing.md, 20),
               children: [
+                if (customCandidate != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: HubSpacing.xs),
+                    child: SoftSurfaceCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: HubSpacing.md,
+                        vertical: HubSpacing.sm,
+                      ),
+                      border: Border.all(
+                        color: AppTheme.primaryEmerald.withValues(alpha: 0.45),
+                      ),
+                      onTap: () => Navigator.of(context)
+                          .pop(HubSelectPickResult<T>(customCandidate)),
+                      child: Row(
+                        children: [
+                          const SoftIconBadge(
+                            icon: Icons.edit_location_alt_outlined,
+                            color: AppTheme.primaryEmerald,
+                            size: 36,
+                          ),
+                          const SizedBox(width: HubSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              'Dùng "$trimmedQuery"',
+                              style: TextStyle(
+                                fontSize: HubFontSize.body,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.ink(context),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 for (final entry in grouped.entries) ...[
                   if (entry.key.isNotEmpty)
                     Padding(
@@ -345,7 +436,7 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
                       child: _buildOptionCard(context, o),
                     ),
                 ],
-                if (filtered.isEmpty)
+                if (filtered.isEmpty && customCandidate == null)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 28),
                     child: Center(
@@ -367,6 +458,9 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
     final isSelected = o.value == widget.selectedValue;
     final accent = o.color ?? AppTheme.primaryEmerald;
     final dark = AppTheme.isDark(context);
+    final displayLabel = o.labelForQuery?.call(_query) ?? o.label;
+    final displaySubtitle =
+        o.subtitleForQuery != null ? o.subtitleForQuery!(_query) : o.subtitle;
 
     return SoftSurfaceCard(
       padding: const EdgeInsets.symmetric(horizontal: HubSpacing.md, vertical: HubSpacing.sm),
@@ -393,17 +487,17 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  o.label,
+                  displayLabel,
                   style: TextStyle(
                     fontSize: HubFontSize.body,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w700,
                     color: AppTheme.ink(context),
                   ),
                 ),
-                if (o.subtitle != null && o.subtitle!.isNotEmpty) ...[
+                if (displaySubtitle != null && displaySubtitle.isNotEmpty) ...[
                   const SizedBox(height: HubSpacing.xxs),
                   Text(
-                    o.subtitle!,
+                    displaySubtitle,
                     style: TextStyle(
                       fontSize: HubFontSize.caption,
                       height: 1.35,
@@ -638,12 +732,15 @@ class _HubChip extends StatelessWidget {
   }
 }
 
-/// Reusable searchable Vietnam Province/City picker (63 provinces grouped by region).
+/// Reusable searchable Vietnam Province/City picker (34 provinces/cities grouped by region,
+/// with optional pre-7/2025 historical provinces and custom free-text entry for genealogy).
 class HubProvincePicker extends StatelessWidget {
   final String label;
   final String value;
   final ValueChanged<String> onChanged;
   final String? helperText;
+  final bool includeLegacyProvinces;
+  final bool allowCustomText;
 
   const HubProvincePicker({
     super.key,
@@ -651,29 +748,65 @@ class HubProvincePicker extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.helperText,
+    this.includeLegacyProvinces = false,
+    this.allowCustomText = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final options = VietnamLocationCatalog.provinces
-        .map((p) => HubSelectOption<String>(
-              value: p.name,
-              label: p.name,
-              group: p.region,
-              icon: Icons.location_on_outlined,
-              color: AppTheme.accentSky,
-            ))
-        .toList();
+    final options = <HubSelectOption<String>>[
+      for (final p in VietnamLocationCatalog.provinces)
+        HubSelectOption<String>(
+          value: p.name,
+          label: p.name,
+          labelForQuery: (q) {
+            final former = VietnamLocationCatalog.matchedFormerProvince(p, q);
+            return former == null ? p.name : '${p.name} (gồm $former cũ)';
+          },
+          group: p.region,
+          icon: Icons.location_on_outlined,
+          color: AppTheme.accentSky,
+          searchKeywords: [
+            ...p.formerProvinces,
+            for (final e in VietnamLocationCatalog.legacyProvinceMap.entries)
+              if (e.value == p.name) e.key,
+          ].join(' '),
+        ),
+      if (includeLegacyProvinces)
+        for (final h in VietnamLocationCatalog.historicalProvinces)
+          HubSelectOption<String>(
+            value: h.oldName,
+            label: '${h.oldName} (nay là ${h.newName})',
+            group: 'Tỉnh cũ (trước 7/2025)',
+            icon: Icons.history_edu_outlined,
+            color: AppTheme.primaryAmberDark,
+            searchKeywords:
+                '${h.oldName} ${h.oldName.replaceAll(' - ', ' ')} ${h.newName}',
+          ),
+    ];
+
+    final trimmed = value.trim();
+    final String? effectiveValue;
+    if (trimmed.isEmpty) {
+      effectiveValue = null;
+    } else if (includeLegacyProvinces) {
+      effectiveValue = trimmed;
+    } else {
+      effectiveValue =
+          VietnamLocationCatalog.resolveCurrentProvinceName(trimmed) ?? trimmed;
+    }
 
     return HubSelectField<String>(
       label: label,
       placeholder: 'Chọn tỉnh, thành phố',
       helperText: helperText,
-      value: value.trim().isEmpty ? null : value.trim(),
+      value: effectiveValue,
       options: options,
       leadingIcon: Icons.location_on_outlined,
       allowClear: true,
       searchable: true,
+      customValueBuilder: allowCustomText ? (q) => q.trim() : null,
+      fallbackLabel: allowCustomText ? effectiveValue : null,
       onChanged: (v) => onChanged(v ?? ''),
     );
   }

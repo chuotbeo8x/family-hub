@@ -1824,6 +1824,8 @@ class FamilyHubState extends ChangeNotifier {
   static const String demoStorageKey = 'family_hub_demo';
   static const String migrationCleanSampleV1Key =
       'family_hub_migration_clean_sample_v1';
+  static const String migrationProvinces34V1Key =
+      'family_hub_migration_provinces34_v1';
 
   String get _activeStorageKey => isExploreMode ? demoStorageKey : storageKey;
 
@@ -2943,7 +2945,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           term: 'Cả năm',
           average: 8.7,
           rating: 'Tốt',
-          note: 'Học sinh giỏi cấp quận môn Toán',
+          note: 'Học sinh giỏi cấp phường môn Toán',
         ),
       ]);
 
@@ -3418,10 +3420,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     String? signedInEmail,
   }) async {
     var migrationDone = true;
+    var provincesMigrationDone = true;
     try {
       await alarmService.initialize();
       migrationDone =
           (await storage.readJson(migrationCleanSampleV1Key))?['done'] == true;
+      provincesMigrationDone =
+          (await storage.readJson(migrationProvinces34V1Key))?['done'] == true;
       var saved = await storage.readJson(storageKey);
 
       if (!migrationDone) {
@@ -3448,13 +3453,25 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
       final demoSaved = await storage.readJson(demoStorageKey);
       if (demoSaved != null) {
-        if (!migrationDone && saved != null) {
+        if ((!migrationDone || !provincesMigrationDone) && saved != null) {
           _applyJson(saved);
           if (_authAccount.isExploreMode) {
             _authAccount = _authAccount.copyWith(isExploreMode: false);
           }
-          _cleanLegacySampleOnUpgrade(signedInEmail: signedInEmail);
-          await storage.writeJson(storageKey, toJson());
+          var changedRealSaved = false;
+          if (!migrationDone) {
+            _cleanLegacySampleOnUpgrade(signedInEmail: signedInEmail);
+            changedRealSaved = true;
+          }
+          if (!provincesMigrationDone) {
+            _rebuildPersonRegistry(preserveExisting: true);
+            if (migrateLegacyProvinces(notify: false)) {
+              changedRealSaved = true;
+            }
+          }
+          if (changedRealSaved) {
+            await storage.writeJson(storageKey, toJson());
+          }
           _clearToEmptyState();
         }
         _applyJson(demoSaved);
@@ -3467,8 +3484,18 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         if (_authAccount.isExploreMode) {
           _authAccount = _authAccount.copyWith(isExploreMode: false);
         }
+        var changedRealSaved = false;
         if (!migrationDone) {
           _cleanLegacySampleOnUpgrade(signedInEmail: signedInEmail);
+          changedRealSaved = true;
+        }
+        if (!provincesMigrationDone) {
+          _rebuildPersonRegistry(preserveExisting: true);
+          if (migrateLegacyProvinces(notify: false)) {
+            changedRealSaved = true;
+          }
+        }
+        if (changedRealSaved) {
           await storage.writeJson(storageKey, toJson());
         }
       } else if (enableFirstRunOnboarding) {
@@ -3480,6 +3507,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
       if (!migrationDone) {
         await storage.writeJson(migrationCleanSampleV1Key, {'done': true});
+      }
+      if (!provincesMigrationDone) {
+        await storage.writeJson(migrationProvinces34V1Key, {'done': true});
       }
 
       if (_appSettings.launchInSeniorMode) {
@@ -3514,7 +3544,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   void _cleanLegacySampleOnUpgrade({String? signedInEmail}) {
     const sampleEmail = 'hung.nguyen@familyhub.vn';
-    const sampleHometown = 'Xã Đông Sơn, Huyện Chương Mỹ, Hà Nội';
+    const sampleHometowns = {
+      'Xã Đông Sơn, Huyện Chương Mỹ, Hà Nội',
+      'Xã Đông Sơn, Hà Nội',
+    };
     const sampleHeadName = 'Bác Cả Nguyễn Khắc Cường';
     const sampleBranch = 'Chi 2';
     const samplePreface =
@@ -3537,7 +3570,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       );
     }
     SpaceSettings cleanSpace(SpaceSettings s) => s.copyWith(
-          clanHometown: s.clanHometown == sampleHometown ? '' : null,
+          clanHometown: sampleHometowns.contains(s.clanHometown) ? '' : null,
           clanHeadName: s.clanHeadName == sampleHeadName ? '' : null,
           clanBranch: s.clanBranch == sampleBranch ? '' : null,
           genealogyBookPreface:
@@ -4053,10 +4086,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             : (p.gender == PersonGender.female ? 'female' : gm.gender);
         final nextName = p.fullName.isNotEmpty ? p.fullName : gm.name;
         final nextPhone = allowPhone ? p.phone : gm.phone;
+        final keepLegacyClanProvince = gm.province.trim().isNotEmpty &&
+            VietnamLocationCatalog.resolveCurrentProvinceName(gm.province) ==
+                p.province;
+        final nextProvince = keepLegacyClanProvince ? gm.province : p.province;
         if (gm.name != nextName ||
             gm.gender != nextGender ||
             gm.phone != nextPhone ||
-            gm.province != p.province ||
+            gm.province != nextProvince ||
             gm.birthDate != p.birthDate ||
             gm.birthYear != p.birthYear) {
           _suppressGenealogyListener = true;
@@ -4064,7 +4101,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             name: nextName,
             gender: nextGender,
             phone: nextPhone,
-            province: p.province,
+            province: nextProvince,
             birthDate: p.birthDate,
             clearBirthDate: p.birthDate == null,
             birthYear: p.birthYear,
@@ -5442,6 +5479,108 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     notifyListeners();
   }
 
+  /// Thông báo cập nhật giao diện & lưu máy sau khi di trú âm thầm (không phát [localChanges]).
+  void notifyAfterSilentMigration() => _changedWithoutSync();
+
+  /// Chuyển đổi tên tỉnh/thành cũ (trước 7/2025) sang danh mục 34 tỉnh mới
+  /// cho dữ liệu cá nhân, thành viên không gian và cache thời tiết;
+  /// tuyệt đối không đụng vào gia phả (`genealogy.members`) hay `clanHometown`.
+  bool migrateLegacyProvinces({bool notify = false}) {
+    var changed = false;
+
+    if (_userProfile.province.isNotEmpty) {
+      final next = VietnamLocationCatalog.migrateProvinceName(
+        _userProfile.province,
+      );
+      if (next != _userProfile.province) {
+        _userProfile = _userProfile.copyWith(province: next);
+        changed = true;
+      }
+    }
+
+    for (final id in _persons.keys.toList()) {
+      final p = _persons[id]!;
+      if (p.province.isEmpty) continue;
+      final next = VietnamLocationCatalog.migrateProvinceName(p.province);
+      if (next != p.province) {
+        _persons[id] = p.copyWith(province: next);
+        changed = true;
+      }
+    }
+
+    var spaceChanged = false;
+    for (final sp in AppSpace.values) {
+      final cur = _spaceSettings[sp];
+      if (cur == null) continue;
+      var membersChanged = false;
+      final nextMembers = cur.members.map((m) {
+        if (m.province.isEmpty) return m;
+        final next = VietnamLocationCatalog.migrateProvinceName(m.province);
+        if (next != m.province) {
+          membersChanged = true;
+          return m.copyWith(province: next);
+        }
+        return m;
+      }).toList();
+      if (membersChanged) {
+        _spaceSettings[sp] = cur.copyWith(members: nextMembers);
+        spaceChanged = true;
+        changed = true;
+      }
+    }
+
+    for (var i = 0; i < _spaceInstances.length; i++) {
+      final inst = _spaceInstances[i];
+      var membersChanged = false;
+      final nextMembers = inst.settings.members.map((m) {
+        if (m.province.isEmpty) return m;
+        final next = VietnamLocationCatalog.migrateProvinceName(m.province);
+        if (next != m.province) {
+          membersChanged = true;
+          return m.copyWith(province: next);
+        }
+        return m;
+      }).toList();
+      if (membersChanged) {
+        _spaceInstances[i] = inst.copyWith(
+          settings: inst.settings.copyWith(members: nextMembers),
+        );
+        spaceChanged = true;
+        changed = true;
+      }
+    }
+    if (spaceChanged) {
+      _syncActiveSpaceInstance();
+    }
+
+    if (_hereProvince != null && _hereProvince!.isNotEmpty) {
+      final nextHere =
+          VietnamLocationCatalog.migrateProvinceName(_hereProvince!);
+      if (nextHere != _hereProvince) {
+        _hereProvince = nextHere;
+        changed = true;
+      }
+    }
+
+    if (_provinceWeather.isNotEmpty) {
+      for (final entry in _provinceWeather.entries.toList()) {
+        final nextKey = VietnamLocationCatalog.migrateProvinceName(entry.key);
+        if (nextKey != entry.key) {
+          _provinceWeather.remove(entry.key);
+          if (nextKey.isNotEmpty && !_provinceWeather.containsKey(nextKey)) {
+            _provinceWeather[nextKey] = entry.value;
+          }
+          changed = true;
+        }
+      }
+    }
+
+    if (notify && changed) {
+      _commit();
+    }
+    return changed;
+  }
+
   // ==================== CROSS-TAB DEEP-LINK INTENTS ====================
   CalendarNavIntent? _pendingCalendarIntent;
   int _navIntentNonce = 0;
@@ -5729,8 +5868,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         birthDate: gm.birthDate ?? existing?.birthDate,
         birthYear: gm.birthYear ?? existing?.birthYear,
         phone: gm.phone.isNotEmpty ? gm.phone : (existing?.phone ?? ''),
-        province:
-            gm.province.isNotEmpty ? gm.province : (existing?.province ?? ''),
+        province: (existing != null &&
+                existing.province.isNotEmpty &&
+                gm.province.isNotEmpty &&
+                VietnamLocationCatalog.resolveCurrentProvinceName(gm.province) ==
+                    existing.province)
+            ? existing.province
+            : (gm.province.isNotEmpty
+                ? gm.province
+                : (existing?.province ?? '')),
         bloodType: existing != null
             ? existing.bloodType
             : (isSelf ? _userProfile.bloodType : ''),
@@ -8928,6 +9074,23 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _invalidateComputedCaches();
     notifyListeners();
   }
+
+  @visibleForTesting
+  void seedWeatherAndHereProvinceForTest({
+    Map<String, WeatherSnapshot>? weather,
+    String? hereProvince,
+  }) {
+    if (weather != null) {
+      _provinceWeather.addAll(weather);
+    }
+    if (hereProvince != null) {
+      _hereProvince = hereProvince;
+    }
+  }
+
+  @visibleForTesting
+  Map<String, WeatherSnapshot> get provinceWeatherCacheForTest =>
+      Map.unmodifiable(_provinceWeather);
 
   void setUserLocationForTest(double lat, double lng) {
     _lastUserLat = lat;

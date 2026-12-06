@@ -877,7 +877,7 @@ class AssetDeadline {
 /// its own rates per round). 0 = the board decides.
 const scholarshipCategories = <({String id, String label, int reward})>[
   (id: 'hsg_truong', label: 'Học sinh giỏi cấp trường', reward: 200000),
-  (id: 'hsg_huyen', label: 'Học sinh giỏi cấp huyện', reward: 300000),
+  (id: 'hsg_huyen', label: 'Học sinh giỏi cấp xã / phường', reward: 300000),
   (id: 'hsg_tinh', label: 'Học sinh giỏi cấp tỉnh', reward: 500000),
   (id: 'hsg_qg', label: 'Học sinh giỏi quốc gia', reward: 1000000),
   (id: 'dai_hoc', label: 'Đỗ đại học', reward: 1000000),
@@ -1012,7 +1012,7 @@ class ScholarshipSubmission {
     this.submittedById = '',
   });
 
-  /// "Học sinh giỏi cấp huyện · môn Toán".
+  /// "Học sinh giỏi cấp xã / phường · môn Toán".
   String get title {
     final c = scholarshipCategoryLabel(category);
     if (c.isEmpty || category == 'khac') return achievement;

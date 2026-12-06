@@ -628,9 +628,10 @@ void main() {
 
       final hn = VietnamLocationCatalog.findByText('Hà Nội')!;
       final hd = VietnamLocationCatalog.findByText('Hải Dương')!;
+      expect(hd.name, 'Hải Phòng');
       final km = VietnamLocationCatalog.haversineKm(hn.lat, hn.lng, hd.lat, hd.lng);
-      expect(km, greaterThan(40));
-      expect(km, lessThan(80));
+      expect(km, greaterThan(70));
+      expect(km, lessThan(110));
     });
 
     test('computes astronomical 24 Tiết Khí (Thanh Minh) and Vietnamese cultural holiday markers', () {

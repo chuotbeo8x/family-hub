@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 /// Removes Vietnamese diacritics and converts `đ/Đ` to `d` for accent-insensitive search.
 String normalizeVietnamese(String input) {
-  var s = input.toLowerCase().trim();
+  var s = normalizeVietnameseNfc(input).toLowerCase().trim();
   if (s.isEmpty) return '';
   const groups = <String, String>{
     'a': 'àáạảãâầấậẩẫăằắặẳẵ',
@@ -167,103 +167,359 @@ class VietnamProvince {
   final String region;
   final double lat;
   final double lng;
+  final List<String> formerProvinces;
 
   const VietnamProvince({
     required this.name,
     required this.region,
     required this.lat,
     required this.lng,
+    this.formerProvinces = const [],
   });
 }
 
-/// Offline catalog of Vietnam provinces/cities with representative coordinates
-/// for CareEngine distance calculation and Open-Meteo weather lookup.
+/// Offline catalog of Vietnam's 34 provinces/cities after Resolution 202/2025/QH15
+/// with administrative center coordinates per Resolution 60-NQ/TW for CareEngine
+/// distance calculation and Open-Meteo weather lookup.
 class VietnamLocationCatalog {
   static const List<VietnamProvince> provinces = [
-    // Miền Bắc
+    // Miền Bắc (15)
     VietnamProvince(name: 'Hà Nội', region: 'Miền Bắc', lat: 21.0285, lng: 105.8542),
-    VietnamProvince(name: 'Hải Phòng', region: 'Miền Bắc', lat: 20.8449, lng: 106.6881),
-    VietnamProvince(name: 'Hải Dương', region: 'Miền Bắc', lat: 20.9373, lng: 106.3146),
+    VietnamProvince(
+      name: 'Hải Phòng',
+      region: 'Miền Bắc',
+      lat: 20.8449,
+      lng: 106.6881,
+      formerProvinces: ['Hải Dương'],
+    ),
     VietnamProvince(name: 'Quảng Ninh', region: 'Miền Bắc', lat: 20.9510, lng: 107.0748),
-    VietnamProvince(name: 'Bắc Ninh', region: 'Miền Bắc', lat: 21.1861, lng: 106.0763),
-    VietnamProvince(name: 'Bắc Giang', region: 'Miền Bắc', lat: 21.2731, lng: 106.1946),
-    VietnamProvince(name: 'Hưng Yên', region: 'Miền Bắc', lat: 20.6464, lng: 106.0511),
-    VietnamProvince(name: 'Thái Bình', region: 'Miền Bắc', lat: 20.4463, lng: 106.3366),
-    VietnamProvince(name: 'Nam Định', region: 'Miền Bắc', lat: 20.4388, lng: 106.1621),
-    VietnamProvince(name: 'Ninh Bình', region: 'Miền Bắc', lat: 20.2506, lng: 105.9745),
-    VietnamProvince(name: 'Hà Nam', region: 'Miền Bắc', lat: 20.5411, lng: 105.9229),
-    VietnamProvince(name: 'Vĩnh Phúc', region: 'Miền Bắc', lat: 21.3089, lng: 105.6049),
-    VietnamProvince(name: 'Phú Thọ', region: 'Miền Bắc', lat: 21.3227, lng: 105.4020),
-    VietnamProvince(name: 'Thái Nguyên', region: 'Miền Bắc', lat: 21.5672, lng: 105.8252),
-    VietnamProvince(name: 'Hòa Bình', region: 'Miền Bắc', lat: 20.8133, lng: 105.3383),
+    VietnamProvince(
+      name: 'Bắc Ninh',
+      region: 'Miền Bắc',
+      lat: 21.2731,
+      lng: 106.1946,
+      formerProvinces: ['Bắc Giang'],
+    ),
+    VietnamProvince(
+      name: 'Hưng Yên',
+      region: 'Miền Bắc',
+      lat: 20.6464,
+      lng: 106.0511,
+      formerProvinces: ['Thái Bình'],
+    ),
+    VietnamProvince(
+      name: 'Ninh Bình',
+      region: 'Miền Bắc',
+      lat: 20.2506,
+      lng: 105.9745,
+      formerProvinces: ['Hà Nam', 'Nam Định'],
+    ),
+    VietnamProvince(
+      name: 'Phú Thọ',
+      region: 'Miền Bắc',
+      lat: 21.3227,
+      lng: 105.4020,
+      formerProvinces: ['Vĩnh Phúc', 'Hoà Bình'],
+    ),
+    VietnamProvince(
+      name: 'Thái Nguyên',
+      region: 'Miền Bắc',
+      lat: 21.5672,
+      lng: 105.8252,
+      formerProvinces: ['Bắc Kạn'],
+    ),
     VietnamProvince(name: 'Lạng Sơn', region: 'Miền Bắc', lat: 21.8537, lng: 106.7615),
-    VietnamProvince(name: 'Lào Cai', region: 'Miền Bắc', lat: 22.4856, lng: 103.9707),
+    VietnamProvince(
+      name: 'Lào Cai',
+      region: 'Miền Bắc',
+      lat: 21.7168,
+      lng: 104.8986,
+      formerProvinces: ['Yên Bái'],
+    ),
+    VietnamProvince(
+      name: 'Tuyên Quang',
+      region: 'Miền Bắc',
+      lat: 21.8236,
+      lng: 105.2142,
+      formerProvinces: ['Hà Giang'],
+    ),
+    VietnamProvince(name: 'Cao Bằng', region: 'Miền Bắc', lat: 22.6657, lng: 106.2579),
     VietnamProvince(name: 'Sơn La', region: 'Miền Bắc', lat: 21.3256, lng: 103.9188),
     VietnamProvince(name: 'Điện Biên', region: 'Miền Bắc', lat: 21.3860, lng: 103.0230),
-    VietnamProvince(name: 'Yên Bái', region: 'Miền Bắc', lat: 21.7168, lng: 104.8986),
-    VietnamProvince(name: 'Tuyên Quang', region: 'Miền Bắc', lat: 21.8236, lng: 105.2142),
-    VietnamProvince(name: 'Hà Giang', region: 'Miền Bắc', lat: 22.8233, lng: 104.9836),
-    VietnamProvince(name: 'Cao Bằng', region: 'Miền Bắc', lat: 22.6657, lng: 106.2579),
-    VietnamProvince(name: 'Bắc Kạn', region: 'Miền Bắc', lat: 22.1470, lng: 105.8348),
     VietnamProvince(name: 'Lai Châu', region: 'Miền Bắc', lat: 22.3964, lng: 103.4582),
 
-    // Miền Trung & Tây Nguyên
-    VietnamProvince(name: 'Thanh Hóa', region: 'Miền Trung', lat: 19.8067, lng: 105.7852),
+    // Miền Trung (8)
+    VietnamProvince(name: 'Thanh Hoá', region: 'Miền Trung', lat: 19.8067, lng: 105.7852),
     VietnamProvince(name: 'Nghệ An', region: 'Miền Trung', lat: 18.6796, lng: 105.6813),
     VietnamProvince(name: 'Hà Tĩnh', region: 'Miền Trung', lat: 18.3428, lng: 105.9057),
-    VietnamProvince(name: 'Quảng Bình', region: 'Miền Trung', lat: 17.4689, lng: 106.6223),
-    VietnamProvince(name: 'Quảng Trị', region: 'Miền Trung', lat: 16.8163, lng: 107.1003),
-    VietnamProvince(name: 'Huế', region: 'Miền Trung', lat: 16.4637, lng: 107.5909),
-    VietnamProvince(name: 'Đà Nẵng', region: 'Miền Trung', lat: 16.0544, lng: 108.2022),
-    VietnamProvince(name: 'Quảng Nam', region: 'Miền Trung', lat: 15.5736, lng: 108.4740),
-    VietnamProvince(name: 'Quảng Ngãi', region: 'Miền Trung', lat: 15.1214, lng: 108.8044),
-    VietnamProvince(name: 'Bình Định', region: 'Miền Trung', lat: 13.7830, lng: 109.2197),
-    VietnamProvince(name: 'Phú Yên', region: 'Miền Trung', lat: 13.0955, lng: 109.3209),
-    VietnamProvince(name: 'Khánh Hòa', region: 'Miền Trung', lat: 12.2388, lng: 109.1967),
-    VietnamProvince(name: 'Ninh Thuận', region: 'Miền Trung', lat: 11.5643, lng: 108.9886),
-    VietnamProvince(name: 'Bình Thuận', region: 'Miền Trung', lat: 10.9289, lng: 108.1021),
-    VietnamProvince(name: 'Kon Tum', region: 'Tây Nguyên', lat: 14.3497, lng: 108.0005),
-    VietnamProvince(name: 'Gia Lai', region: 'Tây Nguyên', lat: 13.9833, lng: 108.0000),
-    VietnamProvince(name: 'Đắk Lắk', region: 'Tây Nguyên', lat: 12.6667, lng: 108.0500),
-    VietnamProvince(name: 'Đắk Nông', region: 'Tây Nguyên', lat: 12.0042, lng: 107.6907),
-    VietnamProvince(name: 'Lâm Đồng', region: 'Tây Nguyên', lat: 11.9404, lng: 108.4583),
+    VietnamProvince(
+      name: 'Quảng Trị',
+      region: 'Miền Trung',
+      lat: 17.4689,
+      lng: 106.6223,
+      formerProvinces: ['Quảng Bình'],
+    ),
+    VietnamProvince(
+      name: 'Huế',
+      region: 'Miền Trung',
+      lat: 16.4637,
+      lng: 107.5909,
+      formerProvinces: ['Thừa Thiên Huế'],
+    ),
+    VietnamProvince(
+      name: 'Đà Nẵng',
+      region: 'Miền Trung',
+      lat: 16.0544,
+      lng: 108.2022,
+      formerProvinces: ['Quảng Nam'],
+    ),
+    VietnamProvince(
+      name: 'Quảng Ngãi',
+      region: 'Miền Trung',
+      lat: 15.1214,
+      lng: 108.8044,
+      formerProvinces: ['Kon Tum'],
+    ),
+    VietnamProvince(
+      name: 'Khánh Hoà',
+      region: 'Miền Trung',
+      lat: 12.2388,
+      lng: 109.1967,
+      formerProvinces: ['Ninh Thuận'],
+    ),
 
-    // Miền Nam
-    VietnamProvince(name: 'TP. Hồ Chí Minh', region: 'Miền Nam', lat: 10.8231, lng: 106.6297),
-    VietnamProvince(name: 'Bình Dương', region: 'Miền Nam', lat: 10.9804, lng: 106.6519),
-    VietnamProvince(name: 'Đồng Nai', region: 'Miền Nam', lat: 10.9465, lng: 106.8427),
-    VietnamProvince(name: 'Bà Rịa - Vũng Tàu', region: 'Miền Nam', lat: 10.3460, lng: 107.0843),
-    VietnamProvince(name: 'Tây Ninh', region: 'Miền Nam', lat: 11.3100, lng: 106.0983),
-    VietnamProvince(name: 'Bình Phước', region: 'Miền Nam', lat: 11.5350, lng: 106.8832),
-    VietnamProvince(name: 'Long An', region: 'Miền Nam', lat: 10.5360, lng: 106.4133),
-    VietnamProvince(name: 'Tiền Giang', region: 'Miền Nam', lat: 10.3600, lng: 106.3600),
-    VietnamProvince(name: 'Bến Tre', region: 'Miền Nam', lat: 10.2434, lng: 106.3756),
-    VietnamProvince(name: 'Trà Vinh', region: 'Miền Nam', lat: 9.9347, lng: 106.3453),
-    VietnamProvince(name: 'Vĩnh Long', region: 'Miền Nam', lat: 10.2537, lng: 105.9722),
-    VietnamProvince(name: 'Đồng Tháp', region: 'Miền Nam', lat: 10.4563, lng: 105.6327),
-    VietnamProvince(name: 'An Giang', region: 'Miền Nam', lat: 10.3864, lng: 105.4352),
-    VietnamProvince(name: 'Kiên Giang', region: 'Miền Nam', lat: 10.0125, lng: 105.0809),
-    VietnamProvince(name: 'Cần Thơ', region: 'Miền Nam', lat: 10.0452, lng: 105.7469),
-    VietnamProvince(name: 'Hậu Giang', region: 'Miền Nam', lat: 9.7845, lng: 105.4701),
-    VietnamProvince(name: 'Sóc Trăng', region: 'Miền Nam', lat: 9.6025, lng: 105.9739),
-    VietnamProvince(name: 'Bạc Liêu', region: 'Miền Nam', lat: 9.2941, lng: 105.7278),
-    VietnamProvince(name: 'Cà Mau', region: 'Miền Nam', lat: 9.1768, lng: 105.1524),
+    // Tây Nguyên (3)
+    VietnamProvince(
+      name: 'Gia Lai',
+      region: 'Tây Nguyên',
+      lat: 13.7830,
+      lng: 109.2197,
+      formerProvinces: ['Bình Định'],
+    ),
+    VietnamProvince(
+      name: 'Đắk Lắk',
+      region: 'Tây Nguyên',
+      lat: 12.6667,
+      lng: 108.0500,
+      formerProvinces: ['Phú Yên'],
+    ),
+    VietnamProvince(
+      name: 'Lâm Đồng',
+      region: 'Tây Nguyên',
+      lat: 11.9404,
+      lng: 108.4583,
+      formerProvinces: ['Đắk Nông', 'Bình Thuận'],
+    ),
+
+    // Miền Nam (8)
+    VietnamProvince(
+      name: 'TP. Hồ Chí Minh',
+      region: 'Miền Nam',
+      lat: 10.8231,
+      lng: 106.6297,
+      formerProvinces: ['Bình Dương', 'Bà Rịa - Vũng Tàu'],
+    ),
+    VietnamProvince(
+      name: 'Đồng Nai',
+      region: 'Miền Nam',
+      lat: 10.9465,
+      lng: 106.8427,
+      formerProvinces: ['Bình Phước'],
+    ),
+    VietnamProvince(
+      name: 'Tây Ninh',
+      region: 'Miền Nam',
+      lat: 10.5360,
+      lng: 106.4133,
+      formerProvinces: ['Long An'],
+    ),
+    VietnamProvince(
+      name: 'Đồng Tháp',
+      region: 'Miền Nam',
+      lat: 10.3600,
+      lng: 106.3600,
+      formerProvinces: ['Tiền Giang'],
+    ),
+    VietnamProvince(
+      name: 'Vĩnh Long',
+      region: 'Miền Nam',
+      lat: 10.2537,
+      lng: 105.9722,
+      formerProvinces: ['Bến Tre', 'Trà Vinh'],
+    ),
+    VietnamProvince(
+      name: 'Cần Thơ',
+      region: 'Miền Nam',
+      lat: 10.0452,
+      lng: 105.7469,
+      formerProvinces: ['Sóc Trăng', 'Hậu Giang'],
+    ),
+    VietnamProvince(
+      name: 'An Giang',
+      region: 'Miền Nam',
+      lat: 10.0125,
+      lng: 105.0809,
+      formerProvinces: ['Kiên Giang'],
+    ),
+    VietnamProvince(
+      name: 'Cà Mau',
+      region: 'Miền Nam',
+      lat: 9.1768,
+      lng: 105.1524,
+      formerProvinces: ['Bạc Liêu'],
+    ),
   ];
+
+  static const List<({String oldName, String newName})> historicalProvinces = [
+    (oldName: 'Hải Dương', newName: 'Hải Phòng'),
+    (oldName: 'Bắc Giang', newName: 'Bắc Ninh'),
+    (oldName: 'Thái Bình', newName: 'Hưng Yên'),
+    (oldName: 'Hà Nam', newName: 'Ninh Bình'),
+    (oldName: 'Nam Định', newName: 'Ninh Bình'),
+    (oldName: 'Vĩnh Phúc', newName: 'Phú Thọ'),
+    (oldName: 'Hoà Bình', newName: 'Phú Thọ'),
+    (oldName: 'Bắc Kạn', newName: 'Thái Nguyên'),
+    (oldName: 'Yên Bái', newName: 'Lào Cai'),
+    (oldName: 'Hà Giang', newName: 'Tuyên Quang'),
+    (oldName: 'Quảng Bình', newName: 'Quảng Trị'),
+    (oldName: 'Thừa Thiên Huế', newName: 'Huế'),
+    (oldName: 'Quảng Nam', newName: 'Đà Nẵng'),
+    (oldName: 'Kon Tum', newName: 'Quảng Ngãi'),
+    (oldName: 'Ninh Thuận', newName: 'Khánh Hoà'),
+    (oldName: 'Bình Định', newName: 'Gia Lai'),
+    (oldName: 'Phú Yên', newName: 'Đắk Lắk'),
+    (oldName: 'Đắk Nông', newName: 'Lâm Đồng'),
+    (oldName: 'Bình Thuận', newName: 'Lâm Đồng'),
+    (oldName: 'Bình Dương', newName: 'TP. Hồ Chí Minh'),
+    (oldName: 'Bà Rịa - Vũng Tàu', newName: 'TP. Hồ Chí Minh'),
+    (oldName: 'Bình Phước', newName: 'Đồng Nai'),
+    (oldName: 'Long An', newName: 'Tây Ninh'),
+    (oldName: 'Tiền Giang', newName: 'Đồng Tháp'),
+    (oldName: 'Bến Tre', newName: 'Vĩnh Long'),
+    (oldName: 'Trà Vinh', newName: 'Vĩnh Long'),
+    (oldName: 'Sóc Trăng', newName: 'Cần Thơ'),
+    (oldName: 'Hậu Giang', newName: 'Cần Thơ'),
+    (oldName: 'Kiên Giang', newName: 'An Giang'),
+    (oldName: 'Bạc Liêu', newName: 'Cà Mau'),
+  ];
+
+  static const Map<String, String> legacyProvinceMap = {
+    'Hải Dương': 'Hải Phòng',
+    'Bắc Giang': 'Bắc Ninh',
+    'Thái Bình': 'Hưng Yên',
+    'Hà Nam': 'Ninh Bình',
+    'Nam Định': 'Ninh Bình',
+    'Vĩnh Phúc': 'Phú Thọ',
+    'Hoà Bình': 'Phú Thọ',
+    'Hòa Bình': 'Phú Thọ',
+    'Bắc Kạn': 'Thái Nguyên',
+    'Yên Bái': 'Lào Cai',
+    'Hà Giang': 'Tuyên Quang',
+    'Quảng Bình': 'Quảng Trị',
+    'Thừa Thiên Huế': 'Huế',
+    'Thừa Thiên - Huế': 'Huế',
+    'Quảng Nam': 'Đà Nẵng',
+    'Kon Tum': 'Quảng Ngãi',
+    'Ninh Thuận': 'Khánh Hoà',
+    'Bình Định': 'Gia Lai',
+    'Phú Yên': 'Đắk Lắk',
+    'Đắk Nông': 'Lâm Đồng',
+    'Bình Thuận': 'Lâm Đồng',
+    'Bình Dương': 'TP. Hồ Chí Minh',
+    'Bà Rịa - Vũng Tàu': 'TP. Hồ Chí Minh',
+    'Bà Rịa – Vũng Tàu': 'TP. Hồ Chí Minh',
+    'Bà Rịa Vũng Tàu': 'TP. Hồ Chí Minh',
+    'Bình Phước': 'Đồng Nai',
+    'Long An': 'Tây Ninh',
+    'Tiền Giang': 'Đồng Tháp',
+    'Bến Tre': 'Vĩnh Long',
+    'Trà Vinh': 'Vĩnh Long',
+    'Sóc Trăng': 'Cần Thơ',
+    'Hậu Giang': 'Cần Thơ',
+    'Kiên Giang': 'An Giang',
+    'Bạc Liêu': 'Cà Mau',
+    'Thanh Hóa': 'Thanh Hoá',
+    'Khánh Hòa': 'Khánh Hoà',
+    'TP HCM': 'TP. Hồ Chí Minh',
+    'TP.HCM': 'TP. Hồ Chí Minh',
+    'TPHCM': 'TP. Hồ Chí Minh',
+    'Hồ Chí Minh': 'TP. Hồ Chí Minh',
+    'Sài Gòn': 'TP. Hồ Chí Minh',
+  };
+
+  static final Map<String, VietnamProvince> _provinceByName = {
+    for (final p in provinces) p.name: p,
+  };
+
+  static final Map<String, String> _normalizedCurrentMap = {
+    for (final p in provinces) normalizeVietnamese(p.name): p.name,
+  };
+
+  static final Map<String, String> _normalizedLegacyMap = {
+    for (final e in legacyProvinceMap.entries) normalizeVietnamese(e.key): e.value,
+  };
+
+  static final List<({String pattern, String target})> _step1Patterns = (() {
+    final list = <({String pattern, String target})>[
+      for (final p in provinces)
+        (pattern: normalizeVietnamese(p.name), target: p.name),
+      (pattern: 'ho chi minh', target: 'TP. Hồ Chí Minh'),
+      (pattern: 'tp hcm', target: 'TP. Hồ Chí Minh'),
+      (pattern: 'tp.hcm', target: 'TP. Hồ Chí Minh'),
+      (pattern: 'tphcm', target: 'TP. Hồ Chí Minh'),
+      (pattern: 'sai gon', target: 'TP. Hồ Chí Minh'),
+      (pattern: 'nam sach', target: 'Hải Phòng'),
+    ];
+    list.sort((a, b) => b.pattern.length.compareTo(a.pattern.length));
+    return list;
+  })();
+
+  static final List<({String pattern, String target})> _legacyPatterns = (() {
+    final list = <({String pattern, String target})>[
+      for (final e in legacyProvinceMap.entries)
+        (pattern: normalizeVietnamese(e.key), target: e.value),
+    ];
+    list.sort((a, b) => b.pattern.length.compareTo(a.pattern.length));
+    return list;
+  })();
+
+  static String? resolveCurrentProvinceName(String raw) {
+    final norm = normalizeVietnamese(raw);
+    if (norm.isEmpty) return null;
+    return _normalizedCurrentMap[norm] ?? _normalizedLegacyMap[norm];
+  }
+
+  static String migrateProvinceName(String raw) =>
+      resolveCurrentProvinceName(raw) ?? raw.trim();
+
+  static String? matchedFormerProvince(VietnamProvince p, String query) {
+    if (query.trim().isEmpty || matchesVietnameseQuery(p.name, query)) {
+      return null;
+    }
+    for (final former in p.formerProvinces) {
+      if (matchesVietnameseQuery(former, query)) {
+        return former;
+      }
+    }
+    return null;
+  }
 
   static VietnamProvince? findByText(String text) {
     final norm = normalizeVietnamese(text);
     if (norm.isEmpty) return null;
-    for (final p in provinces) {
-      final pNorm = normalizeVietnamese(p.name);
-      if (norm == pNorm || norm.contains(pNorm)) {
-        return p;
+
+    final exact = resolveCurrentProvinceName(text);
+    if (exact != null) return _provinceByName[exact];
+
+    for (final entry in _step1Patterns) {
+      if (norm == entry.pattern || norm.contains(entry.pattern)) {
+        return _provinceByName[entry.target];
       }
     }
-    if (norm.contains('sai gon') || norm.contains('hcm')) {
-      return provinces.firstWhere((p) => p.name == 'TP. Hồ Chí Minh');
-    }
-    if (norm.contains('nam sach')) {
-      return provinces.firstWhere((p) => p.name == 'Hải Dương');
+    for (final entry in _legacyPatterns) {
+      if (norm == entry.pattern || norm.contains(entry.pattern)) {
+        return _provinceByName[entry.target];
+      }
     }
     return null;
   }

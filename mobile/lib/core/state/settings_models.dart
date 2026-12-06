@@ -1298,7 +1298,7 @@ class SpaceSettings {
               role: 'Cần chăm sóc',
               accessLevel: SpaceAccessLevel.viewer,
               phone: '0913.222.444',
-              province: 'Hải Dương',
+              province: 'Hải Phòng',
               birthDate: '12/03',
             ),
           ],
@@ -1314,7 +1314,7 @@ class SpaceSettings {
           clanBranch: 'Chi 2',
           clanSide: 'noi',
           clanHeadName: 'Bác Cả Nguyễn Khắc Cường',
-          clanHometown: 'Xã Đông Sơn, Huyện Chương Mỹ, Hà Nội',
+          clanHometown: 'Xã Đông Sơn, Hà Nội',
           genealogyBookPreface:
               'Cây có cội, nước có nguồn. Cuốn gia phả ghi lại công đức tổ tiên để con cháu đời sau biết cội rễ và gắn kết yêu thương.',
           anniversaryRemindDaysBefore: 3,
@@ -1342,7 +1342,7 @@ class SpaceSettings {
               role: 'Quản trị viên số',
               accessLevel: SpaceAccessLevel.admin,
               phone: '0912.345.678',
-              province: 'Hải Dương',
+              province: 'Hải Phòng',
             ),
             SpaceMember(
               id: 'cm2',
@@ -1354,7 +1354,7 @@ class SpaceSettings {
               accessLevel: SpaceAccessLevel.manager,
               duties: ['treasurer', 'scholarship'],
               phone: '0989.111.222',
-              province: 'Hải Dương',
+              province: 'Hải Phòng',
             ),
             SpaceMember(
               id: 'cm3',

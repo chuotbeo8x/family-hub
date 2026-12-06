@@ -2554,6 +2554,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               maxLines: 2,
               decoration: const InputDecoration(
                 labelText: 'Địa chỉ nhà (đọc cho 115)',
+                hintText: 'Số nhà, đường hoặc thôn, xã/phường, tỉnh/thành phố',
               ),
             ),
             SwitchListTile.adaptive(
@@ -2740,6 +2741,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 maxLines: 3,
                 decoration: const InputDecoration(
                   labelText: 'Quê quán / Địa chỉ Nhà thờ tổ',
+                  hintText: 'Thôn/xóm, xã/phường, tỉnh/thành phố',
                 ),
               ),
               const SizedBox(height: HubSpacing.sm),
