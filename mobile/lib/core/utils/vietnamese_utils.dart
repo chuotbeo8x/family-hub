@@ -21,6 +21,97 @@ String normalizeVietnamese(String input) {
   return s.replaceAll(RegExp(r'\s+'), ' ');
 }
 
+const _vnToneMarks = <String>[
+  '\u0300', // huyền
+  '\u0301', // sắc
+  '\u0309', // hỏi
+  '\u0303', // ngã
+  '\u0323', // nặng
+];
+
+// [không dấu, huyền, sắc, hỏi, ngã, nặng]
+const _vnVowelGroups = <String>[
+  'aàáảãạ',
+  'ăằắẳẵặ',
+  'âầấẩẫậ',
+  'eèéẻẽẹ',
+  'êềếểễệ',
+  'iìíỉĩị',
+  'oòóỏõọ',
+  'ôồốổỗộ',
+  'ơờớởỡợ',
+  'uùúủũụ',
+  'ưừứửữự',
+  'yỳýỷỹỵ',
+  'AÀÁẢÃẠ',
+  'ĂẰẮẲẴẶ',
+  'ÂẦẤẨẪẬ',
+  'EÈÉẺẼẸ',
+  'ÊỀẾỂỄỆ',
+  'IÌÍỈĨỊ',
+  'OÒÓỎÕỌ',
+  'ÔỒỐỔỖỘ',
+  'ƠỜỚỞỠỢ',
+  'UÙÚỦŨỤ',
+  'ƯỪỨỬỮỰ',
+  'YỲÝỶỸỴ',
+];
+
+Map<String, String> _buildVnComposePairs() {
+  final pairs = <String, String>{};
+  for (final group in _vnVowelGroups) {
+    final base = group[0];
+    for (var t = 0; t < _vnToneMarks.length; t++) {
+      pairs['$base${_vnToneMarks[t]}'] = group[t + 1];
+    }
+  }
+  const modifierLinks = <(int baseIdx, String mark, int targetIdx)>[
+    (0, '\u0306', 1), // a -> ă
+    (0, '\u0302', 2), // a -> â
+    (3, '\u0302', 4), // e -> ê
+    (6, '\u0302', 7), // o -> ô
+    (6, '\u031B', 8), // o -> ơ
+    (9, '\u031B', 10), // u -> ư
+  ];
+  for (final caseOffset in const [0, 12]) {
+    for (final (baseIdx, mark, targetIdx) in modifierLinks) {
+      final src = _vnVowelGroups[caseOffset + baseIdx];
+      final dst = _vnVowelGroups[caseOffset + targetIdx];
+      for (var i = 0; i < src.length; i++) {
+        pairs['${src[i]}$mark'] = dst[i];
+      }
+    }
+  }
+  return pairs;
+}
+
+final Map<String, String> _vnComposePairs = _buildVnComposePairs();
+
+/// Chuẩn hoá các tổ hợp nguyên âm + dấu tiếng Việt tách rời (NFD) về dạng
+/// dựng sẵn (NFC) mà không xoá dấu (ví dụ `'a\u0300'` -> `'à'`,
+/// `'o\u031B\u0301'` -> `'ớ'`, `'a\u0323\u0302'` -> `'ậ'`).
+String normalizeVietnameseNfc(String input) {
+  if (input.isEmpty) return input;
+  final out = StringBuffer();
+  String? pending;
+  for (final rune in input.runes) {
+    final ch = String.fromCharCode(rune);
+    if (pending != null) {
+      final combined = _vnComposePairs['$pending$ch'];
+      if (combined != null) {
+        pending = combined;
+        continue;
+      }
+      out.write(pending);
+    }
+    pending = ch;
+  }
+  if (pending != null) {
+    out.write(pending);
+  }
+  return out.toString();
+}
+
 /// Returns true if [haystack] matches [query] ignoring Vietnamese accents and case.
 bool matchesVietnameseQuery(String haystack, String query) {
   final q = normalizeVietnamese(query);

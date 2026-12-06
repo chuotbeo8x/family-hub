@@ -5154,7 +5154,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Xoá mọi bản ghi thuộc Gia đình trên máy (Cá nhân, Dòng họ, Két và dữ
   /// liệu chỉ ở máy giữ nguyên). Cài đặt Gia đình về mặc định của một nhà
   /// trống. Không phát [localChanges], nên bộ đồng bộ không gửi lệnh xoá.
-  void clearFamilyData() {
+  void clearFamilyData({bool clearMediaCache = true}) {
     final prevFamilyId = _authAccount.cloudFamilyId;
     final json = toJson();
     final partial = <String, dynamic>{};
@@ -5235,7 +5235,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     for (final id in alarms) {
       unawaited(alarmService.cancelReminder(id).catchError((Object _) {}));
     }
-    if (prevFamilyId != null && prevFamilyId.isNotEmpty) {
+    if (clearMediaCache && prevFamilyId != null && prevFamilyId.isNotEmpty) {
       final clearCb = onClearSpaceMediaCache;
       if (clearCb != null) {
         clearCb('family', prevFamilyId);
@@ -5252,7 +5252,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Xoá mọi bản ghi thuộc Dòng họ trên máy (Gia đình, Cá nhân, Két và dữ
   /// liệu không thuộc phía họ giữ nguyên). Đặt lại Dòng họ về trạng thái chưa
   /// bật (`hasClan == false`). Không phát [localChanges].
-  void clearClanData() {
+  void clearClanData({bool clearMediaCache = true}) {
     final prevClanId = _authAccount.cloudClanId;
     final json = toJson();
     final clanSide = spaceSettings(AppSpace.clan).clanSide;
@@ -5420,7 +5420,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         _suppressGenealogyListener = false;
       }
     }
-    if (prevClanId != null && prevClanId.isNotEmpty) {
+    if (clearMediaCache && prevClanId != null && prevClanId.isNotEmpty) {
       final clearCb = onClearSpaceMediaCache;
       if (clearCb != null) {
         clearCb('clan', prevClanId);

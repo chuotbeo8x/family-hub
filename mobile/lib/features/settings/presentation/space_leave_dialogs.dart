@@ -47,6 +47,45 @@ String _roleSubtitle(AppSpace space, String level) {
   };
 }
 
+Future<bool> _showSingleLineConfirmDialog({
+  required BuildContext context,
+  required String title,
+  required String message,
+  required String confirmLabel,
+  String cancelLabel = 'Huỷ',
+  bool filledDanger = true,
+}) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: SingleChildScrollView(child: Text(message)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: hubButtonLabel(cancelLabel),
+        ),
+        if (filledDanger)
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.loveRoseDark,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: hubButtonLabel(confirmLabel),
+          )
+        else
+          OutlinedButton(
+            style: hubDangerOutlinedStyle(ctx),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: hubButtonLabel(confirmLabel),
+          ),
+      ],
+    ),
+  );
+  return confirmed == true;
+}
+
 /// Luồng khi người dùng bấm nút `Rời nhà` / `Rời dòng họ`:
 /// 1. Tải danh sách thành viên mới nhất từ server.
 /// 2. Nếu chỉ còn một mình là quản trị -> chuyển thẳng sang luồng Xoá nhà / Xoá họ.
@@ -62,7 +101,6 @@ Future<void> runLeaveSpaceFlow({
   required Future<void> Function({String? successorUid}) onLeave,
   required Future<void> Function({required String confirmName}) onDelete,
 }) async {
-  final isFamily = space == AppSpace.family;
   final List<CloudMemberInfo> members;
   try {
     members = await fetchServerMembers();
@@ -73,7 +111,61 @@ Future<void> runLeaveSpaceFlow({
     return;
   }
   if (!context.mounted) return;
+  await _dispatchMemberBasedLeaveOrDelete(
+    context: context,
+    space: space,
+    state: state,
+    members: members,
+    fetchServerSpaceName: fetchServerSpaceName,
+    onLeave: onLeave,
+    onDelete: onDelete,
+  );
+}
 
+/// Luồng khi người dùng bấm nút `Xoá nhà` / `Xoá họ`:
+/// Kiểm tra danh sách thành viên mới nhất từ server trước; nếu vừa có thành
+/// viên mới vào hoặc đổi quyền, chuyển thẳng sang luồng rời / chọn người quản
+/// lý thay thay vì bắt nhập qua 2 hộp thoại xoá.
+Future<void> runDeleteSpaceFlow({
+  required BuildContext context,
+  required AppSpace space,
+  required FamilyHubState state,
+  required Future<List<CloudMemberInfo>> Function() fetchServerMembers,
+  required Future<String?> Function({bool requireOnline}) fetchServerSpaceName,
+  required Future<void> Function({String? successorUid}) onLeave,
+  required Future<void> Function({required String confirmName}) onDelete,
+}) async {
+  final List<CloudMemberInfo> members;
+  try {
+    members = await fetchServerMembers();
+  } catch (e) {
+    if (context.mounted) {
+      showHubSnackBar(context, cloudErrorMessage(e));
+    }
+    return;
+  }
+  if (!context.mounted) return;
+  await _dispatchMemberBasedLeaveOrDelete(
+    context: context,
+    space: space,
+    state: state,
+    members: members,
+    fetchServerSpaceName: fetchServerSpaceName,
+    onLeave: onLeave,
+    onDelete: onDelete,
+  );
+}
+
+Future<void> _dispatchMemberBasedLeaveOrDelete({
+  required BuildContext context,
+  required AppSpace space,
+  required FamilyHubState state,
+  required List<CloudMemberInfo> members,
+  required Future<String?> Function({bool requireOnline}) fetchServerSpaceName,
+  required Future<void> Function({String? successorUid}) onLeave,
+  required Future<void> Function({required String confirmName}) onDelete,
+}) async {
+  final isFamily = space == AppSpace.family;
   final uid = state.authAccount.cloudUid;
   CloudMemberInfo? me;
   final others = <CloudMemberInfo>[];
@@ -89,7 +181,7 @@ Future<void> runLeaveSpaceFlow({
   final hasOtherAdmin = others.any((m) => m.level == 'admin');
 
   if (isMeAdmin && others.isEmpty) {
-    await runDeleteSpaceFlow(
+    await _runDeleteSpaceConfirmation(
       context: context,
       space: space,
       state: state,
@@ -100,14 +192,14 @@ Future<void> runLeaveSpaceFlow({
   }
 
   if (!isMeAdmin || hasOtherAdmin) {
-    final ok = await showHubDialog(
+    final ok = await _showSingleLineConfirmDialog(
       context: context,
       title: isFamily ? 'Rời nhà?' : 'Rời dòng họ?',
       message: isFamily
           ? 'Bạn sẽ không còn xem hay đồng bộ dữ liệu của nhà này nữa. Dữ liệu cá nhân và Két trên máy vẫn giữ lại.'
           : 'Dữ liệu dòng họ trên máy này sẽ được xoá. Gia đình và mục Cá nhân giữ nguyên.',
       confirmLabel: isFamily ? 'Rời nhà' : 'Rời dòng họ',
-      danger: true,
+      filledDanger: true,
     );
     if (!ok || !context.mounted) return;
     try {
@@ -165,36 +257,18 @@ Future<void> runLeaveSpaceFlow({
   final successorName =
       successor.name.trim().isNotEmpty ? successor.name.trim() : 'Thành viên';
 
-  final confirmed = await showDialog<bool>(
+  final confirmed = await _showSingleLineConfirmDialog(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(
-        isFamily
-            ? 'Trao quyền quản lý cho $successorName và rời nhà?'
-            : 'Trao quyền quản lý cho $successorName và rời dòng họ?',
-      ),
-      content: Text(
-        isFamily
-            ? 'Sau khi rời, $successorName sẽ thành quản trị viên của nhà. Dữ liệu cá nhân và Két trên máy vẫn giữ lại.'
-            : 'Sau khi rời, $successorName sẽ thành quản trị viên số của dòng họ. Gia đình và mục Cá nhân trên máy vẫn giữ lại.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: hubButtonLabel('Huỷ'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: AppTheme.loveRoseDark,
-            foregroundColor: Colors.white,
-          ),
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: hubButtonLabel('Trao quyền và rời'),
-        ),
-      ],
-    ),
+    title: isFamily
+        ? 'Trao quyền quản lý cho $successorName và rời nhà?'
+        : 'Trao quyền quản lý cho $successorName và rời dòng họ?',
+    message: isFamily
+        ? 'Sau khi rời, $successorName sẽ thành quản trị viên của nhà. Dữ liệu cá nhân và Két trên máy vẫn giữ lại.'
+        : 'Sau khi rời, $successorName sẽ thành quản trị viên số của dòng họ. Gia đình và mục Cá nhân trên máy vẫn giữ lại.',
+    confirmLabel: 'Trao quyền và rời',
+    filledDanger: true,
   );
-  if (confirmed != true || !context.mounted) return;
+  if (!confirmed || !context.mounted) return;
 
   try {
     await onLeave(successorUid: successor.uid);
@@ -216,7 +290,7 @@ Future<void> runLeaveSpaceFlow({
 /// Luồng xoá vĩnh viễn không gian gồm 2 bước:
 /// 1. Cảnh báo các dữ liệu sẽ mất trên máy chủ và các phần giữ lại trên máy.
 /// 2. Nhập chính xác tên nhà / dòng họ hiện tại mới mở khoá nút Xoá.
-Future<void> runDeleteSpaceFlow({
+Future<void> _runDeleteSpaceConfirmation({
   required BuildContext context,
   required AppSpace space,
   required FamilyHubState state,
@@ -241,7 +315,7 @@ Future<void> runDeleteSpaceFlow({
       ? serverName
       : (localName.isNotEmpty ? localName : defaultName);
 
-  final step1 = await showHubDialog(
+  final step1 = await _showSingleLineConfirmDialog(
     context: context,
     title: isFamily ? 'Xoá nhà?' : 'Xoá họ?',
     message: isFamily
@@ -249,7 +323,7 @@ Future<void> runDeleteSpaceFlow({
         : 'Toàn bộ dữ liệu đồng bộ của dòng họ trên máy chủ, mã mời họ và ảnh trong họ sẽ bị xoá vĩnh viễn và không thể khôi phục.\n\nDữ liệu Cá nhân, Két và Gia đình trên máy này vẫn được giữ lại.',
     confirmLabel: 'Tiếp tục',
     cancelLabel: 'Huỷ',
-    danger: true,
+    filledDanger: false,
   );
   if (!step1 || !context.mounted) return;
 
@@ -301,8 +375,8 @@ class _DeleteSpaceConfirmDialogState extends State<_DeleteSpaceConfirmDialog> {
   }
 
   bool get _matches =>
-      _ctrl.text.trim().toLowerCase() ==
-      widget.expectedName.trim().toLowerCase();
+      normalizeVietnameseNfc(_ctrl.text).trim().toLowerCase() ==
+      normalizeVietnameseNfc(widget.expectedName).trim().toLowerCase();
 
   @override
   Widget build(BuildContext context) {
@@ -347,8 +421,10 @@ class _DeleteSpaceConfirmDialogState extends State<_DeleteSpaceConfirmDialog> {
                   : AppTheme.loveRose.withValues(alpha: 0.25),
             ),
           ),
-          onPressed:
-              _matches ? () => Navigator.of(context).pop(_ctrl.text.trim()) : null,
+          onPressed: _matches
+              ? () => Navigator.of(context)
+                  .pop(normalizeVietnameseNfc(_ctrl.text).trim())
+              : null,
           child: hubButtonLabel(actionLabel),
         ),
       ],

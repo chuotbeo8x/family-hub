@@ -131,6 +131,22 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
   String? _seniorTargetPersonId;
   bool _inviteBusy = false;
   bool _leaveBusy = false;
+  int _leaveRemotePending = 0;
+
+  bool get _leaveWaiting => _leaveRemotePending > 0;
+
+  Future<T> _trackLeaveRemote<T>(Future<T> Function() action) async {
+    if (mounted) {
+      setState(() => _leaveRemotePending++);
+    }
+    try {
+      return await action();
+    } finally {
+      if (mounted) {
+        setState(() => _leaveRemotePending--);
+      }
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -365,12 +381,18 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
         context: context,
         space: AppSpace.family,
         state: state,
-        fetchServerMembers: cloud.family.fetchServerMembers,
-        fetchServerSpaceName: cloud.family.fetchServerSpaceName,
-        onLeave: ({String? successorUid}) =>
-            cloud.family.leaveFamily(successorUid: successorUid),
-        onDelete: ({required String confirmName}) =>
-            cloud.family.deleteFamily(confirmName: confirmName),
+        fetchServerMembers: () =>
+            _trackLeaveRemote(cloud.family.fetchServerMembers),
+        fetchServerSpaceName: ({bool requireOnline = false}) =>
+            _trackLeaveRemote(
+          () => cloud.family.fetchServerSpaceName(requireOnline: requireOnline),
+        ),
+        onLeave: ({String? successorUid}) => _trackLeaveRemote(
+          () => cloud.family.leaveFamily(successorUid: successorUid),
+        ),
+        onDelete: ({required String confirmName}) => _trackLeaveRemote(
+          () => cloud.family.deleteFamily(confirmName: confirmName),
+        ),
       );
     } finally {
       if (mounted) setState(() => _leaveBusy = false);
@@ -385,9 +407,18 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
         context: context,
         space: AppSpace.family,
         state: state,
-        fetchServerSpaceName: cloud.family.fetchServerSpaceName,
-        onDelete: ({required String confirmName}) =>
-            cloud.family.deleteFamily(confirmName: confirmName),
+        fetchServerMembers: () =>
+            _trackLeaveRemote(cloud.family.fetchServerMembers),
+        fetchServerSpaceName: ({bool requireOnline = false}) =>
+            _trackLeaveRemote(
+          () => cloud.family.fetchServerSpaceName(requireOnline: requireOnline),
+        ),
+        onLeave: ({String? successorUid}) => _trackLeaveRemote(
+          () => cloud.family.leaveFamily(successorUid: successorUid),
+        ),
+        onDelete: ({required String confirmName}) => _trackLeaveRemote(
+          () => cloud.family.deleteFamily(confirmName: confirmName),
+        ),
       );
     } finally {
       if (mounted) setState(() => _leaveBusy = false);
@@ -838,12 +869,18 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
                   minimumSize:
                       const WidgetStatePropertyAll(Size(double.infinity, 48)),
                 ),
-                icon: Icon(
-                  soloAdmin
-                      ? Icons.delete_forever_rounded
-                      : Icons.exit_to_app_rounded,
-                  size: 18,
-                ),
+                icon: _leaveWaiting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        soloAdmin
+                            ? Icons.delete_forever_rounded
+                            : Icons.exit_to_app_rounded,
+                        size: 18,
+                      ),
                 label: hubButtonLabel(soloAdmin ? 'Xoá nhà' : 'Rời nhà'),
                 onPressed: _leaveBusy
                     ? null

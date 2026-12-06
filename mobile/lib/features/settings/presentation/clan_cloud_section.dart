@@ -47,7 +47,23 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
   Stream<AuthUser?>? _userChanges;
   bool _busy = false;
   bool _leaveBusy = false;
+  int _leaveRemotePending = 0;
   String _invitePresetLevel = 'member';
+
+  bool get _leaveWaiting => _leaveRemotePending > 0;
+
+  Future<T> _trackLeaveRemote<T>(Future<T> Function() action) async {
+    if (mounted) {
+      setState(() => _leaveRemotePending++);
+    }
+    try {
+      return await action();
+    } finally {
+      if (mounted) {
+        setState(() => _leaveRemotePending--);
+      }
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -252,12 +268,17 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
         context: context,
         space: AppSpace.clan,
         state: state,
-        fetchServerMembers: clan.fetchServerMembers,
-        fetchServerSpaceName: clan.fetchServerSpaceName,
-        onLeave: ({String? successorUid}) =>
-            clan.leaveClan(successorUid: successorUid),
-        onDelete: ({required String confirmName}) =>
-            clan.deleteClan(confirmName: confirmName),
+        fetchServerMembers: () => _trackLeaveRemote(clan.fetchServerMembers),
+        fetchServerSpaceName: ({bool requireOnline = false}) =>
+            _trackLeaveRemote(
+          () => clan.fetchServerSpaceName(requireOnline: requireOnline),
+        ),
+        onLeave: ({String? successorUid}) => _trackLeaveRemote(
+          () => clan.leaveClan(successorUid: successorUid),
+        ),
+        onDelete: ({required String confirmName}) => _trackLeaveRemote(
+          () => clan.deleteClan(confirmName: confirmName),
+        ),
       );
     } finally {
       if (mounted) setState(() => _leaveBusy = false);
@@ -273,9 +294,17 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
         context: context,
         space: AppSpace.clan,
         state: state,
-        fetchServerSpaceName: clan.fetchServerSpaceName,
-        onDelete: ({required String confirmName}) =>
-            clan.deleteClan(confirmName: confirmName),
+        fetchServerMembers: () => _trackLeaveRemote(clan.fetchServerMembers),
+        fetchServerSpaceName: ({bool requireOnline = false}) =>
+            _trackLeaveRemote(
+          () => clan.fetchServerSpaceName(requireOnline: requireOnline),
+        ),
+        onLeave: ({String? successorUid}) => _trackLeaveRemote(
+          () => clan.leaveClan(successorUid: successorUid),
+        ),
+        onDelete: ({required String confirmName}) => _trackLeaveRemote(
+          () => clan.deleteClan(confirmName: confirmName),
+        ),
       );
     } finally {
       if (mounted) setState(() => _leaveBusy = false);
@@ -698,12 +727,18 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
                       Size(double.infinity, 48),
                     ),
                   ),
-                  icon: Icon(
-                    soloAdmin
-                        ? Icons.delete_forever_rounded
-                        : Icons.exit_to_app_rounded,
-                    size: 18,
-                  ),
+                  icon: _leaveWaiting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Icon(
+                          soloAdmin
+                              ? Icons.delete_forever_rounded
+                              : Icons.exit_to_app_rounded,
+                          size: 18,
+                        ),
                   label: hubButtonLabel(soloAdmin ? 'Xoá họ' : 'Rời dòng họ'),
                   onPressed: _leaveBusy
                       ? null
@@ -720,7 +755,13 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
                   Size(double.infinity, 48),
                 ),
               ),
-              icon: const Icon(Icons.exit_to_app_rounded, size: 18),
+              icon: _leaveWaiting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.exit_to_app_rounded, size: 18),
               label: hubButtonLabel('Rời dòng họ'),
               onPressed: _leaveBusy ? null : () => _leaveClan(cloud, state),
             ),

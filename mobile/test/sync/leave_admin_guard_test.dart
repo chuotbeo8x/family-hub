@@ -61,6 +61,69 @@ class _PlainRemoteStore implements RemoteStore {
       _inner.getDoc(collectionPath, id);
 }
 
+class _GatedRemoteStore
+    implements RemoteStore, StrictOnlineRemoteStore, ServerReadableRemoteStore {
+  _GatedRemoteStore(this._inner);
+
+  final MemoryRemoteStore _inner;
+  bool pauseMembersWatch = false;
+  Completer<void>? pendingMembersFetch;
+
+  @override
+  Future<void> apply(List<RemoteOp> ops, {required String deviceId}) =>
+      _inner.apply(ops, deviceId: deviceId);
+
+  @override
+  Future<void> applySingleCreateStrictOnline({
+    required String collectionPath,
+    required String docId,
+    required Map<String, dynamic> data,
+    required String deviceId,
+  }) =>
+      _inner.applySingleCreateStrictOnline(
+        collectionPath: collectionPath,
+        docId: docId,
+        data: data,
+        deviceId: deviceId,
+      );
+
+  @override
+  Future<Map<String, Map<String, dynamic>>> fetchAll(
+    String collectionPath, {
+    bool serverOnly = false,
+    QueryFilter? filter,
+  }) async {
+    if (serverOnly &&
+        collectionPath.endsWith('/members') &&
+        pendingMembersFetch != null) {
+      await pendingMembersFetch!.future;
+    }
+    return _inner.fetchAll(
+      collectionPath,
+      serverOnly: serverOnly,
+      filter: filter,
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>?> getDoc(String collectionPath, String id) =>
+      _inner.getDoc(collectionPath, id);
+
+  @override
+  Future<Map<String, dynamic>?> getDocServerOnly(String path, String id) =>
+      _inner.getDocServerOnly(path, id);
+
+  @override
+  Stream<List<RemoteChange>> watch(
+    String collectionPath, {
+    QueryFilter? filter,
+  }) {
+    final stream = _inner.watch(collectionPath, filter: filter);
+    if (!collectionPath.endsWith('/members')) return stream;
+    return stream.where((_) => !pauseMembersWatch);
+  }
+}
+
 // ignore: subtype_of_sealed_class
 class _FailingDocRef extends Fake
     implements DocumentReference<Map<String, dynamic>> {
@@ -126,6 +189,7 @@ class _Device {
   final store = MemoryKeyValueStore();
   final syncStore = MemoryKeyValueStore();
   final List<MemoryRemoteStore> _cloudRemotes = [];
+  final List<_GatedRemoteStore> _gatedRemotes = [];
   late FamilyHubState state;
   late CloudServices cloud;
   late MemoryRemoteStore remote;
@@ -137,10 +201,23 @@ class _Device {
     }
   }
 
+  void setPauseMembersWatch(bool value) {
+    for (final g in _gatedRemotes) {
+      g.pauseMembersWatch = value;
+    }
+  }
+
+  void setPendingMembersFetch(Completer<void>? completer) {
+    for (final g in _gatedRemotes) {
+      g.pendingMembersFetch = completer;
+    }
+  }
+
   Future<void> init({
     String? fullName,
     String? familyName,
     String? clanName,
+    bool gatedRemote = false,
   }) async {
     state = FamilyHubState(storage: store);
     state.completeOnboardingCreateNew(
@@ -159,6 +236,11 @@ class _Device {
       remoteFactory: (deviceId) {
         final r = MemoryRemoteStore.client(backend, deviceId);
         _cloudRemotes.add(r);
+        if (gatedRemote) {
+          final g = _GatedRemoteStore(r);
+          _gatedRemotes.add(g);
+          return g;
+        }
         return r;
       },
     );
@@ -480,6 +562,17 @@ void main() {
         expect(mapped.messageVi, isNotEmpty);
         expect(_emojiRegex.hasMatch(mapped.messageVi), isFalse);
         expect(cloudErrorMessage(mapped), mapped.messageVi);
+      }
+
+      // Minor #4: lỗi fetch trên trình duyệt Web ('TypeError: Failed to fetch')
+      for (final rawWebErr in [
+        StateError('TypeError: Failed to fetch'),
+        Exception('ClientException: Failed to fetch, uri=https://example.com'),
+      ]) {
+        final mapped = await captureError(rawWebErr);
+        expect(mapped.code, 'unavailable');
+        expect(mapped.messageVi, 'Chưa có mạng. Kết nối rồi thử lại.');
+        expect(cloudErrorMessage(mapped), 'Chưa có mạng. Kết nối rồi thử lại.');
       }
     });
   });
@@ -1122,6 +1215,141 @@ void main() {
       await b.dispose();
       await c.dispose();
     });
+
+    test(
+        'Minor #2: MemorySpaceMembershipClient khớp tên xác nhận dạng NFD tiếng Việt và vẫn phân biệt dấu',
+        () async {
+      final clock = _Clock();
+      final backend = MemoryBackend(clock: clock.call);
+      final storage = MemoryStorageBackend();
+      final a = _Device('A', backend, storage, clock);
+      await a.init(
+        fullName: 'Admin A',
+        familyName: 'Nhà Ở Chợ Mới',
+        clanName: 'Họ Trần Văn Đặng',
+      );
+      final ua = await _signInUnique(a.auth, 0);
+      final fid = await a.cloud.family.createFamily(ua);
+      final cid = await a.cloud.clan!.createClan(ua);
+      await _settle();
+
+      // Chuỗi không dấu vẫn bị từ chối (không xoá dấu).
+      await expectLater(
+        a.cloud.family.deleteFamily(confirmName: 'Nha O Cho Moi'),
+        throwsA(
+          isA<MembershipCallFailureException>()
+              .having((e) => e.code, 'code', 'invalid-argument'),
+        ),
+      );
+      await expectLater(
+        a.cloud.clan!.deleteClan(confirmName: 'Ho Tran Van Dang'),
+        throwsA(
+          isA<MembershipCallFailureException>()
+              .having((e) => e.code, 'code', 'invalid-argument'),
+        ),
+      );
+
+      // Chuỗi NFD (từ macOS Web, bao gồm dấu kép ccc 216/220/230) khớp bình thường.
+      expect(normalizeVietnameseNfc('a\u0300'), 'à');
+      expect(normalizeVietnameseNfc('o\u031B\u0301'), 'ớ');
+      expect(normalizeVietnameseNfc('a\u0323\u0302'), 'ậ');
+      expect(normalizeVietnameseNfc('A\u0323\u0306'), 'Ặ');
+      expect(normalizeVietnameseNfc('o\u031B\u0323'), 'ợ');
+      expect(normalizeVietnameseNfc('a\u0300'), isNot('a'));
+
+      await a.cloud.family.deleteFamily(
+        confirmName: 'Nha\u0300 O\u031B\u0309 Cho\u031B\u0323 Mo\u031B\u0301i',
+      );
+      expect(await a.remote.getDoc('families', fid), isNull);
+
+      await a.cloud.clan!.deleteClan(
+        confirmName: 'ho\u0323 tra\u0302\u0300n va\u0306n đa\u0323\u0306ng',
+      );
+      expect(await a.remote.getDoc('clans', cid), isNull);
+
+      await a.dispose();
+    });
+
+    test(
+        'Minor #5: _clearLocal không gọi onClearSpaceMediaCache thừa lần 2; gọi đơn lẻ clearFamilyData/clearClanData vẫn dọn bình thường',
+        () async {
+      final clock = _Clock();
+      final backend = MemoryBackend(clock: clock.call);
+      final storage = MemoryStorageBackend();
+      final a = _Device('A', backend, storage, clock);
+      final b = _Device('B', backend, storage, clock);
+      await a.init(fullName: 'A', familyName: 'Nhà A', clanName: 'Họ A');
+      await b.init(fullName: 'B', familyName: 'Nhà B');
+      final ua = await _signInUnique(a.auth, 0);
+      final ub = await _signInUnique(b.auth, 1);
+
+      final fid = await a.cloud.family.createFamily(ua);
+      final famCode = await a.cloud.family.createInviteCode();
+      await b.cloud.family.joinWithCode(ub, famCode);
+      await a.cloud.clan!.createClan(ua);
+      await _settle();
+
+      await a.remote.apply([
+        UpsertOp('families/$fid/members', ub.uid, {'level': 'admin'}, merge: true),
+        UpsertOp('families/$fid/members', ua.uid, {'level': 'member'}, merge: true),
+      ], deviceId: 'srv');
+      await _settle();
+
+      final cbCalls = <(String, String)>[];
+      a.state.onClearSpaceMediaCache = (scope, id) {
+        cbCalls.add((scope, id));
+      };
+
+      await a.cloud.family.leaveFamily();
+      expect(cbCalls, isEmpty);
+
+      await a.cloud.clan!.deleteClan(confirmName: 'Họ A');
+      expect(cbCalls, isEmpty);
+
+      // Ngược lại: deleteFamily và leaveClan cũng không gọi thừa lần 2.
+      final c = _Device('C', backend, storage, clock);
+      await c.init(fullName: 'C', familyName: 'Nhà C', clanName: 'Họ C');
+      final uc = await _signInUnique(c.auth, 2);
+      await c.cloud.family.createFamily(uc);
+      final cid2 = await c.cloud.clan!.createClan(uc);
+      final clanCode2 = await c.cloud.clan!.createClanInvite();
+      await b.cloud.clan!.joinClanWithCode(ub, clanCode2);
+      await _settle();
+      await c.remote.apply([
+        UpsertOp('clans/$cid2/members', ub.uid, {'level': 'admin'}, merge: true),
+        UpsertOp('clans/$cid2/members', uc.uid, {'level': 'member'}, merge: true),
+      ], deviceId: 'srv');
+      await _settle();
+
+      final cbCallsC = <(String, String)>[];
+      c.state.onClearSpaceMediaCache = (scope, id) {
+        cbCallsC.add((scope, id));
+      };
+      await c.cloud.family.deleteFamily(confirmName: 'Nhà C');
+      await c.cloud.clan!.leaveClan();
+      expect(cbCallsC, isEmpty);
+
+      // Gọi đơn lẻ clearFamilyData / clearClanData vẫn kích hoạt onClearSpaceMediaCache.
+      final d = _Device('D', backend, storage, clock);
+      await d.init(fullName: 'D', familyName: 'Nhà D', clanName: 'Họ D');
+      final ud = await _signInUnique(d.auth, 3);
+      final fidD = await d.cloud.family.createFamily(ud);
+      final cidD = await d.cloud.clan!.createClan(ud);
+      await _settle();
+      final cbCallsD = <(String, String)>[];
+      d.state.onClearSpaceMediaCache = (scope, id) {
+        cbCallsD.add((scope, id));
+      };
+      d.state.clearFamilyData();
+      expect(cbCallsD, [('family', fidD)]);
+      d.state.clearClanData();
+      expect(cbCallsD, [('family', fidD), ('clan', cidD)]);
+
+      await a.dispose();
+      await b.dispose();
+      await c.dispose();
+      await d.dispose();
+    });
   });
 
   group('4. Giao diện Rời / Trao quyền / Xoá nhà & Xoá họ', () {
@@ -1556,6 +1784,8 @@ void main() {
 
       await _tapText(t, 'Xoá nhà');
       expect(find.text('Xoá nhà?'), findsOneWidget);
+      _expectSingleLineFitted(t, 'Huỷ');
+      _expectSingleLineFitted(t, 'Tiếp tục');
       _expectSingleLineRendered(t, 'Huỷ');
       _expectSingleLineRendered(t, 'Tiếp tục');
       _expectNoEmojiInTree(t);
@@ -1579,6 +1809,8 @@ void main() {
 
       await _tapText(t, 'Xoá họ');
       expect(find.text('Xoá họ?'), findsOneWidget);
+      _expectSingleLineFitted(t, 'Huỷ');
+      _expectSingleLineFitted(t, 'Tiếp tục');
       _expectSingleLineRendered(t, 'Huỷ');
       _expectSingleLineRendered(t, 'Tiếp tục');
       _expectNoEmojiInTree(t);
@@ -1631,6 +1863,53 @@ void main() {
       await _tapText(t, 'Cháu Đích Tôn B');
       expect(find.text('Trao quyền và rời'), findsOneWidget);
       _expectSingleLineFitted(t, 'Trao quyền và rời');
+      _expectNoEmojiInTree(t);
+      expect(t.takeException(), isNull);
+      await _tapText(t, 'Huỷ');
+
+      // 3. Minor #1: dialog 'Rời nhà?' và 'Rời dòng họ?' (khi còn admin khác)
+      // dùng hubButtonLabel (FittedBox, maxLines: 1, softWrap: false, 0 overflow).
+      await _await(
+        t,
+        a.remote.apply([
+          UpsertOp(
+            'families/${a.state.cloudFamilyId}/members',
+            ub.uid,
+            {'level': 'admin'},
+            merge: true,
+          ),
+          UpsertOp(
+            'clans/${a.state.cloudClanId}/members',
+            ub.uid,
+            {'level': 'admin'},
+            merge: true,
+          ),
+        ], deviceId: 'srv'),
+      );
+      await _pumpSettle(t);
+
+      await t.pumpWidget(
+        await hostSection(a, const AccountSyncSection(), senior: true),
+      );
+      await _pumpSettle(t);
+      await _tapText(t, 'Rời nhà');
+      expect(find.text('Rời nhà?'), findsOneWidget);
+      _expectSingleLineFitted(t, 'Huỷ');
+      _expectSingleLineFitted(t, 'Rời nhà');
+      _expectSingleLineRendered(t, 'Rời nhà');
+      _expectNoEmojiInTree(t);
+      expect(t.takeException(), isNull);
+      await _tapText(t, 'Huỷ');
+
+      await t.pumpWidget(
+        await hostSection(a, const ClanCloudSection(), senior: true),
+      );
+      await _pumpSettle(t);
+      await _tapText(t, 'Rời dòng họ');
+      expect(find.text('Rời dòng họ?'), findsOneWidget);
+      _expectSingleLineFitted(t, 'Huỷ');
+      _expectSingleLineFitted(t, 'Rời dòng họ');
+      _expectSingleLineRendered(t, 'Rời dòng họ');
       _expectNoEmojiInTree(t);
       expect(t.takeException(), isNull);
       await _tapText(t, 'Huỷ');
@@ -1941,6 +2220,251 @@ void main() {
       expect(await _await(t, a.remote.getDoc('clans', cid)), isNull);
 
       await _await(t, a.dispose());
+    });
+
+    testWidgets(
+        'Minor #2 (UI): dán tên NFD tiếng Việt vào ô xác nhận mở khoá nút Xoá nhà / Xoá họ và xoá thành công',
+        (t) async {
+      await t.binding.setSurfaceSize(const Size(800, 1600));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+
+      final clock = _Clock();
+      final backend = MemoryBackend(clock: clock.call);
+      final storage = MemoryStorageBackend();
+      final a = _Device('A', backend, storage, clock);
+      await _await(
+        t,
+        a.init(
+          fullName: 'Admin A',
+          familyName: 'Nhà Ở Chợ Mới',
+          clanName: 'Họ Trần Văn Đặng',
+        ),
+      );
+      final ua = await _await(t, _signInUnique(a.auth, 0));
+      final fid = await _await(t, a.cloud.family.createFamily(ua));
+      final cid = await _await(t, a.cloud.clan!.createClan(ua));
+      await _pumpSettle(t);
+
+      // Gia đình: dán NFD -> mở khoá nút Xoá nhà -> xoá thành công.
+      await t.pumpWidget(await hostSection(a, const AccountSyncSection()));
+      await _pumpSettle(t);
+      await _tapText(t, 'Xoá nhà');
+      await _tapText(t, 'Tiếp tục');
+      final confirmFamFinder = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, 'Xoá nhà'),
+      );
+      await t.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'Nha\u0300 O\u031B\u0309 Cho\u031B\u0323 Mo\u031B\u0301i',
+      );
+      await _pumpSettle(t);
+      expect(t.widget<FilledButton>(confirmFamFinder).onPressed, isNotNull);
+      await t.tap(confirmFamFinder);
+      await _pumpSettle(t, until: () => !a.state.isCloudBound);
+      expect(await _await(t, a.remote.getDoc('families', fid)), isNull);
+
+      // Dòng họ: dán NFD -> mở khoá nút Xoá họ -> xoá thành công.
+      await t.pumpWidget(await hostSection(a, const ClanCloudSection()));
+      await _pumpSettle(t);
+      await _tapText(t, 'Xoá họ');
+      await _tapText(t, 'Tiếp tục');
+      final confirmClanFinder = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, 'Xoá họ'),
+      );
+      await t.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'Ho\u0323 Tra\u0302\u0300n Va\u0306n Đa\u0323\u0306ng',
+      );
+      await _pumpSettle(t);
+      expect(t.widget<FilledButton>(confirmClanFinder).onPressed, isNotNull);
+      await t.tap(confirmClanFinder);
+      await _pumpSettle(t, until: () => !a.state.isClanCloudBound);
+      expect(await _await(t, a.remote.getDoc('clans', cid)), isNull);
+
+      await _await(t, a.dispose());
+    });
+
+    testWidgets(
+        'Minor #3 (UI): nút đang là Xoá nhà / Xoá họ nhưng vừa có B vào trên server -> bấm chuyển thẳng sang Chọn người quản lý thay',
+        (t) async {
+      await t.binding.setSurfaceSize(const Size(800, 1600));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+
+      final clock = _Clock();
+      final backend = MemoryBackend(clock: clock.call);
+      final storage = MemoryStorageBackend();
+      final a = _Device('A', backend, storage, clock);
+      final b = _Device('B', backend, storage, clock);
+      await _await(
+        t,
+        a.init(
+          fullName: 'Quản Trị A',
+          familyName: 'Nhà A',
+          clanName: 'Họ A',
+          gatedRemote: true,
+        ),
+      );
+      await _await(t, b.init(fullName: 'Thành Viên B'));
+
+      final ua = await _await(t, _signInUnique(a.auth, 0));
+      final ub = await _await(t, _signInUnique(b.auth, 1));
+      final fid = await _await(t, a.cloud.family.createFamily(ua));
+      final famCode = await _await(t, a.cloud.family.createInviteCode());
+      final cid = await _await(t, a.cloud.clan!.createClan(ua));
+      final clanCode = await _await(t, a.cloud.clan!.createClanInvite());
+      await _pumpSettle(t);
+
+      // Tạm chặn watch members của A để UI vẫn hiển thị Xoá nhà / Xoá họ,
+      // trong khi B vừa vào nhà & họ trên server.
+      a.setPauseMembersWatch(true);
+      await _await(t, b.cloud.family.joinWithCode(ub, famCode));
+      await _await(t, b.cloud.clan!.joinClanWithCode(ub, clanCode));
+      await _pumpSettle(t);
+
+      // --- Gia đình ---
+      await t.pumpWidget(await hostSection(a, const AccountSyncSection()));
+      await _pumpSettle(t);
+      expect(find.widgetWithText(OutlinedButton, 'Xoá nhà'), findsOneWidget);
+
+      await _tapText(t, 'Xoá nhà');
+      expect(find.text('Xoá nhà?'), findsNothing);
+      expect(find.text('Chọn người quản lý nhà thay bạn'), findsOneWidget);
+      await _tapText(t, 'Thành Viên B');
+      await _tapText(t, 'Trao quyền và rời');
+      await _pumpSettle(t, until: () => !a.state.isCloudBound);
+      expect(
+        (await _await(t, a.remote.getDoc('families/$fid/members', ub.uid)))?[
+            'level'],
+        'admin',
+      );
+
+      // --- Dòng họ ---
+      await t.pumpWidget(await hostSection(a, const ClanCloudSection()));
+      await _pumpSettle(t);
+      expect(find.widgetWithText(OutlinedButton, 'Xoá họ'), findsOneWidget);
+
+      await _tapText(t, 'Xoá họ');
+      expect(find.text('Xoá họ?'), findsNothing);
+      expect(find.text('Chọn người quản lý họ thay bạn'), findsOneWidget);
+      await _tapText(t, 'Thành Viên B');
+      await _tapText(t, 'Trao quyền và rời');
+      await _pumpSettle(t, until: () => !a.state.isClanCloudBound);
+      expect(
+        (await _await(t, a.remote.getDoc('clans/$cid/members', ub.uid)))?[
+            'level'],
+        'admin',
+      );
+
+      await _await(t, a.dispose());
+      await _await(t, b.dispose());
+    });
+
+    testWidgets(
+        'Minor #6 (UI): nút Xoá nhà / Rời nhà / Xoá họ / Rời dòng họ hiện spinner 18x18 khi đang chờ tra máy chủ (_leaveBusy)',
+        (t) async {
+      await t.binding.setSurfaceSize(const Size(800, 1600));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+
+      final clock = _Clock();
+      final backend = MemoryBackend(clock: clock.call);
+      final storage = MemoryStorageBackend();
+      final a = _Device('A', backend, storage, clock);
+      final b = _Device('B', backend, storage, clock);
+      await _await(
+        t,
+        a.init(
+          fullName: 'Quản Trị A',
+          familyName: 'Nhà Spinner',
+          clanName: 'Họ Spinner',
+          gatedRemote: true,
+        ),
+      );
+      await _await(t, b.init(fullName: 'Thành Viên B'));
+
+      final ua = await _await(t, _signInUnique(a.auth, 0));
+      final ub = await _await(t, _signInUnique(b.auth, 1));
+      await _await(t, a.cloud.family.createFamily(ua));
+      await _await(t, a.cloud.clan!.createClan(ua));
+      await _pumpSettle(t);
+
+      Future<void> checkBusySpinner(String label) async {
+        final completer = Completer<void>();
+        a.setPendingMembersFetch(completer);
+        final btnFinder = find.widgetWithText(OutlinedButton, label);
+        expect(btnFinder, findsOneWidget);
+        await t.ensureVisible(btnFinder);
+        await t.pump();
+        await t.tap(btnFinder);
+        await t.pump();
+
+        expect(
+          find.descendant(
+            of: btnFinder,
+            matching: find.byType(CircularProgressIndicator),
+          ),
+          findsOneWidget,
+          reason: '"$label" phải hiện spinner khi _leaveBusy == true',
+        );
+        expect(t.widget<OutlinedButton>(btnFinder).onPressed, isNull);
+        final spinnerBox = t.widget<SizedBox>(
+          find.ancestor(
+            of: find.descendant(
+              of: btnFinder,
+              matching: find.byType(CircularProgressIndicator),
+            ),
+            matching: find.byType(SizedBox),
+          ).first,
+        );
+        expect(spinnerBox.width, 18);
+        expect(spinnerBox.height, 18);
+
+        completer.completeError(const RemoteOfflineException());
+        a.setPendingMembersFetch(null);
+        await _pumpSettle(t);
+        expect(
+          find.descendant(
+            of: btnFinder,
+            matching: find.byType(CircularProgressIndicator),
+          ),
+          findsNothing,
+        );
+        expect(t.widget<OutlinedButton>(btnFinder).onPressed, isNotNull);
+      }
+
+      // 1. Solo admin: Xoá nhà & Xoá họ
+      await t.pumpWidget(await hostSection(a, const AccountSyncSection()));
+      await _pumpSettle(t);
+      await checkBusySpinner('Xoá nhà');
+
+      await t.pumpWidget(await hostSection(a, const ClanCloudSection()));
+      await _pumpSettle(t);
+      await checkBusySpinner('Xoá họ');
+
+      // 2. Có B: Rời nhà & Rời dòng họ
+      final famCode = await _await(t, a.cloud.family.createInviteCode());
+      await _await(t, b.cloud.family.joinWithCode(ub, famCode));
+      final clanCode = await _await(t, a.cloud.clan!.createClanInvite());
+      await _await(t, b.cloud.clan!.joinClanWithCode(ub, clanCode));
+      await _pumpSettle(t);
+
+      await t.pumpWidget(await hostSection(a, const AccountSyncSection()));
+      await _pumpSettle(t);
+      await checkBusySpinner('Rời nhà');
+
+      await t.pumpWidget(await hostSection(a, const ClanCloudSection()));
+      await _pumpSettle(t);
+      await checkBusySpinner('Rời dòng họ');
+
+      await _await(t, a.dispose());
+      await _await(t, b.dispose());
     });
   });
 }

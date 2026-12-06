@@ -689,13 +689,18 @@ class CloudFamilyService {
   Future<void> _clearLocal(String? fid) async {
     _activeInvite.value = null;
     await _sync.stop();
+    var clearedMedia = false;
     if (fid != null) {
       await _sync.forgetShadow(fid);
       if (fid.isNotEmpty) {
-        await _state.mediaService?.clearLocalCacheForSpace('family', fid);
+        final media = _state.mediaService;
+        if (media != null) {
+          await media.clearLocalCacheForSpace('family', fid);
+          clearedMedia = true;
+        }
       }
     }
-    _state.clearFamilyData();
+    _state.clearFamilyData(clearMediaCache: !clearedMedia);
     _state.unbindCloudIdentity();
     await _state.flushPersistence();
   }

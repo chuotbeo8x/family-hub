@@ -9,6 +9,7 @@ import '../media/storage_backend.dart';
 import '../sync/memory_remote_store.dart';
 import '../sync/remote_store.dart';
 import '../sync/sync_routes.dart';
+import '../utils/vietnamese_utils.dart';
 import 'invite_redeem_client.dart';
 
 export 'invite_redeem_client.dart' show CallableInvoker;
@@ -99,6 +100,7 @@ class CloudFunctionsMembershipClient implements SpaceMembershipClient {
       final raw = e.toString().toLowerCase();
       if (raw.contains('socketexception') ||
           raw.contains('failed host lookup') ||
+          raw.contains('failed to fetch') ||
           raw.contains('network') ||
           raw.contains('connection')) {
         throw const MembershipCallFailureException(
@@ -326,7 +328,8 @@ class MemorySpaceMembershipClient implements SpaceMembershipClient {
       id != '.' &&
       id != '..';
 
-  static String _normalizeName(String raw) => raw.trim().toLowerCase();
+  static String _normalizeName(String raw) =>
+      normalizeVietnameseNfc(raw).trim().toLowerCase();
 
   static String _extractSettingsName(Map<String, dynamic>? data) {
     if (data == null) return '';

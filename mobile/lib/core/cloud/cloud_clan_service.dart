@@ -772,13 +772,18 @@ class CloudClanService {
   Future<void> _clearLocal(String? cid) async {
     _clearActiveInvite();
     await _clanSync.stop();
+    var clearedMedia = false;
     if (cid != null) {
       await _clanSync.forgetShadow(cid);
       if (cid.isNotEmpty) {
-        await _state.mediaService?.clearLocalCacheForSpace('clan', cid);
+        final media = _state.mediaService;
+        if (media != null) {
+          await media.clearLocalCacheForSpace('clan', cid);
+          clearedMedia = true;
+        }
       }
     }
-    _state.clearClanData();
+    _state.clearClanData(clearMediaCache: !clearedMedia);
     _state.unbindCloudClanIdentity();
     await _state.flushPersistence();
   }
