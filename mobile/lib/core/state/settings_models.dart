@@ -111,6 +111,11 @@ class AppSettings {
   final bool notifyAnniversary;
   final bool notifyBillsAndVehicles;
   final bool notifyCareCircle;
+  final bool notifyMessages;
+  final bool notifyTasks;
+  final bool notifyInvitations;
+  final bool notifyMemberJoined;
+  final bool showDmPreviewOnLockScreen;
   final bool quietHoursEnabled;
   final String quietStart;
   final String quietEnd;
@@ -145,6 +150,11 @@ class AppSettings {
     this.notifyAnniversary = true,
     this.notifyBillsAndVehicles = true,
     this.notifyCareCircle = true,
+    this.notifyMessages = true,
+    this.notifyTasks = true,
+    this.notifyInvitations = true,
+    this.notifyMemberJoined = true,
+    this.showDmPreviewOnLockScreen = false,
     this.quietHoursEnabled = true,
     this.quietStart = '22:00',
     this.quietEnd = '06:30',
@@ -174,6 +184,11 @@ class AppSettings {
     this.notifyAnniversary = true,
     this.notifyBillsAndVehicles = true,
     this.notifyCareCircle = true,
+    this.notifyMessages = true,
+    this.notifyTasks = true,
+    this.notifyInvitations = true,
+    this.notifyMemberJoined = true,
+    this.showDmPreviewOnLockScreen = false,
     this.quietHoursEnabled = true,
     this.quietStart = '22:00',
     this.quietEnd = '06:30',
@@ -215,6 +230,11 @@ class AppSettings {
     bool? notifyAnniversary,
     bool? notifyBillsAndVehicles,
     bool? notifyCareCircle,
+    bool? notifyMessages,
+    bool? notifyTasks,
+    bool? notifyInvitations,
+    bool? notifyMemberJoined,
+    bool? showDmPreviewOnLockScreen,
     bool? quietHoursEnabled,
     String? quietStart,
     String? quietEnd,
@@ -246,6 +266,12 @@ class AppSettings {
       notifyBillsAndVehicles:
           notifyBillsAndVehicles ?? this.notifyBillsAndVehicles,
       notifyCareCircle: notifyCareCircle ?? this.notifyCareCircle,
+      notifyMessages: notifyMessages ?? this.notifyMessages,
+      notifyTasks: notifyTasks ?? this.notifyTasks,
+      notifyInvitations: notifyInvitations ?? this.notifyInvitations,
+      notifyMemberJoined: notifyMemberJoined ?? this.notifyMemberJoined,
+      showDmPreviewOnLockScreen:
+          showDmPreviewOnLockScreen ?? this.showDmPreviewOnLockScreen,
       quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
       quietStart: quietStart ?? this.quietStart,
       quietEnd: quietEnd ?? this.quietEnd,
@@ -279,6 +305,11 @@ class AppSettings {
         'notifyAnniversary': notifyAnniversary,
         'notifyBillsAndVehicles': notifyBillsAndVehicles,
         'notifyCareCircle': notifyCareCircle,
+        'notifyMessages': notifyMessages,
+        'notifyTasks': notifyTasks,
+        'notifyInvitations': notifyInvitations,
+        'notifyMemberJoined': notifyMemberJoined,
+        'showDmPreviewOnLockScreen': showDmPreviewOnLockScreen,
         'quietHoursEnabled': quietHoursEnabled,
         'quietStart': quietStart,
         'quietEnd': quietEnd,
@@ -318,6 +349,12 @@ class AppSettings {
       notifyAnniversary: json['notifyAnniversary'] as bool? ?? true,
       notifyBillsAndVehicles: json['notifyBillsAndVehicles'] as bool? ?? true,
       notifyCareCircle: json['notifyCareCircle'] as bool? ?? true,
+      notifyMessages: json['notifyMessages'] as bool? ?? true,
+      notifyTasks: json['notifyTasks'] as bool? ?? true,
+      notifyInvitations: json['notifyInvitations'] as bool? ?? true,
+      notifyMemberJoined: json['notifyMemberJoined'] as bool? ?? true,
+      showDmPreviewOnLockScreen:
+          json['showDmPreviewOnLockScreen'] as bool? ?? false,
       quietHoursEnabled: json['quietHoursEnabled'] as bool? ?? true,
       quietStart: json['quietStart'] as String? ?? '22:00',
       quietEnd: json['quietEnd'] as String? ?? '06:30',

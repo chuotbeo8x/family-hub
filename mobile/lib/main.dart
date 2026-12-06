@@ -11,6 +11,7 @@ import 'core/cloud/cloud_scope.dart';
 import 'core/cloud/firebase_bootstrap.dart';
 import 'core/cloud/invite_redeem_client.dart';
 import 'core/notifications/local_alarm_service.dart';
+import 'core/notifications/push_token_service.dart';
 import 'core/state/app_state.dart';
 import 'core/storage/local_database.dart';
 import 'core/sync/firestore_remote_store.dart';
@@ -91,6 +92,8 @@ Future<CloudServices> buildCloudServicesWith({
   required AuthService auth,
   required RemoteStore Function(String deviceId) remoteFactory,
   InviteRedeemClient? inviteClient,
+  PushMessagingAdapter? pushAdapter,
+  PushTokenService? push,
 }) async {
   await migrateSyncKeys(
     appStore,
@@ -131,6 +134,17 @@ Future<CloudServices> buildCloudServicesWith({
     clanRemote.onQueued = clanSync.reportQueued;
     clanRemote.onLateDone = clanSync.reportLateDone;
   }
+  final resolvedPush = push ??
+      (pushAdapter != null
+          ? PushTokenService(
+              adapter: pushAdapter,
+              remote: remote,
+              deviceId: deviceId,
+              currentUid: () => state.authAccount.cloudUid,
+              currentSettings: () => state.appSettings,
+              isExploreMode: () => state.isExploreMode,
+            )
+          : null);
   return CloudServices(
     auth: auth,
     family: CloudFamilyService(
@@ -148,6 +162,7 @@ Future<CloudServices> buildCloudServicesWith({
     ),
     clanSync: clanSync,
     inviteClient: inviteClient,
+    push: resolvedPush,
   );
 }
 
@@ -165,6 +180,7 @@ Future<CloudServices?> _buildCloudServices(
     syncStore: syncStore,
     auth: FirebaseAuthService(),
     inviteClient: CloudFunctionsInviteClient(),
+    pushAdapter: FirebasePushMessagingAdapter(),
     remoteFactory: (deviceId) {
       final store = _remoteStore(deviceId, configure: !configured)!;
       configured = true;
@@ -198,14 +214,21 @@ class _FamilyHubAppState extends State<FamilyHubApp>
   late bool _introDone = !widget.showIntro;
   final _introKey = GlobalKey();
   StreamSubscription<AuthUser?>? _authSub;
+  String? _lastSyncedPushUid;
+  DeviceNotificationPrefs? _lastSyncedPushPrefs;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _state.addListener(_onStateChangedForPush);
     unawaited(_state.refreshLocationAndWeather());
     final cloud = widget.cloud;
     if (cloud != null) {
+      if (cloud.push != null) {
+        _state.onNotificationPermissionGranted =
+            () => unawaited(_syncPushIfReady(cloud, force: true));
+      }
       final current = cloud.auth.currentUser;
       if (current != null &&
           (!_state.needsOnboarding || _state.isAnyCloudBound)) {
@@ -292,6 +315,52 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     }
     if (!mounted || _state.cloudSessionExpired) return;
     unawaited(_verifyCloudSession(cloud));
+    unawaited(_syncPushIfReady(cloud));
+  }
+
+  void _onStateChangedForPush() {
+    final cloud = widget.cloud;
+    if (cloud?.push == null) return;
+    unawaited(_syncPushIfReady(cloud));
+  }
+
+  Future<void> _syncPushIfReady(
+    CloudServices? cloud, {
+    bool force = false,
+  }) async {
+    final push = cloud?.push;
+    if (push == null) return;
+    if (_state.isExploreMode ||
+        !_state.isAnyCloudBound ||
+        _state.cloudSessionExpired) {
+      _lastSyncedPushUid = null;
+      _lastSyncedPushPrefs = null;
+      return;
+    }
+    final uid = cloud!.auth.currentUser?.uid ?? _state.authAccount.cloudUid;
+    if (uid == null || uid.isEmpty) return;
+    final settings = _state.appSettings;
+    final prefs = DeviceNotificationPrefs.fromAppSettings(settings);
+    if (!force &&
+        _lastSyncedPushUid == uid &&
+        _lastSyncedPushPrefs == prefs) {
+      return;
+    }
+    final bool permitted;
+    try {
+      permitted = await push.adapter.hasPermission();
+    } catch (_) {
+      return;
+    }
+    if (!permitted ||
+        _state.isExploreMode ||
+        !_state.isAnyCloudBound ||
+        _state.cloudSessionExpired) {
+      return;
+    }
+    _lastSyncedPushUid = uid;
+    _lastSyncedPushPrefs = prefs;
+    await push.syncIfPermitted(uid: uid, settings: settings);
   }
 
   Future<void> _verifyCloudSession(CloudServices cloud) async {
@@ -309,6 +378,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     // minutes (no background tracking, to save battery).
     if (state == AppLifecycleState.resumed) {
       unawaited(_state.refreshLocationIfStale());
+      unawaited(_syncPushIfReady(widget.cloud, force: true));
     }
     if ((state == AppLifecycleState.paused ||
             state == AppLifecycleState.hidden) &&
@@ -320,6 +390,8 @@ class _FamilyHubAppState extends State<FamilyHubApp>
   @override
   void dispose() {
     _authSub?.cancel();
+    _state.removeListener(_onStateChangedForPush);
+    _state.onNotificationPermissionGranted = null;
     WidgetsBinding.instance.removeObserver(this);
     final sync = widget.cloud?.sync;
     if (sync != null) unawaited(sync.stop());

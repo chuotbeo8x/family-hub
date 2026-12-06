@@ -148,6 +148,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           }
           if (!mounted) return;
           state.completeOnboardingCloud();
+          unawaited(requestNotificationPermissionAfterCloudJoin(cloud, state));
           if (navigator.mounted) {
             showHubSnackBar(
               navigator.context,
@@ -169,6 +170,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         if (!mounted) return;
         if (hasClan) {
           state.completeOnboardingCloud();
+          unawaited(requestNotificationPermissionAfterCloudJoin(cloud, state));
           if (navigator.mounted) {
             final clanName = state.spaceSettings(AppSpace.clan).name.trim();
             showHubSnackBar(
@@ -298,6 +300,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             );
           }
           state.completeOnboardingCloud();
+          unawaited(requestNotificationPermissionAfterCloudJoin(cloud, state));
           if (navigator.mounted) {
             final msg = outcome.result == JoinResult.alreadyMember
                 ? 'Đã vào lại nhà ${outcome.familyName}'
@@ -352,6 +355,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (cloudUser != null && cloud != null) {
       try {
         await cloud.family.createFamily(cloudUser, displayName: cleanName);
+        unawaited(requestNotificationPermissionAfterCloudJoin(cloud, state));
       } catch (e) {
         if (navigator.mounted) {
           showHubSnackBar(

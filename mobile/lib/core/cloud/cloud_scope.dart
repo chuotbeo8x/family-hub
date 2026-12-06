@@ -10,6 +10,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import '../auth/auth_service.dart';
+import '../notifications/push_token_service.dart';
 import '../storage/local_database.dart';
 import '../sync/sync_engine.dart';
 import 'cloud_clan_service.dart';
@@ -24,6 +25,7 @@ class CloudServices {
     this.clan,
     this.clanSync,
     this.inviteClient,
+    this.push,
   });
 
   final AuthService auth;
@@ -32,8 +34,11 @@ class CloudServices {
   final CloudClanService? clan;
   final SyncEngine? clanSync;
   final InviteRedeemClient? inviteClient;
+  final PushTokenService? push;
 
   Future<void> signOutAndClear() async {
+    final uid = family.currentUidOrNull ?? auth.currentUser?.uid;
+    await push?.unregisterCurrentDevice(uid);
     await clan?.signOutAndClearClan();
     await family.signOutAndClear();
   }

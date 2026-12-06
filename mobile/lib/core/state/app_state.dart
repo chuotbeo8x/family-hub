@@ -1819,6 +1819,9 @@ class FamilyHubState extends ChangeNotifier {
   bool _hydrated = false;
   bool get isHydrated => _hydrated;
 
+  bool _notificationPermissionRequested = false;
+  void Function()? onNotificationPermissionGranted;
+
   int _stateRevision = 0;
   int get stateRevision => _stateRevision;
 
@@ -3508,6 +3511,30 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
   }
 
+  /// Xin quyền thông báo đúng lúc khi người dùng đặt nhắc thuốc/nhắc giờ hoặc
+  /// bật công tắc thông báo; tuyệt đối không gọi trong [loadFromStorage],
+  /// [applyRemoteJson], hoặc ở bản Dùng thử ([isExploreMode]).
+  Future<bool> requestNotificationPermissionIfNeeded({
+    bool force = false,
+  }) async {
+    if (isExploreMode) return false;
+    try {
+      if (await alarmService.hasNotificationPermission()) {
+        _notificationPermissionRequested = true;
+        return true;
+      }
+      if (!force && _notificationPermissionRequested) return false;
+      _notificationPermissionRequested = true;
+      final granted = await alarmService.requestNotificationPermission();
+      if (granted) {
+        onNotificationPermissionGranted?.call();
+      }
+      return granted;
+    } catch (_) {
+      return false;
+    }
+  }
+
   void _clearToEmptyState() {
     _careCache = null;
     _careCacheRevision = -1;
@@ -3524,6 +3551,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _currentTabIndex = 0;
     _backendUrl = 'http://10.0.2.2:3000';
     _actingMemberId = null;
+    _notificationPermissionRequested = false;
     _securityUnlockedUntil = null;
     _pendingCalendarIntent = null;
     _pendingNotebookModule = null;
@@ -7677,6 +7705,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           });
     _tasks.insert(0, t);
     _notifyAssigned(t, t.assigneeIds);
+    if (!isExploreMode && taskReminderTime(t) != null) {
+      unawaited(requestNotificationPermissionIfNeeded());
+    }
     unawaited(_scheduleTaskReminder(t));
     _commit();
   }
@@ -7687,6 +7718,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final before = _tasks[idx];
       _tasks[idx] = updated;
       _notifyAssigned(updated, updated.assigneeIds.where((id) => !before.assigneeIds.contains(id)).toList());
+      if (!isExploreMode && taskReminderTime(updated) != null) {
+        unawaited(requestNotificationPermissionIfNeeded());
+      }
       unawaited(_scheduleTaskReminder(updated));
       _commit();
     }
@@ -10579,6 +10613,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         await alarmService.cancelReminder(d.alarmId);
       }
     }
+    if (!isExploreMode &&
+        alarmEnabled &&
+        _appSettings.notifyMedicine &&
+        kept.isNotEmpty) {
+      await requestNotificationPermissionIfNeeded();
+    }
     for (final d in kept) {
       final i = _medicineDoses.indexWhere((x) => x.alarmId == d.alarmId);
       _medicineDoses[i] = d;
@@ -10616,6 +10656,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final idx = _medicineDoses.indexWhere((d) => d.alarmId == updated.alarmId);
     if (idx == -1) return;
     _medicineDoses[idx] = updated;
+    if (!isExploreMode && updated.alarmEnabled && _appSettings.notifyMedicine) {
+      await requestNotificationPermissionIfNeeded();
+    }
     await _rescheduleDose(updated);
     _commit();
   }
@@ -10626,6 +10669,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final current = _medicineDoses[idx];
     // Muting or unmuting a medicine applies to all its times.
     final next = !current.alarmEnabled;
+    if (!isExploreMode && next && _appSettings.notifyMedicine) {
+      await requestNotificationPermissionIfNeeded();
+    }
     for (var i = 0; i < _medicineDoses.length; i++) {
       if (_medicineDoses[i].groupKey == current.groupKey) {
         _medicineDoses[i] = _medicineDoses[i].copyWith(alarmEnabled: next);
@@ -13765,6 +13811,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           })
         : event;
     _customEvents.add(e);
+    if (!isExploreMode && eventReminderTime(e) != null) {
+      unawaited(requestNotificationPermissionIfNeeded());
+    }
     unawaited(_scheduleEventReminder(e));
     _commit();
   }
@@ -13773,6 +13822,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final idx = _customEvents.indexWhere((e) => e.id == updated.id);
     if (idx != -1) {
       _customEvents[idx] = updated;
+      if (!isExploreMode && eventReminderTime(updated) != null) {
+        unawaited(requestNotificationPermissionIfNeeded());
+      }
       unawaited(_scheduleEventReminder(updated));
       _commit();
     }

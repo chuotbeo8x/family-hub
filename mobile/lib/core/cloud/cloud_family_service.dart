@@ -160,6 +160,9 @@ class CloudFamilyService {
   /// vào lại nhà trên server.
   bool get hasSampleData => _state.isExploreMode;
 
+  /// Uid tài khoản cloud đang gắn trên máy (null nếu chưa đăng nhập/gắn).
+  String? get currentUidOrNull => _state.authAccount.cloudUid;
+
   /// Bật đồng bộ. Lỗi thì máy vẫn gắn nhà; trạng thái đồng bộ báo lỗi để
   /// màn hình mời thử lại.
   Future<void> _startSync(String fid) async {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -64,6 +66,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (widget.initialSpace == null) {
         _editingSpace = FamilyHubScope.of(context).activeSpace;
       }
+    }
+  }
+
+  Future<void> _updateNotificationSetting(
+    BuildContext context,
+    FamilyHubState state,
+    AppSettings next, {
+    bool askPermissionIfTurningOn = false,
+  }) async {
+    state.updateAppSettings(next);
+    if (state.isExploreMode) return;
+    final cloud = CloudScope.maybeOf(context);
+    final uid = cloud?.auth.currentUser?.uid ?? state.authAccount.cloudUid;
+    if (askPermissionIfTurningOn) {
+      if (cloud?.push != null && uid != null && uid.isNotEmpty) {
+        final granted = await cloud!.push!.requestPermissionAndRegister(
+          uid: uid,
+          settings: next,
+        );
+        if (granted) {
+          await state.requestNotificationPermissionIfNeeded(force: true);
+        }
+      } else {
+        await state.requestNotificationPermissionIfNeeded(force: true);
+      }
+      return;
+    }
+    if (cloud?.push != null && uid != null && uid.isNotEmpty) {
+      await cloud!.push!.syncIfPermitted(uid: uid, settings: next);
     }
   }
 
@@ -356,8 +387,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
                 value: cfg.notifyMedicine,
                 activeTrackColor: AppTheme.primaryEmerald,
-                onChanged: (v) =>
-                    state.updateAppSettings(cfg.copyWith(notifyMedicine: v)),
+                onChanged: (v) => unawaited(_updateNotificationSetting(
+                  context,
+                  state,
+                  cfg.copyWith(notifyMedicine: v),
+                  askPermissionIfTurningOn: v,
+                )),
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
@@ -365,8 +400,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
                 value: cfg.notifyAnniversary,
                 activeTrackColor: AppTheme.primaryEmerald,
-                onChanged: (v) =>
-                    state.updateAppSettings(cfg.copyWith(notifyAnniversary: v)),
+                onChanged: (v) => unawaited(_updateNotificationSetting(
+                  context,
+                  state,
+                  cfg.copyWith(notifyAnniversary: v),
+                  askPermissionIfTurningOn: v,
+                )),
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
@@ -374,8 +413,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
                 value: cfg.notifyBillsAndVehicles,
                 activeTrackColor: AppTheme.primaryEmerald,
-                onChanged: (v) => state.updateAppSettings(
-                    cfg.copyWith(notifyBillsAndVehicles: v)),
+                onChanged: (v) => unawaited(_updateNotificationSetting(
+                  context,
+                  state,
+                  cfg.copyWith(notifyBillsAndVehicles: v),
+                  askPermissionIfTurningOn: v,
+                )),
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
@@ -383,8 +426,80 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
                 value: cfg.notifyCareCircle,
                 activeTrackColor: AppTheme.primaryEmerald,
-                onChanged: (v) =>
-                    state.updateAppSettings(cfg.copyWith(notifyCareCircle: v)),
+                onChanged: (v) => unawaited(_updateNotificationSetting(
+                  context,
+                  state,
+                  cfg.copyWith(notifyCareCircle: v),
+                  askPermissionIfTurningOn: v,
+                )),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Tin nhắn gia đình và dòng họ',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
+                value: cfg.notifyMessages,
+                activeTrackColor: AppTheme.primaryEmerald,
+                onChanged: (v) => unawaited(_updateNotificationSetting(
+                  context,
+                  state,
+                  cfg.copyWith(notifyMessages: v),
+                  askPermissionIfTurningOn: v,
+                )),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Nhắc việc nhà và giao việc',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
+                value: cfg.notifyTasks,
+                activeTrackColor: AppTheme.primaryEmerald,
+                onChanged: (v) => unawaited(_updateNotificationSetting(
+                  context,
+                  state,
+                  cfg.copyWith(notifyTasks: v),
+                  askPermissionIfTurningOn: v,
+                )),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Lời mời và sự kiện',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
+                value: cfg.notifyInvitations,
+                activeTrackColor: AppTheme.primaryEmerald,
+                onChanged: (v) => unawaited(_updateNotificationSetting(
+                  context,
+                  state,
+                  cfg.copyWith(notifyInvitations: v),
+                  askPermissionIfTurningOn: v,
+                )),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Thành viên mới vào nhà hoặc họ',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
+                value: cfg.notifyMemberJoined,
+                activeTrackColor: AppTheme.primaryEmerald,
+                onChanged: (v) => unawaited(_updateNotificationSetting(
+                  context,
+                  state,
+                  cfg.copyWith(notifyMemberJoined: v),
+                  askPermissionIfTurningOn: v,
+                )),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Hiện nội dung tin nhắn riêng ở màn hình khoá',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
+                subtitle: const Text(
+                  'Tắt để chỉ hiện tên người gửi khi máy khoá',
+                  style: TextStyle(fontSize: HubFontSize.caption),
+                ),
+                value: cfg.showDmPreviewOnLockScreen,
+                activeTrackColor: AppTheme.primaryEmerald,
+                onChanged: (v) => unawaited(_updateNotificationSetting(
+                  context,
+                  state,
+                  cfg.copyWith(showDmPreviewOnLockScreen: v),
+                )),
               ),
               const Divider(height: 12),
               SwitchListTile.adaptive(
@@ -397,8 +512,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 value: cfg.quietHoursEnabled,
                 activeTrackColor: AppTheme.primaryEmerald,
-                onChanged: (v) =>
-                    state.updateAppSettings(cfg.copyWith(quietHoursEnabled: v)),
+                onChanged: (v) => unawaited(_updateNotificationSetting(
+                  context,
+                  state,
+                  cfg.copyWith(quietHoursEnabled: v),
+                )),
               ),
               const Divider(height: 12),
               SwitchListTile.adaptive(
@@ -411,8 +529,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 value: cfg.dailyDigestEnabled,
                 activeTrackColor: AppTheme.primaryEmerald,
-                onChanged: (v) =>
-                    state.updateAppSettings(cfg.copyWith(dailyDigestEnabled: v)),
+                onChanged: (v) => unawaited(_updateNotificationSetting(
+                  context,
+                  state,
+                  cfg.copyWith(dailyDigestEnabled: v),
+                  askPermissionIfTurningOn: v,
+                )),
               ),
               if (cfg.dailyDigestEnabled) ...[
                 const SizedBox(height: HubSpacing.xs),
@@ -424,8 +546,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     HubSelectOption(value: '07:30', label: '07:30'),
                     HubSelectOption(value: '08:30', label: '08:30'),
                   ],
-                  onChanged: (v) => state
-                      .updateAppSettings(cfg.copyWith(dailyDigestTime: v)),
+                  onChanged: (v) => unawaited(_updateNotificationSetting(
+                    context,
+                    state,
+                    cfg.copyWith(dailyDigestTime: v),
+                  )),
                 ),
               ],
               const SizedBox(height: HubSpacing.xs),

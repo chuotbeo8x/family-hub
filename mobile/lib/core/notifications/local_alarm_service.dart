@@ -11,6 +11,7 @@ class ScheduledAlarm {
   final DateTime scheduledTime;
   final bool isRepeating;
   final String channelId;
+  final String? payload;
 
   const ScheduledAlarm({
     required this.id,
@@ -19,12 +20,19 @@ class ScheduledAlarm {
     required this.scheduledTime,
     this.isRepeating = false,
     this.channelId = 'family_hub_reminders',
+    this.payload,
   });
 }
 
 /// Abstract contract for offline-first local device notifications & alarms.
 abstract class LocalAlarmService {
-  Future<void> initialize() async {}
+  Future<void> initialize({
+    void Function(String? payload)? onNotificationTap,
+  }) async {}
+
+  Future<bool> hasNotificationPermission() async => true;
+
+  Future<bool> requestNotificationPermission() async => true;
 
   Future<void> scheduleMedicineReminder({
     required int id,
@@ -47,6 +55,7 @@ abstract class LocalAlarmService {
     required String body,
     bool isEmergency = false,
     bool isMessage = false,
+    String? payload,
   }) async {}
 
   Future<void> cancelReminder(int id);
@@ -59,9 +68,33 @@ class MockLocalAlarmService implements LocalAlarmService {
   final Map<int, ScheduledAlarm> _alarms = {};
   final List<ScheduledAlarm> instantDispatches = [];
   int cancelAllCalls = 0;
+  bool _hasPermission = false;
+  bool grantOnPermissionRequest = true;
+  void Function(String? payload)? _onNotificationTap;
+
+  void simulateNotificationTap(String? payload) {
+    _onNotificationTap?.call(payload);
+  }
 
   @override
-  Future<void> initialize() async {}
+  Future<void> initialize({
+    void Function(String? payload)? onNotificationTap,
+  }) async {
+    if (onNotificationTap != null) {
+      _onNotificationTap = onNotificationTap;
+    }
+  }
+
+  @override
+  Future<bool> hasNotificationPermission() async => _hasPermission;
+
+  @override
+  Future<bool> requestNotificationPermission() async {
+    if (grantOnPermissionRequest) {
+      _hasPermission = true;
+    }
+    return _hasPermission;
+  }
 
   @override
   Future<void> scheduleMedicineReminder({
@@ -105,6 +138,7 @@ class MockLocalAlarmService implements LocalAlarmService {
     required String body,
     bool isEmergency = false,
     bool isMessage = false,
+    String? payload,
   }) async {
     instantDispatches.add(ScheduledAlarm(
       id: id,
@@ -115,6 +149,7 @@ class MockLocalAlarmService implements LocalAlarmService {
       channelId: isEmergency
           ? 'family_hub_emergency'
           : (isMessage ? 'family_hub_messages' : 'family_hub_reminders'),
+      payload: payload,
     ));
   }
 
@@ -136,12 +171,42 @@ class MockLocalAlarmService implements LocalAlarmService {
 }
 
 /// Real Android/iOS Local Notification & Alarm scheduler using flutter_local_notifications
-/// with 3 dedicated channels: Emergency (MAX), Reminders (HIGH), Messages (DEFAULT).
+/// with 3 dedicated channels: Emergency (MAX), Reminders (HIGH), Messages (HIGH).
 class NativeLocalAlarmService implements LocalAlarmService {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   final Map<int, ScheduledAlarm> _tracked = {};
   bool _initialized = false;
+  void Function(String? payload)? _onNotificationTap;
+
+  static const AndroidNotificationChannel _emergencyChannel =
+      AndroidNotificationChannel(
+    'family_hub_emergency',
+    'Khẩn cấp & an toàn gia đình',
+    description: 'Báo SOS và mở Két khẩn cấp',
+    importance: Importance.max,
+    playSound: true,
+    enableVibration: true,
+  );
+
+  static const AndroidNotificationChannel _reminderChannel =
+      AndroidNotificationChannel(
+    'family_hub_reminders',
+    'Nhắc thuốc, giỗ, hoá đơn',
+    description: 'Nhắc uống thuốc, ngày giỗ, hoá đơn',
+    importance: Importance.high,
+    playSound: true,
+    enableVibration: true,
+  );
+
+  static const AndroidNotificationChannel _messageChannel =
+      AndroidNotificationChannel(
+    'family_hub_messages',
+    'Hộp thư & tin nhắn gia đình',
+    description: 'Lời chúc, tin dòng họ, xác nhận đi dự',
+    importance: Importance.high,
+    playSound: true,
+  );
 
   static const AndroidNotificationDetails _emergencyDetails =
       AndroidNotificationDetails(
@@ -171,27 +236,94 @@ class NativeLocalAlarmService implements LocalAlarmService {
     'family_hub_messages',
     'Hộp thư & tin nhắn gia đình',
     channelDescription: 'Lời chúc, tin dòng họ, xác nhận đi dự',
-    importance: Importance.defaultImportance,
-    priority: Priority.defaultPriority,
+    importance: Importance.high,
+    priority: Priority.high,
     playSound: true,
   );
 
   @override
-  Future<void> initialize() async {
+  Future<void> initialize({
+    void Function(String? payload)? onNotificationTap,
+  }) async {
+    if (onNotificationTap != null) {
+      _onNotificationTap = onNotificationTap;
+    }
     if (_initialized) return;
     try {
       tz_data.initializeTimeZones();
       tz.setLocalLocation(tz.getLocation('Asia/Ho_Chi_Minh'));
       const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-      const initSettings = InitializationSettings(android: androidInit);
-      await _plugin.initialize(settings: initSettings);
-      await _plugin
-          .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>()
-          ?.requestNotificationsPermission();
+      const iosInit = DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      );
+      const initSettings = InitializationSettings(
+        android: androidInit,
+        iOS: iosInit,
+      );
+      await _plugin.initialize(
+        settings: initSettings,
+        onDidReceiveNotificationResponse: (response) {
+          _onNotificationTap?.call(response.payload);
+        },
+      );
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      if (android != null) {
+        await android.createNotificationChannel(_emergencyChannel);
+        await android.createNotificationChannel(_reminderChannel);
+        await android.createNotificationChannel(_messageChannel);
+      }
       _initialized = true;
     } catch (_) {
       // Gracefully fall back to tracked map in headless environments
+    }
+  }
+
+  @override
+  Future<bool> hasNotificationPermission() async {
+    try {
+      await initialize();
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      if (android != null) {
+        return await android.areNotificationsEnabled() ?? false;
+      }
+      final ios = _plugin.resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin>();
+      if (ios != null) {
+        final perms = await ios.checkPermissions();
+        return perms?.isEnabled ?? false;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> requestNotificationPermission() async {
+    try {
+      await initialize();
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      if (android != null) {
+        return await android.requestNotificationsPermission() ?? false;
+      }
+      final ios = _plugin.resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin>();
+      if (ios != null) {
+        return await ios.requestPermissions(
+              alert: true,
+              badge: true,
+              sound: true,
+            ) ??
+            false;
+      }
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -280,6 +412,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
     required String body,
     bool isEmergency = false,
     bool isMessage = false,
+    String? payload,
   }) async {
     try {
       await initialize();
@@ -291,6 +424,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
         title: title,
         body: body,
         notificationDetails: NotificationDetails(android: details),
+        payload: payload,
       );
     } catch (_) {}
   }

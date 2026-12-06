@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/auth/auth_service.dart';
@@ -14,6 +16,25 @@ import '../../../core/widgets/hub_select.dart';
 import '../../settings/presentation/account_sync_section.dart';
 import '../../settings/presentation/clan_cloud_section.dart';
 import 'sign_in_screen.dart';
+
+/// Xin quyền thông báo và đăng ký token FCM ngay sau khi vào/tạo nhà hoặc họ
+/// thành công (chạy không chặn UI, bỏ qua khi đang ở bản Dùng thử).
+Future<void> requestNotificationPermissionAfterCloudJoin(
+  CloudServices? cloud,
+  FamilyHubState state,
+) async {
+  if (state.isExploreMode) return;
+  final uid = cloud?.auth.currentUser?.uid ?? state.authAccount.cloudUid;
+  if (cloud?.push != null && uid != null && uid.isNotEmpty) {
+    final granted = await cloud!.push!.requestPermissionAndRegister(
+      uid: uid,
+      settings: state.appSettings,
+    );
+    if (granted) {
+      await state.requestNotificationPermissionIfNeeded();
+    }
+  }
+}
 
 /// Compact semantic badge showing a Person's lifecycle state (Claimed / Invited / Managed / Deceased).
 class PersonLifecycleBadge extends StatelessWidget {
@@ -910,6 +931,12 @@ Future<bool> showRedeemInviteSheet(
                                 succeeded = true;
                                 HubHaptics.medium();
                                 Navigator.of(ctx).pop();
+                                unawaited(
+                                  requestNotificationPermissionAfterCloudJoin(
+                                    cloud,
+                                    state,
+                                  ),
+                                );
                                 if (navigator.mounted) {
                                   final name = state.userProfile.fullName.trim();
                                   showHubSnackBar(
@@ -988,6 +1015,12 @@ Future<bool> showRedeemInviteSheet(
                                 succeeded = true;
                                 HubHaptics.medium();
                                 Navigator.of(ctx).pop();
+                                unawaited(
+                                  requestNotificationPermissionAfterCloudJoin(
+                                    cloud,
+                                    state,
+                                  ),
+                                );
                                 if (context.mounted) {
                                   showHubSnackBar(
                                     context,
