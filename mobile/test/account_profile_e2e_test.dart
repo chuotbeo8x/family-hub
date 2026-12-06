@@ -46,6 +46,7 @@ class _RecordingAlarmService extends MockLocalAlarmService {
     required String body,
     required DateTime time,
     bool isEmergency = false,
+    String? payload,
   }) {
     scheduledIds.add(id);
     return super.scheduleOneShotReminder(
@@ -54,6 +55,7 @@ class _RecordingAlarmService extends MockLocalAlarmService {
       body: body,
       time: time,
       isEmergency: isEmergency,
+      payload: payload,
     );
   }
 }

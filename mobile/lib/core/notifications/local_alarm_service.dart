@@ -47,6 +47,7 @@ abstract class LocalAlarmService {
     required String body,
     required DateTime time,
     bool isEmergency = false,
+    String? payload,
   }) async {}
 
   Future<void> showInstantNotification({
@@ -120,6 +121,7 @@ class MockLocalAlarmService implements LocalAlarmService {
     required String body,
     required DateTime time,
     bool isEmergency = false,
+    String? payload,
   }) async {
     _alarms[id] = ScheduledAlarm(
       id: id,
@@ -128,6 +130,7 @@ class MockLocalAlarmService implements LocalAlarmService {
       scheduledTime: time,
       isRepeating: false,
       channelId: isEmergency ? 'family_hub_emergency' : 'family_hub_reminders',
+      payload: payload,
     );
   }
 
@@ -379,6 +382,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
     required String body,
     required DateTime time,
     bool isEmergency = false,
+    String? payload,
   }) async {
     _tracked[id] = ScheduledAlarm(
       id: id,
@@ -387,6 +391,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
       scheduledTime: time,
       isRepeating: false,
       channelId: isEmergency ? 'family_hub_emergency' : 'family_hub_reminders',
+      payload: payload,
     );
     try {
       await initialize();
@@ -401,6 +406,7 @@ class NativeLocalAlarmService implements LocalAlarmService {
           android: isEmergency ? _emergencyDetails : _reminderDetails,
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: payload,
       );
     } catch (_) {}
   }

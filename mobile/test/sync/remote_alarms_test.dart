@@ -28,11 +28,17 @@ class _RecAlarms extends MockLocalAlarmService {
     required String body,
     required DateTime time,
     bool isEmergency = false,
+    String? payload,
   }) {
     scheduled.add(id);
     if (failAsync) return Future<void>.error(StateError('alarm error'));
     return super.scheduleOneShotReminder(
-        id: id, title: title, body: body, time: time);
+        id: id,
+        title: title,
+        body: body,
+        time: time,
+        isEmergency: isEmergency,
+        payload: payload);
   }
 
   @override

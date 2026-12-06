@@ -3509,6 +3509,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     for (final ev in List<CustomCalendarEvent>.from(_customEvents)) {
       await _scheduleEventReminder(ev);
     }
+    for (final doc in List<VaultDocument>.from(_vaultDocs)) {
+      await _scheduleVaultDocReminders(doc);
+    }
   }
 
   /// Xin quyền thông báo đúng lúc khi người dùng đặt nhắc thuốc/nhắc giờ hoặc
@@ -3983,8 +3986,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
   }
 
-  /// Chuỗi JSON của từng liều/việc/sự kiện, chỉ cho các khoá có trong
-  /// [keys]. Khoá: 'd:<alarmId>', 't:<id>', 'e:<id>'.
+  /// Chuỗi JSON của từng liều/việc/sự kiện/giấy tờ Két, chỉ cho các khoá có
+  /// trong [keys]. Khoá: 'd:<alarmId>', 't:<id>', 'e:<id>', 'v:<id>'.
   Map<String, String> _alarmSnapshot(Iterable<String> keys) {
     final k = keys.toSet();
     return {
@@ -3994,6 +3997,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         for (final t in _tasks) 't:${t.id}': jsonEncode(t.toJson()),
       if (k.contains('customEvents'))
         for (final e in _customEvents) 'e:${e.id}': jsonEncode(e.toJson()),
+      if (k.contains('vaultDocs'))
+        for (final v in _vaultDocs) 'v:${v.id}': jsonEncode(v.toJson()),
     };
   }
 
@@ -4006,6 +4011,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     for (final key in before.keys) {
       if (after.containsKey(key)) continue;
       final id = key.substring(2);
+      if (key[0] == 'v') {
+        swallow(_cancelVaultDocReminders(id));
+        continue;
+      }
       final alarmId = switch (key[0]) {
         'd' => int.tryParse(id),
         't' => _taskAlarmId(id),
@@ -4029,6 +4038,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             for (final t in _tasks.reversed) {
               if (t.id == id) {
                 unawaited(_scheduleTaskReminder(t));
+                break;
+              }
+            }
+          case 'v':
+            for (final v in _vaultDocs.reversed) {
+              if (v.id == id) {
+                unawaited(_scheduleVaultDocReminders(v));
                 break;
               }
             }
@@ -5607,6 +5623,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _persistDebounceTimer?.cancel();
     _persistDebounceTimer = null;
     for (final d in List<VaultDocument>.from(_vaultDocs)) {
+      await _cancelVaultDocReminders(d.id);
       try {
         await cryptoService.deleteStoredFile(d.encryptedFilePath);
       } catch (_) {}
@@ -5716,7 +5733,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
     if (_medicineDoses.isNotEmpty ||
         _tasks.isNotEmpty ||
-        _customEvents.isNotEmpty) {
+        _customEvents.isNotEmpty ||
+        _vaultDocs.isNotEmpty) {
       unawaited(alarmService.cancelAll().catchError((Object _) {}));
     }
 
@@ -6621,9 +6639,20 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       _spaceSettings[space ?? _activeSpace]!;
 
   void updateAppSettings(AppSettings updated) {
+    final prevBillsAndVehicles = _appSettings.notifyBillsAndVehicles;
     _appSettings = updated;
     if (updated.launchInSeniorMode && !_isSeniorMode) {
       _isSeniorMode = true;
+    }
+    if (!isExploreMode &&
+        prevBillsAndVehicles != updated.notifyBillsAndVehicles) {
+      for (final doc in List<VaultDocument>.from(_vaultDocs)) {
+        if (updated.notifyBillsAndVehicles) {
+          unawaited(_scheduleVaultDocReminders(doc));
+        } else {
+          unawaited(_cancelVaultDocReminders(doc.id));
+        }
+      }
     }
     _commit();
   }
@@ -13345,8 +13374,72 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _commit();
   }
 
+  static const List<int> _vaultRemindDays = [...docExpiryRemindDays, 0];
+
+  static int _vaultAlarmId(String docId, int daysBefore) =>
+      1200000000 + ((docId.hashCode ^ daysBefore) & 0x0FFFFFFF);
+
+  static String _vaultReminderPayload(String docId) => jsonEncode({
+        'type': 'vault',
+        'space': 'personal',
+        'targetId': docId,
+        'familyId': '',
+        'clanId': '',
+        'alertId': '',
+      });
+
+  bool _hasFutureVaultReminder(VaultDocument doc, [DateTime? now]) {
+    final exp = parseDdMmYyyy(doc.expiryDate);
+    if (exp == null) return false;
+    final t = now ?? DateTime.now();
+    for (final days in _vaultRemindDays) {
+      final at = DateTime(exp.year, exp.month, exp.day - days, 8, 0);
+      if (at.isAfter(t)) return true;
+    }
+    return false;
+  }
+
+  Future<void> _cancelVaultDocReminders(String docId) async {
+    for (final days in _vaultRemindDays) {
+      try {
+        await alarmService.cancelReminder(_vaultAlarmId(docId, days));
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _scheduleVaultDocReminders(VaultDocument doc) async {
+    if (isExploreMode) return;
+    await _cancelVaultDocReminders(doc.id);
+    if (!_appSettings.notifyBillsAndVehicles) return;
+    final exp = parseDdMmYyyy(doc.expiryDate);
+    if (exp == null) return;
+    final now = DateTime.now();
+    final payload = _vaultReminderPayload(doc.id);
+    for (final days in _vaultRemindDays) {
+      final at = DateTime(exp.year, exp.month, exp.day - days, 8, 0);
+      if (!at.isAfter(now)) continue;
+      try {
+        await alarmService.scheduleOneShotReminder(
+          id: _vaultAlarmId(doc.id, days),
+          title: days == 0
+              ? 'Giấy tờ trong Két đến hạn hôm nay'
+              : 'Nhắc hạn giấy tờ trong Két',
+          body: 'Có giấy tờ trong Két sắp hết hạn — mở Gia Ký để xem',
+          time: at,
+          payload: payload,
+        );
+      } catch (_) {}
+    }
+  }
+
   void addVaultDocument(VaultDocument doc) {
     _vaultDocs.insert(0, doc);
+    if (!isExploreMode &&
+        _appSettings.notifyBillsAndVehicles &&
+        _hasFutureVaultReminder(doc)) {
+      unawaited(requestNotificationPermissionIfNeeded());
+    }
+    unawaited(_scheduleVaultDocReminders(doc));
     logVaultAudit('Thêm giấy tờ bảo mật: ${doc.title}');
   }
 
@@ -13354,6 +13447,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final idx = _vaultDocs.indexWhere((d) => d.id == updated.id);
     if (idx != -1) {
       _vaultDocs[idx] = updated;
+      if (!isExploreMode &&
+          _appSettings.notifyBillsAndVehicles &&
+          _hasFutureVaultReminder(updated)) {
+        unawaited(requestNotificationPermissionIfNeeded());
+      }
+      unawaited(_scheduleVaultDocReminders(updated));
       logVaultAudit('Cập nhật giấy tờ: ${updated.title}');
     }
   }
@@ -13362,6 +13461,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final idx = _vaultDocs.indexWhere((d) => d.id == id);
     if (idx == -1) return;
     final removed = _vaultDocs.removeAt(idx);
+    if (!isExploreMode) {
+      await _cancelVaultDocReminders(removed.id);
+    }
     await cryptoService.deleteStoredFile(removed.encryptedFilePath);
     for (final pth in removed.pagePaths) {
       await cryptoService.deleteStoredFile(pth);

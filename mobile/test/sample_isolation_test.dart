@@ -41,6 +41,7 @@ class _RecordingAlarmService extends MockLocalAlarmService {
     required String body,
     required DateTime time,
     bool isEmergency = false,
+    String? payload,
   }) {
     scheduledIds.add(id);
     return super.scheduleOneShotReminder(
@@ -49,6 +50,7 @@ class _RecordingAlarmService extends MockLocalAlarmService {
       body: body,
       time: time,
       isEmergency: isEmergency,
+      payload: payload,
     );
   }
 }
@@ -90,6 +92,7 @@ class _DelayedAsyncAlarmService extends _RecordingAlarmService {
     required String body,
     required DateTime time,
     bool isEmergency = false,
+    String? payload,
   }) async {
     ops.add('one_start:$id');
     await Future<void>.delayed(const Duration(milliseconds: 5));
@@ -99,6 +102,7 @@ class _DelayedAsyncAlarmService extends _RecordingAlarmService {
       body: body,
       time: time,
       isEmergency: isEmergency,
+      payload: payload,
     );
     ops.add('one_end:$id');
   }
