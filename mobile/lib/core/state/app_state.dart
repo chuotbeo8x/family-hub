@@ -1821,6 +1821,7 @@ class FamilyHubState extends ChangeNotifier {
 
   bool _notificationPermissionRequested = false;
   void Function()? onNotificationPermissionGranted;
+  VoidCallback? onAppSettingsChanged;
 
   int _stateRevision = 0;
   int get stateRevision => _stateRevision;
@@ -6655,6 +6656,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       }
     }
     _commit();
+    onAppSettingsChanged?.call();
   }
 
   void updateUserProfile(UserProfileSettings updated) {

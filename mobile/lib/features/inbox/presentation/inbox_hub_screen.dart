@@ -475,9 +475,75 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         _openModule(context, state, 'finance', item);
       case NotificationCategory.task:
         _openModule(context, state, 'tasks', item);
+      case NotificationCategory.security:
+        if (item.id == 'live_break_glass') {
+          setState(() => _activeTab = 2);
+        } else if (item.id.startsWith('live_docexp_')) {
+          _openModule(context, state, 'vault', item);
+        } else if (item.id.startsWith('live_asset_')) {
+          _openModule(context, state, 'appliances', item);
+        } else {
+          _showSecuritySosDialog(context, state, item);
+        }
       default:
         break;
     }
+  }
+
+  void _showSecuritySosDialog(
+    BuildContext context,
+    FamilyHubState state,
+    HubNotification item,
+  ) {
+    SosLogEntry? matched;
+    for (final entry in state.sosLog) {
+      if ('sos_${entry.atIso}' == item.id) {
+        matched = entry;
+        break;
+      }
+    }
+    matched ??= state.sosLog.firstOrNull;
+    final detail = (matched != null && matched.summary.trim().isNotEmpty)
+        ? matched.summary.trim()
+        : item.body;
+    final timeLine = item.timeLabel.trim();
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          item.title.trim().isNotEmpty ? item.title : 'Chi tiết cảnh báo SOS',
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (timeLine.isNotEmpty) ...[
+              Text(
+                'Thời gian: $timeLine',
+                style: TextStyle(
+                  fontSize: HubFontSize.small,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.muted(ctx),
+                ),
+              ),
+              const SizedBox(height: HubSpacing.xs),
+            ],
+            Text(
+              detail.isNotEmpty ? detail : 'Đã ghi nhận cảnh báo khẩn cấp.',
+              style: const TextStyle(fontSize: HubFontSize.body, height: 1.4),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Đóng'),
+          ),
+        ],
+      ),
+    );
   }
 
   /// Closes the inbox and opens a Sổ tay module in the notification's space.

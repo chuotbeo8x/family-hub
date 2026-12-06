@@ -76,7 +76,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     bool askPermissionIfTurningOn = false,
   }) async {
     state.updateAppSettings(next);
-    if (state.isExploreMode) return;
+    if (state.isExploreMode || state.needsOnboarding) return;
     final cloud = CloudScope.maybeOf(context);
     final rawUid = cloud?.auth.currentUser?.uid ?? state.authAccount.cloudUid;
     final uid = (rawUid != null &&
@@ -104,6 +104,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await push.syncIfPermitted(uid: uid, settings: next);
     }
   }
+
+  Widget _singleLineNotifText(String text, TextStyle style) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          text,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+          style: style,
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -390,8 +402,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Nhắc uống thuốc đúng giờ',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
+                title: _singleLineNotifText(
+                  'Cảnh báo khẩn cấp (SOS)',
+                  const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
+                ),
+                subtitle: _singleLineNotifText(
+                  'Luôn bật, không thể tắt',
+                  const TextStyle(fontSize: HubFontSize.caption),
+                ),
+                value: true,
+                activeTrackColor: AppTheme.loveRoseDark,
+                onChanged: null,
+              ),
+              const Divider(height: 12),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: _singleLineNotifText(
+                  'Nhắc uống thuốc đúng giờ',
+                  const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
+                ),
                 value: cfg.notifyMedicine,
                 activeTrackColor: AppTheme.primaryEmerald,
                 onChanged: (v) => unawaited(_updateNotificationSetting(
@@ -403,8 +434,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Nhắc ngày giỗ & ngày lễ Âm lịch',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
+                title: _singleLineNotifText(
+                  'Nhắc ngày giỗ & ngày lễ Âm lịch',
+                  const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
+                ),
                 value: cfg.notifyAnniversary,
                 activeTrackColor: AppTheme.primaryEmerald,
                 onChanged: (v) => unawaited(_updateNotificationSetting(
@@ -416,8 +450,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Nhắc hạn hóa đơn, trả góp & đăng kiểm xe',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
+                title: _singleLineNotifText(
+                  'Nhắc hạn hóa đơn, trả góp & đăng kiểm xe',
+                  const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
+                ),
                 value: cfg.notifyBillsAndVehicles,
                 activeTrackColor: AppTheme.primaryEmerald,
                 onChanged: (v) => unawaited(_updateNotificationSetting(
@@ -429,8 +466,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Nhắc hỏi thăm người thân',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
+                title: _singleLineNotifText(
+                  'Nhắc hỏi thăm người thân',
+                  const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
+                ),
                 value: cfg.notifyCareCircle,
                 activeTrackColor: AppTheme.primaryEmerald,
                 onChanged: (v) => unawaited(_updateNotificationSetting(
@@ -442,8 +482,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Tin nhắn gia đình và dòng họ',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
+                title: _singleLineNotifText(
+                  'Tin nhắn gia đình và dòng họ',
+                  const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
+                ),
                 value: cfg.notifyMessages,
                 activeTrackColor: AppTheme.primaryEmerald,
                 onChanged: (v) => unawaited(_updateNotificationSetting(
@@ -455,8 +498,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Nhắc việc nhà và giao việc',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
+                title: _singleLineNotifText(
+                  'Nhắc việc nhà và giao việc',
+                  const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
+                ),
                 value: cfg.notifyTasks,
                 activeTrackColor: AppTheme.primaryEmerald,
                 onChanged: (v) => unawaited(_updateNotificationSetting(
@@ -468,8 +514,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Lời mời và sự kiện',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
+                title: _singleLineNotifText(
+                  'Lời mời và sự kiện',
+                  const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
+                ),
                 value: cfg.notifyInvitations,
                 activeTrackColor: AppTheme.primaryEmerald,
                 onChanged: (v) => unawaited(_updateNotificationSetting(
@@ -481,8 +530,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Thành viên mới vào nhà hoặc họ',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
+                title: _singleLineNotifText(
+                  'Thành viên mới vào nhà hoặc họ',
+                  const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
+                ),
                 value: cfg.notifyMemberJoined,
                 activeTrackColor: AppTheme.primaryEmerald,
                 onChanged: (v) => unawaited(_updateNotificationSetting(
@@ -494,11 +546,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Hiện nội dung tin nhắn riêng ở màn hình khoá',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
-                subtitle: const Text(
+                title: _singleLineNotifText(
+                  'Hiện nội dung tin nhắn riêng ở màn hình khoá',
+                  const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
+                ),
+                subtitle: _singleLineNotifText(
                   'Tắt để chỉ hiện tên người gửi khi máy khoá',
-                  style: TextStyle(fontSize: HubFontSize.caption),
+                  const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 value: cfg.showDmPreviewOnLockScreen,
                 activeTrackColor: AppTheme.primaryEmerald,
@@ -511,11 +566,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const Divider(height: 12),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Giờ yên lặng ban đêm',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
-                subtitle: Text(
+                title: _singleLineNotifText(
+                  'Giờ yên lặng ban đêm',
+                  const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
+                ),
+                subtitle: _singleLineNotifText(
                   '${cfg.quietStart} – ${cfg.quietEnd} · SOS vẫn báo',
-                  style: const TextStyle(fontSize: HubFontSize.caption),
+                  const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 value: cfg.quietHoursEnabled,
                 activeTrackColor: AppTheme.primaryEmerald,
@@ -528,11 +586,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const Divider(height: 12),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Gom nhắc nhở thành một bản tin',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
-                subtitle: Text(
+                title: _singleLineNotifText(
+                  'Gom nhắc nhở thành một bản tin',
+                  const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
+                ),
+                subtitle: _singleLineNotifText(
                   'Gửi một lần lúc ${cfg.dailyDigestTime}',
-                  style: const TextStyle(fontSize: HubFontSize.caption),
+                  const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 value: cfg.dailyDigestEnabled,
                 activeTrackColor: AppTheme.primaryEmerald,
@@ -565,7 +626,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   icon: const Icon(Icons.notifications_active_rounded, size: 18),
-                  label: const Text('Gửi thử thông báo'),
+                  label: hubButtonLabel('Gửi thử thông báo'),
                   onPressed: () async {
                     final delivered = await state.sendTestNotification();
                     if (!context.mounted) return;

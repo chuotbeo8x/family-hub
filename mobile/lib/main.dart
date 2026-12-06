@@ -12,6 +12,7 @@ import 'core/cloud/firebase_bootstrap.dart';
 import 'core/cloud/invite_redeem_client.dart';
 import 'core/cloud/sos_alert_service.dart';
 import 'core/notifications/local_alarm_service.dart';
+import 'core/notifications/notification_deep_link.dart';
 import 'core/notifications/push_token_service.dart';
 import 'core/state/app_state.dart';
 import 'core/storage/local_database.dart';
@@ -223,7 +224,13 @@ class _FamilyHubAppState extends State<FamilyHubApp>
   late final FamilyHubState _state = widget.initialState ?? FamilyHubState();
   late bool _introDone = !widget.showIntro;
   final _introKey = GlobalKey();
+  final GlobalKey<NavigatorState> _navKey = GlobalKey<NavigatorState>();
   StreamSubscription<AuthUser?>? _authSub;
+  StreamSubscription<Map<String, dynamic>>? _foregroundMsgSub;
+  StreamSubscription<Map<String, dynamic>>? _openedAppSub;
+  final Set<String> _seenForegroundIds = <String>{};
+  bool _initialMessageChecked = false;
+  int _foregroundNotifSeq = 0;
   String? _lastSyncedPushUid;
   DeviceNotificationPrefs? _lastSyncedPushPrefs;
 
@@ -232,12 +239,32 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _state.addListener(_onStateChangedForPush);
+    _state.onAppSettingsChanged = _onStateChangedForPush;
+    unawaited(
+      _state.alarmService.initialize(
+        onNotificationTap: _handleLocalNotificationTap,
+      ),
+    );
     unawaited(_state.refreshLocationAndWeather());
     final cloud = widget.cloud;
     if (cloud != null) {
-      if (cloud.push != null) {
+      final push = cloud.push;
+      if (push != null) {
         _state.onNotificationPermissionGranted =
             () => unawaited(_syncPushIfReady(cloud, force: true));
+        final adapter = push.adapter;
+        _foregroundMsgSub = adapter.onForegroundMessage.listen(
+          _handleForegroundPush,
+          onError: (_) {},
+        );
+        _openedAppSub = adapter.onMessageOpenedApp.listen(
+          _handleOpenedPush,
+          onError: (_) {},
+        );
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          unawaited(_handleInitialPushMessage(adapter));
+        });
       }
       final current = cloud.auth.currentUser;
       if (current != null &&
@@ -328,6 +355,117 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     unawaited(_syncPushIfReady(cloud));
   }
 
+  void _handleForegroundPush(Map<String, dynamic> msg) {
+    if (!mounted || _state.needsOnboarding || _state.isExploreMode) return;
+    final link = NotificationDeepLink.fromPayloadMap(msg);
+    if (link.type.isEmpty) return;
+
+    final rawMsgId = msg['messageId'] is String
+        ? (msg['messageId'] as String).trim()
+        : '';
+    final dedupKey = link.type == 'sos' && link.alertId.isNotEmpty
+        ? 'sos:${link.alertId}'
+        : (rawMsgId.isNotEmpty ? 'msg:$rawMsgId' : '');
+    if (dedupKey.isNotEmpty) {
+      if (_seenForegroundIds.contains(dedupKey)) return;
+      if (_seenForegroundIds.length >= 64) {
+        _seenForegroundIds.clear();
+      }
+      _seenForegroundIds.add(dedupKey);
+    }
+
+    final isEmergency = link.type == 'sos';
+    final isMessage =
+        !isEmergency && (link.type == 'dm' || link.type == 'message');
+    final notifMap = msg['notification'] is Map ? msg['notification'] as Map : null;
+    final rawTitle =
+        (msg['title'] ?? notifMap?['title'])?.toString().trim() ?? '';
+    final rawBody =
+        (msg['body'] ?? notifMap?['body'])?.toString().trim() ?? '';
+    final title = rawTitle.isNotEmpty
+        ? rawTitle
+        : (isEmergency
+            ? 'Cảnh báo SOS khẩn cấp'
+            : (isMessage ? 'Tin nhắn mới' : 'Thông báo Gia Ký'));
+    final body =
+        rawBody.isNotEmpty ? rawBody : 'Mở ứng dụng để xem chi tiết.';
+
+    final seed = dedupKey.isNotEmpty
+        ? dedupKey
+        : '${link.type}:${link.targetId}:${++_foregroundNotifSeq}';
+    final id = 1500000000 + (seed.hashCode & 0x0FFFFFFF);
+
+    unawaited(
+      _state.alarmService.showInstantNotification(
+        id: id,
+        title: title,
+        body: body,
+        isEmergency: isEmergency,
+        isMessage: isMessage,
+        payload: link.encodePayload(),
+      ),
+    );
+  }
+
+  void _handleOpenedPush(Map<String, dynamic> msg) {
+    if (!mounted || _state.needsOnboarding || _state.isExploreMode) return;
+    final link = NotificationDeepLink.fromPayloadMap(msg);
+    if (link.type.isEmpty) return;
+    unawaited(_openDeepLink(link));
+  }
+
+  Future<void> _handleInitialPushMessage(PushMessagingAdapter adapter) async {
+    if (_initialMessageChecked || !mounted) return;
+    _initialMessageChecked = true;
+    final Map<String, dynamic>? msg;
+    try {
+      msg = await adapter.getInitialMessage();
+    } catch (_) {
+      return;
+    }
+    if (!mounted || msg == null) return;
+    if (_state.needsOnboarding || _state.isExploreMode) return;
+    final link = NotificationDeepLink.fromPayloadMap(msg);
+    if (link.type.isEmpty) return;
+    await _openDeepLink(link);
+  }
+
+  void _handleLocalNotificationTap(String? payload) {
+    if (!mounted || _state.needsOnboarding) return;
+    final link = NotificationDeepLink.decodePayload(payload);
+    if (link == null) return;
+    if (_navKey.currentState?.overlay?.context == null &&
+        _navKey.currentContext == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(_openDeepLink(link, isLocal: true));
+        }
+      });
+      return;
+    }
+    unawaited(_openDeepLink(link, isLocal: true));
+  }
+
+  Future<void> _openDeepLink(
+    NotificationDeepLink link, {
+    bool isLocal = false,
+  }) async {
+    if (!mounted || _state.needsOnboarding) return;
+    if (_state.isExploreMode && (!isLocal || link.type != 'vault')) return;
+    final navCtx =
+        _navKey.currentState?.overlay?.context ?? _navKey.currentContext;
+    if (navCtx == null || !navCtx.mounted) return;
+    if (!_introDone && link.type == 'sos') {
+      setState(() => _introDone = true);
+    }
+    await NotificationDeepLinkRouter.open(
+      navCtx,
+      _state,
+      widget.cloud,
+      link,
+    );
+  }
+
   void _onStateChangedForPush() {
     final cloud = widget.cloud;
     if (cloud?.push == null) return;
@@ -341,6 +479,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     final push = cloud?.push;
     if (push == null) return;
     if (_state.isExploreMode ||
+        _state.needsOnboarding ||
         !_state.isAnyCloudBound ||
         _state.cloudSessionExpired) {
       _lastSyncedPushUid = null;
@@ -365,13 +504,24 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     if (!mounted ||
         !permitted ||
         _state.isExploreMode ||
+        _state.needsOnboarding ||
         !_state.isAnyCloudBound ||
         _state.cloudSessionExpired) {
       return;
     }
-    _lastSyncedPushUid = uid;
-    _lastSyncedPushPrefs = prefs;
-    await push.syncIfPermitted(uid: uid, settings: settings);
+    final latestSettings = _state.appSettings;
+    final latestPrefs = DeviceNotificationPrefs.fromAppSettings(latestSettings);
+    final latestUid =
+        cloud.auth.currentUser?.uid ?? _state.authAccount.cloudUid;
+    if (latestUid == null || latestUid.isEmpty) return;
+    if (!force &&
+        _lastSyncedPushUid == latestUid &&
+        _lastSyncedPushPrefs == latestPrefs) {
+      return;
+    }
+    _lastSyncedPushUid = latestUid;
+    _lastSyncedPushPrefs = latestPrefs;
+    await push.syncIfPermitted(uid: latestUid, settings: latestSettings);
   }
 
   Future<void> _verifyCloudSession(CloudServices cloud) async {
@@ -401,7 +551,13 @@ class _FamilyHubAppState extends State<FamilyHubApp>
   @override
   void dispose() {
     _authSub?.cancel();
+    _authSub = null;
+    _foregroundMsgSub?.cancel();
+    _foregroundMsgSub = null;
+    _openedAppSub?.cancel();
+    _openedAppSub = null;
     _state.removeListener(_onStateChangedForPush);
+    _state.onAppSettingsChanged = null;
     _state.onNotificationPermissionGranted = null;
     WidgetsBinding.instance.removeObserver(this);
     final sync = widget.cloud?.sync;
@@ -428,6 +584,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
           final textScale = _state.appSettings.textScale;
           final season = _state.activeSeasonalTheme;
           return MaterialApp(
+            navigatorKey: _navKey,
             title: 'Gia Ký',
             debugShowCheckedModeBanner: false,
             themeAnimationDuration: Duration.zero,

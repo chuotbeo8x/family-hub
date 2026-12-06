@@ -349,12 +349,19 @@ class AppSettings {
       notifyAnniversary: json['notifyAnniversary'] as bool? ?? true,
       notifyBillsAndVehicles: json['notifyBillsAndVehicles'] as bool? ?? true,
       notifyCareCircle: json['notifyCareCircle'] as bool? ?? true,
-      notifyMessages: json['notifyMessages'] as bool? ?? true,
-      notifyTasks: json['notifyTasks'] as bool? ?? true,
-      notifyInvitations: json['notifyInvitations'] as bool? ?? true,
-      notifyMemberJoined: json['notifyMemberJoined'] as bool? ?? true,
-      showDmPreviewOnLockScreen:
-          json['showDmPreviewOnLockScreen'] as bool? ?? false,
+      notifyMessages:
+          json['notifyMessages'] is bool ? json['notifyMessages'] as bool : true,
+      notifyTasks:
+          json['notifyTasks'] is bool ? json['notifyTasks'] as bool : true,
+      notifyInvitations: json['notifyInvitations'] is bool
+          ? json['notifyInvitations'] as bool
+          : true,
+      notifyMemberJoined: json['notifyMemberJoined'] is bool
+          ? json['notifyMemberJoined'] as bool
+          : true,
+      showDmPreviewOnLockScreen: json['showDmPreviewOnLockScreen'] is bool
+          ? json['showDmPreviewOnLockScreen'] as bool
+          : false,
       quietHoursEnabled: json['quietHoursEnabled'] as bool? ?? true,
       quietStart: json['quietStart'] as String? ?? '22:00',
       quietEnd: json['quietEnd'] as String? ?? '06:30',
