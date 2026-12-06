@@ -172,7 +172,10 @@ service cloud.firestore {
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['avatarPath'])
               || (levelOf(fid) != 'senior'
                   && (request.resource.data.get('avatarPath', null) == null
-                      || request.resource.data.avatarPath is string)));
+                      || (request.resource.data.avatarPath is string
+                          && request.resource.data.avatarPath.size() <= 512
+                          && request.resource.data.avatarPath
+                               .matches('^storage:families/' + fid + '/media/avatars/.*')))));
 
         // Người tạo nhà tự thêm mình làm quản trị, cùng lô tạo nhà.
         allow create: if signedIn()
@@ -283,7 +286,10 @@ service cloud.firestore {
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['avatarPath'])
               || (clanLevel(cid) != 'viewer'
                   && (request.resource.data.get('avatarPath', null) == null
-                      || request.resource.data.avatarPath is string)));
+                      || (request.resource.data.avatarPath is string
+                          && request.resource.data.avatarPath.size() <= 512
+                          && request.resource.data.avatarPath
+                               .matches('^storage:clans/' + cid + '/media/genealogy/.*')))));
 
         // Người lập họ tự thêm mình làm admin cùng lô tạo clans/{cid}.
         allow create: if signedIn()

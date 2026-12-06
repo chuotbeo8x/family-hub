@@ -2197,18 +2197,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               icon: const Icon(Icons.photo_camera_outlined, size: 18),
                               label: hubButtonLabel('Chụp ảnh'),
                               onPressed: () async {
-                                final isClanOnly = !state.isCloudBound && state.isClanCloudBound;
+                                final useFamilyCloud = state.isCloudBound &&
+                                    (state.cloudFamilyId?.isNotEmpty ?? false);
+                                final useClanCloud = !useFamilyCloud &&
+                                    state.isClanCloudBound &&
+                                    (state.cloudClanId?.isNotEmpty ?? false) &&
+                                    state.myClanPersonId.isNotEmpty;
                                 final ref = await MediaPickHelper.pickAndStageImage(
                                   pageCtx,
                                   state: state,
                                   source: ImageSource.camera,
-                                  spaceScope: isClanOnly ? 'clan' : 'family',
-                                  spaceId: isClanOnly ? state.cloudClanId : state.cloudFamilyId,
-                                  category: isClanOnly ? 'genealogy' : 'avatars',
-                                  recordId: isClanOnly
+                                  spaceScope: useClanCloud ? 'clan' : 'family',
+                                  spaceId: useFamilyCloud
+                                      ? state.cloudFamilyId
+                                      : (useClanCloud ? state.cloudClanId : null),
+                                  category: useClanCloud ? 'genealogy' : 'avatars',
+                                  recordId: useClanCloud
                                       ? state.myClanPersonId
                                       : (state.myPersonId.isNotEmpty ? state.myPersonId : 'self'),
-                                  fieldName: isClanOnly ? 'portraitPath' : 'avatarPath',
+                                  fieldName: useClanCloud ? 'portraitPath' : 'avatarPath',
                                   maxLongEdge: MediaCompressService.avatarMaxLongEdge,
                                 );
                                 if (ref != null) setFormState(() => avatarPath = ref);
@@ -2218,18 +2225,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               icon: const Icon(Icons.photo_library_outlined, size: 18),
                               label: hubButtonLabel(avatarPath == null ? 'Chọn ảnh' : 'Đổi ảnh'),
                               onPressed: () async {
-                                final isClanOnly = !state.isCloudBound && state.isClanCloudBound;
+                                final useFamilyCloud = state.isCloudBound &&
+                                    (state.cloudFamilyId?.isNotEmpty ?? false);
+                                final useClanCloud = !useFamilyCloud &&
+                                    state.isClanCloudBound &&
+                                    (state.cloudClanId?.isNotEmpty ?? false) &&
+                                    state.myClanPersonId.isNotEmpty;
                                 final ref = await MediaPickHelper.pickAndStageImage(
                                   pageCtx,
                                   state: state,
                                   source: ImageSource.gallery,
-                                  spaceScope: isClanOnly ? 'clan' : 'family',
-                                  spaceId: isClanOnly ? state.cloudClanId : state.cloudFamilyId,
-                                  category: isClanOnly ? 'genealogy' : 'avatars',
-                                  recordId: isClanOnly
+                                  spaceScope: useClanCloud ? 'clan' : 'family',
+                                  spaceId: useFamilyCloud
+                                      ? state.cloudFamilyId
+                                      : (useClanCloud ? state.cloudClanId : null),
+                                  category: useClanCloud ? 'genealogy' : 'avatars',
+                                  recordId: useClanCloud
                                       ? state.myClanPersonId
                                       : (state.myPersonId.isNotEmpty ? state.myPersonId : 'self'),
-                                  fieldName: isClanOnly ? 'portraitPath' : 'avatarPath',
+                                  fieldName: useClanCloud ? 'portraitPath' : 'avatarPath',
                                   maxLongEdge: MediaCompressService.avatarMaxLongEdge,
                                 );
                                 if (ref != null) setFormState(() => avatarPath = ref);

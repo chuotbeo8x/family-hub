@@ -60,7 +60,7 @@ class HubRemoteImage extends StatelessWidget {
     }
     final resolvedMedia = media ??
         CloudScope.maybeOf(context)?.media ??
-        FamilyHubScope.maybeOf(context)?.mediaService;
+        FamilyHubScope.maybeOf(context)?.activeMediaService;
     if (resolvedMedia == null) {
       return _fallbackWidget();
     }

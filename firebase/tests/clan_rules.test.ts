@@ -697,7 +697,7 @@ describe('Thành viên họ, Chỉ xem (viewer) và tự sửa tên / hồ sơ',
     );
   });
 
-  it('member non-viewer tự sửa avatarPath trên members/{uid}; viewer bị chặn sửa avatarPath (vẫn sửa tên)', async () => {
+  it('member non-viewer tự sửa avatarPath đúng prefix họ <= 512 ký tự hoặc null; chặn vượt độ dài/khác họ/đường dẫn lạ; viewer bị chặn sửa avatarPath', async () => {
     const mem = db('member');
     await assertSucceeds(
       updateDoc(doc(mem, 'clans/C1/members/member'), {
@@ -721,6 +721,42 @@ describe('Thành viên họ, Chỉ xem (viewer) và tự sửa tên / hồ sơ',
     await assertFails(
       updateDoc(doc(mem, 'clans/C1/members/member'), {
         avatarPath: 999 as unknown as string,
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(mem, 'clans/C1/members/member'), {
+        avatarPath: `storage:clans/C1/media/genealogy/p_mem/${'a'.repeat(500)}.jpg`,
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(mem, 'clans/C1/members/member'), {
+        avatarPath: 'storage:clans/C2/media/genealogy/p_mem/other_clan.jpg',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(mem, 'clans/C1/members/member'), {
+        avatarPath: 'storage:families/F1/media/avatars/p_mem/fam.jpg',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(mem, 'clans/C1/members/member'), {
+        avatarPath: 'storage:clans/C1/media/fund/fe1/receipt.jpg',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(mem, 'clans/C1/members/member'), {
+        avatarPath: 'https://example.com/evil.jpg',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(mem, 'clans/C1/members/member'), {
+        avatarPath: 'local_media:m_123',
         ...stamp(),
       }),
     );

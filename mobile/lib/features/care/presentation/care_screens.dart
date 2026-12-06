@@ -724,7 +724,7 @@ Future<void> showMedicalVisitForm(BuildContext context, {MedicalVisit? existing}
             ),
             TextButton(
               onPressed: () => setForm(() => photo = null),
-              child: const Text('Bỏ ảnh'),
+              child: hubButtonLabel('Bỏ ảnh'),
             ),
             HubGap.xs,
           ],

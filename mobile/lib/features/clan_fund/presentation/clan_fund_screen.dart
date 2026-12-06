@@ -985,7 +985,7 @@ Future<void> showFundExpenseForm(BuildContext context, FundCampaign c) {
             ),
             TextButton(
               onPressed: () => setForm(() => receipt = null),
-              child: const Text('Bỏ ảnh'),
+              child: hubButtonLabel('Bỏ ảnh'),
             ),
             HubGap.xs,
           ],

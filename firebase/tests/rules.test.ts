@@ -167,7 +167,7 @@ describe('Thành viên', () => {
     await assertFails(updateDoc(doc(f, 'families/F1/members/senior'), { name: 'X', ...stamp() }));
   });
 
-  it('member tự sửa avatarPath của mình (string hoặc null, kèm hoặc không kèm name); chặn kiểu lạ và trường khác', async () => {
+  it('member tự sửa avatarPath của mình (đúng prefix nhà <= 512 ký tự hoặc null); chặn vượt độ dài, khác nhà, sai mục và đường dẫn lạ', async () => {
     const f = db('member');
     await assertSucceeds(
       updateDoc(doc(f, 'families/F1/members/member'), {
@@ -191,6 +191,42 @@ describe('Thành viên', () => {
     await assertFails(
       updateDoc(doc(f, 'families/F1/members/member'), {
         avatarPath: 123 as unknown as string,
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(f, 'families/F1/members/member'), {
+        avatarPath: `storage:families/F1/media/avatars/p_member/${'a'.repeat(500)}.jpg`,
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(f, 'families/F1/members/member'), {
+        avatarPath: 'storage:families/F2/media/avatars/p_member/other_fam.jpg',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(f, 'families/F1/members/member'), {
+        avatarPath: 'storage:clans/C1/media/genealogy/p_member/clan.jpg',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(f, 'families/F1/members/member'), {
+        avatarPath: 'storage:families/F1/media/heritage/h1/wrong_cat.jpg',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(f, 'families/F1/members/member'), {
+        avatarPath: 'https://example.com/evil.jpg',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(f, 'families/F1/members/member'), {
+        avatarPath: 'local_media:m_123',
         ...stamp(),
       }),
     );

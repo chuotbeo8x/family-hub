@@ -189,6 +189,10 @@ class CloudClanService {
     if (beforeStartSync != null) {
       await beforeStartSync();
     }
+    final media = _state.mediaService;
+    if (media != null && !_state.isExploreMode) {
+      await _state.promoteLocalMediaForBoundSpaces(media);
+    }
     await _startSync(cid);
   }
 
@@ -239,11 +243,11 @@ class CloudClanService {
         );
         _state.syncFromFirebaseUser(user);
         _state.setCloudSessionExpired(false);
-        await _startSync(cid);
         final media = _state.mediaService;
         if (media != null && !_state.isExploreMode) {
           await _state.promoteLocalMediaForBoundSpaces(media);
         }
+        await _startSync(cid);
         return cid;
       });
 

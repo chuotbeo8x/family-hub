@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:family_hub/core/auth/auth_service.dart';
+import 'package:family_hub/core/cloud/cloud_family_service.dart';
 import 'package:family_hub/core/cloud/cloud_scope.dart';
-import 'package:family_hub/core/media/cloud_media_service.dart';
 import 'package:family_hub/core/media/media_compress_service.dart';
 import 'package:family_hub/core/media/media_local_cache.dart';
 import 'package:family_hub/core/media/media_pick_helper.dart';
@@ -19,8 +19,6 @@ import 'package:family_hub/core/widgets/hub_remote_image.dart';
 import 'package:family_hub/features/appliances/presentation/appliance_screens.dart';
 import 'package:family_hub/features/care/presentation/care_screens.dart';
 import 'package:family_hub/features/clan_fund/presentation/clan_fund_screen.dart';
-import 'package:family_hub/features/education/presentation/education_screens.dart';
-import 'package:family_hub/features/genealogy/data/genealogy_state.dart';
 import 'package:family_hub/features/genealogy/presentation/genealogy_dual_view.dart';
 import 'package:family_hub/features/members/presentation/member_profile_screen.dart';
 import 'package:family_hub/features/notebook/presentation/heritage_module_view.dart';
@@ -73,19 +71,30 @@ class _Clock {
 }
 
 class _RulesRemote implements RemoteStore {
-  _RulesRemote(this._inner, {this.onUpsert});
+  _RulesRemote(
+    this._inner, {
+    this.onUpsert,
+    this.onDelete,
+    this.onBeforeOp,
+  });
 
   final MemoryRemoteStore _inner;
   final void Function(UpsertOp op)? onUpsert;
+  final void Function(DeleteOp op)? onDelete;
+  final void Function(RemoteOp op)? onBeforeOp;
 
   bool get offline => _inner.offline;
   set offline(bool value) => _inner.offline = value;
 
   @override
   Future<void> apply(List<RemoteOp> ops, {required String deviceId}) async {
+    for (final op in ops) {
+      onBeforeOp?.call(op);
+    }
     await _inner.apply(ops, deviceId: deviceId);
     for (final op in ops) {
       if (op is UpsertOp) onUpsert?.call(op);
+      if (op is DeleteOp) onDelete?.call(op);
     }
   }
 
@@ -117,6 +126,8 @@ Future<CloudServices> _makeCloud({
   required String deviceId,
   _Clock? clock,
   void Function(UpsertOp op)? onUpsert,
+  void Function(DeleteOp op)? onDelete,
+  void Function(RemoteOp op)? onBeforeOp,
 }) =>
     buildCloudServicesWith(
       state: state,
@@ -128,6 +139,8 @@ Future<CloudServices> _makeCloud({
       remoteFactory: (id) => _RulesRemote(
         MemoryRemoteStore.client(backend, deviceId),
         onUpsert: onUpsert,
+        onDelete: onDelete,
+        onBeforeOp: onBeforeOp,
       ),
     );
 
@@ -1094,6 +1107,7 @@ void main() {
               fullName: 'Nguyễn An', familyName: 'Nhà An')
           ..createClan(name: 'Họ Nguyễn');
 
+        final deleteOps = <DeleteOp>[];
         final cloud = await _awaitFuture(
           t,
           _makeCloud(
@@ -1106,6 +1120,7 @@ void main() {
             cache: cache,
             deviceId: 'UNDO_DEV',
             clock: clock,
+            onDelete: deleteOps.add,
           ),
         );
         addTearDown(() async {
@@ -1223,6 +1238,8 @@ void main() {
           ),
         );
         await _settle(t);
+        // FamilyHubApp.dispose đã dừng sync khi pumpWidget thay cây widget -> bật lại để kiểm chứng DeleteOp
+        await _awaitFuture(t, cloud.sync.start(familyId: fid));
         await t.tap(find.text('Mở bài viết'));
         await _settle(t);
         await t.ensureVisible(find.text('Xóa bài viết này'));
@@ -1244,6 +1261,37 @@ void main() {
           isNotNull,
         );
 
+        // 3b. Xoá lại bài viết và KHÔNG bấm Hoàn tác trong 5s -> phát DeleteOp lên remote!
+        await _awaitFuture(t, cloud.sync.flush());
+        deleteOps.clear();
+        await t.tap(find.text('Mở bài viết'));
+        await _settle(t);
+        await t.ensureVisible(find.text('Xóa bài viết này'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Xóa bài viết này'));
+        await t.pump();
+        expect(
+          state.heritageArticles.any((a) => a.id == 'her_local'),
+          isFalse,
+        );
+        // Đợi quá 5 giây SnackBar (không bấm Hoàn tác) và cho sync đẩy DeleteOp
+        await t.pump(const Duration(seconds: 6));
+        await _settle(t);
+        await _awaitFuture(t, cloud.sync.flush());
+        expect(
+          deleteOps.any((op) =>
+              op.path == 'families/$fid/heritageArticles' &&
+              op.id == 'her_local'),
+          isTrue,
+          reason: 'deleteOps=$deleteOps status=${cloud.sync.status.value} err=${cloud.sync.lastError}',
+        );
+        final remoteHer = await _awaitFuture(
+          t,
+          MemoryRemoteStore.client(backend, 'READER')
+              .getDoc('families/$fid/heritageArticles', 'her_local'),
+        );
+        expect(remoteHer, isNull);
+
         // 4. clearFamilyData & clearClanData dọn cache tương ứng và dọn ref cross-space.
         final famAvatarPath = extractStoragePath(state.userProfile.avatarPath!);
         final clanPortraitPath = extractStoragePath(clanPortrait);
@@ -1262,6 +1310,642 @@ void main() {
 
         await t.pumpWidget(const SizedBox.shrink());
         await _settle(t);
+      },
+    );
+
+    testWidgets(
+      'promoteLocalMediaForBoundSpaces chạy trước _startSync cho FundEntry, chống chạy trùng và cô lập không gian khi dùng chung local_media:',
+      (t) async {
+        final clock = _Clock();
+        final backend = MemoryBackend(clock: clock.call);
+        final storage = MemoryStorageBackend();
+        final cache = MemoryMediaLocalCache();
+        final auth = FakeAuthService();
+        final state = FamilyHubState(storage: MemoryKeyValueStore())
+          ..completeOnboardingCreateNew(
+            fullName: 'Nguyễn Minh',
+            familyName: 'Nhà Minh',
+          )
+          ..createClan(name: 'Họ Nguyễn');
+
+        final fundUpserts = <UpsertOp>[];
+        final seenFundEntryIds = <String>{};
+        final cloud = await _awaitFuture(
+          t,
+          _makeCloud(
+            state: state,
+            appStore: MemoryKeyValueStore(),
+            syncStore: MemoryKeyValueStore(),
+            auth: auth,
+            backend: backend,
+            storage: storage,
+            cache: cache,
+            deviceId: 'PROMOTE_DEV',
+            clock: clock,
+            onBeforeOp: (op) {
+              if (op is UpsertOp && op.path.endsWith('/fundEntries')) {
+                fundUpserts.add(op);
+                // Giả lập luật bất biến của fundEntries: không cho update lần 2 để đổi receiptPath
+                if (!seenFundEntryIds.add('${op.path}/${op.id}')) {
+                  throw const RemotePermissionException(
+                    'fundEntries không cho phép update receiptPath',
+                  );
+                }
+              }
+            },
+          ),
+        );
+        addTearDown(() async {
+          await _awaitFuture(t, cloud.sync.stop());
+          await _awaitFuture(t, cloud.clanSync!.stop());
+          state.dispose();
+        });
+
+        // Tạo 1 ảnh hoá đơn cục bộ cho FundEntry và 1 ảnh cục bộ dùng chung giữa TermResult (Gia đình) & ScholarshipSubmission (Dòng họ)
+        final localFundRef = await _awaitFuture(
+          t,
+          cloud.media!.stageImage(
+            rawBytes: _makePng(width: 600, height: 800, r: 100),
+            spaceScope: 'clan',
+            spaceId: null,
+            category: 'fund',
+            recordId: 'fe_pre',
+            fieldName: 'receiptPath',
+          ),
+        );
+        final sharedCertRef = await _awaitFuture(
+          t,
+          cloud.media!.stageImage(
+            rawBytes: _makePng(width: 800, height: 600, r: 180),
+            spaceScope: 'family',
+            spaceId: null,
+            category: 'education',
+            recordId: 'tr_shared',
+            fieldName: 'photoPath',
+          ),
+        );
+
+        final camp =
+            state.createFundCampaign(title: 'Quỹ lễ Tết', goal: 1000000);
+        final localEntry = state.recordFundExpense(
+          campaignId: camp.id,
+          title: 'Mua hoa quả',
+          amount: 150000,
+          receiptPath: localFundRef,
+        )!;
+        expect(localEntry.receiptPath, localFundRef);
+
+        state.saveTermResult(
+          TermResult(
+            id: 'tr_shared',
+            personId: state.myPersonId,
+            schoolYear: '2026–2027',
+            term: 'HK1',
+            average: 9.2,
+            rating: 'Giỏi',
+            photoPath: sharedCertRef,
+          ),
+        );
+        final sub = state.submitScholarship(
+          personId: state.myClanPersonId,
+          studentName: 'Bé An',
+          achievement: 'Giải Nhất Toán',
+          schoolYear: '2026–2027',
+          category: 'hsg_tinh',
+          photoPath: sharedCertRef,
+        );
+        expect(sub, isNotNull);
+
+        // Gắn FamilyHubApp để _onStateChangedForMedia chạy song song với createFamily/createClan
+        await t.binding.setSurfaceSize(const Size(800, 1600));
+        addTearDown(() => t.binding.setSurfaceSize(null));
+        await t.pumpWidget(FamilyHubApp(initialState: state, cloud: cloud));
+        await _settle(t);
+
+        final user = await _awaitFuture(t, auth.signInWithGoogle());
+        final fid = await _awaitFuture(t, cloud.family.createFamily(user));
+        final cid = await _awaitFuture(t, cloud.clan!.createClan(user));
+        // Gọi thêm 2 lần promoteLocalMediaForBoundSpaces song song để kiểm chứng guard chống trùng
+        await _awaitFuture(
+          t,
+          Future.wait([
+            state.promoteLocalMediaForBoundSpaces(cloud.media!),
+            state.promoteLocalMediaForBoundSpaces(cloud.media!),
+          ]),
+        );
+        await _settle(t);
+        await _awaitFuture(t, cloud.sync.flush());
+        await _awaitFuture(t, cloud.clanSync!.flush());
+
+        // 1. FundEntry đã có sẵn storage:clans/.../fund/... ngay lần đẩy đầu tiên (không bị PERMISSION_DENIED)
+        final pushedEntryOps =
+            fundUpserts.where((op) => op.id == localEntry.id).toList();
+        expect(pushedEntryOps.length, 1);
+        final pushedReceipt = pushedEntryOps.first.data['receiptPath'] as String?;
+        expect(isStorageRef(pushedReceipt), isTrue);
+        expect(
+          extractStoragePath(pushedReceipt!),
+          startsWith('clans/$cid/media/fund/${localEntry.id}/'),
+        );
+        expect(cloud.clanSync!.lastError, isNull);
+
+        // 2. Không tạo file mồ côi trùng lặp cho cùng 1 bản ghi trong Storage
+        final fundObjects = storage.paths
+            .where((k) => k.startsWith('clans/$cid/media/fund/${localEntry.id}/'))
+            .toList();
+        expect(fundObjects.length, 1);
+        final eduObjects = storage.paths
+            .where((k) => k.startsWith('families/$fid/media/education/tr_shared/'))
+            .toList();
+        expect(eduObjects.length, 1);
+        final schObjects = storage.paths
+            .where((k) => k.startsWith('clans/$cid/media/scholarship/${sub!.id}/'))
+            .toList();
+        expect(schObjects.length, 1);
+
+        // 3. Cô lập không gian: TermResult trỏ families/, ScholarshipSubmission trỏ clans/
+        final trAfter = state
+            .termResultsFor(state.myPersonId)
+            .firstWhere((r) => r.id == 'tr_shared');
+        final subAfter =
+            state.scholarshipSubmissions.firstWhere((s) => s.id == sub!.id);
+        expect(isStorageRef(trAfter.photoPath), isTrue);
+        expect(
+          extractStoragePath(trAfter.photoPath!),
+          startsWith('families/$fid/media/education/tr_shared/'),
+        );
+        expect(isStorageRef(subAfter.photoPath), isTrue);
+        expect(
+          extractStoragePath(subAfter.photoPath!),
+          startsWith('clans/$cid/media/scholarship/${sub!.id}/'),
+        );
+
+        await t.pumpWidget(const SizedBox.shrink());
+        await _settle(t);
+      },
+    );
+
+    testWidgets(
+      'HubRemoteImage hiển thị ảnh local_media: ngay cả khi không có CloudScope (chế độ chỉ máy)',
+      (t) async {
+        final state = FamilyHubState(storage: MemoryKeyValueStore())
+          ..completeOnboardingCreateNew(
+            fullName: 'Người Dùng Máy',
+            familyName: 'Nhà Riêng',
+          );
+        addTearDown(state.dispose);
+        expect(state.mediaService, isNull);
+
+        final localRef = await _awaitFuture(
+          t,
+          state.ensureMediaService().stageImage(
+                rawBytes: _makePng(width: 240, height: 240, r: 90),
+                spaceScope: 'family',
+                spaceId: null,
+                category: 'heritage',
+                recordId: 'her_offline',
+                fieldName: 'imagePaths',
+              ),
+        );
+        expect(isLocalCacheRef(localRef), isTrue);
+
+        await t.pumpWidget(
+          FamilyHubScope(
+            state: state,
+            child: MaterialApp(
+              home: Scaffold(
+                body: HubRemoteImage(
+                  pathOrRef: localRef,
+                  width: 120,
+                  height: 120,
+                  fallback: const Text('KHONG_CO_ANH'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await _settle(t);
+
+        expect(find.byType(Image), findsOneWidget);
+        expect(find.text('KHONG_CO_ANH'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'đồng bộ ảnh đại diện máy 2 chỉ gắn họ, không xoá nhầm ảnh SpaceMember họ, quản trị đổi/xoá ảnh senior và thành viên, addSpaceMember giữ avatarPath',
+      (t) async {
+        final clock = _Clock();
+        final backend = MemoryBackend(clock: clock.call);
+        final storage = MemoryStorageBackend();
+
+        // --- Phần A: Máy 2 chỉ gắn Dòng họ nhận đầy đủ _userProfile.avatarPath ---
+        final auth1 = FakeAuthService();
+        final auth2 = FakeAuthService();
+        final user1 = await _awaitFuture(t, auth1.signInWithGoogle());
+        await _awaitFuture(t, auth2.signInWithGoogle());
+        final user2 = auth2.currentUser!;
+
+        final state1 = FamilyHubState(storage: MemoryKeyValueStore())
+          ..completeOnboardingCreateNew(
+            fullName: 'Nguyễn Trường',
+            familyName: 'Nhà Trường',
+          )
+          ..createClan(name: 'Họ Nguyễn');
+        final state2 = FamilyHubState(storage: MemoryKeyValueStore())
+          ..completeOnboardingCreateNew(
+            fullName: 'Nguyễn Trường',
+            familyName: 'Nhà Máy 2',
+          );
+
+        final cloud1 = await _awaitFuture(
+          t,
+          _makeCloud(
+            state: state1,
+            appStore: MemoryKeyValueStore(),
+            syncStore: MemoryKeyValueStore(),
+            auth: auth1,
+            backend: backend,
+            storage: storage,
+            cache: MemoryMediaLocalCache(),
+            deviceId: 'CLAN_DEV_1',
+            clock: clock,
+          ),
+        );
+        final cloud2 = await _awaitFuture(
+          t,
+          _makeCloud(
+            state: state2,
+            appStore: MemoryKeyValueStore(),
+            syncStore: MemoryKeyValueStore(),
+            auth: auth2,
+            backend: backend,
+            storage: storage,
+            cache: MemoryMediaLocalCache(),
+            deviceId: 'CLAN_DEV_2',
+            clock: clock,
+          ),
+        );
+        addTearDown(() async {
+          await _awaitFuture(t, cloud1.sync.stop());
+          await _awaitFuture(t, cloud1.clanSync!.stop());
+          await _awaitFuture(t, cloud2.sync.stop());
+          await _awaitFuture(t, cloud2.clanSync!.stop());
+          state1.dispose();
+          state2.dispose();
+        });
+
+        final cid = await _awaitFuture(t, cloud1.clan!.createClan(user1));
+        final clanAvRef = await _awaitFuture(
+          t,
+          state1.updateMyAvatarFromBytes(
+            _makePng(width: 400, height: 400, r: 120),
+            media: cloud1.media,
+          ),
+        );
+        expect(isStorageRef(clanAvRef), isTrue);
+        expect(
+          extractStoragePath(clanAvRef!),
+          startsWith('clans/$cid/media/genealogy/${state1.myClanPersonId}/'),
+        );
+        await _awaitFuture(t, cloud1.clanSync!.flush());
+
+        // Máy 2 chỉ resumeClan (không gắn nhà): clanPersons có sẵn portraitPath trước khi _fetchMembers chạy
+        final resumed = await _awaitFuture(t, cloud2.clan!.resumeClan(user2));
+        expect(resumed, isTrue);
+        await _settle(
+          t,
+          until: () => state2.userProfile.avatarPath == clanAvRef,
+        );
+        expect(state2.isCloudBound, isFalse);
+        expect(state2.userProfile.avatarPath, clanAvRef);
+        expect(
+          state2.genealogy.findMember(state2.myClanPersonId)?.portraitPath,
+          clanAvRef,
+        );
+
+        // --- Phần B: addSpaceMember giữ avatarPath và xoá ảnh nhà không xoá nhầm SpaceMember họ ---
+        final fid = await _awaitFuture(t, cloud1.family.createFamily(user1));
+        final famMemberAv = await _awaitFuture(
+          t,
+          cloud1.media!.stageImage(
+            rawBytes: _makePng(width: 300, height: 300, r: 60),
+            spaceScope: 'family',
+            spaceId: fid,
+            category: 'avatars',
+            recordId: 'p_dual_extra',
+            fieldName: 'avatarPath',
+          ),
+        );
+        final clanMemberAv = await _awaitFuture(
+          t,
+          cloud1.media!.stageImage(
+            rawBytes: _makePng(width: 300, height: 300, r: 220),
+            spaceScope: 'clan',
+            spaceId: cid,
+            category: 'genealogy',
+            recordId: 'p_dual_extra',
+            fieldName: 'portraitPath',
+          ),
+        );
+        state1.addSpaceMember(
+          AppSpace.family,
+          SpaceMember(
+            id: 'm_dual_f',
+            personId: 'p_dual_extra',
+            name: 'Chú Hùng',
+            relation: 'Chú',
+            role: 'Thành viên',
+            avatarPath: famMemberAv,
+          ),
+        );
+        expect(state1.personForId('p_dual_extra')?.avatarPath, famMemberAv);
+
+        state1.addSpaceMember(
+          AppSpace.clan,
+          SpaceMember(
+            id: 'm_dual_c',
+            personId: 'p_dual_extra',
+            name: 'Chú Hùng',
+            relation: 'Chú',
+            role: 'Thành viên',
+            avatarPath: clanMemberAv,
+          ),
+        );
+        // Xoá ảnh bên Gia đình -> SpaceMember bên Dòng họ vẫn giữ nguyên ảnh clans/...
+        final famMem = state1
+            .spaceSettings(AppSpace.family)
+            .members
+            .firstWhere((m) => m.id == 'm_dual_f');
+        state1.updateSpaceMember(
+          AppSpace.family,
+          famMem.copyWith(clearAvatar: true),
+        );
+        expect(state1.personForId('p_dual_extra')?.avatarPath, isNull);
+        expect(
+          state1
+              .spaceSettings(AppSpace.clan)
+              .members
+              .firstWhere((m) => m.id == 'm_dual_c')
+              .avatarPath,
+          clanMemberAv,
+        );
+
+        // --- Phần C: Quản trị đổi/xoá ảnh senior và thành viên khác qua persons/{pid} ---
+        final seniorAuth = FakeAuthService();
+        final seniorCode = await _awaitFuture(
+          t,
+          cloud1.family.createInviteCode(
+            presetLevel: 'senior',
+            targetName: 'Bà Ngoại',
+          ),
+        );
+        final seniorState = FamilyHubState(storage: MemoryKeyValueStore());
+        final seniorCloud = await _awaitFuture(
+          t,
+          _makeCloud(
+            state: seniorState,
+            appStore: MemoryKeyValueStore(),
+            syncStore: MemoryKeyValueStore(),
+            auth: seniorAuth,
+            backend: backend,
+            storage: storage,
+            cache: MemoryMediaLocalCache(),
+            deviceId: 'SENIOR_DEV',
+            clock: clock,
+          ),
+        );
+        addTearDown(() async {
+          await _awaitFuture(t, seniorCloud.sync.stop());
+          await _awaitFuture(t, seniorCloud.clanSync!.stop());
+          seniorState.dispose();
+        });
+        final seniorJoin = await _awaitFuture(
+          t,
+          seniorCloud.family.joinAsSeniorWithCode(seniorAuth, seniorCode),
+        );
+        expect(seniorJoin.result, JoinResult.joined);
+
+        final memAuth = FakeAuthService();
+        // Đổi uid khác fake-uid-1 (đã dùng bởi auth1)
+        await _awaitFuture(
+          t,
+          memAuth.registerWithEmail('pad@example.com', 'secret123',
+              displayName: 'Pad'),
+        );
+        await _awaitFuture(t, memAuth.signOut());
+        await _awaitFuture(
+          t,
+          memAuth.registerWithEmail('mem@example.com', 'secret123',
+              displayName: 'Em Lan'),
+        );
+        final memCode = await _awaitFuture(
+          t,
+          cloud1.family.createInviteCode(presetLevel: 'member'),
+        );
+        final memState = FamilyHubState(storage: MemoryKeyValueStore())
+          ..completeOnboardingCreateNew(
+            fullName: 'Em Lan',
+            familyName: 'Nhà Tạm',
+          );
+        final memCloud = await _awaitFuture(
+          t,
+          _makeCloud(
+            state: memState,
+            appStore: MemoryKeyValueStore(),
+            syncStore: MemoryKeyValueStore(),
+            auth: memAuth,
+            backend: backend,
+            storage: storage,
+            cache: MemoryMediaLocalCache(),
+            deviceId: 'MEM_DEV',
+            clock: clock,
+          ),
+        );
+        addTearDown(() async {
+          await _awaitFuture(t, memCloud.sync.stop());
+          await _awaitFuture(t, memCloud.clanSync!.stop());
+          memState.dispose();
+        });
+        expect(
+          await _awaitFuture(
+            t,
+            memCloud.family.joinWithCode(memAuth.currentUser!, memCode),
+          ),
+          JoinResult.joined,
+        );
+
+        await _settle(
+          t,
+          until: () =>
+              state1
+                  .spaceSettings(AppSpace.family)
+                  .members
+                  .any((m) => m.effectivePersonId == seniorState.myPersonId) &&
+              state1
+                  .spaceSettings(AppSpace.family)
+                  .members
+                  .any((m) => m.effectivePersonId == memState.myPersonId),
+        );
+
+        // 1. Quản trị đặt ảnh cho senior -> máy senior cập nhật _userProfile.avatarPath!
+        final seniorAv = await _awaitFuture(
+          t,
+          cloud1.media!.stageImage(
+            rawBytes: _makePng(width: 300, height: 300, r: 150),
+            spaceScope: 'family',
+            spaceId: fid,
+            category: 'avatars',
+            recordId: seniorState.myPersonId,
+            fieldName: 'avatarPath',
+          ),
+        );
+        final seniorEntry = state1
+            .spaceSettings(AppSpace.family)
+            .members
+            .firstWhere((m) => m.effectivePersonId == seniorState.myPersonId);
+        state1.updateSpaceMember(
+          AppSpace.family,
+          seniorEntry.copyWith(avatarPath: seniorAv),
+        );
+        await _awaitFuture(t, cloud1.sync.flush());
+        await _settle(
+          t,
+          until: () => seniorState.userProfile.avatarPath == seniorAv,
+        );
+        expect(seniorState.userProfile.avatarPath, seniorAv);
+
+        // Quản trị xoá ảnh senior -> máy senior xoá _userProfile.avatarPath
+        state1.updateSpaceMember(
+          AppSpace.family,
+          state1
+              .spaceSettings(AppSpace.family)
+              .members
+              .firstWhere((m) => m.effectivePersonId == seniorState.myPersonId)
+              .copyWith(clearAvatar: true),
+        );
+        await _awaitFuture(t, cloud1.sync.flush());
+        await _settle(
+          t,
+          until: () => seniorState.userProfile.avatarPath == null,
+        );
+        expect(seniorState.userProfile.avatarPath, isNull);
+
+        // 2. Thành viên thường tự đặt ảnh, rồi Quản trị xoá ảnh thành viên đó qua persons/{pid}
+        // -> máy thành viên xoá luôn _userProfile.avatarPath và đẩy members/{uid}.avatarPath = null!
+        final memAv = await _awaitFuture(
+          t,
+          memState.updateMyAvatarFromBytes(
+            _makePng(width: 300, height: 300, r: 80),
+            media: memCloud.media,
+          ),
+        );
+        expect(isStorageRef(memAv), isTrue);
+        await _awaitFuture(t, memCloud.sync.flush());
+        await _settle(
+          t,
+          until: () => state1.personForId(memState.myPersonId)?.avatarPath == memAv,
+        );
+
+        final memEntryOnAdmin = state1
+            .spaceSettings(AppSpace.family)
+            .members
+            .firstWhere((m) => m.effectivePersonId == memState.myPersonId);
+        state1.updateSpaceMember(
+          AppSpace.family,
+          memEntryOnAdmin.copyWith(clearAvatar: true),
+        );
+        await _awaitFuture(t, cloud1.sync.flush());
+        await _settle(
+          t,
+          until: () => memState.userProfile.avatarPath == null,
+        );
+        await _awaitFuture(t, memCloud.sync.flush());
+
+        expect(memState.userProfile.avatarPath, isNull);
+        expect(memState.personForId(memState.myPersonId)?.avatarPath, isNull);
+        final memDocOnServer = await _awaitFuture(
+          t,
+          MemoryRemoteStore.client(backend, 'READER')
+              .getDoc('families/$fid/members', memAuth.currentUser!.uid),
+        );
+        expect(memDocOnServer?['avatarPath'], isNull);
+
+        // --- Phần D (Minor 2): clearClanData luôn xoá ref clans/ ngay cả khi vẫn gắn nhà ---
+        state1.updateUserProfile(
+          state1.userProfile.copyWith(avatarPath: clanMemberAv),
+        );
+        expect(state1.isCloudBound, isTrue);
+        state1.clearClanData();
+        expect(state1.userProfile.avatarPath, isNull);
+      },
+    );
+
+    testWidgets(
+      'Sửa hồ sơ khi chỉ gắn họ với myClanPersonId rỗng không ném ArgumentError; viewer họ bị chặn sửa avatar qua updateUserProfile',
+      (t) async {
+        final state = FamilyHubState(storage: MemoryKeyValueStore())
+          ..updateUserProfile(
+            const UserProfileSettings(fullName: 'Thành Viên Họ'),
+          )
+          ..bindCloudClan(
+            uid: 'u_clan_empty_pid',
+            clanId: 'c_test_empty',
+            personId: '',
+            level: SpaceAccessLevel.member,
+            memberName: 'Thành Viên Họ',
+          );
+        addTearDown(state.dispose);
+        expect(state.isCloudBound, isFalse);
+        expect(state.isClanCloudBound, isTrue);
+        expect(state.myClanPersonId, isEmpty);
+
+        MediaPickHelper.testPickerOverride = ({
+          required ImageSource source,
+          required bool multi,
+        }) async =>
+            [_makePng(width: 300, height: 300, r: 170)];
+
+        await t.binding.setSurfaceSize(const Size(800, 1600));
+        addTearDown(() => t.binding.setSurfaceSize(null));
+        await t.pumpWidget(
+          _wrapApp(
+            state: state,
+            child: const SettingsScreen(initialTab: 1),
+          ),
+        );
+        await _settle(t);
+
+        await t.tap(find.byTooltip('Sửa hồ sơ'));
+        await _settle(t);
+        await t.tap(find.text('Chọn ảnh'));
+        await _settle(t);
+        await t.tap(find.text('Lưu hồ sơ'));
+        await _settle(t);
+
+        // Không ném ArgumentError; lưu tạm cục bộ local_media:...
+        expect(isLocalCacheRef(state.userProfile.avatarPath), isTrue);
+
+        // Minor 3: viewer chỉ gắn họ không đổi được avatar qua updateUserProfile
+        final viewerState = FamilyHubState(storage: MemoryKeyValueStore())
+          ..completeOnboardingCreateNew(
+            fullName: 'Người Xem',
+            familyName: 'Nhà Xem',
+          )
+          ..bindCloudClan(
+            uid: 'u_viewer',
+            clanId: 'c_view',
+            personId: 'p_view',
+            level: SpaceAccessLevel.viewer,
+            memberName: 'Người Xem',
+          );
+        addTearDown(viewerState.dispose);
+        expect(viewerState.canEditMyAvatar, isFalse);
+        viewerState.updateUserProfile(
+          viewerState.userProfile.copyWith(
+            avatarPath: 'storage:clans/c_view/media/genealogy/p_view/hack.jpg',
+          ),
+        );
+        expect(viewerState.userProfile.avatarPath, isNull);
       },
     );
   });

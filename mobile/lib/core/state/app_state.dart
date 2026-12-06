@@ -1835,6 +1835,9 @@ class FamilyHubState extends ChangeNotifier {
   void Function(String spaceScope, String spaceId)? onClearSpaceMediaCache;
   Future<void> Function()? onClearAllMediaCache;
 
+  CloudMediaService get activeMediaService =>
+      mediaService ?? ensureMediaService();
+
   CloudMediaService ensureMediaService() {
     final existing = mediaService;
     if (existing != null) return existing;
@@ -3741,7 +3744,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// [localChanges], nên không sinh thao tác gửi ngược.
   ///
   /// Dữ liệu hỏng (đọc lỗi) thì trả lại như cũ rồi ném lỗi tiếp cho bên gọi.
-  void applyRemoteJson(Map<String, dynamic> partial, {SyncScope? scope}) {
+  void applyRemoteJson(
+    Map<String, dynamic> partial, {
+    SyncScope? scope,
+    bool preserveLocalSelfAvatar = false,
+  }) {
     final now = toJson();
     final hasVirtualGenealogy =
         partial.keys.any(clanVirtualRoutes.containsKey);
@@ -3812,6 +3819,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       _syncProfileAndMembersFromRemotePersons(
         personsBefore: personsBefore,
         selfBefore: selfBefore,
+        preserveLocalSelfAvatar: preserveLocalSelfAvatar,
       );
     }
     _reconcileAlarms(alarmsBefore, partial.keys);
@@ -3923,27 +3931,46 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   void _syncProfileAndMembersFromRemotePersons({
     required Map<String, PersonRecord> personsBefore,
     required PersonRecord? selfBefore,
+    bool preserveLocalSelfAvatar = false,
   }) {
     final pid = myPersonId;
     if (pid.isNotEmpty) {
       final selfAfter = _persons[pid];
-      if (selfAfter != null &&
-          (selfBefore == null ||
-              _personProfileFieldsChanged(selfBefore, selfAfter))) {
-        _userProfile = _userProfile.copyWith(
-          fullName: selfAfter.fullName.isNotEmpty ? selfAfter.fullName : null,
-          nickname: selfAfter.nickname,
-          gender: selfAfter.gender == PersonGender.other
-              ? null
-              : selfAfter.gender,
-          clearGender: selfAfter.gender == PersonGender.other,
-          birthDate: selfAfter.birthDate ?? '',
-          phone: selfAfter.phone,
-          province: selfAfter.province,
-        );
-        if (selfAfter.fullName.isNotEmpty) {
-          _authAccount =
-              _authAccount.copyWith(displayName: selfAfter.fullName);
+      if (selfAfter != null) {
+        final profileFieldsChanged = selfBefore == null ||
+            _personProfileFieldsChanged(selfBefore, selfAfter);
+        final avatarChanged = !preserveLocalSelfAvatar &&
+            !_isClanStorageRef(selfAfter.avatarPath) &&
+            ((selfBefore != null &&
+                    selfBefore.avatarPath != selfAfter.avatarPath) ||
+                (selfAfter.avatarPath != null &&
+                    _userProfile.avatarPath != selfAfter.avatarPath) ||
+                (selfAfter.avatarPath == null &&
+                    _isFamilyStorageRef(_userProfile.avatarPath)));
+        if (profileFieldsChanged || avatarChanged) {
+          _userProfile = _userProfile.copyWith(
+            fullName: profileFieldsChanged && selfAfter.fullName.isNotEmpty
+                ? selfAfter.fullName
+                : null,
+            nickname: profileFieldsChanged ? selfAfter.nickname : null,
+            gender: profileFieldsChanged
+                ? (selfAfter.gender == PersonGender.other
+                    ? null
+                    : selfAfter.gender)
+                : null,
+            clearGender:
+                profileFieldsChanged && selfAfter.gender == PersonGender.other,
+            birthDate:
+                profileFieldsChanged ? (selfAfter.birthDate ?? '') : null,
+            phone: profileFieldsChanged ? selfAfter.phone : null,
+            province: profileFieldsChanged ? selfAfter.province : null,
+            avatarPath: avatarChanged ? selfAfter.avatarPath : null,
+            clearAvatar: avatarChanged && selfAfter.avatarPath == null,
+          );
+          if (profileFieldsChanged && selfAfter.fullName.isNotEmpty) {
+            _authAccount =
+                _authAccount.copyWith(displayName: selfAfter.fullName);
+          }
         }
       }
     }
@@ -3954,7 +3981,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             personsBefore[p.id]!.fullName != p.fullName ||
             personsBefore[p.id]!.phone != p.phone ||
             personsBefore[p.id]!.province != p.province ||
-            personsBefore[p.id]!.birthDate != p.birthDate)
+            personsBefore[p.id]!.birthDate != p.birthDate ||
+            personsBefore[p.id]!.avatarPath != p.avatarPath)
           p.id,
     };
     if (changedIds.isEmpty) return;
@@ -3971,10 +3999,17 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         final nextPhone = p.phone;
         final nextProvince = p.province;
         final nextBirthDate = p.birthDate;
+        final allowAvatar = !(preserveLocalSelfAvatar && targetPid == pid) &&
+            !_isClanStorageRef(p.avatarPath) &&
+            (p.avatarPath != null ||
+                personsBefore[targetPid]?.avatarPath != null ||
+                _isFamilyStorageRef(m.avatarPath));
+        final nextAvatar = allowAvatar ? p.avatarPath : m.avatarPath;
         if (m.name == nextName &&
             m.phone == nextPhone &&
             m.province == nextProvince &&
-            m.birthDate == nextBirthDate) {
+            m.birthDate == nextBirthDate &&
+            m.avatarPath == nextAvatar) {
           return m;
         }
         listChanged = true;
@@ -3984,6 +4019,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           province: nextProvince,
           birthDate: nextBirthDate,
           clearBirthDate: nextBirthDate == null,
+          avatarPath: nextAvatar,
+          clearAvatar: nextAvatar == null,
         );
       }).toList();
       if (listChanged) {
@@ -5184,10 +5221,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       unawaited(alarmService.cancelReminder(id).catchError((Object _) {}));
     }
     if (prevFamilyId != null && prevFamilyId.isNotEmpty) {
-      onClearSpaceMediaCache?.call('family', prevFamilyId);
-      final m = mediaService;
-      if (m != null) {
-        unawaited(m.clearLocalCacheForSpace('family', prevFamilyId));
+      final clearCb = onClearSpaceMediaCache;
+      if (clearCb != null) {
+        clearCb('family', prevFamilyId);
+      } else {
+        final m = mediaService;
+        if (m != null) {
+          unawaited(m.clearLocalCacheForSpace('family', prevFamilyId));
+        }
       }
     }
     _changedWithoutSync();
@@ -5338,11 +5379,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     for (final id in alarms) {
       unawaited(alarmService.cancelReminder(id).catchError((Object _) {}));
     }
-    if (!isCloudBound && _isClanStorageRef(_userProfile.avatarPath)) {
+    if (_isClanStorageRef(_userProfile.avatarPath)) {
       _userProfile = _userProfile.copyWith(clearAvatar: true);
     }
     for (final entry in _persons.entries.toList()) {
-      if (!isCloudBound && _isClanStorageRef(entry.value.avatarPath)) {
+      if (_isClanStorageRef(entry.value.avatarPath)) {
         _persons[entry.key] = entry.value.copyWith(clearAvatar: true);
       }
     }
@@ -5365,10 +5406,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       }
     }
     if (prevClanId != null && prevClanId.isNotEmpty) {
-      onClearSpaceMediaCache?.call('clan', prevClanId);
-      final m = mediaService;
-      if (m != null) {
-        unawaited(m.clearLocalCacheForSpace('clan', prevClanId));
+      final clearCb = onClearSpaceMediaCache;
+      if (clearCb != null) {
+        clearCb('clan', prevClanId);
+      } else {
+        final m = mediaService;
+        if (m != null) {
+          unawaited(m.clearLocalCacheForSpace('clan', prevClanId));
+        }
       }
     }
     _changedWithoutSync();
@@ -5796,11 +5841,22 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         final allowPhone = inst.type != AppSpace.clan ||
             personId != myPersonId ||
             _userProfile.sharePhoneWithClan;
-        final allowAvatarInSpace = clearAvatar ||
-            (avatarPath != null &&
-                (inst.type == AppSpace.family
-                    ? (!_isClanStorageRef(avatarPath) || !isCloudBound)
-                    : (!_isFamilyStorageRef(avatarPath) || !isClanCloudBound)));
+        final bool allowAvatarInSpace;
+        if (clearAvatar) {
+          if (inst.type == AppSpace.clan) {
+            allowAvatarInSpace =
+                syncGenealogy && !_isClanStorageRef(m.avatarPath);
+          } else {
+            allowAvatarInSpace = true;
+          }
+        } else {
+          allowAvatarInSpace = avatarPath != null &&
+              (inst.type == AppSpace.family
+                  ? (!_isClanStorageRef(avatarPath) || !isCloudBound)
+                  : (syncGenealogy &&
+                      (!_isFamilyStorageRef(avatarPath) ||
+                          !isClanCloudBound)));
+        }
         return m.copyWith(
           personId: personId,
           name: next.fullName,
@@ -5919,13 +5975,17 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
     _securityUnlockedUntil = null;
     await alarmService.cancelAll().catchError((Object _) {});
-    await onClearAllMediaCache?.call().catchError((Object _) {});
-    final m = mediaService;
-    if (m != null) {
-      await m.clearAll().catchError((Object _) {});
+    final clearAllCb = onClearAllMediaCache;
+    if (clearAllCb != null) {
+      await clearAllCb().catchError((Object _) {});
+    } else {
+      final m = mediaService;
+      if (m != null) {
+        await m.clearAll().catchError((Object _) {});
+      }
     }
     final fb = _fallbackMediaService;
-    if (fb != null) {
+    if (fb != null && !identical(fb, mediaService)) {
       await fb.clearAll().catchError((Object _) {});
     }
     _clearToEmptyState();
@@ -6954,7 +7014,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   void updateUserProfile(UserProfileSettings updated) {
     final pid = myPersonId;
     final prevAvatar = _userProfile.avatarPath;
-    final effectiveUpdated = isSeniorAccount
+    final effectiveUpdated = !canEditMyAvatar
         ? updated.copyWith(
             avatarPath: prevAvatar,
             clearAvatar: prevAvatar == null,
@@ -7225,6 +7285,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         birthDate: linkedMember.birthDate,
         phone: linkedMember.phone,
         province: linkedMember.province,
+        avatarPath: linkedMember.avatarPath,
         isAlive: true,
         lifecycleStatus: PersonLifecycleStatus.managed,
       );
@@ -13251,185 +13312,260 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Thay mọi tham chiếu ảnh [oldRef] sang [newRef] trên các bản ghi hiện có
   /// (vd sau khi bản ghi cục bộ được gắn vào gia đình/dòng họ và tải lên Storage).
-  bool replaceMediaRef(String oldRef, String newRef) {
+  /// Truyền [onlySpace] để cô lập trong đúng không gian (Gia đình hoặc Dòng họ).
+  bool replaceMediaRef(
+    String oldRef,
+    String newRef, {
+    AppSpace? onlySpace,
+    String? onlyCollection,
+    String? onlyRecordId,
+  }) {
     if (oldRef.isEmpty || oldRef == newRef) return false;
     var changed = false;
+    final includeFamily = onlySpace == null || onlySpace == AppSpace.family;
+    final includeClan = onlySpace == null || onlySpace == AppSpace.clan;
+    bool matchesCollection(String name) =>
+        onlyCollection == null || onlyCollection == name;
+    bool matchesRecord(String id) =>
+        onlyRecordId == null || onlyRecordId == id;
 
-    if (_userProfile.avatarPath == oldRef) {
+    final isClanGenealogyRef = !isStorageRef(newRef) ||
+        extractStoragePath(newRef).contains('/media/genealogy/');
+    final allowProfileAndPersons = matchesCollection('persons') &&
+        (onlySpace == null ||
+            (onlySpace == AppSpace.family && !_isClanStorageRef(newRef)) ||
+            (onlySpace == AppSpace.clan &&
+                !isCloudBound &&
+                !_isFamilyStorageRef(newRef) &&
+                isClanGenealogyRef));
+
+    if (allowProfileAndPersons &&
+        matchesRecord(myPersonId) &&
+        _userProfile.avatarPath == oldRef) {
       _userProfile = _userProfile.copyWith(avatarPath: newRef);
       changed = true;
     }
 
-    for (final entry in _persons.entries.toList()) {
-      if (entry.value.avatarPath == oldRef) {
-        _persons[entry.key] = entry.value.copyWith(avatarPath: newRef);
-        changed = true;
+    if (allowProfileAndPersons) {
+      for (final entry in _persons.entries.toList()) {
+        if (matchesRecord(entry.key) && entry.value.avatarPath == oldRef) {
+          _persons[entry.key] = entry.value.copyWith(avatarPath: newRef);
+          changed = true;
+        }
       }
     }
 
-    for (var i = 0; i < _spaceInstances.length; i++) {
-      final inst = _spaceInstances[i];
-      var instChanged = false;
-      final updatedMembers = inst.settings.members.map((m) {
-        if (m.avatarPath != oldRef) return m;
-        instChanged = true;
-        return m.copyWith(avatarPath: newRef);
-      }).toList();
-      if (instChanged) {
-        final nextSettings = inst.settings.copyWith(members: updatedMembers);
-        _spaceInstances[i] = inst.copyWith(settings: nextSettings);
-        if (_activeSpaceInstanceIds[inst.type] == inst.id) {
-          _spaceSettings[inst.type] = nextSettings;
+    if (matchesCollection('persons')) {
+      for (var i = 0; i < _spaceInstances.length; i++) {
+        final inst = _spaceInstances[i];
+        if (onlySpace != null && inst.type != onlySpace) continue;
+        if (inst.type == AppSpace.clan &&
+            onlySpace == AppSpace.clan &&
+            !isClanGenealogyRef) {
+          continue;
+        }
+        var instChanged = false;
+        final updatedMembers = inst.settings.members.map((m) {
+          if (!matchesRecord(m.effectivePersonId) || m.avatarPath != oldRef) {
+            return m;
+          }
+          instChanged = true;
+          return m.copyWith(avatarPath: newRef);
+        }).toList();
+        if (instChanged) {
+          final nextSettings = inst.settings.copyWith(members: updatedMembers);
+          _spaceInstances[i] = inst.copyWith(settings: nextSettings);
+          if (_activeSpaceInstanceIds[inst.type] == inst.id) {
+            _spaceSettings[inst.type] = nextSettings;
+          }
+          changed = true;
+        }
+      }
+
+      for (final sp in AppSpace.values) {
+        if (onlySpace != null && sp != onlySpace) continue;
+        if (sp == AppSpace.clan &&
+            onlySpace == AppSpace.clan &&
+            !isClanGenealogyRef) {
+          continue;
+        }
+        final cfg = _spaceSettings[sp];
+        if (cfg == null) continue;
+        var cfgChanged = false;
+        final updatedMembers = cfg.members.map((m) {
+          if (!matchesRecord(m.effectivePersonId) || m.avatarPath != oldRef) {
+            return m;
+          }
+          cfgChanged = true;
+          return m.copyWith(avatarPath: newRef);
+        }).toList();
+        if (cfgChanged) {
+          _spaceSettings[sp] = cfg.copyWith(members: updatedMembers);
+          changed = true;
+        }
+      }
+    }
+
+    if (includeClan &&
+        matchesCollection('genealogy') &&
+        (onlySpace == null || isClanGenealogyRef)) {
+      final snap = genealogy.takeSnapshot();
+      var genChanged = false;
+      final nextMembers = <ClanMember>[];
+      for (final m in snap.members) {
+        if (!matchesRecord(m.id)) {
+          nextMembers.add(m);
+          continue;
+        }
+        final hitPortrait = m.portraitPath == oldRef;
+        final hitBurial = m.burialPhotoPath == oldRef;
+        if (hitPortrait || hitBurial) {
+          genChanged = true;
+          nextMembers.add(
+            m.copyWith(
+              portraitPath: hitPortrait ? newRef : null,
+              burialPhotoPath: hitBurial ? newRef : null,
+            ),
+          );
+        } else {
+          nextMembers.add(m);
+        }
+      }
+      if (genChanged) {
+        _suppressGenealogyListener = true;
+        try {
+          genealogy.restoreSnapshot((
+            egoMemberId: snap.egoMemberId,
+            members: nextMembers,
+            edges: snap.edges,
+            history: snap.history,
+          ));
+        } finally {
+          _suppressGenealogyListener = false;
         }
         changed = true;
       }
     }
 
-    for (final sp in AppSpace.values) {
-      final cfg = _spaceSettings[sp];
-      if (cfg == null) continue;
-      var cfgChanged = false;
-      final updatedMembers = cfg.members.map((m) {
-        if (m.avatarPath != oldRef) return m;
-        cfgChanged = true;
-        return m.copyWith(avatarPath: newRef);
-      }).toList();
-      if (cfgChanged) {
-        _spaceSettings[sp] = cfg.copyWith(members: updatedMembers);
-        changed = true;
+    if (matchesCollection('heritageArticles')) {
+      for (var i = 0; i < _heritageArticles.length; i++) {
+        final a = _heritageArticles[i];
+        if (onlySpace != null && a.spaceOwner != onlySpace) continue;
+        if (!matchesRecord(a.id)) continue;
+        final hitSingle = a.imagePath == oldRef;
+        final hitList = a.imagePaths.contains(oldRef);
+        if (hitSingle || hitList) {
+          _heritageArticles[i] = a.copyWith(
+            imagePath: hitSingle ? newRef : a.imagePath,
+            imagePaths: hitList
+                ? [for (final p in a.imagePaths) p == oldRef ? newRef : p]
+                : a.imagePaths,
+          );
+          changed = true;
+        }
       }
     }
 
-    final snap = genealogy.takeSnapshot();
-    var genChanged = false;
-    final nextMembers = <ClanMember>[];
-    for (final m in snap.members) {
-      final hitPortrait = m.portraitPath == oldRef;
-      final hitBurial = m.burialPhotoPath == oldRef;
-      if (hitPortrait || hitBurial) {
-        genChanged = true;
-        nextMembers.add(
-          m.copyWith(
-            portraitPath: hitPortrait ? newRef : null,
-            burialPhotoPath: hitBurial ? newRef : null,
-          ),
-        );
-      } else {
-        nextMembers.add(m);
-      }
-    }
-    if (genChanged) {
-      _suppressGenealogyListener = true;
-      try {
-        genealogy.restoreSnapshot((
-          egoMemberId: snap.egoMemberId,
-          members: nextMembers,
-          edges: snap.edges,
-          history: snap.history,
-        ));
-      } finally {
-        _suppressGenealogyListener = false;
-      }
-      changed = true;
-    }
-
-    for (var i = 0; i < _heritageArticles.length; i++) {
-      final a = _heritageArticles[i];
-      final hitSingle = a.imagePath == oldRef;
-      final hitList = a.imagePaths.contains(oldRef);
-      if (hitSingle || hitList) {
-        _heritageArticles[i] = a.copyWith(
-          imagePath: hitSingle ? newRef : a.imagePath,
-          imagePaths: hitList
-              ? [for (final p in a.imagePaths) p == oldRef ? newRef : p]
-              : a.imagePaths,
-        );
-        changed = true;
+    if (includeFamily && matchesCollection('appliances')) {
+      for (var i = 0; i < _appliances.length; i++) {
+        final a = _appliances[i];
+        if (!matchesRecord(a.id)) continue;
+        if (a.photos.contains(oldRef)) {
+          _appliances[i] = a.copyWith(
+            photos: [for (final p in a.photos) p == oldRef ? newRef : p],
+          );
+          changed = true;
+        }
       }
     }
 
-    for (var i = 0; i < _appliances.length; i++) {
-      final a = _appliances[i];
-      if (a.photos.contains(oldRef)) {
-        _appliances[i] = a.copyWith(
-          photos: [for (final p in a.photos) p == oldRef ? newRef : p],
-        );
-        changed = true;
+    if (includeFamily && matchesCollection('medicalVisits')) {
+      for (var i = 0; i < _medicalVisits.length; i++) {
+        final v = _medicalVisits[i];
+        if (!matchesRecord(v.id)) continue;
+        if (v.prescriptionPhoto == oldRef) {
+          _medicalVisits[i] = MedicalVisit(
+            id: v.id,
+            personId: v.personId,
+            personName: v.personName,
+            date: v.date,
+            place: v.place,
+            diagnosis: v.diagnosis,
+            note: v.note,
+            prescriptionPhoto: newRef,
+            nextVisit: v.nextVisit,
+            cost: v.cost,
+          );
+          changed = true;
+        }
       }
     }
 
-    for (var i = 0; i < _medicalVisits.length; i++) {
-      final v = _medicalVisits[i];
-      if (v.prescriptionPhoto == oldRef) {
-        _medicalVisits[i] = MedicalVisit(
-          id: v.id,
-          personId: v.personId,
-          personName: v.personName,
-          date: v.date,
-          place: v.place,
-          diagnosis: v.diagnosis,
-          note: v.note,
-          prescriptionPhoto: newRef,
-          nextVisit: v.nextVisit,
-          cost: v.cost,
-        );
-        changed = true;
+    if (includeFamily && matchesCollection('termResults')) {
+      for (var i = 0; i < _termResults.length; i++) {
+        final r = _termResults[i];
+        if (!matchesRecord(r.id)) continue;
+        if (r.photoPath == oldRef) {
+          _termResults[i] = TermResult(
+            id: r.id,
+            personId: r.personId,
+            schoolYear: r.schoolYear,
+            term: r.term,
+            average: r.average,
+            rating: r.rating,
+            note: r.note,
+            photoPath: newRef,
+          );
+          changed = true;
+        }
       }
     }
 
-    for (var i = 0; i < _termResults.length; i++) {
-      final r = _termResults[i];
-      if (r.photoPath == oldRef) {
-        _termResults[i] = TermResult(
-          id: r.id,
-          personId: r.personId,
-          schoolYear: r.schoolYear,
-          term: r.term,
-          average: r.average,
-          rating: r.rating,
-          note: r.note,
-          photoPath: newRef,
-        );
-        changed = true;
+    if (includeClan && matchesCollection('scholarshipSubmissions')) {
+      for (var i = 0; i < _scholarshipSubmissions.length; i++) {
+        final s = _scholarshipSubmissions[i];
+        if (!matchesRecord(s.id)) continue;
+        if (s.photoPath == oldRef) {
+          _scholarshipSubmissions[i] = s.copyWith(photoPath: newRef);
+          changed = true;
+        }
       }
     }
 
-    for (var i = 0; i < _scholarshipSubmissions.length; i++) {
-      final s = _scholarshipSubmissions[i];
-      if (s.photoPath == oldRef) {
-        _scholarshipSubmissions[i] = s.copyWith(photoPath: newRef);
-        changed = true;
+    if (includeClan && matchesCollection('scholarshipAwards')) {
+      for (var i = 0; i < _scholarshipAwards.length; i++) {
+        final a = _scholarshipAwards[i];
+        if (!matchesRecord(a.id)) continue;
+        if (a.photoPath == oldRef) {
+          _scholarshipAwards[i] = a.copyWith(photoPath: newRef);
+          changed = true;
+        }
       }
     }
 
-    for (var i = 0; i < _scholarshipAwards.length; i++) {
-      final a = _scholarshipAwards[i];
-      if (a.photoPath == oldRef) {
-        _scholarshipAwards[i] = a.copyWith(photoPath: newRef);
-        changed = true;
-      }
-    }
-
-    for (var i = 0; i < _fundEntries.length; i++) {
-      final e = _fundEntries[i];
-      if (e.receiptPath == oldRef) {
-        _fundEntries[i] = FundEntry(
-          id: e.id,
-          campaignId: e.campaignId,
-          kind: e.kind,
-          personName: e.personName,
-          personId: e.personId,
-          amount: e.amount,
-          units: e.units,
-          note: e.note,
-          atIso: e.atIso,
-          confirmed: e.confirmed,
-          confirmedBy: e.confirmedBy,
-          voidOf: e.voidOf,
-          receiptPath: newRef,
-          recordedBy: e.recordedBy,
-        );
-        changed = true;
+    if (includeClan && matchesCollection('fundEntries')) {
+      for (var i = 0; i < _fundEntries.length; i++) {
+        final e = _fundEntries[i];
+        if (!matchesRecord(e.id)) continue;
+        if (e.receiptPath == oldRef) {
+          _fundEntries[i] = FundEntry(
+            id: e.id,
+            campaignId: e.campaignId,
+            kind: e.kind,
+            personName: e.personName,
+            personId: e.personId,
+            amount: e.amount,
+            units: e.units,
+            note: e.note,
+            atIso: e.atIso,
+            confirmed: e.confirmed,
+            confirmedBy: e.confirmedBy,
+            voidOf: e.voidOf,
+            receiptPath: newRef,
+            recordedBy: e.recordedBy,
+          );
+          changed = true;
+        }
       }
     }
 
@@ -13439,10 +13575,49 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return changed;
   }
 
+  Future<void>? _promotingLocalMedia;
+  bool _promoteLocalMediaAgain = false;
+  CloudMediaService? _pendingPromoteMedia;
+
   /// Nâng cấp các tham chiếu ảnh cục bộ (`local_media:...` hoặc ref `families/`
   /// tạm trên cây họ trước khi gắn họ) sang `storage:...` thuộc không gian đích
   /// bằng [CloudMediaService.copyOrReuploadRef] + [replaceMediaRef].
+  /// Tuần tự hoá các lần gọi chồng chéo để tránh sao chép/tải lên trùng lặp.
   Future<void> promoteLocalMediaForBoundSpaces(CloudMediaService media) async {
+    if (isExploreMode) return;
+    final inFlight = _promotingLocalMedia;
+    if (inFlight != null) {
+      _promoteLocalMediaAgain = true;
+      _pendingPromoteMedia = media;
+      await inFlight;
+      return;
+    }
+    final completer = Completer<void>();
+    _promotingLocalMedia = completer.future;
+    var currentMedia = media;
+    try {
+      do {
+        _promoteLocalMediaAgain = false;
+        _pendingPromoteMedia = null;
+        await _runPromoteLocalMediaForBoundSpaces(currentMedia);
+        if (_pendingPromoteMedia != null) {
+          currentMedia = _pendingPromoteMedia!;
+        }
+      } while (_promoteLocalMediaAgain && !isExploreMode);
+      completer.complete();
+    } catch (e, st) {
+      completer.completeError(e, st);
+      rethrow;
+    } finally {
+      if (identical(_promotingLocalMedia, completer.future)) {
+        _promotingLocalMedia = null;
+      }
+    }
+  }
+
+  Future<void> _runPromoteLocalMediaForBoundSpaces(
+    CloudMediaService media,
+  ) async {
     if (isExploreMode) return;
     final famId = isCloudBound ? cloudFamilyId : null;
     final cid = isClanCloudBound ? cloudClanId : null;
@@ -13526,7 +13701,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       }
     }
 
-    // 2. Các bản ghi Gia đình.
+    // 2. Các bản ghi Gia đình (chỉ thay trong phạm vi Gia đình và đúng bản ghi).
     if (famId != null && famId.isNotEmpty && !isSeniorAccount) {
       for (final entry in _persons.entries.toList()) {
         final av = entry.value.avatarPath;
@@ -13541,13 +13716,23 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
               fieldName: 'avatarPath',
               isExploreMode: isExploreMode,
             );
-            replaceMediaRef(av, ref);
+            replaceMediaRef(
+              av,
+              ref,
+              onlySpace: AppSpace.family,
+              onlyCollection: 'persons',
+              onlyRecordId: entry.key,
+            );
           } catch (_) {}
         }
       }
       for (final a in List<HeritageArticle>.from(_heritageArticles)) {
         if (a.spaceOwner != AppSpace.family) continue;
-        for (final pth in a.photos) {
+        final refs = <String>{
+          ...a.imagePaths,
+          if (a.imagePath != null) a.imagePath!,
+        };
+        for (final pth in refs) {
           if (!isLocalCacheRef(pth)) continue;
           try {
             final ref = await media.copyOrReuploadRef(
@@ -13559,7 +13744,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
               fieldName: 'imagePaths',
               isExploreMode: isExploreMode,
             );
-            replaceMediaRef(pth, ref);
+            replaceMediaRef(
+              pth,
+              ref,
+              onlySpace: AppSpace.family,
+              onlyCollection: 'heritageArticles',
+              onlyRecordId: a.id,
+            );
           } catch (_) {}
         }
       }
@@ -13576,7 +13767,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
               fieldName: 'photos',
               isExploreMode: isExploreMode,
             );
-            replaceMediaRef(pth, ref);
+            replaceMediaRef(
+              pth,
+              ref,
+              onlySpace: AppSpace.family,
+              onlyCollection: 'appliances',
+              onlyRecordId: a.id,
+            );
           } catch (_) {}
         }
       }
@@ -13593,7 +13790,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             fieldName: 'prescriptionPhoto',
             isExploreMode: isExploreMode,
           );
-          replaceMediaRef(pth, ref);
+          replaceMediaRef(
+            pth,
+            ref,
+            onlySpace: AppSpace.family,
+            onlyCollection: 'medicalVisits',
+            onlyRecordId: v.id,
+          );
         } catch (_) {}
       }
       for (final r in List<TermResult>.from(_termResults)) {
@@ -13609,19 +13812,26 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             fieldName: 'photoPath',
             isExploreMode: isExploreMode,
           );
-          replaceMediaRef(pth, ref);
+          replaceMediaRef(
+            pth,
+            ref,
+            onlySpace: AppSpace.family,
+            onlyCollection: 'termResults',
+            onlyRecordId: r.id,
+          );
         } catch (_) {}
       }
     }
 
-    // 3. Các bản ghi Dòng họ.
+    // 3. Các bản ghi Dòng họ (chỉ thay trong phạm vi Dòng họ và đúng bản ghi).
     if (cid != null && cid.isNotEmpty) {
       final clanSide = spaceSettings(AppSpace.clan).clanSide;
       for (final m in List<ClanMember>.from(genealogy.members)) {
         if (!isClanSide(m.side, clanSide)) continue;
         if (!canEditTreePerson(m.id) && !canSelfEditTreePerson(m.id)) continue;
         final pRef = m.portraitPath;
-        if (pRef != null && (isLocalCacheRef(pRef) || _isFamilyStorageRef(pRef))) {
+        if (pRef != null &&
+            (isLocalCacheRef(pRef) || _isFamilyStorageRef(pRef))) {
           try {
             final ref = await media.copyOrReuploadRef(
               pRef,
@@ -13639,7 +13849,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           } catch (_) {}
         }
         final bRef = m.burialPhotoPath;
-        if (bRef != null && (isLocalCacheRef(bRef) || _isFamilyStorageRef(bRef))) {
+        if (bRef != null &&
+            (isLocalCacheRef(bRef) || _isFamilyStorageRef(bRef))) {
           try {
             final ref = await media.copyOrReuploadRef(
               bRef,
@@ -13650,14 +13861,27 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
               fieldName: 'burialPhotoPath',
               isExploreMode: isExploreMode,
             );
-            replaceMediaRef(bRef, ref);
+            final cur = genealogy.findMember(m.id);
+            if (cur != null && cur.burialPhotoPath == bRef && ref != bRef) {
+              _suppressGenealogyListener = true;
+              try {
+                genealogy.updateMember(cur.copyWith(burialPhotoPath: ref));
+              } finally {
+                _suppressGenealogyListener = false;
+              }
+              _commit();
+            }
           } catch (_) {}
         }
       }
       if (canEditHeritage(AppSpace.clan)) {
         for (final a in List<HeritageArticle>.from(_heritageArticles)) {
           if (a.spaceOwner != AppSpace.clan) continue;
-          for (final pth in a.photos) {
+          final refs = <String>{
+            ...a.imagePaths,
+            if (a.imagePath != null) a.imagePath!,
+          };
+          for (final pth in refs) {
             if (!isLocalCacheRef(pth)) continue;
             try {
               final ref = await media.copyOrReuploadRef(
@@ -13669,7 +13893,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
                 fieldName: 'imagePaths',
                 isExploreMode: isExploreMode,
               );
-              replaceMediaRef(pth, ref);
+              replaceMediaRef(
+                pth,
+                ref,
+                onlySpace: AppSpace.clan,
+                onlyCollection: 'heritageArticles',
+                onlyRecordId: a.id,
+              );
             } catch (_) {}
           }
         }
@@ -13692,7 +13922,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             fieldName: 'photoPath',
             isExploreMode: isExploreMode,
           );
-          replaceMediaRef(pth, ref);
+          replaceMediaRef(
+            pth,
+            ref,
+            onlySpace: AppSpace.clan,
+            onlyCollection: 'scholarshipSubmissions',
+            onlyRecordId: s.id,
+          );
         } catch (_) {}
       }
       if (canReviewScholarship) {
@@ -13709,7 +13945,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
               fieldName: 'photoPath',
               isExploreMode: isExploreMode,
             );
-            replaceMediaRef(pth, ref);
+            replaceMediaRef(
+              pth,
+              ref,
+              onlySpace: AppSpace.clan,
+              onlyCollection: 'scholarshipAwards',
+              onlyRecordId: a.id,
+            );
           } catch (_) {}
         }
       }
@@ -13727,7 +13969,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
               fieldName: 'receiptPath',
               isExploreMode: isExploreMode,
             );
-            replaceMediaRef(pth, ref);
+            replaceMediaRef(
+              pth,
+              ref,
+              onlySpace: AppSpace.clan,
+              onlyCollection: 'fundEntries',
+              onlyRecordId: e.id,
+            );
           } catch (_) {}
         }
       }

@@ -192,6 +192,10 @@ class CloudFamilyService {
     );
     _state.syncFromFirebaseUser(user);
     _state.setCloudSessionExpired(false);
+    final media = _state.mediaService;
+    if (media != null && !_state.isExploreMode) {
+      await _state.promoteLocalMediaForBoundSpaces(media);
+    }
     await _startSync(fid);
   }
 
@@ -238,11 +242,11 @@ class CloudFamilyService {
         );
         _state.syncFromFirebaseUser(user);
         _state.setCloudSessionExpired(false);
-        await _startSync(fid);
         final media = _state.mediaService;
         if (media != null && !_state.isExploreMode) {
           await _state.promoteLocalMediaForBoundSpaces(media);
         }
+        await _startSync(fid);
         return fid;
       });
 

@@ -315,12 +315,15 @@ class SyncEngine {
     if (_space.scope == SyncScope.family) {
       if (_state.authAccount.cloudLevel == 'senior') return null;
       final pid = _space.selfPersonId();
-      final raw = (pid.isNotEmpty ? _state.personForId(pid)?.avatarPath : null) ??
-          _state.userProfile.avatarPath;
+      final person = pid.isNotEmpty ? _state.personForId(pid) : null;
+      final raw = person != null
+          ? person.avatarPath
+          : _state.userProfile.avatarPath;
       if (raw == null || raw.trim().isEmpty) return null;
       final trimmed = raw.trim();
       if (isStorageRef(trimmed) &&
-          extractStoragePath(trimmed).startsWith('families/$spaceId/')) {
+          extractStoragePath(trimmed)
+              .startsWith('families/$spaceId/media/avatars/')) {
         return trimmed;
       }
       return null;
@@ -332,7 +335,8 @@ class SyncEngine {
     if (raw == null || raw.trim().isEmpty) return null;
     final trimmed = raw.trim();
     if (isStorageRef(trimmed) &&
-        extractStoragePath(trimmed).startsWith('clans/$spaceId/')) {
+        extractStoragePath(trimmed)
+            .startsWith('clans/$spaceId/media/genealogy/')) {
       return trimmed;
     }
     return null;
@@ -1281,10 +1285,21 @@ class SyncEngine {
     }
 
     if (partial.isNotEmpty) {
+      final preserveLocalSelfAvatar =
+          _space.scope == SyncScope.family && _hasPendingLocalSelfAvatar;
       try {
-        _state.applyRemoteJson(partial, scope: _space.scope);
+        _state.applyRemoteJson(
+          partial,
+          scope: _space.scope,
+          preserveLocalSelfAvatar: preserveLocalSelfAvatar,
+        );
       } catch (_) {
-        _applyPulledOneByOne(partial, local, shadow);
+        _applyPulledOneByOne(
+          partial,
+          local,
+          shadow,
+          preserveLocalSelfAvatar: preserveLocalSelfAvatar,
+        );
       }
     }
     if (preferredSelfName != null) {
@@ -1390,10 +1405,15 @@ class SyncEngine {
     if (uid != null && uid.isNotEmpty) {
       final serverSelf = members[uid];
       if (serverSelf != null && serverSelf.hasAvatarPath) {
-        final curLocal = _space.scope == SyncScope.family
-            ? _state.userProfile.avatarPath
-            : _state.genealogy.findMember(_space.selfPersonId())?.portraitPath;
-        if (!_hasPendingLocalSelfAvatar && serverSelf.avatarPath != curLocal) {
+        final needsApply = _space.scope == SyncScope.family
+            ? serverSelf.avatarPath != _state.userProfile.avatarPath
+            : (serverSelf.avatarPath !=
+                    _state.genealogy
+                        .findMember(_space.selfPersonId())
+                        ?.portraitPath ||
+                (!_state.isCloudBound &&
+                    serverSelf.avatarPath != _state.userProfile.avatarPath));
+        if (!_hasPendingLocalSelfAvatar && needsApply) {
           _syncedMemberAvatar = serverSelf.avatarPath;
           _hasSyncedMemberAvatar = true;
           try {
@@ -1463,13 +1483,18 @@ class SyncEngine {
   void _applyPulledOneByOne(
     Map<String, dynamic> partial,
     Map<String, dynamic> local,
-    Map<String, dynamic> shadow,
-  ) {
+    Map<String, dynamic> shadow, {
+    bool preserveLocalSelfAvatar = false,
+  }) {
     for (final e in partial.entries) {
       final r = _routeFor(e.key);
       if (r == null) continue;
       try {
-        _state.applyRemoteJson({e.key: e.value}, scope: _space.scope);
+        _state.applyRemoteJson(
+          {e.key: e.value},
+          scope: _space.scope,
+          preserveLocalSelfAvatar: preserveLocalSelfAvatar,
+        );
         continue;
       } catch (_) {}
       if (r.shape != RouteShape.list) {
@@ -1496,7 +1521,11 @@ class SyncEngine {
               ]
             : [...good, rec];
         try {
-          _state.applyRemoteJson({e.key: probeList}, scope: _space.scope);
+          _state.applyRemoteJson(
+            {e.key: probeList},
+            scope: _space.scope,
+            preserveLocalSelfAvatar: preserveLocalSelfAvatar,
+          );
           good.add(rec);
           continue;
         } catch (_) {}
@@ -1506,7 +1535,11 @@ class SyncEngine {
         if (mine != null) good.add(_deepCopy(mine));
       }
       try {
-        _state.applyRemoteJson({e.key: good}, scope: _space.scope);
+        _state.applyRemoteJson(
+          {e.key: good},
+          scope: _space.scope,
+          preserveLocalSelfAvatar: preserveLocalSelfAvatar,
+        );
       } catch (_) {}
       final sl = shadow[e.key];
       if (sl is List) {
@@ -1713,9 +1746,15 @@ class SyncEngine {
         }
     }
 
+    final preserveLocalSelfAvatar =
+        _space.scope == SyncScope.family && _hasPendingLocalSelfAvatar;
     if (localChanged && newLocal != null) {
       try {
-        _state.applyRemoteJson({key: newLocal}, scope: _space.scope);
+        _state.applyRemoteJson(
+          {key: newLocal},
+          scope: _space.scope,
+          preserveLocalSelfAvatar: preserveLocalSelfAvatar,
+        );
       } catch (_) {
         return false; // shadow chưa đổi
       }
@@ -1729,6 +1768,22 @@ class SyncEngine {
         !pendingLeft &&
         _hasGenealogyCascadePush(key, json, newLocal)) {
       pendingLeft = true;
+    }
+    if (localChanged &&
+        !pendingLeft &&
+        !preserveLocalSelfAvatar &&
+        key == 'persons' &&
+        _space.scope == SyncScope.family &&
+        _canWriteSelfMemberAvatar) {
+      final uid = _state.authAccount.cloudUid;
+      final myServer = uid == null ? null : _members?[uid];
+      final localAvatar = _localSpaceAvatar();
+      if (myServer != null &&
+          (localAvatar != null
+              ? localAvatar != myServer.avatarPath
+              : (myServer.hasAvatarPath && myServer.avatarPath != null))) {
+        pendingLeft = true;
+      }
     }
     _saveAll();
     _lastSyncedAt = DateTime.now();

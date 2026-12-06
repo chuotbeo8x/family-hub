@@ -680,7 +680,12 @@ class _FamilyHubAppState extends State<FamilyHubApp>
       media.flushQueue(
         onItemUploaded: (task, storageRef) {
           if (!mounted) return;
-          _state.replaceMediaRef(toLocalCacheRef(task.mediaId), storageRef);
+          _state.replaceMediaRef(
+            toLocalCacheRef(task.mediaId),
+            storageRef,
+            onlySpace:
+                task.spaceScope == 'clan' ? AppSpace.clan : AppSpace.family,
+          );
         },
       ),
     );
