@@ -256,6 +256,11 @@ class SyncEngine {
 
   /// Người trong nhà trên server theo uid. null: chưa tải được lần nào.
   Map<String, CloudMemberInfo>? _members;
+  final ValueNotifier<List<CloudMemberInfo>?> _membersNotifier =
+      ValueNotifier(null);
+  ValueListenable<List<CloudMemberInfo>?> get membersListenable =>
+      _membersNotifier;
+  List<CloudMemberInfo>? get cloudMembers => _membersNotifier.value;
   bool _membersFetching = false;
   bool _membersDirty = false;
   String? _syncedMemberName;
@@ -416,6 +421,7 @@ class SyncEngine {
     _shadow = {};
     _shadowFromDisk = false;
     _members = null;
+    _membersNotifier.value = null;
     _membersFetching = false;
     _membersDirty = false;
     _syncedMemberName = null;
@@ -459,6 +465,7 @@ class SyncEngine {
     _watchSubs.remove(r); // cancelOnError: đã tự huỷ
     if (r == _membersWatch) {
       _members = null;
+      _membersNotifier.value = null;
     }
     final delay = _watchBackoff[r] ?? _watchRetryBase;
     final next = delay * 2;
@@ -1407,6 +1414,7 @@ class SyncEngine {
   void _applyMembers() {
     final members = _members;
     if (members == null || _spaceId == null || !_pulled) return;
+    _membersNotifier.value = List.unmodifiable(members.values);
     final uid = _state.authAccount.cloudUid;
     var listToApply = members.values.toList();
     if (uid != null && uid.isNotEmpty) {

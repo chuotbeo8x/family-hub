@@ -937,7 +937,12 @@ void main() {
 
       final u = await _await(t, cloud.auth.signInWithGoogle());
       await _await(t, cloud.family.createFamily(u));
-      await _await(t, cloud.family.leaveFamily());
+      await _await(
+        t,
+        cloud.family.deleteFamily(
+          confirmName: state.spaceSettings(AppSpace.family).name,
+        ),
+      );
       expect(state.isAnyCloudBound, isFalse);
       expect(cloud.auth.currentUser, isNotNull);
 

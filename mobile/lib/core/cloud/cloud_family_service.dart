@@ -17,9 +17,11 @@ import 'package:flutter/foundation.dart';
 
 import '../auth/auth_service.dart';
 import '../state/app_state.dart';
+import '../sync/cloud_member_info.dart';
 import '../sync/remote_store.dart';
 import '../sync/sync_engine.dart';
 import 'invite_redeem_client.dart';
+import 'space_membership_client.dart';
 
 export 'invite_redeem_client.dart' show JoinResult;
 
@@ -77,6 +79,7 @@ class CloudFamilyService {
     required FamilyHubState state,
     required SyncEngine sync,
     InviteRedeemClient? inviteClient,
+    SpaceMembershipClient? membershipClient,
     DateTime Function()? now,
     Random? random,
   })  : _remote = remote,
@@ -89,12 +92,18 @@ class CloudFamilyService {
               remote: remote,
               now: now ?? DateTime.now,
               deviceId: sync.deviceId,
+            ),
+        _membershipClient = membershipClient ??
+            MemorySpaceMembershipClient(
+              remote: remote,
+              deviceId: sync.deviceId,
             );
 
   final RemoteStore _remote;
   final FamilyHubState _state;
   final SyncEngine _sync;
   final InviteRedeemClient _inviteClient;
+  final SpaceMembershipClient _membershipClient;
   final DateTime Function() _now;
   final Random _random;
 
@@ -538,34 +547,96 @@ class CloudFamilyService {
         return true;
       });
 
-  /// Rời nhà: gửi nốt thay đổi chưa gửi, bỏ mình khỏi nhà trên server, rồi
-  /// dọn dữ liệu Gia đình trên máy (giữ lại Cá nhân, Két, hồ sơ và phiên
-  /// Firebase).
-  ///
-  /// Mất mạng: với Firestore (có lưu tạm offline) lệnh rời nhà được xếp
-  /// hàng, quá 8 giây thì coi như đã gửi và máy vẫn được dọn; Firestore tự
-  /// gửi khi có mạng. Chỉ khi kho nem [RemoteOfflineException] ngay (ví dụ
-  /// MemoryRemoteStore.offline) thì lỗi được ném ra và máy giữ nguyên.
-  Future<void> leaveFamily() => _exclusive(() async {
+  AuthUser _currentAuthUser(String uid) => AuthUser(
+        uid: uid,
+        email:
+            _state.authAccount.email.isEmpty ? null : _state.authAccount.email,
+        displayName: _state.authAccount.displayName.isEmpty
+            ? null
+            : _state.authAccount.displayName,
+      );
+
+  /// Đọc danh sách thành viên tươi từ server (không qua bộ nhớ đệm).
+  Future<List<CloudMemberInfo>> fetchServerMembers() async {
+    final fid = _state.cloudFamilyId;
+    if (fid == null) {
+      throw StateError('Chưa ở trong nhà nào');
+    }
+    final docs = await _remote.fetchAll(_members(fid), serverOnly: true);
+    final result = <CloudMemberInfo>[];
+    for (final e in docs.entries) {
+      final data = Map<String, dynamic>.from(e.value)
+        ..remove('_by')
+        ..remove('_at');
+      final info = CloudMemberInfo.fromDoc(e.key, data);
+      if (info != null) result.add(info);
+    }
+    return result;
+  }
+
+  /// Đọc tên nhà trên server theo thứ tự ưu tiên giống Cloud Function
+  /// (`spaceSettings/value` -> `families/{fid}.name`). Trả `null` nếu thiếu
+  /// hoặc không đọc được.
+  Future<String?> fetchServerSpaceName() async {
+    final fid = _state.cloudFamilyId;
+    if (fid == null) return null;
+    try {
+      final settingsDoc =
+          await _remote.getDoc('families/$fid/spaceSettings', 'value');
+      if (settingsDoc != null) {
+        final direct = settingsDoc['name'];
+        if (direct is String && direct.trim().isNotEmpty) {
+          return direct.trim();
+        }
+        final wrapped = settingsDoc['value'];
+        if (wrapped is Map) {
+          final nested = wrapped['name'];
+          if (nested is String && nested.trim().isNotEmpty) {
+            return nested.trim();
+          }
+        }
+      }
+      final famDoc = await _remote.getDoc(_families, fid);
+      final famName = famDoc?['name'];
+      if (famName is String && famName.trim().isNotEmpty) {
+        return famName.trim();
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Rời nhà: gửi nốt thay đổi chưa gửi, bỏ mình khỏi nhà trên server (kèm
+  /// trao quyền quản lý cho [successorUid] nếu cần), rồi dọn dữ liệu Gia đình
+  /// trên máy (giữ lại Cá nhân, Két, Dòng họ, hồ sơ và phiên Firebase).
+  Future<void> leaveFamily({String? successorUid}) => _exclusive(() async {
         final fid = _state.cloudFamilyId;
         final uid = _state.authAccount.cloudUid;
         if (fid == null || uid == null) {
           throw StateError('Chưa ở trong nhà nào');
         }
         await _flush();
-        var keepUserDoc = _state.isClanCloudBound;
-        if (!keepUserDoc) {
-          final userDoc = await _remote.getDoc(_users, uid);
-          final cid = userDoc?['clanId'];
-          keepUserDoc = cid is String && cid.isNotEmpty;
+        await _membershipClient.leaveFamily(
+          user: _currentAuthUser(uid),
+          familyId: fid,
+          successorUid: successorUid,
+        );
+        await _clearLocal(fid);
+      });
+
+  /// Xoá vĩnh viễn nhà trên server khi chỉ còn mình là quản trị và đã nhập
+  /// đúng [confirmName], rồi dọn dữ liệu Gia đình trên máy.
+  Future<void> deleteFamily({required String confirmName}) =>
+      _exclusive(() async {
+        final fid = _state.cloudFamilyId;
+        final uid = _state.authAccount.cloudUid;
+        if (fid == null || uid == null) {
+          throw StateError('Chưa ở trong nhà nào');
         }
-        await _remote.apply([
-          DeleteOp(_members(fid), uid),
-          if (keepUserDoc)
-            UpsertOp(_users, uid, const {'familyId': null}, merge: true)
-          else
-            DeleteOp(_users, uid),
-        ], deviceId: _sync.deviceId);
+        await _membershipClient.deleteFamily(
+          user: _currentAuthUser(uid),
+          familyId: fid,
+          confirmName: confirmName,
+        );
         await _clearLocal(fid);
       });
 

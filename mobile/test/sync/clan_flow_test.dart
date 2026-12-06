@@ -286,7 +286,7 @@ void main() {
     expect(find.text('Quản trị viên số'), findsWidgets);
     expect(find.textContaining('Đã đồng bộ'), findsOneWidget);
     expect(find.text('Tạo mã mời họ'), findsOneWidget);
-    expect(find.text('Rời dòng họ'), findsOneWidget);
+    expect(find.text('Xoá họ'), findsOneWidget);
   });
 
   testWidgets(
@@ -626,6 +626,7 @@ void main() {
     expect(find.text('Đăng nhập lại'), findsOneWidget);
     expect(find.text('Tạo mã mời họ'), findsNothing);
     expect(find.text('Rời dòng họ'), findsNothing);
+    expect(find.text('Xoá họ'), findsNothing);
     expect(find.text('Thử lại'), findsNothing);
 
     // Đăng nhập lại -> bật lại clanSync (và cả family sync nếu có nhà)
@@ -648,7 +649,12 @@ void main() {
     expect(d.clanSync.status.value, isNot(SyncStatus.off));
 
     // 6c. SpaceHubScreen Personal tab khi chỉ gắn họ & user == null vẫn hiện "Tài khoản"
-    await _await(t, d.family.leaveFamily());
+    await _await(
+      t,
+      d.family.deleteFamily(
+        confirmName: d.state.spaceSettings(AppSpace.family).name,
+      ),
+    );
     await _await(t, d.auth.signOut());
     d.state.setSpace(AppSpace.personal);
     await t.pumpWidget(
@@ -1114,7 +1120,7 @@ void main() {
     await _settle(t);
     _expectSingleLineButton(t, 'Thử lại');
     _expectSingleLineButton(t, 'Tạo mã mời họ');
-    _expectSingleLineButton(t, 'Rời dòng họ');
+    _expectSingleLineButton(t, 'Xoá họ');
     expect(t.takeException(), isNull);
 
     // 11d. AccountSyncSection chỉ gắn họ (còn phiên + hết phiên)

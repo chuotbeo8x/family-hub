@@ -19,6 +19,7 @@ import 'cloud_family_service.dart';
 import 'cloud_vault_sync_service.dart';
 import 'invite_redeem_client.dart';
 import 'sos_alert_service.dart';
+import 'space_membership_client.dart';
 
 class CloudServices {
   const CloudServices({
@@ -28,6 +29,7 @@ class CloudServices {
     this.clan,
     this.clanSync,
     this.inviteClient,
+    this.membershipClient,
     this.push,
     this.sosAlerts,
     this.media,
@@ -40,6 +42,7 @@ class CloudServices {
   final CloudClanService? clan;
   final SyncEngine? clanSync;
   final InviteRedeemClient? inviteClient;
+  final SpaceMembershipClient? membershipClient;
   final PushTokenService? push;
   final SosAlertService? sosAlerts;
   final CloudMediaService? media;

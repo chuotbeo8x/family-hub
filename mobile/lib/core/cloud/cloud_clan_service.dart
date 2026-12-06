@@ -17,11 +17,13 @@ import 'package:flutter/foundation.dart';
 import '../../features/genealogy/data/genealogy_state.dart';
 import '../auth/auth_service.dart';
 import '../state/app_state.dart';
+import '../sync/cloud_member_info.dart';
 import '../sync/genealogy_projection.dart';
 import '../sync/remote_store.dart';
 import '../sync/sync_engine.dart';
 import 'cloud_family_service.dart' show inviteCodeAlphabet, inviteCodeLength;
 import 'invite_redeem_client.dart';
+import 'space_membership_client.dart';
 
 export 'invite_redeem_client.dart' show JoinResult;
 
@@ -45,6 +47,7 @@ class CloudClanService {
     required FamilyHubState state,
     required SyncEngine clanSync,
     InviteRedeemClient? inviteClient,
+    SpaceMembershipClient? membershipClient,
     DateTime Function()? now,
     Random? random,
   })  : _remote = remote,
@@ -57,12 +60,18 @@ class CloudClanService {
               remote: remote,
               now: now ?? DateTime.now,
               deviceId: clanSync.deviceId,
+            ),
+        _membershipClient = membershipClient ??
+            MemorySpaceMembershipClient(
+              remote: remote,
+              deviceId: clanSync.deviceId,
             );
 
   final RemoteStore _remote;
   final FamilyHubState _state;
   final SyncEngine _clanSync;
   final InviteRedeemClient _inviteClient;
+  final SpaceMembershipClient _membershipClient;
   final DateTime Function() _now;
   final Random _random;
 
@@ -630,28 +639,95 @@ class CloudClanService {
     ], deviceId: _clanSync.deviceId);
   }
 
+  AuthUser _currentAuthUser(String uid) => AuthUser(
+        uid: uid,
+        email:
+            _state.authAccount.email.isEmpty ? null : _state.authAccount.email,
+        displayName: _state.authAccount.displayName.isEmpty
+            ? null
+            : _state.authAccount.displayName,
+      );
+
+  /// Đọc danh sách thành viên tươi từ server (không qua bộ nhớ đệm).
+  Future<List<CloudMemberInfo>> fetchServerMembers() async {
+    final cid = _state.cloudClanId;
+    if (cid == null) {
+      throw StateError('Chưa ở trong họ nào');
+    }
+    final docs = await _remote.fetchAll(_members(cid), serverOnly: true);
+    final result = <CloudMemberInfo>[];
+    for (final e in docs.entries) {
+      final data = Map<String, dynamic>.from(e.value)
+        ..remove('_by')
+        ..remove('_at');
+      final info = CloudMemberInfo.fromDoc(e.key, data);
+      if (info != null) result.add(info);
+    }
+    return result;
+  }
+
+  /// Đọc tên họ trên server theo thứ tự ưu tiên giống Cloud Function
+  /// (`spaceSettings/value` -> `clans/{cid}.name`). Trả `null` nếu thiếu
+  /// hoặc không đọc được.
+  Future<String?> fetchServerSpaceName() async {
+    final cid = _state.cloudClanId;
+    if (cid == null) return null;
+    try {
+      final settingsDoc =
+          await _remote.getDoc('clans/$cid/spaceSettings', 'value');
+      if (settingsDoc != null) {
+        final direct = settingsDoc['name'];
+        if (direct is String && direct.trim().isNotEmpty) {
+          return direct.trim();
+        }
+        final wrapped = settingsDoc['value'];
+        if (wrapped is Map) {
+          final nested = wrapped['name'];
+          if (nested is String && nested.trim().isNotEmpty) {
+            return nested.trim();
+          }
+        }
+      }
+      final clanDoc = await _remote.getDoc(_clans, cid);
+      final clanName = clanDoc?['name'];
+      if (clanName is String && clanName.trim().isNotEmpty) {
+        return clanName.trim();
+      }
+    } catch (_) {}
+    return null;
+  }
+
   /// Rời họ: giữ nguyên dữ liệu nhà, Cá nhân, Két và `users/{uid}.familyId`
-  /// nếu còn gắn nhà.
-  Future<void> leaveClan() => _exclusive(() async {
+  /// nếu còn gắn nhà. Truyền [successorUid] nếu là quản trị duy nhất cần trao quyền.
+  Future<void> leaveClan({String? successorUid}) => _exclusive(() async {
         final cid = _state.cloudClanId;
         final uid = _state.authAccount.cloudUid;
         if (cid == null || uid == null) {
           throw StateError('Chưa ở trong họ nào');
         }
         await _flush();
-        var keepUserDoc = _state.isCloudBound;
-        if (!keepUserDoc) {
-          final userDoc = await _remote.getDoc(_users, uid);
-          final fid = userDoc?['familyId'];
-          keepUserDoc = fid is String && fid.isNotEmpty;
+        await _membershipClient.leaveClan(
+          user: _currentAuthUser(uid),
+          clanId: cid,
+          successorUid: successorUid,
+        );
+        await _clearLocal(cid);
+      });
+
+  /// Xoá vĩnh viễn họ trên server khi chỉ còn mình là quản trị và đã nhập
+  /// đúng [confirmName], rồi dọn dữ liệu Dòng họ trên máy.
+  Future<void> deleteClan({required String confirmName}) =>
+      _exclusive(() async {
+        final cid = _state.cloudClanId;
+        final uid = _state.authAccount.cloudUid;
+        if (cid == null || uid == null) {
+          throw StateError('Chưa ở trong họ nào');
         }
-        await _remote.apply([
-          DeleteOp(_members(cid), uid),
-          if (keepUserDoc)
-            UpsertOp(_users, uid, const {'clanId': null}, merge: true)
-          else
-            DeleteOp(_users, uid),
-        ], deviceId: _clanSync.deviceId);
+        await _membershipClient.deleteClan(
+          user: _currentAuthUser(uid),
+          clanId: cid,
+          confirmName: confirmName,
+        );
         await _clearLocal(cid);
       });
 

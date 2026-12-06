@@ -9,6 +9,7 @@ import '../../../core/cloud/cloud_clan_service.dart';
 import '../../../core/cloud/cloud_family_service.dart' show inviteCodeLength;
 import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/state/app_state.dart';
+import '../../../core/sync/cloud_member_info.dart';
 import '../../../core/sync/sync_engine.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -17,6 +18,7 @@ import '../../onboarding/presentation/account_identity_sheets.dart'
     show requestNotificationPermissionAfterCloudJoin;
 import '../../onboarding/presentation/sign_in_screen.dart';
 import 'account_sync_section.dart';
+import 'space_leave_dialogs.dart';
 
 /// Câu báo cho từng kết quả vào dòng họ bằng mã.
 String clanJoinResultMessage(JoinResult result) => switch (result) {
@@ -44,6 +46,7 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
   CloudServices? _cloud;
   Stream<AuthUser?>? _userChanges;
   bool _busy = false;
+  bool _leaveBusy = false;
   String _invitePresetLevel = 'member';
 
   @override
@@ -240,25 +243,42 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
     );
   }
 
-  Future<void> _leaveClan(CloudServices cloud) async {
-    if (_busy || cloud.clan == null) return;
-    final ok = await showHubDialog(
-      context: context,
-      title: 'Rời dòng họ?',
-      message:
-          'Dữ liệu dòng họ trên máy này sẽ được xoá. Gia đình và mục Cá nhân giữ nguyên.',
-      confirmLabel: 'Rời dòng họ',
-      danger: true,
-    );
-    if (!ok || !mounted) return;
-    setState(() => _busy = true);
+  Future<void> _leaveClan(CloudServices cloud, FamilyHubState state) async {
+    final clan = cloud.clan;
+    if (_leaveBusy || clan == null) return;
+    setState(() => _leaveBusy = true);
     try {
-      await cloud.clan!.leaveClan();
-      _snack('Đã rời dòng họ.');
-    } catch (e) {
-      _snack(cloudErrorMessage(e));
+      await runLeaveSpaceFlow(
+        context: context,
+        space: AppSpace.clan,
+        state: state,
+        fetchServerMembers: clan.fetchServerMembers,
+        fetchServerSpaceName: clan.fetchServerSpaceName,
+        onLeave: ({String? successorUid}) =>
+            clan.leaveClan(successorUid: successorUid),
+        onDelete: ({required String confirmName}) =>
+            clan.deleteClan(confirmName: confirmName),
+      );
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _leaveBusy = false);
+    }
+  }
+
+  Future<void> _deleteClan(CloudServices cloud, FamilyHubState state) async {
+    final clan = cloud.clan;
+    if (_leaveBusy || clan == null) return;
+    setState(() => _leaveBusy = true);
+    try {
+      await runDeleteSpaceFlow(
+        context: context,
+        space: AppSpace.clan,
+        state: state,
+        fetchServerSpaceName: clan.fetchServerSpaceName,
+        onDelete: ({required String confirmName}) =>
+            clan.deleteClan(confirmName: confirmName),
+      );
+    } finally {
+      if (mounted) setState(() => _leaveBusy = false);
     }
   }
 
@@ -664,16 +684,47 @@ class _ClanCloudSectionState extends State<ClanCloudSection> {
         ],
         if (!expired) ...[
           const SizedBox(height: HubSpacing.sm),
-          OutlinedButton.icon(
-            style: hubDangerOutlinedStyle(context).copyWith(
-              minimumSize: const WidgetStatePropertyAll(
-                Size(double.infinity, 48),
+          if (clanSync != null)
+            ValueListenableBuilder<List<CloudMemberInfo>?>(
+              valueListenable: clanSync.membersListenable,
+              builder: (context, members, _) {
+                final soloAdmin = isSoloAdminMemberList(
+                  members,
+                  uid: state.authAccount.cloudUid,
+                  isLocalAdmin: state.authAccount.cloudClanLevel == 'admin',
+                );
+                return OutlinedButton.icon(
+                  style: hubDangerOutlinedStyle(context).copyWith(
+                    minimumSize: const WidgetStatePropertyAll(
+                      Size(double.infinity, 48),
+                    ),
+                  ),
+                  icon: Icon(
+                    soloAdmin
+                        ? Icons.delete_forever_rounded
+                        : Icons.exit_to_app_rounded,
+                    size: 18,
+                  ),
+                  label: hubButtonLabel(soloAdmin ? 'Xoá họ' : 'Rời dòng họ'),
+                  onPressed: _leaveBusy
+                      ? null
+                      : () => soloAdmin
+                          ? _deleteClan(cloud, state)
+                          : _leaveClan(cloud, state),
+                );
+              },
+            )
+          else
+            OutlinedButton.icon(
+              style: hubDangerOutlinedStyle(context).copyWith(
+                minimumSize: const WidgetStatePropertyAll(
+                  Size(double.infinity, 48),
+                ),
               ),
+              icon: const Icon(Icons.exit_to_app_rounded, size: 18),
+              label: hubButtonLabel('Rời dòng họ'),
+              onPressed: _leaveBusy ? null : () => _leaveClan(cloud, state),
             ),
-            icon: const Icon(Icons.exit_to_app_rounded, size: 18),
-            label: hubButtonLabel('Rời dòng họ'),
-            onPressed: _busy ? null : () => _leaveClan(cloud),
-          ),
         ],
       ],
     );

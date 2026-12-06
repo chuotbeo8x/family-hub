@@ -4,6 +4,7 @@ import '../../../core/auth/auth_service.dart';
 import '../../../core/cloud/cloud_family_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/cloud/invite_redeem_client.dart';
+import '../../../core/cloud/space_membership_client.dart';
 import '../../../core/sync/remote_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -24,6 +25,7 @@ const replaceLocalDataMessage =
 /// Câu báo khi làm việc với máy chủ bị lỗi.
 String cloudErrorMessage(Object error) {
   if (error is InviteCallFailureException) return error.messageVi;
+  if (error is MembershipCallFailureException) return error.messageVi;
   if (error is RemoteOfflineException) return authNetworkMessage;
   if (error is RemotePermissionException) {
     return 'Bạn chưa có quyền thực hiện thao tác này.';

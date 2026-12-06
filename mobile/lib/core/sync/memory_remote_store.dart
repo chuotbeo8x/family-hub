@@ -91,6 +91,35 @@ class MemoryBackend {
       }
     });
   }
+
+  /// Xoá mọi collection và document con có đường dẫn bắt đầu bằng [prefix]
+  /// (ví dụ `'families/$fid/'` hoặc `'clans/$cid/'`), đồng thời phát sự kiện
+  /// xoá tới các watch đang lắng nghe.
+  void deleteCollectionPrefix(String prefix, {String deviceId = 'server'}) {
+    final normalizedPrefix = prefix.endsWith('/') ? prefix : '$prefix/';
+    final matchingPaths = [
+      for (final path in _docs.keys)
+        if (path.startsWith(normalizedPrefix)) path,
+    ];
+    if (matchingPaths.isEmpty) return;
+    final ops = <RemoteOp>[];
+    for (final path in matchingPaths) {
+      final coll = _docs[path];
+      if (coll == null) continue;
+      for (final id in coll.keys.toList()) {
+        ops.add(DeleteOp(path, id));
+      }
+    }
+    if (ops.isNotEmpty) {
+      _apply(ops, deviceId);
+    }
+    for (final path in matchingPaths) {
+      final coll = _docs[path];
+      if (coll != null && coll.isEmpty) {
+        _docs.remove(path);
+      }
+    }
+  }
 }
 
 // Sự kiện nội bộ: kèm máy ghi (kể cả khi xoá, lúc đó data == null).
@@ -115,6 +144,8 @@ class MemoryRemoteStore implements RemoteStore, StrictOnlineRemoteStore {
 
   final MemoryBackend _backend;
   final String _deviceId;
+
+  MemoryBackend get backend => _backend;
 
   /// Bật để giả lập mất mạng: apply, fetchAll, getDoc nem
   /// [RemoteOfflineException].

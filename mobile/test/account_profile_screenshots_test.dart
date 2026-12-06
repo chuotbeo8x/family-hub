@@ -497,7 +497,7 @@ void main() {
     );
     await _settle(t);
 
-    final leaveFinder = find.widgetWithText(OutlinedButton, 'Rời nhà');
+    final leaveFinder = find.widgetWithText(OutlinedButton, 'Xoá nhà');
     final signOutFinder = find.widgetWithText(OutlinedButton, 'Đăng xuất');
     expect(leaveFinder, findsOneWidget);
     expect(signOutFinder, findsOneWidget);
@@ -570,6 +570,7 @@ void main() {
     expect(find.text('Tạo mã mời'), findsNothing);
     expect(find.text('Liên kết Google'), findsNothing);
     expect(find.widgetWithText(OutlinedButton, 'Rời nhà'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'Xoá nhà'), findsNothing);
     expect(find.widgetWithText(OutlinedButton, 'Đăng xuất'), findsOneWidget);
     expect(t.takeException(), isNull);
 

@@ -12,6 +12,7 @@ import 'core/cloud/cloud_vault_sync_service.dart';
 import 'core/cloud/firebase_bootstrap.dart';
 import 'core/cloud/invite_redeem_client.dart';
 import 'core/cloud/sos_alert_service.dart';
+import 'core/cloud/space_membership_client.dart';
 import 'core/media/cloud_media_service.dart';
 import 'core/media/firebase_storage_backend.dart';
 import 'core/media/media_local_cache.dart';
@@ -105,6 +106,7 @@ Future<CloudServices> buildCloudServicesWith({
   required AuthService auth,
   required RemoteStore Function(String deviceId) remoteFactory,
   InviteRedeemClient? inviteClient,
+  SpaceMembershipClient? membershipClient,
   PushMessagingAdapter? pushAdapter,
   PushTokenService? push,
   SosAlertService? sosAlerts,
@@ -199,6 +201,20 @@ Future<CloudServices> buildCloudServicesWith({
   state.onClearSpaceMediaCache = (spaceScope, spaceId) =>
       unawaited(resolvedMedia.clearLocalCacheForSpace(spaceScope, spaceId));
   state.onClearAllMediaCache = resolvedMedia.clearAll;
+  final memStorage =
+      resolvedStorageBackend is MemoryStorageBackend ? resolvedStorageBackend : null;
+  final resolvedFamilyMembership = membershipClient ??
+      MemorySpaceMembershipClient(
+        remote: remote,
+        storageBackend: memStorage,
+        deviceId: deviceId,
+      );
+  final resolvedClanMembership = membershipClient ??
+      MemorySpaceMembershipClient(
+        remote: clanRemote,
+        storageBackend: memStorage,
+        deviceId: deviceId,
+      );
   return CloudServices(
     auth: auth,
     family: CloudFamilyService(
@@ -206,6 +222,7 @@ Future<CloudServices> buildCloudServicesWith({
       state: state,
       sync: sync,
       inviteClient: inviteClient,
+      membershipClient: resolvedFamilyMembership,
     ),
     sync: sync,
     clan: CloudClanService(
@@ -213,9 +230,11 @@ Future<CloudServices> buildCloudServicesWith({
       state: state,
       clanSync: clanSync,
       inviteClient: inviteClient,
+      membershipClient: resolvedClanMembership,
     ),
     clanSync: clanSync,
     inviteClient: inviteClient,
+    membershipClient: membershipClient ?? resolvedFamilyMembership,
     push: resolvedPush,
     sosAlerts: resolvedSosAlerts,
     media: resolvedMedia,
@@ -237,6 +256,7 @@ Future<CloudServices?> _buildCloudServices(
     syncStore: syncStore,
     auth: FirebaseAuthService(),
     inviteClient: CloudFunctionsInviteClient(),
+    membershipClient: CloudFunctionsMembershipClient(),
     pushAdapter: FirebasePushMessagingAdapter(),
     storageBackend: FirebaseStorageBackend(),
     mediaCache: createPlatformMediaLocalCache(),

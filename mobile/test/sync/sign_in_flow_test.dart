@@ -414,7 +414,7 @@ void main() {
     });
 
     testWidgets(
-        'Nút Rời nhà viền đỏ: quản trị duy nhất thấy lưu ý, xác nhận gọi leaveFamily giữ Cá nhân/Két/phiên Firebase, hiện nút Đăng xuất viền đỏ ở _notConnected',
+        'Nút Xoá nhà viền đỏ: quản trị duy nhất xác nhận 2 bước gọi deleteFamily giữ Cá nhân/Két/phiên Firebase, hiện nút Đăng xuất viền đỏ ở _notConnected',
         (t) async {
       final d = await boundEmail(t);
       d.state.addVaultDocument(_myDoc());
@@ -436,34 +436,40 @@ void main() {
       ));
       await _settle(t);
 
-      final leaveFinder = find.widgetWithText(OutlinedButton, 'Rời nhà');
-      expect(leaveFinder, findsOneWidget);
-      final leaveBtn = t.widget<OutlinedButton>(leaveFinder);
-      final sideColor = leaveBtn.style?.side?.resolve({})?.color;
+      final deleteFinder = find.widgetWithText(OutlinedButton, 'Xoá nhà');
+      expect(deleteFinder, findsOneWidget);
+      final deleteBtn = t.widget<OutlinedButton>(deleteFinder);
+      final sideColor = deleteBtn.style?.side?.resolve({})?.color;
       expect(sideColor, AppTheme.loveRose.withValues(alpha: 0.45));
-      final leaveText = t.widget<Text>(find.text('Rời nhà'));
-      expect(leaveText.maxLines, 1);
-      expect(leaveText.softWrap, isFalse);
+      final deleteText = t.widget<Text>(find.text('Xoá nhà'));
+      expect(deleteText.maxLines, 1);
+      expect(deleteText.softWrap, isFalse);
       expect(
         find.ancestor(
-            of: find.text('Rời nhà'), matching: find.byType(FittedBox)),
+            of: find.text('Xoá nhà'), matching: find.byType(FittedBox)),
         findsOneWidget,
       );
 
-      await t.tap(leaveFinder);
+      await t.tap(deleteFinder);
       await _settle(t);
-      expect(find.text('Rời nhà?'), findsOneWidget);
-      expect(find.textContaining('Dữ liệu cá nhân và Két trên máy vẫn giữ lại.'),
-          findsOneWidget);
-      expect(find.textContaining('Bạn đang là quản trị duy nhất của nhà này.'),
-          findsOneWidget);
-
+      expect(find.text('Xoá nhà?'), findsOneWidget);
       await t.tap(find.descendant(
-          of: find.byType(AlertDialog), matching: find.text('Rời nhà')));
-      await _settle(t,
-          until: () => find.text('Đã rời nhà.').evaluate().isNotEmpty);
+          of: find.byType(AlertDialog), matching: find.text('Tiếp tục')));
+      await _settle(t);
 
-      expect(find.text('Đã rời nhà.'), findsOneWidget);
+      expect(find.text('Xác nhận xoá nhà'), findsOneWidget);
+      await t.enterText(
+        find.descendant(
+            of: find.byType(AlertDialog), matching: find.byType(TextField)),
+        'Nhà A',
+      );
+      await _settle(t);
+      await t.tap(find.descendant(
+          of: find.byType(AlertDialog), matching: find.text('Xoá nhà')));
+      await _settle(t,
+          until: () => find.text('Đã xoá nhà.').evaluate().isNotEmpty);
+
+      expect(find.text('Đã xoá nhà.'), findsOneWidget);
       expect(d.state.isCloudBound, isFalse);
       expect(d.state.needsOnboarding, isFalse);
       expect(d.auth.currentUser, isNotNull);

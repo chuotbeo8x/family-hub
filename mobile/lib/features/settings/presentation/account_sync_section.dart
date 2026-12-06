@@ -8,6 +8,7 @@ import '../../../core/auth/auth_service.dart';
 import '../../../core/cloud/cloud_family_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/state/app_state.dart';
+import '../../../core/sync/cloud_member_info.dart';
 import '../../../core/sync/sync_engine.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -15,6 +16,7 @@ import '../../../core/widgets/hub_select.dart';
 import '../../onboarding/presentation/account_identity_sheets.dart'
     show requestNotificationPermissionAfterCloudJoin;
 import '../../onboarding/presentation/sign_in_screen.dart';
+import 'space_leave_dialogs.dart';
 
 const signOutWarning =
     'Mọi dữ liệu của tài khoản trên máy này sẽ bị xoá, gồm sổ gia đình, '
@@ -128,6 +130,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
   String _invitePresetLevel = 'member';
   String? _seniorTargetPersonId;
   bool _inviteBusy = false;
+  bool _leaveBusy = false;
 
   @override
   void didChangeDependencies() {
@@ -355,30 +358,39 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
   }
 
   Future<void> _leaveFamily(CloudServices cloud, FamilyHubState state) async {
-    final isAdmin = state.authAccount.cloudLevel == 'admin';
-    final uid = state.authAccount.cloudUid;
-    final myPid = state.myPersonId;
-    final otherAdmin = state.spaceSettings(AppSpace.family).members.any((m) =>
-        m.accessLevel == SpaceAccessLevel.admin &&
-        m.effectivePersonId != myPid &&
-        (uid == null || m.id != 'cm_$uid'));
-    final adminNote = (isAdmin && !otherAdmin)
-        ? '\n\nBạn đang là quản trị duy nhất của nhà này.'
-        : '';
-    final ok = await showHubDialog(
-      context: context,
-      title: 'Rời nhà?',
-      message: 'Bạn sẽ không còn xem hay đồng bộ dữ liệu của nhà này nữa. '
-          'Dữ liệu cá nhân và Két trên máy vẫn giữ lại.$adminNote',
-      confirmLabel: 'Rời nhà',
-      danger: true,
-    );
-    if (!ok || !mounted) return;
+    if (_leaveBusy) return;
+    setState(() => _leaveBusy = true);
     try {
-      await cloud.family.leaveFamily();
-      _snack('Đã rời nhà.');
-    } catch (e) {
-      _snack(cloudErrorMessage(e));
+      await runLeaveSpaceFlow(
+        context: context,
+        space: AppSpace.family,
+        state: state,
+        fetchServerMembers: cloud.family.fetchServerMembers,
+        fetchServerSpaceName: cloud.family.fetchServerSpaceName,
+        onLeave: ({String? successorUid}) =>
+            cloud.family.leaveFamily(successorUid: successorUid),
+        onDelete: ({required String confirmName}) =>
+            cloud.family.deleteFamily(confirmName: confirmName),
+      );
+    } finally {
+      if (mounted) setState(() => _leaveBusy = false);
+    }
+  }
+
+  Future<void> _deleteFamily(CloudServices cloud, FamilyHubState state) async {
+    if (_leaveBusy) return;
+    setState(() => _leaveBusy = true);
+    try {
+      await runDeleteSpaceFlow(
+        context: context,
+        space: AppSpace.family,
+        state: state,
+        fetchServerSpaceName: cloud.family.fetchServerSpaceName,
+        onDelete: ({required String confirmName}) =>
+            cloud.family.deleteFamily(confirmName: confirmName),
+      );
+    } finally {
+      if (mounted) setState(() => _leaveBusy = false);
     }
   }
 
@@ -814,14 +826,33 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
         ],
         if (!expired) ...[
           const SizedBox(height: HubSpacing.sm),
-          OutlinedButton.icon(
-            style: hubDangerOutlinedStyle(context).copyWith(
-              minimumSize:
-                  const WidgetStatePropertyAll(Size(double.infinity, 48)),
-            ),
-            icon: const Icon(Icons.exit_to_app_rounded, size: 18),
-            label: hubButtonLabel('Rời nhà'),
-            onPressed: () => _leaveFamily(cloud, state),
+          ValueListenableBuilder<List<CloudMemberInfo>?>(
+            valueListenable: cloud.sync.membersListenable,
+            builder: (context, members, _) {
+              final soloAdmin = isSoloAdminMemberList(
+                members,
+                uid: state.authAccount.cloudUid,
+                isLocalAdmin: isAdmin,
+              );
+              return OutlinedButton.icon(
+                style: hubDangerOutlinedStyle(context).copyWith(
+                  minimumSize:
+                      const WidgetStatePropertyAll(Size(double.infinity, 48)),
+                ),
+                icon: Icon(
+                  soloAdmin
+                      ? Icons.delete_forever_rounded
+                      : Icons.exit_to_app_rounded,
+                  size: 18,
+                ),
+                label: hubButtonLabel(soloAdmin ? 'Xoá nhà' : 'Rời nhà'),
+                onPressed: _leaveBusy
+                    ? null
+                    : () => soloAdmin
+                        ? _deleteFamily(cloud, state)
+                        : _leaveFamily(cloud, state),
+              );
+            },
           ),
         ],
         const SizedBox(height: HubSpacing.sm),
