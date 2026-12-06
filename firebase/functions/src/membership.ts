@@ -48,6 +48,46 @@ function extractSettingsName(
   return '';
 }
 
+function requireAuthUid(rawUid?: string): string {
+  const uid = cleanString(rawUid);
+  if (!uid) {
+    throw new HttpsError(
+      'unauthenticated',
+      'Cần đăng nhập trước khi thực hiện thao tác này.',
+    );
+  }
+  return uid;
+}
+
+function normalizeInputObject<T extends object>(
+  raw: unknown,
+): Partial<T> | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new HttpsError('invalid-argument', 'Dữ liệu đầu vào không hợp lệ.');
+  }
+  return raw as Partial<T>;
+}
+
+export interface StorageFileLike {
+  delete(options?: { ignoreNotFound?: boolean }): Promise<unknown>;
+}
+
+export interface StorageBucketLike {
+  getFiles(options: {
+    prefix: string;
+    autoPaginate: false;
+    maxResults: number;
+    pageToken?: string;
+  }): Promise<
+    [
+      StorageFileLike[],
+      { pageToken?: string } | null | undefined,
+      ...unknown[],
+    ]
+  >;
+}
+
 export interface StoragePrefixDeleter {
   deletePrefix(prefix: string): Promise<void>;
 }
@@ -95,6 +135,9 @@ export interface DeleteClanResult {
 }
 
 export function isNotFoundStorageError(err: unknown): boolean {
+  if (Array.isArray(err)) {
+    return err.length > 0 && err.every(isNotFoundStorageError);
+  }
   if (!err || typeof err !== 'object') return false;
   const e = err as { code?: unknown; status?: unknown; message?: unknown };
   if (e.code === 404 || e.code === '404' || e.status === 404) return true;
@@ -120,14 +163,64 @@ export function isNotFoundStorageError(err: unknown): boolean {
   return false;
 }
 
-export function createDefaultStoragePrefixDeleter(): StoragePrefixDeleter {
+function isBucketNotConfiguredError(err: unknown): boolean {
+  if (!err || typeof err !== 'object' || Array.isArray(err)) return false;
+  const e = err as { code?: unknown; message?: unknown };
+  return (
+    e.code === 'storage/invalid-argument' &&
+    typeof e.message === 'string' &&
+    e.message.toLowerCase().includes('bucket name not specified')
+  );
+}
+
+export function createDefaultStoragePrefixDeleter(
+  bucketProvider?: () => StorageBucketLike,
+): StoragePrefixDeleter {
   return {
     async deletePrefix(prefix: string): Promise<void> {
-      ensureApp();
       try {
-        await getStorage().bucket().deleteFiles({ prefix, force: true });
+        const bucket = bucketProvider
+          ? bucketProvider()
+          : (() => {
+              ensureApp();
+              return getStorage().bucket();
+            })();
+        let pageToken: string | undefined;
+        while (true) {
+          const query: {
+            prefix: string;
+            autoPaginate: false;
+            maxResults: number;
+            pageToken?: string;
+          } = pageToken
+            ? { prefix, autoPaginate: false, maxResults: 200, pageToken }
+            : { prefix, autoPaginate: false, maxResults: 200 };
+          const [files, nextQuery] = await bucket.getFiles(query);
+          for (const file of files) {
+            try {
+              await file.delete({ ignoreNotFound: true });
+            } catch (fileErr: unknown) {
+              if (isNotFoundStorageError(fileErr)) continue;
+              throw fileErr;
+            }
+          }
+          const nextToken =
+            nextQuery && typeof nextQuery === 'object'
+              ? (nextQuery as { pageToken?: unknown }).pageToken
+              : undefined;
+          if (
+            typeof nextToken !== 'string' ||
+            nextToken.length === 0 ||
+            nextToken === pageToken
+          ) {
+            break;
+          }
+          pageToken = nextToken;
+        }
       } catch (err: unknown) {
-        if (isNotFoundStorageError(err)) return;
+        if (isNotFoundStorageError(err) || isBucketNotConfiguredError(err)) {
+          return;
+        }
         throw err;
       }
     },
@@ -264,13 +357,7 @@ async function handleLeaveSpace(params: {
   rawSuccessorUid: unknown;
   meta: SpaceMeta;
 }): Promise<{ spaceId: string; transferredToUid?: string }> {
-  const uid = cleanString(params.uid);
-  if (!uid) {
-    throw new HttpsError(
-      'unauthenticated',
-      'Cần đăng nhập trước khi thực hiện thao tác này.',
-    );
-  }
+  const uid = requireAuthUid(params.uid);
 
   if (
     params.rawSuccessorUid !== undefined &&
@@ -339,7 +426,7 @@ async function handleLeaveSpace(params: {
       );
     }
 
-    if (otherDocs.length === 0) {
+    if (callerLevel === 'admin' && otherDocs.length === 0) {
       if (hasSuccessor) {
         throw new HttpsError(
           'invalid-argument',
@@ -397,6 +484,41 @@ async function handleLeaveSpace(params: {
       };
     }
 
+    if (callerLevel === 'admin' && otherAdmins.length > 0 && hasSuccessor) {
+      const successorDoc = isValidDocId(successorUid)
+        ? otherDocs.find((d) => d.id === successorUid)
+        : undefined;
+      if (!successorDoc) {
+        throw new HttpsError(
+          'invalid-argument',
+          'Người được chọn quản lý thay không tồn tại trong nhóm.',
+        );
+      }
+
+      tx.set(
+        successorDoc.ref,
+        {
+          level: 'admin',
+          _by: 'cloud_function',
+          _at: FieldValue.serverTimestamp(),
+        },
+        { merge: true },
+      );
+      tx.delete(callerDoc.ref);
+      cleanUserSpacePointerInTx(
+        tx,
+        userRef,
+        userSnap,
+        spaceId,
+        params.meta.pointerField,
+        params.meta.otherPointerField,
+      );
+      return {
+        spaceId,
+        transferredToUid: successorUid,
+      };
+    }
+
     tx.delete(callerDoc.ref);
     cleanUserSpacePointerInTx(
       tx,
@@ -418,13 +540,7 @@ async function handleDeleteSpace(params: {
   rawConfirmName: unknown;
   meta: SpaceMeta;
 }): Promise<{ spaceId: string }> {
-  const uid = cleanString(params.uid);
-  if (!uid) {
-    throw new HttpsError(
-      'unauthenticated',
-      'Cần đăng nhập trước khi thực hiện thao tác này.',
-    );
-  }
+  const uid = requireAuthUid(params.uid);
 
   const txResult = await params.db.runTransaction(async (tx) => {
     const { spaceId, userRef, userSnap } = await resolveSpaceIdInTx(
@@ -490,9 +606,10 @@ async function handleDeleteSpace(params: {
     const spaceDocName = cleanString(spaceSnap.data()?.name);
     const expectedName =
       settingsName || spaceDocName || params.meta.defaultName;
-    const providedName =
-      typeof params.rawConfirmName === 'string' ? params.rawConfirmName : '';
-    if (normalizeName(providedName) !== normalizeName(expectedName)) {
+    if (
+      typeof params.rawConfirmName !== 'string' ||
+      normalizeName(params.rawConfirmName) !== normalizeName(expectedName)
+    ) {
       throw new HttpsError(
         'invalid-argument',
         params.meta.confirmNameMismatchMessage,
@@ -555,11 +672,13 @@ export async function handleLeaveFamily(params: {
   uid?: string;
   data?: LeaveFamilyInput;
 }): Promise<LeaveFamilyResult> {
+  const uid = requireAuthUid(params.uid);
+  const input = normalizeInputObject<LeaveFamilyInput>(params.data);
   const res = await handleLeaveSpace({
     db: params.db,
-    uid: params.uid,
-    rawSpaceId: params.data?.familyId,
-    rawSuccessorUid: params.data?.successorUid,
+    uid,
+    rawSpaceId: input?.familyId,
+    rawSuccessorUid: input?.successorUid,
     meta: FAMILY_META,
   });
   return res.transferredToUid
@@ -577,12 +696,14 @@ export async function handleDeleteFamily(params: {
   uid?: string;
   data?: DeleteFamilyInput;
 }): Promise<DeleteFamilyResult> {
+  const uid = requireAuthUid(params.uid);
+  const input = normalizeInputObject<DeleteFamilyInput>(params.data);
   const res = await handleDeleteSpace({
     db: params.db,
     storageDeleter: params.storageDeleter,
-    uid: params.uid,
-    rawSpaceId: params.data?.familyId,
-    rawConfirmName: params.data?.confirmName,
+    uid,
+    rawSpaceId: input?.familyId,
+    rawConfirmName: input?.confirmName,
     meta: FAMILY_META,
   });
   return { status: 'deleted', familyId: res.spaceId };
@@ -593,11 +714,13 @@ export async function handleLeaveClan(params: {
   uid?: string;
   data?: LeaveClanInput;
 }): Promise<LeaveClanResult> {
+  const uid = requireAuthUid(params.uid);
+  const input = normalizeInputObject<LeaveClanInput>(params.data);
   const res = await handleLeaveSpace({
     db: params.db,
-    uid: params.uid,
-    rawSpaceId: params.data?.clanId,
-    rawSuccessorUid: params.data?.successorUid,
+    uid,
+    rawSpaceId: input?.clanId,
+    rawSuccessorUid: input?.successorUid,
     meta: CLAN_META,
   });
   return res.transferredToUid
@@ -615,12 +738,14 @@ export async function handleDeleteClan(params: {
   uid?: string;
   data?: DeleteClanInput;
 }): Promise<DeleteClanResult> {
+  const uid = requireAuthUid(params.uid);
+  const input = normalizeInputObject<DeleteClanInput>(params.data);
   const res = await handleDeleteSpace({
     db: params.db,
     storageDeleter: params.storageDeleter,
-    uid: params.uid,
-    rawSpaceId: params.data?.clanId,
-    rawConfirmName: params.data?.confirmName,
+    uid,
+    rawSpaceId: input?.clanId,
+    rawConfirmName: input?.confirmName,
     meta: CLAN_META,
   });
   return { status: 'deleted', clanId: res.spaceId };

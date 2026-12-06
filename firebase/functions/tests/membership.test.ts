@@ -4,6 +4,7 @@ import functionsTest from 'firebase-functions-test';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import * as allExports from '../src/index';
 import {
+  createDefaultStoragePrefixDeleter,
   deleteClan,
   deleteFamily,
   handleDeleteClan,
@@ -25,6 +26,8 @@ const db = getFirestore();
 
 const callLeaveFamily = fft.wrap(leaveFamily);
 const callLeaveClan = fft.wrap(leaveClan);
+const callDeleteFamily = fft.wrap(deleteFamily);
+const callDeleteClan = fft.wrap(deleteClan);
 
 class FakeStoragePrefixDeleter implements StoragePrefixDeleter {
   readonly prefixes: string[] = [];
@@ -173,7 +176,7 @@ describe('Cloud Functions membership.ts', () => {
     }
   });
 
-  test('isNotFoundStorageError nhận diện đúng các lỗi not-found/bucket trống và bỏ qua lỗi khác', () => {
+  test('isNotFoundStorageError nhận diện đúng các lỗi not-found/bucket trống, mảng [Error(404)] và bỏ qua lỗi khác', () => {
     expect(isNotFoundStorageError({ code: 404 })).toBe(true);
     expect(isNotFoundStorageError({ code: '404' })).toBe(true);
     expect(isNotFoundStorageError({ status: 404 })).toBe(true);
@@ -182,9 +185,109 @@ describe('Cloud Functions membership.ts', () => {
     expect(isNotFoundStorageError(new Error('No such bucket'))).toBe(true);
     expect(isNotFoundStorageError(new Error('No such object'))).toBe(true);
     expect(isNotFoundStorageError(new Error('The specified bucket does not exist'))).toBe(true);
+    expect(isNotFoundStorageError([Object.assign(new Error('Not Found'), { code: 404 })])).toBe(true);
+    expect(
+      isNotFoundStorageError([
+        { code: 404 },
+        new Error('No such object'),
+        { code: 'storage/object-not-found' },
+      ]),
+    ).toBe(true);
+    expect(isNotFoundStorageError([{ code: 404 }, { code: 500 }])).toBe(false);
+    expect(isNotFoundStorageError([])).toBe(false);
+    expect(isNotFoundStorageError(['not-found'])).toBe(false);
     expect(isNotFoundStorageError({ code: 500, message: 'Internal error' })).toBe(false);
     expect(isNotFoundStorageError(new Error('Permission denied'))).toBe(false);
     expect(isNotFoundStorageError(null)).toBe(false);
+  });
+
+  test('createDefaultStoragePrefixDeleter phân trang với autoPaginate: false, ignoreNotFound: true, chịu được [Error(404)] và bucket chưa khởi tạo', async () => {
+    const getFilesCalls: Array<Record<string, unknown>> = [];
+    const deleteCalls: Array<{ path: string; options: unknown }> = [];
+
+    const makeFakeFile = (path: string, errorToThrow?: unknown) => ({
+      async delete(options?: { ignoreNotFound?: boolean }) {
+        deleteCalls.push({ path, options });
+        if (errorToThrow !== undefined) {
+          throw errorToThrow;
+        }
+      },
+    });
+
+    const fakeBucket = {
+      async getFiles(options: {
+        prefix: string;
+        autoPaginate: false;
+        maxResults: number;
+        pageToken?: string;
+      }) {
+        getFilesCalls.push(options);
+        if (!options.pageToken) {
+          return [
+            [
+              makeFakeFile('families/F1/a.jpg'),
+              makeFakeFile('families/F1/raced.jpg', [
+                Object.assign(new Error('No such object'), { code: 404 }),
+              ]),
+            ],
+            { pageToken: 'page_2' },
+          ] as const;
+        }
+        return [
+          [
+            makeFakeFile('families/F1/b.jpg', { code: 404 }),
+            makeFakeFile('families/F1/c.jpg'),
+          ],
+          null,
+        ] as const;
+      },
+    };
+
+    const deleter = createDefaultStoragePrefixDeleter(() => fakeBucket as never);
+    await expect(deleter.deletePrefix('families/F1/')).resolves.toBeUndefined();
+
+    expect(getFilesCalls).toEqual([
+      { prefix: 'families/F1/', autoPaginate: false, maxResults: 200 },
+      { prefix: 'families/F1/', autoPaginate: false, maxResults: 200, pageToken: 'page_2' },
+    ]);
+    expect(deleteCalls).toEqual([
+      { path: 'families/F1/a.jpg', options: { ignoreNotFound: true } },
+      { path: 'families/F1/raced.jpg', options: { ignoreNotFound: true } },
+      { path: 'families/F1/b.jpg', options: { ignoreNotFound: true } },
+      { path: 'families/F1/c.jpg', options: { ignoreNotFound: true } },
+    ]);
+
+    // Bucket chưa khởi tạo hoặc getFiles gặp mảng [Error(404)] -> bỏ qua an toàn.
+    const missingBucketDeleter = createDefaultStoragePrefixDeleter(
+      () =>
+        ({
+          async getFiles() {
+            throw [Object.assign(new Error('No such bucket'), { code: 404 })];
+          },
+        }) as never,
+    );
+    await expect(
+      missingBucketDeleter.deletePrefix('families/F_NO_BUCKET/'),
+    ).resolves.toBeUndefined();
+
+    const defaultMissingConfigDeleter = createDefaultStoragePrefixDeleter();
+    await expect(
+      defaultMissingConfigDeleter.deletePrefix('families/F_NO_CONFIG/'),
+    ).resolves.toBeUndefined();
+
+    // Lỗi thật (500 hoặc mảng lẫn lỗi 500) phải ném ra ngoài, không nuốt lỗi.
+    const brokenDeleter = createDefaultStoragePrefixDeleter(
+      () =>
+        ({
+          async getFiles() {
+            return [[makeFakeFile('families/F1/fail.jpg', [{ code: 404 }, { code: 500 }])], null];
+          },
+        }) as never,
+    );
+    await expect(brokenDeleter.deletePrefix('families/F1/')).rejects.toEqual([
+      { code: 404 },
+      { code: 500 },
+    ]);
   });
 
   describe('Nhóm 1: Quản trị duy nhất gọi rời khi còn người khác nhưng thiếu hoặc sai successorUid', () => {
@@ -495,10 +598,86 @@ describe('Cloud Functions membership.ts', () => {
       ).toEqual({ status: 'left', clanId: 'C1' });
       expect((await db.doc('users/u_stale').get()).exists).toBe(false);
     });
+
+    test('admin còn admin khác truyền successorUid sai -> invalid-argument; hợp lệ -> nâng/giữ quyền và rời', async () => {
+      await seedFamily('F_MULTI', 'Nhà Nhiều Admin', [
+        { uid: 'u_a1', level: 'admin' },
+        { uid: 'u_a2', level: 'admin' },
+        { uid: 'u_mem', level: 'member' },
+      ]);
+
+      await expect(
+        callLeaveFamily(
+          makeRequest({ familyId: 'F_MULTI', successorUid: 'u_stranger' }, 'u_a1'),
+        ),
+      ).rejects.toMatchObject({
+        code: 'invalid-argument',
+        message: 'Người được chọn quản lý thay không tồn tại trong nhóm.',
+      });
+      await expect(
+        callLeaveFamily(
+          makeRequest({ familyId: 'F_MULTI', successorUid: 'u_a1' }, 'u_a1'),
+        ),
+      ).rejects.toMatchObject({
+        code: 'invalid-argument',
+        message: 'Người được chọn quản lý thay không tồn tại trong nhóm.',
+      });
+      await expect(
+        callLeaveFamily(
+          makeRequest({ familyId: 'F_MULTI', successorUid: 'bad/id' }, 'u_a1'),
+        ),
+      ).rejects.toMatchObject({
+        code: 'invalid-argument',
+        message: 'Người được chọn quản lý thay không tồn tại trong nhóm.',
+      });
+      expect((await db.doc('families/F_MULTI/members/u_a1').get()).exists).toBe(true);
+
+      // Admin truyền successorUid là member hợp lệ -> nâng lên admin trước khi rời.
+      expect(
+        await callLeaveFamily(
+          makeRequest({ familyId: 'F_MULTI', successorUid: 'u_mem' }, 'u_a1'),
+        ),
+      ).toEqual({ status: 'left', familyId: 'F_MULTI', transferredToUid: 'u_mem' });
+      expect((await db.doc('families/F_MULTI/members/u_a1').get()).exists).toBe(false);
+      expect((await db.doc('families/F_MULTI/members/u_mem').get()).data()?.level).toBe('admin');
+
+      // Kiểm tra tương tự cho clan: admin còn admin khác truyền successorUid sai/đúng.
+      await seedClan('C_MULTI', 'Họ Nhiều Admin', [
+        { uid: 'u_ca1', level: 'admin' },
+        { uid: 'u_ca2', level: 'admin' },
+        { uid: 'u_cmem', level: 'member' },
+      ]);
+
+      await expect(
+        callLeaveClan(
+          makeRequest({ clanId: 'C_MULTI', successorUid: 'u_stranger' }, 'u_ca1'),
+        ),
+      ).rejects.toMatchObject({
+        code: 'invalid-argument',
+        message: 'Người được chọn quản lý thay không tồn tại trong nhóm.',
+      });
+      await expect(
+        callLeaveClan(
+          makeRequest({ clanId: 'C_MULTI', successorUid: 'u_ca1' }, 'u_ca1'),
+        ),
+      ).rejects.toMatchObject({
+        code: 'invalid-argument',
+        message: 'Người được chọn quản lý thay không tồn tại trong nhóm.',
+      });
+
+      // Truyền admin khác làm successorUid -> giữ admin cho u_ca2 và rời.
+      expect(
+        await callLeaveClan(
+          makeRequest({ clanId: 'C_MULTI', successorUid: 'u_ca2' }, 'u_ca1'),
+        ),
+      ).toEqual({ status: 'left', clanId: 'C_MULTI', transferredToUid: 'u_ca2' });
+      expect((await db.doc('clans/C_MULTI/members/u_ca1').get()).exists).toBe(false);
+      expect((await db.doc('clans/C_MULTI/members/u_ca2').get()).data()?.level).toBe('admin');
+    });
   });
 
-  describe('Nhóm 5: Chỉ còn một mình gọi rời -> từ chối nhắc dùng Xoá nhà / Xoá họ', () => {
-    test('leaveFamily chỉ còn 1 mình bị từ chối failed-precondition (hoặc invalid-argument nếu truyền successorUid)', async () => {
+  describe('Nhóm 5: Chỉ còn một mình gọi rời -> admin bị từ chối, thành viên thường vẫn rời được', () => {
+    test('leaveFamily: admin duy nhất bị từ chối failed-precondition (hoặc invalid-argument nếu truyền successorUid)', async () => {
       await seedFamily('F_SOLO', 'Nhà Một Mình', [
         { uid: 'u_solo', level: 'admin' },
       ]);
@@ -519,7 +698,7 @@ describe('Cloud Functions membership.ts', () => {
       expect((await db.doc('families/F_SOLO/members/u_solo').get()).exists).toBe(true);
     });
 
-    test('leaveClan chỉ còn 1 mình bị từ chối failed-precondition (hoặc invalid-argument nếu truyền successorUid)', async () => {
+    test('leaveClan: admin duy nhất bị từ chối failed-precondition (hoặc invalid-argument nếu truyền successorUid)', async () => {
       await seedClan('C_SOLO', 'Họ Một Mình', [
         { uid: 'u_solo', level: 'admin' },
       ]);
@@ -538,6 +717,59 @@ describe('Cloud Functions membership.ts', () => {
       ).rejects.toMatchObject({ code: 'invalid-argument' });
 
       expect((await db.doc('clans/C_SOLO/members/u_solo').get()).exists).toBe(true);
+    });
+
+    test('thành viên thường (member/senior trong nhà, viewer/member/manager trong họ) còn một mình vẫn rời được và dọn sạch dữ liệu', async () => {
+      await seedFamily('F_SOLO_MEM', 'Nhà Thành Viên', [
+        { uid: 'u_solo_mem', level: 'member', clanId: 'C_KEEP' },
+      ]);
+      await seedFamily('F_SOLO_SEN', 'Nhà Cao Tuổi', [
+        { uid: 'u_solo_sen', level: 'senior' },
+      ]);
+
+      // Non-admin truyền successorUid vẫn bị chặn permission-denied.
+      await expect(
+        callLeaveFamily(
+          makeRequest({ familyId: 'F_SOLO_MEM', successorUid: 'u_other' }, 'u_solo_mem'),
+        ),
+      ).rejects.toMatchObject({ code: 'permission-denied' });
+
+      expect(
+        await callLeaveFamily(makeRequest({ familyId: 'F_SOLO_MEM' }, 'u_solo_mem')),
+      ).toEqual({ status: 'left', familyId: 'F_SOLO_MEM' });
+      expect((await db.doc('families/F_SOLO_MEM/members/u_solo_mem').get()).exists).toBe(false);
+      const userMem = await db.doc('users/u_solo_mem').get();
+      expect(userMem.exists).toBe(true);
+      expect(userMem.data()?.familyId).toBeUndefined();
+      expect(userMem.data()?.clanId).toBe('C_KEEP');
+
+      expect(
+        await callLeaveFamily(makeRequest({ familyId: 'F_SOLO_SEN' }, 'u_solo_sen')),
+      ).toEqual({ status: 'left', familyId: 'F_SOLO_SEN' });
+      expect((await db.doc('families/F_SOLO_SEN/members/u_solo_sen').get()).exists).toBe(false);
+      expect((await db.doc('users/u_solo_sen').get()).exists).toBe(false);
+
+      // Các vai trò không phải admin trong họ: viewer, member, manager.
+      for (const [idx, role] of (['viewer', 'member', 'manager'] as const).entries()) {
+        const cid = `C_SOLO_${idx}`;
+        const uid = `u_solo_${role}`;
+        await seedClan(cid, `Họ ${role}`, [
+          { uid, level: role, familyId: role === 'viewer' ? 'F_KEEP' : undefined },
+        ]);
+
+        expect(
+          await callLeaveClan(makeRequest({ clanId: cid }, uid)),
+        ).toEqual({ status: 'left', clanId: cid });
+        expect((await db.doc(`clans/${cid}/members/${uid}`).get()).exists).toBe(false);
+        const uSnap = await db.doc(`users/${uid}`).get();
+        if (role === 'viewer') {
+          expect(uSnap.exists).toBe(true);
+          expect(uSnap.data()?.clanId).toBeUndefined();
+          expect(uSnap.data()?.familyId).toBe('F_KEEP');
+        } else {
+          expect(uSnap.exists).toBe(false);
+        }
+      }
     });
   });
 
@@ -818,6 +1050,110 @@ describe('Cloud Functions membership.ts', () => {
       expect((await db.doc('clans/C_DEF').get()).exists).toBe(false);
       expect((await db.doc('users/u_solo').get()).exists).toBe(false);
       expect(storageDeleter.prefixes).toEqual(['clans/C_DEF/']);
+    });
+  });
+
+  describe('Nhóm 7: Đầu vào sai kiểu luôn trả invalid-argument / failed-precondition, không lỗi 500', () => {
+    test('leaveFamily, leaveClan, deleteFamily, deleteClan xử lý an toàn data: undefined và các trường sai kiểu', async () => {
+      const storageDeleter = new FakeStoragePrefixDeleter();
+      await seedFamily('F_TYPE', 'Nhà Kiểm Tra', [
+        { uid: 'u_f_adm', level: 'admin' },
+      ]);
+      await seedClan('C_TYPE', 'Họ Kiểm Tra', [
+        { uid: 'u_c_adm', level: 'admin' },
+      ]);
+
+      // data: undefined với người dùng không có pointer -> failed-precondition.
+      await expect(
+        callLeaveFamily(makeRequest(undefined as never, 'u_no_pointer')),
+      ).rejects.toMatchObject({ code: 'failed-precondition' });
+      await expect(
+        callLeaveClan(makeRequest(undefined as never, 'u_no_pointer')),
+      ).rejects.toMatchObject({ code: 'failed-precondition' });
+      await expect(
+        callDeleteFamily(makeRequest(undefined as never, 'u_no_pointer')),
+      ).rejects.toMatchObject({ code: 'failed-precondition' });
+      await expect(
+        callDeleteClan(makeRequest(undefined as never, 'u_no_pointer')),
+      ).rejects.toMatchObject({ code: 'failed-precondition' });
+
+      // data: undefined với admin đang trỏ đúng nhà/họ -> invalid-argument khi thiếu confirmName.
+      await expect(
+        callDeleteFamily(makeRequest(undefined as never, 'u_f_adm')),
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
+      await expect(
+        callDeleteClan(makeRequest(undefined as never, 'u_c_adm')),
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
+
+      // data không phải object (ví dụ số hoặc mảng) -> invalid-argument.
+      await expect(
+        callLeaveFamily(makeRequest(123 as never, 'u_f_adm')),
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
+      await expect(
+        callLeaveClan(makeRequest(['C_TYPE'] as never, 'u_c_adm')),
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
+
+      // familyId: 123, clanId: {} -> failed-precondition.
+      await expect(
+        callLeaveFamily(makeRequest({ familyId: 123 as never }, 'u_f_adm')),
+      ).rejects.toMatchObject({ code: 'failed-precondition' });
+      await expect(
+        callLeaveClan(makeRequest({ clanId: {} as never }, 'u_c_adm')),
+      ).rejects.toMatchObject({ code: 'failed-precondition' });
+      await expect(
+        handleDeleteFamily({
+          db,
+          storageDeleter,
+          uid: 'u_f_adm',
+          data: { familyId: 123, confirmName: 'Nhà Kiểm Tra' },
+        }),
+      ).rejects.toMatchObject({ code: 'failed-precondition' });
+      await expect(
+        handleDeleteClan({
+          db,
+          storageDeleter,
+          uid: 'u_c_adm',
+          data: { clanId: {}, confirmName: 'Họ Kiểm Tra' },
+        }),
+      ).rejects.toMatchObject({ code: 'failed-precondition' });
+
+      // successorUid: {} -> invalid-argument.
+      await expect(
+        callLeaveFamily(
+          makeRequest({ familyId: 'F_TYPE', successorUid: {} as never }, 'u_f_adm'),
+        ),
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
+      await expect(
+        callLeaveClan(
+          makeRequest({ clanId: 'C_TYPE', successorUid: {} as never }, 'u_c_adm'),
+        ),
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
+
+      // confirmName: null, confirmName: 123 -> invalid-argument.
+      await expect(
+        callDeleteFamily(
+          makeRequest({ familyId: 'F_TYPE', confirmName: null as never }, 'u_f_adm'),
+        ),
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
+      await expect(
+        callDeleteFamily(
+          makeRequest({ familyId: 'F_TYPE', confirmName: 123 as never }, 'u_f_adm'),
+        ),
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
+      await expect(
+        callDeleteClan(
+          makeRequest({ clanId: 'C_TYPE', confirmName: null as never }, 'u_c_adm'),
+        ),
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
+      await expect(
+        callDeleteClan(
+          makeRequest({ clanId: 'C_TYPE', confirmName: 123 as never }, 'u_c_adm'),
+        ),
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
+
+      expect(storageDeleter.prefixes).toEqual([]);
+      expect((await db.doc('families/F_TYPE').get()).exists).toBe(true);
+      expect((await db.doc('clans/C_TYPE').get()).exists).toBe(true);
     });
   });
 });
