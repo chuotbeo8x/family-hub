@@ -177,6 +177,10 @@ Future<CloudServices> buildCloudServicesWith({
                 : createPlatformMediaLocalCache()),
         queue: MediaUploadQueue(store: syncStore),
       );
+  state.mediaService = resolvedMedia;
+  state.onClearSpaceMediaCache = (spaceScope, spaceId) =>
+      unawaited(resolvedMedia.clearLocalCacheForSpace(spaceScope, spaceId));
+  state.onClearAllMediaCache = resolvedMedia.clearAll;
   return CloudServices(
     auth: auth,
     family: CloudFamilyService(
@@ -282,14 +286,17 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     unawaited(_state.refreshLocationAndWeather());
     final cloud = widget.cloud;
     if (cloud != null && cloud.media != null) {
+      _state.mediaService ??= cloud.media;
       _watchedSync = cloud.sync;
       _lastFamilySyncStatus = cloud.sync.status.value;
       cloud.sync.status.addListener(_onFamilySyncStatusChanged);
+      cloud.sync.pushCompletedSeq.addListener(_onSyncPushCompleted);
       final clanSync = cloud.clanSync;
       if (clanSync != null) {
         _watchedClanSync = clanSync;
         _lastClanSyncStatus = clanSync.status.value;
         clanSync.status.addListener(_onClanSyncStatusChanged);
+        clanSync.pushCompletedSeq.addListener(_onSyncPushCompleted);
       }
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -620,6 +627,10 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     }
   }
 
+  void _onSyncPushCompleted() {
+    _flushMediaIfReady(widget.cloud);
+  }
+
   void _onStateChangedForMedia() {
     final cloud = widget.cloud;
     final media = cloud?.media;
@@ -640,8 +651,20 @@ class _FamilyHubAppState extends State<FamilyHubApp>
         (nextFid != null && nextFid.isNotEmpty && nextFid != prevFid) ||
             (nextCid != null && nextCid.isNotEmpty && nextCid != prevCid);
     if (boundNewSpace) {
-      _flushMediaIfReady(cloud);
+      unawaited(_promoteAndFlushMedia(cloud));
     }
+  }
+
+  Future<void> _promoteAndFlushMedia(CloudServices? cloud) async {
+    final media = cloud?.media;
+    if (media == null) return;
+    if (_state.isExploreMode ||
+        !_state.isAnyCloudBound ||
+        _state.cloudSessionExpired) {
+      return;
+    }
+    await _state.promoteLocalMediaForBoundSpaces(media);
+    if (mounted) _flushMediaIfReady(cloud);
   }
 
   void _flushMediaIfReady(CloudServices? cloud) {
@@ -688,8 +711,10 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     _openedAppSub?.cancel();
     _openedAppSub = null;
     _watchedSync?.status.removeListener(_onFamilySyncStatusChanged);
+    _watchedSync?.pushCompletedSeq.removeListener(_onSyncPushCompleted);
     _watchedSync = null;
     _watchedClanSync?.status.removeListener(_onClanSyncStatusChanged);
+    _watchedClanSync?.pushCompletedSeq.removeListener(_onSyncPushCompleted);
     _watchedClanSync = null;
     _state.removeListener(_onStateChangedForPush);
     _state.removeListener(_onStateChangedForMedia);

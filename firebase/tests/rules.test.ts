@@ -167,6 +167,48 @@ describe('Thành viên', () => {
     await assertFails(updateDoc(doc(f, 'families/F1/members/senior'), { name: 'X', ...stamp() }));
   });
 
+  it('member tự sửa avatarPath của mình (string hoặc null, kèm hoặc không kèm name); chặn kiểu lạ và trường khác', async () => {
+    const f = db('member');
+    await assertSucceeds(
+      updateDoc(doc(f, 'families/F1/members/member'), {
+        avatarPath: 'storage:families/F1/media/avatars/p_member/a.jpg',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(f, 'families/F1/members/member'), {
+        name: 'Tên Kèm Ảnh',
+        avatarPath: 'storage:families/F1/media/avatars/p_member/b.jpg',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(f, 'families/F1/members/member'), {
+        avatarPath: null,
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(f, 'families/F1/members/member'), {
+        avatarPath: 123 as unknown as string,
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(f, 'families/F1/members/member'), {
+        avatarPath: 'storage:families/F1/media/avatars/p_member/c.jpg',
+        level: 'admin',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(f, 'families/F1/members/senior'), {
+        avatarPath: 'storage:families/F1/media/avatars/p_senior/x.jpg',
+        ...stamp(),
+      }),
+    );
+  });
+
   it('không tự nâng quyền của mình', async () => {
     const f = db('member');
     await assertFails(updateDoc(doc(f, 'families/F1/members/member'), { level: 'admin', ...stamp() }));
@@ -285,6 +327,23 @@ describe('Ông bà (senior)', () => {
     await assertFails(updateDoc(doc(f, 'families/F1/members/senior'), { name: '   ', ...stamp() }));
     await assertFails(updateDoc(doc(f, 'families/F1/members/senior'), { name: 'Bà Mới', level: 'member', ...stamp() }));
     await assertFails(updateDoc(doc(f, 'families/F1/members/member'), { name: 'X', ...stamp() }));
+  });
+
+  it('senior bị chặn tự sửa avatarPath (nhưng vẫn tự sửa tên được)', async () => {
+    const f = db('senior');
+    await assertFails(
+      updateDoc(doc(f, 'families/F1/members/senior'), {
+        avatarPath: 'storage:families/F1/media/avatars/p_senior/a.jpg',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(f, 'families/F1/members/senior'), {
+        name: 'Bà Mới',
+        avatarPath: null,
+        ...stamp(),
+      }),
+    );
   });
   it('không ai sửa ngược DM cũ trong familyMessages sang familyChat nhưng vẫn xoá dọn được', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {

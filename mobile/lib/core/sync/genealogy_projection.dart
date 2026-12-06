@@ -94,6 +94,12 @@ Map<String, dynamic> projectGenealogy(
       // childrenIds được máy tự tính lại từ parentId khi nhận về để hai máy
       // cùng thêm con cho một cụ không đè mất của nhau.
       copy.remove('childrenIds');
+      for (final mediaKey in const ['portraitPath', 'burialPhotoPath']) {
+        final rawMedia = copy[mediaKey];
+        if (rawMedia is String && rawMedia.startsWith('storage:families/')) {
+          copy.remove(mediaKey);
+        }
+      }
       copy['branchKey'] = branchKeyOf(copy['branch']?.toString() ?? '');
       // DEC-006: chiếu giữ nguyên `phone` trong `clanPersons`, vì luật
       // Firestore không ẩn được từng trường; việc ẩn số điện thoại trên máy

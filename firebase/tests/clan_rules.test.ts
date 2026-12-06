@@ -697,6 +697,63 @@ describe('Thành viên họ, Chỉ xem (viewer) và tự sửa tên / hồ sơ',
     );
   });
 
+  it('member non-viewer tự sửa avatarPath trên members/{uid}; viewer bị chặn sửa avatarPath (vẫn sửa tên)', async () => {
+    const mem = db('member');
+    await assertSucceeds(
+      updateDoc(doc(mem, 'clans/C1/members/member'), {
+        avatarPath: 'storage:clans/C1/media/genealogy/p_mem/a.jpg',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(mem, 'clans/C1/members/member'), {
+        name: 'Thành Viên Có Ảnh',
+        avatarPath: 'storage:clans/C1/media/genealogy/p_mem/b.jpg',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(doc(mem, 'clans/C1/members/member'), {
+        avatarPath: null,
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(mem, 'clans/C1/members/member'), {
+        avatarPath: 999 as unknown as string,
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(mem, 'clans/C1/members/member'), {
+        avatarPath: 'storage:clans/C1/media/genealogy/p_mem/c.jpg',
+        level: 'admin',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(mem, 'clans/C1/members/viewer'), {
+        avatarPath: 'storage:clans/C1/media/genealogy/p_view/hack.jpg',
+        ...stamp(),
+      }),
+    );
+
+    const view = db('viewer');
+    await assertFails(
+      updateDoc(doc(view, 'clans/C1/members/viewer'), {
+        avatarPath: 'storage:clans/C1/media/genealogy/p_view/a.jpg',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(view, 'clans/C1/members/viewer'), {
+        name: 'Viewer Mới',
+        avatarPath: null,
+        ...stamp(),
+      }),
+    );
+  });
+
   it('treeEdits: mọi cấp trừ viewer chỉ tạo mới, không sửa hay xoá (kể cả admin)', async () => {
     const newEdit = {
       id: 'te_new',

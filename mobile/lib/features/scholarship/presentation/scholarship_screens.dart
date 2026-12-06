@@ -9,12 +9,15 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/media/media_pick_helper.dart';
+import '../../../core/media/media_refs.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
+import '../../../core/widgets/hub_remote_image.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../settings/presentation/clan_roles.dart';
@@ -32,9 +35,10 @@ String _vnd(FamilyHubState s, int v) => s.maskMoney('${formatVndDigits(v)} đ');
 void _showPhoto(BuildContext context, String path) => showDialog<void>(
       context: context,
       builder: (_) => Dialog(
-        child: Image.file(
-          File(path),
-          errorBuilder: (_, __, ___) => const Padding(
+        child: HubRemoteImage(
+          pathOrRef: path,
+          fit: BoxFit.contain,
+          fallback: const Padding(
             padding: EdgeInsets.all(HubSpacing.lg),
             child: Text('Không mở được ảnh.'),
           ),
@@ -42,27 +46,25 @@ void _showPhoto(BuildContext context, String path) => showDialog<void>(
       ),
     );
 
-Future<String?> _pickPhoto(ImageSource src) async {
-  try {
-    final x = await ImagePicker().pickImage(source: src, imageQuality: 80);
-    return x?.path;
-  } catch (_) {
-    return null;
-  }
-}
-
-Widget _photoField(BuildContext ctx, String? photo, ValueChanged<String?> onChanged) => Column(
+Widget _photoField(
+  BuildContext ctx,
+  FamilyHubState state,
+  String recordId,
+  String? photo,
+  ValueChanged<String?> onChanged,
+) =>
+    Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (photo != null) ...[
           GestureDetector(
             onTap: () => _showPhoto(ctx, photo),
-            child: ClipRRect(
+            child: HubRemoteImage(
+              pathOrRef: photo,
+              height: 160,
+              fit: BoxFit.cover,
               borderRadius: HubRadius.mdAll,
-              child: Image.file(File(photo),
-                  height: 160,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox(height: 40)),
+              fallback: const SizedBox(height: 40),
             ),
           ),
           TextButton(onPressed: () => onChanged(null), child: const Text('Bỏ ảnh')),
@@ -73,8 +75,17 @@ Widget _photoField(BuildContext ctx, String? photo, ValueChanged<String?> onChan
               icon: const Icon(Icons.photo_camera_outlined),
               label: const Text('Chụp'),
               onPressed: () async {
-                final x = await _pickPhoto(ImageSource.camera);
-                if (x != null) onChanged(x);
+                final ref = await MediaPickHelper.pickAndStageImage(
+                  ctx,
+                  state: state,
+                  source: ImageSource.camera,
+                  spaceScope: 'clan',
+                  spaceId: state.cloudClanId,
+                  category: 'scholarship',
+                  recordId: recordId,
+                  fieldName: 'photoPath',
+                );
+                if (ref != null) onChanged(ref);
               },
             ),
           ),
@@ -84,8 +95,17 @@ Widget _photoField(BuildContext ctx, String? photo, ValueChanged<String?> onChan
               icon: const Icon(Icons.photo_library_outlined),
               label: const Text('Chọn ảnh'),
               onPressed: () async {
-                final x = await _pickPhoto(ImageSource.gallery);
-                if (x != null) onChanged(x);
+                final ref = await MediaPickHelper.pickAndStageImage(
+                  ctx,
+                  state: state,
+                  source: ImageSource.gallery,
+                  spaceScope: 'clan',
+                  spaceId: state.cloudClanId,
+                  category: 'scholarship',
+                  recordId: recordId,
+                  fieldName: 'photoPath',
+                );
+                if (ref != null) onChanged(ref);
               },
             ),
           ),
@@ -535,6 +555,7 @@ void showAwardDetail(BuildContext context, ScholarshipAward a) {
 Future<void> showScholarshipSubmitForm(BuildContext context,
     {ScholarshipSubmission? resubmit, String? personId, String? personName, String? photoPath}) {
   final state = FamilyHubScope.of(context);
+  final submissionId = resubmit?.id ?? state.nextScholarshipSubmissionId();
   final round = state.openScholarshipRound;
   var ids = <String>[
     if (resubmit != null && resubmit.personId.isNotEmpty) resubmit.personId,
@@ -548,14 +569,8 @@ Future<void> showScholarshipSubmitForm(BuildContext context,
     context: context,
     title: resubmit == null ? 'Nộp thành tích' : 'Sửa và nộp lại',
     saveLabel: 'Gửi ban khuyến học',
-    onSave: (pageCtx, _) {
-      if (resubmit != null) {
-        if (!state.resubmitScholarship(resubmit.id,
-            achievement: detailCtrl.text, category: category, photoPath: photo)) {
-          showHubSnackBar(pageCtx, 'Đợt khuyến học này đã đóng, không nộp lại được.');
-          return false;
-        }
-      } else {
+    onSave: (pageCtx, _) async {
+      if (resubmit == null) {
         if (ids.isEmpty) {
           showHubSnackBar(pageCtx, 'Chọn người được khen.');
           return false;
@@ -570,12 +585,46 @@ Future<void> showScholarshipSubmitForm(BuildContext context,
           showHubSnackBar(pageCtx, block);
           return false;
         }
+      }
+      var resolvedPhoto = photo;
+      if (resolvedPhoto != null &&
+          resolvedPhoto.trim().isNotEmpty &&
+          state.isClanCloudBound &&
+          state.cloudClanId != null &&
+          !state.isExploreMode) {
+        final cid = state.cloudClanId!;
+        final expectedPrefix = 'clans/$cid/media/scholarship/$submissionId/';
+        if (!isStorageRef(resolvedPhoto) ||
+            !extractStoragePath(resolvedPhoto).startsWith(expectedPrefix)) {
+          try {
+            resolvedPhoto = await MediaPickHelper.resolveMedia(pageCtx, state)
+                .copyOrReuploadRef(
+              resolvedPhoto,
+              targetSpaceScope: 'clan',
+              targetSpaceId: cid,
+              targetCategory: 'scholarship',
+              targetRecordId: submissionId,
+              fieldName: 'photoPath',
+              isExploreMode: state.isExploreMode,
+            );
+          } catch (_) {}
+        }
+      }
+      if (!pageCtx.mounted) return false;
+      if (resubmit != null) {
+        if (!state.resubmitScholarship(resubmit.id,
+            achievement: detailCtrl.text, category: category, photoPath: resolvedPhoto)) {
+          showHubSnackBar(pageCtx, 'Đợt khuyến học này đã đóng, không nộp lại được.');
+          return false;
+        }
+      } else {
         state.submitScholarship(
+          id: submissionId,
           studentName: name,
           personId: ids.first,
           achievement: detailCtrl.text,
           category: category,
-          photoPath: photo,
+          photoPath: resolvedPhoto,
         );
       }
       showHubSnackBar(pageCtx, 'Đã gửi. Ban khuyến học duyệt xong sẽ báo bạn.', icon: Icons.check_rounded);
@@ -622,7 +671,7 @@ Future<void> showScholarshipSubmitForm(BuildContext context,
       HubGap.md,
       HubFormSection(
         title: 'Ảnh giấy khen',
-        children: [_photoField(ctx, photo, (x) => setForm(() => photo = x))],
+        children: [_photoField(ctx, state, submissionId, photo, (x) => setForm(() => photo = x))],
       ),
     ],
   );
@@ -690,10 +739,12 @@ Future<void> showScholarshipReview(BuildContext context, ScholarshipSubmission s
             HubGap.sm,
             GestureDetector(
               onTap: () => _showPhoto(ctx, s.photoPath!),
-              child: ClipRRect(
+              child: HubRemoteImage(
+                pathOrRef: s.photoPath,
+                height: 180,
+                fit: BoxFit.cover,
                 borderRadius: HubRadius.mdAll,
-                child: Image.file(File(s.photoPath!),
-                    height: 180, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(height: 40)),
+                fallback: const SizedBox(height: 40),
               ),
             ),
           ],
@@ -722,6 +773,11 @@ Future<void> showScholarshipReview(BuildContext context, ScholarshipSubmission s
 /// The board writes straight onto the golden board, or edits an entry.
 Future<void> showAwardForm(BuildContext context, {ScholarshipAward? existing}) {
   final state = FamilyHubScope.of(context);
+  final awardId = existing?.id ??
+      state.newUniqueId(
+        'aw',
+        state.scholarshipAwards.map((a) => a.id),
+      );
   final round = existing == null ? state.openScholarshipRound : state.roundOfAward(existing);
   var ids = <String>[...?existing?.memberIds];
   var name = existing?.studentName ?? '';
@@ -735,17 +791,38 @@ Future<void> showAwardForm(BuildContext context, {ScholarshipAward? existing}) {
   return openFullScreenForm(
     context: context,
     title: existing == null ? 'Ghi vào Bảng vàng' : 'Sửa trên Bảng vàng',
-    onSave: (pageCtx, _) {
+    onSave: (pageCtx, _) async {
       if (name.trim().isEmpty) {
         showHubSnackBar(pageCtx, 'Chọn người được khen.');
         return false;
       }
+      var resolvedPhoto = photo;
+      if (resolvedPhoto != null &&
+          resolvedPhoto.trim().isNotEmpty &&
+          state.isClanCloudBound &&
+          state.cloudClanId != null &&
+          !state.isExploreMode) {
+        final cid = state.cloudClanId!;
+        final expectedPrefix = 'clans/$cid/media/scholarship/$awardId/';
+        if (!isStorageRef(resolvedPhoto) ||
+            !extractStoragePath(resolvedPhoto).startsWith(expectedPrefix)) {
+          try {
+            resolvedPhoto = await MediaPickHelper.resolveMedia(pageCtx, state)
+                .copyOrReuploadRef(
+              resolvedPhoto,
+              targetSpaceScope: 'clan',
+              targetSpaceId: cid,
+              targetCategory: 'scholarship',
+              targetRecordId: awardId,
+              fieldName: 'photoPath',
+              isExploreMode: state.isExploreMode,
+            );
+          } catch (_) {}
+        }
+      }
       final award = (existing ??
               ScholarshipAward(
-                id: state.newUniqueId(
-                  'aw',
-                  state.scholarshipAwards.map((a) => a.id),
-                ),
+                id: awardId,
                 studentName: name,
                 achievement: '',
                 schoolYear: round?.schoolYear ?? schoolYearOf(DateTime.now()),
@@ -759,7 +836,8 @@ Future<void> showAwardForm(BuildContext context, {ScholarshipAward? existing}) {
         achievement: detailCtrl.text.trim(),
         category: category,
         rewardAmount: _digits(rewardCtrl.text),
-        photoPath: photo,
+        photoPath: resolvedPhoto,
+        clearPhoto: resolvedPhoto == null,
       );
       if (existing == null) {
         state.addScholarshipAward(award);
@@ -806,7 +884,7 @@ Future<void> showAwardForm(BuildContext context, {ScholarshipAward? existing}) {
       HubGap.md,
       HubFormSection(
         title: 'Ảnh giấy khen',
-        children: [_photoField(ctx, photo, (x) => setForm(() => photo = x))],
+        children: [_photoField(ctx, state, awardId, photo, (x) => setForm(() => photo = x))],
       ),
     ],
   );

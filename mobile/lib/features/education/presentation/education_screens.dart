@@ -1,9 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/media/media_pick_helper.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -12,6 +11,7 @@ import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
+import '../../../core/widgets/hub_remote_image.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../scholarship/presentation/scholarship_screens.dart';
@@ -514,7 +514,19 @@ void _resultDetail(BuildContext context, TermResult r, SpaceMember child) {
     secondaryIcon: Icons.image_outlined,
     onSecondary: r.photoPath == null
         ? null
-        : () => showDialog<void>(context: context, builder: (_) => Dialog(child: Image.file(File(r.photoPath!)))),
+        : () => showDialog<void>(
+              context: context,
+              builder: (_) => Dialog(
+                child: HubRemoteImage(
+                  pathOrRef: r.photoPath,
+                  fit: BoxFit.contain,
+                  fallback: const Padding(
+                    padding: EdgeInsets.all(HubSpacing.lg),
+                    child: Text('Không mở được ảnh.'),
+                  ),
+                ),
+              ),
+            ),
     onEdit: () => showTermResultForm(context, personId: r.personId, existing: r),
     onDelete: () => deleteWithUndo(context,
         state: state, message: 'Đã xoá kết quả.', delete: () => state.removeTermResult(r.id)),
@@ -877,6 +889,7 @@ Future<void> showSchoolEventForm(BuildContext context) {
 
 Future<void> showTermResultForm(BuildContext context, {String personId = '', TermResult? existing}) {
   final state = FamilyHubScope.of(context);
+  final resultId = existing?.id ?? 'tr_${DateTime.now().microsecondsSinceEpoch}';
   var ids = <String>[if (existing != null) existing.personId, if (existing == null && personId.isNotEmpty) personId];
   var name = ids.isEmpty ? '' : state.spaceMemberNameById(ids.first);
   final thisYear = schoolYearOf(DateTime.now());
@@ -900,7 +913,7 @@ Future<void> showTermResultForm(BuildContext context, {String personId = '', Ter
       }
       final a = double.tryParse(avg.text.trim().replaceAll(',', '.')) ?? 0;
       final saved = state.saveTermResult(TermResult(
-        id: existing?.id ?? 'tr_${DateTime.now().microsecondsSinceEpoch}',
+        id: resultId,
         personId: ids.first,
         schoolYear: year,
         term: term,
@@ -956,9 +969,12 @@ Future<void> showTermResultForm(BuildContext context, {String personId = '', Ter
         title: 'Ảnh học bạ, giấy khen',
         children: [
           if (photo != null) ...[
-            ClipRRect(
+            HubRemoteImage(
+              pathOrRef: photo,
+              height: 140,
+              fit: BoxFit.cover,
               borderRadius: HubRadius.mdAll,
-              child: Image.file(File(photo!), height: 140, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(height: 40)),
+              fallback: const SizedBox(height: 40),
             ),
             TextButton(onPressed: () => setForm(() => photo = null), child: const Text('Bỏ ảnh')),
           ],
@@ -968,10 +984,17 @@ Future<void> showTermResultForm(BuildContext context, {String personId = '', Ter
                 icon: const Icon(Icons.photo_camera_outlined),
                 label: const Text('Chụp'),
                 onPressed: () async {
-                  try {
-                    final x = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 80);
-                    if (x != null) setForm(() => photo = x.path);
-                  } catch (_) {}
+                  final ref = await MediaPickHelper.pickAndStageImage(
+                    ctx,
+                    state: state,
+                    source: ImageSource.camera,
+                    spaceScope: 'family',
+                    spaceId: state.cloudFamilyId,
+                    category: 'education',
+                    recordId: resultId,
+                    fieldName: 'photoPath',
+                  );
+                  if (ref != null) setForm(() => photo = ref);
                 },
               ),
             ),
@@ -981,10 +1004,17 @@ Future<void> showTermResultForm(BuildContext context, {String personId = '', Ter
                 icon: const Icon(Icons.photo_library_outlined),
                 label: const Text('Chọn ảnh'),
                 onPressed: () async {
-                  try {
-                    final x = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 80);
-                    if (x != null) setForm(() => photo = x.path);
-                  } catch (_) {}
+                  final ref = await MediaPickHelper.pickAndStageImage(
+                    ctx,
+                    state: state,
+                    source: ImageSource.gallery,
+                    spaceScope: 'family',
+                    spaceId: state.cloudFamilyId,
+                    category: 'education',
+                    recordId: resultId,
+                    fieldName: 'photoPath',
+                  );
+                  if (ref != null) setForm(() => photo = ref);
                 },
               ),
             ),

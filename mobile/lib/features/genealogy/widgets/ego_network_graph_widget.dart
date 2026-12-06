@@ -242,6 +242,7 @@ class _SatelliteChip extends StatelessWidget {
           children: [
             PersonMonogramAvatar(
               name: member.name,
+              avatarPath: member.portraitPath,
               size: largeText ? 38 : 34,
               startColor: color,
               endColor: color.withValues(alpha: 0.78),

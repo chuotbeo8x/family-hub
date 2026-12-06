@@ -1,8 +1,7 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/media/media_pick_helper.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -10,6 +9,7 @@ import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
+import '../../../core/widgets/hub_remote_image.dart';
 import '../../../core/widgets/hub_select.dart';
 
 // Gia dụng & thợ (DEC-014): each appliance has its warranty (reminded a
@@ -274,11 +274,18 @@ class _PhotoStrip extends StatelessWidget {
 
   Future<void> _add(BuildContext context, ImageSource src) async {
     final state = FamilyHubScope.of(context);
-    try {
-      final x = await ImagePicker().pickImage(source: src, imageQuality: 80);
-      if (x == null) return;
-      state.saveAppliance(appliance.copyWith(photos: [...appliance.photos, x.path]));
-    } catch (_) {}
+    final ref = await MediaPickHelper.pickAndStageImage(
+      context,
+      state: state,
+      source: src,
+      spaceScope: 'family',
+      spaceId: state.cloudFamilyId,
+      category: 'appliances',
+      recordId: appliance.id,
+      fieldName: 'photos',
+    );
+    if (ref == null) return;
+    state.saveAppliance(appliance.copyWith(photos: [...appliance.photos, ref]));
   }
 
   @override
@@ -300,10 +307,16 @@ class _PhotoStrip extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Flexible(child: Image.file(File(p), errorBuilder: (_, __, ___) => const Padding(
-                          padding: EdgeInsets.all(HubSpacing.lg),
-                          child: Text('Không mở được ảnh.'),
-                        ))),
+                        Flexible(
+                          child: HubRemoteImage(
+                            pathOrRef: p,
+                            fit: BoxFit.contain,
+                            fallback: const Padding(
+                              padding: EdgeInsets.all(HubSpacing.lg),
+                              child: Text('Không mở được ảnh.'),
+                            ),
+                          ),
+                        ),
                         TextButton.icon(
                           style: TextButton.styleFrom(foregroundColor: HubColors.danger(ctx).fg),
                           icon: const Icon(Icons.delete_outline_rounded),
@@ -318,19 +331,17 @@ class _PhotoStrip extends StatelessWidget {
                     ),
                   ),
                 ),
-                child: ClipRRect(
+                child: HubRemoteImage(
+                  pathOrRef: p,
+                  width: 96,
+                  height: 96,
+                  fit: BoxFit.cover,
                   borderRadius: HubRadius.smAll,
-                  child: Image.file(
-                    File(p),
+                  fallback: Container(
                     width: 96,
                     height: 96,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      width: 96,
-                      height: 96,
-                      color: AppTheme.subtleBg(context),
-                      child: const Icon(Icons.broken_image_outlined),
-                    ),
+                    color: AppTheme.subtleBg(context),
+                    child: const Icon(Icons.broken_image_outlined),
                   ),
                 ),
               ),

@@ -216,6 +216,7 @@ class SyncSpaceConfig {
     required this.selfDocKey,
     required this.selfNameField,
     required this.applyRemoteSelfName,
+    this.applyRemoteSelfAvatar,
     required this.applyMembers,
   });
 
@@ -232,6 +233,7 @@ class SyncSpaceConfig {
   final String selfDocKey;
   final String selfNameField;
   final void Function(String name) applyRemoteSelfName;
+  final void Function(String? avatarPath)? applyRemoteSelfAvatar;
   final void Function(List<CloudMemberInfo> members) applyMembers;
 
   static bool _stringListEq(Object? a, Object? b) {
@@ -293,6 +295,7 @@ class SyncSpaceConfig {
         selfDocKey: 'persons',
         selfNameField: 'fullName',
         applyRemoteSelfName: state.applyRemoteMemberSelfName,
+        applyRemoteSelfAvatar: state.applyRemoteMemberSelfAvatar,
         applyMembers: state.applyCloudMembers,
       );
 
@@ -371,6 +374,8 @@ class SyncSpaceConfig {
         selfNameField: 'name',
         applyRemoteSelfName: applyRemoteSelfName ??
             (name) => state.applyRemoteMemberSelfName(name, space: AppSpace.clan),
+        applyRemoteSelfAvatar: (avatarPath) =>
+            state.applyRemoteMemberSelfAvatar(avatarPath, space: AppSpace.clan),
         applyMembers: applyMembers ?? state.applyCloudClanMembers,
       );
 }

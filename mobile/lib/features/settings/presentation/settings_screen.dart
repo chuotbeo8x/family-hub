@@ -3,8 +3,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/cloud/cloud_scope.dart';
+import '../../../core/media/media_compress_service.dart';
+import '../../../core/media/media_pick_helper.dart';
 import '../../dev/presentation/design_gallery_screen.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
@@ -920,6 +923,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               PersonMonogramAvatar(
                 name: profile.fullName,
+                avatarPath: profile.avatarPath,
                 size: 58,
                 startColor: AppTheme.accentIndigo,
                 endColor: AppTheme.royalIndigo,
@@ -1483,8 +1487,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           final status = person?.lifecycleStatus ??
                               PersonLifecycleStatus.managed;
                           final levelLabel = lvl.shortLabelFor(_editingSpace);
+                          final memberAvatar = _editingSpace == AppSpace.clan
+                              ? (state.genealogy
+                                      .findMember(m.effectivePersonId)
+                                      ?.portraitPath ??
+                                  m.avatarPath)
+                              : (person?.avatarPath ?? m.avatarPath);
                           return HubMemberRow(
                             name: memberName,
+                            avatarPath: memberAvatar,
                             relation: [
                               '$relLabel${m.note.isNotEmpty ? " · ${m.note}" : ""}',
                               if (memberPhone.isNotEmpty &&
@@ -2129,6 +2140,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (gender == PersonGender.other) gender = null;
     String province =
         p.province.isNotEmpty ? p.province : (selfPerson?.province ?? '');
+    String? avatarPath = p.avatarPath;
+    final canEditAvatar = state.canEditMyAvatar;
     final isFirebaseSignedIn =
         CloudScope.maybeOf(context)?.auth.currentUser != null;
 
@@ -2153,15 +2166,98 @@ class _SettingsScreenState extends State<SettingsScreen> {
           province: province.trim(),
           bloodType: bloodCtrl.text.trim(),
           medicalNotes: medCtrl.text.trim(),
+          avatarPath: canEditAvatar ? avatarPath : p.avatarPath,
+          clearAvatar: canEditAvatar && avatarPath == null,
         ));
         return true;
       },
       builder: (pageCtx, setFormState) => [
         HubFormSection(
+          title: 'Ảnh đại diện',
+          children: [
+            Row(
+              children: [
+                PersonMonogramAvatar(
+                  name: nameCtrl.text.trim().isNotEmpty
+                      ? nameCtrl.text.trim()
+                      : p.fullName,
+                  avatarPath: avatarPath,
+                  size: 64,
+                  startColor: AppTheme.accentIndigo,
+                  endColor: AppTheme.royalIndigo,
+                ),
+                const SizedBox(width: HubSpacing.md),
+                Expanded(
+                  child: canEditAvatar
+                      ? Wrap(
+                          spacing: HubSpacing.xs,
+                          runSpacing: HubSpacing.xs,
+                          children: [
+                            OutlinedButton.icon(
+                              icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                              label: hubButtonLabel('Chụp ảnh'),
+                              onPressed: () async {
+                                final isClanOnly = !state.isCloudBound && state.isClanCloudBound;
+                                final ref = await MediaPickHelper.pickAndStageImage(
+                                  pageCtx,
+                                  state: state,
+                                  source: ImageSource.camera,
+                                  spaceScope: isClanOnly ? 'clan' : 'family',
+                                  spaceId: isClanOnly ? state.cloudClanId : state.cloudFamilyId,
+                                  category: isClanOnly ? 'genealogy' : 'avatars',
+                                  recordId: isClanOnly
+                                      ? state.myClanPersonId
+                                      : (state.myPersonId.isNotEmpty ? state.myPersonId : 'self'),
+                                  fieldName: isClanOnly ? 'portraitPath' : 'avatarPath',
+                                  maxLongEdge: MediaCompressService.avatarMaxLongEdge,
+                                );
+                                if (ref != null) setFormState(() => avatarPath = ref);
+                              },
+                            ),
+                            OutlinedButton.icon(
+                              icon: const Icon(Icons.photo_library_outlined, size: 18),
+                              label: hubButtonLabel(avatarPath == null ? 'Chọn ảnh' : 'Đổi ảnh'),
+                              onPressed: () async {
+                                final isClanOnly = !state.isCloudBound && state.isClanCloudBound;
+                                final ref = await MediaPickHelper.pickAndStageImage(
+                                  pageCtx,
+                                  state: state,
+                                  source: ImageSource.gallery,
+                                  spaceScope: isClanOnly ? 'clan' : 'family',
+                                  spaceId: isClanOnly ? state.cloudClanId : state.cloudFamilyId,
+                                  category: isClanOnly ? 'genealogy' : 'avatars',
+                                  recordId: isClanOnly
+                                      ? state.myClanPersonId
+                                      : (state.myPersonId.isNotEmpty ? state.myPersonId : 'self'),
+                                  fieldName: isClanOnly ? 'portraitPath' : 'avatarPath',
+                                  maxLongEdge: MediaCompressService.avatarMaxLongEdge,
+                                );
+                                if (ref != null) setFormState(() => avatarPath = ref);
+                              },
+                            ),
+                            if (avatarPath != null)
+                              TextButton(
+                                onPressed: () => setFormState(() => avatarPath = null),
+                                child: hubButtonLabel('Xoá ảnh'),
+                              ),
+                          ],
+                        )
+                      : Text(
+                          'Chỉ xem ảnh đại diện trên tài khoản này.',
+                          style: HubText.caption(pageCtx),
+                        ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: HubSpacing.md),
+        HubFormSection(
           title: 'Thông tin cơ bản',
           children: [
             TextField(
               controller: nameCtrl,
+              onChanged: (_) => setFormState(() {}),
               decoration: const InputDecoration(labelText: 'Họ và tên'),
             ),
             const SizedBox(height: HubSpacing.sm),
@@ -2765,6 +2861,25 @@ void showSpaceMemberEditor(
   final linkablePersons = state.allPersons
       .where((p) => p.isAlive && !existingSpacePids.contains(p.id))
       .toList();
+  final newMemberId = existing?.id ?? 'mem_${DateTime.now().millisecondsSinceEpoch}';
+  String? avatarPath = space == AppSpace.clan
+      ? (existing == null
+          ? null
+          : (state.genealogy.findMember(existing.effectivePersonId)?.portraitPath ??
+              existing.avatarPath))
+      : (existingPerson?.avatarPath ?? existing?.avatarPath);
+  final isSelfMember = existing != null &&
+      ((state.myPersonId.isNotEmpty &&
+              existing.effectivePersonId == state.myPersonId) ||
+          (state.myClanPersonId.isNotEmpty &&
+              existing.effectivePersonId == state.myClanPersonId));
+  final canEditAvatar = !state.isSeniorAccount &&
+      (state.canManageMembers(space) || isSelfMember) &&
+      !(space == AppSpace.clan &&
+          state.isClanCloudBound &&
+          existing != null &&
+          !state.canEditTreePerson(existing.effectivePersonId) &&
+          !state.canSelfEditTreePerson(existing.effectivePersonId));
 
   openFullScreenForm(
     context: context,
@@ -2837,7 +2952,7 @@ void showSpaceMemberEditor(
         state.addSpaceMember(
           space,
           SpaceMember(
-            id: 'mem_${DateTime.now().millisecondsSinceEpoch}',
+            id: newMemberId,
             personId: linkedPersonId,
             name: nextName,
             relation: resolvedRelation,
@@ -2848,6 +2963,7 @@ void showSpaceMemberEditor(
             phone: nextPhone,
             province: province,
             birthDate: bDate,
+            avatarPath: avatarPath,
           ),
         );
       } else if (!isCloudClanMember) {
@@ -2865,6 +2981,8 @@ void showSpaceMemberEditor(
             province: province,
             birthDate: bDate,
             clearBirthDate: bDate == null,
+            avatarPath: canEditAvatar ? avatarPath : existing.avatarPath,
+            clearAvatar: canEditAvatar && avatarPath == null,
           ),
         );
       } else {
@@ -2874,6 +2992,7 @@ void showSpaceMemberEditor(
             nextPhone != existing.phone ||
             province != existing.province ||
             bDate != existing.birthDate ||
+            (canEditAvatar && avatarPath != existing.avatarPath) ||
             (!levelChanged && resolvedRole != existing.role) ||
             (linkedPersonId != null && linkedPersonId != existing.personId);
         if (localChanged) {
@@ -2891,6 +3010,8 @@ void showSpaceMemberEditor(
               province: province,
               birthDate: bDate,
               clearBirthDate: bDate == null,
+              avatarPath: canEditAvatar ? avatarPath : existing.avatarPath,
+              clearAvatar: canEditAvatar && avatarPath == null,
             ),
           );
         }
@@ -2942,6 +3063,9 @@ void showSpaceMemberEditor(
                     if (picked.birthDate != null) {
                       birthDateCtrl.text = picked.birthDate!;
                     }
+                    if (space == AppSpace.family && picked.avatarPath != null) {
+                      avatarPath = picked.avatarPath;
+                    }
                   }
                 }),
               ),
@@ -2952,6 +3076,80 @@ void showSpaceMemberEditor(
         HubFormSection(
           title: 'Thông tin thành viên (${space.shortLabel})',
           children: [
+            if (canEditAvatar) ...[
+              Row(
+                children: [
+                  PersonMonogramAvatar(
+                    name: nameCtrl.text.trim().isNotEmpty
+                        ? nameCtrl.text.trim()
+                        : 'TV',
+                    avatarPath: avatarPath,
+                    size: 52,
+                    startColor: accessLevel.color,
+                    endColor: accessLevel.color.withValues(alpha: 0.78),
+                  ),
+                  const SizedBox(width: HubSpacing.sm),
+                  Expanded(
+                    child: Wrap(
+                      spacing: HubSpacing.xs,
+                      runSpacing: HubSpacing.xs,
+                      children: [
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                          label: hubButtonLabel('Chụp'),
+                          onPressed: () async {
+                            final isClan = space == AppSpace.clan;
+                            final targetId = existing?.effectivePersonId ??
+                                linkedPersonId ??
+                                newMemberId;
+                            final ref = await MediaPickHelper.pickAndStageImage(
+                              pageCtx,
+                              state: state,
+                              source: ImageSource.camera,
+                              spaceScope: isClan ? 'clan' : 'family',
+                              spaceId: isClan ? state.cloudClanId : state.cloudFamilyId,
+                              category: isClan ? 'genealogy' : 'avatars',
+                              recordId: targetId,
+                              fieldName: isClan ? 'portraitPath' : 'avatarPath',
+                              maxLongEdge: MediaCompressService.avatarMaxLongEdge,
+                            );
+                            if (ref != null) setFormState(() => avatarPath = ref);
+                          },
+                        ),
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.photo_library_outlined, size: 16),
+                          label: hubButtonLabel(avatarPath == null ? 'Chọn ảnh' : 'Đổi ảnh'),
+                          onPressed: () async {
+                            final isClan = space == AppSpace.clan;
+                            final targetId = existing?.effectivePersonId ??
+                                linkedPersonId ??
+                                newMemberId;
+                            final ref = await MediaPickHelper.pickAndStageImage(
+                              pageCtx,
+                              state: state,
+                              source: ImageSource.gallery,
+                              spaceScope: isClan ? 'clan' : 'family',
+                              spaceId: isClan ? state.cloudClanId : state.cloudFamilyId,
+                              category: isClan ? 'genealogy' : 'avatars',
+                              recordId: targetId,
+                              fieldName: isClan ? 'portraitPath' : 'avatarPath',
+                              maxLongEdge: MediaCompressService.avatarMaxLongEdge,
+                            );
+                            if (ref != null) setFormState(() => avatarPath = ref);
+                          },
+                        ),
+                        if (avatarPath != null)
+                          TextButton(
+                            onPressed: () => setFormState(() => avatarPath = null),
+                            child: hubButtonLabel('Xoá ảnh'),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: HubSpacing.sm),
+            ],
             TextField(
               controller: nameCtrl,
               onChanged: (_) => setFormState(() {}),

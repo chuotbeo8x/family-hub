@@ -67,6 +67,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
             children: [
               PersonMonogramAvatar(
                 name: profile.fullName,
+                avatarPath: profile.avatarPath,
                 size: 68,
                 startColor: state.spaceSettings(AppSpace.personal).accentColor,
                 endColor: AppTheme.royalIndigo,
@@ -293,6 +294,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                       (person?.canBeInvited ?? true);
                   return HubMemberRow(
                     name: memberName,
+                    avatarPath: person?.avatarPath ?? m.avatarPath,
                     relation:
                         '$relLabel${m.note.isNotEmpty ? " · ${m.note}" : ""}',
                     accessLabel: m.accessLevel.shortLabelFor(AppSpace.family),

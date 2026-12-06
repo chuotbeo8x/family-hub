@@ -1,12 +1,12 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/media/media_pick_helper.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
+import '../../../core/widgets/hub_remote_image.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
@@ -24,20 +24,40 @@ int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 
 double? _num(String s) => double.tryParse(s.trim().replaceAll(',', '.'));
 
-Future<void> _pickPhoto(void Function(String) onPicked, ImageSource src) async {
-  try {
-    final x = await ImagePicker().pickImage(source: src, imageQuality: 80);
-    if (x != null) onPicked(x.path);
-  } catch (_) {}
+Future<void> _pickPhoto(
+  BuildContext context,
+  FamilyHubState state,
+  String visitId,
+  void Function(String) onPicked,
+  ImageSource src,
+) async {
+  final ref = await MediaPickHelper.pickAndStageImage(
+    context,
+    state: state,
+    source: src,
+    spaceScope: 'family',
+    spaceId: state.cloudFamilyId,
+    category: 'medical',
+    recordId: visitId,
+    fieldName: 'prescriptionPhoto',
+  );
+  if (ref != null) onPicked(ref);
 }
 
-Widget _photoButtons(void Function(String) onPicked) => Row(
+Widget _photoButtons(
+  BuildContext context,
+  FamilyHubState state,
+  String visitId,
+  void Function(String) onPicked,
+) =>
+    Row(
       children: [
         Expanded(
           child: OutlinedButton.icon(
             icon: const Icon(Icons.photo_camera_outlined),
             label: const Text('Chụp'),
-            onPressed: () => _pickPhoto(onPicked, ImageSource.camera),
+            onPressed: () =>
+                _pickPhoto(context, state, visitId, onPicked, ImageSource.camera),
           ),
         ),
         HubGap.xs,
@@ -45,7 +65,8 @@ Widget _photoButtons(void Function(String) onPicked) => Row(
           child: OutlinedButton.icon(
             icon: const Icon(Icons.photo_library_outlined),
             label: const Text('Chọn ảnh'),
-            onPressed: () => _pickPhoto(onPicked, ImageSource.gallery),
+            onPressed: () =>
+                _pickPhoto(context, state, visitId, onPicked, ImageSource.gallery),
           ),
         ),
       ],
@@ -53,7 +74,16 @@ Widget _photoButtons(void Function(String) onPicked) => Row(
 
 void _showPhoto(BuildContext context, String path) => showDialog<void>(
       context: context,
-      builder: (_) => Dialog(child: Image.file(File(path))),
+      builder: (_) => Dialog(
+        child: HubRemoteImage(
+          pathOrRef: path,
+          fit: BoxFit.contain,
+          fallback: const Padding(
+            padding: EdgeInsets.all(HubSpacing.lg),
+            child: Text('Không mở được ảnh.'),
+          ),
+        ),
+      ),
     );
 
 /// Chỉ số per person and the Sổ khám bệnh entry.
@@ -582,6 +612,7 @@ void showMedicalVisitDetail(BuildContext context, FamilyHubState state, MedicalV
 
 Future<void> showMedicalVisitForm(BuildContext context, {MedicalVisit? existing}) {
   final state = FamilyHubScope.of(context);
+  final visitId = existing?.id ?? 'mv_${DateTime.now().microsecondsSinceEpoch}';
   var ids = existing == null || existing.personId.isEmpty ? <String>[] : [existing.personId];
   var name = existing?.personName ?? '';
   var date = existing?.date ?? _day(DateTime.now());
@@ -601,7 +632,7 @@ Future<void> showMedicalVisitForm(BuildContext context, {MedicalVisit? existing}
         return false;
       }
       state.saveMedicalVisit(MedicalVisit(
-        id: existing?.id ?? 'mv_${DateTime.now().microsecondsSinceEpoch}',
+        id: visitId,
         personId: ids.first,
         personName: name,
         date: date,
@@ -685,13 +716,19 @@ Future<void> showMedicalVisitForm(BuildContext context, {MedicalVisit? existing}
         title: 'Ảnh đơn thuốc',
         children: [
           if (photo != null) ...[
-            ClipRRect(
+            HubRemoteImage(
+              pathOrRef: photo,
+              height: 160,
+              fit: BoxFit.cover,
               borderRadius: HubRadius.mdAll,
-              child: Image.file(File(photo!), height: 160, fit: BoxFit.cover),
+            ),
+            TextButton(
+              onPressed: () => setForm(() => photo = null),
+              child: const Text('Bỏ ảnh'),
             ),
             HubGap.xs,
           ],
-          _photoButtons((p) => setForm(() => photo = p)),
+          _photoButtons(ctx, state, visitId, (p) => setForm(() => photo = p)),
         ],
       ),
     ],

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../scholarship/presentation/scholarship_screens.dart';
 
+import '../../../core/media/media_compress_service.dart';
+import '../../../core/media/media_pick_helper.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -22,6 +25,85 @@ Future<void> openMemberProfile(BuildContext context, String personId) {
 class MemberProfileScreen extends StatelessWidget {
   final String personId;
   const MemberProfileScreen({super.key, required this.personId});
+
+  Future<void> _pickAvatar(
+    BuildContext context,
+    FamilyHubState state, {
+    required String personId,
+    required AppSpace? memberSpace,
+    required SpaceMember? member,
+    required bool isSelf,
+  }) async {
+    final src = await showHubActionSheet<ImageSource>(
+      context: context,
+      title: 'Ảnh đại diện',
+      actions: const [
+        HubSheetAction(ImageSource.camera, 'Chụp ảnh', Icons.photo_camera_outlined),
+        HubSheetAction(
+          ImageSource.gallery,
+          'Chọn từ thư viện',
+          Icons.photo_library_outlined,
+        ),
+      ],
+    );
+    if (src == null || !context.mounted) return;
+    if (isSelf) {
+      final bytes = await MediaPickHelper.pickSingleBytes(src);
+      if (bytes == null || bytes.isEmpty || !context.mounted) return;
+      await state.updateMyAvatarFromBytes(
+        bytes,
+        media: MediaPickHelper.resolveMedia(context, state),
+      );
+      return;
+    }
+    final isClanTarget = memberSpace == AppSpace.clan;
+    final ref = await MediaPickHelper.pickAndStageImage(
+      context,
+      state: state,
+      source: src,
+      spaceScope: isClanTarget ? 'clan' : 'family',
+      spaceId: isClanTarget ? state.cloudClanId : state.cloudFamilyId,
+      category: isClanTarget ? 'genealogy' : 'avatars',
+      recordId: personId,
+      fieldName: isClanTarget ? 'portraitPath' : 'avatarPath',
+      maxLongEdge: MediaCompressService.avatarMaxLongEdge,
+    );
+    if (ref == null || !context.mounted) return;
+    if (member != null && memberSpace != null) {
+      state.updateSpaceMember(memberSpace, member.copyWith(avatarPath: ref));
+    } else {
+      state.syncPersonFields(
+        personId: personId,
+        avatarPath: ref,
+        syncGenealogy: !state.isClanCloudBound,
+      );
+    }
+  }
+
+  void _removeAvatar(
+    FamilyHubState state, {
+    required String personId,
+    required AppSpace? memberSpace,
+    required SpaceMember? member,
+    required bool isSelf,
+  }) {
+    if (isSelf) {
+      state.clearMyAvatar();
+      return;
+    }
+    if (member != null && memberSpace != null) {
+      state.updateSpaceMember(
+        memberSpace,
+        member.copyWith(clearAvatar: true),
+      );
+    } else {
+      state.syncPersonFields(
+        personId: personId,
+        clearAvatar: true,
+        syncGenealogy: !state.isClanCloudBound,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +129,17 @@ class MemberProfileScreen extends StatelessWidget {
     final isSelf = pid == state.currentActorPersonId ||
         (state.myPersonId.isNotEmpty && pid == state.myPersonId) ||
         (state.myClanPersonId.isNotEmpty && pid == state.myClanPersonId);
+    final avatarPath = isSelf
+        ? (state.userProfile.avatarPath ??
+            person?.avatarPath ??
+            member?.avatarPath ??
+            treeMember?.portraitPath)
+        : (memberSpace == AppSpace.clan
+            ? (treeMember?.portraitPath ?? member?.avatarPath)
+            : (person?.avatarPath ??
+                member?.avatarPath ??
+                treeMember?.portraitPath));
+    final hasAvatar = avatarPath != null && avatarPath.trim().isNotEmpty;
     // Phone only for close family or when shared with the clan (DEC-006).
     final phone = state.canSeeContactOf(pid)
         ? [person?.phone, member?.phone, treeMember?.phone].firstWhere(
@@ -72,6 +165,15 @@ class MemberProfileScreen extends StatelessWidget {
     final canEdit = member != null &&
         memberSpace != null &&
         (state.canManageMembers(memberSpace) || isSelf);
+    final canEditAvatar = isAlive &&
+        !state.isSeniorAccount &&
+        (isSelf
+            ? state.canEditMyAvatar
+            : (canEdit &&
+                !(memberSpace == AppSpace.clan &&
+                    state.isClanCloudBound &&
+                    !state.canEditTreePerson(pid) &&
+                    !state.canSelfEditTreePerson(pid))));
     final accent = Theme.of(context).colorScheme.primary;
 
     final meds = state.medicinesForPerson(pid);
@@ -97,10 +199,46 @@ class MemberProfileScreen extends StatelessWidget {
               children: [
                 PersonMonogramAvatar(
                   name: name,
+                  avatarPath: avatarPath,
                   size: 72,
                   startColor: accent,
                   endColor: accent.withValues(alpha: 0.72),
                 ),
+                if (canEditAvatar) ...[
+                  HubGap.xs,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: HubSpacing.xs,
+                    children: [
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        icon: const Icon(Icons.photo_camera_outlined, size: 16),
+                        label: hubButtonLabel(hasAvatar ? 'Đổi ảnh' : 'Chọn ảnh'),
+                        onPressed: () => _pickAvatar(
+                          context,
+                          state,
+                          personId: pid,
+                          memberSpace: memberSpace,
+                          member: member,
+                          isSelf: isSelf,
+                        ),
+                      ),
+                      if (hasAvatar)
+                        TextButton(
+                          onPressed: () => _removeAvatar(
+                            state,
+                            personId: pid,
+                            memberSpace: memberSpace,
+                            member: member,
+                            isSelf: isSelf,
+                          ),
+                          child: hubButtonLabel('Xoá ảnh'),
+                        ),
+                    ],
+                  ),
+                ],
                 HubGap.sm,
                 Text(
                   name,

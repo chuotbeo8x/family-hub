@@ -161,13 +161,18 @@ service cloud.firestore {
           && validLevel(request.resource.data.level);
         allow delete: if isAdmin(fid);
 
-        // Thành viên tự đổi tên của mình (không đổi được quyền hay trường khác).
+        // Thành viên tự đổi tên hoặc ảnh đại diện của mình (không đổi được quyền hay trường khác;
+        // cấp senior không đổi được ảnh đại diện, khớp luật Cloud Storage).
         allow update: if isMember(fid)
           && uid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['name', '_by', '_at'])
+               .hasOnly(['name', 'avatarPath', '_by', '_at'])
           && request.resource.data.name is string
-          && request.resource.data.name.trim().size() > 0;
+          && request.resource.data.name.trim().size() > 0
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['avatarPath'])
+              || (levelOf(fid) != 'senior'
+                  && (request.resource.data.get('avatarPath', null) == null
+                      || request.resource.data.avatarPath is string)));
 
         // Người tạo nhà tự thêm mình làm quản trị, cùng lô tạo nhà.
         allow create: if signedIn()
@@ -267,13 +272,18 @@ service cloud.firestore {
           && request.resource.data.get('branchKey', '') is string;
         allow delete: if isClanMember(cid) && clanLevel(cid) == 'admin';
 
-        // Thành viên (kể cả viewer) tự sửa tên của chính mình; personId/level/duties/branchKey bất biến.
+        // Thành viên tự sửa tên hoặc ảnh đại diện của chính mình (viewer chỉ sửa tên, không sửa ảnh);
+        // personId/level/duties/branchKey bất biến.
         allow update: if isClanMember(cid)
           && uid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['name', '_by', '_at'])
+               .hasOnly(['name', 'avatarPath', '_by', '_at'])
           && request.resource.data.name is string
-          && request.resource.data.name.trim().size() > 0;
+          && request.resource.data.name.trim().size() > 0
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['avatarPath'])
+              || (clanLevel(cid) != 'viewer'
+                  && (request.resource.data.get('avatarPath', null) == null
+                      || request.resource.data.avatarPath is string)));
 
         // Người lập họ tự thêm mình làm admin cùng lô tạo clans/{cid}.
         allow create: if signedIn()

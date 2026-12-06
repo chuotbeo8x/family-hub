@@ -328,6 +328,7 @@ class PersonRecord {
   final bool isAlive;
   final PersonLifecycleStatus lifecycleStatus;
   final String? claimedByAccountId;
+  final String? avatarPath;
 
   const PersonRecord({
     required this.id,
@@ -342,6 +343,7 @@ class PersonRecord {
     this.isAlive = true,
     this.lifecycleStatus = PersonLifecycleStatus.managed,
     this.claimedByAccountId,
+    this.avatarPath,
   });
 
   String get normalizedPhone => normalizePhoneNumber(phone);
@@ -364,6 +366,8 @@ class PersonRecord {
     PersonLifecycleStatus? lifecycleStatus,
     String? claimedByAccountId,
     bool clearClaimedAccount = false,
+    String? avatarPath,
+    bool clearAvatar = false,
   }) {
     final nextAlive = isAlive ?? this.isAlive;
     final nextStatus = !nextAlive
@@ -384,6 +388,7 @@ class PersonRecord {
       claimedByAccountId: clearClaimedAccount
           ? null
           : (claimedByAccountId ?? this.claimedByAccountId),
+      avatarPath: clearAvatar ? null : (avatarPath ?? this.avatarPath),
     );
   }
 
@@ -400,6 +405,7 @@ class PersonRecord {
         'isAlive': isAlive,
         'lifecycleStatus': lifecycleStatus.name,
         'claimedByAccountId': claimedByAccountId,
+        if (avatarPath != null) 'avatarPath': avatarPath,
       };
 
   factory PersonRecord.fromJson(Map<String, dynamic> json) => PersonRecord(
@@ -421,6 +427,7 @@ class PersonRecord {
           orElse: () => PersonLifecycleStatus.managed,
         ),
         claimedByAccountId: json['claimedByAccountId'] as String?,
+        avatarPath: json['avatarPath'] as String?,
       );
 }
 

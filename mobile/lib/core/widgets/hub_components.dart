@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 
 import 'hub_kit.dart';
+import 'hub_remote_image.dart';
 
 // Newer shared pieces (HubButton, HubListRow, showHubSheet…) live in
 // hub_kit.dart; screens keep importing only hub_components.dart.
@@ -828,6 +829,7 @@ String personInitials(String name) {
 
 class PersonMonogramAvatar extends StatelessWidget {
   final String name;
+  final String? avatarPath;
   final double size;
   final Color startColor;
   final Color endColor;
@@ -837,6 +839,7 @@ class PersonMonogramAvatar extends StatelessWidget {
   const PersonMonogramAvatar({
     super.key,
     required this.name,
+    this.avatarPath,
     this.size = 44,
     this.startColor = AppTheme.primaryEmerald,
     this.endColor = AppTheme.primaryEmeraldDark,
@@ -848,6 +851,17 @@ class PersonMonogramAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final trimmedAvatar = avatarPath?.trim();
+    final hasAvatar = trimmedAvatar != null && trimmedAvatar.isNotEmpty;
+    final monogram = Text(
+      _initials,
+      style: TextStyle(
+        color: Colors.white,
+        fontSize: size * 0.36,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.3,
+      ),
+    );
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -873,15 +887,22 @@ class PersonMonogramAvatar extends StatelessWidget {
             ],
           ),
           alignment: Alignment.center,
-          child: Text(
-            _initials,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: size * 0.36,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.3,
-            ),
-          ),
+          child: hasAvatar
+              ? ClipOval(
+                  child: SizedBox(
+                    width: size,
+                    height: size,
+                    child: HubRemoteImage(
+                      pathOrRef: trimmedAvatar,
+                      width: size,
+                      height: size,
+                      fit: BoxFit.cover,
+                      placeholder: Center(child: monogram),
+                      fallback: Center(child: monogram),
+                    ),
+                  ),
+                )
+              : monogram,
         ),
         if (badgeIcon != null)
           Positioned(
@@ -1340,6 +1361,7 @@ Widget hubButtonLabel(String text) => FittedBox(
 /// column whether or not a row has a phone number or can be invited.
 class HubMemberRow extends StatelessWidget {
   final String name;
+  final String? avatarPath;
   final String relation;
   final String accessLabel;
   final Color accessColor;
@@ -1353,6 +1375,7 @@ class HubMemberRow extends StatelessWidget {
   const HubMemberRow({
     super.key,
     required this.name,
+    this.avatarPath,
     required this.relation,
     required this.accessLabel,
     required this.accessColor,
@@ -1376,6 +1399,7 @@ class HubMemberRow extends StatelessWidget {
           children: [
             PersonMonogramAvatar(
               name: name,
+              avatarPath: avatarPath,
               size: 44,
               startColor: accessColor,
               endColor: accessColor.withValues(alpha: 0.78),

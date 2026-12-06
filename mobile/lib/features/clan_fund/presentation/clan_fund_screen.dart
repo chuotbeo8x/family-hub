@@ -1,10 +1,10 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../core/media/media_pick_helper.dart';
+import '../../../core/media/media_refs.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -12,6 +12,7 @@ import '../../../core/utils/money_format.dart';
 import '../../../core/utils/vietqr.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
+import '../../../core/widgets/hub_remote_image.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../settings/presentation/clan_roles.dart';
 
@@ -530,7 +531,16 @@ class _LedgerRow extends StatelessWidget {
           ? null
           : () => showDialog<void>(
                 context: context,
-                builder: (_) => Dialog(child: Image.file(File(e.receiptPath!))),
+                builder: (_) => Dialog(
+                  child: HubRemoteImage(
+                    pathOrRef: e.receiptPath,
+                    fit: BoxFit.contain,
+                    fallback: const Padding(
+                      padding: EdgeInsets.all(HubSpacing.lg),
+                      child: Text('Không mở được ảnh.'),
+                    ),
+                  ),
+                ),
               ),
       deleteLabel: 'Huỷ bút toán',
       onDelete: canVoid ? () => _askVoid(context, state) : null,
@@ -886,10 +896,10 @@ Future<void> showFundCampaignForm(BuildContext context, {FundCampaign? existing}
 
 Future<void> showFundExpenseForm(BuildContext context, FundCampaign c) {
   final state = FamilyHubScope.of(context);
+  final entryId = state.nextFundEntryId();
   final titleCtrl = TextEditingController();
   final amountCtrl = TextEditingController();
   String? receipt;
-  final picker = ImagePicker();
   return openFullScreenForm(
     context: context,
     title: 'Ghi khoản chi',
@@ -911,8 +921,34 @@ Future<void> showFundExpenseForm(BuildContext context, FundCampaign c) {
         );
         if (!go) return false;
       }
+      var resolvedReceipt = receipt;
+      if (resolvedReceipt != null &&
+          resolvedReceipt.trim().isNotEmpty &&
+          isLocalCacheRef(resolvedReceipt) &&
+          state.isClanCloudBound &&
+          state.cloudClanId != null &&
+          !state.isExploreMode) {
+        try {
+          resolvedReceipt =
+              await MediaPickHelper.resolveMedia(pageCtx, state)
+                  .copyOrReuploadRef(
+            resolvedReceipt,
+            targetSpaceScope: 'clan',
+            targetSpaceId: state.cloudClanId!,
+            targetCategory: 'fund',
+            targetRecordId: entryId,
+            fieldName: 'receiptPath',
+            isExploreMode: state.isExploreMode,
+          );
+        } catch (_) {}
+      }
+      if (!pageCtx.mounted) return false;
       final e = state.recordFundExpense(
-          campaignId: c.id, title: titleCtrl.text, amount: amount, receiptPath: receipt);
+          id: entryId,
+          campaignId: c.id,
+          title: titleCtrl.text,
+          amount: amount,
+          receiptPath: resolvedReceipt);
       if (e == null) {
         showHubSnackBar(pageCtx, 'Đợt này đã đóng sổ, không ghi thêm được.');
         return false;
@@ -941,9 +977,15 @@ Future<void> showFundExpenseForm(BuildContext context, FundCampaign c) {
         title: 'Ảnh hoá đơn',
         children: [
           if (receipt != null) ...[
-            ClipRRect(
+            HubRemoteImage(
+              pathOrRef: receipt,
+              height: 160,
+              fit: BoxFit.cover,
               borderRadius: HubRadius.mdAll,
-              child: Image.file(File(receipt!), height: 160, fit: BoxFit.cover),
+            ),
+            TextButton(
+              onPressed: () => setForm(() => receipt = null),
+              child: const Text('Bỏ ảnh'),
             ),
             HubGap.xs,
           ],
@@ -959,10 +1001,17 @@ Future<void> showFundExpenseForm(BuildContext context, FundCampaign c) {
                     icon: Icon(icon),
                     label: Text(label),
                     onPressed: () async {
-                      try {
-                        final x = await picker.pickImage(source: src, imageQuality: 80);
-                        if (x != null) setForm(() => receipt = x.path);
-                      } catch (_) {}
+                      final ref = await MediaPickHelper.pickAndStageImage(
+                        ctx,
+                        state: state,
+                        source: src,
+                        spaceScope: 'clan',
+                        spaceId: state.cloudClanId,
+                        category: 'fund',
+                        recordId: entryId,
+                        fieldName: 'receiptPath',
+                      );
+                      if (ref != null) setForm(() => receipt = ref);
                     },
                   ),
                 ),

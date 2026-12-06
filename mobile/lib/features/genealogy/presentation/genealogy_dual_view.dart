@@ -1,11 +1,13 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../core/media/media_compress_service.dart';
+import '../../../core/media/media_pick_helper.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
+import '../../../core/widgets/hub_remote_image.dart';
 import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_lunar_date_picker.dart';
@@ -51,7 +53,6 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
   /// Folded branches; null until first shown (then the default).
   Set<String>? _collapsed;
   late final GenealogyState _fallbackState = GenealogyState();
-  final ImagePicker _picker = ImagePicker();
   // Pan/zoom of the graph; the 360° view opens centred on the middle person.
   final TransformationController _viewer = TransformationController();
   Object? _centeredFor;
@@ -529,13 +530,9 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                 const SizedBox(height: HubSpacing.md),
                 Row(
                   children: [
-                    if (member.portraitPath != null && File(member.portraitPath!).existsSync())
-                      ClipOval(
-                        child: Image.file(File(member.portraitPath!), width: 56, height: 56, fit: BoxFit.cover),
-                      )
-                    else
                     PersonMonogramAvatar(
                       name: member.name,
+                      avatarPath: member.portraitPath,
                       size: 56,
                       startColor: member.isAlive
                           ? AppTheme.primaryEmerald
@@ -737,17 +734,15 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                           ],
                         ),
                         if (member.burialPhotoPath != null &&
-                            member.burialPhotoPath!.isNotEmpty &&
-                            File(member.burialPhotoPath!).existsSync()) ...[
+                            member.burialPhotoPath!.trim().isNotEmpty) ...[
                           const SizedBox(height: HubSpacing.xs),
-                          ClipRRect(
+                          HubRemoteImage(
+                            pathOrRef: member.burialPhotoPath,
+                            height: 150,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
                             borderRadius: HubRadius.smAll,
-                            child: Image.file(
-                              File(member.burialPhotoPath!),
-                              height: 150,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                            ),
+                            fallback: const SizedBox.shrink(),
                           ),
                         ],
                         const SizedBox(height: HubSpacing.sm),
@@ -1163,6 +1158,8 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
     ClanMember? existing,
     String? parentId,
   }) {
+    final appState = FamilyHubScope.maybeOf(context);
+    final targetMemberId = existing?.id ?? state.nextMemberId();
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     String relation = existing?.relation ?? RelationPresets.clan.first;
     final presetParent = parentId == null ? null : state.findMember(parentId);
@@ -1278,7 +1275,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
         late final GraphValidationResult result;
         if (existing == null) {
           final newMember = ClanMember(
-            id: state.nextMemberId(),
+            id: targetMemberId,
             name: nameCtrl.text.trim(),
             relation:
                 relation.trim().isNotEmpty ? relation.trim() : 'Thành viên',
@@ -1463,10 +1460,13 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             const SizedBox(height: HubSpacing.sm),
             Row(
               children: [
-                if (portraitPath != null) ...[
-                  ClipRRect(
+                if (portraitPath != null && portraitPath!.trim().isNotEmpty) ...[
+                  HubRemoteImage(
+                    pathOrRef: portraitPath,
+                    width: 56,
+                    height: 56,
+                    fit: BoxFit.cover,
                     borderRadius: HubRadius.smAll,
-                    child: Image.file(File(portraitPath!), width: 56, height: 56, fit: BoxFit.cover),
                   ),
                   const SizedBox(width: HubSpacing.sm),
                 ],
@@ -1475,10 +1475,18 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                     icon: const Icon(Icons.portrait_rounded, size: 18),
                     label: hubButtonLabel(portraitPath == null ? 'Thêm ảnh chân dung' : 'Đổi ảnh chân dung'),
                     onPressed: () async {
-                      try {
-                        final xf = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
-                        if (xf != null) setFormState(() => portraitPath = xf.path);
-                      } catch (_) {}
+                      final ref = await MediaPickHelper.pickAndStageImage(
+                        pageCtx,
+                        state: appState,
+                        source: ImageSource.gallery,
+                        spaceScope: 'clan',
+                        spaceId: appState?.cloudClanId,
+                        category: 'genealogy',
+                        recordId: targetMemberId,
+                        fieldName: 'portraitPath',
+                        maxLongEdge: MediaCompressService.avatarMaxLongEdge,
+                      );
+                      if (ref != null) setFormState(() => portraitPath = ref);
                     },
                   ),
                 ),
@@ -1830,15 +1838,20 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                           ? 'Đổi ảnh mộ'
                           : 'Ảnh bia mộ'),
                       onPressed: () async {
-                        try {
-                          final xf = await _picker.pickImage(
-                            source: ImageSource.gallery,
-                            imageQuality: 85,
-                          );
-                          if (xf != null) {
-                            setFormState(() => burialPhotoPath = xf.path);
-                          }
-                        } catch (_) {}
+                        final ref = await MediaPickHelper.pickAndStageImage(
+                          pageCtx,
+                          state: appState,
+                          source: ImageSource.gallery,
+                          spaceScope: 'clan',
+                          spaceId: appState?.cloudClanId,
+                          category: 'genealogy',
+                          recordId: targetMemberId,
+                          fieldName: 'burialPhotoPath',
+                          maxLongEdge: MediaCompressService.defaultMaxLongEdge,
+                        );
+                        if (ref != null) {
+                          setFormState(() => burialPhotoPath = ref);
+                        }
                       },
                     ),
                   ),

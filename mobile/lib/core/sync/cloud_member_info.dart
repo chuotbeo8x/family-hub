@@ -9,6 +9,8 @@ class CloudMemberInfo {
     required this.level,
     this.duties = const [],
     this.branchKey = '',
+    this.avatarPath,
+    this.hasAvatarPath = false,
   });
 
   /// Đọc từ bản ghi members. Thiếu personId thì null (không hiển thị được).
@@ -19,6 +21,10 @@ class CloudMemberInfo {
     final level = data['level'];
     final rawDuties = data['duties'];
     final rawBranch = data['branchKey'];
+    final hasAvatarPath = data.containsKey('avatarPath');
+    final rawAvatar = data['avatarPath'];
+    final avatarPath =
+        rawAvatar is String && rawAvatar.trim().isNotEmpty ? rawAvatar.trim() : null;
     return CloudMemberInfo(
       uid: uid,
       personId: personId,
@@ -34,6 +40,8 @@ class CloudMemberInfo {
             ])
           : const [],
       branchKey: rawBranch is String ? rawBranch : '',
+      avatarPath: avatarPath,
+      hasAvatarPath: hasAvatarPath,
     );
   }
 
@@ -45,4 +53,6 @@ class CloudMemberInfo {
   final String level;
   final List<String> duties;
   final String branchKey;
+  final String? avatarPath;
+  final bool hasAvatarPath;
 }

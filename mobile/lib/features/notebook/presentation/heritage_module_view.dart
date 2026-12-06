@@ -1,12 +1,14 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../core/utils/prayer_fill.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../../core/media/media_pick_helper.dart';
+import '../../../core/media/media_refs.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/hub_remote_image.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 
@@ -46,7 +48,11 @@ class HeritageModuleView extends StatefulWidget {
     FamilyHubState state, {
     HeritageArticle? existing,
   }) {
-    final picker = ImagePicker();
+    final articleId = existing?.id ??
+        state.newUniqueId(
+          'her',
+          state.heritageArticles.map((a) => a.id),
+        );
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     AppSpace spaceOwner = existing?.spaceOwner ?? state.activeSpace;
     List<String> authorIds = HubMemberPicker.resolveInitialIds(
@@ -77,7 +83,7 @@ class HeritageModuleView extends StatefulWidget {
       onDelete: (existing == null || !state.canDeleteRecords(spaceOwner) || !state.canEditHeritage(spaceOwner))
           ? null
           : () => state.removeHeritageArticle(existing.id),
-      onSave: (pageCtx, setFormState) {
+      onSave: (pageCtx, setFormState) async {
         if (titleCtrl.text.trim().isEmpty || contentCtrl.text.trim().isEmpty) {
           showHubSnackBar(pageCtx, 'Nhập tiêu đề và nội dung bài viết.');
           return false;
@@ -96,11 +102,13 @@ class HeritageModuleView extends StatefulWidget {
             ? state.resolveMemberName(chosenAuthorId, authorText)
             : authorText.trim();
 
-        final articleId = existing?.id ??
-            state.newUniqueId(
-              'her',
-              state.heritageArticles.map((a) => a.id),
-            );
+        final resolvedPhotos = await _syncPhotosToTargetSpace(
+          context: pageCtx,
+          state: state,
+          articleId: articleId,
+          targetSpace: spaceOwner,
+          photos: photos,
+        );
         final keep = category == 'Văn cúng' ? occasions : const <String>[];
         if (existing == null) {
           state.addHeritageArticle(HeritageArticle(
@@ -113,8 +121,8 @@ class HeritageModuleView extends StatefulWidget {
             summary: autoSummary,
             content: contentCtrl.text.trim(),
             updatedAt: dateStr,
-            imagePath: photos.isEmpty ? null : photos.first,
-            imagePaths: List.of(photos),
+            imagePath: resolvedPhotos.isEmpty ? null : resolvedPhotos.first,
+            imagePaths: resolvedPhotos,
             spaceOwner: spaceOwner,
           ));
         } else {
@@ -126,9 +134,9 @@ class HeritageModuleView extends StatefulWidget {
             summary: autoSummary,
             content: contentCtrl.text.trim(),
             updatedAt: dateStr,
-            imagePath: photos.isEmpty ? null : photos.first,
-            clearImage: photos.isEmpty,
-            imagePaths: photos.isEmpty ? null : List.of(photos),
+            imagePath: resolvedPhotos.isEmpty ? null : resolvedPhotos.first,
+            clearImage: resolvedPhotos.isEmpty,
+            imagePaths: resolvedPhotos.isEmpty ? null : resolvedPhotos,
             spaceOwner: spaceOwner,
             occasions: keep,
           ));
@@ -344,12 +352,27 @@ class HeritageModuleView extends StatefulWidget {
                     onPressed: photos.length >= _kMaxPhotos
                         ? null
                         : () async {
-                            try {
-                              final files = await picker.pickMultiImage(imageQuality: 85);
-                              setFormState(() => photos.addAll(files
-                                  .map((f) => f.path)
-                                  .take(_kMaxPhotos - photos.length)));
-                            } catch (_) {}
+                            final spaceScope =
+                                spaceOwner == AppSpace.clan ? 'clan' : 'family';
+                            final spaceId = spaceOwner == AppSpace.clan
+                                ? state.cloudClanId
+                                : (spaceOwner == AppSpace.family
+                                    ? state.cloudFamilyId
+                                    : null);
+                            final added =
+                                await MediaPickHelper.pickAndStageMultiImages(
+                              pageCtx,
+                              state: state,
+                              spaceScope: spaceScope,
+                              spaceId: spaceId,
+                              category: 'heritage',
+                              recordId: articleId,
+                              fieldName: 'imagePaths',
+                              maxCount: _kMaxPhotos - photos.length,
+                            );
+                            if (added.isNotEmpty) {
+                              setFormState(() => photos.addAll(added));
+                            }
                           },
                   ),
                 ),
@@ -361,13 +384,26 @@ class HeritageModuleView extends StatefulWidget {
                     onPressed: photos.length >= _kMaxPhotos
                         ? null
                         : () async {
-                            try {
-                              final f = await picker.pickImage(
-                                source: ImageSource.camera,
-                                imageQuality: 85,
-                              );
-                              if (f != null) setFormState(() => photos.add(f.path));
-                            } catch (_) {}
+                            final spaceScope =
+                                spaceOwner == AppSpace.clan ? 'clan' : 'family';
+                            final spaceId = spaceOwner == AppSpace.clan
+                                ? state.cloudClanId
+                                : (spaceOwner == AppSpace.family
+                                    ? state.cloudFamilyId
+                                    : null);
+                            final ref = await MediaPickHelper.pickAndStageImage(
+                              pageCtx,
+                              state: state,
+                              source: ImageSource.camera,
+                              spaceScope: spaceScope,
+                              spaceId: spaceId,
+                              category: 'heritage',
+                              recordId: articleId,
+                              fieldName: 'imagePaths',
+                            );
+                            if (ref != null) {
+                              setFormState(() => photos.add(ref));
+                            }
                           },
                   ),
                 ),
@@ -391,23 +427,28 @@ class HeritageModuleView extends StatefulWidget {
                     child: Column(
                       children: [
                         Expanded(
-                          child: ClipRRect(
+                          child: HubRemoteImage(
+                            pathOrRef: photos[i],
+                            width: 110,
+                            fit: BoxFit.cover,
                             borderRadius: HubRadius.smAll,
-                            child: File(photos[i]).existsSync()
-                                ? Image.file(File(photos[i]), width: 110, fit: BoxFit.cover)
-                                : Container(
-                                    width: 110,
-                                    color: AppTheme.divider(context),
-                                    child: const Icon(Icons.broken_image_outlined),
-                                  ),
+                            fallback: Container(
+                              width: 110,
+                              color: AppTheme.divider(context),
+                              child: const Icon(Icons.broken_image_outlined),
+                            ),
                           ),
                         ),
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                           children: [
                             IconButton(
                               tooltip: 'Đưa lên trước',
-                              visualDensity: VisualDensity.compact,
+                              style: IconButton.styleFrom(
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                minimumSize: const Size(32, 32),
+                                padding: EdgeInsets.zero,
+                              ),
                               icon: const Icon(Icons.chevron_left_rounded, size: 20),
                               onPressed: i == 0
                                   ? null
@@ -416,14 +457,22 @@ class HeritageModuleView extends StatefulWidget {
                             ),
                             IconButton(
                               tooltip: 'Bỏ ảnh',
-                              visualDensity: VisualDensity.compact,
+                              style: IconButton.styleFrom(
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                minimumSize: const Size(32, 32),
+                                padding: EdgeInsets.zero,
+                              ),
                               color: AppTheme.loveRoseDark,
                               icon: const Icon(Icons.close_rounded, size: 20),
                               onPressed: () => setFormState(() => photos.removeAt(i)),
                             ),
                             IconButton(
                               tooltip: 'Đưa ra sau',
-                              visualDensity: VisualDensity.compact,
+                              style: IconButton.styleFrom(
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                minimumSize: const Size(32, 32),
+                                padding: EdgeInsets.zero,
+                              ),
                               icon: const Icon(Icons.chevron_right_rounded, size: 20),
                               onPressed: i == photos.length - 1
                                   ? null
@@ -442,6 +491,67 @@ class HeritageModuleView extends StatefulWidget {
         ),
       ],
     );
+  }
+
+  static Future<List<String>> _syncPhotosToTargetSpace({
+    required BuildContext context,
+    required FamilyHubState state,
+    required String articleId,
+    required AppSpace targetSpace,
+    required List<String> photos,
+  }) async {
+    if (photos.isEmpty) return const [];
+    final media = MediaPickHelper.resolveMedia(context, state);
+    final isClan = targetSpace == AppSpace.clan;
+    final isFamily = targetSpace == AppSpace.family;
+    final targetSpaceId = isClan
+        ? (state.isClanCloudBound ? state.cloudClanId : null)
+        : (isFamily && state.isCloudBound ? state.cloudFamilyId : null);
+    final expectedPrefix = (targetSpaceId != null && targetSpaceId.isNotEmpty)
+        ? '${isClan ? 'clans' : 'families'}/$targetSpaceId/media/heritage/$articleId/'
+        : null;
+
+    final out = <String>[];
+    for (final raw in photos) {
+      final ref = raw.trim();
+      if (ref.isEmpty) continue;
+      if (expectedPrefix != null) {
+        if (isStorageRef(ref) &&
+            extractStoragePath(ref).startsWith(expectedPrefix)) {
+          out.add(ref);
+          continue;
+        }
+        try {
+          final copied = await media.copyOrReuploadRef(
+            ref,
+            targetSpaceScope: isClan ? 'clan' : 'family',
+            targetSpaceId: targetSpaceId!,
+            targetCategory: 'heritage',
+            targetRecordId: articleId,
+            fieldName: 'imagePaths',
+            isExploreMode: state.isExploreMode,
+          );
+          out.add(copied);
+          continue;
+        } catch (_) {}
+      } else if (isStorageRef(ref)) {
+        try {
+          final local = await media.copyOrReuploadRef(
+            ref,
+            targetSpaceScope: isClan ? 'clan' : 'family',
+            targetSpaceId: '',
+            targetCategory: 'heritage',
+            targetRecordId: articleId,
+            fieldName: 'imagePaths',
+            isExploreMode: true,
+          );
+          out.add(local);
+          continue;
+        } catch (_) {}
+      }
+      out.add(ref);
+    }
+    return out;
   }
 
   @override
@@ -853,12 +963,12 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                     color: AppTheme.muted(context),
                   ),
                 ),
-                if (article.photos.any((f) => File(f).existsSync())) ...[
+                if (article.photos.any((f) => f.trim().isNotEmpty)) ...[
                   const SizedBox(height: HubSpacing.md),
                   HeritagePhotos(
                     paths: [
                       for (final f in article.photos)
-                        if (File(f).existsSync()) f
+                        if (f.trim().isNotEmpty) f
                     ],
                   ),
                 ],
@@ -993,9 +1103,11 @@ class _HeritagePhotosState extends State<HeritagePhotos> {
     if (paths.length == 1) {
       return GestureDetector(
         onTap: () => _open(0),
-        child: ClipRRect(
+        child: HubRemoteImage(
+          pathOrRef: paths.first,
+          width: double.infinity,
+          fit: BoxFit.cover,
           borderRadius: BorderRadius.circular(18),
-          child: Image.file(File(paths.first), width: double.infinity, fit: BoxFit.cover),
         ),
       );
     }
@@ -1011,9 +1123,10 @@ class _HeritagePhotosState extends State<HeritagePhotos> {
               padding: const EdgeInsets.symmetric(horizontal: 2),
               child: GestureDetector(
                 onTap: () => _open(i),
-                child: ClipRRect(
+                child: HubRemoteImage(
+                  pathOrRef: paths[i],
+                  fit: BoxFit.cover,
                   borderRadius: BorderRadius.circular(18),
-                  child: Image.file(File(paths[i]), fit: BoxFit.cover),
                 ),
               ),
             ),
@@ -1063,7 +1176,12 @@ class _PhotoViewerState extends State<_PhotoViewer> {
           onPageChanged: (i) => setState(() => _page = i),
           itemBuilder: (_, i) => InteractiveViewer(
             maxScale: 5,
-            child: Center(child: Image.file(File(widget.paths[i]))),
+            child: Center(
+              child: HubRemoteImage(
+                pathOrRef: widget.paths[i],
+                fit: BoxFit.contain,
+              ),
+            ),
           ),
         ),
       );

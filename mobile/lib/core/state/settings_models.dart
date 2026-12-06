@@ -429,6 +429,7 @@ class UserProfileSettings {
 
   /// Home address shown in big type on the SOS screen to read to 115.
   final String homeAddress;
+  final String? avatarPath;
 
   const UserProfileSettings({
     this.fullName = '',
@@ -451,6 +452,7 @@ class UserProfileSettings {
     this.sosContacts = const [],
     this.sosCallFirst = 'family',
     this.homeAddress = '',
+    this.avatarPath,
   });
 
   const UserProfileSettings.sample({
@@ -474,6 +476,7 @@ class UserProfileSettings {
     this.sosContacts = const [],
     this.sosCallFirst = 'family',
     this.homeAddress = '',
+    this.avatarPath,
   });
 
   UserProfileSettings copyWith({
@@ -498,6 +501,8 @@ class UserProfileSettings {
     List<SosContact>? sosContacts,
     String? sosCallFirst,
     String? homeAddress,
+    String? avatarPath,
+    bool clearAvatar = false,
   }) {
     return UserProfileSettings(
       fullName: fullName ?? this.fullName,
@@ -524,6 +529,7 @@ class UserProfileSettings {
       sosContacts: sosContacts ?? this.sosContacts,
       sosCallFirst: sosCallFirst ?? this.sosCallFirst,
       homeAddress: homeAddress ?? this.homeAddress,
+      avatarPath: clearAvatar ? null : (avatarPath ?? this.avatarPath),
     );
   }
 
@@ -548,6 +554,7 @@ class UserProfileSettings {
         'sosContacts': sosContacts.map((c) => c.toJson()).toList(),
         'sosCallFirst': sosCallFirst,
         'homeAddress': homeAddress,
+        if (avatarPath != null) 'avatarPath': avatarPath,
       };
 
   factory UserProfileSettings.fromJson(Map<String, dynamic> json) =>
@@ -581,6 +588,7 @@ class UserProfileSettings {
             const [],
         sosCallFirst: json['sosCallFirst'] as String? ?? 'family',
         homeAddress: json['homeAddress'] as String? ?? '',
+        avatarPath: json['avatarPath'] as String?,
       );
 }
 
@@ -814,6 +822,7 @@ class SpaceMember {
   /// [ClanDuty] names (clan only).
   final List<String> duties;
   final String branchKey;
+  final String? avatarPath;
 
   const SpaceMember({
     required this.id,
@@ -828,6 +837,7 @@ class SpaceMember {
     this.birthDate,
     this.duties = const [],
     this.branchKey = '',
+    this.avatarPath,
   });
 
   bool hasDuty(ClanDuty d) => duties.contains(d.name);
@@ -853,6 +863,8 @@ class SpaceMember {
     bool clearBirthDate = false,
     List<String>? duties,
     String? branchKey,
+    String? avatarPath,
+    bool clearAvatar = false,
   }) {
     return SpaceMember(
       id: id,
@@ -867,6 +879,7 @@ class SpaceMember {
       birthDate: clearBirthDate ? null : (birthDate ?? this.birthDate),
       duties: duties ?? this.duties,
       branchKey: branchKey ?? this.branchKey,
+      avatarPath: clearAvatar ? null : (avatarPath ?? this.avatarPath),
     );
   }
 
@@ -883,6 +896,7 @@ class SpaceMember {
         'birthDate': birthDate,
         'duties': duties,
         'branchKey': branchKey,
+        if (avatarPath != null) 'avatarPath': avatarPath,
       };
 
   static SpaceAccessLevel _inferLevel(String? rawLevel, String roleText) {
@@ -923,6 +937,7 @@ class SpaceMember {
           ? [for (final d in json['duties'] as List) d.toString()]
           : ClanDutyX.fromRoleText(roleText),
       branchKey: json['branchKey'] as String? ?? '',
+      avatarPath: json['avatarPath'] as String?,
     );
   }
 }

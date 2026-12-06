@@ -310,6 +310,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
                 children: [
                   PersonMonogramAvatar(
                     name: member.name,
+                    avatarPath: member.portraitPath,
                     size: largeText ? 44 : 38,
                     startColor: avatarStart,
                     endColor: avatarEnd,

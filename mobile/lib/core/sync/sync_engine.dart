@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../media/media_refs.dart';
 import '../state/app_state.dart';
 import '../storage/local_database.dart';
 import 'cloud_member_info.dart';
@@ -217,6 +218,9 @@ class SyncEngine {
   final ValueNotifier<SyncStatus> _status = ValueNotifier(SyncStatus.off);
   ValueListenable<SyncStatus> get status => _status;
 
+  final ValueNotifier<int> _pushCompletedSeq = ValueNotifier(0);
+  ValueListenable<int> get pushCompletedSeq => _pushCompletedSeq;
+
   final ValueNotifier<Object?> _lastError = ValueNotifier(null);
   ValueListenable<Object?> get lastErrorListenable => _lastError;
   Object? get lastError => _lastError.value;
@@ -255,6 +259,8 @@ class SyncEngine {
   bool _membersFetching = false;
   bool _membersDirty = false;
   String? _syncedMemberName;
+  String? _syncedMemberAvatar;
+  bool _hasSyncedMemberAvatar = false;
 
   /// Hẹn tải lại khi lần tải trước lỗi vì mất mạng.
   Timer? _pullRetryTimer;
@@ -297,6 +303,44 @@ class SyncEngine {
     if (localName.isEmpty) return false;
     final baseline = _syncedMemberName;
     return baseline != null && localName != baseline;
+  }
+
+  bool get _canWriteSelfMemberAvatar => _space.scope == SyncScope.family
+      ? _state.authAccount.cloudLevel != 'senior'
+      : _state.authAccount.cloudClanLevel != 'viewer';
+
+  String? _localSpaceAvatar() {
+    final spaceId = _spaceId;
+    if (spaceId == null || spaceId.isEmpty) return null;
+    if (_space.scope == SyncScope.family) {
+      if (_state.authAccount.cloudLevel == 'senior') return null;
+      final pid = _space.selfPersonId();
+      final raw = (pid.isNotEmpty ? _state.personForId(pid)?.avatarPath : null) ??
+          _state.userProfile.avatarPath;
+      if (raw == null || raw.trim().isEmpty) return null;
+      final trimmed = raw.trim();
+      if (isStorageRef(trimmed) &&
+          extractStoragePath(trimmed).startsWith('families/$spaceId/')) {
+        return trimmed;
+      }
+      return null;
+    }
+    if (_state.authAccount.cloudClanLevel == 'viewer') return null;
+    final clanPid = _space.selfPersonId();
+    if (clanPid.isEmpty) return null;
+    final raw = _state.genealogy.findMember(clanPid)?.portraitPath;
+    if (raw == null || raw.trim().isEmpty) return null;
+    final trimmed = raw.trim();
+    if (isStorageRef(trimmed) &&
+        extractStoragePath(trimmed).startsWith('clans/$spaceId/')) {
+      return trimmed;
+    }
+    return null;
+  }
+
+  bool get _hasPendingLocalSelfAvatar {
+    if (!_canWriteSelfMemberAvatar || !_hasSyncedMemberAvatar) return false;
+    return _localSpaceAvatar() != _syncedMemberAvatar;
   }
 
   /// Tải hết, trộn, gửi phần còn thiếu, rồi nghe thay đổi cho nhà [familyId].
@@ -371,6 +415,8 @@ class SyncEngine {
     _membersFetching = false;
     _membersDirty = false;
     _syncedMemberName = null;
+    _syncedMemberAvatar = null;
+    _hasSyncedMemberAvatar = false;
     _queued = 0;
     _lastError.value = null;
     _status.value = SyncStatus.off;
@@ -484,6 +530,12 @@ class SyncEngine {
     if (name is String && name.trim().isNotEmpty) {
       _syncedMemberName = name.trim();
     }
+    if (savedMember != null && savedMember.containsKey('avatarPath')) {
+      final rawAv = savedMember['avatarPath'];
+      _syncedMemberAvatar =
+          rawAv is String && rawAv.trim().isNotEmpty ? rawAv.trim() : null;
+      _hasSyncedMemberAvatar = true;
+    }
   }
 
   /// Tải lại (rồi gửi phần chưa gửi) sau khi lần tải trước không tới được
@@ -536,6 +588,7 @@ class SyncEngine {
           _lastError.value = null;
           _status.value = SyncStatus.synced;
         }
+        _pushCompletedSeq.value++;
       } else if (_status.value == SyncStatus.offline) {
         _retryPull();
       }
@@ -553,7 +606,7 @@ class SyncEngine {
 
   /// Đã gửi xong hoặc không còn gì để gửi: "đã đồng bộ", trừ khi còn lô
   /// đang chờ mạng.
-  void _markSent() {
+  void _markSent({bool pushed = false}) {
     _lastError.value = null;
     if (_queued > 0) {
       _status.value = SyncStatus.offline;
@@ -561,6 +614,9 @@ class SyncEngine {
     }
     _lastSyncedAt = DateTime.now();
     _status.value = SyncStatus.synced;
+    if (pushed) {
+      _pushCompletedSeq.value++;
+    }
   }
 
   /// Gửi ngay (bỏ thời gian chờ gom).
@@ -624,7 +680,17 @@ class SyncEngine {
         myServer != null &&
         localName.isNotEmpty &&
         localName != myServer.name;
-    if (ops.isEmpty && !needsMemberNamePush) {
+    final canWriteAvatar = _canWriteSelfMemberAvatar;
+    final localAvatar = canWriteAvatar ? _localSpaceAvatar() : null;
+    final needsMemberAvatarPush = _pulled &&
+        _spaceId != null &&
+        uid != null &&
+        myServer != null &&
+        canWriteAvatar &&
+        (localAvatar != null
+            ? localAvatar != myServer.avatarPath
+            : (myServer.hasAvatarPath && myServer.avatarPath != null));
+    if (ops.isEmpty && !needsMemberNamePush && !needsMemberAvatarPush) {
       // Chưa tải được từ server: vẫn là chờ mạng, chưa "đã đồng bộ".
       if (!_pulled) return;
       if (_watchRetry.isEmpty && _watchBackoff.isEmpty) {
@@ -644,6 +710,7 @@ class SyncEngine {
     }
     _hold++;
     var sentSome = false;
+    var pushedAny = false;
     try {
       // Gửi từng lô (Firestore nhận tối đa 500 thao tác một lô). Lô nào xong
       // thì shadow của các route đã gửi hết đi theo ngay, nên khi một lô sau
@@ -655,6 +722,7 @@ class SyncEngine {
       for (final (chunk, doneKeys) in _chunks(ops)) {
         await _remote.apply(chunk, deviceId: _deviceId);
         sentSome = true;
+        pushedAny = true;
         for (final key in doneKeys) {
           if (after.containsKey(key)) {
             _shadow[key] = _sentShadow(key, _shadow[key], after[key]);
@@ -670,25 +738,38 @@ class SyncEngine {
             e.key: _sentShadow(e.key, before[e.key], e.value),
         };
       }
-      if (needsMemberNamePush) {
+      if (needsMemberNamePush || needsMemberAvatarPush) {
+        final memberPatch = <String, dynamic>{
+          if (needsMemberNamePush) 'name': localName,
+          if (needsMemberAvatarPush) 'avatarPath': localAvatar,
+        };
         await _remote.apply([
           UpsertOp(
             '$_base/$_membersWatch',
             uid,
-            {'name': localName},
+            memberPatch,
             merge: true,
           ),
         ], deviceId: _deviceId);
-        _syncedMemberName = localName;
+        pushedAny = true;
+        if (needsMemberNamePush) _syncedMemberName = localName;
+        if (needsMemberAvatarPush) {
+          _syncedMemberAvatar = localAvatar;
+          _hasSyncedMemberAvatar = true;
+        }
         final membersMap = _members;
         if (membersMap != null) {
           membersMap[uid] = CloudMemberInfo(
             uid: myServer.uid,
             personId: myServer.personId,
-            name: localName,
+            name: needsMemberNamePush ? localName : myServer.name,
             level: myServer.level,
             duties: myServer.duties,
             branchKey: myServer.branchKey,
+            avatarPath:
+                needsMemberAvatarPush ? localAvatar : myServer.avatarPath,
+            hasAvatarPath:
+                needsMemberAvatarPush ? true : myServer.hasAvatarPath,
           );
         }
         _applyMembers();
@@ -696,7 +777,7 @@ class SyncEngine {
       sentSome = false;
       await _persistThenSaveShadow();
       if (_pulled) {
-        _markSent();
+        _markSent(pushed: pushedAny);
       } else {
         // Đã gửi (hoặc xếp hàng) mà chưa tải được: vẫn báo chờ mạng.
         _lastError.value = null;
@@ -904,9 +985,12 @@ class SyncEngine {
       await _local.writeJson('sync_shadow_$id', _shadow);
     } catch (_) {}
     final memberName = _syncedMemberName;
-    if (memberName != null && memberName.isNotEmpty) {
+    if ((memberName != null && memberName.isNotEmpty) || _hasSyncedMemberAvatar) {
       try {
-        await _local.writeJson('sync_member_name_$id', {'name': memberName});
+        await _local.writeJson('sync_member_name_$id', {
+          if (memberName != null && memberName.isNotEmpty) 'name': memberName,
+          if (_hasSyncedMemberAvatar) 'avatarPath': _syncedMemberAvatar,
+        });
       } catch (_) {}
     }
   }
@@ -1257,6 +1341,15 @@ class SyncEngine {
       _syncedMemberName = sn;
       _saveAll();
     }
+    final selfServer = uid == null ? null : _members?[uid];
+    if (!_hasSyncedMemberAvatar &&
+        selfServer != null &&
+        selfServer.hasAvatarPath &&
+        selfServer.avatarPath == _localSpaceAvatar()) {
+      _syncedMemberAvatar = selfServer.avatarPath;
+      _hasSyncedMemberAvatar = true;
+      _saveAll();
+    }
     _applyMembers();
     if (_membersDirty) {
       _membersDirty = false;
@@ -1293,13 +1386,45 @@ class SyncEngine {
     final members = _members;
     if (members == null || _spaceId == null || !_pulled) return;
     final uid = _state.authAccount.cloudUid;
-    if (_blocksDirectSelfWrite && uid != null && uid.isNotEmpty) {
+    var listToApply = members.values.toList();
+    if (uid != null && uid.isNotEmpty) {
       final serverSelf = members[uid];
-      final localName = _state.userProfile.fullName.trim();
-      if (serverSelf != null) {
+      if (serverSelf != null && serverSelf.hasAvatarPath) {
+        final curLocal = _space.scope == SyncScope.family
+            ? _state.userProfile.avatarPath
+            : _state.genealogy.findMember(_space.selfPersonId())?.portraitPath;
+        if (!_hasPendingLocalSelfAvatar && serverSelf.avatarPath != curLocal) {
+          _syncedMemberAvatar = serverSelf.avatarPath;
+          _hasSyncedMemberAvatar = true;
+          try {
+            _space.applyRemoteSelfAvatar?.call(serverSelf.avatarPath);
+          } catch (_) {}
+          _saveAll();
+        }
+      }
+      if (_hasPendingLocalSelfAvatar && serverSelf != null) {
+        final localAvatar = _localSpaceAvatar();
+        listToApply = [
+          for (final m in listToApply)
+            m.uid == uid
+                ? CloudMemberInfo(
+                    uid: m.uid,
+                    personId: m.personId,
+                    name: m.name,
+                    level: m.level,
+                    duties: m.duties,
+                    branchKey: m.branchKey,
+                    avatarPath: localAvatar,
+                    hasAvatarPath: true,
+                  )
+                : m,
+        ];
+      }
+      if (_blocksDirectSelfWrite && serverSelf != null) {
+        final localName = _state.userProfile.fullName.trim();
         if (_hasPendingLocalSelfName) {
-          final adjusted = [
-            for (final m in members.values)
+          listToApply = [
+            for (final m in listToApply)
               m.uid == uid
                   ? CloudMemberInfo(
                       uid: m.uid,
@@ -1308,11 +1433,13 @@ class SyncEngine {
                       level: m.level,
                       duties: m.duties,
                       branchKey: m.branchKey,
+                      avatarPath: m.avatarPath,
+                      hasAvatarPath: m.hasAvatarPath,
                     )
                   : m,
           ];
           try {
-            _space.applyMembers(adjusted);
+            _space.applyMembers(listToApply);
           } catch (_) {}
           return;
         } else if (serverSelf.name.trim().isNotEmpty &&
@@ -1326,7 +1453,7 @@ class SyncEngine {
       }
     }
     try {
-      _space.applyMembers(members.values.toList());
+      _space.applyMembers(listToApply);
     } catch (_) {}
   }
 

@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 
 import '../cloud/cloud_scope.dart';
 import '../media/cloud_media_service.dart';
+import '../state/app_state.dart';
 
 class HubRemoteImage extends StatelessWidget {
   const HubRemoteImage({
@@ -57,7 +58,9 @@ class HubRemoteImage extends StatelessWidget {
     if (ref == null || ref.isEmpty) {
       return _fallbackWidget();
     }
-    final resolvedMedia = media ?? CloudScope.maybeOf(context)?.media;
+    final resolvedMedia = media ??
+        CloudScope.maybeOf(context)?.media ??
+        FamilyHubScope.maybeOf(context)?.mediaService;
     if (resolvedMedia == null) {
       return _fallbackWidget();
     }
