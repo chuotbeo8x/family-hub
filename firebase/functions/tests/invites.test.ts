@@ -442,4 +442,35 @@ describe('Cloud Functions invites.ts', () => {
     expect(sA.seniorUid).not.toBe(sB.seniorUid);
     expect(sA.personId).not.toBe(sB.personId);
   });
+
+  test('redeemFamilyInvite từ chối mã cấp senior với lỗi failed-precondition và không tăng uses', async () => {
+    const now = Date.now();
+    await db.doc('families/F1').set({ name: 'Nhà Nội', createdBy: 'u_admin' });
+    await db.doc('families/F1/members/u_admin').set({
+      personId: 'p_admin',
+      name: 'Admin',
+      level: 'admin',
+      joinedAt: new Date(now).toISOString(),
+    });
+    await db.doc('invites/SENONLY').set({
+      familyId: 'F1',
+      createdBy: 'u_admin',
+      expiresAt: new Date(now + DAY).toISOString(),
+      expiresAtMs: now + DAY,
+      maxUses: 1,
+      uses: 0,
+      presetLevel: 'senior',
+      targetPersonId: 'p_ong',
+      targetName: 'Ông Nội',
+    });
+
+    await expect(
+      callRedeemFamily(
+        makeRequest({ code: 'SENONLY', personId: 'p_joiner', displayName: 'Cháu A' }, 'u_joiner'),
+      ),
+    ).rejects.toMatchObject({ code: 'failed-precondition' });
+
+    expect((await db.doc('invites/SENONLY').get()).data()?.uses).toBe(0);
+    expect((await db.doc('families/F1/members/u_joiner').get()).exists).toBe(false);
+  });
 });

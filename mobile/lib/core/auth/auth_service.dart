@@ -44,6 +44,7 @@ abstract class AuthService {
 
   /// Adds Google as another way into an existing (email) account.
   Future<AuthUser> linkGoogle();
+  Future<AuthUser> signInWithCustomToken(String token);
   Future<bool> verifySession();
   Future<void> signOut();
 }
@@ -73,6 +74,9 @@ String mapFirebaseAuthCode(String code) {
       return 'Thử sai nhiều lần. Đợi một lúc rồi thử lại.';
     case 'provider-already-linked':
       return 'Tài khoản đã liên kết Google rồi.';
+    case 'invalid-custom-token':
+    case 'custom-token-mismatch':
+      return 'Mã ghép máy không hợp lệ hoặc đã hết hạn.';
     default:
       return 'Có lỗi khi đăng nhập. Thử lại sau.';
   }
@@ -83,7 +87,7 @@ class _FakeAccount {
       Set<String> providers)
       : providers = {...providers};
   final String uid;
-  final String email;
+  final String? email;
   String? password;
   String? displayName;
   final Set<String> providers;
@@ -239,6 +243,26 @@ class FakeAuthService implements AuthService {
     }
     cur.providers.add('google.com');
     return _setCurrent(cur);
+  }
+
+  @override
+  Future<AuthUser> signInWithCustomToken(String token) async {
+    _checkOnline();
+    final t = token.trim();
+    if (t.isEmpty) {
+      throw AuthFailure(mapFirebaseAuthCode('invalid-custom-token'));
+    }
+    const prefix = 'mem_senior_token_';
+    final uid = t.startsWith(prefix) && t.length > prefix.length
+        ? t.substring(prefix.length)
+        : 'custom_${t.hashCode.toUnsigned(32)}';
+    final existing = _accounts.values.where((a) => a.uid == uid).firstOrNull;
+    if (existing != null) {
+      return _setCurrent(existing);
+    }
+    final account = _FakeAccount(uid, null, null, null, const {});
+    _accounts['__uid__$uid'] = account;
+    return _setCurrent(account);
   }
 
   @override

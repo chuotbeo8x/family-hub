@@ -23,7 +23,23 @@ import 'invite_redeem_client.dart';
 
 export 'invite_redeem_client.dart' show JoinResult;
 
-typedef ActiveInviteCode = ({String familyId, String code, DateTime expiresAt});
+class ActiveInviteCode {
+  const ActiveInviteCode({
+    required this.familyId,
+    required this.code,
+    required this.expiresAt,
+    this.presetLevel = 'member',
+    this.targetPersonId,
+    this.targetName,
+  });
+
+  final String familyId;
+  final String code;
+  final DateTime expiresAt;
+  final String presetLevel;
+  final String? targetPersonId;
+  final String? targetName;
+}
 
 /// Nhà của một tài khoản trên server: mã nhà, bản ghi thành viên và tên nhà.
 class FamilyMembership {
@@ -273,10 +289,13 @@ class CloudFamilyService {
       }
     }
     if (code == null) throw StateError('Không tạo được mã mời');
-    _activeInvite.value = (
+    _activeInvite.value = ActiveInviteCode(
       familyId: fid,
       code: code,
       expiresAt: _now().add(ttl),
+      presetLevel: presetLevel,
+      targetPersonId: cleanTargetId.isEmpty ? null : cleanTargetId,
+      targetName: cleanTargetName.isEmpty ? null : cleanTargetName,
     );
     return code;
   }
@@ -372,6 +391,75 @@ class CloudFamilyService {
           JoinResult.joined,
           familyName: res.familyName,
           memberCount: res.memberCount,
+        );
+      });
+
+  /// Ghép "Máy của ông bà" bằng mã mời cấp `senior` (không cần mật khẩu):
+  /// kiểm tra mã qua Cloud Function -> nhận Custom Token -> đăng nhập ->
+  /// bật Chế độ Người cao tuổi, hoàn tất màn chào và đồng bộ dữ liệu nhà.
+  Future<JoinOutcome> joinAsSeniorWithCode(
+    AuthService auth,
+    String code,
+  ) =>
+      _exclusive(() async {
+        _checkCanEnter();
+        if (_state.isAnyCloudBound) {
+          throw const InviteCallFailureException(
+            'Máy đang gắn tài khoản khác. Hãy đăng xuất trước khi ghép máy Ông/Bà.',
+            code: 'failed-precondition',
+          );
+        }
+        final c = code.trim().toUpperCase();
+        if (c.isEmpty || c.contains('/')) {
+          return const JoinOutcome(JoinResult.notFound);
+        }
+        final res = await _inviteClient.redeemSeniorInvite(code: c);
+        switch (res.status) {
+          case SeniorInviteStatus.notFound:
+            return const JoinOutcome(JoinResult.notFound);
+          case SeniorInviteStatus.expired:
+            return const JoinOutcome(JoinResult.expired);
+          case SeniorInviteStatus.used:
+            return const JoinOutcome(JoinResult.used);
+          case SeniorInviteStatus.notSeniorInvite:
+            throw const InviteCallFailureException(
+              'Mã này không phải mã ghép máy Ông/Bà. Hãy dùng mục Vào nhà bằng mã mời.',
+              code: 'failed-precondition',
+            );
+          case SeniorInviteStatus.joined:
+            break;
+        }
+        final fid = res.familyId;
+        final token = res.customToken;
+        if (fid == null || fid.isEmpty || token == null || token.isEmpty) {
+          throw const InviteCallFailureException(
+            'Máy chủ trả về dữ liệu ghép máy không hợp lệ. Thử lại sau.',
+            code: 'internal',
+          );
+        }
+        final user = await auth.signInWithCustomToken(token);
+        final personId = (res.personId != null && res.personId!.isNotEmpty)
+            ? res.personId!
+            : 'p_senior_${_now().microsecondsSinceEpoch}';
+        final memberName =
+            (res.memberName != null && res.memberName!.trim().isNotEmpty)
+                ? res.memberName!.trim()
+                : 'Ông Bà';
+        _activeInvite.value = null;
+        await _sync.stop();
+        _state.clearFamilyData();
+        _state.enterSeniorFromCloudInvite(
+          uid: user.uid,
+          personId: personId,
+          familyId: fid,
+          memberName: memberName,
+        );
+        _state.syncFromFirebaseUser(user);
+        _state.setCloudSessionExpired(false);
+        await _startSync(fid);
+        return JoinOutcome(
+          JoinResult.joined,
+          familyName: res.familyName,
         );
       });
 

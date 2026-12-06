@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/auth/auth_service.dart';
@@ -8,6 +9,7 @@ import '../../../core/state/app_state.dart';
 import '../../../core/sync/sync_engine.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/hub_select.dart';
 import '../../onboarding/presentation/sign_in_screen.dart';
 
 const signOutWarning =
@@ -119,6 +121,9 @@ class AccountSyncSection extends StatefulWidget {
 class _AccountSyncSectionState extends State<AccountSyncSection> {
   CloudServices? _cloud;
   Stream<AuthUser?>? _userChanges;
+  String _invitePresetLevel = 'member';
+  String? _seniorTargetPersonId;
+  bool _inviteBusy = false;
 
   @override
   void didChangeDependencies() {
@@ -245,12 +250,70 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _createInvite(CloudServices cloud) async {
-    const ttl = Duration(days: 7);
+  List<HubSelectOption<String>> _seniorCandidateOptions(FamilyHubState state) {
+    final myPid = state.myPersonId;
+    final members = state.spaceSettings(AppSpace.family).members;
+    final options = <HubSelectOption<String>>[];
+    final seen = <String>{};
+    for (final m in members) {
+      final pid = m.effectivePersonId;
+      if (pid.isEmpty || pid == myPid || !seen.add(pid)) continue;
+      final person = state.personForId(pid);
+      if (person != null && !person.isAlive) continue;
+      final displayName =
+          (person != null && person.fullName.trim().isNotEmpty)
+              ? person.fullName.trim()
+              : m.name.trim();
+      if (displayName.isEmpty) continue;
+      final rel = state.relativeRelationFor(pid, fallback: m.relation).trim();
+      options.add(
+        HubSelectOption<String>(
+          value: pid,
+          label: displayName,
+          subtitle: rel.isNotEmpty ? rel : null,
+          icon: Icons.person_rounded,
+        ),
+      );
+    }
+    return options;
+  }
+
+  Future<void> _createInvite(CloudServices cloud, FamilyHubState state) async {
+    if (_inviteBusy) return;
+    setState(() => _inviteBusy = true);
     try {
-      await cloud.family.createInviteCode(ttl: ttl);
+      if (_invitePresetLevel == 'senior') {
+        final options = _seniorCandidateOptions(state);
+        final validTargetId =
+            options.any((o) => o.value == _seniorTargetPersonId)
+                ? _seniorTargetPersonId
+                : null;
+        String? targetName;
+        if (validTargetId != null) {
+          for (final o in options) {
+            if (o.value == validTargetId) {
+              targetName = o.label;
+              break;
+            }
+          }
+        }
+        await cloud.family.createInviteCode(
+          ttl: const Duration(minutes: 30),
+          maxUses: 1,
+          presetLevel: 'senior',
+          targetPersonId: validTargetId,
+          targetName: targetName,
+        );
+      } else {
+        await cloud.family.createInviteCode(
+          ttl: const Duration(days: 7),
+          presetLevel: 'member',
+        );
+      }
     } catch (e) {
       _snack(cloudErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => _inviteBusy = false);
     }
   }
 
@@ -258,10 +321,21 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     return 'Hạn dùng đến ${_two(d.day)}/${_two(d.month)}/${d.year}';
   }
 
+  Future<void> _copyInvite(ActiveInviteCode invite) async {
+    await Clipboard.setData(ClipboardData(text: invite.code));
+    HubHaptics.selection();
+    _snack('Đã sao chép mã ${invite.code}');
+  }
+
   Future<void> _shareInvite(ActiveInviteCode invite) async {
+    final text = invite.presetLevel == 'senior'
+        ? 'Mã ghép máy Gia Ký${invite.targetName != null ? ' cho ${invite.targetName}' : ''}: ${invite.code}. Mở Gia Ký, chọn "Máy của ông bà" rồi nhập mã (dùng trong 30 phút).'
+        : 'Mã vào nhà trên Gia Ký: ${invite.code}. ${_expiryText(invite.expiresAt)}.';
     await SharePlus.instance.share(ShareParams(
-      text: 'Mã vào nhà trên Gia Ký: ${invite.code}. ${_expiryText(invite.expiresAt)}.',
-      subject: 'Mã mời vào nhà',
+      text: text,
+      subject: invite.presetLevel == 'senior'
+          ? 'Mã ghép máy Ông/Bà'
+          : 'Mã mời vào nhà',
     ));
   }
 
@@ -584,6 +658,13 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     final id = _accountIdentity(state, user);
     final usesGoogle = user?.providers.contains('google.com') ?? false;
     final isAdmin = state.authAccount.cloudLevel == 'admin';
+    final isSenior = state.authAccount.cloudLevel == 'senior';
+    final seniorOptions =
+        (!expired && isAdmin) ? _seniorCandidateOptions(state) : const <HubSelectOption<String>>[];
+    final validSeniorTargetId =
+        seniorOptions.any((o) => o.value == _seniorTargetPersonId)
+            ? _seniorTargetPersonId
+            : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -643,7 +724,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
             );
           },
         ),
-        if (!expired && !usesGoogle) ...[
+        if (!expired && !usesGoogle && !isSenior) ...[
           const SizedBox(height: HubSpacing.sm),
           HubButton(
             label: 'Liên kết Google',
@@ -655,12 +736,54 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
         ],
         if (!expired && isAdmin) ...[
           const SizedBox(height: HubSpacing.sm),
-          HubButton(
-            label: 'Tạo mã mời',
-            icon: Icons.person_add_alt_1_rounded,
-            kind: HubButtonKind.secondary,
-            expand: true,
-            onPressed: () => _createInvite(cloud),
+          HubChoiceChips<String>(
+            label: 'Loại mã mời',
+            value: _invitePresetLevel,
+            options: const [
+              HubSelectOption(
+                value: 'member',
+                label: 'Thành viên',
+                icon: Icons.group_add_rounded,
+              ),
+              HubSelectOption(
+                value: 'senior',
+                label: 'Máy của ông bà',
+                icon: Icons.elderly_rounded,
+              ),
+            ],
+            onChanged: (v) => setState(() => _invitePresetLevel = v),
+          ),
+          if (_invitePresetLevel == 'senior' && seniorOptions.isNotEmpty) ...[
+            const SizedBox(height: HubSpacing.sm),
+            HubSelectField<String>(
+              label: 'Hồ sơ ông bà (tuỳ chọn)',
+              placeholder: 'Tự tạo hồ sơ mới khi ghép',
+              value: validSeniorTargetId,
+              allowClear: true,
+              clearLabel: 'Không gắn sẵn hồ sơ',
+              leadingIcon: Icons.elderly_rounded,
+              options: seniorOptions,
+              onChanged: (v) => setState(() => _seniorTargetPersonId = v),
+            ),
+          ],
+          const SizedBox(height: HubSpacing.sm),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppTheme.accentText(
+                context,
+                Theme.of(context).colorScheme.primary,
+              ),
+              minimumSize: const Size(double.infinity, 48),
+            ),
+            icon: _inviteBusy
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.person_add_alt_1_rounded, size: 18),
+            label: hubButtonLabel('Tạo mã mời'),
+            onPressed: _inviteBusy ? null : () => _createInvite(cloud, state),
           ),
           ValueListenableBuilder<ActiveInviteCode?>(
             valueListenable: cloud.family.activeInviteListenable,
@@ -701,6 +824,10 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
   }
 
   Widget _inviteBox(BuildContext context, ActiveInviteCode invite) {
+    final isSenior = invite.presetLevel == 'senior';
+    final meta = isSenior
+        ? 'Máy của ông bà${invite.targetName != null ? ' · ${invite.targetName}' : ''} · Dùng trong 30 phút'
+        : _expiryText(invite.expiresAt);
     return Container(
       padding: const EdgeInsets.all(HubSpacing.sm),
       decoration: BoxDecoration(
@@ -730,7 +857,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
                 ),
                 const SizedBox(height: HubSpacing.xxs),
                 _oneLine(
-                  _expiryText(invite.expiresAt),
+                  meta,
                   TextStyle(
                     fontSize: HubFontSize.caption,
                     color: AppTheme.muted(context),
@@ -739,6 +866,12 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
               ],
             ),
           ),
+          IconButton.filledTonal(
+            tooltip: 'Sao chép mã',
+            icon: const Icon(Icons.copy_rounded, size: 20),
+            onPressed: () => _copyInvite(invite),
+          ),
+          const SizedBox(width: HubSpacing.xxs),
           IconButton.filledTonal(
             tooltip: 'Chia sẻ mã',
             icon: const Icon(Icons.share_rounded, size: 20),

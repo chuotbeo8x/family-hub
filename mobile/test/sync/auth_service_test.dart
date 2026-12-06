@@ -138,7 +138,40 @@ void main() {
         'Tài khoản Google này đã dùng cho người khác.');
     expect(mapFirebaseAuthCode('user-not-found'),
         'Chưa có tài khoản với email này.');
+    expect(mapFirebaseAuthCode('invalid-custom-token'),
+        'Mã ghép máy không hợp lệ hoặc đã hết hạn.');
+    expect(mapFirebaseAuthCode('custom-token-mismatch'),
+        'Mã ghép máy không hợp lệ hoặc đã hết hạn.');
     expect(mapFirebaseAuthCode('xyz'), 'Có lỗi khi đăng nhập. Thử lại sau.');
+  });
+
+  test('signInWithCustomToken signs in passwordless senior user and rejects empty or offline',
+      () async {
+    final s = FakeAuthService();
+    await expectFailure(
+      s.signInWithCustomToken('   '),
+      'Mã ghép máy không hợp lệ hoặc đã hết hạn.',
+    );
+
+    s.offline = true;
+    await expectFailure(
+      s.signInWithCustomToken('mem_senior_token_senior_F1_p_ong'),
+      'Chưa có mạng. Kết nối rồi thử lại.',
+    );
+    s.offline = false;
+
+    final u1 = await s.signInWithCustomToken('mem_senior_token_senior_F1_p_ong');
+    expect(u1.uid, 'senior_F1_p_ong');
+    expect(u1.email, isNull);
+    expect(u1.providers, isEmpty);
+    expect(s.currentUser?.uid, 'senior_F1_p_ong');
+    expect(await s.verifySession(), isTrue);
+
+    await s.signOut();
+    expect(s.currentUser, isNull);
+
+    final u2 = await s.signInWithCustomToken('mem_senior_token_senior_F1_p_ong');
+    expect(u2.uid, 'senior_F1_p_ong');
   });
 
   test('verifySession checks currentUser, offline, and sessionExpired',

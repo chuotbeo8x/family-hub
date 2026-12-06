@@ -144,7 +144,7 @@ Future<void> _stop(WidgetTester t, _Device d) => _await(t, d.sync.stop());
 
 void main() {
   testWidgets(
-      '1. Màn chào có Firebase hiện đúng 4 lựa chọn ("Đăng nhập", "Tạo gia đình mới", "Vào nhà bằng mã mời", "Dùng thử") và ẩn "Máy của ông bà"',
+      '1. Màn chào có Firebase hiện đúng 5 lựa chọn ("Đăng nhập", "Tạo gia đình mới", "Vào nhà bằng mã mời", "Máy của ông bà", "Dùng thử")',
       (t) async {
     final d = _Device(MemoryBackend(), 'A')..fresh();
     await _pump(t, d);
@@ -152,9 +152,9 @@ void main() {
     expect(find.text('Đăng nhập'), findsOneWidget);
     expect(find.text('Tạo gia đình mới'), findsOneWidget);
     expect(find.text('Vào nhà bằng mã mời'), findsOneWidget);
+    expect(find.text('Máy của ông bà'), findsOneWidget);
     expect(find.text('Dùng thử'), findsOneWidget);
 
-    expect(find.text('Máy của ông bà'), findsNothing);
     expect(find.text('Tôi có mã mời'), findsNothing);
     expect(find.text('Tạo sổ gia đình mới'), findsNothing);
     expect(find.text('Dùng thử, không cần tài khoản'), findsNothing);
@@ -484,6 +484,7 @@ void main() {
       'Đăng nhập',
       'Tạo gia đình mới',
       'Vào nhà bằng mã mời',
+      'Máy của ông bà',
       'Dùng thử',
     ]) {
       final textWidget = t.widget<Text>(find.text(label));

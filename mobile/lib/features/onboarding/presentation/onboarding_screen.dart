@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_select.dart';
+import 'account_identity_sheets.dart';
 import 'sign_in_screen.dart';
 
 enum _OnboardingFlow { create, join }
@@ -202,6 +203,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _startCloudJoin(CloudServices cloud, FamilyHubState state) =>
       _signInFlow(cloud, state, targetFlow: _OnboardingFlow.join);
+
+  Future<void> _startCloudSenior(CloudServices cloud, FamilyHubState state) =>
+      _once(() async {
+        HubHaptics.selection();
+        await showRedeemInviteSheet(
+          context,
+          state,
+          seniorModeOnly: true,
+        );
+      });
 
   Future<void> _explore(FamilyHubState state) async {
     HubHaptics.selection();
@@ -406,6 +417,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           title: 'Vào nhà bằng mã mời',
           subtitle: 'Đăng nhập rồi nhập mã người nhà gửi cho bạn.',
           onTap: () => _startCloudJoin(cloud, state),
+        ),
+        const SizedBox(height: HubSpacing.sm),
+        _OnboardingChoiceCard(
+          icon: Icons.elderly_rounded,
+          color: AppTheme.primaryEmerald,
+          title: 'Máy của ông bà',
+          subtitle: 'Chữ to, dễ bấm. Quét hoặc nhập mã con cháu gửi, không cần mật khẩu.',
+          onTap: () => _startCloudSenior(cloud, state),
         ),
         const SizedBox(height: HubSpacing.md),
         Center(

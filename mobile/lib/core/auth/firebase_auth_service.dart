@@ -155,6 +155,16 @@ class FirebaseAuthService implements AuthService {
       });
 
   @override
+  Future<AuthUser> signInWithCustomToken(String token) => _guard(() async {
+        final cleanToken = token.trim();
+        if (cleanToken.isEmpty) {
+          throw AuthFailure(mapFirebaseAuthCode('invalid-custom-token'));
+        }
+        final r = await _auth.signInWithCustomToken(cleanToken);
+        return _required(r.user);
+      });
+
+  @override
   Future<bool> verifySession() async {
     if (!FirebaseBootstrap.isReady) return true;
     final user = _auth.currentUser;

@@ -139,8 +139,8 @@ void main() {
     expect(find.text('Đăng nhập'), findsOneWidget);
     expect(find.text('Tạo gia đình mới'), findsOneWidget);
     expect(find.text('Vào nhà bằng mã mời'), findsOneWidget);
+    expect(find.text('Máy của ông bà'), findsOneWidget);
     expect(find.text('Dùng thử'), findsOneWidget);
-    expect(find.text('Máy của ông bà'), findsNothing);
 
     await _tapText(t, 'Tạo gia đình mới');
     await _tapText(t, 'Tiếp tục với Google');

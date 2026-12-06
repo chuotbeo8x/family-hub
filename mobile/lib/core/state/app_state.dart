@@ -4147,6 +4147,36 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _changedWithoutSync();
   }
 
+  /// Gắn máy với tài khoản cấp `senior` từ mã mời trên server: đặt đúng
+  /// `cloudLevel = 'senior'`, bật Chế độ Người cao tuổi và hoàn tất màn chào
+  /// không tạo sổ mẫu/ngầm. Không phát [localChanges].
+  void enterSeniorFromCloudInvite({
+    required String uid,
+    required String personId,
+    required String familyId,
+    String? memberName,
+  }) {
+    bindCloudIdentity(
+      uid: uid,
+      personId: personId,
+      level: accessLevelOfCloud('senior'),
+      familyId: familyId,
+      cloudLevel: 'senior',
+      memberName: memberName,
+    );
+    _authAccount = _authAccount.copyWith(
+      provider: AuthProviderType.seniorQr,
+      isVerified: true,
+      onboardingCompleted: true,
+      isExploreMode: false,
+      lastLoginAtIso: DateTime.now().toIso8601String(),
+    );
+    _isSeniorMode = true;
+    _appSettings = _appSettings.copyWith(launchInSeniorMode: true);
+    unawaited(storage.deleteKey(demoStorageKey).catchError((Object _) {}));
+    _changedWithoutSync();
+  }
+
   /// Gắn máy với Dòng họ trên server (cô lập hoàn toàn với thông tin nhà).
   void bindCloudClan({
     required String uid,
@@ -4354,12 +4384,17 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
     final provider = user.providers.contains('google.com')
         ? AuthProviderType.google
-        : AuthProviderType.email;
+        : ((_authAccount.cloudLevel == 'senior' ||
+                _authAccount.provider == AuthProviderType.seniorQr)
+            ? AuthProviderType.seniorQr
+            : AuthProviderType.email);
     final email = user.email?.trim() ?? '';
     final fbName = user.displayName?.trim() ?? '';
     final profileName = _userProfile.fullName.trim();
     final nextDisplayName = profileName.isNotEmpty ? profileName : fbName;
-    final verified = user.emailVerified || provider == AuthProviderType.google;
+    final verified = user.emailVerified ||
+        provider == AuthProviderType.google ||
+        provider == AuthProviderType.seniorQr;
 
     final authChanged = _authAccount.id != user.uid ||
         _authAccount.cloudUid != user.uid ||

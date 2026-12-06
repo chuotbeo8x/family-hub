@@ -213,7 +213,7 @@ void main() {
     }
   });
 
-  testWidgets('01. Màn chào có Firebase (4 lựa chọn)', (t) async {
+  testWidgets('01. Màn chào có Firebase (5 lựa chọn)', (t) async {
     await _preparePhoneViewport(t);
     final d = _Device(MemoryBackend(), 'S1')..fresh();
     addTearDown(() async {
@@ -233,8 +233,8 @@ void main() {
     expect(find.text('Đăng nhập'), findsOneWidget);
     expect(find.text('Tạo gia đình mới'), findsOneWidget);
     expect(find.text('Vào nhà bằng mã mời'), findsOneWidget);
+    expect(find.text('Máy của ông bà'), findsOneWidget);
     expect(find.text('Dùng thử'), findsOneWidget);
-    expect(find.text('Máy của ông bà'), findsNothing);
     expect(t.takeException(), isNull);
 
     await _capturePng(t, key, '01-welcome-firebase.png');

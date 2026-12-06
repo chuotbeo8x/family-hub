@@ -1222,26 +1222,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 FilledButton.tonalIcon(
                   icon: const Icon(Icons.qr_code_2_rounded, size: 17),
-                  label: const Text('Mời / QR'),
+                  label: hubButtonLabel('Mời / QR'),
                   onPressed: () => showCreateInviteSheet(
                     context,
                     state,
                     space: _editingSpace,
                   ),
                 ),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.elderly_rounded, size: 17),
-                  label: const Text('Ghép máy Ông/Bà'),
-                  onPressed: () => showCreateInviteSheet(
-                    context,
-                    state,
-                    space: _editingSpace,
-                    seniorPairing: true,
+                if (_editingSpace == AppSpace.family)
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.elderly_rounded, size: 17),
+                    label: hubButtonLabel('Ghép máy Ông/Bà'),
+                    onPressed: () => showCreateInviteSheet(
+                      context,
+                      state,
+                      space: _editingSpace,
+                      seniorPairing: true,
+                    ),
                   ),
-                ),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.how_to_reg_rounded, size: 17),
-                  label: Text(
+                  label: hubButtonLabel(
                     state.reviewableClaimRequests.isEmpty
                         ? 'Duyệt & Gộp hồ sơ'
                         : 'Duyệt & Gộp (${state.reviewableClaimRequests.length})',
