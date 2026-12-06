@@ -424,4 +424,80 @@ void main() {
       expect(t.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'hết 5 giây đếm ngược SOS tự gọi _callFirst() và gửi sosAlerts lên server',
+    (t) async {
+      final calls = <String>[];
+      SosService.debugCallOverride = (phone) async {
+        calls.add(phone);
+        return SosCallResult.called;
+      };
+
+      final backend = MemoryBackend();
+      final setup = await _makeCloudBoundState(t, backend: backend);
+      final cloud = setup.cloud;
+      final state = setup.state;
+      final fid = state.cloudFamilyId!;
+      final reader = MemoryRemoteStore.client(backend, 'reader');
+
+      await t.pumpWidget(
+        CloudScope(
+          services: cloud,
+          child: FamilyHubScope(
+            state: state,
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: Builder(
+                builder: (ctx) => Scaffold(
+                  body: Center(
+                    child: TextButton(
+                      onPressed: () => SosScreen.open(ctx),
+                      child: const Text('open_countdown'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await t.tap(find.text('open_countdown'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('5'), findsOneWidget);
+
+      // Trước khi hết 5 giây: chưa gọi và chưa ghi sosAlerts.
+      for (var i = 0; i < 4; i++) {
+        await t.pump(const Duration(seconds: 1));
+      }
+      expect(find.text('1'), findsOneWidget);
+      expect(calls, isEmpty);
+      expect(
+        await _await(t, reader.fetchAll('families/$fid/sosAlerts')),
+        isEmpty,
+      );
+
+      // Giây thứ 5 -> tự gọi _callFirst() và đẩy bản ghi sosAlerts.
+      await t.pump(const Duration(seconds: 1));
+      await t.pump();
+      await t.runAsync(() => Future<void>.delayed(Duration.zero));
+
+      expect(calls, ['0987654321']);
+      expect(find.text('Đã gọi Anh Hùng'), findsOneWidget);
+      final docs = await _await(t, reader.fetchAll('families/$fid/sosAlerts'));
+      expect(docs, hasLength(1));
+      final alert = docs.values.single;
+      expect(alert['familyId'], fid);
+      expect(alert['senderName'], 'Bà Hoa');
+      expect(alert['calledPhone'], '0987654321');
+      expect(alert['isTest'], isFalse);
+
+      await t.ensureVisible(find.text('Xong', skipOffstage: false));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Xong'));
+      await _settle(t);
+    },
+  );
 }

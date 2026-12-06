@@ -247,6 +247,10 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     );
     unawaited(_state.refreshLocationAndWeather());
     final cloud = widget.cloud;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_handleInitialLaunchNotification(cloud?.push?.adapter));
+    });
     if (cloud != null) {
       final push = cloud.push;
       if (push != null) {
@@ -261,10 +265,6 @@ class _FamilyHubAppState extends State<FamilyHubApp>
           _handleOpenedPush,
           onError: (_) {},
         );
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          unawaited(_handleInitialPushMessage(adapter));
-        });
       }
       final current = cloud.auth.currentUser;
       if (current != null &&
@@ -414,20 +414,43 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     unawaited(_openDeepLink(link));
   }
 
-  Future<void> _handleInitialPushMessage(PushMessagingAdapter adapter) async {
+  Future<void> _handleInitialLaunchNotification(
+    PushMessagingAdapter? adapter,
+  ) async {
     if (_initialMessageChecked || !mounted) return;
     _initialMessageChecked = true;
-    final Map<String, dynamic>? msg;
+
+    NotificationDeepLink? pushLink;
+    if (adapter != null) {
+      try {
+        final msg = await adapter.getInitialMessage();
+        if (msg != null) {
+          final parsed = NotificationDeepLink.fromPayloadMap(msg);
+          if (parsed.type.isNotEmpty) {
+            pushLink = parsed;
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+
+    NotificationDeepLink? localLink;
     try {
-      msg = await adapter.getInitialMessage();
-    } catch (_) {
+      final rawPayload = await _state.alarmService.initialNotificationPayload();
+      localLink = NotificationDeepLink.decodePayload(rawPayload);
+    } catch (_) {}
+
+    if (!mounted || _state.needsOnboarding) return;
+
+    if (pushLink != null && !_state.isExploreMode) {
+      await _openDeepLink(pushLink);
       return;
     }
-    if (!mounted || msg == null) return;
-    if (_state.needsOnboarding || _state.isExploreMode) return;
-    final link = NotificationDeepLink.fromPayloadMap(msg);
-    if (link.type.isEmpty) return;
-    await _openDeepLink(link);
+    if (localLink != null) {
+      if (_state.isExploreMode && localLink.type != 'vault') return;
+      await _openDeepLink(localLink, isLocal: true);
+    }
   }
 
   void _handleLocalNotificationTap(String? payload) {
@@ -455,15 +478,15 @@ class _FamilyHubAppState extends State<FamilyHubApp>
     final navCtx =
         _navKey.currentState?.overlay?.context ?? _navKey.currentContext;
     if (navCtx == null || !navCtx.mounted) return;
-    if (!_introDone && link.type == 'sos') {
-      setState(() => _introDone = true);
-    }
-    await NotificationDeepLinkRouter.open(
+    final opened = await NotificationDeepLinkRouter.open(
       navCtx,
       _state,
       widget.cloud,
       link,
     );
+    if (opened && mounted && !_introDone) {
+      setState(() => _introDone = true);
+    }
   }
 
   void _onStateChangedForPush() {

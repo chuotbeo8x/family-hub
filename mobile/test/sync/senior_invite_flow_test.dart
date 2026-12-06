@@ -9,7 +9,7 @@ import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
 import 'package:family_hub/core/sync/sync_engine.dart';
 import 'package:family_hub/core/theme/app_theme.dart';
-import 'package:family_hub/core/widgets/hub_select.dart';
+import 'package:family_hub/features/onboarding/presentation/account_identity_sheets.dart';
 import 'package:family_hub/features/settings/presentation/account_sync_section.dart';
 import 'package:family_hub/features/settings/presentation/settings_screen.dart';
 import 'package:family_hub/main.dart';
@@ -17,7 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _SpyAuthService extends FakeAuthService {
-  _SpyAuthService({super.fakeGoogleEmail, super.fakeGoogleName});
+  _SpyAuthService();
 
   int customTokenCalls = 0;
 
@@ -688,5 +688,180 @@ void main() {
 
     await _await(t, admin.sync.stop());
     admin.state.dispose();
+  });
+
+  testWidgets(
+      'showCreateInviteSheet mời đích danh tạo maxUses=1, ẩn chọn hồ sơ khi rỗng, và ẩn Ghép máy Ông/Bà ở Dòng họ',
+      (t) async {
+    await t.binding.setSurfaceSize(const Size(800, 1600));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+
+    final backend = MemoryBackend();
+
+    // 1. Gia đình chỉ có 1 người (không có inviteablePersons) -> ẩn HubSelectField chọn hồ sơ.
+    final solo = _Device(backend, 'SOLO')
+      ..withFamilyBook(fullName: 'Quản Trị', familyName: 'Nhà Nhỏ');
+    final uSolo = await _await(t, solo.auth.signInWithGoogle());
+    await _await(t, solo.family.createFamily(uSolo));
+    solo.state.createClan(name: 'Họ Nhỏ');
+
+    await t.pumpWidget(
+      CloudScope(
+        services: solo.services,
+        child: FamilyHubScope(
+          state: solo.state,
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: Column(
+                children: [
+                  Builder(
+                    builder: (ctx) => TextButton(
+                      onPressed: () => showCreateInviteSheet(
+                        ctx,
+                        solo.state,
+                        space: AppSpace.family,
+                      ),
+                      child: const Text('open_solo_family'),
+                    ),
+                  ),
+                  Builder(
+                    builder: (ctx) => TextButton(
+                      onPressed: () => showCreateInviteSheet(
+                        ctx,
+                        solo.state,
+                        space: AppSpace.clan,
+                      ),
+                      child: const Text('open_clan_invite'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(t);
+
+    await _tapText(t, 'open_solo_family');
+    expect(find.text('Ghép máy Ông/Bà'), findsOneWidget);
+    expect(find.text('Gắn sẵn hồ sơ (tuỳ chọn)'), findsNothing);
+    expect(find.text('Chọn hồ sơ của Ông/Bà'), findsNothing);
+    await _tapText(t, 'Tạo mã mời');
+    final groupCode = t
+        .widget<SelectableText>(find.byKey(const ValueKey('cloud_invite_code')))
+        .data!;
+    final groupDoc = await _await(t, solo.remote.getDoc('invites', groupCode));
+    expect(groupDoc?['maxUses'], 10);
+    expect(groupDoc?['presetLevel'], 'member');
+    Navigator.of(t.element(find.text('Tạo mã mời'))).pop();
+    await _settle(t);
+
+    // 2. Không gian Dòng họ -> không hiện lựa chọn Ghép máy Ông/Bà trong showCreateInviteSheet.
+    await _tapText(t, 'open_clan_invite');
+    expect(find.text('Ghép máy Ông/Bà'), findsNothing);
+    expect(find.text('Chế độ mời'), findsNothing);
+    Navigator.of(t.element(find.text('Tạo mã mời'))).pop();
+    await _settle(t);
+
+    await _await(t, solo.sync.stop());
+    solo.state.dispose();
+
+    // 3. Gia đình có thành viên khác -> mời đích danh qua chọn hồ sơ lẫn directMember đều tạo maxUses: 1.
+    final adm = _Device(backend, 'ADM_DIRECT')
+      ..withFamilyBook(
+        fullName: 'Nguyễn Minh',
+        familyName: 'Nhà Minh',
+        quickRelatives: const [
+          (
+            name: 'Trần Thị Mai',
+            relation: 'Vợ',
+            gender: PersonGender.female,
+            phone: '0903334455',
+          ),
+        ],
+      );
+    final uAdm = await _await(t, adm.auth.signInWithGoogle());
+    await _await(t, adm.family.createFamily(uAdm));
+    final maiPid = adm.state.allPersons
+        .firstWhere((p) => p.fullName == 'Trần Thị Mai')
+        .id;
+    final maiMember = adm.state
+        .spaceSettings(AppSpace.family)
+        .members
+        .firstWhere((m) => m.effectivePersonId == maiPid);
+
+    await t.pumpWidget(
+      CloudScope(
+        services: adm.services,
+        child: FamilyHubScope(
+          state: adm.state,
+          child: MaterialApp(
+            key: const ValueKey('direct_invite_app'),
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: Column(
+                children: [
+                  Builder(
+                    builder: (ctx) => TextButton(
+                      onPressed: () => showCreateInviteSheet(
+                        ctx,
+                        adm.state,
+                        space: AppSpace.family,
+                      ),
+                      child: const Text('open_pick_member'),
+                    ),
+                  ),
+                  Builder(
+                    builder: (ctx) => TextButton(
+                      onPressed: () => showCreateInviteSheet(
+                        ctx,
+                        adm.state,
+                        space: AppSpace.family,
+                        directMember: maiMember,
+                      ),
+                      child: const Text('open_direct_member'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(t);
+
+    // 3a. Chọn hồ sơ trong sheet -> maxUses == 1.
+    await _tapText(t, 'open_pick_member');
+    expect(find.text('Gắn sẵn hồ sơ (tuỳ chọn)'), findsOneWidget);
+    await _tapText(t, 'Mã cho cả nhóm');
+    await _tapText(t, 'Trần Thị Mai');
+    await _tapText(t, 'Tạo mã mời');
+    final pickedCode = t
+        .widget<SelectableText>(find.byKey(const ValueKey('cloud_invite_code')))
+        .data!;
+    final pickedDoc = await _await(t, adm.remote.getDoc('invites', pickedCode));
+    expect(pickedDoc?['maxUses'], 1);
+    expect(pickedDoc?['presetLevel'], 'member');
+    expect(pickedDoc?['targetPersonId'], maiPid);
+    expect(find.text('Mời đích danh: Trần Thị Mai · Dùng 1 lần'), findsOneWidget);
+    Navigator.of(t.element(find.text('Tạo mã mời'))).pop();
+    await _settle(t);
+
+    // 3b. Mở từ nút directMember -> maxUses == 1.
+    await _tapText(t, 'open_direct_member');
+    await _tapText(t, 'Tạo mã mời');
+    final directCode = t
+        .widget<SelectableText>(find.byKey(const ValueKey('cloud_invite_code')))
+        .data!;
+    final directDoc = await _await(t, adm.remote.getDoc('invites', directCode));
+    expect(directDoc?['maxUses'], 1);
+    expect(directDoc?['presetLevel'], 'member');
+    expect(directDoc?['targetPersonId'], maiPid);
+
+    await _await(t, adm.sync.stop());
+    adm.state.dispose();
   });
 }

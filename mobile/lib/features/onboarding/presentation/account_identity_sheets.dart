@@ -148,13 +148,14 @@ Future<void> showCreateInviteSheet(
   final useCloudFamily =
       space == AppSpace.family && state.isCloudBound && cloud != null;
 
-  var isSenior = seniorPairing;
+  var isSenior = seniorPairing && space != AppSpace.clan;
   String? selectedPersonId = directMember?.effectivePersonId;
   SpaceAccessLevel presetLevel = SpaceAccessLevel.member;
   SpaceInvite? generated;
   String? generatedCloudCode;
   String? generatedTargetName;
   bool generatedCloudSenior = false;
+  bool generatedCloudDirect = false;
   bool createBusy = false;
   String? createError;
 
@@ -222,14 +223,18 @@ Future<void> showCreateInviteSheet(
               createError = null;
             });
             try {
-              final targetName = resolveSelectedName(selectedPersonId);
+              final cleanTargetId = selectedPersonId?.trim();
+              final hasTargetPerson =
+                  cleanTargetId != null && cleanTargetId.isNotEmpty;
+              final targetName =
+                  hasTargetPerson ? resolveSelectedName(cleanTargetId) : null;
               final code = await cloud.family.createInviteCode(
                 ttl: isSenior
                     ? const Duration(minutes: 30)
                     : const Duration(days: 7),
-                maxUses: isSenior ? 1 : 10,
+                maxUses: (isSenior || hasTargetPerson) ? 1 : 10,
                 presetLevel: isSenior ? 'senior' : 'member',
-                targetPersonId: selectedPersonId,
+                targetPersonId: hasTargetPerson ? cleanTargetId : null,
                 targetName: targetName,
               );
               if (!ctx.mounted) return;
@@ -238,6 +243,7 @@ Future<void> showCreateInviteSheet(
                 generatedCloudCode = code;
                 generatedTargetName = targetName;
                 generatedCloudSenior = isSenior;
+                generatedCloudDirect = hasTargetPerson;
               });
             } catch (e) {
               if (ctx.mounted) {
@@ -319,69 +325,77 @@ Future<void> showCreateInviteSheet(
                 ),
                 const SizedBox(height: HubSpacing.sm),
                 if (directMember == null) ...[
-                  HubChoiceChips<bool>(
-                    label: 'Chế độ mời',
-                    value: isSenior,
-                    accentColor: useCloudFamily ? AppTheme.primaryEmerald : null,
-                    options: const [
-                      HubSelectOption(
-                        value: false,
-                        label: 'Mời thành viên',
-                        icon: Icons.group_add_rounded,
-                      ),
-                      HubSelectOption(
-                        value: true,
-                        label: 'Ghép máy Ông/Bà',
-                        icon: Icons.elderly_rounded,
-                      ),
-                    ],
-                    onChanged: (v) => setSheetState(() {
-                      isSenior = v;
-                      generated = null;
-                      generatedCloudCode = null;
-                      createError = null;
-                      if (!useCloudFamily &&
-                          isSenior &&
-                          selectedPersonId == null &&
-                          inviteablePersons.isNotEmpty) {
-                        selectedPersonId =
-                            inviteablePersons.last.effectivePersonId;
-                      }
-                    }),
-                  ),
-                  const SizedBox(height: HubSpacing.sm),
-                  HubSelectField<String>(
-                    label: isSenior
-                        ? 'Chọn hồ sơ của Ông/Bà'
-                        : 'Gắn sẵn hồ sơ (tuỳ chọn)',
-                    placeholder: isSenior
-                        ? (useCloudFamily
-                            ? 'Tạo mới khi ông bà nhập mã (tuỳ chọn)'
-                            : 'Chọn Ông/Bà cần ghép máy')
-                        : 'Mã cho cả nhóm',
-                    value: selectedPersonId,
-                    allowClear: useCloudFamily || !isSenior,
-                    clearLabel: isSenior && useCloudFamily
-                        ? 'Không gắn sẵn hồ sơ'
-                        : 'Mã cho cả nhóm',
-                    leadingIcon: Icons.badge_rounded,
-                    options: inviteablePersons
-                        .map((m) => HubSelectOption<String>(
-                              value: m.effectivePersonId,
-                              label: m.name,
-                              subtitle:
-                                  '${state.relativeRelationFor(m.effectivePersonId, fallback: m.relation)} • ${state.personForId(m.effectivePersonId)?.lifecycleStatus.label ?? 'Quản lý hộ'}',
-                              icon: Icons.person_rounded,
-                            ))
-                        .toList(),
-                    onChanged: (v) => setSheetState(() {
-                      selectedPersonId = v;
-                      generated = null;
-                      generatedCloudCode = null;
-                    }),
-                  ),
+                  if (space != AppSpace.clan)
+                    HubChoiceChips<bool>(
+                      label: 'Chế độ mời',
+                      value: isSenior,
+                      accentColor:
+                          useCloudFamily ? AppTheme.primaryEmerald : null,
+                      options: const [
+                        HubSelectOption(
+                          value: false,
+                          label: 'Mời thành viên',
+                          icon: Icons.group_add_rounded,
+                        ),
+                        HubSelectOption(
+                          value: true,
+                          label: 'Ghép máy Ông/Bà',
+                          icon: Icons.elderly_rounded,
+                        ),
+                      ],
+                      onChanged: (v) => setSheetState(() {
+                        isSenior = v;
+                        generated = null;
+                        generatedCloudCode = null;
+                        generatedCloudDirect = false;
+                        createError = null;
+                        if (!useCloudFamily &&
+                            isSenior &&
+                            selectedPersonId == null &&
+                            inviteablePersons.isNotEmpty) {
+                          selectedPersonId =
+                              inviteablePersons.last.effectivePersonId;
+                        }
+                      }),
+                    ),
+                  if (inviteablePersons.isNotEmpty) ...[
+                    if (space != AppSpace.clan)
+                      const SizedBox(height: HubSpacing.sm),
+                    HubSelectField<String>(
+                      label: isSenior
+                          ? 'Chọn hồ sơ của Ông/Bà'
+                          : 'Gắn sẵn hồ sơ (tuỳ chọn)',
+                      placeholder: isSenior
+                          ? (useCloudFamily
+                              ? 'Tạo mới khi ông bà nhập mã (tuỳ chọn)'
+                              : 'Chọn Ông/Bà cần ghép máy')
+                          : 'Mã cho cả nhóm',
+                      value: selectedPersonId,
+                      allowClear: useCloudFamily || !isSenior,
+                      clearLabel: isSenior && useCloudFamily
+                          ? 'Không gắn sẵn hồ sơ'
+                          : 'Mã cho cả nhóm',
+                      leadingIcon: Icons.badge_rounded,
+                      options: inviteablePersons
+                          .map((m) => HubSelectOption<String>(
+                                value: m.effectivePersonId,
+                                label: m.name,
+                                subtitle:
+                                    '${state.relativeRelationFor(m.effectivePersonId, fallback: m.relation)} • ${state.personForId(m.effectivePersonId)?.lifecycleStatus.label ?? 'Quản lý hộ'}',
+                                icon: Icons.person_rounded,
+                              ))
+                          .toList(),
+                      onChanged: (v) => setSheetState(() {
+                        selectedPersonId = v;
+                        generated = null;
+                        generatedCloudCode = null;
+                        generatedCloudDirect = false;
+                      }),
+                    ),
+                  ],
                   if (!useCloudFamily && !isSenior && selectedPersonId == null) ...[
-                    const SizedBox(height: HubSpacing.sm),
+                    if (space != AppSpace.clan || inviteablePersons.isNotEmpty)
+                      const SizedBox(height: HubSpacing.sm),
                     HubChoiceChips<SpaceAccessLevel>(
                       label: 'Quyền khi tham gia',
                       value: presetLevel,
@@ -481,8 +495,13 @@ Future<void> showCreateInviteSheet(
                         Text(
                           displaySenior
                               ? 'Ghép máy cho ${displayTargetName ?? 'Ông/Bà'} · dùng trong 30 phút'
-                              : displayTargetName != null
-                                  ? 'Mời đích danh: $displayTargetName · Dùng 1 lần'
+                              : (displayTargetName != null ||
+                                      (useCloudFamily && generatedCloudDirect) ||
+                                      (!useCloudFamily &&
+                                          generated?.targetPersonId != null &&
+                                          generated!
+                                              .targetPersonId!.isNotEmpty))
+                                  ? 'Mời đích danh${displayTargetName != null ? ': $displayTargetName' : ''} · Dùng 1 lần'
                                   : 'Mã nhóm · tối đa ${useCloudFamily ? 10 : generated!.maxUses} người · 7 ngày',
                           textAlign: TextAlign.center,
                           style: TextStyle(

@@ -393,4 +393,87 @@ describe('Cloud Functions sos.ts & fcm.ts', () => {
     expect(EMOJI_RE.test(notif?.title ?? '')).toBe(false);
     expect(EMOJI_RE.test(notif?.body ?? '')).toBe(false);
   });
+
+  test('chia chunk tối đa 500 token mỗi lần gọi sendEachForMulticast khi gửi SOS', async () => {
+    await db.doc('families/F1/members/u_senior').set({
+      personId: 'p_senior',
+      name: 'Bà Hoa',
+      level: 'senior',
+    });
+    await db.doc('families/F1/members/u_son').set({
+      personId: 'p_son',
+      name: 'Anh Hùng',
+      level: 'admin',
+    });
+
+    const totalTokens = 505;
+    const batch1 = db.batch();
+    for (let i = 0; i < 500; i += 1) {
+      batch1.set(db.doc(`users/u_son/devices/d_${i}`), {
+        fcmToken: `tok_${i}`,
+        platform: 'android',
+      });
+    }
+    await batch1.commit();
+
+    const batch2 = db.batch();
+    for (let i = 500; i < totalTokens; i += 1) {
+      batch2.set(db.doc(`users/u_son/devices/d_${i}`), {
+        fcmToken: `tok_${i}`,
+        platform: 'android',
+      });
+    }
+    await batch2.commit();
+
+    const messaging = new FakeMessaging();
+    messaging.nextResponseFactory = (msg) => {
+      const responses = msg.tokens.map((tok, i) => {
+        if (tok === 'tok_503') {
+          return {
+            success: false,
+            error: {
+              code: 'messaging/registration-token-not-registered',
+              message: 'Requested entity was not found.',
+            } as never,
+          };
+        }
+        return { success: true, messageId: `msg_${i}` };
+      });
+      const failureCount = responses.filter((r) => !r.success).length;
+      return {
+        successCount: msg.tokens.length - failureCount,
+        failureCount,
+        responses,
+      };
+    };
+
+    const res = await handleSosAlertCreated({
+      db,
+      messaging,
+      familyId: 'F1',
+      alertId: 'sos_chunk_505',
+      alert: {
+        id: 'sos_chunk_505',
+        familyId: 'F1',
+        senderUid: 'u_senior',
+        senderName: 'Bà Hoa',
+      },
+    });
+
+    expect(res.attemptedTokens).toBe(505);
+    expect(res.successCount).toBe(504);
+    expect(res.failureCount).toBe(1);
+    expect(res.removedTokenCount).toBe(1);
+    expect(messaging.sent).toHaveLength(2);
+    expect(messaging.sent[0]?.tokens).toHaveLength(500);
+    expect(messaging.sent[1]?.tokens).toHaveLength(5);
+
+    const allSentTokens = messaging.sent.flatMap((m) => m.tokens);
+    expect(new Set(allSentTokens).size).toBe(505);
+
+    const staleSnap = await db.doc('users/u_son/devices/d_503').get();
+    expect(staleSnap.data()?.fcmToken).toBeUndefined();
+    const validSnap = await db.doc('users/u_son/devices/d_504').get();
+    expect(validSnap.data()?.fcmToken).toBe('tok_504');
+  });
 });

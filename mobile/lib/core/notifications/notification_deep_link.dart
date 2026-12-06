@@ -1,13 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/widgets.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
 
+import '../../features/calendar/presentation/calendar_screen.dart';
 import '../../features/events/presentation/invitation_screens.dart';
 import '../../features/inbox/presentation/conversation_screens.dart';
 import '../../features/inbox/presentation/inbox_hub_screen.dart';
+import '../../features/notebook/presentation/tasks_plans_views.dart';
 import '../../features/senior/presentation/incoming_sos_alert_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
+import '../../features/vault/presentation/vault_screen.dart';
 import '../../features/vehicles/presentation/vehicle_screens.dart';
 import '../cloud/cloud_scope.dart';
 import '../cloud/sos_alert_service.dart';
@@ -259,20 +263,20 @@ class NotificationDeepLinkRouter {
     );
   }
 
-  static Future<void> open(
+  static Future<bool> open(
     BuildContext context,
     FamilyHubState state,
     CloudServices? cloud,
     NotificationDeepLink link,
   ) async {
-    if (!context.mounted || state.needsOnboarding) return;
+    if (!context.mounted || state.needsOnboarding) return false;
     final type = link.type.trim().toLowerCase();
-    if (type.isEmpty) return;
-    if (state.isExploreMode && type != 'vault') return;
+    if (type.isEmpty) return false;
+    if (state.isExploreMode && type != 'vault') return false;
 
     final nav = _resolveNavigator(context);
     final routeCtx = nav?.overlay?.context ?? context;
-    if (!routeCtx.mounted) return;
+    if (!routeCtx.mounted) return false;
 
     switch (type) {
       case 'sos':
@@ -282,7 +286,9 @@ class NotificationDeepLinkRouter {
         final alertId =
             link.alertId.isNotEmpty ? link.alertId : link.targetId.trim();
         final dedupKey = '${familyId}_$alertId';
-        if (alertId.isNotEmpty && _openingSosIds.contains(dedupKey)) return;
+        if (alertId.isNotEmpty && _openingSosIds.contains(dedupKey)) {
+          return false;
+        }
         if (alertId.isNotEmpty) _openingSosIds.add(dedupKey);
         var handedOffToRoute = false;
         try {
@@ -296,7 +302,7 @@ class NotificationDeepLinkRouter {
               alert = null;
             }
           }
-          if (!routeCtx.mounted) return;
+          if (!routeCtx.mounted) return false;
           alert ??= _fallbackSosAlert(
             link,
             familyId: familyId,
@@ -309,6 +315,7 @@ class NotificationDeepLinkRouter {
               if (alertId.isNotEmpty) _openingSosIds.remove(dedupKey);
             }),
           );
+          return true;
         } finally {
           if (!handedOffToRoute && alertId.isNotEmpty) {
             _openingSosIds.remove(dedupKey);
@@ -329,6 +336,7 @@ class NotificationDeepLinkRouter {
         } else {
           unawaited(_pushPage(routeCtx, nav, const InboxHubScreen(initialTab: 1)));
         }
+        return true;
 
       case 'message':
         final rawTarget = link.targetId.trim();
@@ -338,6 +346,7 @@ class NotificationDeepLinkRouter {
                 ? MessageChannelType.clanBroadcast.name
                 : MessageChannelType.familyChat.name);
         unawaited(openConversation(routeCtx, key));
+        return true;
 
       case 'invitation':
         final invId = link.targetId.trim();
@@ -346,11 +355,40 @@ class NotificationDeepLinkRouter {
         } else {
           unawaited(_pushPage(routeCtx, nav, const InboxHubScreen(initialTab: 2)));
         }
+        return true;
 
       case 'task':
         final targetSpace = _resolveAvailableSpace(state, link.appSpace);
         nav?.popUntil((route) => route.isFirst);
-        state.openNotebookModule('tasks', space: targetSpace);
+        if (state.isSeniorMode) {
+          if (targetSpace != state.activeSpace) {
+            state.setSpace(targetSpace);
+          }
+          unawaited(
+            _pushPage(
+              routeCtx,
+              nav,
+              Scaffold(
+                appBar: AppBar(
+                  title: Text(
+                    targetSpace == AppSpace.clan
+                        ? 'Việc họ'
+                        : (targetSpace == AppSpace.personal
+                            ? 'Việc cần làm'
+                            : 'Việc nhà'),
+                  ),
+                ),
+                body: AnimatedBuilder(
+                  animation: state,
+                  builder: (_, __) => TasksModuleView(state: state),
+                ),
+              ),
+            ),
+          );
+        } else {
+          state.openNotebookModule('tasks', space: targetSpace);
+        }
+        return true;
 
       case 'anniversary':
         final targetSpace = _resolveAvailableSpace(state, link.appSpace);
@@ -360,6 +398,19 @@ class NotificationDeepLinkRouter {
           focusDate: focusDate,
           spaceFilter: targetSpace,
         );
+        if (state.isSeniorMode) {
+          unawaited(
+            _pushPage(
+              routeCtx,
+              nav,
+              Scaffold(
+                appBar: AppBar(title: const Text('Lịch âm dương')),
+                body: const CalendarScreen(),
+              ),
+            ),
+          );
+        }
+        return true;
 
       case 'vehicle':
         final vehicleId = link.targetId.trim();
@@ -374,15 +425,52 @@ class NotificationDeepLinkRouter {
           if (targetSpace != state.activeSpace) {
             state.setSpace(targetSpace);
           }
-          state.setTabIndex(2);
+          if (!state.isSeniorMode) {
+            state.setTabIndex(2);
+          }
           unawaited(openVehicle(routeCtx, vehicle.id));
+        } else if (state.isSeniorMode) {
+          if (targetSpace != state.activeSpace) {
+            state.setSpace(targetSpace);
+          }
+          unawaited(
+            _pushPage(
+              routeCtx,
+              nav,
+              Scaffold(
+                appBar: AppBar(title: const Text('Phương tiện')),
+                body: AnimatedBuilder(
+                  animation: state,
+                  builder: (_, __) => const VehiclesView(),
+                ),
+              ),
+            ),
+          );
         } else {
           state.openNotebookModule('vehicles', space: targetSpace);
         }
+        return true;
 
       case 'vault':
         nav?.popUntil((route) => route.isFirst);
-        state.openNotebookModule('vault', space: AppSpace.personal);
+        if (state.isSeniorMode) {
+          if (state.activeSpace != AppSpace.personal) {
+            state.setSpace(AppSpace.personal);
+          }
+          unawaited(
+            _pushPage(
+              routeCtx,
+              nav,
+              Scaffold(
+                appBar: AppBar(title: const Text('Két giấy tờ')),
+                body: const VaultScreen(),
+              ),
+            ),
+          );
+        } else {
+          state.openNotebookModule('vault', space: AppSpace.personal);
+        }
+        return true;
 
       case 'member':
         final targetSpace = _resolveAvailableSpace(state, link.appSpace);
@@ -396,9 +484,10 @@ class NotificationDeepLinkRouter {
             ),
           ),
         );
+        return true;
 
       default:
-        break;
+        return false;
     }
   }
 }

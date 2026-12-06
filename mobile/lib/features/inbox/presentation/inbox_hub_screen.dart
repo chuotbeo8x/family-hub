@@ -495,24 +495,29 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     FamilyHubState state,
     HubNotification item,
   ) {
+    final isSos = item.id.startsWith('sos_');
     SosLogEntry? matched;
-    for (final entry in state.sosLog) {
-      if ('sos_${entry.atIso}' == item.id) {
-        matched = entry;
-        break;
+    if (isSos) {
+      for (final entry in state.sosLog) {
+        if ('sos_${entry.atIso}' == item.id) {
+          matched = entry;
+          break;
+        }
       }
+      matched ??= state.sosLog.firstOrNull;
     }
-    matched ??= state.sosLog.firstOrNull;
     final detail = (matched != null && matched.summary.trim().isNotEmpty)
         ? matched.summary.trim()
-        : item.body;
+        : item.body.trim();
     final timeLine = item.timeLabel.trim();
 
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
-          item.title.trim().isNotEmpty ? item.title : 'Chi tiết cảnh báo SOS',
+          item.title.trim().isNotEmpty
+              ? item.title
+              : (isSos ? 'Chi tiết cảnh báo SOS' : 'Chi tiết thông báo bảo mật'),
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         content: Column(
@@ -531,7 +536,11 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
               const SizedBox(height: HubSpacing.xs),
             ],
             Text(
-              detail.isNotEmpty ? detail : 'Đã ghi nhận cảnh báo khẩn cấp.',
+              detail.isNotEmpty
+                  ? detail
+                  : (isSos
+                      ? 'Đã ghi nhận cảnh báo khẩn cấp.'
+                      : 'Đã ghi nhận thông báo.'),
               style: const TextStyle(fontSize: HubFontSize.body, height: 1.4),
             ),
           ],

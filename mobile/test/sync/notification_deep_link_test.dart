@@ -11,9 +11,12 @@ import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
 import 'package:family_hub/core/sync/remote_store.dart';
 import 'package:family_hub/core/theme/app_theme.dart';
+import 'package:family_hub/core/widgets/intro_splash.dart';
+import 'package:family_hub/features/calendar/presentation/calendar_screen.dart';
 import 'package:family_hub/features/events/presentation/invitation_screens.dart';
 import 'package:family_hub/features/inbox/presentation/conversation_screens.dart';
 import 'package:family_hub/features/inbox/presentation/inbox_hub_screen.dart';
+import 'package:family_hub/features/notebook/presentation/tasks_plans_views.dart';
 import 'package:family_hub/features/senior/presentation/incoming_sos_alert_screen.dart';
 import 'package:family_hub/features/settings/presentation/settings_screen.dart';
 import 'package:family_hub/features/vault/presentation/vault_screen.dart';
@@ -734,6 +737,21 @@ void main() {
 
     // 10. InboxHubScreen: bấm thông báo security (SOS log) mở hộp thoại chi tiết SOS.
     state.recordSos('Đã gọi Anh Hùng (0987654321)', isTest: false);
+    await _await(
+      t,
+      state.dispatchLocalNotification(
+        notification: const HubNotification(
+          id: 'sec_other_1',
+          space: AppSpace.family,
+          priority: NotificationPriority.p1Action,
+          category: NotificationCategory.security,
+          title: 'Kiểm tra quyền thiết bị',
+          body: 'Có thiết bị mới vừa đăng nhập lúc 09:00.',
+          createdAtIso: '2026-12-06T02:00:00.000Z',
+          timeLabel: '09:00',
+        ),
+      ),
+    );
     unawaited(
       Navigator.of(navCtx).push(
         MaterialPageRoute<void>(builder: (_) => const InboxHubScreen(initialTab: 0)),
@@ -744,6 +762,15 @@ void main() {
     await _settle(t);
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.textContaining('Anh Hùng'), findsWidgets);
+    await t.tap(find.text('Đóng'));
+    await _settle(t);
+
+    // 10b. Mục NotificationCategory.security không phải sos_ không lấy nhầm chi tiết SOS cũ.
+    await t.tap(find.text('Kiểm tra quyền thiết bị').first);
+    await _settle(t);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('Có thiết bị mới vừa đăng nhập lúc 09:00.'), findsOneWidget);
+    expect(find.textContaining('Anh Hùng'), findsNothing);
     await t.tap(find.text('Đóng'));
     await _settle(t);
     Navigator.of(navCtx).pop();
@@ -1280,5 +1307,177 @@ void main() {
         expect(_emojiRegex.hasMatch(data), isFalse, reason: 'Có emoji: $data');
       }
     }
+  });
+
+  testWidgets(
+      'cold-start từ thông báo cục bộ (nhắc hạn Két) và non-SOS getInitialMessage tắt IntroSplash ngay để không che màn đích',
+      (t) async {
+    await t.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+
+    // 1. Cold-start từ non-SOS getInitialMessage (dm) với showIntro: true (và đồng thời có pendingLaunchPayload) -> mở dm 1 lần, tắt IntroSplash ngay.
+    final setup = await _setupCloudDevice(t);
+    setup.alarms.pendingLaunchPayload =
+        '{"type":"vault","space":"personal","targetId":"v_ignored","familyId":"","clanId":"","alertId":""}';
+    setup.state.addSpaceMember(
+      AppSpace.family,
+      const SpaceMember(
+        id: 'm_vo',
+        personId: 'p_vo',
+        name: 'Trần Thị Mai',
+        relation: 'Vợ',
+        role: 'Thành viên',
+        phone: '0988222333',
+      ),
+    );
+    final dmKey = setup.state.directKeyWith('p_vo');
+    setup.pushAdapter.initialMessage = {
+      'type': 'dm',
+      'space': 'family',
+      'targetId': dmKey,
+      'familyId': setup.state.cloudFamilyId!,
+    };
+
+    await t.pumpWidget(
+      FamilyHubApp(
+        initialState: setup.state,
+        cloud: setup.cloud,
+        showIntro: true,
+      ),
+    );
+    await t.pump();
+    await t.runAsync(() => Future<void>.delayed(Duration.zero));
+    await t.pump(const Duration(milliseconds: 250));
+
+    expect(find.byType(IntroSplash), findsNothing);
+    expect(find.byType(ConversationScreen), findsOneWidget);
+    expect(find.byType(VaultScreen), findsNothing);
+    await t.pumpAndSettle();
+
+    // 2. Cold-start từ thông báo cục bộ nhắc hạn Két (không có cloud) với showIntro: true -> mở VaultScreen và tắt IntroSplash.
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pumpAndSettle();
+
+    final localAlarms = MockLocalAlarmService(
+      pendingLaunchPayload:
+          '{"type":"vault","space":"personal","targetId":"v_hc_1","familyId":"","clanId":"","alertId":""}',
+    );
+    final localState = FamilyHubState(
+      storage: MemoryKeyValueStore(),
+      alarmService: localAlarms,
+    );
+    localState.completeOnboardingCreateNew(
+      fullName: 'Nguyễn An',
+      familyName: 'Nhà An',
+    );
+    addTearDown(localState.dispose);
+
+    await t.pumpWidget(
+      FamilyHubApp(
+        key: const ValueKey('local_cold_start_app'),
+        initialState: localState,
+        showIntro: true,
+      ),
+    );
+    await t.pump();
+    await t.runAsync(() => Future<void>.delayed(Duration.zero));
+    await t.pump(const Duration(milliseconds: 250));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+
+    expect(find.byType(IntroSplash), findsNothing);
+    expect(localState.currentTabIndex, 2);
+    expect(localState.activeSpace, AppSpace.personal);
+    expect(find.byType(VaultScreen), findsOneWidget);
+    await t.pumpAndSettle();
+  });
+
+  testWidgets(
+      'chế độ Người cao tuổi (isSeniorMode == true) bấm deep link task, anniversary, vault, vehicle vẫn mở đúng màn qua Navigator',
+      (t) async {
+    await t.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+
+    final setup = await _setupCloudDevice(t);
+    final state = setup.state;
+    final cloud = setup.cloud;
+    state.toggleSeniorMode(true);
+    state.addVehicle(
+      const VehicleRecord(
+        id: 'veh_senior_1',
+        name: 'Honda Lead',
+        plate: '29B1-555.66',
+        driver: 'Bà Nội',
+        odometerKm: 12000,
+        inspectionDue: '20/12/2026',
+        insuranceDue: '20/12/2026',
+        spaceOwner: AppSpace.family,
+      ),
+    );
+
+    await t.pumpWidget(FamilyHubApp(initialState: state, cloud: cloud));
+    await _settle(t);
+    expect(find.text('CHẾ ĐỘ NGƯỜI CAO TUỔI'), findsOneWidget);
+
+    // 1. task -> đẩy TasksModuleView lên Navigator.
+    setup.pushAdapter.emitMessageOpenedApp({
+      'type': 'task',
+      'space': 'family',
+      'targetId': 't1',
+      'familyId': state.cloudFamilyId!,
+    });
+    await _settle(t);
+    expect(find.byType(TasksModuleView), findsOneWidget);
+    await t.pageBack();
+    await _settle(t);
+
+    // 2. anniversary -> đẩy CalendarScreen lên Navigator.
+    setup.pushAdapter.emitMessageOpenedApp({
+      'type': 'anniversary',
+      'space': 'clan',
+      'targetId': 'p_ong',
+      'clanId': state.cloudClanId!,
+      'focusDate': '2026-10-15',
+    });
+    await _settle(t);
+    expect(find.byType(CalendarScreen), findsOneWidget);
+    await t.pageBack();
+    await _settle(t);
+
+    // 3. vault -> đẩy VaultScreen lên Navigator.
+    setup.alarms.simulateNotificationTap(
+      '{"type":"vault","space":"personal","targetId":"v_1","familyId":"","clanId":"","alertId":""}',
+    );
+    await _settle(t);
+    expect(find.byType(VaultScreen), findsOneWidget);
+    await t.pageBack();
+    await _settle(t);
+
+    // 4a. vehicle (không có id sẵn) -> đẩy VehiclesView lên Navigator.
+    setup.pushAdapter.emitMessageOpenedApp({
+      'type': 'vehicle',
+      'space': 'family',
+      'targetId': 'veh_unknown',
+      'familyId': state.cloudFamilyId!,
+    });
+    await _settle(t);
+    expect(find.byType(VehiclesView), findsOneWidget);
+    await t.pageBack();
+    await _settle(t);
+
+    // 4b. vehicle (có id sẵn) -> đẩy VehicleDetailScreen.
+    setup.pushAdapter.emitMessageOpenedApp({
+      'type': 'vehicle',
+      'space': 'family',
+      'targetId': 'veh_senior_1',
+      'familyId': state.cloudFamilyId!,
+    });
+    await _settle(t);
+    expect(find.byType(VehicleDetailScreen), findsOneWidget);
+    expect(find.text('Honda Lead'), findsOneWidget);
+    await t.pageBack();
+    await _settle(t);
+
+    expect(t.takeException(), isNull);
   });
 }

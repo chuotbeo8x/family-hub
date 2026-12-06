@@ -62,6 +62,7 @@ abstract class LocalAlarmService {
   Future<void> cancelReminder(int id);
   Future<void> cancelAll();
   Future<List<ScheduledAlarm>> getActiveAlarms();
+  Future<String?> initialNotificationPayload() async => null;
 }
 
 /// In-memory & test-safe implementation.
@@ -71,11 +72,17 @@ class MockLocalAlarmService implements LocalAlarmService {
   int cancelAllCalls = 0;
   bool _hasPermission = false;
   bool grantOnPermissionRequest = true;
+  String? pendingLaunchPayload;
   void Function(String? payload)? _onNotificationTap;
+
+  MockLocalAlarmService({this.pendingLaunchPayload});
 
   void simulateNotificationTap(String? payload) {
     _onNotificationTap?.call(payload);
   }
+
+  @override
+  Future<String?> initialNotificationPayload() async => pendingLaunchPayload;
 
   @override
   Future<void> initialize({
@@ -455,5 +462,19 @@ class NativeLocalAlarmService implements LocalAlarmService {
   @override
   Future<List<ScheduledAlarm>> getActiveAlarms() async {
     return _tracked.values.toList();
+  }
+
+  @override
+  Future<String?> initialNotificationPayload() async {
+    try {
+      await initialize();
+      final details = await _plugin.getNotificationAppLaunchDetails();
+      if (details?.didNotificationLaunchApp == true) {
+        return details?.notificationResponse?.payload;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 }
