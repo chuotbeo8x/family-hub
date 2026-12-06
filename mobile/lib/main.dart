@@ -9,6 +9,7 @@ import 'core/cloud/cloud_clan_service.dart';
 import 'core/cloud/cloud_family_service.dart';
 import 'core/cloud/cloud_scope.dart';
 import 'core/cloud/firebase_bootstrap.dart';
+import 'core/cloud/invite_redeem_client.dart';
 import 'core/notifications/local_alarm_service.dart';
 import 'core/state/app_state.dart';
 import 'core/storage/local_database.dart';
@@ -89,6 +90,7 @@ Future<CloudServices> buildCloudServicesWith({
   required LocalKeyValueStore syncStore,
   required AuthService auth,
   required RemoteStore Function(String deviceId) remoteFactory,
+  InviteRedeemClient? inviteClient,
 }) async {
   await migrateSyncKeys(
     appStore,
@@ -131,10 +133,21 @@ Future<CloudServices> buildCloudServicesWith({
   }
   return CloudServices(
     auth: auth,
-    family: CloudFamilyService(remote: remote, state: state, sync: sync),
+    family: CloudFamilyService(
+      remote: remote,
+      state: state,
+      sync: sync,
+      inviteClient: inviteClient,
+    ),
     sync: sync,
-    clan: CloudClanService(remote: clanRemote, state: state, clanSync: clanSync),
+    clan: CloudClanService(
+      remote: clanRemote,
+      state: state,
+      clanSync: clanSync,
+      inviteClient: inviteClient,
+    ),
     clanSync: clanSync,
+    inviteClient: inviteClient,
   );
 }
 
@@ -151,6 +164,7 @@ Future<CloudServices?> _buildCloudServices(
     appStore: storage,
     syncStore: syncStore,
     auth: FirebaseAuthService(),
+    inviteClient: CloudFunctionsInviteClient(),
     remoteFactory: (deviceId) {
       final store = _remoteStore(deviceId, configure: !configured)!;
       configured = true;

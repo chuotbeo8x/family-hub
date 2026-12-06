@@ -1,6 +1,7 @@
 import 'package:family_hub/core/auth/auth_service.dart';
 import 'package:family_hub/core/cloud/cloud_family_service.dart';
 import 'package:family_hub/core/cloud/cloud_scope.dart';
+import 'package:family_hub/core/cloud/invite_redeem_client.dart';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/sync/cloud_member_info.dart';
@@ -82,6 +83,11 @@ class _Device {
       remote: remote,
       state: state,
       sync: engine,
+      inviteClient: MemoryInviteRedeemClient(
+        remote: remote,
+        now: clock.call,
+        deviceId: id,
+      ),
       now: clock.call,
     );
   }

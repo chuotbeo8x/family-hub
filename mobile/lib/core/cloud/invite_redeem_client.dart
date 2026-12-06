@@ -1,0 +1,669 @@
+import 'dart:async';
+
+import 'package:cloud_functions/cloud_functions.dart';
+
+import '../auth/auth_service.dart';
+import '../sync/remote_store.dart';
+
+enum JoinResult { joined, notFound, expired, used, alreadyMember }
+
+enum SeniorInviteStatus { joined, notFound, expired, used, notSeniorInvite }
+
+/// Lỗi khi gọi Cloud Function kiểm tra mã mời.
+class InviteCallFailureException implements Exception {
+  const InviteCallFailureException(
+    this.messageVi, {
+    this.code = 'unknown',
+  });
+
+  final String messageVi;
+  final String code;
+
+  @override
+  String toString() => 'InviteCallFailureException($code: $messageVi)';
+}
+
+class FamilyInviteRedeemResponse {
+  const FamilyInviteRedeemResponse({
+    required this.result,
+    this.familyId,
+    this.familyName = 'Gia đình',
+    this.memberCount = 0,
+    this.personId,
+    this.level = 'member',
+    this.memberName,
+  });
+
+  final JoinResult result;
+  final String? familyId;
+  final String familyName;
+  final int memberCount;
+  final String? personId;
+  final String level;
+  final String? memberName;
+}
+
+class ClanInviteRedeemResponse {
+  const ClanInviteRedeemResponse({
+    required this.result,
+    this.clanId,
+    this.clanName = 'Dòng họ',
+    this.personId,
+    this.level = 'member',
+    this.duties = const [],
+    this.branchKey = '',
+    this.memberName,
+    this.targetPersonId,
+  });
+
+  final JoinResult result;
+  final String? clanId;
+  final String clanName;
+  final String? personId;
+  final String level;
+  final List<String> duties;
+  final String branchKey;
+  final String? memberName;
+  final String? targetPersonId;
+}
+
+class SeniorInviteRedeemResponse {
+  const SeniorInviteRedeemResponse({
+    required this.status,
+    this.customToken,
+    this.seniorUid,
+    this.familyId,
+    this.familyName = 'Gia đình',
+    this.personId,
+    this.memberName,
+  });
+
+  final SeniorInviteStatus status;
+  final String? customToken;
+  final String? seniorUid;
+  final String? familyId;
+  final String familyName;
+  final String? personId;
+  final String? memberName;
+}
+
+abstract class InviteRedeemClient {
+  Future<FamilyInviteRedeemResponse> redeemFamilyInvite({
+    required AuthUser user,
+    required String code,
+    required String fallbackPersonId,
+    required String displayName,
+  });
+
+  Future<ClanInviteRedeemResponse> redeemClanInvite({
+    required AuthUser user,
+    required String code,
+    required String fallbackPersonId,
+    required String displayName,
+  });
+
+  Future<SeniorInviteRedeemResponse> redeemSeniorInvite({
+    required String code,
+  });
+}
+
+typedef CallableInvoker = Future<Map<String, dynamic>> Function(
+  String functionName,
+  Map<String, dynamic> payload,
+);
+
+/// Gọi ba hàm Cloud Functions callable vùng `asia-southeast1` để đổi mã mời.
+class CloudFunctionsInviteClient implements InviteRedeemClient {
+  CloudFunctionsInviteClient({
+    FirebaseFunctions? functions,
+    CallableInvoker? caller,
+    this.timeout = const Duration(seconds: 15),
+  })  : _functions = functions,
+        _caller = caller;
+
+  final FirebaseFunctions? _functions;
+  final CallableInvoker? _caller;
+  final Duration timeout;
+
+  static const _region = 'asia-southeast1';
+
+  Future<Map<String, dynamic>> _call(
+    String name,
+    Map<String, dynamic> payload,
+  ) async {
+    try {
+      if (_caller != null) {
+        return await _caller(name, payload).timeout(timeout);
+      }
+      final fn = _functions ?? FirebaseFunctions.instanceFor(region: _region);
+      final callable = fn.httpsCallable(
+        name,
+        options: HttpsCallableOptions(timeout: timeout),
+      );
+      final result = await callable.call<dynamic>(payload).timeout(timeout);
+      return _toMap(result.data);
+    } on InviteCallFailureException {
+      rethrow;
+    } on TimeoutException {
+      throw const InviteCallFailureException(
+        'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
+        code: 'deadline-exceeded',
+      );
+    } on FirebaseFunctionsException catch (e) {
+      throw _mapFunctionsException(e);
+    } catch (e) {
+      final raw = e.toString().toLowerCase();
+      if (raw.contains('socketexception') ||
+          raw.contains('failed host lookup') ||
+          raw.contains('network') ||
+          raw.contains('connection')) {
+        throw const InviteCallFailureException(
+          'Chưa có mạng. Kết nối rồi thử lại.',
+          code: 'unavailable',
+        );
+      }
+      throw const InviteCallFailureException(
+        'Máy chủ đang gặp sự cố khi kiểm tra mã mời. Thử lại sau.',
+        code: 'unknown',
+      );
+    }
+  }
+
+  static InviteCallFailureException _mapFunctionsException(
+    FirebaseFunctionsException e,
+  ) {
+    switch (e.code) {
+      case 'unimplemented':
+      case 'not-found':
+        return InviteCallFailureException(
+          'Máy chủ chưa bật tính năng kiểm tra mã mời. Cập nhật hoặc thử lại sau.',
+          code: e.code,
+        );
+      case 'unavailable':
+      case 'deadline-exceeded':
+        return InviteCallFailureException(
+          'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
+          code: e.code,
+        );
+      case 'unauthenticated':
+        return InviteCallFailureException(
+          'Phiên đăng nhập đã hết. Hãy đăng nhập lại rồi thử lại.',
+          code: e.code,
+        );
+      case 'invalid-argument':
+        return InviteCallFailureException(
+          'Mã mời chưa đúng định dạng. Kiểm tra lại.',
+          code: e.code,
+        );
+      case 'failed-precondition':
+        final msg = e.message?.trim() ?? '';
+        final usable = msg.isNotEmpty &&
+            !msg.startsWith('[') &&
+            msg != 'FAILED_PRECONDITION' &&
+            msg.contains(' ');
+        return InviteCallFailureException(
+          usable
+              ? msg
+              : 'Tài khoản đang ở một gia đình hoặc dòng họ khác. Hãy rời nơi đó trước.',
+          code: e.code,
+        );
+      default:
+        return InviteCallFailureException(
+          'Máy chủ đang gặp sự cố khi kiểm tra mã mời. Thử lại sau.',
+          code: e.code,
+        );
+    }
+  }
+
+  static Map<String, dynamic> _toMap(dynamic raw) {
+    if (raw is Map) {
+      return <String, dynamic>{
+        for (final entry in raw.entries) entry.key.toString(): entry.value,
+      };
+    }
+    throw const InviteCallFailureException(
+      'Máy chủ trả về dữ liệu không hợp lệ. Thử lại sau.',
+      code: 'internal',
+    );
+  }
+
+  static JoinResult _parseJoinResult(Object? raw) => switch (raw) {
+        'joined' => JoinResult.joined,
+        'expired' => JoinResult.expired,
+        'used' => JoinResult.used,
+        'alreadyMember' => JoinResult.alreadyMember,
+        _ => JoinResult.notFound,
+      };
+
+  static SeniorInviteStatus _parseSeniorStatus(Object? raw) => switch (raw) {
+        'joined' => SeniorInviteStatus.joined,
+        'expired' => SeniorInviteStatus.expired,
+        'used' => SeniorInviteStatus.used,
+        'notSeniorInvite' => SeniorInviteStatus.notSeniorInvite,
+        _ => SeniorInviteStatus.notFound,
+      };
+
+  static String? _nonEmptyString(Object? raw) {
+    if (raw is! String) return null;
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  @override
+  Future<FamilyInviteRedeemResponse> redeemFamilyInvite({
+    required AuthUser user,
+    required String code,
+    required String fallbackPersonId,
+    required String displayName,
+  }) async {
+    final data = await _call('redeemFamilyInvite', {
+      'code': code,
+      'personId': fallbackPersonId,
+      'displayName': displayName,
+    });
+    final countRaw = data['memberCount'];
+    return FamilyInviteRedeemResponse(
+      result: _parseJoinResult(data['status']),
+      familyId: _nonEmptyString(data['familyId']),
+      familyName: _nonEmptyString(data['familyName']) ?? 'Gia đình',
+      memberCount: countRaw is num ? countRaw.toInt() : 0,
+      personId: _nonEmptyString(data['personId']),
+      level: _nonEmptyString(data['level']) ?? 'member',
+      memberName: _nonEmptyString(data['memberName']),
+    );
+  }
+
+  @override
+  Future<ClanInviteRedeemResponse> redeemClanInvite({
+    required AuthUser user,
+    required String code,
+    required String fallbackPersonId,
+    required String displayName,
+  }) async {
+    final data = await _call('redeemClanInvite', {
+      'code': code,
+      'personId': fallbackPersonId,
+      'displayName': displayName,
+    });
+    final rawDuties = data['duties'];
+    final duties = rawDuties is List
+        ? [
+            for (final d in rawDuties)
+              if (d != null && '$d'.isNotEmpty) '$d',
+          ]
+        : const <String>[];
+    return ClanInviteRedeemResponse(
+      result: _parseJoinResult(data['status']),
+      clanId: _nonEmptyString(data['clanId']),
+      clanName: _nonEmptyString(data['clanName']) ?? 'Dòng họ',
+      personId: _nonEmptyString(data['personId']),
+      level: _nonEmptyString(data['level']) ?? 'member',
+      duties: duties,
+      branchKey: data['branchKey'] is String ? data['branchKey'] as String : '',
+      memberName: _nonEmptyString(data['memberName']),
+      targetPersonId: _nonEmptyString(data['targetPersonId']),
+    );
+  }
+
+  @override
+  Future<SeniorInviteRedeemResponse> redeemSeniorInvite({
+    required String code,
+  }) async {
+    final data = await _call('redeemSeniorInvite', {'code': code});
+    return SeniorInviteRedeemResponse(
+      status: _parseSeniorStatus(data['status']),
+      customToken: _nonEmptyString(data['customToken']),
+      seniorUid: _nonEmptyString(data['seniorUid']),
+      familyId: _nonEmptyString(data['familyId']),
+      familyName: _nonEmptyString(data['familyName']) ?? 'Gia đình',
+      personId: _nonEmptyString(data['personId']),
+      memberName: _nonEmptyString(data['memberName']),
+    );
+  }
+}
+
+/// Giả lập logic kiểm tra mã mời phía server trên [RemoteStore] cho test.
+class MemoryInviteRedeemClient implements InviteRedeemClient {
+  MemoryInviteRedeemClient({
+    required RemoteStore remote,
+    DateTime Function()? now,
+    String deviceId = 'memory_callable',
+  })  : _remote = remote,
+        _now = now ?? DateTime.now,
+        _deviceId = deviceId;
+
+  final RemoteStore _remote;
+  final DateTime Function() _now;
+  final String _deviceId;
+  int _seniorCounter = 0;
+
+  static String _normalizeCode(String code) => code.trim().toUpperCase();
+
+  static bool _isValidId(String? id) =>
+      id != null &&
+      id.isNotEmpty &&
+      !id.contains('/') &&
+      id != '.' &&
+      id != '..';
+
+  DateTime? _parseExpiry(Map<String, dynamic> invite) {
+    final rawMs = invite['expiresAtMs'];
+    if (rawMs is num) {
+      return DateTime.fromMillisecondsSinceEpoch(rawMs.toInt(), isUtc: true);
+    }
+    final rawIso = invite['expiresAt'];
+    if (rawIso is String) return DateTime.tryParse(rawIso);
+    return null;
+  }
+
+  Future<({String name, int memberCount})> _readFamilySummary(
+    String fid,
+  ) async {
+    var name = 'Gia đình';
+    var memberCount = 0;
+    try {
+      final fam = await _remote.getDoc('families', fid);
+      final rawName = fam?['name'];
+      if (rawName is String && rawName.trim().isNotEmpty) {
+        name = rawName.trim();
+      }
+    } catch (_) {}
+    try {
+      final members = await _remote.fetchAll('families/$fid/members');
+      memberCount = members.length;
+    } catch (_) {}
+    return (name: name, memberCount: memberCount);
+  }
+
+  Future<String> _readClanName(String cid) async {
+    try {
+      final clan = await _remote.getDoc('clans', cid);
+      final rawName = clan?['name'];
+      if (rawName is String && rawName.trim().isNotEmpty) {
+        return rawName.trim();
+      }
+    } catch (_) {}
+    return 'Dòng họ';
+  }
+
+  @override
+  Future<FamilyInviteRedeemResponse> redeemFamilyInvite({
+    required AuthUser user,
+    required String code,
+    required String fallbackPersonId,
+    required String displayName,
+  }) async {
+    final c = _normalizeCode(code);
+    if (!_isValidId(c)) {
+      return const FamilyInviteRedeemResponse(result: JoinResult.notFound);
+    }
+    final invite = await _remote.getDoc('invites', c);
+    final fid = invite?['familyId'];
+    if (invite == null || fid is! String || !_isValidId(fid)) {
+      return const FamilyInviteRedeemResponse(result: JoinResult.notFound);
+    }
+
+    final userDoc = await _remote.getDoc('users', user.uid);
+    final existingFid = userDoc?['familyId'];
+    if (existingFid is String &&
+        _isValidId(existingFid) &&
+        existingFid != fid) {
+      final otherMember =
+          await _remote.getDoc('families/$existingFid/members', user.uid);
+      if (otherMember != null) {
+        throw const InviteCallFailureException(
+          'Tài khoản đang ở một gia đình khác. Hãy rời nhà đó trước.',
+          code: 'failed-precondition',
+        );
+      }
+    }
+
+    final member = await _remote.getDoc('families/$fid/members', user.uid);
+    if (member != null) {
+      final summary = await _readFamilySummary(fid);
+      final existingPerson = member['personId'];
+      final rawLevel = member['level'];
+      return FamilyInviteRedeemResponse(
+        result: JoinResult.alreadyMember,
+        familyId: fid,
+        familyName: summary.name,
+        memberCount: summary.memberCount,
+        personId: existingPerson is String && existingPerson.isNotEmpty
+            ? existingPerson
+            : fallbackPersonId,
+        level: rawLevel == 'admin' || rawLevel == 'senior'
+            ? rawLevel as String
+            : 'member',
+        memberName: member['name'] as String?,
+      );
+    }
+
+    if (invite['presetLevel'] == 'senior') {
+      throw const InviteCallFailureException(
+        'Mã này dùng để ghép máy Ông/Bà, hãy chọn mục Máy của ông bà.',
+        code: 'failed-precondition',
+      );
+    }
+
+    final expiresAt = _parseExpiry(invite);
+    if (expiresAt == null || !expiresAt.isAfter(_now())) {
+      return const FamilyInviteRedeemResponse(result: JoinResult.expired);
+    }
+    final uses = invite['uses'];
+    final maxUses = invite['maxUses'];
+    if (uses is! num || maxUses is! num || uses >= maxUses) {
+      return const FamilyInviteRedeemResponse(result: JoinResult.used);
+    }
+
+    final rawTarget = invite['targetPersonId'];
+    final resolvedPersonId =
+        rawTarget is String && _isValidId(rawTarget) ? rawTarget : fallbackPersonId;
+    final cleanName = displayName.trim().isNotEmpty
+        ? displayName.trim()
+        : (user.displayName?.trim().isNotEmpty == true
+            ? user.displayName!.trim()
+            : (user.email ?? 'Thành viên'));
+
+    await _remote.apply([
+      IncrementOp('invites', c, 'uses', 1),
+      UpsertOp('families/$fid/members', user.uid, {
+        'personId': resolvedPersonId,
+        'name': cleanName,
+        'level': 'member',
+        'joinedAt': _now().toUtc().toIso8601String(),
+        'inviteCode': c,
+      }),
+      UpsertOp('users', user.uid, {'familyId': fid}, merge: true),
+    ], deviceId: _deviceId);
+
+    final summary = await _readFamilySummary(fid);
+    return FamilyInviteRedeemResponse(
+      result: JoinResult.joined,
+      familyId: fid,
+      familyName: summary.name,
+      memberCount: summary.memberCount,
+      personId: resolvedPersonId,
+      level: 'member',
+      memberName: cleanName,
+    );
+  }
+
+  @override
+  Future<ClanInviteRedeemResponse> redeemClanInvite({
+    required AuthUser user,
+    required String code,
+    required String fallbackPersonId,
+    required String displayName,
+  }) async {
+    final c = _normalizeCode(code);
+    if (!_isValidId(c)) {
+      return const ClanInviteRedeemResponse(result: JoinResult.notFound);
+    }
+    final invite = await _remote.getDoc('clanInvites', c);
+    final cid = invite?['clanId'];
+    if (invite == null || cid is! String || !_isValidId(cid)) {
+      return const ClanInviteRedeemResponse(result: JoinResult.notFound);
+    }
+
+    final userDoc = await _remote.getDoc('users', user.uid);
+    final existingCid = userDoc?['clanId'];
+    if (existingCid is String &&
+        _isValidId(existingCid) &&
+        existingCid != cid) {
+      final otherMember =
+          await _remote.getDoc('clans/$existingCid/members', user.uid);
+      if (otherMember != null) {
+        throw const InviteCallFailureException(
+          'Tài khoản đang ở một dòng họ khác. Hãy rời họ đó trước.',
+          code: 'failed-precondition',
+        );
+      }
+    }
+
+    final clanName = await _readClanName(cid);
+    final member = await _remote.getDoc('clans/$cid/members', user.uid);
+    if (member != null) {
+      final rawLevel = member['level'];
+      final rawDuties = member['duties'];
+      final existingPid = member['personId'];
+      return ClanInviteRedeemResponse(
+        result: JoinResult.alreadyMember,
+        clanId: cid,
+        clanName: clanName,
+        personId: existingPid is String && existingPid.isNotEmpty
+            ? existingPid
+            : fallbackPersonId,
+        level: rawLevel == 'admin' || rawLevel == 'manager' || rawLevel == 'viewer'
+            ? rawLevel as String
+            : 'member',
+        duties: rawDuties is List
+            ? [
+                for (final d in rawDuties)
+                  if (d != null && '$d'.isNotEmpty) '$d',
+              ]
+            : const [],
+        branchKey: member['branchKey'] is String
+            ? member['branchKey'] as String
+            : '',
+        memberName: member['name'] as String?,
+      );
+    }
+
+    final expiresAt = _parseExpiry(invite);
+    if (expiresAt == null || !expiresAt.isAfter(_now())) {
+      return const ClanInviteRedeemResponse(result: JoinResult.expired);
+    }
+    final uses = invite['uses'];
+    final maxUses = invite['maxUses'];
+    if (uses is! num || maxUses is! num || uses >= maxUses) {
+      return const ClanInviteRedeemResponse(result: JoinResult.used);
+    }
+
+    final rawPreset = invite['presetLevel'];
+    if (rawPreset != null && rawPreset != 'member' && rawPreset != 'viewer') {
+      throw const InviteCallFailureException(
+        'Mã mời dòng họ không hợp lệ.',
+        code: 'failed-precondition',
+      );
+    }
+    final presetLevel = rawPreset == 'viewer' ? 'viewer' : 'member';
+    final rawTarget = invite['targetPersonId'];
+    final targetPersonId =
+        rawTarget is String && _isValidId(rawTarget) ? rawTarget : null;
+    final resolvedPersonId = targetPersonId ?? fallbackPersonId;
+    final cleanName = displayName.trim().isNotEmpty
+        ? displayName.trim()
+        : (user.displayName?.trim().isNotEmpty == true
+            ? user.displayName!.trim()
+            : (user.email ?? 'Thành viên'));
+
+    await _remote.apply([
+      IncrementOp('clanInvites', c, 'uses', 1),
+      UpsertOp('clans/$cid/members', user.uid, {
+        'personId': resolvedPersonId,
+        'name': cleanName,
+        'level': presetLevel,
+        'duties': const <String>[],
+        'branchKey': '',
+        'joinedAt': _now().toUtc().toIso8601String(),
+        'inviteCode': c,
+      }),
+      UpsertOp('users', user.uid, {'clanId': cid}, merge: true),
+    ], deviceId: _deviceId);
+
+    return ClanInviteRedeemResponse(
+      result: JoinResult.joined,
+      clanId: cid,
+      clanName: clanName,
+      personId: resolvedPersonId,
+      level: presetLevel,
+      duties: const [],
+      branchKey: '',
+      memberName: cleanName,
+      targetPersonId: targetPersonId,
+    );
+  }
+
+  @override
+  Future<SeniorInviteRedeemResponse> redeemSeniorInvite({
+    required String code,
+  }) async {
+    final c = _normalizeCode(code);
+    if (!_isValidId(c)) {
+      return const SeniorInviteRedeemResponse(status: SeniorInviteStatus.notFound);
+    }
+    final invite = await _remote.getDoc('invites', c);
+    final fid = invite?['familyId'];
+    if (invite == null || fid is! String || !_isValidId(fid)) {
+      return const SeniorInviteRedeemResponse(status: SeniorInviteStatus.notFound);
+    }
+    if (invite['presetLevel'] != 'senior') {
+      return const SeniorInviteRedeemResponse(
+        status: SeniorInviteStatus.notSeniorInvite,
+      );
+    }
+    final expiresAt = _parseExpiry(invite);
+    if (expiresAt == null || !expiresAt.isAfter(_now())) {
+      return const SeniorInviteRedeemResponse(status: SeniorInviteStatus.expired);
+    }
+    final uses = invite['uses'];
+    final maxUses = invite['maxUses'];
+    if (uses is! num || maxUses is! num || uses >= maxUses) {
+      return const SeniorInviteRedeemResponse(status: SeniorInviteStatus.used);
+    }
+
+    final rawTarget = invite['targetPersonId'];
+    final hasTarget = rawTarget is String && _isValidId(rawTarget);
+    final suffix = '${_now().microsecondsSinceEpoch}_${++_seniorCounter}';
+    final personId = hasTarget ? rawTarget : 'p_senior_$suffix';
+    final seniorUid = hasTarget ? 'senior_${fid}_$personId' : 'senior_${fid}_$suffix';
+    final rawTargetName = invite['targetName'];
+    final memberName =
+        rawTargetName is String && rawTargetName.trim().isNotEmpty
+            ? rawTargetName.trim()
+            : 'Ông Bà';
+    final summary = await _readFamilySummary(fid);
+
+    await _remote.apply([
+      IncrementOp('invites', c, 'uses', 1),
+      UpsertOp('families/$fid/members', seniorUid, {
+        'personId': personId,
+        'name': memberName,
+        'level': 'senior',
+        'joinedAt': _now().toUtc().toIso8601String(),
+        'inviteCode': c,
+      }),
+      UpsertOp('users', seniorUid, {'familyId': fid}, merge: true),
+    ], deviceId: _deviceId);
+
+    return SeniorInviteRedeemResponse(
+      status: SeniorInviteStatus.joined,
+      customToken: 'mem_senior_token_$seniorUid',
+      seniorUid: seniorUid,
+      familyId: fid,
+      familyName: summary.name,
+      personId: personId,
+      memberName: memberName,
+    );
+  }
+}

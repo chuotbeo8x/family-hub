@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:family_hub/core/auth/auth_service.dart';
 import 'package:family_hub/core/cloud/cloud_family_service.dart';
 import 'package:family_hub/core/cloud/cloud_scope.dart';
+import 'package:family_hub/core/cloud/invite_redeem_client.dart';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
@@ -11,13 +14,47 @@ import 'package:family_hub/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+class _ScriptedFamilyInviteClient implements InviteRedeemClient {
+  Future<FamilyInviteRedeemResponse> Function()? onRedeem;
+
+  @override
+  Future<FamilyInviteRedeemResponse> redeemFamilyInvite({
+    required AuthUser user,
+    required String code,
+    required String fallbackPersonId,
+    required String displayName,
+  }) =>
+      onRedeem!();
+
+  @override
+  Future<ClanInviteRedeemResponse> redeemClanInvite({
+    required AuthUser user,
+    required String code,
+    required String fallbackPersonId,
+    required String displayName,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<SeniorInviteRedeemResponse> redeemSeniorInvite({
+    required String code,
+  }) =>
+      throw UnimplementedError();
+}
+
 class _Device {
-  _Device(this.backend, this.id, {FakeAuthService? auth})
-      : auth = auth ?? FakeAuthService();
+  _Device(
+    this.backend,
+    this.id, {
+    FakeAuthService? auth,
+    InviteRedeemClient? inviteClient,
+  })  : auth = auth ?? FakeAuthService(),
+        _inviteClient = inviteClient;
 
   final MemoryBackend backend;
   final String id;
   final FakeAuthService auth;
+  final InviteRedeemClient? _inviteClient;
   final store = MemoryKeyValueStore();
   late final FamilyHubState state;
   late final MemoryRemoteStore remote;
@@ -41,7 +78,13 @@ class _Device {
   void _wire() {
     remote = MemoryRemoteStore.client(backend, id);
     sync = SyncEngine(state: state, remote: remote, local: store, deviceId: id);
-    family = CloudFamilyService(remote: remote, state: state, sync: sync);
+    family = CloudFamilyService(
+      remote: remote,
+      state: state,
+      sync: sync,
+      inviteClient:
+          _inviteClient ?? MemoryInviteRedeemClient(remote: remote, deviceId: id),
+    );
   }
 
   CloudServices get services =>
@@ -498,5 +541,80 @@ void main() {
 
     await a.sync.stop();
     await b.sync.stop();
+  });
+
+  testWidgets(
+      '11. Lỗi hàm callable khi vào nhà bằng mã mời: hết loading ngay, báo lỗi tiếng Việt, không tạo nhà ngầm',
+      (t) async {
+    final scripted = _ScriptedFamilyInviteClient();
+    final d = _Device(MemoryBackend(), 'A', inviteClient: scripted)..fresh();
+    await _pump(t, d);
+
+    await _tapText(t, 'Vào nhà bằng mã mời');
+    await _tapText(t, 'Tiếp tục với Google');
+    await t.enterText(find.widgetWithText(TextField, 'Họ và tên'), 'Cô Lan');
+    await _tapText(t, 'Tiếp tục');
+    expect(find.text('Vào nhà bằng mã mời'), findsOneWidget);
+
+    await t.enterText(find.widgetWithText(TextField, 'Mã mời'), 'ABC123');
+
+    // 11a. Chưa deploy callable (unimplemented) + kiểm tra trạng thái đang loading rồi tắt ngay.
+    final pending = Completer<FamilyInviteRedeemResponse>();
+    scripted.onRedeem = () => pending.future;
+    await t.tap(find.text('Vào nhà').last);
+    await t.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    pending.completeError(
+      const InviteCallFailureException(
+        'Máy chủ chưa bật tính năng kiểm tra mã mời. Cập nhật hoặc thử lại sau.',
+        code: 'unimplemented',
+      ),
+    );
+    await _settle(t);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(
+      find.text(
+        'Máy chủ chưa bật tính năng kiểm tra mã mời. Cập nhật hoặc thử lại sau.',
+      ),
+      findsOneWidget,
+    );
+    expect(d.state.needsOnboarding, isTrue);
+    expect(d.state.isCloudBound, isFalse);
+    expect(d.state.cloudFamilyId, isNull);
+    expect(await d.store.readJson(FamilyHubState.storageKey), isNull);
+
+    // 11b. Mất mạng / quá thời gian (unavailable) -> hết loading, giữ ở form để thử lại.
+    scripted.onRedeem = () => Future.error(
+          const InviteCallFailureException(
+            'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
+            code: 'unavailable',
+          ),
+        );
+    await _tapText(t, 'Vào nhà');
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(
+      find.text('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'),
+      findsOneWidget,
+    );
+    expect(d.state.needsOnboarding, isTrue);
+    expect(d.state.cloudFamilyId, isNull);
+
+    // 11c. Lỗi nội bộ server (internal) -> hết loading, không tạo nhà ngầm.
+    scripted.onRedeem = () => Future.error(
+          const InviteCallFailureException(
+            'Máy chủ đang gặp sự cố khi kiểm tra mã mời. Thử lại sau.',
+            code: 'internal',
+          ),
+        );
+    await _tapText(t, 'Vào nhà');
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(
+      find.text('Máy chủ đang gặp sự cố khi kiểm tra mã mời. Thử lại sau.'),
+      findsOneWidget,
+    );
+    expect(d.state.needsOnboarding, isTrue);
+    expect(d.state.cloudFamilyId, isNull);
+    expect(await d.store.readJson(FamilyHubState.storageKey), isNull);
   });
 }

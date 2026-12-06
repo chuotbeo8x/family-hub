@@ -27,10 +27,6 @@ service cloud.firestore {
       return /databases/$(database)/documents/families/$(fid)/members/$(uid);
     }
 
-    function invitePath(code) {
-      return /databases/$(database)/documents/invites/$(code);
-    }
-
     function isMember(fid) {
       return signedIn() && exists(memberPath(fid, request.auth.uid));
     }
@@ -65,10 +61,6 @@ service cloud.firestore {
 
     function clanMemberPath(cid, uid) {
       return /databases/$(database)/documents/clans/$(cid)/members/$(uid);
-    }
-
-    function clanInvitePath(code) {
-      return /databases/$(database)/documents/clanInvites/$(code);
     }
 
     function clanPersonPath(cid, pid) {
@@ -184,18 +176,7 @@ service cloud.firestore {
           && !exists(/databases/$(database)/documents/families/$(fid))
           && getAfter(/databases/$(database)/documents/families/$(fid)).data.createdBy == uid;
 
-        // Vào nhà bằng mã mời: cùng lô tăng invites/{code}.uses đúng 1.
-        allow create: if signedIn()
-          && uid == request.auth.uid
-          && request.resource.data.level == 'member'
-          && request.resource.data.keys().hasOnly(
-               ['personId', 'name', 'level', 'joinedAt', 'inviteCode', '_by', '_at'])
-          && validJoin(fid, request.resource.data.inviteCode);
-
         // Rời nhà: tự xoá mình.
-        // Biết trước: ông bà (senior) có thể rời rồi vào lại bằng mã mời để
-        // thành 'member' (thoát giới hạn ghi). Chấp nhận: cần một mã mời còn
-        // hạn của nhà, và quản trị thấy và đổi lại được.
         allow delete: if signedIn() && uid == request.auth.uid;
       }
 
@@ -256,40 +237,12 @@ service cloud.firestore {
           && (coll != 'familyMessages'
               || (request.resource == null && levelOf(fid) != 'senior')
               || (request.resource != null
-                  && request.resource.data.get('channel', '') != 'direct'));
+                  && request.resource.data.get('channel', '') != 'direct'
+                  && (resource == null || resource.data.get('channel', '') != 'direct')));
       }
     }
 
-    function validJoin(fid, code) {
-      let before = get(invitePath(code)).data;
-      let after = getAfter(invitePath(code)).data;
-      return code is string
-        && exists(invitePath(code))
-        && before.familyId == fid
-        && request.time.toMillis() < before.expiresAtMs
-        && after.uses == before.uses + 1
-        && after.uses <= before.maxUses;
-    }
-
     // --- Luật cho Dòng họ (clans/{cid} và clanInvites/{code}) ---
-
-    function validClanJoin(cid, code, level, personId) {
-      let before = get(clanInvitePath(code)).data;
-      let after = getAfter(clanInvitePath(code)).data;
-      return code is string
-        && code.size() > 0
-        && !code.matches('.*/.*')
-        && exists(clanInvitePath(code))
-        && before.clanId == cid
-        && before.presetLevel in ['member', 'viewer']
-        && level == before.presetLevel
-        && (before.get('targetPersonId', null) == null
-            || before.get('targetPersonId', '') == ''
-            || personId == before.targetPersonId)
-        && request.time.toMillis() < before.expiresAtMs
-        && after.uses == before.uses + 1
-        && after.uses <= before.maxUses;
-    }
 
     match /clans/{cid} {
       allow read: if isClanMember(cid);
@@ -330,27 +283,6 @@ service cloud.firestore {
           && request.resource.data.get('branchKey', '') is string
           && !exists(/databases/$(database)/documents/clans/$(cid))
           && getAfter(/databases/$(database)/documents/clans/$(cid)).data.createdBy == uid;
-
-        // Vào họ bằng mã mời: kiểm presetLevel, targetPersonId, duties rỗng, branchKey rỗng.
-        allow create: if signedIn()
-          && uid == request.auth.uid
-          && request.resource.data.keys().hasOnly([
-               'personId', 'name', 'level', 'duties', 'branchKey',
-               'joinedAt', 'inviteCode', '_by', '_at'
-             ])
-          && request.resource.data.get('duties', []) == []
-          && request.resource.data.get('branchKey', '') == ''
-          && request.resource.data.get('inviteCode', '') is string
-          && request.resource.data.get('inviteCode', '') != ''
-          && !request.resource.data.get('inviteCode', '').matches('.*/.*')
-          && request.resource.data.get('personId', '') is string
-          && request.resource.data.get('personId', '') != ''
-          && validClanJoin(
-               cid,
-               request.resource.data.inviteCode,
-               request.resource.data.get('level', ''),
-               request.resource.data.personId
-             );
 
         // Rời họ: tự xoá mình.
         allow delete: if signedIn() && uid == request.auth.uid;
@@ -654,33 +586,34 @@ service cloud.firestore {
     }
 
     match /invites/{code} {
-      allow get: if signedIn();
-      allow list: if false;
+      allow read: if false;
 
-      allow create: if isAdmin(request.resource.data.familyId)
-        && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.uses == 0
-        && request.resource.data.maxUses is int
+      allow create: if signedIn()
+        && request.resource.data.get('familyId', '') is string
+        && request.resource.data.get('familyId', '') != ''
+        && !request.resource.data.get('familyId', '').matches('.*/.*')
+        && isAdmin(request.resource.data.familyId)
+        && request.resource.data.get('createdBy', '') == request.auth.uid
+        && request.resource.data.get('uses', -1) == 0
+        && request.resource.data.get('maxUses', 0) is int
         && request.resource.data.maxUses > 0
-        && request.resource.data.expiresAtMs is int;
+        && request.resource.data.get('expiresAtMs', null) is int
+        && request.resource.data.get('presetLevel', 'member') in ['member', 'senior']
+        && (!('targetPersonId' in request.resource.data)
+            || request.resource.data.targetPersonId == null
+            || (request.resource.data.targetPersonId is string
+                && request.resource.data.targetPersonId.size() > 0
+                && !request.resource.data.targetPersonId.matches('.*/.*')))
+        && (!('targetName' in request.resource.data)
+            || request.resource.data.targetName == null
+            || request.resource.data.targetName is string);
 
-      // Chỉ tăng uses lên 1, khi mình vào nhà trong cùng lô.
-      allow update: if signedIn()
-        && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['uses', '_by', '_at'])
-        && request.resource.data.uses == resource.data.uses + 1
-        && request.resource.data.uses <= resource.data.maxUses
-        && request.time.toMillis() < resource.data.expiresAtMs
-        && !exists(memberPath(resource.data.familyId, request.auth.uid))
-        && getAfter(memberPath(resource.data.familyId, request.auth.uid))
-             .data.inviteCode == code;
-
+      allow update: if false;
       allow delete: if isAdmin(resource.data.familyId);
     }
 
     match /clanInvites/{code} {
-      allow get: if signedIn();
-      allow list: if false;
+      allow read: if false;
 
       allow create: if signedIn()
         && request.resource.data.get('clanId', '') is string
@@ -693,19 +626,14 @@ service cloud.firestore {
         && request.resource.data.get('maxUses', 0) is int
         && request.resource.data.maxUses > 0
         && request.resource.data.get('expiresAtMs', null) is int
-        && request.resource.data.get('presetLevel', '') in ['member', 'viewer'];
+        && request.resource.data.get('presetLevel', '') in ['member', 'viewer']
+        && (!('targetPersonId' in request.resource.data)
+            || request.resource.data.targetPersonId == null
+            || (request.resource.data.targetPersonId is string
+                && request.resource.data.targetPersonId.size() > 0
+                && !request.resource.data.targetPersonId.matches('.*/.*')));
 
-      // Chỉ tăng uses lên 1, khi mình vào họ trong cùng lô.
-      allow update: if signedIn()
-        && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['uses', '_by', '_at'])
-        && request.resource.data.uses == resource.data.uses + 1
-        && request.resource.data.uses <= resource.data.maxUses
-        && request.time.toMillis() < resource.data.expiresAtMs
-        && !exists(clanMemberPath(resource.data.clanId, request.auth.uid))
-        && getAfter(clanMemberPath(resource.data.clanId, request.auth.uid))
-             .data.inviteCode == code;
-
+      allow update: if false;
       allow delete: if signedIn()
         && (resource.data.createdBy == request.auth.uid
             || (isClanMember(resource.data.clanId)

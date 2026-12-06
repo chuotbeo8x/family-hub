@@ -1626,10 +1626,12 @@ describe('Tạo họ, mã mời clanInvites và vào họ', () => {
     );
   });
 
-  it('clanInvites: list bị chặn; get được khi đăng nhập; admin/manager tạo được; người tạo hoặc admin xoá được', async () => {
+  it('clanInvites: list và get bị chặn từ client; admin/manager tạo được không cần get; chặn update/ghi đè; người tạo hoặc admin xoá được', async () => {
     await assertFails(getDocs(collection(db('admin'), 'clanInvites')));
-    await assertSucceeds(getDoc(doc(db('stranger'), 'clanInvites/CGOOD')));
-    await assertSucceeds(getDoc(doc(db('stranger'), 'clanInvites/NOPE')));
+    await assertFails(getDoc(doc(db('stranger'), 'clanInvites/CGOOD')));
+    await assertFails(getDoc(doc(db('stranger'), 'clanInvites/NOPE')));
+    await assertFails(getDoc(doc(db('admin'), 'clanInvites/CGOOD')));
+    await assertFails(getDoc(doc(db('admin'), 'clanInvites/NOPE')));
     await assertSucceeds(getDoc(doc(db('stranger'), 'clans/C1/members/stranger')));
 
     await assertSucceeds(
@@ -1662,6 +1664,19 @@ describe('Tạo họ, mã mời clanInvites và vào họ', () => {
         ...stamp(),
       }),
     );
+    // Chặn ghi đè mã cũ hoặc update từ client (kể cả admin).
+    await assertFails(
+      setDoc(doc(db('admin'), 'clanInvites/CGOOD'), {
+        ...clanInviteDoc('C1', { createdBy: 'admin' }),
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(db('admin'), 'clanInvites/CGOOD'), {
+        uses: increment(1),
+        ...stamp(),
+      }),
+    );
 
     // Xoá mã: người tạo (mgr2 trên CTARGET) hoặc admin C1 được; member/adminC2 bị chặn.
     await assertFails(deleteDoc(doc(db('member'), 'clanInvites/CTARGET')));
@@ -1670,53 +1685,22 @@ describe('Tạo họ, mã mời clanInvites và vào họ', () => {
     await assertSucceeds(deleteDoc(doc(db('admin'), 'clanInvites/CGOOD')));
   });
 
-  it('vào họ bằng mã: kiểm presetLevel, targetPersonId, hạn dùng, lượt dùng và không nâng quyền/chi', async () => {
-    await assertSucceeds(joinClanBatch(db('joiner'), 'joiner', 'CGOOD', 'C1'));
-    await assertSucceeds(
+  it('chặn client tự vào họ bằng mã mời vòng ngoài Cloud Function callable', async () => {
+    await assertFails(joinClanBatch(db('joiner'), 'joiner', 'CGOOD', 'C1'));
+    await assertFails(
       joinClanBatch(db('vjoin'), 'vjoin', 'CVIEW', 'C1', { level: 'viewer' }),
     );
-    await assertSucceeds(
+    await assertFails(
       joinClanBatch(db('tjoin'), 'tjoin', 'CTARGET', 'C1', {
         personId: 'p_c2',
       }),
     );
-
-    // Mã viewer mà đặt member -> chặn.
     await assertFails(
-      joinClanBatch(db('bad1'), 'bad1', 'CVIEW', 'C1', { level: 'member' }),
-    );
-    // Mã targetPersonId mà đặt personId khác -> chặn.
-    await assertFails(
-      joinClanBatch(db('bad2'), 'bad2', 'CTARGET', 'C1', {
-        personId: 'p_wrong',
+      setDoc(doc(db('joiner'), 'clans/C1/members/joiner'), {
+        ...clanMemberDoc('member', { personId: 'p_joiner' }),
+        inviteCode: 'CGOOD',
+        ...stamp(),
       }),
-    );
-    // Tự đặt admin / manager / duties / branchKey / trường lạ -> chặn.
-    await assertFails(
-      joinClanBatch(db('bad3'), 'bad3', 'CGOOD', 'C1', { level: 'admin' }),
-    );
-    await assertFails(
-      joinClanBatch(db('bad4'), 'bad4', 'CGOOD', 'C1', { level: 'manager' }),
-    );
-    await assertFails(
-      joinClanBatch(db('bad5'), 'bad5', 'CGOOD', 'C1', {
-        duties: ['treasurer'],
-      }),
-    );
-    await assertFails(
-      joinClanBatch(db('bad6'), 'bad6', 'CGOOD', 'C1', { branchKey: 'chi 2' }),
-    );
-    await assertFails(
-      joinClanBatch(db('bad7'), 'bad7', 'CGOOD', 'C1', {
-        extra: { isOwner: true },
-      }),
-    );
-    // Mã hết hạn / hết lượt / họ khác / delta != 1 / tăng riêng lẻ -> chặn.
-    await assertFails(joinClanBatch(db('bad8'), 'bad8', 'COLD', 'C1'));
-    await assertFails(joinClanBatch(db('bad9'), 'bad9', 'CFULL', 'C1'));
-    await assertFails(joinClanBatch(db('bad10'), 'bad10', 'COTHER', 'C1'));
-    await assertFails(
-      joinClanBatch(db('bad11'), 'bad11', 'CGOOD', 'C1', { delta: 2 }),
     );
     await assertFails(
       updateDoc(doc(db('bad12'), 'clanInvites/CGOOD'), {
@@ -1729,12 +1713,25 @@ describe('Tạo họ, mã mời clanInvites và vào họ', () => {
 
 describe('Con trỏ users/{uid} hai không gian', () => {
   it('thêm clanId mà giữ familyId, và rời một bên (null) mà giữ bên kia được phép', async () => {
-    // famOnly vào họ C1 bằng mã mời với merge: true -> giữ nguyên familyId: 'F1'.
+    // Sau khi callable thêm famOnly vào clans/C1/members, user cập nhật users/famOnly với merge: true -> giữ nguyên familyId: 'F1'.
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const f = ctx.firestore() as unknown as Firestore;
+      await setDoc(
+        doc(f, 'clans/C1/members/famOnly'),
+        clanMemberDoc('member', { personId: 'p_fam_only' }),
+      );
+    });
     await assertSucceeds(
-      joinClanBatch(db('famOnly'), 'famOnly', 'CGOOD', 'C1', {
-        mergeUser: true,
-      }),
+      setDoc(
+        doc(db('famOnly'), 'users/famOnly'),
+        { clanId: 'C1', ...stamp() },
+        { merge: true },
+      ),
     );
+    const mergedUser = await getDoc(doc(db('famOnly'), 'users/famOnly'));
+    if (mergedUser.data()?.familyId !== 'F1' || mergedUser.data()?.clanId !== 'C1') {
+      throw new Error('Phải giữ nguyên familyId khi merge clanId');
+    }
 
     // dual (có cả F1 và C1): xoá familyId: null mà giữ clanId được; xoá clanId: null mà giữ familyId được.
     await assertSucceeds(
@@ -1792,10 +1789,23 @@ describe('Con trỏ users/{uid} hai không gian', () => {
       await deleteDoc(doc(f, 'families/F1/members/dual'));
     });
 
-    // dual vẫn xoá clanId (rời họ giữ familyId stale) hoặc nối sang C2 qua merge: true được.
+    // dual vẫn xoá clanId (rời họ giữ familyId stale) hoặc nối sang C2 (sau khi được adminC2/callable thêm vào C2) qua merge: true được.
     const d = db('dual');
     await assertSucceeds(
-      joinClanBatch(d, 'dual', 'COTHER', 'C2', { mergeUser: true }),
+      setDoc(
+        doc(db('adminC2'), 'clans/C2/members/dual'),
+        {
+          ...clanMemberDoc('member', { personId: 'p_dual_c2' }),
+          ...stamp(),
+        },
+      ),
+    );
+    await assertSucceeds(
+      setDoc(
+        doc(d, 'users/dual'),
+        { clanId: 'C2', ...stamp() },
+        { merge: true },
+      ),
     );
     await assertSucceeds(
       setDoc(

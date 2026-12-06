@@ -3,3 +3,4 @@ import { setGlobalOptions } from 'firebase-functions/v2';
 setGlobalOptions({ region: 'asia-southeast1' });
 
 export * from './lunar';
+export * from './invites';

@@ -488,6 +488,7 @@ Future<bool> showRedeemInviteSheet(
   final phoneCtrl = TextEditingController(
       text: state.isNewUser ? '' : state.userProfile.phone);
   String? selectedTargetPersonId;
+  String? cloudError;
   var succeeded = false;
   var busy = false;
 
@@ -556,7 +557,7 @@ Future<bool> showRedeemInviteSheet(
                 TextField(
                   controller: codeCtrl,
                   textCapitalization: TextCapitalization.characters,
-                  onChanged: (_) => setSheetState(() {}),
+                  onChanged: (_) => setSheetState(() => cloudError = null),
                   style: const TextStyle(
                     fontSize: HubFontSize.title,
                     fontWeight: FontWeight.w700,
@@ -578,7 +579,7 @@ Future<bool> showRedeemInviteSheet(
                     final code = await scanInviteQr(ctx);
                     if (code == null) return;
                     codeCtrl.text = code;
-                    setSheetState(() {});
+                    setSheetState(() => cloudError = null);
                   },
                 ),
                 if (activeLocalCodes.isNotEmpty) ...[
@@ -611,7 +612,7 @@ Future<bool> showRedeemInviteSheet(
                         ),
                         onPressed: () {
                           codeCtrl.text = inv.code;
-                          setSheetState(() {});
+                          setSheetState(() => cloudError = null);
                         },
                       );
                     }).toList(),
@@ -699,16 +700,49 @@ Future<bool> showRedeemInviteSheet(
                     ),
                   ],
                 ],
+                if (cloudError != null) ...[
+                  const SizedBox(height: HubSpacing.sm),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.error_outline_rounded,
+                        size: 18,
+                        color: AppTheme.accentText(ctx, AppTheme.loveRose),
+                      ),
+                      const SizedBox(width: HubSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          cloudError!,
+                          style: TextStyle(
+                            fontSize: HubFontSize.small,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.accentText(ctx, AppTheme.loveRose),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: HubSpacing.md),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(double.infinity, 50),
                   ),
-                  icon: Icon(
-                    seniorModeOnly
-                        ? Icons.elderly_rounded
-                        : Icons.how_to_reg_rounded,
-                  ),
+                  icon: busy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Icon(
+                          seniorModeOnly
+                              ? Icons.elderly_rounded
+                              : Icons.how_to_reg_rounded,
+                        ),
                   label: Text(
                     seniorModeOnly ? 'Ghép máy ngay' : 'Xác nhận gia nhập',
                   ),
@@ -733,15 +767,15 @@ Future<bool> showRedeemInviteSheet(
                               !isLocalPrefix &&
                               cloud?.clan != null) {
                             if (normalizedCode.isEmpty) {
-                              showHubSnackBar(
-                                ctx,
-                                'Nhập mã mời.',
-                                icon: Icons.error_outline_rounded,
-                                accentColor: AppTheme.loveRose,
+                              setSheetState(
+                                () => cloudError = 'Nhập mã mời.',
                               );
                               return;
                             }
-                            setSheetState(() => busy = true);
+                            setSheetState(() {
+                              busy = true;
+                              cloudError = null;
+                            });
                             try {
                               AuthUser? user = cloud!.auth.currentUser;
                               if (user == null || state.cloudSessionExpired) {
@@ -787,19 +821,13 @@ Future<bool> showRedeemInviteSheet(
                                 }
                                 return;
                               }
-                              showHubSnackBar(
-                                ctx,
-                                clanJoinResultMessage(result),
-                                icon: Icons.error_outline_rounded,
-                                accentColor: AppTheme.loveRose,
+                              setSheetState(
+                                () => cloudError = clanJoinResultMessage(result),
                               );
                             } catch (e) {
                               if (ctx.mounted) {
-                                showHubSnackBar(
-                                  ctx,
-                                  cloudErrorMessage(e),
-                                  icon: Icons.error_outline_rounded,
-                                  accentColor: AppTheme.loveRose,
+                                setSheetState(
+                                  () => cloudError = cloudErrorMessage(e),
                                 );
                               }
                             } finally {

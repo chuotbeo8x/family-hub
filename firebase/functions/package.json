@@ -8,7 +8,8 @@
   },
   "scripts": {
     "build": "tsc",
-    "test": "vitest run",
+    "test": "cd .. && firebase emulators:exec --only firestore,auth --project demo-familyhub \"npm --prefix functions run test:only\"",
+    "test:only": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {

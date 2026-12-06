@@ -1,0 +1,445 @@
+import { getApps, initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
+import functionsTest from 'firebase-functions-test';
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import {
+  redeemClanInvite,
+  redeemFamilyInvite,
+  redeemSeniorInvite,
+} from '../src/invites';
+
+const PROJECT_ID = 'demo-familyhub';
+const DAY = 24 * 60 * 60 * 1000;
+
+if (getApps().length === 0) {
+  initializeApp({ projectId: PROJECT_ID });
+}
+
+const fft = functionsTest({ projectId: PROJECT_ID });
+const db = getFirestore();
+
+const callRedeemFamily = fft.wrap(redeemFamilyInvite);
+const callRedeemClan = fft.wrap(redeemClanInvite);
+const callRedeemSenior = fft.wrap(redeemSeniorInvite);
+
+function makeRequest<T>(data: T, uid?: string, displayName = 'Người Thử') {
+  return {
+    data,
+    auth: uid
+      ? ({
+          uid,
+          token: {
+            uid,
+            name: displayName,
+            email: `${uid}@example.com`,
+          },
+          rawToken: 'emulator-token',
+        } as never)
+      : undefined,
+    rawRequest: {} as never,
+    acceptsStreaming: false,
+  };
+}
+
+async function clearEmulatorFirestore(): Promise<void> {
+  const host = process.env.FIRESTORE_EMULATOR_HOST;
+  if (!host) {
+    throw new Error('Thiếu FIRESTORE_EMULATOR_HOST (phải chạy qua Firebase Emulator)');
+  }
+  const resp = await fetch(
+    `http://${host}/emulator/v1/projects/${PROJECT_ID}/databases/(default)/documents`,
+    { method: 'DELETE' },
+  );
+  if (!resp.ok) {
+    throw new Error(`Không xoá được dữ liệu Firestore Emulator: ${resp.status}`);
+  }
+}
+
+describe('Cloud Functions invites.ts', () => {
+  beforeAll(() => {
+    if (!process.env.FIRESTORE_EMULATOR_HOST) {
+      throw new Error('Cần chạy với FIRESTORE_EMULATOR_HOST');
+    }
+    if (!process.env.FIREBASE_AUTH_EMULATOR_HOST) {
+      throw new Error('Cần chạy với FIREBASE_AUTH_EMULATOR_HOST');
+    }
+  });
+
+  beforeEach(async () => {
+    await clearEmulatorFirestore();
+  });
+
+  afterAll(() => {
+    fft.cleanup();
+  });
+
+  test('redeemFamilyInvite vào nhà hợp lệ tăng uses lên 1, ghi members/{uid} và users/{uid}.familyId', async () => {
+    const now = Date.now();
+    await db.doc('families/F1').set({
+      name: 'Nhà Họ Nguyễn',
+      createdBy: 'u_admin',
+      createdAt: new Date(now).toISOString(),
+    });
+    await db.doc('families/F1/members/u_admin').set({
+      personId: 'p_admin',
+      name: 'Bố A',
+      level: 'admin',
+      joinedAt: new Date(now).toISOString(),
+    });
+    await db.doc('invites/FAM001').set({
+      familyId: 'F1',
+      createdBy: 'u_admin',
+      expiresAt: new Date(now + 7 * DAY).toISOString(),
+      expiresAtMs: now + 7 * DAY,
+      maxUses: 5,
+      uses: 0,
+      presetLevel: 'member',
+    });
+
+    const res = await callRedeemFamily(
+      makeRequest(
+        { code: ' fam001 ', personId: 'p_joiner', displayName: 'Cô Lan' },
+        'u_joiner',
+      ),
+    );
+
+    expect(res).toEqual({
+      status: 'joined',
+      familyId: 'F1',
+      familyName: 'Nhà Họ Nguyễn',
+      memberCount: 2,
+      personId: 'p_joiner',
+      level: 'member',
+      memberName: 'Cô Lan',
+    });
+
+    const inviteSnap = await db.doc('invites/FAM001').get();
+    expect(inviteSnap.data()?.uses).toBe(1);
+
+    const memberSnap = await db.doc('families/F1/members/u_joiner').get();
+    expect(memberSnap.exists).toBe(true);
+    expect(memberSnap.data()).toMatchObject({
+      personId: 'p_joiner',
+      name: 'Cô Lan',
+      level: 'member',
+      inviteCode: 'FAM001',
+    });
+
+    const userSnap = await db.doc('users/u_joiner').get();
+    expect(userSnap.data()?.familyId).toBe('F1');
+  });
+
+  test('redeemFamilyInvite trả về notFound, expired, used, alreadyMember và từ chối nếu user đang ở nhà khác', async () => {
+    const now = Date.now();
+    await db.doc('families/F1').set({ name: 'Nhà 1', createdBy: 'u_admin' });
+    await db.doc('families/F1/members/u_admin').set({
+      personId: 'p_admin',
+      name: 'Admin 1',
+      level: 'admin',
+      joinedAt: new Date(now).toISOString(),
+    });
+    await db.doc('families/F1/members/u_existing').set({
+      personId: 'p_existing',
+      name: 'Thành viên cũ',
+      level: 'member',
+      joinedAt: new Date(now).toISOString(),
+    });
+
+    await db.doc('families/F2').set({ name: 'Nhà 2', createdBy: 'u_other_fam' });
+    await db.doc('families/F2/members/u_other_fam').set({
+      personId: 'p_other_fam',
+      name: 'Chủ Nhà 2',
+      level: 'admin',
+      joinedAt: new Date(now).toISOString(),
+    });
+    await db.doc('users/u_other_fam').set({ familyId: 'F2' });
+
+    // Con trỏ bị stale (admin nhà F2 đã xoá u_stale khỏi F2/members) -> vẫn cho vào F1.
+    await db.doc('users/u_stale').set({ familyId: 'F2' });
+
+    await db.doc('invites/OLD111').set({
+      familyId: 'F1',
+      createdBy: 'u_admin',
+      expiresAt: new Date(now - 1000).toISOString(),
+      expiresAtMs: now - 1000,
+      maxUses: 5,
+      uses: 0,
+    });
+    await db.doc('invites/FULL11').set({
+      familyId: 'F1',
+      createdBy: 'u_admin',
+      expiresAt: new Date(now + DAY).toISOString(),
+      expiresAtMs: now + DAY,
+      maxUses: 1,
+      uses: 1,
+    });
+    await db.doc('invites/GOOD11').set({
+      familyId: 'F1',
+      createdBy: 'u_admin',
+      expiresAt: new Date(now + DAY).toISOString(),
+      expiresAtMs: now + DAY,
+      maxUses: 5,
+      uses: 0,
+    });
+
+    expect(
+      await callRedeemFamily(makeRequest({ code: 'NOPE99', personId: 'p1', displayName: 'X' }, 'u1')),
+    ).toEqual({ status: 'notFound' });
+
+    expect(
+      await callRedeemFamily(makeRequest({ code: 'OLD111', personId: 'p1', displayName: 'X' }, 'u1')),
+    ).toEqual({ status: 'expired' });
+
+    expect(
+      await callRedeemFamily(makeRequest({ code: 'FULL11', personId: 'p1', displayName: 'X' }, 'u1')),
+    ).toEqual({ status: 'used' });
+
+    // alreadyMember được kiểm tra trước cả used và không làm tăng uses.
+    const already = await callRedeemFamily(
+      makeRequest({ code: 'FULL11', personId: 'p_fallback', displayName: 'Ignored' }, 'u_existing'),
+    );
+    expect(already).toMatchObject({
+      status: 'alreadyMember',
+      familyId: 'F1',
+      familyName: 'Nhà 1',
+      memberCount: 2,
+      personId: 'p_existing',
+      level: 'member',
+      memberName: 'Thành viên cũ',
+    });
+    expect((await db.doc('invites/FULL11').get()).data()?.uses).toBe(1);
+
+    // Đang là thành viên nhà F2 -> từ chối failed-precondition.
+    await expect(
+      callRedeemFamily(
+        makeRequest({ code: 'GOOD11', personId: 'p_other_fam', displayName: 'Chủ Nhà 2' }, 'u_other_fam'),
+      ),
+    ).rejects.toMatchObject({ code: 'failed-precondition' });
+    expect((await db.doc('invites/GOOD11').get()).data()?.uses).toBe(0);
+
+    // Con trỏ stale -> vẫn vào được F1 và cập nhật users/u_stale.familyId = 'F1'.
+    const staleJoined = await callRedeemFamily(
+      makeRequest({ code: 'GOOD11', personId: 'p_stale', displayName: 'Người Stale' }, 'u_stale'),
+    );
+    expect(staleJoined).toMatchObject({ status: 'joined', familyId: 'F1' });
+    expect((await db.doc('users/u_stale').get()).data()?.familyId).toBe('F1');
+  });
+
+  test('redeemClanInvite áp đúng presetLevel member hoặc viewer, giữ branchKey rỗng và targetPersonId, từ chối nếu đang ở họ khác', async () => {
+    const now = Date.now();
+    await db.doc('clans/C1').set({ name: 'Họ Trần', createdBy: 'u_c_admin' });
+    await db.doc('clans/C1/members/u_c_admin').set({
+      personId: 'p_c_admin',
+      name: 'Admin Họ',
+      level: 'admin',
+      duties: [],
+      branchKey: 'chi 1',
+      joinedAt: new Date(now).toISOString(),
+    });
+    await db.doc('clans/C2').set({ name: 'Họ Lê', createdBy: 'u_other_clan' });
+    await db.doc('clans/C2/members/u_other_clan').set({
+      personId: 'p_other_clan',
+      name: 'Thành viên C2',
+      level: 'member',
+      duties: [],
+      branchKey: '',
+      joinedAt: new Date(now).toISOString(),
+    });
+    await db.doc('users/u_other_clan').set({ clanId: 'C2' });
+
+    await db.doc('clanInvites/CLANV1').set({
+      clanId: 'C1',
+      createdBy: 'u_c_admin',
+      expiresAt: new Date(now + DAY).toISOString(),
+      expiresAtMs: now + DAY,
+      maxUses: 10,
+      uses: 0,
+      presetLevel: 'viewer',
+    });
+    await db.doc('clanInvites/CLANTG').set({
+      clanId: 'C1',
+      createdBy: 'u_c_admin',
+      expiresAt: new Date(now + DAY).toISOString(),
+      expiresAtMs: now + DAY,
+      maxUses: 1,
+      uses: 0,
+      presetLevel: 'member',
+      targetPersonId: 'p_target_node',
+    });
+
+    const viewerRes = await callRedeemClan(
+      makeRequest({ code: 'CLANV1', personId: 'p_v', displayName: 'Khách Xem' }, 'u_viewer'),
+    );
+    expect(viewerRes).toEqual({
+      status: 'joined',
+      clanId: 'C1',
+      clanName: 'Họ Trần',
+      personId: 'p_v',
+      level: 'viewer',
+      duties: [],
+      branchKey: '',
+      memberName: 'Khách Xem',
+      targetPersonId: null,
+    });
+    expect((await db.doc('clans/C1/members/u_viewer').get()).data()).toMatchObject({
+      level: 'viewer',
+      duties: [],
+      branchKey: '',
+    });
+
+    const targetRes = await callRedeemClan(
+      makeRequest({ code: 'CLANTG', personId: 'p_local_ignored', displayName: 'Cháu Đích' }, 'u_target'),
+    );
+    expect(targetRes).toEqual({
+      status: 'joined',
+      clanId: 'C1',
+      clanName: 'Họ Trần',
+      personId: 'p_target_node',
+      level: 'member',
+      duties: [],
+      branchKey: '',
+      memberName: 'Cháu Đích',
+      targetPersonId: 'p_target_node',
+    });
+    expect((await db.doc('clans/C1/members/u_target').get()).data()).toMatchObject({
+      personId: 'p_target_node',
+      level: 'member',
+      duties: [],
+      branchKey: '',
+    });
+
+    await expect(
+      callRedeemClan(
+        makeRequest({ code: 'CLANV1', personId: 'p_other', displayName: 'Khác Họ' }, 'u_other_clan'),
+      ),
+    ).rejects.toMatchObject({ code: 'failed-precondition' });
+  });
+
+  test('hai người dùng đồng thời mã còn 1 lượt cuối: chỉ 1 người vào được, người thứ 2 nhận used', async () => {
+    const now = Date.now();
+    await db.doc('families/F1').set({ name: 'Nhà Tranh Chấp', createdBy: 'u_admin' });
+    await db.doc('families/F1/members/u_admin').set({
+      personId: 'p_admin',
+      name: 'Admin',
+      level: 'admin',
+      joinedAt: new Date(now).toISOString(),
+    });
+    await db.doc('invites/LAST01').set({
+      familyId: 'F1',
+      createdBy: 'u_admin',
+      expiresAt: new Date(now + DAY).toISOString(),
+      expiresAtMs: now + DAY,
+      maxUses: 1,
+      uses: 0,
+      presetLevel: 'member',
+    });
+
+    const [r1, r2] = await Promise.all([
+      callRedeemFamily(makeRequest({ code: 'LAST01', personId: 'p_1', displayName: 'Người 1' }, 'u_1')),
+      callRedeemFamily(makeRequest({ code: 'LAST01', personId: 'p_2', displayName: 'Người 2' }, 'u_2')),
+    ]);
+
+    const statuses = [r1.status, r2.status].sort();
+    expect(statuses).toEqual(['joined', 'used']);
+
+    const inviteSnap = await db.doc('invites/LAST01').get();
+    expect(inviteSnap.data()?.uses).toBe(1);
+
+    const membersSnap = await db.collection('families/F1/members').get();
+    expect(membersSnap.size).toBe(2);
+  });
+
+  test('redeemSeniorInvite chỉ chấp nhận mã presetLevel == senior, cấp level senior và không tăng uses khi nhập nhầm mã thường', async () => {
+    const now = Date.now();
+    await db.doc('families/F1').set({ name: 'Nhà Nội', createdBy: 'u_admin' });
+    await db.doc('families/F1/members/u_admin').set({
+      personId: 'p_admin',
+      name: 'Admin',
+      level: 'admin',
+      joinedAt: new Date(now).toISOString(),
+    });
+    await db.doc('invites/NORM01').set({
+      familyId: 'F1',
+      createdBy: 'u_admin',
+      expiresAt: new Date(now + DAY).toISOString(),
+      expiresAtMs: now + DAY,
+      maxUses: 5,
+      uses: 0,
+      presetLevel: 'member',
+    });
+    await db.doc('invites/SEN001').set({
+      familyId: 'F1',
+      createdBy: 'u_admin',
+      expiresAt: new Date(now + 30 * 60 * 1000).toISOString(),
+      expiresAtMs: now + 30 * 60 * 1000,
+      maxUses: 1,
+      uses: 0,
+      presetLevel: 'senior',
+      targetPersonId: 'p_ong',
+      targetName: 'Ông Nội',
+    });
+    await db.doc('invites/SEN002').set({
+      familyId: 'F1',
+      createdBy: 'u_admin',
+      expiresAt: new Date(now + 30 * 60 * 1000).toISOString(),
+      expiresAtMs: now + 30 * 60 * 1000,
+      maxUses: 2,
+      uses: 0,
+      presetLevel: 'senior',
+    });
+
+    // Nhập nhầm mã member thường -> notSeniorInvite và không tăng uses.
+    const wrongType = await callRedeemSenior(makeRequest({ code: 'NORM01' }));
+    expect(wrongType).toEqual({ status: 'notSeniorInvite' });
+    expect((await db.doc('invites/NORM01').get()).data()?.uses).toBe(0);
+
+    // Dùng mã senior có gắn targetPersonId (không cần đăng nhập trước).
+    const seniorRes = await callRedeemSenior(makeRequest({ code: 'sen001' }));
+    expect(seniorRes.status).toBe('joined');
+    expect(seniorRes.familyId).toBe('F1');
+    expect(seniorRes.familyName).toBe('Nhà Nội');
+    expect(seniorRes.personId).toBe('p_ong');
+    expect(seniorRes.memberName).toBe('Ông Nội');
+    expect(seniorRes.seniorUid).toBe('senior_F1_p_ong');
+    expect(typeof seniorRes.customToken).toBe('string');
+    expect(seniorRes.customToken.length).toBeGreaterThan(20);
+
+    // Custom token đăng nhập được trên Auth Emulator với đúng seniorUid.
+    const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST!;
+    const signInResp = await fetch(
+      `http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=fake-api-key`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: seniorRes.customToken, returnSecureToken: true }),
+      },
+    );
+    expect(signInResp.ok).toBe(true);
+    const signInJson = (await signInResp.json()) as { idToken: string };
+    const decoded = await getAuth().verifyIdToken(signInJson.idToken);
+    expect(decoded.uid).toBe('senior_F1_p_ong');
+
+    const seniorMember = await db.doc('families/F1/members/senior_F1_p_ong').get();
+    expect(seniorMember.data()).toMatchObject({
+      personId: 'p_ong',
+      name: 'Ông Nội',
+      level: 'senior',
+      inviteCode: 'SEN001',
+    });
+    expect((await db.doc('users/senior_F1_p_ong').get()).data()?.familyId).toBe('F1');
+
+    // Dùng lại mã SEN001 đã maxUses: 1 -> used.
+    expect(await callRedeemSenior(makeRequest({ code: 'SEN001' }))).toEqual({
+      status: 'used',
+    });
+
+    // Hai máy dùng mã senior KHÔNG có targetPersonId -> sinh 2 seniorUid khác nhau, không đè nhau.
+    const sA = await callRedeemSenior(makeRequest({ code: 'SEN002' }));
+    const sB = await callRedeemSenior(makeRequest({ code: 'SEN002' }));
+    expect(sA.status).toBe('joined');
+    expect(sB.status).toBe('joined');
+    expect(sA.seniorUid).not.toBe(sB.seniorUid);
+    expect(sA.personId).not.toBe(sB.personId);
+  });
+});

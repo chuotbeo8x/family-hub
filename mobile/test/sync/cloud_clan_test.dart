@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:family_hub/core/auth/auth_service.dart';
 import 'package:family_hub/core/cloud/cloud_clan_service.dart';
 import 'package:family_hub/core/cloud/cloud_family_service.dart';
+import 'package:family_hub/core/cloud/invite_redeem_client.dart';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
@@ -148,6 +149,94 @@ class _JoinRuleCheckingRemote implements RemoteStore {
       _inner.getDoc(path, id);
 }
 
+class _ClanInviteRulesRemote implements RemoteStore {
+  _ClanInviteRulesRemote(this._inner);
+  final RemoteStore _inner;
+
+  @override
+  Future<void> apply(List<RemoteOp> ops, {required String deviceId}) async {
+    for (final op in ops) {
+      if (op is UpsertOp && op.path == 'clanInvites') {
+        final existing = await _inner.getDoc('clanInvites', op.id);
+        if (existing != null) {
+          throw const RemotePermissionException(
+            'clanInvites: allow update: if false',
+          );
+        }
+      }
+    }
+    return _inner.apply(ops, deviceId: deviceId);
+  }
+
+  @override
+  Stream<List<RemoteChange>> watch(
+    String collectionPath, {
+    QueryFilter? filter,
+  }) =>
+      _inner.watch(collectionPath, filter: filter);
+
+  @override
+  Future<Map<String, Map<String, dynamic>>> fetchAll(
+    String path, {
+    bool serverOnly = false,
+    QueryFilter? filter,
+  }) =>
+      _inner.fetchAll(path, serverOnly: serverOnly, filter: filter);
+
+  @override
+  Future<Map<String, dynamic>?> getDoc(String path, String id) {
+    if (path == 'clanInvites') {
+      return Future.error(
+        const RemotePermissionException('clanInvites: allow get: if false'),
+      );
+    }
+    return _inner.getDoc(path, id);
+  }
+}
+
+class _SpyClanInviteClient implements InviteRedeemClient {
+  String? lastCode;
+  String? lastDisplayName;
+
+  @override
+  Future<FamilyInviteRedeemResponse> redeemFamilyInvite({
+    required AuthUser user,
+    required String code,
+    required String fallbackPersonId,
+    required String displayName,
+  }) {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<ClanInviteRedeemResponse> redeemClanInvite({
+    required AuthUser user,
+    required String code,
+    required String fallbackPersonId,
+    required String displayName,
+  }) async {
+    lastCode = code;
+    lastDisplayName = displayName;
+    return ClanInviteRedeemResponse(
+      result: JoinResult.joined,
+      clanId: 'c_spy_1',
+      clanName: 'Họ Spy',
+      personId: fallbackPersonId,
+      level: 'viewer',
+      duties: const [],
+      branchKey: '',
+      memberName: displayName,
+    );
+  }
+
+  @override
+  Future<SeniorInviteRedeemResponse> redeemSeniorInvite({
+    required String code,
+  }) {
+    throw UnimplementedError();
+  }
+}
+
 class _ClanDevice {
   _ClanDevice(this.id, this.backend, this.clock, {String? uid})
       : user = AuthUser(uid: uid ?? 'uid_$id', displayName: 'Người $id');
@@ -183,10 +272,16 @@ class _ClanDevice {
         selfPersonId: () => state.myClanPersonId,
       ),
     );
+    final inviteClient = MemoryInviteRedeemClient(
+      remote: remote,
+      now: clock.call,
+      deviceId: id,
+    );
     familyCloud = CloudFamilyService(
       remote: remote,
       state: state,
       sync: familySync,
+      inviteClient: inviteClient,
       now: clock.call,
       random: random,
     );
@@ -194,6 +289,7 @@ class _ClanDevice {
       remote: remote,
       state: state,
       clanSync: clanSync,
+      inviteClient: inviteClient,
       now: clock.call,
       random: random,
     );
@@ -507,13 +603,14 @@ void main() {
       expect(member!['level'], 'viewer');
     });
 
-    test('chỉ admin hoặc manager tạo được mã; mã trùng tự đổi mã khác',
+    test('chỉ admin hoặc manager tạo được mã; mã trùng tự đổi mã khác mà không gọi getDoc trên clanInvites',
         () async {
       await expectLater(a.clanCloud.createClanInvite(), throwsStateError);
       final cid = await a.clanCloud.createClan(a.user);
+      final guardedRemote = _ClanInviteRulesRemote(a.remote);
 
       final first = CloudClanService(
-        remote: a.remote,
+        remote: guardedRemote,
         state: a.state,
         clanSync: a.clanSync,
         now: clock.call,
@@ -521,7 +618,7 @@ void main() {
       );
       expect(await first.createClanInvite(), 'AAAAAA');
       final second = CloudClanService(
-        remote: a.remote,
+        remote: guardedRemote,
         state: a.state,
         clanSync: a.clanSync,
         now: clock.call,
@@ -532,6 +629,29 @@ void main() {
 
       await b.clanCloud.joinClanWithCode(b.user, 'AAAAAA');
       await expectLater(b.clanCloud.createClanInvite(), throwsStateError);
+    });
+
+    test('joinClanWithCode gọi qua InviteRedeemClient', () async {
+      final spy = _SpyClanInviteClient();
+      final c = _ClanDevice('SPY_CLAN', backend, clock)..createFresh();
+      final spyClan = CloudClanService(
+        remote: c.remote,
+        state: c.state,
+        clanSync: c.clanSync,
+        inviteClient: spy,
+        now: clock.call,
+      );
+      final res = await spyClan.joinClanWithCode(
+        c.user,
+        ' clan99 ',
+        displayName: 'Bác Ba',
+      );
+      expect(res, JoinResult.joined);
+      expect(spy.lastCode, 'CLAN99');
+      expect(spy.lastDisplayName, 'Bác Ba');
+      expect(c.state.cloudClanId, 'c_spy_1');
+      expect(c.state.authAccount.cloudClanLevel, 'viewer');
+      await c.dispose();
     });
 
     test(
@@ -788,7 +908,7 @@ void main() {
 
     test(
         'đã gắn họ khác: vào họ thứ hai bằng mã hết hạn hoặc hết lượt '
-        'vẫn ném StateError', () async {
+        'vẫn từ chối với failed-precondition', () async {
       await a.clanCloud.createClan(a.user);
       final expCode =
           await a.clanCloud.createClanInvite(ttl: const Duration(days: 1));
@@ -807,11 +927,17 @@ void main() {
       await b.clanCloud.createClan(b.user);
       await expectLater(
         b.clanCloud.joinClanWithCode(b.user, expCode),
-        throwsStateError,
+        throwsA(
+          isA<InviteCallFailureException>()
+              .having((e) => e.code, 'code', 'failed-precondition'),
+        ),
       );
       await expectLater(
         b.clanCloud.joinClanWithCode(b.user, oneUseCode),
-        throwsStateError,
+        throwsA(
+          isA<InviteCallFailureException>()
+              .having((e) => e.code, 'code', 'failed-precondition'),
+        ),
       );
     });
 

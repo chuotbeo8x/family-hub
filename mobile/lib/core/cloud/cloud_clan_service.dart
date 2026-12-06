@@ -20,10 +20,10 @@ import '../state/app_state.dart';
 import '../sync/genealogy_projection.dart';
 import '../sync/remote_store.dart';
 import '../sync/sync_engine.dart';
-import 'cloud_family_service.dart'
-    show JoinResult, inviteCodeAlphabet, inviteCodeLength;
+import 'cloud_family_service.dart' show inviteCodeAlphabet, inviteCodeLength;
+import 'invite_redeem_client.dart';
 
-export 'cloud_family_service.dart' show JoinResult;
+export 'invite_redeem_client.dart' show JoinResult;
 
 class ActiveClanInvite {
   const ActiveClanInvite({
@@ -44,17 +44,25 @@ class CloudClanService {
     required RemoteStore remote,
     required FamilyHubState state,
     required SyncEngine clanSync,
+    InviteRedeemClient? inviteClient,
     DateTime Function()? now,
     Random? random,
   })  : _remote = remote,
         _state = state,
         _clanSync = clanSync,
         _now = now ?? DateTime.now,
-        _random = random ?? Random.secure();
+        _random = random ?? Random.secure(),
+        _inviteClient = inviteClient ??
+            MemoryInviteRedeemClient(
+              remote: remote,
+              now: now ?? DateTime.now,
+              deviceId: clanSync.deviceId,
+            );
 
   final RemoteStore _remote;
   final FamilyHubState _state;
   final SyncEngine _clanSync;
+  final InviteRedeemClient _inviteClient;
   final DateTime Function() _now;
   final Random _random;
 
@@ -260,26 +268,31 @@ class CloudClanService {
         'Chỉ hỗ trợ member hoặc viewer',
       );
     }
+    final expiresAt = _now().add(ttl).toUtc();
+    final payload = <String, dynamic>{
+      'clanId': cid,
+      'createdBy': uid,
+      'expiresAt': expiresAt.toIso8601String(),
+      'expiresAtMs': expiresAt.millisecondsSinceEpoch,
+      'maxUses': maxUses,
+      'uses': 0,
+      'presetLevel': presetLevel,
+      if (targetPersonId != null && targetPersonId.isNotEmpty)
+        'targetPersonId': targetPersonId,
+    };
     String? code;
-    for (var i = 0; i < 20 && code == null; i++) {
-      final c = _pick(inviteCodeAlphabet, inviteCodeLength);
-      if (await _remote.getDoc(_clanInvites, c) == null) code = c;
+    for (var i = 0; i < 8 && code == null; i++) {
+      final candidate = _pick(inviteCodeAlphabet, inviteCodeLength);
+      try {
+        await _remote.apply([
+          UpsertOp(_clanInvites, candidate, payload),
+        ], deviceId: _clanSync.deviceId);
+        code = candidate;
+      } on RemotePermissionException {
+        if (i == 7) rethrow;
+      }
     }
     if (code == null) throw StateError('Không tạo được mã mời');
-    final expiresAt = _now().add(ttl).toUtc();
-    await _remote.apply([
-      UpsertOp(_clanInvites, code, {
-        'clanId': cid,
-        'createdBy': uid,
-        'expiresAt': expiresAt.toIso8601String(),
-        'expiresAtMs': expiresAt.millisecondsSinceEpoch,
-        'maxUses': maxUses,
-        'uses': 0,
-        'presetLevel': presetLevel,
-        if (targetPersonId != null && targetPersonId.isNotEmpty)
-          'targetPersonId': targetPersonId,
-      }),
-    ], deviceId: _clanSync.deviceId);
     _activeInviteClanId = cid;
     _activeInvite.value = ActiveClanInvite(
       code: code,
@@ -301,22 +314,35 @@ class CloudClanService {
         if (c.isEmpty || c.contains('/')) {
           return JoinResult.notFound;
         }
-        final invite = await _remote.getDoc(_clanInvites, c);
-        final cid = invite?['clanId'];
-        if (invite == null || cid is! String || cid.isEmpty) {
+        final localSelfId = _resolveMyPersonId();
+        final name = _memberNameOf(user, overrideName: displayName);
+        final res = await _inviteClient.redeemClanInvite(
+          user: user,
+          code: c,
+          fallbackPersonId: localSelfId,
+          displayName: name,
+        );
+        if (res.result == JoinResult.notFound ||
+            res.result == JoinResult.expired ||
+            res.result == JoinResult.used) {
+          return res.result;
+        }
+        final cid = res.clanId;
+        if (cid == null || cid.isEmpty) {
           return JoinResult.notFound;
         }
-        final member = await _remote.getDoc(_members(cid), user.uid);
-        if (member != null) {
+        if (res.result == JoinResult.alreadyMember) {
           if (!_state.isClanCloudBound) {
             await _enter(
               user,
               cid,
-              personId: _personIdOf(member),
-              level: _levelOf(member['level']),
-              duties: _dutiesOf(member['duties']),
-              branchKey: _branchKeyOf(member['branchKey']),
-              memberName: member['name'] as String?,
+              personId: (res.personId != null && res.personId!.isNotEmpty)
+                  ? res.personId!
+                  : localSelfId,
+              level: _levelOf(res.level),
+              duties: res.duties,
+              branchKey: res.branchKey,
+              memberName: res.memberName ?? name,
             );
             _state.ensureClanEgoIfEmpty();
             return JoinResult.alreadyMember;
@@ -324,51 +350,27 @@ class CloudClanService {
           if (_state.cloudClanId == cid) {
             return JoinResult.alreadyMember;
           }
-          throw StateError('Đang ở một họ khác: rời họ đó trước');
+          throw const InviteCallFailureException(
+            'Tài khoản đang ở một dòng họ khác. Hãy rời họ đó trước.',
+            code: 'failed-precondition',
+          );
         }
         if (_state.isClanCloudBound) {
-          throw StateError('Đang ở một họ khác: rời họ đó trước');
-        }
-        final rawExpMs = invite['expiresAtMs'];
-        final rawExpIso = invite['expiresAt'];
-        DateTime? expiresAt;
-        if (rawExpMs is num) {
-          expiresAt = DateTime.fromMillisecondsSinceEpoch(
-            rawExpMs.toInt(),
-            isUtc: true,
+          throw const InviteCallFailureException(
+            'Tài khoản đang ở một dòng họ khác. Hãy rời họ đó trước.',
+            code: 'failed-precondition',
           );
-        } else if (rawExpIso is String) {
-          expiresAt = DateTime.tryParse(rawExpIso);
         }
-        if (expiresAt == null || expiresAt.isBefore(_now())) {
-          return JoinResult.expired;
-        }
-        final uses = invite['uses'];
-        final maxUses = invite['maxUses'];
-        if (uses is! num || maxUses is! num || uses >= maxUses) {
-          return JoinResult.used;
-        }
-        final presetLevel =
-            invite['presetLevel'] == 'viewer' ? 'viewer' : 'member';
-        final rawTarget = invite['targetPersonId'];
-        final targetPersonId =
-            rawTarget is String && rawTarget.isNotEmpty ? rawTarget : null;
-        final localSelfId = _resolveMyPersonId();
-        final personId = targetPersonId ?? localSelfId;
-        final name = _memberNameOf(user, overrideName: displayName);
-        await _remote.apply([
-          IncrementOp(_clanInvites, c, 'uses', 1),
-          UpsertOp(_members(cid), user.uid, {
-            'personId': personId,
-            'name': name,
-            'level': presetLevel,
-            'duties': const <String>[],
-            'branchKey': '',
-            'joinedAt': _nowIso(),
-            'inviteCode': c,
-          }),
-          UpsertOp(_users, user.uid, {'clanId': cid}, merge: true),
-        ], deviceId: _clanSync.deviceId);
+
+        final targetPersonId = res.targetPersonId;
+        final personId = (res.personId != null && res.personId!.isNotEmpty)
+            ? res.personId!
+            : (targetPersonId ?? localSelfId);
+        final presetLevel = res.level == 'viewer' ? 'viewer' : 'member';
+        final memberName =
+            (res.memberName != null && res.memberName!.trim().isNotEmpty)
+                ? res.memberName!.trim()
+                : name;
 
         Map<String, Map<String, dynamic>>? remotePersonDocs;
         await _enter(
@@ -378,7 +380,7 @@ class CloudClanService {
           level: presetLevel,
           duties: const [],
           branchKey: '',
-          memberName: name,
+          memberName: memberName,
           beforeStartSync: () async {
             try {
               remotePersonDocs =
@@ -389,7 +391,7 @@ class CloudClanService {
             final preMatch = _findMatchedPersonId(
               candidates: _parseMembers(docs.values),
               targetPersonId: targetPersonId,
-              fallbackName: name,
+              fallbackName: memberName,
             );
             if (preMatch != null &&
                 preMatch != localSelfId &&
@@ -410,7 +412,7 @@ class CloudClanService {
         final matchedId = _findMatchedPersonId(
           candidates: treeCandidates,
           targetPersonId: targetPersonId,
-          fallbackName: name,
+          fallbackName: memberName,
         );
         if (matchedId != null) {
           _state.linkMyGenealogyMember(matchedId);
@@ -428,7 +430,7 @@ class CloudClanService {
                 targetPersonId: matchedId,
                 targetPersonName: targetMember?.name ?? '',
                 requesterAccountId: user.uid,
-                requesterName: name,
+                requesterName: memberName,
                 requesterPhone: _state.userProfile.phone.trim(),
               );
               await _flush();

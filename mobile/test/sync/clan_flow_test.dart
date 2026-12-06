@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:family_hub/core/auth/auth_service.dart';
 import 'package:family_hub/core/cloud/cloud_clan_service.dart';
 import 'package:family_hub/core/cloud/cloud_family_service.dart';
 import 'package:family_hub/core/cloud/cloud_scope.dart';
+import 'package:family_hub/core/cloud/invite_redeem_client.dart';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
@@ -28,18 +31,49 @@ class _Clock {
   DateTime call() => now;
 }
 
+class _ScriptedClanInviteClient implements InviteRedeemClient {
+  Future<ClanInviteRedeemResponse> Function()? onRedeemClan;
+
+  @override
+  Future<FamilyInviteRedeemResponse> redeemFamilyInvite({
+    required AuthUser user,
+    required String code,
+    required String fallbackPersonId,
+    required String displayName,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<ClanInviteRedeemResponse> redeemClanInvite({
+    required AuthUser user,
+    required String code,
+    required String fallbackPersonId,
+    required String displayName,
+  }) =>
+      onRedeemClan!();
+
+  @override
+  Future<SeniorInviteRedeemResponse> redeemSeniorInvite({
+    required String code,
+  }) =>
+      throw UnimplementedError();
+}
+
 class _Device {
   _Device(
     this.backend,
     this.id,
     this.clock, {
     FakeAuthService? auth,
-  }) : auth = auth ?? FakeAuthService();
+    InviteRedeemClient? inviteClient,
+  })  : auth = auth ?? FakeAuthService(),
+        _inviteClient = inviteClient;
 
   final MemoryBackend backend;
   final String id;
   final _Clock clock;
   final FakeAuthService auth;
+  final InviteRedeemClient? _inviteClient;
   final store = MemoryKeyValueStore();
   late FamilyHubState state;
   late MemoryRemoteStore remote;
@@ -80,16 +114,24 @@ class _Device {
         clanSide: () => state.spaceSettings(AppSpace.clan).clanSide,
       ),
     );
+    final inviteClient = _inviteClient ??
+        MemoryInviteRedeemClient(
+          remote: remote,
+          now: clock.call,
+          deviceId: id,
+        );
     family = CloudFamilyService(
       remote: remote,
       state: state,
       sync: sync,
+      inviteClient: inviteClient,
       now: clock.call,
     );
     clan = CloudClanService(
       remote: remote,
       state: state,
       clanSync: clanSync,
+      inviteClient: inviteClient,
       now: clock.call,
     );
   }
@@ -1322,5 +1364,109 @@ void main() {
     expect(b.state.isClanCloudBound, isTrue);
     expect(b.state.cloudClanId, clanId);
     expect(b.state.authAccount.cloudUid, ub.uid);
+  });
+
+  testWidgets(
+      '14. Lỗi hàm callable khi nhập mã mời họ (showRedeemInviteSheet và ClanCloudSection): '
+      'hết loading ngay, báo lỗi tiếng Việt dễ hiểu, không tạo họ ngầm',
+      (t) async {
+    final clock = _Clock();
+    final backend = MemoryBackend(clock: clock.call);
+    final scripted = _ScriptedClanInviteClient();
+    final d = _Device(backend, 'ERR_CLAN', clock, inviteClient: scripted)
+      ..withLocalBook(fullName: 'Người Dùng');
+    await _await(t, d.auth.signInWithGoogle());
+    addTearDown(() => _stop(t, d));
+
+    // 14a. showRedeemInviteSheet (từ ClanStartPanel)
+    await t.binding.setSurfaceSize(const Size(800, 1600));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(
+      CloudScope(
+        services: d.services,
+        child: FamilyHubScope(
+          state: d.state,
+          child: const MaterialApp(
+            key: ValueKey('callable_err_sheet'),
+            home: Scaffold(body: ClanStartPanel()),
+          ),
+        ),
+      ),
+    );
+    await _settle(t);
+    await _tapText(t, 'Tham gia dòng họ đã có');
+    await t.enterText(find.widgetWithText(TextField, 'Mã mời'), 'CLAN12');
+
+    final pendingSheet = Completer<ClanInviteRedeemResponse>();
+    scripted.onRedeemClan = () => pendingSheet.future;
+    await t.tap(find.text('Xác nhận gia nhập').last);
+    await t.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    pendingSheet.completeError(
+      const InviteCallFailureException(
+        'Máy chủ chưa bật tính năng kiểm tra mã mời. Cập nhật hoặc thử lại sau.',
+        code: 'unimplemented',
+      ),
+    );
+    await _settle(t);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(
+      find.text(
+        'Máy chủ chưa bật tính năng kiểm tra mã mời. Cập nhật hoặc thử lại sau.',
+      ),
+      findsOneWidget,
+    );
+    expect(d.state.isClanCloudBound, isFalse);
+    expect(d.state.cloudClanId, isNull);
+    expect(d.state.hasClan, isFalse);
+
+    // Đóng sheet để kiểm tra ClanCloudSection (_openJoinClanForm).
+    await t.binding.handlePopRoute();
+    await _settle(t);
+
+    // 14b. ClanCloudSection ("Vào họ bằng mã mời")
+    await _pumpSettingsClanTab(t, d);
+    await _tapText(t, 'Vào họ bằng mã mời');
+    await t.enterText(find.widgetWithText(TextField, 'Mã mời'), 'CLAN12');
+
+    final pendingForm = Completer<ClanInviteRedeemResponse>();
+    scripted.onRedeemClan = () => pendingForm.future;
+    await t.tap(find.text('Vào họ').last);
+    await t.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    pendingForm.completeError(
+      const InviteCallFailureException(
+        'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
+        code: 'deadline-exceeded',
+      ),
+    );
+    await _settle(t);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(
+      find.text('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'),
+      findsOneWidget,
+    );
+    expect(d.state.isClanCloudBound, isFalse);
+    expect(d.state.cloudClanId, isNull);
+    expect(d.state.hasClan, isFalse);
+
+    // Thử tiếp lỗi internal ngay trên form đang mở vẫn hoạt động bình thường.
+    scripted.onRedeemClan = () => Future.error(
+          const InviteCallFailureException(
+            'Máy chủ đang gặp sự cố khi kiểm tra mã mời. Thử lại sau.',
+            code: 'internal',
+          ),
+        );
+    await _tapText(t, 'Vào họ');
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(
+      find.text('Máy chủ đang gặp sự cố khi kiểm tra mã mời. Thử lại sau.'),
+      findsOneWidget,
+    );
+    expect(d.state.isClanCloudBound, isFalse);
+    expect(d.state.cloudClanId, isNull);
+    expect(d.state.hasClan, isFalse);
   });
 }

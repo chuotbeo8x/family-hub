@@ -14,6 +14,7 @@ import '../storage/local_database.dart';
 import '../sync/sync_engine.dart';
 import 'cloud_clan_service.dart';
 import 'cloud_family_service.dart';
+import 'invite_redeem_client.dart';
 
 class CloudServices {
   const CloudServices({
@@ -22,6 +23,7 @@ class CloudServices {
     required this.sync,
     this.clan,
     this.clanSync,
+    this.inviteClient,
   });
 
   final AuthService auth;
@@ -29,6 +31,7 @@ class CloudServices {
   final SyncEngine sync;
   final CloudClanService? clan;
   final SyncEngine? clanSync;
+  final InviteRedeemClient? inviteClient;
 
   Future<void> signOutAndClear() async {
     await clan?.signOutAndClearClan();

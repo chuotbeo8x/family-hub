@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:family_hub/core/auth/auth_service.dart';
 import 'package:family_hub/core/cloud/cloud_family_service.dart';
+import 'package:family_hub/core/cloud/invite_redeem_client.dart';
 import 'package:family_hub/core/notifications/local_alarm_service.dart';
 import 'package:family_hub/core/security/vault_crypto_service.dart';
 import 'package:family_hub/core/state/app_state.dart';
@@ -55,7 +58,7 @@ class _Device {
   late SyncEngine engine;
   late CloudFamilyService cloud;
 
-  void _wire({Random? random}) {
+  void _wire({Random? random, InviteRedeemClient? inviteClient}) {
     remote = MemoryRemoteStore.client(backend, id);
     engine =
         SyncEngine(state: state, remote: remote, local: store, deviceId: id);
@@ -63,6 +66,12 @@ class _Device {
       remote: remote,
       state: state,
       sync: engine,
+      inviteClient: inviteClient ??
+          MemoryInviteRedeemClient(
+            remote: remote,
+            now: clock.call,
+            deviceId: id,
+          ),
       now: clock.call,
       random: random,
     );
@@ -133,6 +142,98 @@ class _BreakableRemote implements RemoteStore {
   @override
   Future<Map<String, dynamic>?> getDoc(String path, String id) =>
       _inner.getDoc(path, id);
+}
+
+/// Giả lập luật Firestore mới trên `invites`: chặn mọi getDoc và chặn ghi đè mã đã tồn tại.
+class _InviteRulesRemote implements RemoteStore {
+  _InviteRulesRemote(this._inner);
+  final RemoteStore _inner;
+
+  @override
+  Future<void> apply(List<RemoteOp> ops, {required String deviceId}) async {
+    for (final op in ops) {
+      if (op is UpsertOp && op.path == 'invites') {
+        final existing = await _inner.getDoc('invites', op.id);
+        if (existing != null) {
+          throw const RemotePermissionException('invites: allow update: if false');
+        }
+      }
+    }
+    return _inner.apply(ops, deviceId: deviceId);
+  }
+
+  @override
+  Stream<List<RemoteChange>> watch(
+    String collectionPath, {
+    QueryFilter? filter,
+  }) =>
+      _inner.watch(collectionPath, filter: filter);
+
+  @override
+  Future<Map<String, Map<String, dynamic>>> fetchAll(
+    String path, {
+    bool serverOnly = false,
+    QueryFilter? filter,
+  }) =>
+      _inner.fetchAll(path, serverOnly: serverOnly, filter: filter);
+
+  @override
+  Future<Map<String, dynamic>?> getDoc(String path, String id) {
+    if (path == 'invites') {
+      return Future.error(
+        const RemotePermissionException('invites: allow get: if false'),
+      );
+    }
+    return _inner.getDoc(path, id);
+  }
+}
+
+class _SpyInviteClient implements InviteRedeemClient {
+  String? lastFamilyCode;
+  String? lastDisplayName;
+  String? lastFallbackPersonId;
+
+  @override
+  Future<FamilyInviteRedeemResponse> redeemFamilyInvite({
+    required AuthUser user,
+    required String code,
+    required String fallbackPersonId,
+    required String displayName,
+  }) async {
+    lastFamilyCode = code;
+    lastDisplayName = displayName;
+    lastFallbackPersonId = fallbackPersonId;
+    return const FamilyInviteRedeemResponse(
+      result: JoinResult.joined,
+      familyId: 'f_spy_1',
+      familyName: 'Nhà Spy',
+      memberCount: 3,
+      personId: 'p_spy',
+      level: 'member',
+      memberName: 'Tên Từ Server',
+    );
+  }
+
+  @override
+  Future<ClanInviteRedeemResponse> redeemClanInvite({
+    required AuthUser user,
+    required String code,
+    required String fallbackPersonId,
+    required String displayName,
+  }) {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<SeniorInviteRedeemResponse> redeemSeniorInvite({
+    required String code,
+  }) {
+    throw UnimplementedError();
+  }
+}
+
+class _FakeFunctionsException extends FirebaseFunctionsException {
+  _FakeFunctionsException({required super.message, required super.code});
 }
 
 /// Cho các sự kiện từ server tới hết các máy.
@@ -389,10 +490,12 @@ void main() {
       await expectLater(b.cloud.createInviteCode(), throwsStateError);
     });
 
-    test('Mã trùng với mã đã có thì tạo mã khác', () async {
+    test('Mã trùng với mã đã có thì tạo mã khác mà không gọi getDoc trên invites',
+        () async {
       final fid = await a.cloud.createFamily(a.user);
+      final guardedRemote = _InviteRulesRemote(a.remote);
       final first = CloudFamilyService(
-        remote: a.remote,
+        remote: guardedRemote,
         state: a.state,
         sync: a.engine,
         now: clock.call,
@@ -400,7 +503,7 @@ void main() {
       );
       expect(await first.createInviteCode(), 'AAAAAA');
       final second = CloudFamilyService(
-        remote: a.remote,
+        remote: guardedRemote,
         state: a.state,
         sync: a.engine,
         now: clock.call,
@@ -408,6 +511,82 @@ void main() {
       );
       expect(await second.createInviteCode(), 'BBBBBB');
       expect((await a.remote.getDoc('invites', 'AAAAAA'))!['familyId'], fid);
+    });
+
+    test('joinWithCodeDetails gọi qua InviteRedeemClient và CloudFunctionsInviteClient ánh xạ lỗi callable tiếng Việt',
+        () async {
+      final spy = _SpyInviteClient();
+      final clientDev = _Device('SPY', backend, clock)..createFresh();
+      final spyCloud = CloudFamilyService(
+        remote: clientDev.remote,
+        state: clientDev.state,
+        sync: clientDev.engine,
+        inviteClient: spy,
+        now: clock.call,
+      );
+      final outcome = await spyCloud.joinWithCodeDetails(
+        clientDev.user,
+        ' abcd23 ',
+        displayName: 'Lan',
+      );
+      expect(spy.lastFamilyCode, 'ABCD23');
+      expect(spy.lastDisplayName, 'Lan');
+      expect(outcome.result, JoinResult.joined);
+      expect(outcome.familyName, 'Nhà Spy');
+      expect(outcome.memberCount, 3);
+      expect(clientDev.state.cloudFamilyId, 'f_spy_1');
+      await clientDev.engine.stop();
+
+      Future<void> expectMappedError(Object thrown, String expectedCode) async {
+        final fnClient = CloudFunctionsInviteClient(
+          caller: (_, __) => Future.error(thrown),
+        );
+        await expectLater(
+          fnClient.redeemFamilyInvite(
+            user: a.user,
+            code: 'ABCDEF',
+            fallbackPersonId: 'p_1',
+            displayName: 'A',
+          ),
+          throwsA(
+            isA<InviteCallFailureException>()
+                .having((e) => e.code, 'code', expectedCode)
+                .having((e) => e.messageVi, 'messageVi', isNotEmpty),
+          ),
+        );
+      }
+
+      await expectMappedError(
+        _FakeFunctionsException(message: 'not found', code: 'unimplemented'),
+        'unimplemented',
+      );
+      await expectMappedError(
+        _FakeFunctionsException(message: 'not found', code: 'not-found'),
+        'not-found',
+      );
+      await expectMappedError(
+        _FakeFunctionsException(message: 'offline', code: 'unavailable'),
+        'unavailable',
+      );
+      await expectMappedError(
+        _FakeFunctionsException(message: 'timeout', code: 'deadline-exceeded'),
+        'deadline-exceeded',
+      );
+      await expectMappedError(
+        TimeoutException('timeout'),
+        'deadline-exceeded',
+      );
+      await expectMappedError(
+        _FakeFunctionsException(message: 'boom', code: 'internal'),
+        'internal',
+      );
+      await expectMappedError(
+        _FakeFunctionsException(
+          message: 'Tài khoản đang ở một gia đình khác. Hãy rời nhà đó trước.',
+          code: 'failed-precondition',
+        ),
+        'failed-precondition',
+      );
     });
   });
 

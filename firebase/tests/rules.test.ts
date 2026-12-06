@@ -237,48 +237,22 @@ describe('Tạo nhà', () => {
   });
 });
 
-describe('Vào nhà bằng mã mời', () => {
-  it('mã hợp lệ: tự thêm mình được', async () => {
-    await assertSucceeds(joinBatch(db('joiner'), 'joiner', 'GOOD', 'F1'));
-  });
-
-  it('mã hết hạn: không được', async () => {
+describe('Vào nhà bằng mã mời (đã chuyển sang Cloud Functions callable)', () => {
+  it('chặn client tự thêm mình qua mã mời kể cả khi kèm lô tăng uses hợp lệ', async () => {
+    await assertFails(joinBatch(db('joiner'), 'joiner', 'GOOD', 'F1'));
     await assertFails(joinBatch(db('joiner'), 'joiner', 'OLD', 'F1'));
-  });
-
-  it('mã hết lượt: không được', async () => {
     await assertFails(joinBatch(db('joiner'), 'joiner', 'FULL', 'F1'));
-  });
-
-  it('mã của nhà khác: không vào được F1', async () => {
     await assertFails(joinBatch(db('joiner'), 'joiner', 'OTHER', 'F1'));
-  });
-
-  it('không tự vào với quyền quản trị', async () => {
     await assertFails(joinBatch(db('joiner'), 'joiner', 'GOOD', 'F1', { level: 'admin' }));
   });
 
-  it('bản ghi thành viên có trường lạ: không được', async () => {
-    await assertFails(joinBatch(db('joiner'), 'joiner', 'GOOD', 'F1', { extra: { isOwner: true } }));
-  });
-
-  it('phải tăng uses đúng 1', async () => {
-    await assertFails(joinBatch(db('joiner'), 'joiner', 'GOOD', 'F1', { delta: 2 }));
-  });
-
-  it('không tự thêm mình khi không tăng uses', async () => {
+  it('chặn tự thêm mình vào members/{uid} hoặc tự tăng uses đơn lẻ', async () => {
     const f = db('joiner');
     await assertFails(
       setDoc(doc(f, 'families/F1/members/joiner'), { ...member('member'), inviteCode: 'GOOD', ...stamp() }),
     );
-  });
+    await assertFails(updateDoc(doc(f, 'invites/GOOD'), { uses: increment(1), ...stamp() }));
 
-  it('không tăng uses khi không vào nhà', async () => {
-    await assertFails(updateDoc(doc(db('joiner'), 'invites/GOOD'), { uses: increment(1), ...stamp() }));
-  });
-
-  it('không thêm người khác bằng mã của mình', async () => {
-    const f = db('joiner');
     const b = writeBatch(f);
     b.update(doc(f, 'invites/GOOD'), { uses: increment(1), ...stamp() });
     b.set(doc(f, 'families/F1/members/victim'), { ...member('member'), inviteCode: 'GOOD', ...stamp() });
@@ -312,22 +286,66 @@ describe('Ông bà (senior)', () => {
     await assertFails(updateDoc(doc(f, 'families/F1/members/senior'), { name: 'Bà Mới', level: 'member', ...stamp() }));
     await assertFails(updateDoc(doc(f, 'families/F1/members/member'), { name: 'X', ...stamp() }));
   });
+  it('không ai sửa ngược DM cũ trong familyMessages sang familyChat nhưng vẫn xoá dọn được', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const f = ctx.firestore() as unknown as Firestore;
+      await setDoc(doc(f, 'families/F1/familyMessages/old_dm'), {
+        id: 'old_dm',
+        channel: 'direct',
+        senderPersonId: 'p_member',
+        participantIds: ['p_member', 'p_senior'],
+        content: 'Tin riêng cũ',
+      });
+    });
+
+    await assertFails(
+      updateDoc(doc(db('member'), 'families/F1/familyMessages/old_dm'), {
+        channel: 'familyChat',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db('admin'), 'families/F1/familyMessages/old_dm'), {
+        id: 'old_dm',
+        channel: 'familyChat',
+        ...stamp(),
+      }),
+    );
+    await assertSucceeds(deleteDoc(doc(db('member'), 'families/F1/familyMessages/old_dm')));
+  });
 });
 
 describe('Mã mời', () => {
-  it('list trên invites bị chặn', async () => {
+  it('get và list trên invites bị chặn hoàn toàn từ client (cả admin lẫn stranger)', async () => {
     await assertFails(getDocs(collection(db('member'), 'invites')));
     await assertFails(getDocs(collection(db('admin'), 'invites')));
-  });
-
-  it('ai đã đăng nhập cũng get được một mã; chưa đăng nhập thì không', async () => {
-    await assertSucceeds(getDoc(doc(db('stranger'), 'invites/GOOD')));
+    await assertFails(getDoc(doc(db('stranger'), 'invites/GOOD')));
+    await assertFails(getDoc(doc(db('admin'), 'invites/GOOD')));
+    await assertFails(getDoc(doc(db('admin'), 'invites/NOPE')));
     await assertFails(getDoc(doc(anon(), 'invites/GOOD')));
   });
 
-  it('chỉ quản trị của nhà tạo được mã', async () => {
+  it('chỉ quản trị của nhà tạo được mã (kể cả presetLevel senior / targetPersonId) mà không cần quyền get', async () => {
     const data = { ...invite('F1'), createdBy: 'admin', ...stamp() };
     await assertSucceeds(setDoc(doc(db('admin'), 'invites/NEW1'), data));
+    await assertSucceeds(
+      setDoc(doc(db('admin'), 'invites/NEWSEN'), {
+        ...invite('F1'),
+        createdBy: 'admin',
+        presetLevel: 'senior',
+        targetPersonId: 'p_senior',
+        targetName: 'Ông Nội',
+        ...stamp(),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(db('admin'), 'invites/NEWADM'), {
+        ...invite('F1'),
+        createdBy: 'admin',
+        presetLevel: 'admin',
+        ...stamp(),
+      }),
+    );
     await assertFails(setDoc(doc(db('member'), 'invites/NEW2'), { ...data, createdBy: 'member' }));
     await assertFails(setDoc(doc(db('admin2'), 'invites/NEW3'), { ...data, createdBy: 'admin2' }));
   });
@@ -337,9 +355,10 @@ describe('Mã mời', () => {
     await assertFails(setDoc(doc(db('admin'), 'invites/NEW4'), data));
   });
 
-  it('không ghi đè mã đã có, không sửa trường khác uses', async () => {
+  it('chặn ghi đè mã đã có và chặn mọi update từ client (kể cả admin)', async () => {
     const data = { ...invite('F1'), createdBy: 'admin', ...stamp() };
     await assertFails(setDoc(doc(db('admin'), 'invites/GOOD'), data));
+    await assertFails(updateDoc(doc(db('admin'), 'invites/GOOD'), { uses: increment(1), ...stamp() }));
     await assertFails(updateDoc(doc(db('member'), 'invites/OLD'), { expiresAtMs: Date.now() + DAY }));
   });
 
@@ -372,7 +391,7 @@ describe('Con trỏ users/{uid}', () => {
 
 // Các lần đọc app làm khi chưa là thành viên (cloud_family_service.dart).
 describe('Đọc trước khi vào nhà', () => {
-  it('joinWithCode/resumeFamily: get bản ghi thành viên của chính mình (chưa có)', async () => {
+  it('resumeFamily: get bản ghi thành viên của chính mình (chưa có)', async () => {
     const f = db('stranger');
     await assertSucceeds(getDoc(doc(f, 'families/F1/members/stranger')));
   });
@@ -388,14 +407,11 @@ describe('Đọc trước khi vào nhà', () => {
     await assertSucceeds(getDoc(doc(db('stranger'), 'users/stranger')));
   });
 
-  it('joinWithCode: get invites/{code}, kể cả mã không có', async () => {
+  it('client không get được invites/{code} (kể cả mã không tồn tại hay admin)', async () => {
     const f = db('stranger');
-    await assertSucceeds(getDoc(doc(f, 'invites/GOOD')));
-    await assertSucceeds(getDoc(doc(f, 'invites/NOPE')));
-  });
-
-  it('createInviteCode: quản trị get mã chưa có để chọn mã mới', async () => {
-    await assertSucceeds(getDoc(doc(db('admin'), 'invites/NOPE')));
+    await assertFails(getDoc(doc(f, 'invites/GOOD')));
+    await assertFails(getDoc(doc(f, 'invites/NOPE')));
+    await assertFails(getDoc(doc(db('admin'), 'invites/NOPE')));
   });
 });
 

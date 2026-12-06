@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/auth/auth_service.dart';
 import '../../../core/cloud/cloud_family_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
+import '../../../core/cloud/invite_redeem_client.dart';
 import '../../../core/sync/remote_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -22,7 +23,11 @@ const replaceLocalDataMessage =
 
 /// Câu báo khi làm việc với máy chủ bị lỗi.
 String cloudErrorMessage(Object error) {
+  if (error is InviteCallFailureException) return error.messageVi;
   if (error is RemoteOfflineException) return authNetworkMessage;
+  if (error is RemotePermissionException) {
+    return 'Bạn chưa có quyền thực hiện thao tác này.';
+  }
   if (error is AuthFailure) return error.messageVi;
   return 'Chưa làm được. Thử lại sau.';
 }
@@ -97,6 +102,7 @@ Future<void> openJoinWithCode(
           code,
           displayName: displayName,
         );
+        if (!pageCtx.mounted) return false;
         if (outcome.result == JoinResult.joined ||
             outcome.result == JoinResult.alreadyMember) {
           onJoinedDetails?.call(outcome);
@@ -105,7 +111,9 @@ Future<void> openJoinWithCode(
         }
         setFormState(() => error = joinResultMessage(outcome.result));
       } catch (e) {
-        setFormState(() => error = cloudErrorMessage(e));
+        if (pageCtx.mounted) {
+          setFormState(() => error = cloudErrorMessage(e));
+        }
       }
       return false;
     },

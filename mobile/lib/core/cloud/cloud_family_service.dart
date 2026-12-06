@@ -19,10 +19,11 @@ import '../auth/auth_service.dart';
 import '../state/app_state.dart';
 import '../sync/remote_store.dart';
 import '../sync/sync_engine.dart';
+import 'invite_redeem_client.dart';
+
+export 'invite_redeem_client.dart' show JoinResult;
 
 typedef ActiveInviteCode = ({String familyId, String code, DateTime expiresAt});
-
-enum JoinResult { joined, notFound, expired, used, alreadyMember }
 
 /// Nhà của một tài khoản trên server: mã nhà, bản ghi thành viên và tên nhà.
 class FamilyMembership {
@@ -59,17 +60,25 @@ class CloudFamilyService {
     required RemoteStore remote,
     required FamilyHubState state,
     required SyncEngine sync,
+    InviteRedeemClient? inviteClient,
     DateTime Function()? now,
     Random? random,
   })  : _remote = remote,
         _state = state,
         _sync = sync,
         _now = now ?? DateTime.now,
-        _random = random ?? Random.secure();
+        _random = random ?? Random.secure(),
+        _inviteClient = inviteClient ??
+            MemoryInviteRedeemClient(
+              remote: remote,
+              now: now ?? DateTime.now,
+              deviceId: sync.deviceId,
+            );
 
   final RemoteStore _remote;
   final FamilyHubState _state;
   final SyncEngine _sync;
+  final InviteRedeemClient _inviteClient;
   final DateTime Function() _now;
   final Random _random;
 
@@ -218,6 +227,9 @@ class CloudFamilyService {
   Future<String> createInviteCode({
     Duration ttl = const Duration(days: 7),
     int maxUses = 10,
+    String presetLevel = 'member',
+    String? targetPersonId,
+    String? targetName,
   }) async {
     final fid = _state.cloudFamilyId;
     final uid = _state.authAccount.cloudUid;
@@ -227,23 +239,40 @@ class CloudFamilyService {
     if (_state.authAccount.cloudLevel != 'admin') {
       throw StateError('Chỉ quản trị mới tạo được mã mời');
     }
+    if (presetLevel != 'member' && presetLevel != 'senior') {
+      throw ArgumentError.value(
+        presetLevel,
+        'presetLevel',
+        'Chỉ hỗ trợ member hoặc senior',
+      );
+    }
+    final cleanTargetId = targetPersonId?.trim() ?? '';
+    final cleanTargetName = targetName?.trim() ?? '';
+    final expiresAt = _now().add(ttl).toUtc();
+    final payload = <String, dynamic>{
+      'familyId': fid,
+      'createdBy': uid,
+      'expiresAt': expiresAt.toIso8601String(),
+      'expiresAtMs': expiresAt.millisecondsSinceEpoch,
+      'maxUses': maxUses,
+      'uses': 0,
+      'presetLevel': presetLevel,
+      if (cleanTargetId.isNotEmpty) 'targetPersonId': cleanTargetId,
+      if (cleanTargetName.isNotEmpty) 'targetName': cleanTargetName,
+    };
     String? code;
-    for (var i = 0; i < 20 && code == null; i++) {
-      final c = _pick(inviteCodeAlphabet, inviteCodeLength);
-      if (await _remote.getDoc(_invites, c) == null) code = c;
+    for (var i = 0; i < 8 && code == null; i++) {
+      final candidate = _pick(inviteCodeAlphabet, inviteCodeLength);
+      try {
+        await _remote.apply([
+          UpsertOp(_invites, candidate, payload),
+        ], deviceId: _sync.deviceId);
+        code = candidate;
+      } on RemotePermissionException {
+        if (i == 7) rethrow;
+      }
     }
     if (code == null) throw StateError('Không tạo được mã mời');
-    final expiresAt = _now().add(ttl).toUtc();
-    await _remote.apply([
-      UpsertOp(_invites, code, {
-        'familyId': fid,
-        'createdBy': uid,
-        'expiresAt': expiresAt.toIso8601String(),
-        'expiresAtMs': expiresAt.millisecondsSinceEpoch,
-        'maxUses': maxUses,
-        'uses': 0,
-      }),
-    ], deviceId: _sync.deviceId);
     _activeInvite.value = (
       familyId: fid,
       code: code,
@@ -272,93 +301,79 @@ class CloudFamilyService {
     String? displayName,
   }) =>
       _exclusive(() async {
+        _checkCanEnter();
         final c = code.trim().toUpperCase();
         if (c.isEmpty || c.contains('/')) {
           return const JoinOutcome(JoinResult.notFound);
         }
-        final invite = await _remote.getDoc(_invites, c);
-        final fid = invite?['familyId'];
-        if (invite == null || fid is! String || fid.isEmpty) {
+        final fallbackPersonId = _resolveMyPersonId();
+        final name = _memberNameOf(user, overrideName: displayName);
+        final res = await _inviteClient.redeemFamilyInvite(
+          user: user,
+          code: c,
+          fallbackPersonId: fallbackPersonId,
+          displayName: name,
+        );
+        if (res.result == JoinResult.notFound ||
+            res.result == JoinResult.expired ||
+            res.result == JoinResult.used) {
+          return JoinOutcome(res.result);
+        }
+        final fid = res.familyId;
+        if (fid == null || fid.isEmpty) {
           return const JoinOutcome(JoinResult.notFound);
         }
-        final member = await _remote.getDoc(_members(fid), user.uid);
-        if (member != null) {
+        if (res.result == JoinResult.alreadyMember) {
           if (!_state.isCloudBound) {
             _checkCanEnter();
             await _enter(
               user,
               fid,
-              personId: _personIdOf(member),
-              level: _levelOf(member['level']),
-              memberName: member['name'] as String?,
+              personId: (res.personId != null && res.personId!.isNotEmpty)
+                  ? res.personId!
+                  : fallbackPersonId,
+              level: _levelOf(res.level),
+              memberName: res.memberName ?? name,
+            );
+          } else if (_state.cloudFamilyId != fid) {
+            throw const InviteCallFailureException(
+              'Tài khoản đang ở một gia đình khác. Hãy rời nhà đó trước.',
+              code: 'failed-precondition',
             );
           }
-          final summary = await _readFamilySummary(fid);
           return JoinOutcome(
             JoinResult.alreadyMember,
-            familyName: summary.name,
-            memberCount: summary.memberCount,
+            familyName: res.familyName,
+            memberCount: res.memberCount,
           );
-        }
-        final expiresAt = DateTime.tryParse('${invite['expiresAt']}');
-        if (expiresAt == null || expiresAt.isBefore(_now())) {
-          return const JoinOutcome(JoinResult.expired);
-        }
-        final uses = invite['uses'];
-        final maxUses = invite['maxUses'];
-        if (uses is! num || maxUses is! num || uses >= maxUses) {
-          return const JoinOutcome(JoinResult.used);
         }
         _checkCanEnter();
         if (_state.isCloudBound) {
-          throw StateError('Đang ở một nhà khác: rời nhà đó trước');
+          throw const InviteCallFailureException(
+            'Tài khoản đang ở một gia đình khác. Hãy rời nhà đó trước.',
+            code: 'failed-precondition',
+          );
         }
-        final personId = _resolveMyPersonId();
-        final name = _memberNameOf(user, overrideName: displayName);
-        await _remote.apply([
-          IncrementOp(_invites, c, 'uses', 1),
-          UpsertOp(_members(fid), user.uid, {
-            'personId': personId,
-            'name': name,
-            'level': 'member',
-            'joinedAt': _nowIso(),
-            'inviteCode': c,
-          }),
-          UpsertOp(_users, user.uid, {'familyId': fid}, merge: true),
-        ], deviceId: _sync.deviceId);
+        final personId = (res.personId != null && res.personId!.isNotEmpty)
+            ? res.personId!
+            : fallbackPersonId;
+        final memberName =
+            (res.memberName != null && res.memberName!.trim().isNotEmpty)
+                ? res.memberName!.trim()
+                : name;
         await _enter(
           user,
           fid,
           personId: personId,
-          level: 'member',
-          memberName: name,
+          level: _levelOf(res.level),
+          memberName: memberName,
         );
-        final summary = await _readFamilySummary(fid);
         return JoinOutcome(
           JoinResult.joined,
-          familyName: summary.name,
-          memberCount: summary.memberCount,
+          familyName: res.familyName,
+          memberCount: res.memberCount,
         );
       });
-
-  Future<({String name, int memberCount})> _readFamilySummary(String fid) async {
-    var name = 'Gia đình';
-    var memberCount = _state.spaceSettings(AppSpace.family).members.length;
-    try {
-      final fam = await _remote.getDoc(_families, fid);
-      final rawName = fam?['name'];
-      if (rawName is String && rawName.trim().isNotEmpty) {
-        name = rawName.trim();
-      }
-    } catch (_) {}
-    try {
-      final members = await _remote.fetchAll(_members(fid));
-      if (members.isNotEmpty) {
-        memberCount = members.length;
-      }
-    } catch (_) {}
-    return (name: name, memberCount: memberCount);
-  }
 
   void _checkCanEnter() {
     if (_state.isExploreMode) {
