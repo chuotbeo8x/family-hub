@@ -3976,6 +3976,33 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       a.phone != b.phone ||
       a.province != b.province;
 
+  static bool _shouldPreserveGenealogyProvince({
+    required String gmProvince,
+    required String? prevProvince,
+    required String nextProvince,
+  }) {
+    final trimmedGm = gmProvince.trim();
+    if (trimmedGm.isEmpty) return false;
+    final resolvedGm =
+        VietnamLocationCatalog.resolveCurrentProvinceName(trimmedGm);
+    // Giữ nguyên nếu gia phả đang lưu chữ tự nhập (resolvedGm == null)
+    // hoặc tên tỉnh lịch sử trước 7/2025 / khác chuẩn (trimmedGm != resolvedGm).
+    if (resolvedGm == null || trimmedGm != resolvedGm) {
+      return true;
+    }
+    if (prevProvince == null ||
+        prevProvince.trim() == nextProvince.trim() ||
+        resolvedGm == nextProvince.trim()) {
+      return true;
+    }
+    final resolvedPrev =
+        VietnamLocationCatalog.resolveCurrentProvinceName(prevProvince);
+    if (resolvedPrev != resolvedGm) {
+      return true;
+    }
+    return false;
+  }
+
   void _syncProfileAndMembersFromRemotePersons({
     required Map<String, PersonRecord> personsBefore,
     required PersonRecord? selfBefore,
@@ -4086,18 +4113,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             : (p.gender == PersonGender.female ? 'female' : gm.gender);
         final nextName = p.fullName.isNotEmpty ? p.fullName : gm.name;
         final nextPhone = allowPhone ? p.phone : gm.phone;
-        final prevPerson = personsBefore[id];
-        final resolvedGmProvince =
-            VietnamLocationCatalog.resolveCurrentProvinceName(gm.province);
-        final keepLegacyClanProvince = gm.province.trim().isNotEmpty &&
-            (prevPerson == null ||
-                prevPerson.province == p.province ||
-                resolvedGmProvince == p.province ||
-                resolvedGmProvince == null ||
-                resolvedGmProvince !=
-                    VietnamLocationCatalog.resolveCurrentProvinceName(
-                        prevPerson.province));
-        final nextProvince = keepLegacyClanProvince ? gm.province : p.province;
+        final keepExistingGmProvince = _shouldPreserveGenealogyProvince(
+          gmProvince: gm.province,
+          prevProvince: personsBefore[id]?.province,
+          nextProvince: p.province,
+        );
+        final nextProvince = keepExistingGmProvince ? gm.province : p.province;
         if (gm.name != nextName ||
             gm.gender != nextGender ||
             gm.phone != nextPhone ||
@@ -6055,16 +6076,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           (clearAvatar ||
               (avatarPath != null &&
                   (!_isFamilyStorageRef(avatarPath) || !isClanCloudBound)));
-      final resolvedGmProvince =
-          VietnamLocationCatalog.resolveCurrentProvinceName(gm.province);
-      final keepExistingGmProvince = gm.province.trim().isNotEmpty &&
-          (prev == null ||
-              prev.province == next.province ||
-              resolvedGmProvince == next.province ||
-              resolvedGmProvince == null ||
-              resolvedGmProvince !=
-                  VietnamLocationCatalog.resolveCurrentProvinceName(
-                      prev.province));
+      final keepExistingGmProvince = _shouldPreserveGenealogyProvince(
+        gmProvince: gm.province,
+        prevProvince: prev?.province,
+        nextProvince: next.province,
+      );
       final nextGmProvince = keepExistingGmProvince
           ? gm.province
           : (allowEmptyProvince
@@ -7260,16 +7276,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         final allowLocalPortrait = avatarChanged &&
             !isClanCloudBound &&
             (nextAvatar == null || !_isFamilyStorageRef(nextAvatar));
-        final resolvedLinkedProvince =
-            VietnamLocationCatalog.resolveCurrentProvinceName(linkedGm.province);
-        final keepExistingLinkedProvince =
-            linkedGm.province.trim().isNotEmpty &&
-                (prevProfileProvince == effectiveUpdated.province ||
-                    resolvedLinkedProvince == effectiveUpdated.province ||
-                    resolvedLinkedProvince == null ||
-                    resolvedLinkedProvince !=
-                        VietnamLocationCatalog.resolveCurrentProvinceName(
-                            prevProfileProvince));
+        final keepExistingLinkedProvince = _shouldPreserveGenealogyProvince(
+          gmProvince: linkedGm.province,
+          prevProvince: prevProfileProvince,
+          nextProvince: effectiveUpdated.province,
+        );
         final nextLinkedProvince = keepExistingLinkedProvince
             ? linkedGm.province
             : effectiveUpdated.province;

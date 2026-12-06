@@ -702,6 +702,251 @@ void main() {
       }
     });
 
+    test('sau di trú Hà Giang -> Tuyên Quang (gia phả giữ Hà Giang): updateUserProfile (myPersonId) đổi sang Hà Nội hoặc xoá rỗng vẫn giữ Hà Giang', () {
+      for (final targetProvince in ['Hà Nội', '']) {
+        final s = FamilyHubState();
+        s.completeOnboardingCreateNew(
+          fullName: 'Nguyễn An',
+          province: 'Hà Giang',
+          familyName: 'Nhà An',
+        );
+        final pid = s.myPersonId;
+        expect(s.migrateLegacyProvinces(), isTrue);
+        expect(s.userProfile.province, 'Tuyên Quang');
+        expect(s.personForId(pid)!.province, 'Tuyên Quang');
+        expect(s.genealogy.findMember(pid)!.province, 'Hà Giang');
+
+        s.updateUserProfile(s.userProfile.copyWith(province: targetProvince));
+        expect(s.userProfile.province, targetProvince);
+        expect(s.personForId(pid)!.province, targetProvince);
+        expect(
+          s.genealogy.findMember(pid)!.province,
+          'Hà Giang',
+          reason: 'updateUserProfile(myPersonId) -> "$targetProvince"',
+        );
+        s.dispose();
+      }
+    });
+
+    test('sau di trú Hà Giang -> Tuyên Quang (gia phả giữ Hà Giang): updateUserProfile (linkedGenealogyMemberId != pid) đổi sang Hà Nội hoặc xoá rỗng vẫn giữ Hà Giang', () {
+      for (final targetProvince in ['Hà Nội', '']) {
+        final s = FamilyHubState();
+        s.completeOnboardingCreateNew(
+          fullName: 'Nguyễn Bình',
+          province: 'Hà Giang',
+          familyName: 'Nhà Bình',
+        );
+        const linkedId = 'gm_linked_hg';
+        s.genealogy.addMember(
+          const ClanMember(
+            id: linkedId,
+            name: 'Nguyễn Bình (Phả)',
+            relation: 'Cháu',
+            branch: 'Chi 1',
+            generation: 2,
+            province: 'Hà Giang',
+          ),
+        );
+        expect(s.migrateLegacyProvinces(), isTrue);
+        expect(s.userProfile.province, 'Tuyên Quang');
+        expect(s.genealogy.findMember(linkedId)!.province, 'Hà Giang');
+
+        s.updateUserProfile(
+          s.userProfile.copyWith(
+            province: targetProvince,
+            linkedGenealogyMemberId: linkedId,
+          ),
+        );
+        expect(s.userProfile.province, targetProvince);
+        expect(
+          s.genealogy.findMember(linkedId)!.province,
+          'Hà Giang',
+          reason: 'updateUserProfile(linkedGm) -> "$targetProvince"',
+        );
+        s.dispose();
+      }
+    });
+
+    test('sau di trú Hà Giang -> Tuyên Quang (gia phả giữ Hà Giang): updateSpaceMember (Gia đình) + syncPersonFields đổi sang Hà Nội hoặc xoá rỗng vẫn giữ Hà Giang', () {
+      for (final targetProvince in ['Hà Nội', '']) {
+        final s = FamilyHubState();
+        s.completeOnboardingCreateNew(
+          fullName: 'Nguyễn Chi',
+          province: 'Hà Giang',
+          familyName: 'Nhà Chi',
+        );
+        final pid = s.myPersonId;
+        const childPid = 'p_con_hg';
+        s.genealogy.addMember(
+          const ClanMember(
+            id: childPid,
+            name: 'Nguyễn Con',
+            relation: 'Con',
+            branch: 'Chi chính',
+            generation: 3,
+            province: 'Hà Giang',
+          ),
+        );
+        s.addSpaceMember(
+          AppSpace.family,
+          const SpaceMember(
+            id: 'fm_con_hg',
+            personId: childPid,
+            name: 'Nguyễn Con',
+            relation: 'Con',
+            note: '',
+            role: 'Thành viên',
+            accessLevel: SpaceAccessLevel.member,
+            province: 'Hà Giang',
+          ),
+        );
+        expect(s.migrateLegacyProvinces(), isTrue);
+        expect(s.personForId(pid)!.province, 'Tuyên Quang');
+        expect(s.personForId(childPid)!.province, 'Tuyên Quang');
+        expect(s.genealogy.findMember(pid)!.province, 'Hà Giang');
+        expect(s.genealogy.findMember(childPid)!.province, 'Hà Giang');
+
+        final famSelf = s
+            .spaceSettings(AppSpace.family)
+            .members
+            .firstWhere((m) => m.effectivePersonId == pid);
+        expect(
+          s.updateSpaceMember(
+            AppSpace.family,
+            famSelf.copyWith(province: targetProvince),
+          ),
+          isTrue,
+        );
+        expect(s.personForId(pid)!.province, targetProvince);
+        expect(
+          s.genealogy.findMember(pid)!.province,
+          'Hà Giang',
+          reason: 'updateSpaceMember(family) -> "$targetProvince"',
+        );
+
+        s.syncPersonFields(
+          personId: childPid,
+          province: targetProvince,
+          allowEmptyProvince: true,
+        );
+        expect(s.personForId(childPid)!.province, targetProvince);
+        expect(
+          s.genealogy.findMember(childPid)!.province,
+          'Hà Giang',
+          reason: 'syncPersonFields -> "$targetProvince"',
+        );
+        s.dispose();
+      }
+    });
+
+    test('sau di trú Hà Giang -> Tuyên Quang (gia phả giữ Hà Giang): applyRemoteJson (persons) đổi sang Hà Nội hoặc xoá rỗng vẫn giữ Hà Giang', () {
+      for (final targetProvince in ['Hà Nội', '']) {
+        final s = FamilyHubState();
+        s.completeOnboardingCreateNew(
+          fullName: 'Nguyễn Dũng',
+          province: 'Hà Giang',
+          familyName: 'Nhà Dũng',
+        );
+        final pid = s.myPersonId;
+        expect(s.migrateLegacyProvinces(), isTrue);
+        expect(s.personForId(pid)!.province, 'Tuyên Quang');
+        expect(s.genealogy.findMember(pid)!.province, 'Hà Giang');
+
+        final remotePersons = [
+          for (final p in s.allPersons)
+            p.id == pid
+                ? p.copyWith(province: targetProvince).toJson()
+                : p.toJson(),
+        ];
+        s.applyRemoteJson({'persons': remotePersons}, scope: SyncScope.family);
+        expect(s.personForId(pid)!.province, targetProvince);
+        expect(s.userProfile.province, targetProvince);
+        expect(
+          s.genealogy.findMember(pid)!.province,
+          'Hà Giang',
+          reason: 'applyRemoteJson(persons) -> "$targetProvince"',
+        );
+        s.dispose();
+      }
+    });
+
+    test('tỉnh hiện hành chuẩn Tuyên Quang trên cả hồ sơ và gia phả vẫn cập nhật sang Hà Nội khi !isClanCloudBound', () {
+      // 1. updateUserProfile (nhánh myPersonId trùng node gia phả)
+      final s1 = FamilyHubState();
+      s1.completeOnboardingCreateNew(
+        fullName: 'Nguyễn Chuẩn',
+        province: 'Tuyên Quang',
+        familyName: 'Nhà Chuẩn',
+      );
+      final pid1 = s1.myPersonId;
+      expect(s1.isClanCloudBound, isFalse);
+      expect(s1.userProfile.province, 'Tuyên Quang');
+      expect(s1.genealogy.findMember(pid1)!.province, 'Tuyên Quang');
+
+      s1.updateUserProfile(s1.userProfile.copyWith(province: 'Hà Nội'));
+      expect(s1.userProfile.province, 'Hà Nội');
+      expect(s1.personForId(pid1)!.province, 'Hà Nội');
+      expect(s1.genealogy.findMember(pid1)!.province, 'Hà Nội');
+      s1.dispose();
+
+      // 2. updateUserProfile (nhánh linkedGenealogyMemberId != myPersonId)
+      final s2 = FamilyHubState();
+      s2.completeOnboardingCreateNew(
+        fullName: 'Trần Chuẩn',
+        province: 'Tuyên Quang',
+        familyName: 'Nhà Trần Chuẩn',
+      );
+      const linkedId = 'gm_linked_tq';
+      s2.genealogy.addMember(
+        const ClanMember(
+          id: linkedId,
+          name: 'Trần Chuẩn (Phả)',
+          relation: 'Cháu',
+          branch: 'Chi 1',
+          generation: 2,
+          province: 'Tuyên Quang',
+        ),
+      );
+      expect(s2.isClanCloudBound, isFalse);
+      s2.updateUserProfile(
+        s2.userProfile.copyWith(
+          province: 'Hà Nội',
+          linkedGenealogyMemberId: linkedId,
+        ),
+      );
+      expect(s2.genealogy.findMember(linkedId)!.province, 'Hà Nội');
+      s2.dispose();
+
+      // 3. updateSpaceMember (Gia đình) + syncPersonFields & applyRemoteJson
+      final s3 = FamilyHubState();
+      s3.completeOnboardingCreateNew(
+        fullName: 'Lê Chuẩn',
+        province: 'Tuyên Quang',
+        familyName: 'Nhà Lê Chuẩn',
+      );
+      final pid3 = s3.myPersonId;
+      final famSelf = s3
+          .spaceSettings(AppSpace.family)
+          .members
+          .firstWhere((m) => m.effectivePersonId == pid3);
+      expect(
+        s3.updateSpaceMember(
+          AppSpace.family,
+          famSelf.copyWith(province: 'Hà Nội'),
+        ),
+        isTrue,
+      );
+      expect(s3.genealogy.findMember(pid3)!.province, 'Hà Nội');
+
+      final remotePersons = [
+        for (final p in s3.allPersons)
+          p.id == pid3 ? p.copyWith(province: 'Đà Nẵng').toJson() : p.toJson(),
+      ];
+      s3.applyRemoteJson({'persons': remotePersons}, scope: SyncScope.family);
+      expect(s3.genealogy.findMember(pid3)!.province, 'Đà Nẵng');
+      s3.dispose();
+    });
+
     test('SyncEngine: máy cũ nâng cấp (có shadow cũ) đẩy TP. Hồ Chí Minh lên server, giữ nguyên gia phả', () async {
       final backend = MemoryBackend();
       const fid = 'F_UPG';
