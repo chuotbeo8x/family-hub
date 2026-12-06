@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'emergency_card.dart';
 import 'sos_screen.dart';
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -37,6 +39,14 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
   }
 
   Future<void> _dial(String name, String phone) async {
+    if (!PlatformCapabilities.canCallPhoneDirect) {
+      showHubSnackBar(
+        context,
+        PlatformCapabilities.directCallPhoneNotice(name, phone),
+        icon: Icons.call_rounded,
+      );
+      return;
+    }
     final ok = await NativeActionsService.dialPhone(phone);
     if (!mounted) return;
     if (!ok) {
@@ -53,9 +63,11 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
   }
 
   /// Full-screen SOS with a 5-second countdown that calls family first
-  /// (DEC-029).
+  /// (DEC-029), or Emergency Card on Web.
   Future<void> _triggerSos(FamilyHubState state) =>
-      SosScreen.open(context);
+      PlatformCapabilities.canCallPhoneDirect
+          ? SosScreen.open(context)
+          : openEmergencyCard(context);
 
   void _showLoveHistorySheet(BuildContext context, FamilyHubState state) {
     showModalBottomSheet(
@@ -335,11 +347,13 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                 ),
                               ),
                               const SizedBox(height: HubSpacing.xxs),
-                                const Text(
-                                  'Gọi 115 & gửi vị trí cho con cháu',
+                                Text(
+                                  PlatformCapabilities.canCallPhoneDirect
+                                      ? 'Gọi 115 & gửi vị trí cho con cháu'
+                                      : 'Mở Thẻ khẩn cấp & số người thân',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                     fontSize: HubFontSize.small,
                                     color: Color(0xFFFEE2E2),
                                   ),
@@ -899,10 +913,12 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                   fontSize: HubFontSize.small, color: AppTheme.inkSecondary),
             ),
           HubGap.xs,
-          const StatusPill(
-            label: 'Bấm để gọi',
+          StatusPill(
+            label: PlatformCapabilities.canCallPhoneDirect
+                ? 'Bấm để gọi'
+                : 'Xem số điện thoại',
             icon: Icons.call_rounded,
-            backgroundColor: Color(0xFFD1FAE5),
+            backgroundColor: const Color(0xFFD1FAE5),
             textColor: AppTheme.primaryEmeraldDark,
             fontSize: HubFontSize.small,
           ),

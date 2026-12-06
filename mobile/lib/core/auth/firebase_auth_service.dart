@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart' as fb;
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show debugPrint, kIsWeb, visibleForTesting;
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../cloud/firebase_bootstrap.dart';
+import '../platform/platform_capabilities.dart';
 import 'auth_service.dart';
 
 /// Web OAuth client id of the Firebase project (client_type 3 in
@@ -20,14 +22,26 @@ class FirebaseAuthService implements AuthService {
   FirebaseAuthService({
     GoogleSignOutRunner? signOutGoogle,
     Future<void> Function()? signOutFirebase,
+    @visibleForTesting fb.FirebaseAuth? firebaseAuth,
+    @visibleForTesting bool? isWebOverride,
   })  : _signOutGoogle = signOutGoogle,
-        _signOutFirebase = signOutFirebase;
+        _signOutFirebase = signOutFirebase,
+        _firebaseAuthOverride = firebaseAuth,
+        _isWebOverride = isWebOverride;
 
   final GoogleSignOutRunner? _signOutGoogle;
   final Future<void> Function()? _signOutFirebase;
+  final fb.FirebaseAuth? _firebaseAuthOverride;
+  final bool? _isWebOverride;
   bool _googleInitialized = false;
 
+  bool get _isWeb => _isWebOverride ?? (kIsWeb || PlatformCapabilities.isWeb);
+
+  bool get _isAuthReady =>
+      _firebaseAuthOverride != null || FirebaseBootstrap.isReady;
+
   fb.FirebaseAuth get _auth {
+    if (_firebaseAuthOverride != null) return _firebaseAuthOverride;
     if (!FirebaseBootstrap.isReady) {
       throw const AuthFailure(authNotReadyMessage);
     }
@@ -47,13 +61,12 @@ class FirebaseAuthService implements AuthService {
 
   @override
   Stream<AuthUser?> get userChanges {
-    if (!FirebaseBootstrap.isReady) return const Stream<AuthUser?>.empty();
+    if (!_isAuthReady) return const Stream<AuthUser?>.empty();
     return _auth.userChanges().map(_map);
   }
 
   @override
-  AuthUser? get currentUser =>
-      FirebaseBootstrap.isReady ? _map(_auth.currentUser) : null;
+  AuthUser? get currentUser => _isAuthReady ? _map(_auth.currentUser) : null;
 
   Future<T> _guard<T>(Future<T> Function() body) async {
     try {
@@ -106,7 +119,7 @@ class FirebaseAuthService implements AuthService {
   @override
   Future<AuthUser> signInWithGoogle() => _guard(() async {
         final auth = _auth;
-        if (kIsWeb) {
+        if (_isWeb) {
           final r = await auth.signInWithPopup(fb.GoogleAuthProvider());
           return _required(r.user);
         }
@@ -145,7 +158,7 @@ class FirebaseAuthService implements AuthService {
   Future<AuthUser> linkGoogle() => _guard(() async {
         final user = _auth.currentUser;
         if (user == null) throw AuthFailure(mapFirebaseAuthCode('unknown'));
-        if (kIsWeb) {
+        if (_isWeb) {
           final r = await user.linkWithPopup(fb.GoogleAuthProvider());
           return _required(r.user);
         }
@@ -166,7 +179,7 @@ class FirebaseAuthService implements AuthService {
 
   @override
   Future<bool> verifySession() async {
-    if (!FirebaseBootstrap.isReady) return true;
+    if (!_isAuthReady) return true;
     final user = _auth.currentUser;
     if (user == null) return false;
     try {
@@ -192,7 +205,7 @@ class FirebaseAuthService implements AuthService {
   @override
   Future<void> signOut() => _guard(() async {
         final auth = _signOutFirebase == null ? _auth : null;
-        if (!kIsWeb) {
+        if (!_isWeb) {
           try {
             if (_signOutGoogle != null) {
               await _signOutGoogle();

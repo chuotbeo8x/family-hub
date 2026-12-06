@@ -7,6 +7,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/cloud/cloud_vault_sync_service.dart';
 import '../../../core/media/storage_backend.dart';
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/security/vault_crypto_v2.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -107,6 +108,7 @@ Future<bool> showEnableVaultSyncSheet({
   required CloudVaultSyncService vaultSync,
   required String uid,
 }) async {
+  if (!PlatformCapabilities.canAccessVault) return false;
   final recoveryCode = await showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
@@ -469,6 +471,7 @@ Future<bool> showUnlockRemoteVaultSheet({
   required CloudVaultSyncService vaultSync,
   required String uid,
 }) async {
+  if (!PlatformCapabilities.canAccessVault) return false;
   final actionAfter = await showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
@@ -755,6 +758,7 @@ Future<bool> showChangeVaultPassphraseSheet({
   required CloudVaultSyncService vaultSync,
   required String uid,
 }) async {
+  if (!PlatformCapabilities.canAccessVault) return false;
   final ok = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
@@ -965,6 +969,7 @@ Future<bool> showResetVaultPassphraseSheet({
   required CloudVaultSyncService vaultSync,
   required String uid,
 }) async {
+  if (!PlatformCapabilities.canAccessVault) return false;
   final ok = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
@@ -1321,6 +1326,9 @@ class _VaultCloudSyncCardState extends State<VaultCloudSyncCard> {
 
   @override
   Widget build(BuildContext context) {
+    if (!PlatformCapabilities.canAccessVault) {
+      return const SizedBox.shrink();
+    }
     final cloud = CloudScope.maybeOf(context);
     final vaultSync = cloud?.vaultSync;
     if (cloud == null ||

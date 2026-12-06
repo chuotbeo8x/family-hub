@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../platform/platform_capabilities.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import 'hub_components.dart';
@@ -729,7 +730,8 @@ Future<bool> verifySensitiveAccess(
 
   // Step 1: Try strict biometric-only (Fingerprint / FaceID) if enabled & enrolled
   bool biometricAvailable = false;
-  if (state.appSettings.biometricVaultEnabled) {
+  if (PlatformCapabilities.canUseBiometrics &&
+      state.appSettings.biometricVaultEnabled) {
     final res = await state.cryptoService.authenticateBiometric(
       reason: 'Quét vân tay / khuôn mặt để $title',
     );

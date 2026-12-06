@@ -1,0 +1,38 @@
+{
+  "name": "Gia Kỳ - Sổ tay Gia đình & Phả hệ",
+  "short_name": "Gia Kỳ",
+  "lang": "vi",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#F7FAF9",
+  "theme_color": "#059669",
+  "description": "Sổ tay Gia đình, Phả hệ dòng họ, Lịch âm dương và Nhắc việc người thân.",
+  "orientation": "portrait-primary",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "icons/Icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/Icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/Icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/Icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

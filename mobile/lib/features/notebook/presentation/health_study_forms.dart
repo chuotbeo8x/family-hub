@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -331,16 +332,30 @@ void showMedicineEditor(
             onChanged: (v) => setFormState(() => endDate = v),
           ),
           const SizedBox(height: HubSpacing.xs),
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Chuông nhắc trên máy'),
-            subtitle: Text(
-              alarmEnabled ? 'Kêu đúng giờ mỗi ngày uống.' : 'Chỉ nhắc trong app.',
-              style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(pageCtx)),
+          if (PlatformCapabilities.canScheduleLocalAlarms)
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Chuông nhắc trên máy'),
+              subtitle: Text(
+                alarmEnabled
+                    ? 'Kêu đúng giờ mỗi ngày uống.'
+                    : 'Chỉ nhắc trong app.',
+                style: TextStyle(
+                  fontSize: HubFontSize.caption,
+                  color: AppTheme.muted(pageCtx),
+                ),
+              ),
+              value: alarmEnabled,
+              onChanged: (v) => setFormState(() => alarmEnabled = v),
+            )
+          else
+            Text(
+              PlatformCapabilities.localAlarmWebOnlyMessage,
+              style: TextStyle(
+                fontSize: HubFontSize.caption,
+                color: AppTheme.muted(pageCtx),
+              ),
             ),
-            value: alarmEnabled,
-            onChanged: (v) => setFormState(() => alarmEnabled = v),
-          ),
         ],
       ),
     ],

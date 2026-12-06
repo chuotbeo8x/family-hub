@@ -3,11 +3,12 @@ import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
+import '../platform/platform_capabilities.dart';
 import '../state/settings_models.dart';
 import '../sync/remote_store.dart';
 
 String currentPushPlatform() {
-  if (kIsWeb) return 'web';
+  if (kIsWeb || PlatformCapabilities.isWeb) return 'web';
   switch (defaultTargetPlatform) {
     case TargetPlatform.iOS:
       return 'ios';
@@ -122,12 +123,51 @@ abstract class PushMessagingAdapter {
 }
 
 /// Cài đặt thật dùng `FirebaseMessaging.instance`.
+///
+/// Trên Web, bọc toàn bộ kiểm tra `isSupported()`, `Notification` API, Service
+/// Worker và `vapidKey` (`--dart-define=FIREBASE_WEB_VAPID_KEY=...`) để không bao
+/// giờ làm sập ứng dụng khi trình duyệt không hỗ trợ hoặc chưa cấu hình Web Push.
 class FirebasePushMessagingAdapter implements PushMessagingAdapter {
-  FirebasePushMessagingAdapter({FirebaseMessaging? messaging})
-      : _override = messaging;
+  FirebasePushMessagingAdapter({
+    FirebaseMessaging? messaging,
+    String? vapidKey,
+    @visibleForTesting bool? isWebOverride,
+    @visibleForTesting Future<bool> Function()? isSupportedOverride,
+  })  : _override = messaging,
+        _vapidKey = (vapidKey ??
+                const String.fromEnvironment('FIREBASE_WEB_VAPID_KEY'))
+            .trim(),
+        _isWebOverride = isWebOverride,
+        _isSupportedOverride = isSupportedOverride;
 
   final FirebaseMessaging? _override;
+  final String _vapidKey;
+  final bool? _isWebOverride;
+  final Future<bool> Function()? _isSupportedOverride;
+
+  bool get _isWeb => _isWebOverride ?? (kIsWeb || PlatformCapabilities.isWeb);
+
   FirebaseMessaging get _messaging => _override ?? FirebaseMessaging.instance;
+
+  Future<bool> _isSupportedSafe() async {
+    if (!_isWeb) return true;
+    try {
+      if (_isSupportedOverride != null) {
+        return await _isSupportedOverride();
+      }
+      return await _messaging.isSupported();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Stream<T> _safeStream<T>(Stream<T> Function() create) {
+    try {
+      return create();
+    } catch (_) {
+      return Stream<T>.empty();
+    }
+  }
 
   static bool _isGranted(AuthorizationStatus status) =>
       status == AuthorizationStatus.authorized ||
@@ -142,44 +182,87 @@ class FirebasePushMessagingAdapter implements PushMessagingAdapter {
       };
 
   @override
-  Future<String?> getToken() =>
+  Future<String?> getToken() async {
+    try {
+      if (_isWeb) {
+        if (_vapidKey.isEmpty) return null;
+        if (!await _isSupportedSafe()) return null;
+        // firebase-admin sendEachForMulticast cần FCM token (không phải FID).
+        final Future<String?> tokenFuture =
+            // ignore: deprecated_member_use
+            _messaging.getToken(vapidKey: _vapidKey);
+        return await tokenFuture.timeout(const Duration(seconds: 4));
+      }
       // firebase-admin sendEachForMulticast cần FCM token (không phải FID).
       // ignore: deprecated_member_use
-      _messaging.getToken();
+      return await _messaging.getToken();
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Future<bool> requestPermission() async {
-    final settings = await _messaging.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
-    return _isGranted(settings.authorizationStatus);
+    try {
+      if (_isWeb && !await _isSupportedSafe()) {
+        return false;
+      }
+      final settings = await _messaging.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      return _isGranted(settings.authorizationStatus);
+    } catch (_) {
+      return false;
+    }
   }
 
   @override
   Future<bool> hasPermission() async {
-    final settings = await _messaging.getNotificationSettings();
-    return _isGranted(settings.authorizationStatus);
+    try {
+      if (_isWeb && !await _isSupportedSafe()) {
+        return false;
+      }
+      final settings = await _messaging.getNotificationSettings();
+      return _isGranted(settings.authorizationStatus);
+    } catch (_) {
+      return false;
+    }
   }
 
   @override
-  Stream<String> get onTokenRefresh =>
+  Stream<String> get onTokenRefresh {
+    if (_isWeb && _vapidKey.isEmpty) {
+      return const Stream<String>.empty();
+    }
+    return _safeStream(
       // ignore: deprecated_member_use
-      _messaging.onTokenRefresh;
+      () => _messaging.onTokenRefresh,
+    );
+  }
 
   @override
-  Stream<Map<String, dynamic>> get onForegroundMessage =>
-      FirebaseMessaging.onMessage.map(_remoteMessageToMap);
+  Stream<Map<String, dynamic>> get onForegroundMessage => _safeStream(
+        () => FirebaseMessaging.onMessage.map(_remoteMessageToMap),
+      );
 
   @override
-  Stream<Map<String, dynamic>> get onMessageOpenedApp =>
-      FirebaseMessaging.onMessageOpenedApp.map(_remoteMessageToMap);
+  Stream<Map<String, dynamic>> get onMessageOpenedApp => _safeStream(
+        () => FirebaseMessaging.onMessageOpenedApp.map(_remoteMessageToMap),
+      );
 
   @override
   Future<Map<String, dynamic>?> getInitialMessage() async {
-    final msg = await _messaging.getInitialMessage();
-    return msg == null ? null : _remoteMessageToMap(msg);
+    try {
+      if (_isWeb && !await _isSupportedSafe()) {
+        return null;
+      }
+      final msg = await _messaging.getInitialMessage();
+      return msg == null ? null : _remoteMessageToMap(msg);
+    } catch (_) {
+      return null;
+    }
   }
 }
 
@@ -289,10 +372,14 @@ class PushTokenService {
         _currentUid = currentUid,
         _currentSettings = currentSettings,
         _isExploreMode = isExploreMode {
-    _tokenSub = _adapter.onTokenRefresh.listen(
-      (token) => unawaited(_handleTokenRefresh(token)),
-      onError: (_) {},
-    );
+    try {
+      _tokenSub = _adapter.onTokenRefresh.listen(
+        (token) => unawaited(_handleTokenRefresh(token)),
+        onError: (_) {},
+      );
+    } catch (_) {
+      _tokenSub = null;
+    }
   }
 
   final PushMessagingAdapter _adapter;

@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import '../platform/platform_capabilities.dart';
 import '../platform/platform_runtime.dart';
 import 'native_actions_service.dart';
 
@@ -22,6 +23,9 @@ class SosService {
 
   static Future<SosCallResult> call(String number) async {
     if (debugCallOverride != null) return debugCallOverride!(number);
+    if (!PlatformCapabilities.canCallPhoneDirect) {
+      return SosCallResult.failed;
+    }
     if (isAndroidNative) {
       try {
         final r = await _channel.invokeMethod<String>('call', {'number': number});

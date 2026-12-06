@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/platform_file_share.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
 import 'package:image_picker/image_picker.dart';
@@ -67,6 +68,7 @@ class _VaultScreenState extends State<VaultScreen> {
   }
 
   Future<void> _unlockVault(FamilyHubState state) async {
+    if (!PlatformCapabilities.canAccessVault) return;
     final ok = await verifySensitiveAccess(
       context,
       state,
@@ -81,6 +83,7 @@ class _VaultScreenState extends State<VaultScreen> {
     FamilyHubState state, {
     VaultDocument? existing,
   }) async {
+    if (!PlatformCapabilities.canAccessVault) return;
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final noteCtrl = TextEditingController(text: existing?.note ?? '');
     String spaceOwner =
@@ -441,6 +444,7 @@ class _VaultScreenState extends State<VaultScreen> {
     FamilyHubState state,
     VaultDocument item,
   ) async {
+    if (!PlatformCapabilities.canAccessVault) return;
     state.logVaultAudit('Mở ${item.title}');
     final pages = <Uint8List>[];
     var decryptFailed = false;
@@ -722,6 +726,7 @@ class _VaultScreenState extends State<VaultScreen> {
   }
 
   Future<void> _showBreakGlassDialog(FamilyHubState state) async {
+    if (!PlatformCapabilities.canAccessVault) return;
     if (!state.canManageVaultBreakGlass(AppSpace.family)) {
       showHubSnackBar(
         context,
@@ -865,6 +870,70 @@ class _VaultScreenState extends State<VaultScreen> {
     return AnimatedBuilder(
       animation: state,
       builder: (context, _) {
+        if (!PlatformCapabilities.canAccessVault) {
+          return ListView(
+            physics: AppTheme.scrollPhysics,
+            padding: hubPagePadding(context, top: 12, bottom: 28),
+            children: [
+              SoftSurfaceCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: HubSpacing.lg,
+                  vertical: HubSpacing.xl,
+                ),
+                child: Column(
+                  children: [
+                    const SoftIconBadge(
+                      icon: Icons.shield_outlined,
+                      color: AppTheme.royalIndigo,
+                      size: 64,
+                    ),
+                    const SizedBox(height: HubSpacing.md),
+                    const StatusPill(
+                      label: 'CHỈ MỞ TRÊN ĐIỆN THOẠI',
+                      backgroundColor: Color(0x1E4F46E5),
+                      textColor: AppTheme.royalIndigo,
+                      fontSize: HubFontSize.caption,
+                    ),
+                    const SizedBox(height: HubSpacing.sm),
+                    Text(
+                      state.activeSpace == AppSpace.clan
+                          ? 'Tư liệu dòng họ'
+                          : 'Két giấy tờ',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: HubFontSize.heading,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.ink(context),
+                      ),
+                    ),
+                    const SizedBox(height: HubSpacing.xs),
+                    Text(
+                      PlatformCapabilities.vaultWebOnlyMessage,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: HubFontSize.body,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.ink(context),
+                        height: 1.45,
+                      ),
+                    ),
+                    const SizedBox(height: HubSpacing.xs),
+                    Text(
+                      PlatformCapabilities.vaultWebOnlyDetail,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: HubFontSize.small,
+                        color: AppTheme.muted(context),
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        }
+
         final grant = state.emergencyGrant;
         final grantValid = grant.isValidAt(DateTime.now());
         final docs = state.visibleVaultDocs;

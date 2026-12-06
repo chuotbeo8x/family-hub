@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/media/media_pick_helper.dart';
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -265,7 +266,17 @@ IconButton _callButton(BuildContext context, String phone) => IconButton(
       visualDensity: VisualDensity.compact,
       color: AppTheme.accentText(context, AppTheme.primaryEmerald),
       icon: const Icon(Icons.call_rounded, size: 20),
-      onPressed: () => NativeActionsService.dialPhone(phone),
+      onPressed: () {
+        if (!PlatformCapabilities.canCallPhoneDirect) {
+          showHubSnackBar(
+            context,
+            PlatformCapabilities.directCallPhoneNotice('', phone),
+            icon: Icons.call_rounded,
+          );
+          return;
+        }
+        NativeActionsService.dialPhone(phone);
+      },
     );
 
 class _PhotoStrip extends StatelessWidget {

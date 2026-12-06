@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -580,7 +581,20 @@ class _NotAnsweredRow extends StatelessWidget {
                   IconButton(
                     tooltip: 'Gọi $name',
                     icon: const Icon(Icons.call_outlined),
-                    onPressed: () => NativeActionsService.dialPhone(phone),
+                    onPressed: () {
+                      if (!PlatformCapabilities.canCallPhoneDirect) {
+                        showHubSnackBar(
+                          context,
+                          PlatformCapabilities.directCallPhoneNotice(
+                            name,
+                            phone,
+                          ),
+                          icon: Icons.call_rounded,
+                        );
+                        return;
+                      }
+                      NativeActionsService.dialPhone(phone);
+                    },
                   ),
               ],
             )

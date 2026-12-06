@@ -4,8 +4,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/cloud/sos_alert_service.dart';
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/hub_components.dart';
 
 /// Màn nhận cảnh báo SOS khẩn cấp từ người thân trong gia đình.
 class IncomingSosAlertScreen extends StatelessWidget {
@@ -59,11 +61,21 @@ class IncomingSosAlertScreen extends StatelessWidget {
         ),
       );
 
-  Future<void> _handleCall() async {
+  Future<void> _handleCall(BuildContext context) async {
     final phone = alert.calledPhone.trim();
     if (phone.isEmpty) return;
     if (onCallPressed != null) {
       await onCallPressed!(phone);
+      return;
+    }
+    if (!PlatformCapabilities.canCallPhoneDirect) {
+      if (context.mounted) {
+        showHubSnackBar(
+          context,
+          PlatformCapabilities.directCallPhoneNotice(alert.calledName, phone),
+          icon: Icons.call_rounded,
+        );
+      }
       return;
     }
     await NativeActionsService.dialPhone(phone);
@@ -246,7 +258,7 @@ class IncomingSosAlertScreen extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    onPressed: () => unawaited(_handleCall()),
+                    onPressed: () => unawaited(_handleCall(context)),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [

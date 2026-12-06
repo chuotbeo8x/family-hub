@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../scholarship/presentation/scholarship_screens.dart';
 import '../../../core/cloud/cloud_scope.dart';
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -42,7 +43,8 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     final unreadNotifs = state.unreadNotificationCount;
     final unreadMsgs = state.unreadMessagesCount();
     final pendingApprovals = state.reviewableClaimRequests.length +
-        (state.canManageVaultBreakGlass(AppSpace.family) &&
+        (PlatformCapabilities.canAccessVault &&
+                state.canManageVaultBreakGlass(AppSpace.family) &&
                 state.emergencyGrant.isValidAt(DateTime.now())
             ? 1
             : 0) +
@@ -480,8 +482,11 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         _openModule(context, state, 'tasks', item);
       case NotificationCategory.security:
         if (item.id == 'live_break_glass') {
-          if (state.canManageVaultBreakGlass(AppSpace.family)) {
+          if (PlatformCapabilities.canAccessVault &&
+              state.canManageVaultBreakGlass(AppSpace.family)) {
             setState(() => _activeTab = 2);
+          } else if (!PlatformCapabilities.canAccessVault) {
+            _openModule(context, state, 'vault', item);
           }
         } else if (item.id.startsWith('live_docexp_')) {
           _openModule(context, state, 'vault', item);
@@ -676,7 +681,20 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         );
       case NotificationActionType.callPerson:
         if (item.secondaryPayload != null && item.secondaryPayload!.isNotEmpty) {
-          await NativeActionsService.dialPhone(item.secondaryPayload!);
+          if (!PlatformCapabilities.canCallPhoneDirect) {
+            if (context.mounted) {
+              showHubSnackBar(
+                context,
+                PlatformCapabilities.directCallPhoneNotice(
+                  '',
+                  item.secondaryPayload!,
+                ),
+                icon: Icons.call_rounded,
+              );
+            }
+          } else {
+            await NativeActionsService.dialPhone(item.secondaryPayload!);
+          }
         }
       case NotificationActionType.none:
         break;
@@ -691,7 +709,8 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
   // =========================================================================
   Widget _buildApprovalsAndRsvpTab(BuildContext context, FamilyHubState state) {
     final pendingClaims = state.reviewableClaimRequests;
-    final breakGlassActive = state.canManageVaultBreakGlass(AppSpace.family) &&
+    final breakGlassActive = PlatformCapabilities.canAccessVault &&
+        state.canManageVaultBreakGlass(AppSpace.family) &&
         state.emergencyGrant.isValidAt(DateTime.now());
     final activeInvites = state.spaceInvites
         .where((i) => i.isValidAt(DateTime.now()))

@@ -328,14 +328,22 @@ class _FamilyHubAppState extends State<FamilyHubApp>
         _state.onNotificationPermissionGranted =
             () => unawaited(_syncPushIfReady(cloud, force: true));
         final adapter = push.adapter;
-        _foregroundMsgSub = adapter.onForegroundMessage.listen(
-          _handleForegroundPush,
-          onError: (_) {},
-        );
-        _openedAppSub = adapter.onMessageOpenedApp.listen(
-          _handleOpenedPush,
-          onError: (_) {},
-        );
+        try {
+          _foregroundMsgSub = adapter.onForegroundMessage.listen(
+            _handleForegroundPush,
+            onError: (_) {},
+          );
+        } catch (_) {
+          _foregroundMsgSub = null;
+        }
+        try {
+          _openedAppSub = adapter.onMessageOpenedApp.listen(
+            _handleOpenedPush,
+            onError: (_) {},
+          );
+        } catch (_) {
+          _openedAppSub = null;
+        }
       }
       final current = cloud.auth.currentUser;
       if (current != null &&

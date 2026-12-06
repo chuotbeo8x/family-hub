@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -223,7 +224,10 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     final pendingVaccines = spaceVaccines.where((v) => !v.completed).length;
     final spaceExams = state.examsForSpace(space);
 
-    final spaceVaultDocs = state.vaultDocsForSpace(space);
+    final allowVaultOnPlatform = PlatformCapabilities.canAccessVault;
+    final spaceVaultDocs = allowVaultOnPlatform
+        ? state.vaultDocsForSpace(space)
+        : const <VaultDocument>[];
     final spaceVehicles = state.vehiclesForSpace(space);
 
     final spaceHeritage = state.heritageArticlesForSpace(space);
@@ -362,11 +366,12 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
 
     // 4. TÀI SẢN & GIẤY TỜ (Két giấy tờ + Phương tiện)
     final assetChildren = <_SubModuleEntry>[
-      _SubModuleEntry(
-        id: 'vault',
-        label: space == AppSpace.clan ? 'Tư liệu họ' : 'Két giấy tờ',
-        icon: Icons.shield_rounded,
-      ),
+      if (allowVaultOnPlatform)
+        _SubModuleEntry(
+          id: 'vault',
+          label: space == AppSpace.clan ? 'Tư liệu họ' : 'Két giấy tờ',
+          icon: Icons.shield_rounded,
+        ),
       if (state.isModuleEnabled(OptionalModule.vehicles, space))
         const _SubModuleEntry(
           id: 'vehicles',
@@ -380,22 +385,46 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
           icon: Icons.kitchen_rounded,
         ),
     ];
-    groups.add(_GroupModuleCardData(
-      title: assetChildren.length == 1
-          ? (space == AppSpace.clan ? 'Tư liệu họ' : 'Két giấy tờ')
-          : 'Tài sản & giấy tờ',
-      primaryMetric: '${spaceVaultDocs.length} giấy tờ két',
-      secondaryMetric: assetChildren.length > 1
-          ? '${spaceVehicles.length} phương tiện'
-          : 'Bảo mật riêng tư',
-      icon: Icons.shield_rounded,
-      color: AppTheme.royalIndigo,
-      hasAlert: state.expiringDocs().any((e) =>
-              e.daysLeft <= 30 && ownerCodeToSpace(e.doc.spaceOwner) == space) ||
-          (state.isModuleEnabled(OptionalModule.vehicles, space) &&
-              state.servicesDue.any((d) => d.vehicle.spaceOwner == space)),
-      children: assetChildren,
-    ));
+    if (assetChildren.isNotEmpty) {
+      final hasVehicles =
+          state.isModuleEnabled(OptionalModule.vehicles, space);
+      final hasAppliances =
+          state.isModuleEnabled(OptionalModule.appliances, space);
+      final singleAsset =
+          assetChildren.length == 1 ? assetChildren.first : null;
+      groups.add(_GroupModuleCardData(
+        title: !allowVaultOnPlatform
+            ? (singleAsset != null ? singleAsset.label : 'Tài sản & thiết bị')
+            : (assetChildren.length == 1
+                ? (space == AppSpace.clan ? 'Tư liệu họ' : 'Két giấy tờ')
+                : 'Tài sản & giấy tờ'),
+        primaryMetric: allowVaultOnPlatform
+            ? '${spaceVaultDocs.length} giấy tờ két'
+            : (hasVehicles
+                ? '${spaceVehicles.length} phương tiện'
+                : '${state.appliances.length} thiết bị'),
+        secondaryMetric: allowVaultOnPlatform
+            ? (assetChildren.length > 1
+                ? '${spaceVehicles.length} phương tiện'
+                : 'Bảo mật riêng tư')
+            : (hasVehicles && hasAppliances
+                ? '${state.appliances.length} thiết bị gia dụng'
+                : (hasVehicles
+                    ? 'Đăng kiểm, bảo dưỡng'
+                    : 'Bảo hành & bảo trì')),
+        icon: allowVaultOnPlatform
+            ? Icons.shield_rounded
+            : (singleAsset?.icon ?? Icons.directions_car_rounded),
+        color: AppTheme.royalIndigo,
+        hasAlert: (allowVaultOnPlatform &&
+                state.expiringDocs().any((e) =>
+                    e.daysLeft <= 30 &&
+                    ownerCodeToSpace(e.doc.spaceOwner) == space)) ||
+            (hasVehicles &&
+                state.servicesDue.any((d) => d.vehicle.spaceOwner == space)),
+        children: assetChildren,
+      ));
+    }
 
     // 5. NẾP NHÀ & GHI CHÉP (Nếp Nhà + Ghi chú nhanh)
     final knowledgeChildren = <_SubModuleEntry>[
@@ -497,15 +526,40 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     // Opened from a notification: jump straight to the requested module.
     final pendingModule = state.consumeNotebookModule();
     if (pendingModule != null) {
-      final target = groups
-          .where((g) => g.children.any((c) => c.id == pendingModule))
-          .firstOrNull;
-      if (target != null) {
+      if (pendingModule == 'vault' && !allowVaultOnPlatform) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
-            _openGroupPage(context, state, target, initialModuleId: pendingModule);
+            Navigator.of(context).push(
+              HubPageRoute<void>(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(
+                    title: Text(
+                      space == AppSpace.clan ? 'Tư liệu họ' : 'Két giấy tờ',
+                    ),
+                    actions: [_spacePill(state)],
+                  ),
+                  body: const VaultScreen(),
+                ),
+              ),
+            );
           }
         });
+      } else {
+        final target = groups
+            .where((g) => g.children.any((c) => c.id == pendingModule))
+            .firstOrNull;
+        if (target != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              _openGroupPage(
+                context,
+                state,
+                target,
+                initialModuleId: pendingModule,
+              );
+            }
+          });
+        }
       }
     }
 
@@ -669,6 +723,61 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
             );
           },
         ),
+        if (!allowVaultOnPlatform) ...[
+          const SizedBox(height: HubSpacing.md),
+          SoftSurfaceCard(
+            padding: const EdgeInsets.all(HubSpacing.md),
+            onTap: () {
+              Navigator.of(context).push(
+                HubPageRoute<void>(
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(
+                      title: Text(
+                        space == AppSpace.clan ? 'Tư liệu họ' : 'Két giấy tờ',
+                      ),
+                      actions: [_spacePill(state)],
+                    ),
+                    body: const VaultScreen(),
+                  ),
+                ),
+              );
+            },
+            child: Row(
+              children: [
+                const SoftIconBadge(
+                  icon: Icons.shield_outlined,
+                  color: AppTheme.royalIndigo,
+                  size: 42,
+                ),
+                const SizedBox(width: HubSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        space == AppSpace.clan ? 'Tư liệu họ' : 'Két giấy tờ',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: HubFontSize.small,
+                          color: AppTheme.ink(context),
+                        ),
+                      ),
+                      const SizedBox(height: HubSpacing.xxs),
+                      Text(
+                        PlatformCapabilities.vaultWebOnlyMessage,
+                        style: TextStyle(
+                          fontSize: HubFontSize.caption,
+                          color: AppTheme.muted(context),
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }

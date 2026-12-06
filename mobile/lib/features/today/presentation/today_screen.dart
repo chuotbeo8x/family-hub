@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../hub/presentation/clan_start.dart';
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/platform/platform_runtime.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
@@ -103,6 +104,14 @@ class _TodayScreenState extends State<TodayScreen> {
 
   Future<void> _dial(BuildContext context, String name, String phone) async {
     HubHaptics.light();
+    if (!PlatformCapabilities.canCallPhoneDirect) {
+      showHubSnackBar(
+        context,
+        PlatformCapabilities.directCallPhoneNotice(name, phone),
+        icon: Icons.call_rounded,
+      );
+      return;
+    }
     final launched = await NativeActionsService.dialPhone(phone);
     if (!context.mounted) return;
     if (!launched) {
@@ -165,7 +174,7 @@ class _TodayScreenState extends State<TodayScreen> {
       saveLabel: 'Gửi hộp thư',
       accentColor: AppTheme.loveRose,
       extraBottomActions: (pageCtx, setFormState) => [
-        if (suggestion.phone.isNotEmpty)
+        if (suggestion.phone.isNotEmpty && PlatformCapabilities.canCallPhoneDirect)
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(double.infinity, 48),
@@ -684,24 +693,25 @@ class _TodayScreenState extends State<TodayScreen> {
                                 ],
                               ),
                             ),
-                            IconButton(
-                              tooltip: d.alarmEnabled
-                                  ? 'Tạm tắt chuông'
-                                  : 'Bật chuông nhắc',
-                              icon: Icon(
-                                d.alarmEnabled
-                                    ? Icons.notifications_active_rounded
-                                    : Icons.notifications_off_outlined,
-                                size: 20,
-                                color: d.alarmEnabled
-                                    ? AppTheme.primaryEmerald
-                                    : AppTheme.muted(ctx),
+                            if (PlatformCapabilities.canScheduleLocalAlarms)
+                              IconButton(
+                                tooltip: d.alarmEnabled
+                                    ? 'Tạm tắt chuông'
+                                    : 'Bật chuông nhắc',
+                                icon: Icon(
+                                  d.alarmEnabled
+                                      ? Icons.notifications_active_rounded
+                                      : Icons.notifications_off_outlined,
+                                  size: 20,
+                                  color: d.alarmEnabled
+                                      ? AppTheme.primaryEmerald
+                                      : AppTheme.muted(ctx),
+                                ),
+                                onPressed: () {
+                                  HubHaptics.selection();
+                                  state.toggleMedicineAlarmEnabled(d.alarmId);
+                                },
                               ),
-                              onPressed: () {
-                                HubHaptics.selection();
-                                state.toggleMedicineAlarmEnabled(d.alarmId);
-                              },
-                            ),
                           ],
                         ),
                       ),
@@ -1306,7 +1316,12 @@ class _TodayScreenState extends State<TodayScreen> {
 
         // Late things first: forgotten doses, overdue tasks, bills…
         Builder(builder: (_) {
-          final urgent = state.urgentNow(space: _spaceFilter);
+          final urgent = state
+              .urgentNow(space: _spaceFilter)
+              .where(
+                (u) => PlatformCapabilities.canAccessVault || u.kind != 'doc',
+              )
+              .toList();
           if (urgent.isEmpty) return const SizedBox.shrink();
           IconData icon(String k) => switch (k) {
                 'dose' => Icons.medication_rounded,

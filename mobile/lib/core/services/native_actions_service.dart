@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../features/genealogy/data/genealogy_state.dart';
+import '../platform/platform_capabilities.dart';
 import '../platform/platform_runtime.dart';
 import '../state/clan_fund_models.dart';
 import '../utils/lunar_calendar.dart';
@@ -24,6 +25,7 @@ class NativeActionsService {
   }
 
   static Future<bool> dialPhone(String rawPhone) async {
+    if (!PlatformCapabilities.canCallPhoneDirect) return false;
     final cleaned = rawPhone.replaceAll(RegExp(r'[^0-9+]'), '');
     if (cleaned.isEmpty) return false;
     final uri = Uri(scheme: 'tel', path: cleaned);
@@ -38,6 +40,7 @@ class NativeActionsService {
   }
 
   static Future<bool> sendSms(String rawPhone, String message) async {
+    if (!PlatformCapabilities.canCallPhoneDirect) return false;
     final cleaned = rawPhone.replaceAll(RegExp(r'[^0-9+]'), '');
     if (cleaned.isEmpty) return false;
     final uri = Uri(
@@ -56,6 +59,7 @@ class NativeActionsService {
   /// once (one tap on Send reaches everyone). Android separates numbers with
   /// ';', iOS with ','.
   static Future<bool> sendSmsToMany(List<String> phones, String message) async {
+    if (!PlatformCapabilities.canCallPhoneDirect) return false;
     final cleaned = phones
         .map((p) => p.replaceAll(RegExp(r'[^0-9+]'), ''))
         .where((p) => p.isNotEmpty)

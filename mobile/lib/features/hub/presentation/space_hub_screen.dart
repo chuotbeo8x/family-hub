@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/cloud/cloud_scope.dart';
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -151,7 +152,9 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 subtitle: Text(
-                  '$personalExpenseCount giao dịch riêng • $personalVaultCount giấy tờ cá nhân',
+                  PlatformCapabilities.canAccessVault
+                      ? '$personalExpenseCount giao dịch riêng • $personalVaultCount giấy tờ cá nhân'
+                      : '$personalExpenseCount giao dịch riêng',
                   style: const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 trailing: Icon(Icons.chevron_right_rounded,
@@ -220,9 +223,11 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                   'Chế độ người cao tuổi',
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
-                subtitle: const Text(
-                  'Chữ lớn, nút gọi nhanh và SOS',
-                  style: TextStyle(fontSize: HubFontSize.caption),
+                subtitle: Text(
+                  PlatformCapabilities.canCallPhoneDirect
+                      ? 'Chữ lớn, nút gọi nhanh và SOS'
+                      : 'Chữ lớn, Thẻ khẩn cấp và liên hệ',
+                  style: const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 trailing: Switch(
                   value: state.isSeniorMode,
@@ -324,6 +329,17 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                                   size: 20, color: AppTheme.primaryEmerald),
                               onPressed: () {
                                 HubHaptics.light();
+                                if (!PlatformCapabilities.canCallPhoneDirect) {
+                                  showHubSnackBar(
+                                    context,
+                                    PlatformCapabilities.directCallPhoneNotice(
+                                      memberName,
+                                      memberPhone,
+                                    ),
+                                    icon: Icons.call_rounded,
+                                  );
+                                  return;
+                                }
                                 NativeActionsService.dialPhone(memberPhone);
                               },
                             )

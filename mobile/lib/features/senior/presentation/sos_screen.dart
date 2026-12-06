@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/cloud/cloud_scope.dart';
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/services/sos_service.dart';
 import '../../../core/state/app_state.dart';
@@ -44,7 +45,7 @@ class _SosScreenState extends State<SosScreen> {
   static const _red = Color(0xFFB91C1C);
   static const _darkRed = Color(0xFF7F1D1D);
 
-  late final FamilyHubState _state = FamilyHubScope.of(context);
+  FamilyHubState? _state;
   Timer? _timer;
   late int _remaining = widget.countdownSeconds;
   _Phase _phase = _Phase.countdown;
@@ -60,8 +61,10 @@ class _SosScreenState extends State<SosScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _state ??= FamilyHubScope.of(context);
     if (_started) return;
     _started = true;
+    if (!PlatformCapabilities.canCallPhoneDirect) return;
     // Location may already be warm (prefetched by the senior screen).
     _loc = LocationWeatherService.lastKnownMemoryLocation;
     unawaited(_warmUp());
@@ -99,7 +102,8 @@ class _SosScreenState extends State<SosScreen> {
 
   Future<void> _callFirst() async {
     _timer?.cancel();
-    final first = _state.sosFirstCall;
+    final state = _state ?? FamilyHubScope.of(context);
+    final first = state.sosFirstCall;
     if (widget.isTest) {
       _done.add('thử: lúc thật sẽ gọi ${first.name}');
     } else {
@@ -146,8 +150,9 @@ class _SosScreenState extends State<SosScreen> {
 
   Future<void> _textEveryone() async {
     HapticFeedback.mediumImpact();
-    final contacts = _state.sosContacts;
-    final msg = _state.buildSosMessage(
+    final state = _state ?? FamilyHubScope.of(context);
+    final contacts = state.sosContacts;
+    final msg = state.buildSosMessage(
       at: DateTime.now(),
       lat: _loc?.lat,
       lng: _loc?.lng,
@@ -173,10 +178,11 @@ class _SosScreenState extends State<SosScreen> {
   }
 
   void _writeLog() {
-    if (_logged) return;
+    if (_logged || !PlatformCapabilities.canCallPhoneDirect) return;
+    final state = _state;
+    if (state == null) return;
     _logged = true;
     final summary = _done.isEmpty ? 'mở rồi đóng' : _done.join(' · ');
-    final state = _state;
     final isTest = widget.isTest;
     // Called from dispose, when the tree is locked: write right after.
     scheduleMicrotask(() => state.recordSos(
@@ -196,6 +202,57 @@ class _SosScreenState extends State<SosScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!PlatformCapabilities.canCallPhoneDirect) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFFFF5F5),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFFFFF5F5),
+          title: const Text('Thẻ khẩn cấp'),
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(HubSpacing.md),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(HubSpacing.md),
+              decoration: BoxDecoration(
+                color: _red,
+                borderRadius: HubRadius.lgAll,
+              ),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.phone_in_talk_rounded,
+                      color: Colors.white, size: 24),
+                  SizedBox(width: HubSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      PlatformCapabilities.sosWebCallPrompt,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: HubFontSize.body,
+                        fontWeight: FontWeight.w700,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: HubSpacing.md),
+            const EmergencyCard(large: true),
+            const SizedBox(height: HubSpacing.md),
+            SizedBox(
+              height: 52,
+              child: TextButton(
+                onPressed: () => Navigator.of(context).maybePop(),
+                child: const Text('Đóng'),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return PopScope(
       // Back = cancel during the countdown, so a stray back press is safe.
       onPopInvokedWithResult: (didPop, _) {
@@ -213,7 +270,8 @@ class _SosScreenState extends State<SosScreen> {
   }
 
   Widget _countdown() {
-    final first = _state.sosFirstCall;
+    final state = _state ?? FamilyHubScope.of(context);
+    final first = state.sosFirstCall;
     return Padding(
       padding: const EdgeInsets.all(HubSpacing.lg),
       child: Column(
@@ -314,12 +372,13 @@ class _SosScreenState extends State<SosScreen> {
   }
 
   Widget _after() {
-    final first = _state.sosFirstCall;
-    final others = _state.sosContacts
+    final state = _state ?? FamilyHubScope.of(context);
+    final first = state.sosFirstCall;
+    final others = state.sosContacts
         .where((c) => FamilyHubState.sosDialable(c.phone) != FamilyHubState.sosDialable(first.phone))
         .toList();
-    final home = _state.userProfile.homeAddress.trim();
-    final hasContacts = _state.sosContacts.isNotEmpty;
+    final home = state.userProfile.homeAddress.trim();
+    final hasContacts = state.sosContacts.isNotEmpty;
     // Built all at once (short list) so "Xong" is always reachable.
     return SingleChildScrollView(
       padding: const EdgeInsets.all(HubSpacing.md),

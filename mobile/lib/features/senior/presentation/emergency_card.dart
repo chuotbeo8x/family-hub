@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -120,14 +121,45 @@ Future<void> openEmergencyCard(BuildContext context) => Navigator.of(context).pu
           ),
           body: ListView(
             padding: const EdgeInsets.all(HubSpacing.md),
-            children: const [EmergencyCard(large: true)],
+            children: [
+              if (!PlatformCapabilities.canCallPhoneDirect) ...[
+                Container(
+                  padding: const EdgeInsets.all(HubSpacing.md),
+                  margin: const EdgeInsets.only(bottom: HubSpacing.md),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFB91C1C),
+                    borderRadius: HubRadius.lgAll,
+                  ),
+                  child: const Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.phone_in_talk_rounded,
+                          color: Colors.white, size: 24),
+                      SizedBox(width: HubSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          PlatformCapabilities.sosWebCallPrompt,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: HubFontSize.body,
+                            fontWeight: FontWeight.w700,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const EmergencyCard(large: true),
+            ],
           ),
         ),
       ),
     );
 
 /// Red SOS pill for the top bar in normal mode. Hold about one second to
-/// open the SOS countdown; a quick tap only says how to use it.
+/// open the SOS countdown (or Emergency Card on Web); a quick tap only says how to use it.
 class SosHeaderButton extends StatefulWidget {
   const SosHeaderButton({super.key});
 
@@ -144,7 +176,11 @@ class _SosHeaderButtonState extends State<SosHeaderButton>
       if (s == AnimationStatus.completed) {
         _hold.reset();
         HubHaptics.medium();
-        SosScreen.open(context);
+        if (!PlatformCapabilities.canCallPhoneDirect) {
+          openEmergencyCard(context);
+        } else {
+          SosScreen.open(context);
+        }
       }
     });
 

@@ -8,6 +8,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/media/media_compress_service.dart';
 import '../../../core/media/media_pick_helper.dart';
+import '../../../core/platform/platform_capabilities.dart';
 import '../../dev/presentation/design_gallery_screen.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
@@ -419,22 +420,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onChanged: null,
               ),
               const Divider(height: 12),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                title: _singleLineNotifText(
-                  'Nhắc uống thuốc đúng giờ',
-                  const TextStyle(
-                      fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
+              if (PlatformCapabilities.canScheduleLocalAlarms)
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: _singleLineNotifText(
+                    'Nhắc uống thuốc đúng giờ',
+                    const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
+                  ),
+                  value: cfg.notifyMedicine,
+                  activeTrackColor: AppTheme.primaryEmerald,
+                  onChanged: (v) => unawaited(_updateNotificationSetting(
+                    context,
+                    state,
+                    cfg.copyWith(notifyMedicine: v),
+                    askPermissionIfTurningOn: v,
+                  )),
                 ),
-                value: cfg.notifyMedicine,
-                activeTrackColor: AppTheme.primaryEmerald,
-                onChanged: (v) => unawaited(_updateNotificationSetting(
-                  context,
-                  state,
-                  cfg.copyWith(notifyMedicine: v),
-                  askPermissionIfTurningOn: v,
-                )),
-              ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: _singleLineNotifText(
@@ -586,64 +588,78 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   cfg.copyWith(quietHoursEnabled: v),
                 )),
               ),
-              const Divider(height: 12),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                title: _singleLineNotifText(
-                  'Gom nhắc nhở thành một bản tin',
-                  const TextStyle(
-                      fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
-                ),
-                subtitle: _singleLineNotifText(
-                  'Gửi một lần lúc ${cfg.dailyDigestTime}',
-                  const TextStyle(fontSize: HubFontSize.caption),
-                ),
-                value: cfg.dailyDigestEnabled,
-                activeTrackColor: AppTheme.primaryEmerald,
-                onChanged: (v) => unawaited(_updateNotificationSetting(
-                  context,
-                  state,
-                  cfg.copyWith(dailyDigestEnabled: v),
-                  askPermissionIfTurningOn: v,
-                )),
-              ),
-              if (cfg.dailyDigestEnabled) ...[
-                const SizedBox(height: HubSpacing.xs),
-                HubChoiceChips<String>(
-                  label: 'Khung giờ nhận bản tin sáng',
-                  value: cfg.dailyDigestTime,
-                  options: const [
-                    HubSelectOption(value: '06:30', label: '06:30'),
-                    HubSelectOption(value: '07:30', label: '07:30'),
-                    HubSelectOption(value: '08:30', label: '08:30'),
-                  ],
+              if (PlatformCapabilities.canScheduleLocalAlarms) ...[
+                const Divider(height: 12),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: _singleLineNotifText(
+                    'Gom nhắc nhở thành một bản tin',
+                    const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
+                  ),
+                  subtitle: _singleLineNotifText(
+                    'Gửi một lần lúc ${cfg.dailyDigestTime}',
+                    const TextStyle(fontSize: HubFontSize.caption),
+                  ),
+                  value: cfg.dailyDigestEnabled,
+                  activeTrackColor: AppTheme.primaryEmerald,
                   onChanged: (v) => unawaited(_updateNotificationSetting(
                     context,
                     state,
-                    cfg.copyWith(dailyDigestTime: v),
+                    cfg.copyWith(dailyDigestEnabled: v),
+                    askPermissionIfTurningOn: v,
                   )),
                 ),
-              ],
-              const SizedBox(height: HubSpacing.xs),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.notifications_active_rounded, size: 18),
-                  label: hubButtonLabel('Gửi thử thông báo'),
-                  onPressed: () async {
-                    final delivered = await state.sendTestNotification();
-                    if (!context.mounted) return;
-                    showHubSnackBar(
+                if (cfg.dailyDigestEnabled) ...[
+                  const SizedBox(height: HubSpacing.xs),
+                  HubChoiceChips<String>(
+                    label: 'Khung giờ nhận bản tin sáng',
+                    value: cfg.dailyDigestTime,
+                    options: const [
+                      HubSelectOption(value: '06:30', label: '06:30'),
+                      HubSelectOption(value: '07:30', label: '07:30'),
+                      HubSelectOption(value: '08:30', label: '08:30'),
+                    ],
+                    onChanged: (v) => unawaited(_updateNotificationSetting(
                       context,
-                      delivered
-                          ? 'Đã gửi thông báo thử.'
-                          : 'Đang trong giờ yên tĩnh, sẽ gửi vào sáng mai.',
-                      icon: Icons.notifications_active_rounded,
-                    );
-                  },
+                      state,
+                      cfg.copyWith(dailyDigestTime: v),
+                    )),
+                  ),
+                ],
+                const SizedBox(height: HubSpacing.xs),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.notifications_active_rounded, size: 18),
+                    label: hubButtonLabel('Gửi thử thông báo'),
+                    onPressed: () async {
+                      final delivered = await state.sendTestNotification();
+                      if (!context.mounted) return;
+                      showHubSnackBar(
+                        context,
+                        delivered
+                            ? 'Đã gửi thông báo thử.'
+                            : 'Đang trong giờ yên tĩnh, sẽ gửi vào sáng mai.',
+                        icon: Icons.notifications_active_rounded,
+                      );
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(height: HubSpacing.xs),
+                const SizedBox(height: HubSpacing.xs),
+              ] else ...[
+                const Divider(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: HubSpacing.xs),
+                  child: Text(
+                    PlatformCapabilities.localAlarmWebOnlyMessage,
+                    style: TextStyle(
+                      fontSize: HubFontSize.caption,
+                      color: AppTheme.muted(context),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -683,15 +699,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     cfg.copyWith(showPrivacyButtonOnAppBar: v)),
               ),
               const Divider(height: 14),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Mở khoá bằng vân tay, khuôn mặt',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
-                value: cfg.biometricVaultEnabled,
-                activeTrackColor: AppTheme.primaryEmerald,
-                onChanged: (v) => state.updateAppSettings(
-                    cfg.copyWith(biometricVaultEnabled: v)),
-              ),
+              if (PlatformCapabilities.canUseBiometrics)
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Mở khoá bằng vân tay, khuôn mặt',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small)),
+                  value: cfg.biometricVaultEnabled,
+                  activeTrackColor: AppTheme.primaryEmerald,
+                  onChanged: (v) => state.updateAppSettings(
+                      cfg.copyWith(biometricVaultEnabled: v)),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.only(bottom: HubSpacing.xs),
+                  child: Text(
+                    PlatformCapabilities.settingsDeviceOnlyMessage,
+                    style: TextStyle(
+                      fontSize: HubFontSize.caption,
+                      color: AppTheme.muted(context),
+                    ),
+                  ),
+                ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const SoftIconBadge(
@@ -707,9 +735,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                 ),
                 subtitle: Text(
-                  cfg.vaultPinInitialized
-                      ? 'Để mở Két giấy tờ và ghi chú riêng tư'
-                      : 'Chưa đặt mã PIN riêng cho Két giấy tờ',
+                  PlatformCapabilities.canAccessVault
+                      ? (cfg.vaultPinInitialized
+                          ? 'Để mở Két giấy tờ và ghi chú riêng tư'
+                          : 'Chưa đặt mã PIN riêng cho Két giấy tờ')
+                      : (cfg.vaultPinInitialized
+                          ? 'Để mở ghi chú riêng tư'
+                          : 'Chưa đặt mã PIN riêng cho ghi chú riêng tư'),
                   style: const TextStyle(fontSize: HubFontSize.caption),
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded),
@@ -758,7 +790,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         const SizedBox(height: HubSpacing.xxs),
                         Text(
-                          '${state.expenses.length} giao dịch • ${state.vaultDocs.length} giấy tờ • ${state.genealogy.members.length} hồ sơ gia phả • ${state.sharedNotes.length} ghi chú',
+                          PlatformCapabilities.canAccessVault
+                              ? '${state.expenses.length} giao dịch • ${state.vaultDocs.length} giấy tờ • ${state.genealogy.members.length} hồ sơ gia phả • ${state.sharedNotes.length} ghi chú'
+                              : '${state.expenses.length} giao dịch • ${state.genealogy.members.length} hồ sơ gia phả • ${state.sharedNotes.length} ghi chú',
                           style: TextStyle(
                             fontSize: HubFontSize.caption,
                             color: AppTheme.muted(context),
@@ -1138,7 +1172,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 trailing: const Icon(Icons.edit_rounded, size: 18),
                 onTap: () => _showEditEmergencyDialog(context, state),
               ),
-              if (state.canManageVaultBreakGlass(AppSpace.family)) ...[
+              if (PlatformCapabilities.canAccessVault &&
+                  state.canManageVaultBreakGlass(AppSpace.family)) ...[
                 const Divider(height: 16),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -1573,7 +1608,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: HubSpacing.xxs),
         Text(
-          'Thu chi và Két giấy tờ luôn bật.',
+          PlatformCapabilities.canAccessVault
+              ? 'Thu chi và Két giấy tờ luôn bật.'
+              : 'Thu chi luôn bật. ${PlatformCapabilities.vaultWebOnlyMessage}.',
           style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
         ),
         const SizedBox(height: HubSpacing.sm),
@@ -1952,34 +1989,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   prefixIcon: Icon(Icons.lock_outline_rounded),
                 ),
               ),
-              const SizedBox(height: HubSpacing.xs),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  icon: const Icon(Icons.fingerprint_rounded, size: 17),
-                  label: const Text('Quên PIN? Dùng vân tay hoặc khuôn mặt'),
-                  onPressed: () async {
-                    final hasBio =
-                        await state.cryptoService.hasEnrolledBiometrics();
-                    if (!hasBio) {
-                      setFormState(() => err =
-                          'Máy chưa cài vân tay hoặc khuôn mặt.');
-                      return;
-                    }
-                    final res =
-                        await state.cryptoService.authenticateBiometric();
-                    if (res.authenticated) {
-                      setFormState(() {
-                        bypassOldViaBio = true;
-                        err = null;
-                      });
-                    } else {
-                      setFormState(
-                          () => err = 'Vân tay hoặc khuôn mặt chưa khớp.');
-                    }
-                  },
+              if (PlatformCapabilities.canUseBiometrics) ...[
+                const SizedBox(height: HubSpacing.xs),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    icon: const Icon(Icons.fingerprint_rounded, size: 17),
+                    label: const Text('Quên PIN? Dùng vân tay hoặc khuôn mặt'),
+                    onPressed: () async {
+                      final hasBio =
+                          await state.cryptoService.hasEnrolledBiometrics();
+                      if (!hasBio) {
+                        setFormState(() => err =
+                            'Máy chưa cài vân tay hoặc khuôn mặt.');
+                        return;
+                      }
+                      final res =
+                          await state.cryptoService.authenticateBiometric();
+                      if (res.authenticated) {
+                        setFormState(() {
+                          bypassOldViaBio = true;
+                          err = null;
+                        });
+                      } else {
+                        setFormState(
+                            () => err = 'Vân tay hoặc khuôn mặt chưa khớp.');
+                      }
+                    },
+                  ),
                 ),
-              ),
+              ],
             ] else if (!needsInitial) ...[
               StatusPill(
                 label: 'Đã nhận vân tay hoặc khuôn mặt. Nhập mã PIN mới bên dưới.',
@@ -2366,7 +2405,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final bloodCtrl = TextEditingController(text: p.bloodType);
     final medicalCtrl = TextEditingController(text: p.medicalNotes);
     var cfg = state.appSettings;
-    final canManageBreakGlass = state.canManageVaultBreakGlass(AppSpace.family);
+    final canManageBreakGlass = PlatformCapabilities.canAccessVault &&
+        state.canManageVaultBreakGlass(AppSpace.family);
 
     List<String> delegateIds = HubMemberPicker.resolveInitialIds(
       state,
@@ -2422,11 +2462,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           cardShowMedicines: cfg.cardShowMedicines,
           cardShowAddress: cfg.cardShowAddress,
         ));
-        // Ask now, with family next to the phone — never during an
-        // emergency: direct calling and location for the SOS text.
-        SosService.requestCallPermission();
-        LocationWeatherService.getCurrentPositionSafe(
-            requestPermissionIfNeeded: true);
+        if (PlatformCapabilities.canCallPhoneDirect) {
+          // Ask now, with family next to the phone — never during an
+          // emergency: direct calling and location for the SOS text.
+          SosService.requestCallPermission();
+          LocationWeatherService.getCurrentPositionSafe(
+              requestPermissionIfNeeded: true);
+        }
         return true;
       },
       builder: (pageCtx, setFormState) => [

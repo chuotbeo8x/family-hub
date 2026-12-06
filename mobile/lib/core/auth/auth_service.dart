@@ -77,6 +77,12 @@ String mapFirebaseAuthCode(String code) {
     case 'invalid-custom-token':
     case 'custom-token-mismatch':
       return 'Mã ghép máy không hợp lệ hoặc đã hết hạn.';
+    case 'popup-blocked':
+      return 'Trình duyệt đang chặn cửa sổ đăng nhập. Hãy cho phép bật cửa sổ rồi thử lại.';
+    case 'unauthorized-domain':
+      return 'Tên miền trang web chưa được cấp phép đăng nhập.';
+    case 'operation-not-supported-in-this-environment':
+      return 'Trình duyệt này chưa hỗ trợ đăng nhập theo cách này.';
     default:
       return 'Có lỗi khi đăng nhập. Thử lại sau.';
   }

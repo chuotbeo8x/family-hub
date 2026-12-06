@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/media/media_pick_helper.dart';
+import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -316,7 +317,20 @@ class _ProfileCard extends StatelessWidget {
               tooltip: 'Gọi cô chủ nhiệm',
               icon: const Icon(Icons.call_rounded),
               color: AppTheme.accentText(context, AppTheme.primaryEmerald),
-              onPressed: () => NativeActionsService.dialPhone(p.teacherPhone),
+              onPressed: () {
+                if (!PlatformCapabilities.canCallPhoneDirect) {
+                  showHubSnackBar(
+                    context,
+                    PlatformCapabilities.directCallPhoneNotice(
+                      'cô chủ nhiệm',
+                      p.teacherPhone,
+                    ),
+                    icon: Icons.call_rounded,
+                  );
+                  return;
+                }
+                NativeActionsService.dialPhone(p.teacherPhone);
+              },
             ),
         ],
       ),
