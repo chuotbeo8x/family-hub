@@ -58,6 +58,28 @@ MediaUploadTask _sampleTask({
   );
 }
 
+class _DelayedKeyValueStore implements LocalKeyValueStore {
+  final MemoryKeyValueStore _inner = MemoryKeyValueStore();
+
+  @override
+  Future<Map<String, dynamic>?> readJson(String key) async {
+    await Future<void>.delayed(const Duration(milliseconds: 1));
+    return _inner.readJson(key);
+  }
+
+  @override
+  Future<void> writeJson(String key, Map<String, dynamic> data) async {
+    await Future<void>.delayed(const Duration(milliseconds: 1));
+    await _inner.writeJson(key, data);
+  }
+
+  @override
+  Future<void> deleteKey(String key) async {
+    await Future<void>.delayed(const Duration(milliseconds: 1));
+    await _inner.deleteKey(key);
+  }
+}
+
 void main() {
   group('media_refs', () {
     test('nhận diện và chuyển đổi đúng tham chiếu Storage và local_media', () {
@@ -92,6 +114,57 @@ void main() {
       expect(isLocalCacheRef(ref), isFalse);
       expect(() => extractLocalCacheId('plain.jpg'), throwsArgumentError);
       expect(() => toLocalCacheRef(''), throwsArgumentError);
+    });
+
+    test('bóc sạch nhiều tiền tố lặp và dấu gạch chéo ở đầu chuỗi', () {
+      expect(isStorageRef('storage:storage:'), isFalse);
+      expect(isStorageRef('storage:   '), isFalse);
+      expect(isStorageRef('storage:///'), isFalse);
+      expect(isStorageRef('storage: / storage: ///'), isFalse);
+      expect(isStorageRef('/storage:families/f1/a.jpg'), isFalse);
+      expect(isStorageRef('storage:storage:families/f1/a.jpg'), isTrue);
+
+      expect(
+        toStorageRef('storage:storage:families/f1/a.jpg'),
+        'storage:families/f1/a.jpg',
+      );
+      expect(
+        toStorageRef('/storage:families/f1/a.jpg'),
+        'storage:families/f1/a.jpg',
+      );
+      expect(
+        toStorageRef('///storage:/storage:///families/f1/a.jpg'),
+        'storage:families/f1/a.jpg',
+      );
+      expect(
+        extractStoragePath('storage:storage:families/f1/a.jpg'),
+        'families/f1/a.jpg',
+      );
+      expect(
+        extractStoragePath('storage:///families/f1/a.jpg'),
+        'families/f1/a.jpg',
+      );
+      expect(() => toStorageRef('storage:storage:'), throwsArgumentError);
+      expect(() => toStorageRef('storage:///'), throwsArgumentError);
+      expect(() => extractStoragePath('storage:storage:'), throwsArgumentError);
+      expect(() => extractStoragePath('storage:///'), throwsArgumentError);
+
+      expect(isLocalCacheRef('local_media:local_media:'), isFalse);
+      expect(isLocalCacheRef('local_media:local_media:   '), isFalse);
+      expect(isLocalCacheRef('local_media:local_media:m_1'), isTrue);
+      expect(
+        toLocalCacheRef('local_media:local_media:m_1'),
+        'local_media:m_1',
+      );
+      expect(extractLocalCacheId('local_media:local_media:m_1'), 'm_1');
+      expect(
+        () => toLocalCacheRef('local_media:local_media:'),
+        throwsArgumentError,
+      );
+      expect(
+        () => extractLocalCacheId('local_media:local_media:'),
+        throwsArgumentError,
+      );
     });
   });
 
@@ -157,6 +230,43 @@ void main() {
         );
         await expectLater(
           service.compress(Uint8List.fromList([0, 1, 2, 3, 4, 5])),
+          throwsA(isA<FormatException>()),
+        );
+      },
+    );
+
+    test(
+      'tệp PNG hoặc JPEG bị cắt cụt đều ném FormatException thống nhất',
+      () async {
+        // Chỉ có 8 byte đầu PNG hợp lệ.
+        final pngHeaderOnly = Uint8List.fromList(
+          const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A],
+        );
+        await expectLater(
+          service.compress(pngHeaderOnly),
+          throwsA(isA<FormatException>()),
+        );
+
+        // Ảnh PNG thật bị cắt giữa chừng (24 byte đầu).
+        final validPng = _makePatternPng(64, 64);
+        final truncatedPng = Uint8List.sublistView(validPng, 0, 24);
+        await expectLater(
+          service.compress(truncatedPng),
+          throwsA(isA<FormatException>()),
+        );
+
+        // Chỉ có 2 byte đầu JPEG hợp lệ (SOI).
+        final jpegHeaderOnly = Uint8List.fromList(const [0xFF, 0xD8]);
+        await expectLater(
+          service.compress(jpegHeaderOnly),
+          throwsA(isA<FormatException>()),
+        );
+
+        // Ảnh JPEG thật bị cắt giữa chừng (32 byte đầu).
+        final validJpeg = (await service.compress(validPng)).bytes;
+        final truncatedJpeg = Uint8List.sublistView(validJpeg, 0, 32);
+        await expectLater(
+          service.compress(truncatedJpeg),
           throwsA(isA<FormatException>()),
         );
       },
@@ -246,6 +356,58 @@ void main() {
         expect(await queue3.pending(), isEmpty);
       },
     );
+
+    test(
+      'enqueue trả Future lỗi ArgumentError với chuỗi khoảng trắng và không mất mục khi gọi đồng thời',
+      () async {
+        final delayedStore = _DelayedKeyValueStore();
+        final queue = MediaUploadQueue(store: delayedStore);
+
+        final blankMediaIdFuture = queue.enqueue(
+          _sampleTask(
+            mediaId: '   ',
+            spaceScope: 'family',
+            spaceId: 'f1',
+          ),
+        );
+        await expectLater(blankMediaIdFuture, throwsA(isA<ArgumentError>()));
+
+        final blankStoragePathFuture = queue.enqueue(
+          const MediaUploadTask(
+            mediaId: 'm_blank_path',
+            spaceScope: 'family',
+            spaceId: 'f1',
+            storagePath: ' \t ',
+            recordCollection: 'heritage',
+            recordId: 'r1',
+            fieldName: 'imagePaths',
+            createdAtIso: '2026-12-06T06:00:00.000Z',
+          ),
+        );
+        await expectLater(
+          blankStoragePathFuture,
+          throwsA(isA<ArgumentError>()),
+        );
+
+        // Gọi đồng thời nhiều enqueue lên store bất đồng bộ để kiểm chứng không mất mục.
+        final tasks = [
+          for (var i = 0; i < 12; i++)
+            _sampleTask(
+              mediaId: 'm_concurrent_$i',
+              spaceScope: 'family',
+              spaceId: 'f1',
+            ),
+        ];
+        await Future.wait([for (final task in tasks) queue.enqueue(task)]);
+
+        final pending = await queue.pending();
+        expect(pending.length, tasks.length);
+        expect(
+          pending.map((t) => t.mediaId).toSet(),
+          tasks.map((t) => t.mediaId).toSet(),
+        );
+      },
+    );
   });
 
   group('MediaLocalCache', () {
@@ -324,6 +486,98 @@ void main() {
         );
         expect(platformCache, isA<IoMediaLocalCache>());
         await verifyCacheContract(platformCache);
+      },
+    );
+
+    test(
+      'IoMediaLocalCache xử lý đường dẫn Storage dài vượt 255 byte và xoá theo tiền tố/đồng thời an toàn',
+      () async {
+        final parentDir = await Directory.systemTemp.createTemp(
+          'family_hub_media_long_key_test_',
+        );
+        addTearDown(() async {
+          if (await parentDir.exists()) {
+            await parentDir.delete(recursive: true);
+          }
+        });
+
+        final cacheDir = Directory('${parentDir.path}/long_box');
+        final ioCache = IoMediaLocalCache(directoryPath: cacheDir.path);
+
+        const scholarshipPrefix =
+            'clans/AbCdEfGhIjKlMnOpQrSt/media/scholarship/';
+        const longScholarshipKey =
+            'clans/AbCdEfGhIjKlMnOpQrSt/media/scholarship/aw_sub_AbCdEfGhIjKlMnOpQrStUvWxYz12_1765000000000000_a1b2c3/IMG_20261206_123456.jpg';
+        const extraLongScholarshipKey =
+            'clans/AbCdEfGhIjKlMnOpQrSt/media/scholarship/aw_sub_AbCdEfGhIjKlMnOpQrStUvWxYz12_1765000000000000_a1b2c3/IMG_UPPERCASE_EXTRA_LONG_ABCDEFGHIJKLMNOPQRSTUVWXYZ_20261206_123456.jpg';
+        const siblingFundKey =
+            'clans/AbCdEfGhIjKlMnOpQrSt/media/fund/fn_AbCdEfGhIjKlMnOpQrStUvWxYz12_1765000000000000/IMG_RECEIPT_01.jpg';
+
+        // Đảm bảo khoá kiểm thử thật sự dài vượt NAME_MAX (255 byte) khi mã hoá phẳng.
+        expect(encodeMediaCacheKey(extraLongScholarshipKey).length, greaterThan(255));
+
+        final bytes1 = Uint8List.fromList([1, 2, 3, 4]);
+        final bytes2 = Uint8List.fromList([5, 6, 7, 8, 9]);
+        final bytesFund = Uint8List.fromList([10, 11, 12]);
+
+        await ioCache.writeBytes(longScholarshipKey, bytes1);
+        await ioCache.writeBytes(extraLongScholarshipKey, bytes2);
+        await ioCache.writeBytes(siblingFundKey, bytesFund);
+
+        expect(await ioCache.readBytes(longScholarshipKey), bytes1);
+        expect(await ioCache.readBytes(extraLongScholarshipKey), bytes2);
+        expect(await ioCache.readBytes(siblingFundKey), bytesFund);
+
+        // Kiểm tra biên 100 ký tự: khoá dài đúng 100 ký tự và khoá dài hơn có cùng tiền tố 100 ký tự không đụng độ.
+        final exact100Key = List<String>.filled(100, 'a').join();
+        final over100Key = '${exact100Key}xyz';
+        final exactBytes = Uint8List.fromList([21, 22]);
+        final overBytes = Uint8List.fromList([31, 32, 33]);
+        await ioCache.writeBytes(exact100Key, exactBytes);
+        await ioCache.writeBytes(over100Key, overBytes);
+        expect(await ioCache.readBytes(exact100Key), exactBytes);
+        expect(await ioCache.readBytes(over100Key), overBytes);
+
+        // Mọi tên tệp và thư mục con phải << 255 byte.
+        await for (final entity in cacheDir.list(recursive: true)) {
+          final segmentName = entity.uri.pathSegments
+              .where((segment) => segment.isNotEmpty)
+              .last;
+          expect(segmentName.length, lessThanOrEqualTo(104));
+        }
+
+        // Xoá đồng thời cùng một khoá không ném PathNotFoundException.
+        await Future.wait([
+          ioCache.deleteBytes(exact100Key),
+          ioCache.deleteBytes(exact100Key),
+          ioCache.deleteBytes(over100Key),
+          ioCache.deleteBytes(over100Key),
+        ]);
+        expect(await ioCache.readBytes(exact100Key), isNull);
+        expect(await ioCache.readBytes(over100Key), isNull);
+
+        // Xoá theo tiền tố scholarship: cả 2 khoá scholarship biến mất, khoá fund giữ nguyên.
+        await Future.wait([
+          ioCache.clearByPrefix(scholarshipPrefix),
+          ioCache.clearByPrefix(scholarshipPrefix),
+        ]);
+        expect(await ioCache.readBytes(longScholarshipKey), isNull);
+        expect(await ioCache.readBytes(extraLongScholarshipKey), isNull);
+        expect(await ioCache.readBytes(siblingFundKey), bytesFund);
+
+        // Xoá khoá cuối cùng và xác nhận không còn thư mục rỗng sót lại.
+        await ioCache.deleteBytes(siblingFundKey);
+        expect(await ioCache.readBytes(siblingFundKey), isNull);
+        expect(await cacheDir.list(recursive: true).toList(), isEmpty);
+
+        // Gọi clearAll đồng thời không ném PathNotFoundException.
+        await ioCache.writeBytes(longScholarshipKey, bytes1);
+        await Future.wait([
+          ioCache.clearAll(),
+          ioCache.clearAll(),
+        ]);
+        expect(await ioCache.readBytes(longScholarshipKey), isNull);
+        expect(await cacheDir.list(recursive: true).toList(), isEmpty);
       },
     );
 

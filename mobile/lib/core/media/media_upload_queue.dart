@@ -150,7 +150,9 @@ class MediaUploadQueue {
     for (final item in rawList) {
       if (item is! Map) continue;
       final task = MediaUploadTask.fromJson(Map<String, dynamic>.from(item));
-      if (task.mediaId.isEmpty || task.storagePath.isEmpty) continue;
+      if (task.mediaId.trim().isEmpty || task.storagePath.trim().isEmpty) {
+        continue;
+      }
       tasks.add(task);
     }
     return tasks;
@@ -167,11 +169,11 @@ class MediaUploadQueue {
   }
 
   /// Thêm tác vụ mới vào hàng đợi (nếu trùng `mediaId` thì cập nhật tại chỗ).
-  Future<void> enqueue(MediaUploadTask task) {
-    if (task.mediaId.isEmpty || task.storagePath.isEmpty) {
+  Future<void> enqueue(MediaUploadTask task) async {
+    if (task.mediaId.trim().isEmpty || task.storagePath.trim().isEmpty) {
       throw ArgumentError('MediaUploadTask cần có mediaId và storagePath');
     }
-    return _synchronized(() async {
+    await _synchronized(() async {
       final tasks = await _readAllUnlocked();
       final index = tasks.indexWhere((t) => t.mediaId == task.mediaId);
       if (index >= 0) {

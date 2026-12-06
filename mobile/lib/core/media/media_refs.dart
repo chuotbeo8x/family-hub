@@ -17,20 +17,40 @@ String _stripLeadingSlashes(String value) {
   return start == 0 ? value : value.substring(start);
 }
 
+String _normalizeStoragePath(String value) {
+  var current = value.trim();
+  while (true) {
+    final afterSlashes = _stripLeadingSlashes(current);
+    if (afterSlashes.length != current.length) {
+      current = afterSlashes.trimLeft();
+      continue;
+    }
+    if (current.startsWith(storageRefPrefix)) {
+      current = current.substring(storageRefPrefix.length).trimLeft();
+      continue;
+    }
+    return current;
+  }
+}
+
+String _normalizeLocalCacheId(String value) {
+  var current = value.trim();
+  while (current.startsWith(localCacheRefPrefix)) {
+    current = current.substring(localCacheRefPrefix.length).trimLeft();
+  }
+  return current;
+}
+
 /// Kiểm tra chuỗi có phải tham chiếu Cloud Storage dạng `storage:<path>` không.
 bool isStorageRef(String? raw) {
   if (raw == null || !raw.startsWith(storageRefPrefix)) return false;
-  return _stripLeadingSlashes(raw.substring(storageRefPrefix.length).trim())
+  return _normalizeStoragePath(raw.substring(storageRefPrefix.length))
       .isNotEmpty;
 }
 
 /// Đóng gói đường dẫn Cloud Storage thành chuỗi lưu trong Firestore (`storage:<path>`).
 String toStorageRef(String storagePath) {
-  final trimmed = storagePath.trim();
-  final rawPath = trimmed.startsWith(storageRefPrefix)
-      ? trimmed.substring(storageRefPrefix.length).trim()
-      : trimmed;
-  final clean = _stripLeadingSlashes(rawPath);
+  final clean = _normalizeStoragePath(storagePath);
   if (clean.isEmpty) {
     throw ArgumentError.value(
       storagePath,
@@ -50,29 +70,27 @@ String extractStoragePath(String ref) {
       'Không phải tham chiếu Storage hợp lệ',
     );
   }
-  return _stripLeadingSlashes(ref.substring(storageRefPrefix.length).trim());
+  return _normalizeStoragePath(ref.substring(storageRefPrefix.length));
 }
 
 /// Kiểm tra chuỗi có phải tham chiếu ảnh chờ tải lên trong cache máy (`local_media:<mediaId>`) không.
 bool isLocalCacheRef(String? raw) {
   if (raw == null || !raw.startsWith(localCacheRefPrefix)) return false;
-  return raw.substring(localCacheRefPrefix.length).trim().isNotEmpty;
+  return _normalizeLocalCacheId(raw.substring(localCacheRefPrefix.length))
+      .isNotEmpty;
 }
 
 /// Tạo tham chiếu ảnh lưu tạm trong bộ nhớ đệm của máy (`local_media:<mediaId>`).
 String toLocalCacheRef(String mediaId) {
-  final trimmed = mediaId.trim();
-  final rawId = trimmed.startsWith(localCacheRefPrefix)
-      ? trimmed.substring(localCacheRefPrefix.length).trim()
-      : trimmed;
-  if (rawId.isEmpty) {
+  final clean = _normalizeLocalCacheId(mediaId);
+  if (clean.isEmpty) {
     throw ArgumentError.value(
       mediaId,
       'mediaId',
       'Mã media không được rỗng',
     );
   }
-  return '$localCacheRefPrefix$rawId';
+  return '$localCacheRefPrefix$clean';
 }
 
 /// Tách `mediaId` từ tham chiếu dạng `local_media:<mediaId>`.
@@ -84,5 +102,5 @@ String extractLocalCacheId(String ref) {
       'Không phải tham chiếu local_media hợp lệ',
     );
   }
-  return ref.substring(localCacheRefPrefix.length).trim();
+  return _normalizeLocalCacheId(ref.substring(localCacheRefPrefix.length));
 }

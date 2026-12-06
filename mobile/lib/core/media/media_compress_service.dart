@@ -65,8 +65,15 @@ class MediaCompressService {
       throw const FormatException('Dữ liệu ảnh trống');
     }
 
-    final decoded = img.decodeImage(rawBytes);
-    if (decoded == null) {
+    final img.Image? decoded;
+    try {
+      decoded = img.decodeImage(rawBytes, frame: 0);
+    } on img.ImageException {
+      throw const FormatException('Không đọc được dữ liệu ảnh');
+    } catch (_) {
+      throw const FormatException('Không đọc được dữ liệu ảnh');
+    }
+    if (decoded == null || decoded.width <= 0 || decoded.height <= 0) {
       throw const FormatException('Không đọc được dữ liệu ảnh');
     }
 
