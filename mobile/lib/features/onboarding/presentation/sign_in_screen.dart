@@ -120,46 +120,49 @@ Future<void> openJoinWithCode(
       return false;
     },
     builder: (pageCtx, setFormState) => [
-      HubFormSection(
-        title: 'Mã mời',
-        children: [
-          Text(
-            'Nhập mã 6 ký tự người nhà gửi cho bạn.',
-            style: TextStyle(
-              fontSize: HubFontSize.small,
-              color: AppTheme.muted(pageCtx),
-            ),
-          ),
-          if (replacesLocalData) ...[
-            const SizedBox(height: HubSpacing.xs),
+      HubContentFrame(
+        maxWidth: HubBreakpoints.maxFormWidth,
+        child: HubFormSection(
+          title: 'Mã mời',
+          children: [
             Text(
-              replaceLocalDataMessage,
+              'Nhập mã 6 ký tự người nhà gửi cho bạn.',
               style: TextStyle(
                 fontSize: HubFontSize.small,
                 color: AppTheme.muted(pageCtx),
               ),
             ),
-          ],
-          const SizedBox(height: HubSpacing.sm),
-          TextField(
-            controller: codeCtrl,
-            textCapitalization: TextCapitalization.characters,
-            autocorrect: false,
-            maxLength: inviteCodeLength,
-            decoration: const InputDecoration(
-              labelText: 'Mã mời',
-              prefixIcon: Icon(Icons.vpn_key_outlined),
-              counterText: '',
+            if (replacesLocalData) ...[
+              const SizedBox(height: HubSpacing.xs),
+              Text(
+                replaceLocalDataMessage,
+                style: TextStyle(
+                  fontSize: HubFontSize.small,
+                  color: AppTheme.muted(pageCtx),
+                ),
+              ),
+            ],
+            const SizedBox(height: HubSpacing.sm),
+            TextField(
+              controller: codeCtrl,
+              textCapitalization: TextCapitalization.characters,
+              autocorrect: false,
+              maxLength: inviteCodeLength,
+              decoration: const InputDecoration(
+                labelText: 'Mã mời',
+                prefixIcon: Icon(Icons.vpn_key_outlined),
+                counterText: '',
+              ),
+              onChanged: (_) {
+                if (error != null) setFormState(() => error = null);
+              },
             ),
-            onChanged: (_) {
-              if (error != null) setFormState(() => error = null);
-            },
-          ),
-          if (error != null) ...[
-            const SizedBox(height: HubSpacing.xs),
-            _ErrorText(error!),
+            if (error != null) ...[
+              const SizedBox(height: HubSpacing.xs),
+              _ErrorText(error!),
+            ],
           ],
-        ],
+        ),
       ),
     ],
   );
@@ -262,7 +265,12 @@ class _SignInScreenState extends State<SignInScreen> {
       appBar: AppBar(title: const Text('Tài khoản')),
       body: ListView(
         physics: AppTheme.scrollPhysics,
-        padding: hubPagePadding(context, top: HubSpacing.sm, bottom: 32),
+        padding: hubPagePadding(
+          context,
+          top: HubSpacing.sm,
+          bottom: 32,
+          maxWidth: HubBreakpoints.maxFormWidth,
+        ),
         children: [
           Text(
             'Đăng nhập để cả nhà dùng chung một sổ, đổi máy không mất dữ liệu.',

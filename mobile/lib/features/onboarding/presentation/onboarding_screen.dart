@@ -447,9 +447,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       key: const ValueKey('onboarding_welcome'),
       physics: AppTheme.scrollPhysics,
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      child: HubContentFrame(
+        maxWidth: HubBreakpoints.maxFormWidth,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
           Container(
             padding: const EdgeInsets.all(HubSpacing.lg),
             decoration: BoxDecoration(
@@ -545,6 +547,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ],
         ],
+        ),
       ),
     );
   }
@@ -553,6 +556,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final user = _cloudUser;
     return Column(
       key: const ValueKey('onboarding_choose_flow'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _stepHeader(
           context,
@@ -564,9 +568,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           child: SingleChildScrollView(
             physics: AppTheme.scrollPhysics,
             padding: const EdgeInsets.fromLTRB(20, HubSpacing.sm, 20, 28),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+            child: HubContentFrame(
+              maxWidth: HubBreakpoints.maxFormWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                 _OnboardingChoiceCard(
                   icon: Icons.add_home_work_rounded,
                   color: AppTheme.primaryEmerald,
@@ -607,6 +613,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   },
                 ),
               ],
+              ),
             ),
           ),
         ),
@@ -617,6 +624,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _buildStepOne(BuildContext context, FamilyHubState state) {
     return Column(
       key: const ValueKey('onboarding_step1'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _stepHeader(
           context,
@@ -629,9 +637,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             physics: AppTheme.scrollPhysics,
             padding:
                 const EdgeInsets.fromLTRB(20, HubSpacing.xs, 20, HubSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+            child: HubContentFrame(
+              maxWidth: HubBreakpoints.maxFormWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                 HubFormSection(
                   title: 'Thông tin cơ bản',
                   children: [
@@ -733,6 +743,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   onPressed: () => _submitProfileStep(state),
                 ),
               ],
+              ),
             ),
           ),
         ),
@@ -743,6 +754,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _buildStepTwo(BuildContext context, FamilyHubState state) {
     return Column(
       key: const ValueKey('onboarding_step2'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _stepHeader(
           context,
@@ -755,9 +767,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           child: SingleChildScrollView(
             physics: AppTheme.scrollPhysics,
             padding: const EdgeInsets.fromLTRB(20, HubSpacing.xs, 20, 28),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+            child: HubContentFrame(
+              maxWidth: HubBreakpoints.maxFormWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                 HubFormSection(
                   title: 'Tên gia đình',
                   children: [
@@ -846,6 +860,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   onPressed: () => _finishCreateNew(state),
                 ),
               ],
+              ),
             ),
           ),
         ),
@@ -926,60 +941,63 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     String? subtitle,
     required VoidCallback onBack,
   }) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-          HubSpacing.sm, HubSpacing.xs, 20, HubSpacing.xs),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              IconButton(
-                tooltip: 'Quay lại',
-                onPressed: onBack,
-                icon: const Icon(Icons.arrow_back_rounded),
-              ),
-              const SizedBox(width: HubSpacing.xxs),
-              if (stepLabel != null)
-                Expanded(
-                  child: Text(
-                    stepLabel,
-                    style: const TextStyle(
-                      fontSize: HubFontSize.small,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.primaryEmerald,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: HubSpacing.xs),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return HubContentFrame(
+      maxWidth: HubBreakpoints.maxFormWidth,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+            HubSpacing.sm, HubSpacing.xs, 20, HubSpacing.xs),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: HubFontSize.display,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.ink(context),
-                  ),
+                IconButton(
+                  tooltip: 'Quay lại',
+                  onPressed: onBack,
+                  icon: const Icon(Icons.arrow_back_rounded),
                 ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: HubSpacing.xxs),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: HubFontSize.small,
-                      color: AppTheme.muted(context),
+                const SizedBox(width: HubSpacing.xxs),
+                if (stepLabel != null)
+                  Expanded(
+                    child: Text(
+                      stepLabel,
+                      style: const TextStyle(
+                        fontSize: HubFontSize.small,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.primaryEmerald,
+                      ),
                     ),
                   ),
-                ],
               ],
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: HubSpacing.xs),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: HubFontSize.display,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.ink(context),
+                    ),
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: HubSpacing.xxs),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: HubFontSize.small,
+                        color: AppTheme.muted(context),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1020,68 +1038,74 @@ class _OnboardingChoiceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return SoftSurfaceCard(
       onTap: onTap,
-      padding: const EdgeInsets.all(HubSpacing.md),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          SoftIconBadge(icon: icon, color: color, size: 48),
-          const SizedBox(width: HubSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Badge sits above the title so the title keeps one line.
-                if (badge != null) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: HubSpacing.xs, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppTheme.tintSurface(context, color),
-                      borderRadius: HubRadius.pillAll,
-                    ),
-                    child: Text(
-                      badge!,
-                      style: TextStyle(
-                        fontSize: HubFontSize.caption,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.accentText(context, color),
+      padding: EdgeInsets.zero,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: Padding(
+          padding: const EdgeInsets.all(HubSpacing.md),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SoftIconBadge(icon: icon, color: color, size: 48),
+              const SizedBox(width: HubSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Badge sits above the title so the title keeps one line.
+                    if (badge != null) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: HubSpacing.xs, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppTheme.tintSurface(context, color),
+                          borderRadius: HubRadius.pillAll,
+                        ),
+                        child: Text(
+                          badge!,
+                          style: TextStyle(
+                            fontSize: HubFontSize.caption,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.accentText(context, color),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: HubSpacing.xxs),
+                    ],
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                          fontSize: HubFontSize.body,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.ink(context),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: HubSpacing.xxs),
-                ],
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: TextStyle(
-                      fontSize: HubFontSize.body,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.ink(context),
+                    const SizedBox(height: HubSpacing.xxs),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: HubFontSize.small,
+                        height: 1.4,
+                        color: AppTheme.muted(context),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-                const SizedBox(height: HubSpacing.xxs),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: HubFontSize.small,
-                    height: 1.4,
-                    color: AppTheme.muted(context),
-                  ),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: HubSpacing.xs),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: AppTheme.muted(context),
+              ),
+            ],
           ),
-          const SizedBox(width: HubSpacing.xs),
-          Icon(
-            Icons.chevron_right_rounded,
-            color: AppTheme.muted(context),
-          ),
-        ],
+        ),
       ),
     );
   }
