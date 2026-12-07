@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/hub_clock.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
@@ -137,7 +138,7 @@ class TodayDosesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    final now = hubNow();
     final parts = <String, List<MedicineDose>>{};
     for (final d in doses) {
       parts.putIfAbsent(d.partOfDay, () => []).add(d);
@@ -174,7 +175,7 @@ class HealthView extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final space = state.activeSpace == AppSpace.clan ? AppSpace.family : state.activeSpace;
-    final now = DateTime.now();
+    final now = hubNow();
     final today = state.dosesToday(space: space, now: now);
     final takenCount = today.where((d) => d.takenOnDay(now)).length;
     final upcoming = state.upcomingHealth(now: now, days: 30)
@@ -248,7 +249,7 @@ class _PersonRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
-    final now = DateTime.now();
+    final now = hubNow();
     final n = _norm(name);
     final meds = state.medicineGroups(space).where((g) => _norm(g.first.memberName) == n && g.first.activeOn(now)).length;
     final missed = state.missedDoses(now: now, space: space).where((d) => _norm(d.memberName) == n).length;
@@ -285,7 +286,7 @@ class MedicineGroupRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final d = group.first;
-    final now = DateTime.now();
+    final now = hubNow();
     final hasStock = state.medicineStockForGroup(d.groupKey) != null;
     final left = state.medDaysLeft(d.groupKey, now);
     final low = hasStock && left <= medicineLowDays;
@@ -314,7 +315,7 @@ class MedicineGroupRow extends StatelessWidget {
 void showMedicineGroupDetail(BuildContext context, FamilyHubState state, MedicineDose dose) {
   final group = state.medicineDoses.where((d) => d.groupKey == dose.groupKey).toList()
     ..sort((a, b) => a.minuteOfDay.compareTo(b.minuteOfDay));
-  final now = DateTime.now();
+  final now = hubNow();
   final adh = state.medAdherence(dose.groupKey, now: now);
   final log = state.medLogFor(dose.groupKey, now: now);
   final hasStock = state.medicineStockForGroup(dose.groupKey) != null;
@@ -526,7 +527,7 @@ class PersonHealthScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final n = _norm(name);
-    final now = DateTime.now();
+    final now = hubNow();
     final today = state.dosesToday(space: space, now: now).where((d) => _norm(d.memberName) == n).toList();
     final groups = state.medicineGroups(space).where((g) => _norm(g.first.memberName) == n).toList();
     final shots = state.vaccinesForSpace(space).where((v) => _norm(v.memberName) == n).toList()

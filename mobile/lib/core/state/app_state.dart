@@ -22,6 +22,7 @@ import '../sync/genealogy_projection.dart';
 import '../sync/sync_diff.dart' show mergeUndo;
 import '../sync/sync_routes.dart';
 import '../theme/seasonal_theme.dart';
+import '../utils/hub_clock.dart';
 import '../utils/kinship_resolver.dart';
 import '../utils/lunar_calendar.dart';
 import '../utils/vietnamese_utils.dart';
@@ -11201,11 +11202,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     ..sort((a, b) => a.minuteOfDay.compareTo(b.minuteOfDay));
 
   List<MedicineDose> dosesToday({AppSpace? space, DateTime? now}) =>
-      dosesOn(now ?? DateTime.now(), space: space);
+      dosesOn(now ?? hubNow(), space: space);
 
   /// Due today, an hour past their time and not ticked.
   List<MedicineDose> missedDoses({DateTime? now, AppSpace? space}) {
-    final t = now ?? DateTime.now();
+    final t = now ?? hubNow();
     final minute = t.hour * 60 + t.minute;
     return dosesOn(t, space: space)
         .where((d) => !d.takenOnDay(t) && minute >= d.minuteOfDay + medMissedAfterMinutes)
@@ -11214,7 +11215,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Ticks of a medicine (all its times) in the last [days] days.
   List<MedTake> medLogFor(String groupKey, {int days = 7, DateTime? now}) {
-    final t = now ?? DateTime.now();
+    final t = now ?? hubNow();
     final from = MedicineDose.dayKey(t.subtract(Duration(days: days - 1)));
     return _medTakes.where((m) => m.groupKey == groupKey && m.day.compareTo(from) >= 0).toList()
       ..sort((a, b) => b.atIso.compareTo(a.atIso));
@@ -11223,7 +11224,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Doses of a medicine due over the last [days] days, and how many were
   /// ticked ("6/7 lần").
   ({int due, int taken}) medAdherence(String groupKey, {int days = 7, DateTime? now}) {
-    final t = now ?? DateTime.now();
+    final t = now ?? hubNow();
     final doses = _medicineDoses.where((d) => d.groupKey == groupKey).toList();
     var due = 0, taken = 0;
     for (var i = 0; i < days; i++) {

@@ -12,6 +12,7 @@ import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
 import 'package:family_hub/core/sync/sync_engine.dart';
 import 'package:family_hub/core/theme/app_theme.dart';
+import 'package:family_hub/core/utils/hub_clock.dart';
 import 'package:family_hub/features/care/presentation/health_screens.dart';
 import 'package:family_hub/features/clan_fund/presentation/clan_fund_screen.dart';
 import 'package:family_hub/features/education/presentation/education_screens.dart';
@@ -37,6 +38,7 @@ const bool _captureScreenshots = bool.fromEnvironment('CAPTURE_SCREENSHOTS');
 const bool _compare390 = bool.fromEnvironment('COMPARE_390');
 const String _captureDirOverride = String.fromEnvironment('CAPTURE_DIR');
 const String _allowDiff390Raw = String.fromEnvironment('ALLOW_DIFF_390');
+final DateTime _fixedAuditNow = DateTime(2026, 12, 7, 7, 30);
 
 const List<({String label, Size size})> _viewports = [
   (label: '390x844', size: Size(390, 844)),
@@ -884,6 +886,19 @@ void main() {
         expect(_screens[i].slug, isNotEmpty);
       }
     });
+
+    test('hubNow respects hubNowOverride and restores DateTime.now after null', () {
+      addTearDown(() => hubNowOverride = null);
+      hubNowOverride = () => _fixedAuditNow;
+      expect(hubNow(), _fixedAuditNow);
+
+      hubNowOverride = null;
+      final before = DateTime.now();
+      final actual = hubNow();
+      final after = DateTime.now();
+      expect(actual.isBefore(before), isFalse);
+      expect(actual.isAfter(after), isFalse);
+    });
     return;
   }
 
@@ -893,12 +908,14 @@ void main() {
       : _viewports.where((vp) => vp.label == '390x844').toList();
 
   setUpAll(() async {
+    hubNowOverride = () => _fixedAuditNow;
     await _loadFontsForScreenshots();
   });
 
   final capturedExceptions = <String>[];
 
   tearDownAll(() {
+    hubNowOverride = null;
     if (capturedExceptions.isNotEmpty) {
       debugPrint(
         '[UI-AUDIT-SUMMARY] Tong so man co exception goc: ${capturedExceptions.length}',

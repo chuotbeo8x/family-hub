@@ -5,6 +5,7 @@ import '../../../core/platform/platform_runtime.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/hub_clock.dart';
 import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../calendar/presentation/calendar_item_detail_sheet.dart';
@@ -846,7 +847,7 @@ class _TodayScreenState extends State<TodayScreen> {
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     _maybeAskLocation(state);
-    final now = DateTime.now();
+    final now = hubNow();
     final todaySolar = SolarDate.fromDateTime(now);
     final todayLunar = VietnameseLunarCalendar.solarToLunar(todaySolar);
     final weekday = VietnameseLunarCalendar.getWeekdayVietnamese(now);
