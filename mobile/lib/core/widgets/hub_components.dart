@@ -328,6 +328,9 @@ class HubWideSpaceFilterBar extends StatelessWidget {
   final String allTooltip;
   final ValueChanged<AppSpace?> onChanged;
 
+  /// Khoảng cách và đệm chip gọn hơn để vừa một dòng ở cột hẹp (Lịch 1180).
+  final bool dense;
+
   const HubWideSpaceFilterBar({
     super.key,
     required this.state,
@@ -335,6 +338,7 @@ class HubWideSpaceFilterBar extends StatelessWidget {
     required this.label,
     required this.allTooltip,
     required this.onChanged,
+    this.dense = false,
   });
 
   @override
@@ -345,7 +349,7 @@ class HubWideSpaceFilterBar extends StatelessWidget {
         ? AppTheme.readableOnWhiteText(season.primaryFor(Brightness.light))
         : (dark ? AppTheme.primaryEmerald : AppTheme.inkPrimary);
     return Wrap(
-      spacing: HubSpacing.xs,
+      spacing: dense ? 6 : HubSpacing.xs,
       runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
@@ -372,6 +376,7 @@ class HubWideSpaceFilterBar extends StatelessWidget {
           message: allTooltip,
           child: _WideSpaceFilterChip(
             label: 'Tất cả',
+            dense: dense,
             accent: allColor,
             selected: selectedSpace == null,
             onTap: () {
@@ -385,6 +390,7 @@ class HubWideSpaceFilterBar extends StatelessWidget {
         for (final sp in AppSpace.values)
           _WideSpaceFilterChip(
             label: sp.shortLabel,
+            dense: dense,
             accent: state.spaceSettings(sp).accentColor,
             selected: selectedSpace == sp,
             onTap: () {
@@ -402,12 +408,14 @@ class _WideSpaceFilterChip extends StatelessWidget {
   final Color accent;
   final bool selected;
   final VoidCallback onTap;
+  final bool dense;
 
   const _WideSpaceFilterChip({
     required this.label,
     required this.accent,
     required this.selected,
     required this.onTap,
+    this.dense = false,
   });
 
   @override
@@ -419,8 +427,8 @@ class _WideSpaceFilterChip extends StatelessWidget {
       child: AnimatedContainer(
         duration: HubMotion.of(context, HubMotion.fast),
         curve: HubMotion.curve,
-        padding: const EdgeInsets.symmetric(
-          horizontal: HubSpacing.sm,
+        padding: EdgeInsets.symmetric(
+          horizontal: dense ? 10 : HubSpacing.sm,
           vertical: 6,
         ),
         decoration: BoxDecoration(

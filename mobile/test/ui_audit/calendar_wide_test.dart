@@ -267,6 +267,11 @@ void main() {
         expect(t.widget<HubWideSpaceFilterBar>(bar).selectedSpace, isNull);
         expect(find.text('Ngày 7/12/2026 (4)'), findsOneWidget, reason: '$size');
 
+        // Nhãn và 4 chip nằm trên cùng một dòng
+        final labelY = t.getCenter(find.descendant(of: bar, matching: find.text('Lọc lịch:'))).dy;
+        final clanY = t.getCenter(find.descendant(of: bar, matching: find.text(AppSpace.clan.shortLabel))).dy;
+        expect((clanY - labelY).abs(), lessThan(4), reason: '$size');
+
         await t.tap(find.descendant(
           of: bar,
           matching: find.text(AppSpace.personal.shortLabel),

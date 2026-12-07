@@ -15,6 +15,7 @@ import 'package:family_hub/features/finances/presentation/finances_screen.dart';
 import 'package:family_hub/features/notebook/presentation/notebook_hub_screen.dart';
 import 'package:family_hub/features/vault/presentation/vault_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -106,6 +107,16 @@ void main() {
     final list = find.byKey(const ValueKey('fin-tx-list'));
     expect(t.getRect(list).top, lessThan(300));
     expect(t.getRect(list).right, lessThanOrEqualTo(t.getRect(panel).left + 1));
+
+    // O Ai chi du rong cho ten that (khong cat "Nguyễn Hùng")
+    final payer = find.byKey(const ValueKey('fin-qe-payer'));
+    expect(t.getSize(find.ancestor(of: payer, matching: find.byType(InputDecorator)).first).width, greaterThan(180));
+    final payerName = find.descendant(of: payer, matching: find.text('Nguyễn Hùng'));
+    expect(payerName, findsWidgets);
+    final payerPara = t.renderObject<RenderParagraph>(
+      find.descendant(of: payerName.first, matching: find.byType(RichText)),
+    );
+    expect(payerPara.didExceedMaxLines, isFalse);
 
     // Nhap nhanh: Tab sang Noi dung, Enter ghi, giu danh muc + ngay, tro ve So tien
     final amount = find.byKey(const ValueKey('fin-qe-amount'));

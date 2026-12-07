@@ -1030,7 +1030,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   SizedBox(width: 168, child: categoryField),
                   gap,
                   SizedBox(width: 136, child: dateField),
-                  if (isFamily) ...[gap, SizedBox(width: 148, child: payerField)],
+                  if (isFamily) ...[gap, SizedBox(width: 190, child: payerField)],
                   if (routeHint != null) ...[gap, routeHint],
                   gap,
                   submit,
@@ -1046,8 +1046,8 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 Expanded(child: titleField),
               ],
             );
-            // Cot hep (vd. Thu chi trong So tay 1440 co khung phai): tach
-            // Ngay + Ghi xuong dong rieng de Danh muc / Ai chi khong bi ep.
+            // Cột hẹp (vd. Thu chi trong Sổ tay 1440 có khung phải): tách
+            // Ngày + Ghi xuống dòng riêng để Danh mục / Ai chi không bị ép.
             if (isFamily && constraints.maxWidth < 560) {
               return Column(
                 mainAxisSize: MainAxisSize.min,

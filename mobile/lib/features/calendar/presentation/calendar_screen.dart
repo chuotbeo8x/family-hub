@@ -251,6 +251,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           label: 'Lọc lịch:',
                           allTooltip: 'Tất cả lịch',
                           onChanged: (sp) => setState(() => _spaceFilter = sp),
+                          dense: true,
                         ),
                         if (_spaceFilter == AppSpace.clan &&
                             !state.hasClan) ...[

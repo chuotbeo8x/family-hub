@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'hub_adaptive.dart';
 
-/// Khung so sach tren may tinh (tu 840px): thanh tren cung, cot giua la danh sach
-/// va khung phai co dinh (tong quan hoac chi tiet). Dung cho Thu chi va Vay no.
+/// Khung sổ sách trên máy tính (từ 840px): thanh trên cùng, cột giữa là danh sách
+/// và khung phải cố định (tổng quan hoặc chi tiết). Dùng cho Thu chi và Vay nợ.
 ///
-/// Khong dung [VerticalDivider] de khong lan voi khung chia 2 cot cua Sổ tay.
+/// Không dùng [VerticalDivider] để không lẫn với khung chia 2 cột của Sổ tay.
 class HubLedgerLayout extends StatelessWidget {
   final Widget topBar;
   final Widget center;
@@ -24,10 +24,10 @@ class HubLedgerLayout extends StatelessWidget {
 
   static const panelKey = ValueKey('hub-ledger-panel');
 
-  /// Khung phai chi hien khi cot giua con du rong (it nhat ~340px).
+  /// Khung phải chỉ hiện khi cột giữa còn đủ rộng (ít nhất ~340px).
   static bool showsPanel(double width) => width >= 700;
 
-  /// 360px, hoac 320px khi vung chua hep hon 1000px.
+  /// 360px, hoặc 320px khi vùng chứa hẹp hơn 1000px.
   static double panelWidthFor(double width) => width < 1000 ? 320 : 360;
 
   @override
@@ -83,7 +83,7 @@ class HubLedgerLayout extends StatelessWidget {
   }
 }
 
-/// So tom tat tren thanh tren cung (nhan nho + so tien dam).
+/// Số tóm tắt trên thanh trên cùng (nhãn nhỏ + số tiền đậm).
 class HubLedgerStat extends StatelessWidget {
   final String label;
   final String value;
@@ -127,7 +127,7 @@ class HubLedgerStat extends StatelessWidget {
   }
 }
 
-/// Dau khung phai khi dang xem chi tiet: tieu de + nut X (Dong).
+/// Đầu khung phải khi đang xem chi tiết: tiêu đề + nút X (Đóng).
 class HubLedgerPanelHeader extends StatelessWidget {
   final String title;
   final VoidCallback onClose;
