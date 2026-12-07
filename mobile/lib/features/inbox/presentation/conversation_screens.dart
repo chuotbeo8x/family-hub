@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
@@ -1646,12 +1648,49 @@ class MessageComposer extends StatefulWidget {
 
 class _MessageComposerState extends State<MessageComposer> {
   final _ctrl = TextEditingController();
+  final _focusNode = FocusNode();
   bool _pin = false;
 
   @override
+  void initState() {
+    super.initState();
+    _focusNode.onKeyEvent = _handleKeyEvent;
+  }
+
+  @override
   void dispose() {
+    _focusNode.dispose();
     _ctrl.dispose();
     super.dispose();
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        (event.logicalKey != LogicalKeyboardKey.enter &&
+            event.logicalKey != LogicalKeyboardKey.numpadEnter)) {
+      return KeyEventResult.ignored;
+    }
+    final sendOnEnter = kIsWeb ||
+        defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.linux ||
+        (mounted && MediaQuery.sizeOf(context).width >= HubBreakpoints.expanded);
+    if (!sendOnEnter) {
+      return KeyEventResult.ignored;
+    }
+    final hardware = HardwareKeyboard.instance;
+    if (hardware.isShiftPressed ||
+        hardware.isControlPressed ||
+        hardware.isAltPressed ||
+        hardware.isMetaPressed) {
+      return KeyEventResult.ignored;
+    }
+    final composing = _ctrl.value.composing;
+    if (composing.isValid && !composing.isCollapsed) {
+      return KeyEventResult.ignored;
+    }
+    _send();
+    return KeyEventResult.handled;
   }
 
   void _send() {
@@ -1699,6 +1738,7 @@ class _MessageComposerState extends State<MessageComposer> {
             Expanded(
               child: TextField(
                 controller: _ctrl,
+                focusNode: _focusNode,
                 minLines: 1,
                 maxLines: 4,
                 textCapitalization: TextCapitalization.sentences,

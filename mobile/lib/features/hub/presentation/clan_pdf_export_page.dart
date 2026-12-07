@@ -321,7 +321,8 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
     required String subtitle,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
+    return HubClickable(
+      borderRadius: BorderRadius.circular(18),
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),

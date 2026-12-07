@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -861,6 +862,7 @@ class _FamilyHubAppState extends State<FamilyHubApp>
             navigatorKey: _navKey,
             title: 'Gia Ký',
             debugShowCheckedModeBanner: false,
+            scrollBehavior: const _HubDesktopScrollBehavior(),
             themeAnimationDuration: Duration.zero,
             theme: _state.isSeniorMode
                 ? AppTheme.seniorThemeFor(season)
@@ -970,33 +972,64 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
 
   void _showSpacePicker(BuildContext context, FamilyHubState state) {
     HubHaptics.selection();
-    showModalBottomSheet(
+    showHubAdaptiveSheet<void>(
       context: context,
+      dialogMaxWidth: 480,
+      sheetMaxWidth: HubBreakpoints.maxFormWidth,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, HubSpacing.sm, 20, HubSpacing.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const HubSheetHandle(),
-              const SizedBox(height: HubSpacing.md),
-              const Text(
-                'Chuyển không gian',
-                style: TextStyle(
-                  fontSize: HubFontSize.heading,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.3,
+      builder: (ctx) {
+        final isDialog = ctx.hubUsesDialogOverlay;
+        return SafeArea(
+          top: !isDialog,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              isDialog ? HubSpacing.md : HubSpacing.sm,
+              20,
+              HubSpacing.lg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!isDialog) ...[
+                  const HubSheetHandle(),
+                  const SizedBox(height: HubSpacing.md),
+                  const Text(
+                    'Chuyển không gian',
+                    style: TextStyle(
+                      fontSize: HubFontSize.heading,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                ] else
+                  const Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          'Chuyển không gian',
+                          style: TextStyle(
+                            fontSize: HubFontSize.heading,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                      ),
+                      Spacer(),
+                      CloseButton(),
+                    ],
+                  ),
+                const SizedBox(height: HubSpacing.xxs),
+                Text(
+                  'Mỗi không gian có dữ liệu riêng.',
+                  style: TextStyle(
+                    fontSize: HubFontSize.small,
+                    color: AppTheme.muted(ctx),
+                  ),
                 ),
-              ),
-              const SizedBox(height: HubSpacing.xxs),
-              Text(
-                'Mỗi không gian có dữ liệu riêng.',
-                style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context)),
-              ),
-              const SizedBox(height: HubSpacing.md),
+                const SizedBox(height: HubSpacing.md),
               for (final sp in AppSpace.values) ...[
                 for (final inst in state.spacesOfType(sp)) ...[
                   _spaceInstanceOption(
@@ -1062,10 +1095,11 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
                   ),
                 ],
               ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -1217,120 +1251,190 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
 
     // Chế Độ Người Cao Tuổi (Spec Section 6)
     if (state.isSeniorMode) {
-      return Scaffold(
-        backgroundColor: const Color(0xFFEEF2F6),
-        appBar: AppBar(
-          toolbarHeight: 70,
-          backgroundColor: const Color(0xFFEEF2F6),
-          titleSpacing: 18,
-          title: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'CHẾ ĐỘ NGƯỜI CAO TUỔI',
-                style: TextStyle(
-                  fontSize: HubFontSize.caption,
-                  color: AppTheme.royalIndigo,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
+      Future<void> confirmExitSeniorMode() async {
+        final confirm = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text(
+              'Về giao diện thường?',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            content: const Text(
+              'Giao diện đầy đủ cho con cháu.',
+              style: TextStyle(fontSize: HubFontSize.body, height: 1.45),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text(
+                  'Ở lại',
+                  style: TextStyle(fontSize: HubFontSize.body),
                 ),
               ),
-              SizedBox(height: HubSpacing.xxs),
-              Text(
-                'Sổ tay gia đình',
-                style: TextStyle(
-                  fontSize: HubFontSize.heading,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.inkPrimary,
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text(
+                  'Về giao diện thường',
+                  style: TextStyle(fontSize: HubFontSize.body),
                 ),
               ),
             ],
           ),
-          actions: [
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.only(right: HubSpacing.md),
-                child: Material(
-                  color: AppTheme.inkPrimary,
-                  borderRadius: HubRadius.pillAll,
-                  child: InkWell(
-                    onTap: () async {
-                      final confirm = await showDialog<bool>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: const Text(
-                            'Về giao diện thường?',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          content: const Text(
-                            'Giao diện đầy đủ cho con cháu.',
-                            style: TextStyle(fontSize: HubFontSize.body, height: 1.45),
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(ctx, false),
-                              child: const Text('Ở lại',
-                                  style: TextStyle(fontSize: HubFontSize.body)),
-                            ),
-                            FilledButton(
-                              onPressed: () => Navigator.pop(ctx, true),
-                              child: const Text('Về giao diện thường',
-                                  style: TextStyle(fontSize: HubFontSize.body)),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (confirm == true) {
-                        state.toggleSeniorMode(false);
-                      }
-                    },
-                    borderRadius: HubRadius.pillAll,
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: HubSpacing.md, vertical: HubSpacing.sm),
-                      child: Text(
-                        'Về giao diện thường',
-                        style: TextStyle(
-                          fontSize: HubFontSize.small,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+        );
+        if (confirm == true) {
+          state.toggleSeniorMode(false);
+        }
+      }
+
+      final isWideSenior = context.hubUsesSplitView;
+      final titleColumn = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: const Text(
+              'CHẾ ĐỘ NGƯỜI CAO TUỔI',
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(
+                fontSize: HubFontSize.caption,
+                color: AppTheme.royalIndigo,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
               ),
             ),
-          ],
+          ),
+          const SizedBox(height: HubSpacing.xxs),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: const Text(
+              'Sổ tay gia đình',
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(
+                fontSize: HubFontSize.heading,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.inkPrimary,
+              ),
+            ),
+          ),
+        ],
+      );
+
+      final exitLabel = Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: HubSpacing.md,
+          vertical: HubSpacing.sm,
         ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: isWideSenior
+                ? 280
+                : MediaQuery.sizeOf(context).width * 0.48,
+          ),
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(
+              fontSize: HubFontSize.small,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+            child: hubButtonLabel('Về giao diện thường'),
+          ),
+        ),
+      );
+
+      final exitPillButton = Material(
+        color: AppTheme.inkPrimary,
+        borderRadius: HubRadius.pillAll,
+        child: isWideSenior
+            ? HubClickable(
+                borderRadius: HubRadius.pillAll,
+                hoverColor: Colors.white.withValues(alpha: 0.14),
+                onTap: confirmExitSeniorMode,
+                child: exitLabel,
+              )
+            : InkWell(
+                onTap: confirmExitSeniorMode,
+                borderRadius: HubRadius.pillAll,
+                child: exitLabel,
+              ),
+      );
+
+      final seasonalBannerRow = Row(
+        children: [
+          Icon(
+            state.activeSeasonalTheme.icon,
+            color: const Color(0xFFFEF08A),
+            size: 20,
+          ),
+          const SizedBox(width: HubSpacing.xs),
+          Expanded(
+            child: Text(
+              state.activeSeasonalTheme.greeting,
+              style: const TextStyle(
+                fontSize: HubFontSize.body,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      );
+
+      return Scaffold(
+        backgroundColor: const Color(0xFFEEF2F6),
+        appBar: isWideSenior
+            ? AppBar(
+                toolbarHeight: 70,
+                backgroundColor: const Color(0xFFEEF2F6),
+                automaticallyImplyLeading: false,
+                titleSpacing: 0,
+                title: HubContentFrame(
+                  maxWidth: HubSpacing.maxContentWidth,
+                  padding: const EdgeInsets.symmetric(horizontal: HubSpacing.md),
+                  child: Row(
+                    children: [
+                      Flexible(child: titleColumn),
+                      const Spacer(),
+                      exitPillButton,
+                    ],
+                  ),
+                ),
+              )
+            : AppBar(
+                toolbarHeight: 70,
+                backgroundColor: const Color(0xFFEEF2F6),
+                titleSpacing: 18,
+                title: titleColumn,
+                actions: [
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: HubSpacing.md),
+                      child: exitPillButton,
+                    ),
+                  ),
+                ],
+              ),
         body: Column(
           children: [
             if (state.activeSeasonalTheme.isActive &&
                 state.activeSeasonalTheme.greeting.isNotEmpty)
               Container(
                 width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: HubSpacing.md, vertical: HubSpacing.sm),
-                color: state.activeSeasonalTheme.primaryLight,
-                child: Row(
-                  children: [
-                    Icon(
-                      state.activeSeasonalTheme.icon,
-                      color: const Color(0xFFFEF08A),
-                      size: 20,
-                    ),
-                    const SizedBox(width: HubSpacing.xs),
-                    Expanded(
-                      child: Text(
-                        state.activeSeasonalTheme.greeting,
-                        style: const TextStyle(
-                          fontSize: HubFontSize.body,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
+                padding: const EdgeInsets.symmetric(
+                  horizontal: HubSpacing.md,
+                  vertical: HubSpacing.sm,
                 ),
+                color: state.activeSeasonalTheme.primaryLight,
+                child: isWideSenior
+                    ? HubContentFrame(
+                        maxWidth: HubSpacing.maxContentWidth,
+                        child: seasonalBannerRow,
+                      )
+                    : seasonalBannerRow,
               ),
             if (state.cloudSessionExpired && cloud != null)
               _buildSessionExpiredBanner(context, cloud, state),
@@ -2475,6 +2579,42 @@ class SessionExpiredBanner extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+class _HubDesktopScrollBehavior extends MaterialScrollBehavior {
+  const _HubDesktopScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.stylus,
+      };
+
+  @override
+  Widget buildScrollbar(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
+    final isVertical = details.direction == AxisDirection.down ||
+        details.direction == AxisDirection.up;
+    final showDesktopBar = kIsWeb ||
+        defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.linux ||
+        MediaQuery.sizeOf(context).width >= HubBreakpoints.expanded;
+    if (!isVertical || !showDesktopBar) {
+      return child;
+    }
+    return Scrollbar(
+      controller: details.controller,
+      thumbVisibility: false,
+      interactive: true,
+      child: child,
     );
   }
 }
