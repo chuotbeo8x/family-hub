@@ -36,7 +36,7 @@ Mức độ:
 4. Các nút đều mang chữ "Đồng bộ": "Đồng bộ sổ này" (đưa sổ trên máy lên), "Đồng bộ sổ gia đình" (vào lại nhà), "Đăng nhập để đồng bộ". Một chữ cho ba việc khác nhau.
 
 **Hướng sửa:**
-1. **Tab Ứng dụng, thẻ "Tài khoản"** chỉ còn:
+1. **Thẻ "Tài khoản" chỉ đặt ở tab Cá nhân** (xem L-004), và chỉ còn:
    - tên và email;
    - trạng thái đồng bộ dạng chữ, đồng bộ tự chạy, không có nút;
    - Liên kết Google, nếu có;
@@ -127,3 +127,24 @@ Mức độ:
    - sheet có đủ các mục đúng điều kiện.
 
 **Liên quan:** chạm Cài đặt giống L-001, nên làm chung một đợt.
+
+---
+
+## L-004: Khối "Tài khoản & đồng bộ" hiện lặp ở cả tab Ứng dụng và tab Cá nhân
+
+- **Ngày:** 07/12/2026.
+- **Bản:** APK v8 (b8adc41), điện thoại. Màn: Cài đặt.
+- **Mức độ:** Nhẹ. Rối mắt, và người dùng không biết nên sửa ở chỗ nào.
+- **Trạng thái:** Đã ghi, chưa giao.
+
+**Người dùng thấy:** tab Ứng dụng và tab Cá nhân đều có nguyên khối "Tài khoản & đồng bộ" giống hệt nhau, kèm cả mã mời, Xoá nhà, Đăng xuất.
+
+**Nguyên nhân:** `settings_screen.dart` gắn `const AccountSyncSection()` hai lần: trong `_buildAppSettingsTab` (khoảng dòng 234) và trong `_buildPersonalSettingsTab` (khoảng dòng 1020).
+
+**Hướng sửa:**
+- Tài khoản là chuyện của **người**, nên chỉ để ở **tab Cá nhân**, ngay dưới thẻ hồ sơ.
+- Bỏ khỏi tab Ứng dụng. Tab Ứng dụng chỉ còn cài đặt của **máy**: giao diện, cỡ chữ, mùa lễ, thông báo, vị trí. Cách chia này khớp với L-002 (cài đặt của máy giữ lại khi đăng xuất).
+- Phần nhà (mã mời, Rời hoặc Xoá nhà) chuyển sang tab Không gian như L-001.
+- Test: mỗi tab chỉ có đúng một chỗ hiện tên và email tài khoản.
+
+**Liên quan:** L-001, L-002, L-003. Cả bốn lỗi cùng sắp xếp lại Cài đặt, nên làm một đợt, trước hoặc cùng đợt 5 bố cục (Cài đặt 2 cột).
