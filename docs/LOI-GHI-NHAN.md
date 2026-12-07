@@ -44,10 +44,13 @@ Mức độ:
    Hộp xác nhận đăng xuất ghi: "Đăng xuất không làm bạn rời nhà. Đăng nhập lại là vào lại nhà như cũ. Dữ liệu trên máy này sẽ được xoá để người khác dùng máy không xem được."
 2. **Tab Không gian, mục Gia đình:**
    - **Mời người vào nhà:** chọn loại mã (Thành viên, Máy của ông bà) rồi tạo mã.
-   - **Ở cuối trang, nhóm riêng "Rời hoặc xoá nhà"**, kiểu chữ, không phải nút to. Bấm vào mới mở sheet giải thích:
-     - còn người khác thì là Rời nhà, kèm trao quyền;
-     - chỉ còn một mình thì là Xoá nhà, phải gõ tên nhà.
-   - Dòng họ ở mục Dòng họ (`clan_cloud_section.dart`) làm giống hệt.
+   - **Rời nhà và Xoá nhà giấu sâu, không nổi bật** (người dùng chốt 07/12/2026):
+     - Không có nút nào trên trang. Ở cuối trang chỉ có một dòng chữ nhỏ màu xám "Rời hoặc xoá nhà", không viền, không màu đỏ, không biểu tượng thùng rác.
+     - Bấm dòng đó mới mở một trang riêng "Rời hoặc xoá nhà". Trang này giải thích hậu quả bằng chữ đơn giản, rồi mới có nút:
+       - "Rời nhà" (viền thường), còn người khác thì phải trao quyền trước;
+       - "Xoá nhà" (viền đỏ, ở dưới cùng). Chỉ hiện khi chỉ còn một mình, hoặc với quản trị khi nhà đã không còn ai khác. Phải gõ đúng tên nhà mới bấm được.
+     - Không đặt Rời hoặc Xoá ở thẻ tài khoản, ở thanh bên màn rộng, ở menu "⋮" của màn chính, hay ở bất kỳ chỗ nào người ta hay bấm.
+   - Dòng họ ở mục Dòng họ (`clan_cloud_section.dart`) làm giống hệt: dòng chữ "Rời hoặc xoá họ", trang riêng, gõ tên họ.
 3. **Sau khi đăng nhập**, nếu tài khoản đã thuộc một nhà trên máy chủ thì **tự vào nhà**, không cần bấm. Nếu vẫn cần nút thì gọi là "Vào nhà của bạn", không gọi là "Đồng bộ".
 4. **Đổi chữ cho đúng việc:**
    - "Đồng bộ sổ này" thành "Đưa sổ trên máy lên tài khoản";
