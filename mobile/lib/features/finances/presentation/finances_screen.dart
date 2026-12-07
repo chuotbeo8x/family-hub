@@ -769,6 +769,13 @@ class _FinancesScreenState extends State<FinancesScreen> {
         : options.first.value;
   }
 
+  /// Giống ghi nhanh trên điện thoại: khoản chi ở sổ cá nhân có thể mặc định
+  /// vào Quỹ chung; khoản thu vẫn ở sổ cá nhân.
+  bool _quickRoutesToFamily(FamilyHubState state) =>
+      !_qeIncome &&
+      state.activeSpace == AppSpace.personal &&
+      state.userProfile.defaultExpenseShared;
+
   void _submitQuickEntry(FamilyHubState state) {
     final amount = parseMoneyInput(_qeAmountCtrl.text);
     final title = _qeTitleCtrl.text.trim();
@@ -783,12 +790,13 @@ class _FinancesScreenState extends State<FinancesScreen> {
       return;
     }
     final active = state.activeSpace;
-    final category = _quickCategory(active);
-    // Giống ghi nhanh trên điện thoại: sổ cá nhân có thể mặc định vào Quỹ chung.
-    final space = active == AppSpace.personal &&
-            state.userProfile.defaultExpenseShared
-        ? AppSpace.family
-        : active;
+    final chosen = _quickCategory(active);
+    final space = _quickRoutesToFamily(state) ? AppSpace.family : active;
+    // Danh mục theo sổ đích; nếu sổ đích không có thì lấy mục đầu tiên.
+    final targetOptions = financeCategoryOptions(space, income: _qeIncome);
+    final category = targetOptions.any((o) => o.value == chosen)
+        ? chosen
+        : targetOptions.first.value;
     final isFamily = space == AppSpace.family;
     final payer = active == AppSpace.family
         ? (_qePayer ?? state.actingDisplayName)
@@ -810,7 +818,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
     setState(() {
       _qeAmountCtrl.clear();
       _qeTitleCtrl.clear();
-      _qeCategory = category;
+      _qeCategory = chosen;
     });
     _qeAmountFocus.requestFocus();
     showHubSnackBar(
@@ -990,6 +998,19 @@ class _FinancesScreenState extends State<FinancesScreen> {
       ),
     );
 
+    final routeHint = _quickRoutesToFamily(state)
+        ? Text(
+            'Ghi vào Quỹ chung',
+            key: const ValueKey('fin-qe-route-hint'),
+            maxLines: 1,
+            softWrap: false,
+            style: TextStyle(
+              fontSize: HubFontSize.caption,
+              color: AppTheme.muted(context),
+            ),
+          )
+        : null;
+
     const gap = SizedBox(width: HubSpacing.xs);
     return SoftSurfaceCard(
       padding: const EdgeInsets.all(HubSpacing.sm),
@@ -1010,6 +1031,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   gap,
                   SizedBox(width: 136, child: dateField),
                   if (isFamily) ...[gap, SizedBox(width: 148, child: payerField)],
+                  if (routeHint != null) ...[gap, routeHint],
                   gap,
                   submit,
                 ],
@@ -1035,6 +1057,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     gap,
                     SizedBox(width: 136, child: dateField),
                     if (isFamily) ...[gap, Expanded(child: payerField)],
+                    if (routeHint != null) ...[gap, routeHint],
                     gap,
                     submit,
                   ],

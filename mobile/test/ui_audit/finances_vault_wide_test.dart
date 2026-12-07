@@ -155,6 +155,46 @@ void main() {
     expect(find.text('Thêm thu / chi'), findsOneWidget);
   });
 
+  testWidgets('Thu chi ca nhan 1440: mac dinh vao Quy chung chi ap dung khoan chi, danh muc theo so dich', (t) async {
+    final state = createState(t)..setSpace(AppSpace.personal);
+    state.updateUserProfile(state.userProfile.copyWith(defaultExpenseShared: true));
+    setViewport(t, const Size(1440, 900));
+    await pumpHost(t, state, const FinancesScreen());
+
+    final hint = find.byKey(const ValueKey('fin-qe-route-hint'));
+    expect(hint, findsOneWidget);
+    expect(find.text('Ghi vào Quỹ chung'), findsOneWidget);
+
+    // 'Cá nhân' khong co o so gia dinh -> lay muc dau tien cua so dich
+    await t.tap(find.byKey(const ValueKey('fin-qe-category')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Cá nhân').last);
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('fin-qe-amount')), '50000');
+    await t.enterText(find.byKey(const ValueKey('fin-qe-title')), 'Mua kẹo');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    final spent = state.expenses.firstWhere((e) => e.title == 'Mua kẹo');
+    expect(spent.spaceOwner, AppSpace.family);
+    expect(spent.isShared, isTrue);
+    expect(spent.category, 'Sinh hoạt');
+    expect(t.widget<DropdownButton<String>>(find.byKey(const ValueKey('fin-qe-category'))).value, 'Cá nhân');
+
+    // Khoan thu van o so ca nhan, khong hien goi y
+    await t.tap(find.descendant(of: find.byType(SegmentedButton<bool>), matching: find.text('Thu')));
+    await t.pumpAndSettle();
+    expect(hint, findsNothing);
+    await t.enterText(find.byKey(const ValueKey('fin-qe-amount')), '2tr');
+    await t.enterText(find.byKey(const ValueKey('fin-qe-title')), 'Bán đồ cũ');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    final income = state.expenses.firstWhere((e) => e.title == 'Bán đồ cũ');
+    expect(income.isIncome, isTrue);
+    expect(income.spaceOwner, AppSpace.personal);
+    expect(income.isShared, isFalse);
+    expect(income.amount, 2000000);
+  });
+
   testWidgets('Thu chi 1000 va 900: chi 2 cot, khung phai 360/320, khong tran', (t) async {
     final state = createState(t);
     for (final (w, panelW) in [(1000.0, 360.0), (900.0, 320.0)]) {
