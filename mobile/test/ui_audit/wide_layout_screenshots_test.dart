@@ -34,6 +34,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const bool _captureScreenshots = bool.fromEnvironment('CAPTURE_SCREENSHOTS');
+const bool _compare390 = bool.fromEnvironment('COMPARE_390');
+const String _captureDirOverride = String.fromEnvironment('CAPTURE_DIR');
+const String _allowDiff390Raw = String.fromEnvironment('ALLOW_DIFF_390');
 
 const List<({String label, Size size})> _viewports = [
   (label: '390x844', size: Size(390, 844)),
@@ -67,7 +70,7 @@ String _resolveAssetPath(String relativeFromMobile) {
   return relativeFromMobile;
 }
 
-String _resolveOutputDirPath() {
+String _resolveBaselineDirPath() {
   if (Directory('../docs').existsSync()) {
     return '../docs/ui-audit/2026-12-06-man-rong';
   }
@@ -75,6 +78,22 @@ String _resolveOutputDirPath() {
     return 'docs/ui-audit/2026-12-06-man-rong';
   }
   return '../docs/ui-audit/2026-12-06-man-rong';
+}
+
+String _resolveOutputDirPath() {
+  if (_captureDirOverride.isNotEmpty) {
+    return _captureDirOverride;
+  }
+  return _resolveBaselineDirPath();
+}
+
+Set<String> _parseAllowDiff390() {
+  if (_allowDiff390Raw.trim().isEmpty) return const {};
+  return _allowDiff390Raw
+      .split(',')
+      .map((s) => s.trim())
+      .where((s) => s.isNotEmpty)
+      .toSet();
 }
 
 Future<void> _loadFontFamily(String family, List<String> paths) async {
@@ -179,7 +198,7 @@ Future<void> _tapFinder(WidgetTester t, Finder finder) async {
 }
 
 Future<void> _precacheWelcomeAssets(WidgetTester t) async {
-  if (!_captureScreenshots) return;
+  if (!_captureScreenshots && !_compare390) return;
   final onboarding = find.byType(OnboardingScreen);
   if (onboarding.evaluate().isEmpty) return;
   final ctx = t.element(onboarding.first);
@@ -213,6 +232,104 @@ Future<void> _capturePng(
     await dir.create(recursive: true);
     await File('${dir.path}/$filename').writeAsBytes(bytes, flush: true);
   });
+}
+
+Future<void> _compareBaselinePng390(
+  WidgetTester t,
+  GlobalKey boundaryKey,
+  _ScreenDescriptor screen,
+  String filename,
+  Set<String> allowDiffTokens,
+) async {
+  if (!_compare390) return;
+  await t.pump();
+
+  late int diffPixels;
+  late int totalPixels;
+  String? dimensionMismatch;
+
+  await t.runAsync(() async {
+    final baselineFile = File('${_resolveBaselineDirPath()}/$filename');
+    if (!await baselineFile.exists()) {
+      fail('Khong tim thay anh goc de doi chieu: ${baselineFile.path}');
+    }
+    final baselineBytes = await baselineFile.readAsBytes();
+    final boundary =
+        boundaryKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+
+    ui.Image? actualImage;
+    ui.Codec? codec;
+    ui.Image? baselineImage;
+    try {
+      actualImage = await boundary.toImage(pixelRatio: 1.0);
+      final actualData =
+          await actualImage.toByteData(format: ui.ImageByteFormat.rawRgba);
+
+      codec = await ui.instantiateImageCodec(baselineBytes);
+      final frame = await codec.getNextFrame();
+      baselineImage = frame.image;
+      final baselineData =
+          await baselineImage.toByteData(format: ui.ImageByteFormat.rawRgba);
+
+      if (actualData == null || baselineData == null) {
+        fail('Khong doc duoc du lieu RGBA cho $filename');
+      }
+
+      if (actualImage.width != baselineImage.width ||
+          actualImage.height != baselineImage.height) {
+        totalPixels = baselineImage.width * baselineImage.height;
+        diffPixels = totalPixels;
+        dimensionMismatch =
+            '${actualImage.width}x${actualImage.height} != ${baselineImage.width}x${baselineImage.height}';
+        return;
+      }
+
+      final actualRgba = actualData.buffer.asUint8List();
+      final baselineRgba = baselineData.buffer.asUint8List();
+      totalPixels = actualImage.width * actualImage.height;
+      var diffs = 0;
+      for (var i = 0; i < actualRgba.length; i += 4) {
+        if (actualRgba[i] != baselineRgba[i] ||
+            actualRgba[i + 1] != baselineRgba[i + 1] ||
+            actualRgba[i + 2] != baselineRgba[i + 2] ||
+            actualRgba[i + 3] != baselineRgba[i + 3]) {
+          diffs++;
+        }
+      }
+      diffPixels = diffs;
+    } finally {
+      actualImage?.dispose();
+      baselineImage?.dispose();
+      codec?.dispose();
+    }
+  });
+
+  final isAllowedDiff = allowDiffTokens.contains(screen.id) ||
+      allowDiffTokens.contains(screen.slug) ||
+      allowDiffTokens.contains('${screen.id}-${screen.slug}');
+  final pct = totalPixels > 0
+      ? ((diffPixels * 100.0) / totalPixels).toStringAsFixed(4)
+      : '0.0000';
+  final allowSuffix = isAllowedDiff ? ' [ALLOW_DIFF_390]' : '';
+  final dimSuffix =
+      dimensionMismatch != null ? ' [DIM_MISMATCH: $dimensionMismatch]' : '';
+  debugPrint(
+    '[PIXEL-DIFF-390] ${screen.id}-${screen.slug}: $diffPixels/$totalPixels px ($pct%)$allowSuffix$dimSuffix',
+  );
+
+  expect(
+    dimensionMismatch,
+    isNull,
+    reason: 'Kich thuoc anh $filename khac anh goc: $dimensionMismatch',
+  );
+  if (!isAllowedDiff) {
+    expect(
+      diffPixels,
+      0,
+      reason:
+          '${screen.id}-${screen.slug} khac $diffPixels/$totalPixels px ($pct%) so voi anh goc $filename',
+    );
+  }
 }
 
 FamilyHubState _createSampleState(
@@ -749,7 +866,7 @@ final List<_ScreenDescriptor> _screens = [
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  if (!_captureScreenshots) {
+  if (!_captureScreenshots && !_compare390) {
     test('wide layout audit descriptors & viewports are valid', () {
       expect(_viewports.length, 4);
       expect(_screens.length, 25);
@@ -770,6 +887,11 @@ void main() {
     return;
   }
 
+  final allowDiffTokens = _parseAllowDiff390();
+  final activeViewports = _captureScreenshots
+      ? _viewports
+      : _viewports.where((vp) => vp.label == '390x844').toList();
+
   setUpAll(() async {
     await _loadFontsForScreenshots();
   });
@@ -788,7 +910,7 @@ void main() {
   });
 
   for (final screen in _screens) {
-    for (final viewport in _viewports) {
+    for (final viewport in activeViewports) {
       testWidgets(
         '${screen.id}-${screen.slug} [${viewport.label}]',
         (t) async {
@@ -809,6 +931,15 @@ void main() {
           final filename =
               '${screen.id}-${screen.slug}-${viewport.label}.png';
           await _capturePng(t, boundaryKey, filename);
+          if (viewport.label == '390x844') {
+            await _compareBaselinePng390(
+              t,
+              boundaryKey,
+              screen,
+              filename,
+              allowDiffTokens,
+            );
+          }
 
           if (exceptions.isNotEmpty) {
             for (final ex in exceptions) {

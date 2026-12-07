@@ -1,7 +1,18 @@
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:family_hub/core/auth/auth_service.dart';
+import 'package:family_hub/core/cloud/cloud_family_service.dart';
+import 'package:family_hub/core/cloud/cloud_scope.dart';
+import 'package:family_hub/core/notifications/local_alarm_service.dart';
+import 'package:family_hub/core/state/app_state.dart';
+import 'package:family_hub/core/storage/local_database.dart';
+import 'package:family_hub/core/sync/memory_remote_store.dart';
+import 'package:family_hub/core/sync/sync_engine.dart';
 import 'package:family_hub/core/theme/app_theme.dart';
 import 'package:family_hub/core/widgets/hub_components.dart';
+import 'package:family_hub/features/senior/presentation/emergency_card.dart';
+import 'package:family_hub/features/today/presentation/today_screen.dart';
+import 'package:family_hub/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1318,6 +1329,398 @@ void main() {
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pump();
       expect(escaped, isTrue);
+    });
+  });
+
+  group('_FamilyHubShell thich ung', () {
+    FamilyHubState createShellState({
+      bool isExploreMode = false,
+      bool showSosButton = true,
+      bool showPrivacyButton = true,
+    }) {
+      final state = FamilyHubState.sample(
+        storage: MemoryKeyValueStore(),
+        alarmService: MockLocalAlarmService(),
+        isExploreMode: isExploreMode,
+      );
+      state.updateAppSettings(
+        state.appSettings.copyWith(
+          showSosButton: showSosButton,
+          showPrivacyButtonOnAppBar: showPrivacyButton,
+        ),
+      );
+      addTearDown(state.dispose);
+      return state;
+    }
+
+    CloudServices createShellCloud(WidgetTester t, FamilyHubState state) {
+      final store = MemoryKeyValueStore();
+      final auth = FakeAuthService();
+      final remote = MemoryRemoteStore.client(MemoryBackend(), 'shell_test_dev');
+      final sync = SyncEngine(
+        state: state,
+        remote: remote,
+        local: store,
+        deviceId: 'shell_test_dev',
+      );
+      final family = CloudFamilyService(
+        remote: remote,
+        state: state,
+        sync: sync,
+      );
+      addTearDown(() {
+        sync.stop();
+      });
+      return CloudServices(auth: auth, family: family, sync: sync);
+    }
+
+    Finder insideLeftRegion(WidgetTester t, Finder base, double maxRight) {
+      return find.byWidgetPredicate((widget) {
+        final matches = base.evaluate();
+        for (final el in matches) {
+          if (el.widget == widget) {
+            final box = el.renderObject;
+            if (box is RenderBox && box.hasSize) {
+              final center = box.localToGlobal(box.size.center(Offset.zero));
+              if (center.dx < maxRight) return true;
+            }
+          }
+        }
+        return false;
+      });
+    }
+
+    testWidgets(
+        '390x844 (compact): giu bottom dock (caption 12px) va AppBar day du, khong co thanh ben',
+        (t) async {
+      setViewport(t, const Size(390, 844));
+      final state = createShellState();
+      final unread = state.totalUnreadInboxCount;
+      expect(unread, greaterThan(0));
+
+      await t.pumpWidget(FamilyHubApp(initialState: state));
+      await t.pumpAndSettle();
+
+      expect(t.takeException(), isNull);
+      expect(find.byType(HubAdaptiveScaffold), findsOneWidget);
+      expect(find.byType(AppBar), findsOneWidget);
+
+      // Khong co thanh ben trai -> TodayScreen bat dau tai x = 0 va scope = 390.
+      final todayRect = t.getRect(find.byType(TodayScreen));
+      expect(todayRect.left, 0.0);
+      expect(
+        HubLayoutScope.maybeWidthOf(t.element(find.byType(TodayScreen))),
+        390.0,
+      );
+
+      // AppBar giu nguyen space pill, chuong Hop thu + badge, Cai dat, Rieng tu, SOS.
+      final spacePillFinder = find.text(state.spaceTitle);
+      expect(spacePillFinder, findsOneWidget);
+      expect(t.getRect(spacePillFinder).top, lessThan(80.0));
+      expect(find.byTooltip('Hộp thư & Thông báo'), findsOneWidget);
+      expect(find.text(unread > 99 ? '99+' : '$unread'), findsWidgets);
+      expect(find.byTooltip('Cài đặt'), findsOneWidget);
+      expect(find.byTooltip('Ẩn số tiền và số điện thoại'), findsOneWidget);
+      expect(find.byType(SosHeaderButton), findsOneWidget);
+
+      // Bottom dock nam o day (y > 740) va nhan dung HubFontSize.caption (12px).
+      final dockTodayFinder = find.byWidgetPredicate((w) {
+        if (w is! Text || w.data != 'Hôm nay') return false;
+        return true;
+      });
+      final dockMatches = dockTodayFinder.evaluate().toList();
+      final bottomMatches = dockMatches.where((el) {
+        final box = el.renderObject;
+        if (box is! RenderBox || !box.hasSize) return false;
+        return box.localToGlobal(Offset.zero).dy > 740.0;
+      }).toList();
+      expect(bottomMatches, hasLength(1));
+      final bottomText = bottomMatches.first.widget as Text;
+      expect(bottomText.style?.fontSize, HubFontSize.caption);
+    });
+
+    testWidgets(
+        '800x600 va 820x1180 (medium): rail 96px chu 13px + AppBar, availableWidth = width - 96',
+        (t) async {
+      for (final size in [const Size(800, 600), const Size(820, 1180)]) {
+        setViewport(t, size);
+        final state = createShellState();
+
+        await t.pumpWidget(FamilyHubApp(initialState: state));
+        await t.pumpAndSettle();
+
+        expect(t.takeException(), isNull, reason: '$size');
+        expect(find.byType(HubAdaptiveScaffold), findsOneWidget, reason: '$size');
+        expect(find.byType(AppBar), findsOneWidget, reason: '$size');
+        expect(find.text('Gia Ký'), findsNothing, reason: '$size');
+
+        final expectedBodyWidth = size.width - HubBreakpoints.compactRailWidth;
+        expect(
+          t.getRect(find.byType(TodayScreen)).left,
+          HubBreakpoints.compactRailWidth,
+          reason: '$size',
+        );
+        expect(
+          HubLayoutScope.maybeWidthOf(t.element(find.byType(TodayScreen))),
+          expectedBodyWidth,
+          reason: '$size',
+        );
+
+        // Nhan trong rail rong 96px dung fontSize 13px.
+        final railToday = insideLeftRegion(
+          t,
+          find.text('Hôm nay'),
+          HubBreakpoints.compactRailWidth,
+        );
+        expect(railToday, findsOneWidget, reason: '$size');
+        expect(t.widget<Text>(railToday).style?.fontSize, 13.0, reason: '$size');
+
+        // Noi dung tab khong bi co thanh 624px.
+        final filterRect = t.getRect(find.byType(HubSpaceFilterBar));
+        expect(
+          filterRect.width,
+          expectedBodyWidth - HubSpacing.md * 2,
+          reason: '$size',
+        );
+      }
+    });
+
+    testWidgets(
+        '1180x820 (expanded) va 1440x900 (large): an AppBar, sidebar 220/240px du nut va banner, availableWidth dung chuan',
+        (t) async {
+      for (final scenario in [
+        (size: const Size(1180, 820), sidebarWidth: 220.0),
+        (size: const Size(1440, 900), sidebarWidth: 240.0),
+      ]) {
+        setViewport(t, scenario.size);
+        final state = createShellState(isExploreMode: true);
+        state.setActingMember(state.spaceSettings(AppSpace.family).members.first.id);
+        state.setCloudSessionExpired(true);
+        final cloud = createShellCloud(t, state);
+        final unread = state.totalUnreadInboxCount;
+        final unreadLabel = unread > 99 ? '99+' : '$unread';
+
+        await t.pumpWidget(FamilyHubApp(initialState: state, cloud: cloud));
+        await t.pumpAndSettle();
+
+        expect(t.takeException(), isNull, reason: '${scenario.size}');
+        expect(find.byType(HubAdaptiveScaffold), findsOneWidget);
+        expect(find.byType(AppBar), findsNothing, reason: '${scenario.size}');
+
+        final expectedBodyWidth = scenario.size.width - scenario.sidebarWidth;
+        expect(
+          t.getRect(find.byType(TodayScreen)).left,
+          scenario.sidebarWidth,
+          reason: '${scenario.size}',
+        );
+        expect(
+          HubLayoutScope.maybeWidthOf(t.element(find.byType(TodayScreen))),
+          expectedBodyWidth,
+          reason: '${scenario.size}',
+        );
+
+        // HubSpaceFilterBar (su dung hubPagePadding) can giua dung 720px, khong bi bop 624px.
+        final filterRect = t.getRect(find.byType(HubSpaceFilterBar));
+        expect(filterRect.width, HubSpacing.maxContentWidth, reason: '${scenario.size}');
+        expect(
+          (filterRect.left - scenario.sidebarWidth) -
+              (scenario.size.width - filterRect.right),
+          closeTo(0.0, 0.01),
+          reason: '${scenario.size}',
+        );
+
+        // Thanh ben hien thi day du brand, khong gian, 4 muc chinh, Hop thu + badge, Cai dat, Rieng tu, SOS.
+        expect(
+          insideLeftRegion(t, find.text('Gia Ký'), scenario.sidebarWidth),
+          findsOneWidget,
+        );
+        expect(
+          insideLeftRegion(t, find.text(state.spaceTitle), scenario.sidebarWidth),
+          findsOneWidget,
+        );
+        for (final spaceLabel in ['Cá nhân', 'Gia đình', 'Dòng họ']) {
+          expect(
+            insideLeftRegion(t, find.text(spaceLabel), scenario.sidebarWidth),
+            findsWidgets,
+            reason: '$spaceLabel at ${scenario.size}',
+          );
+        }
+        for (final navLabel in [
+          'Hôm nay',
+          'Lịch',
+          'Sổ tay',
+          state.spaceHubNavLabel,
+        ]) {
+          expect(
+            insideLeftRegion(t, find.text(navLabel), scenario.sidebarWidth),
+            findsWidgets,
+            reason: '$navLabel at ${scenario.size}',
+          );
+        }
+        expect(
+          insideLeftRegion(
+            t,
+            find.byTooltip('Hộp thư & Thông báo'),
+            scenario.sidebarWidth,
+          ),
+          findsOneWidget,
+        );
+        expect(
+          insideLeftRegion(t, find.text(unreadLabel), scenario.sidebarWidth),
+          findsOneWidget,
+        );
+        expect(
+          insideLeftRegion(t, find.byTooltip('Cài đặt'), scenario.sidebarWidth),
+          findsOneWidget,
+        );
+        expect(
+          insideLeftRegion(
+            t,
+            find.byTooltip('Ẩn số tiền và số điện thoại'),
+            scenario.sidebarWidth,
+          ),
+          findsOneWidget,
+        );
+        expect(
+          insideLeftRegion(
+            t,
+            find.byType(SosHeaderButton),
+            scenario.sidebarWidth,
+          ),
+          findsOneWidget,
+        );
+
+        // Ca 3 banner van hien thi day du o phan than ben phai.
+        expect(find.text('Bạn đang xem thử dữ liệu mẫu'), findsOneWidget);
+        expect(find.byType(SessionExpiredBanner), findsOneWidget);
+        expect(
+          find.text('Đang xem như ${state.actingDisplayName}'),
+          findsOneWidget,
+        );
+      }
+    });
+
+    testWidgets(
+        '1180x820 & 1440x900: HubPage trong HubAdaptiveScaffold dat dung 720px can giua, khong bi bop 624px',
+        (t) async {
+      for (final scenario in [
+        (size: const Size(1180, 820), sidebarWidth: 220.0),
+        (size: const Size(1440, 900), sidebarWidth: 240.0),
+      ]) {
+        setViewport(t, scenario.size);
+        const itemKey = Key('adaptive-shell-hub-page-item');
+        await t.pumpWidget(
+          MaterialApp(
+            home: HubAdaptiveScaffold(
+              expandedSidebar: SizedBox(width: scenario.sidebarWidth),
+              body: HubPage(
+                children: [Container(key: itemKey, height: 80)],
+              ),
+            ),
+          ),
+        );
+
+        final rect = t.getRect(find.byKey(itemKey));
+        expect(rect.width, 720.0, reason: '${scenario.size}');
+        final expectedMargin =
+            (scenario.size.width - scenario.sidebarWidth - 720.0) / 2;
+        expect(rect.left - scenario.sidebarWidth, expectedMargin);
+        expect(scenario.size.width - rect.right, expectedMargin);
+      }
+    });
+
+    testWidgets(
+        '1180x820: bam chuyen tab, chuyen khong gian, bat/tat Rieng tu, mo SpacePicker va tuan thu guard Dong ho',
+        (t) async {
+      setViewport(t, const Size(1180, 820));
+      final state = createShellState();
+
+      await t.pumpWidget(FamilyHubApp(initialState: state));
+      await t.pumpAndSettle();
+
+      // Chuyen 4 tab qua thanh ben.
+      await t.tap(insideLeftRegion(t, find.text('Lịch'), 220.0));
+      await t.pumpAndSettle();
+      expect(state.currentTabIndex, 1);
+
+      await t.tap(insideLeftRegion(t, find.text('Sổ tay'), 220.0));
+      await t.pumpAndSettle();
+      expect(state.currentTabIndex, 2);
+
+      final familyNavInSidebar = insideLeftRegion(t, find.text('Gia đình'), 220.0);
+      await t.tap(familyNavInSidebar.last);
+      await t.pumpAndSettle();
+      expect(state.currentTabIndex, 3);
+
+      await t.tap(insideLeftRegion(t, find.text('Hôm nay'), 220.0));
+      await t.pumpAndSettle();
+      expect(state.currentTabIndex, 0);
+
+      // Chuyen khong gian Ca nhan -> Dong ho khi da co Dong ho.
+      await t.tap(insideLeftRegion(t, find.text('Cá nhân'), 220.0).first);
+      await t.pumpAndSettle();
+      expect(state.activeSpace, AppSpace.personal);
+      expect(state.spaceHubNavLabel, 'Cá nhân');
+
+      await t.tap(insideLeftRegion(t, find.text('Dòng họ'), 220.0).first);
+      await t.pumpAndSettle();
+      expect(state.activeSpace, AppSpace.clan);
+      expect(state.spaceHubNavLabel, 'Dòng họ');
+
+      // Bat che do Rieng tu qua thanh ben.
+      await t.tap(find.byTooltip('Ẩn số tiền và số điện thoại'));
+      await t.pumpAndSettle();
+      expect(state.isPrivacyMode, isTrue);
+      expect(find.byTooltip('Tắt chế độ riêng tư'), findsOneWidget);
+
+      // Bam ten khong gian hien tai mo hop chon khong gian.
+      await t.tap(insideLeftRegion(t, find.text(state.spaceTitle), 220.0));
+      await t.pumpAndSettle();
+      expect(find.text('Chuyển không gian'), findsOneWidget);
+      Navigator.of(t.element(find.text('Chuyển không gian'))).pop();
+      await t.pumpAndSettle();
+
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets(
+        '1180x820: khi chua tham gia Dong ho (!hasClan), bam Dong ho tren sidebar mo SpacePicker thay vi bo qua guard',
+        (t) async {
+      setViewport(t, const Size(1180, 820));
+      final noClanState = FamilyHubState(
+        storage: MemoryKeyValueStore(),
+        alarmService: MockLocalAlarmService(),
+      )..completeOnboardingCreateNew(
+          fullName: 'Lê Văn Nam',
+          familyName: 'Nhà Nam',
+        );
+      addTearDown(noClanState.dispose);
+      expect(noClanState.hasClan, isFalse);
+
+      await t.pumpWidget(FamilyHubApp(initialState: noClanState));
+      await t.pumpAndSettle();
+
+      await t.tap(insideLeftRegion(t, find.text('Dòng họ'), 220.0));
+      await t.pumpAndSettle();
+      expect(noClanState.activeSpace, AppSpace.family);
+      expect(find.text('Chuyển không gian'), findsOneWidget);
+      expect(
+        find.text('Chưa tham gia. Nhập mã mời hoặc khởi tạo.'),
+        findsOneWidget,
+      );
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('1180x520 (man thap): sidebar khong overflow RenderFlex',
+        (t) async {
+      setViewport(t, const Size(1180, 520));
+      final state = createShellState();
+
+      await t.pumpWidget(FamilyHubApp(initialState: state));
+      await t.pumpAndSettle();
+
+      expect(t.takeException(), isNull);
+      expect(find.byType(AppBar), findsNothing);
     });
   });
 }

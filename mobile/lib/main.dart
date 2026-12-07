@@ -1164,6 +1164,48 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
   ) =>
       SessionExpiredBanner(cloud: cloud, state: state);
 
+  void _openInbox(BuildContext context) {
+    HubHaptics.selection();
+    Navigator.of(context).push(
+      HubPageRoute<void>(
+        builder: (_) => const InboxHubScreen(),
+      ),
+    );
+  }
+
+  void _togglePrivacyMode(BuildContext context, FamilyHubState state) {
+    HubHaptics.light();
+    final next = !state.isPrivacyMode;
+    state.togglePrivacyMode(next);
+    showHubSnackBar(
+      context,
+      next
+          ? 'Đã ẩn số tiền và số điện thoại.'
+          : 'Đã hiện lại số tiền và số điện thoại.',
+      icon: next ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+      accentColor: next ? const Color(0xFFFBBF24) : const Color(0xFF34D399),
+      duration: const Duration(seconds: 2),
+    );
+  }
+
+  void _selectSpaceFromSidebar(
+    BuildContext context,
+    FamilyHubState state,
+    AppSpace space,
+  ) {
+    HubHaptics.selection();
+    final instances = state.spacesOfType(space);
+    if (instances.isEmpty || (space == AppSpace.clan && !state.hasClan)) {
+      _showSpacePicker(context, state);
+      return;
+    }
+    if (instances.length > 1 && state.activeSpace == space) {
+      _showSpacePicker(context, state);
+      return;
+    }
+    state.setSpace(space);
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
@@ -1306,316 +1348,851 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
         : state.spaceSettings().accentColor;
     final showPrivacyBtn = state.appSettings.showPrivacyButtonOnAppBar;
     final privacyOn = state.isPrivacyMode;
-    // Tablets and wide windows: tabs move to a side rail (bottom bars that
-    // stretch 1000pt wide are hard to use).
-    final wide = MediaQuery.sizeOf(context).width >= 768;
-    final dock = _RefinedBottomDock(
-      currentIndex: state.currentTabIndex,
-      onSelected: (idx) => _handleTabSelected(state, idx),
-      spaceLabel: state.spaceHubNavLabel,
-      spaceIcon: _spaceIcon(state.activeSpace),
-      accentColor: accent,
-      vertical: wide,
-    );
+    final windowClass = context.hubWindowClass;
+    final isCompact = windowClass == HubWindowClass.compact;
+    final isMedium = windowClass == HubWindowClass.medium;
+    final isExpandedOrLarge =
+        windowClass == HubWindowClass.expanded ||
+        windowClass == HubWindowClass.large;
+    final sidebarWidth = windowClass == HubWindowClass.large
+        ? HubBreakpoints.largeSidebarWidth
+        : HubBreakpoints.expandedSidebarWidth;
 
-    return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 64,
-        titleSpacing: 16,
-        // Let the pills' soft shadows spill below the bar instead of being
-        // cut on a hard line.
-        clipBehavior: Clip.none,
-        title: GestureDetector(
-          onTap: () => _showSpacePicker(context, state),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(HubSpacing.xs, HubSpacing.xs, HubSpacing.sm, HubSpacing.xs),
-            decoration: BoxDecoration(
-              color: AppTheme.cardColor(context),
-              borderRadius: HubRadius.pillAll,
-              border: Border.all(
-                color: season.isActive
-                    ? accent.withValues(alpha: dark ? 0.35 : 0.25)
-                    : AppTheme.border(context),
-              ),
-              boxShadow: dark ? const [] : AppTheme.softShadow,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedContainer(
-                  duration: HubMotion.normal,
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: dark ? 0.22 : 0.14),
-                    shape: BoxShape.circle,
+    final appBar = isExpandedOrLarge
+        ? null
+        : AppBar(
+            toolbarHeight: 64,
+            titleSpacing: 16,
+            // Let the pills' soft shadows spill below the bar instead of being
+            // cut on a hard line.
+            clipBehavior: Clip.none,
+            title: Semantics(
+              container: true,
+              button: true,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  onTap: () => _showSpacePicker(context, state),
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(
+                      HubSpacing.xs,
+                      HubSpacing.xs,
+                      HubSpacing.sm,
+                      HubSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppTheme.cardColor(context),
+                      borderRadius: HubRadius.pillAll,
+                      border: Border.all(
+                        color: season.isActive
+                            ? accent.withValues(alpha: dark ? 0.35 : 0.25)
+                            : AppTheme.border(context),
+                      ),
+                      boxShadow: dark ? const [] : AppTheme.softShadow,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AnimatedContainer(
+                          duration: HubMotion.normal,
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: dark ? 0.22 : 0.14),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            _spaceIcon(state.activeSpace),
+                            color: accent,
+                            size: 18,
+                          ),
+                        ),
+                        const SizedBox(width: HubSpacing.xs),
+                        Flexible(
+                          child: Text(
+                            state.spaceTitle,
+                            style: TextStyle(
+                              fontSize: HubFontSize.small,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.ink(context),
+                              letterSpacing: -0.2,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: HubSpacing.xxs),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 18,
+                          color: AppTheme.muted(context),
+                        ),
+                      ],
+                    ),
                   ),
-                  child: Icon(_spaceIcon(state.activeSpace), color: accent, size: 18),
+                ),
+              ),
+            ),
+            actions: [
+              if (state.appSettings.showSosButton) ...[
+                const SosHeaderButton(),
+                const SizedBox(width: HubSpacing.xs),
+              ],
+              if (showPrivacyBtn) ...[
+                _HeaderIconPill(
+                  tooltip: privacyOn
+                      ? 'Tắt chế độ riêng tư'
+                      : 'Ẩn số tiền và số điện thoại',
+                  icon: privacyOn
+                      ? Icons.visibility_off_rounded
+                      : Icons.visibility_outlined,
+                  color: privacyOn
+                      ? AppTheme.onTintAmber(context)
+                      : AppTheme.muted(context),
+                  bgColor: privacyOn
+                      ? AppTheme.tintAmber(context)
+                      : AppTheme.cardColor(context),
+                  onTap: () => _togglePrivacyMode(context, state),
                 ),
                 const SizedBox(width: HubSpacing.xs),
-                Flexible(
-                  child: Text(
-                    state.spaceTitle,
-                    style: TextStyle(
-                      fontSize: HubFontSize.small,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.ink(context),
-                      letterSpacing: -0.2,
+              ],
+              Builder(builder: (ctx) {
+                final unread = state.totalUnreadInboxCount;
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    _HeaderIconPill(
+                      tooltip: 'Hộp thư & Thông báo',
+                      icon: unread > 0
+                          ? Icons.notifications_active_rounded
+                          : Icons.notifications_outlined,
+                      color: unread > 0 ? accent : AppTheme.ink(context),
+                      bgColor: AppTheme.cardColor(context),
+                      onTap: () => _openInbox(context),
                     ),
-                    overflow: TextOverflow.ellipsis,
+                    if (unread > 0)
+                      Positioned(
+                        top: -3,
+                        right: -3,
+                        child: IgnorePointer(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: HubSpacing.xxs, vertical: 1.5),
+                            constraints: const BoxConstraints(minWidth: 18),
+                            decoration: BoxDecoration(
+                              color: AppTheme.loveRose,
+                              borderRadius: HubRadius.pillAll,
+                              border: Border.all(
+                                color: AppTheme.canvasColor(context),
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Text(
+                              unread > 99 ? '99+' : '$unread',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: HubFontSize.caption,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              }),
+              const SizedBox(width: HubSpacing.xs),
+              Padding(
+                padding: const EdgeInsets.only(right: HubSpacing.md),
+                child: _HeaderIconPill(
+                  tooltip: 'Cài đặt',
+                  icon: Icons.settings_rounded,
+                  color: AppTheme.ink(context),
+                  bgColor: AppTheme.cardColor(context),
+                  onTap: () => _openSettings(context, 0),
+                ),
+              ),
+            ],
+          );
+
+    final body = Column(
+      children: [
+        // Seasonal accent line sits in its own gap so it never presses
+        // against the space pill above or the filter chips below.
+        if (season.isActive)
+          Padding(
+            padding: const EdgeInsets.only(top: HubSpacing.xs),
+            child: Container(
+              height: 2,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: season.heroGradient),
+              ),
+            ),
+          ),
+        // Default breathing room between the app bar and each tab's first row.
+        const SizedBox(height: HubSpacing.sm),
+        if (state.isExploreMode)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+                horizontal: HubSpacing.md, vertical: HubSpacing.xs),
+            color: AppTheme.tintEmerald(context),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.explore_rounded,
+                  size: 15,
+                  color: AppTheme.onTintEmerald(context),
+                ),
+                const SizedBox(width: HubSpacing.xs),
+                Expanded(
+                  child: Text(
+                    'Bạn đang xem thử dữ liệu mẫu',
+                    style: TextStyle(
+                      fontSize: HubFontSize.caption,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.onTintEmerald(context),
+                    ),
                   ),
                 ),
-                const SizedBox(width: HubSpacing.xxs),
-                Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 18,
-                  color: AppTheme.muted(context),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
+                    minimumSize: const Size(0, 28),
+                    textStyle: const TextStyle(
+                      fontSize: HubFontSize.caption,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  onPressed: () async {
+                    HubHaptics.selection();
+                    await state.exitExploreMode();
+                  },
+                  child: hubButtonLabel('Thoát dùng thử'),
                 ),
+              ],
+            ),
+          ),
+        // No banner when privacy mode is on: the eye button in the app bar
+        // already switches to a crossed-out eye on a tinted background.
+        if (state.cloudSessionExpired && cloud != null)
+          _buildSessionExpiredBanner(context, cloud, state),
+        if (state.isPreviewingOtherMember)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+                horizontal: HubSpacing.md, vertical: HubSpacing.xs),
+            color: AppTheme.tintAmber(context),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.visibility_rounded,
+                  size: 16,
+                  color: AppTheme.onTintAmber(context),
+                ),
+                const SizedBox(width: HubSpacing.xs),
+                Expanded(
+                  child: Text(
+                    'Đang xem như ${state.actingDisplayName}',
+                    style: TextStyle(
+                      fontSize: HubFontSize.caption,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.onTintAmber(context),
+                    ),
+                  ),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: HubSpacing.xs),
+                    minimumSize: const Size(0, 28),
+                  ),
+                  onPressed: () => state.setActingMember(null),
+                  child: const Text('Thoát'),
+                ),
+              ],
+            ),
+          ),
+        Expanded(
+          child: TweenAnimationBuilder<double>(
+            key: ValueKey<int>(state.currentTabIndex),
+            tween: Tween<double>(begin: 0.88, end: 1.0),
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            builder: (context, opacity, child) => Opacity(
+              opacity: opacity,
+              child: child,
+            ),
+            child: IndexedStack(
+              index: state.currentTabIndex,
+              children: [
+                TodayScreen(scrollController: _todayScroll),
+                CalendarScreen(scrollController: _calendarScroll),
+                NotebookHubScreen(scrollController: _notebookScroll),
+                SpaceHubScreen(scrollController: _spaceScroll),
               ],
             ),
           ),
         ),
-        actions: [
-          if (state.appSettings.showSosButton) ...[
-            const SosHeaderButton(),
-            const SizedBox(width: HubSpacing.xs),
-          ],
-          if (showPrivacyBtn) ...[
-            _HeaderIconPill(
-              tooltip: privacyOn
-                  ? 'Tắt chế độ riêng tư'
-                  : 'Ẩn số tiền và số điện thoại',
-              icon: privacyOn
-                  ? Icons.visibility_off_rounded
-                  : Icons.visibility_outlined,
-              color: privacyOn
-                  ? AppTheme.onTintAmber(context)
-                  : AppTheme.muted(context),
-              bgColor: privacyOn
-                  ? AppTheme.tintAmber(context)
-                  : AppTheme.cardColor(context),
-              onTap: () {
-                HubHaptics.light();
-                final next = !privacyOn;
-                state.togglePrivacyMode(next);
-                showHubSnackBar(
-                  context,
-                  next
-                      ? 'Đã ẩn số tiền và số điện thoại.'
-                      : 'Đã hiện lại số tiền và số điện thoại.',
-                  icon: next
-                      ? Icons.visibility_off_rounded
-                      : Icons.visibility_rounded,
-                  accentColor: next ? const Color(0xFFFBBF24) : const Color(0xFF34D399),
-                  duration: const Duration(seconds: 2),
-                );
-              },
-            ),
-            const SizedBox(width: HubSpacing.xs),
-          ],
-          Builder(builder: (ctx) {
-            final unread = state.totalUnreadInboxCount;
-            return Stack(
-              clipBehavior: Clip.none,
-              children: [
-                _HeaderIconPill(
-                  tooltip: 'Hộp thư & Thông báo',
-                  icon: unread > 0
-                      ? Icons.notifications_active_rounded
-                      : Icons.notifications_outlined,
-                  color: unread > 0 ? accent : AppTheme.ink(context),
-                  bgColor: AppTheme.cardColor(context),
-                  onTap: () {
-                    HubHaptics.selection();
-                    Navigator.of(context).push(
-                      HubPageRoute<void>(
-                        builder: (_) => const InboxHubScreen(),
-                      ),
-                    );
-                  },
-                ),
-                if (unread > 0)
-                  Positioned(
-                    top: -3,
-                    right: -3,
-                    child: IgnorePointer(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: HubSpacing.xxs, vertical: 1.5),
-                        constraints: const BoxConstraints(minWidth: 18),
-                        decoration: BoxDecoration(
-                          color: AppTheme.loveRose,
-                          borderRadius: HubRadius.pillAll,
-                          border: Border.all(
-                            color: AppTheme.canvasColor(context),
-                            width: 1.5,
-                          ),
-                        ),
-                        child: Text(
-                          unread > 99 ? '99+' : '$unread',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: HubFontSize.caption,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            );
-          }),
-          const SizedBox(width: HubSpacing.xs),
-          Padding(
-            padding: const EdgeInsets.only(right: HubSpacing.md),
-            child: _HeaderIconPill(
-              tooltip: 'Cài đặt',
-              icon: Icons.settings_rounded,
-              color: AppTheme.ink(context),
-              bgColor: AppTheme.cardColor(context),
-              onTap: () => _openSettings(context, 0),
-            ),
-          ),
-        ],
-      ),
-      body: _withSideRail(
-        wide ? dock : null,
-        Column(
-        children: [
-          // Seasonal accent line sits in its own gap so it never presses
-          // against the space pill above or the filter chips below.
-          if (season.isActive)
-            Padding(
-              padding: const EdgeInsets.only(top: HubSpacing.xs),
-              child: Container(
-                height: 2,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: season.heroGradient),
-                ),
-              ),
-            ),
-          // Default breathing room between the app bar and each tab's first row.
-          const SizedBox(height: HubSpacing.sm),
-          if (state.isExploreMode)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: HubSpacing.md, vertical: HubSpacing.xs),
-              color: AppTheme.tintEmerald(context),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.explore_rounded,
-                    size: 15,
-                    color: AppTheme.onTintEmerald(context),
-                  ),
-                  const SizedBox(width: HubSpacing.xs),
-                  Expanded(
-                    child: Text(
-                      'Bạn đang xem thử dữ liệu mẫu',
-                      style: TextStyle(
-                        fontSize: HubFontSize.caption,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.onTintEmerald(context),
-                      ),
-                    ),
-                  ),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
-                      minimumSize: const Size(0, 28),
-                      textStyle: const TextStyle(
-                        fontSize: HubFontSize.caption,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    onPressed: () async {
-                      HubHaptics.selection();
-                      await state.exitExploreMode();
-                    },
-                    child: hubButtonLabel('Thoát dùng thử'),
-                  ),
-                ],
-              ),
-            ),
-          // No banner when privacy mode is on: the eye button in the app bar
-          // already switches to a crossed-out eye on a tinted background.
-          if (state.cloudSessionExpired && cloud != null)
-            _buildSessionExpiredBanner(context, cloud, state),
-          if (state.isPreviewingOtherMember)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: HubSpacing.md, vertical: HubSpacing.xs),
-              color: AppTheme.tintAmber(context),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.visibility_rounded,
-                    size: 16,
-                    color: AppTheme.onTintAmber(context),
-                  ),
-                  const SizedBox(width: HubSpacing.xs),
-                  Expanded(
-                    child: Text(
-                      'Đang xem như ${state.actingDisplayName}',
-                      style: TextStyle(
-                        fontSize: HubFontSize.caption,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.onTintAmber(context),
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: HubSpacing.xs),
-                      minimumSize: const Size(0, 28),
-                    ),
-                    onPressed: () => state.setActingMember(null),
-                    child: const Text('Thoát'),
-                  ),
-                ],
-              ),
-            ),
-          Expanded(
-            child: TweenAnimationBuilder<double>(
-              key: ValueKey<int>(state.currentTabIndex),
-              tween: Tween<double>(begin: 0.88, end: 1.0),
-              duration: const Duration(milliseconds: 160),
-              curve: Curves.easeOutCubic,
-              builder: (context, opacity, child) => Opacity(
-                opacity: opacity,
-                child: child,
-              ),
-              child: IndexedStack(
-                index: state.currentTabIndex,
-                children: [
-                  TodayScreen(scrollController: _todayScroll),
-                  CalendarScreen(scrollController: _calendarScroll),
-                  NotebookHubScreen(scrollController: _notebookScroll),
-                  SpaceHubScreen(scrollController: _spaceScroll),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-      ),
-      bottomNavigationBar: wide ? null : dock,
+      ],
+    );
+
+    return HubAdaptiveScaffold(
+      appBar: appBar,
+      body: body,
+      bottomNavigationBar: isCompact
+          ? _RefinedBottomDock(
+              currentIndex: state.currentTabIndex,
+              onSelected: (idx) => _handleTabSelected(state, idx),
+              spaceLabel: state.spaceHubNavLabel,
+              spaceIcon: _spaceIcon(state.activeSpace),
+              accentColor: accent,
+              vertical: false,
+            )
+          : null,
+      compactRail: isMedium
+          ? _RefinedBottomDock(
+              currentIndex: state.currentTabIndex,
+              onSelected: (idx) => _handleTabSelected(state, idx),
+              spaceLabel: state.spaceHubNavLabel,
+              spaceIcon: _spaceIcon(state.activeSpace),
+              accentColor: accent,
+              vertical: true,
+            )
+          : null,
+      expandedSidebar: isExpandedOrLarge
+          ? _WideNavigationSidebar(
+              width: sidebarWidth,
+              state: state,
+              accentColor: accent,
+              spaceIcon: _spaceIcon(state.activeSpace),
+              currentIndex: state.currentTabIndex,
+              onTabSelected: (idx) => _handleTabSelected(state, idx),
+              onOpenSpacePicker: () => _showSpacePicker(context, state),
+              onSpaceSelected: (sp) =>
+                  _selectSpaceFromSidebar(context, state, sp),
+              onOpenInbox: () => _openInbox(context),
+              onOpenSettings: () => _openSettings(context, 0),
+              onTogglePrivacy: () => _togglePrivacyMode(context, state),
+            )
+          : null,
     );
   }
 }
 
-/// Puts [rail] (the tab dock in vertical form) to the left of [content] on
-/// wide screens; on phones returns [content] unchanged.
-Widget _withSideRail(Widget? rail, Widget content) {
-  if (rail == null) return content;
-  return Row(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [rail, Expanded(child: content)],
-  );
+class _WideNavigationSidebar extends StatelessWidget {
+  final double width;
+  final FamilyHubState state;
+  final Color accentColor;
+  final IconData spaceIcon;
+  final int currentIndex;
+  final ValueChanged<int> onTabSelected;
+  final VoidCallback onOpenSpacePicker;
+  final ValueChanged<AppSpace> onSpaceSelected;
+  final VoidCallback onOpenInbox;
+  final VoidCallback onOpenSettings;
+  final VoidCallback onTogglePrivacy;
+
+  const _WideNavigationSidebar({
+    required this.width,
+    required this.state,
+    required this.accentColor,
+    required this.spaceIcon,
+    required this.currentIndex,
+    required this.onTabSelected,
+    required this.onOpenSpacePicker,
+    required this.onSpaceSelected,
+    required this.onOpenInbox,
+    required this.onOpenSettings,
+    required this.onTogglePrivacy,
+  });
+
+  Color _readableAccent(bool dark, Color color) {
+    if (!dark) return color;
+    final hsl = HSLColor.fromColor(color);
+    return hsl.withLightness(hsl.lightness.clamp(0.62, 0.78)).toColor();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppTheme.isDark(context);
+    final season = state.activeSeasonalTheme;
+    final activeFg = _readableAccent(dark, accentColor);
+    final unread = state.totalUnreadInboxCount;
+    final showPrivacyBtn = state.appSettings.showPrivacyButtonOnAppBar;
+    final privacyOn = state.isPrivacyMode;
+    final showSosBtn = state.appSettings.showSosButton;
+    final items = [
+      (
+        icon: Icons.wb_sunny_rounded,
+        outline: Icons.wb_sunny_outlined,
+        label: 'Hôm nay',
+      ),
+      (
+        icon: Icons.calendar_month_rounded,
+        outline: Icons.calendar_month_outlined,
+        label: 'Lịch',
+      ),
+      (
+        icon: Icons.auto_stories_rounded,
+        outline: Icons.auto_stories_outlined,
+        label: 'Sổ tay',
+      ),
+      (
+        icon: spaceIcon,
+        outline: spaceIcon,
+        label: state.spaceHubNavLabel,
+      ),
+    ];
+
+    return Container(
+      width: width,
+      decoration: BoxDecoration(
+        color: AppTheme.cardColor(context),
+        border: Border(
+          right: BorderSide(color: AppTheme.divider(context), width: 0.8),
+        ),
+      ),
+      child: SafeArea(
+        right: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                HubSpacing.sm,
+                HubSpacing.md,
+                HubSpacing.sm,
+                HubSpacing.xs,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: HubSpacing.xxs,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: accentColor.withValues(
+                              alpha: dark ? 0.24 : 0.14,
+                            ),
+                            borderRadius: HubRadius.xsAll,
+                          ),
+                          child: Icon(
+                            Icons.home_work_rounded,
+                            size: 17,
+                            color: activeFg,
+                          ),
+                        ),
+                        const SizedBox(width: HubSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            'Gia Ký',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: HubFontSize.title,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.3,
+                              color: AppTheme.ink(context),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: HubSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.all(HubSpacing.xs),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surfaceSecondary(context),
+                      borderRadius: HubRadius.mdAll,
+                      border: Border.all(
+                        color: season.isActive
+                            ? accentColor.withValues(alpha: dark ? 0.35 : 0.25)
+                            : AppTheme.border(context),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        HubClickable(
+                          borderRadius: HubRadius.smAll,
+                          onTap: onOpenSpacePicker,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: HubSpacing.xxs,
+                              vertical: HubSpacing.xxs,
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 30,
+                                  height: 30,
+                                  decoration: BoxDecoration(
+                                    color: accentColor.withValues(
+                                      alpha: dark ? 0.22 : 0.14,
+                                    ),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    spaceIcon,
+                                    color: activeFg,
+                                    size: 16,
+                                  ),
+                                ),
+                                const SizedBox(width: HubSpacing.xs),
+                                Expanded(
+                                  child: Text(
+                                    state.spaceTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: HubFontSize.small,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppTheme.ink(context),
+                                      letterSpacing: -0.2,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  size: 18,
+                                  color: AppTheme.muted(context),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: HubSpacing.xs),
+                        Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            color: AppTheme.cardColor(context),
+                            borderRadius: HubRadius.xsAll,
+                            border: Border.all(color: AppTheme.border(context)),
+                          ),
+                          child: Row(
+                            children: [
+                              for (final sp in AppSpace.values)
+                                Expanded(
+                                  child: _buildSpaceButton(context, sp, dark),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: HubSpacing.sm,
+                  vertical: HubSpacing.xs,
+                ),
+                children: [
+                  for (var i = 0; i < items.length; i++) ...[
+                    if (i > 0) const SizedBox(height: HubSpacing.xxs),
+                    _buildNavItem(context, i, items[i], dark, activeFg),
+                  ],
+                ],
+              ),
+            ),
+            Divider(height: 1, thickness: 0.8, color: AppTheme.divider(context)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                HubSpacing.sm,
+                HubSpacing.xs,
+                HubSpacing.sm,
+                HubSpacing.sm,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Tooltip(
+                    message: 'Hộp thư & Thông báo',
+                    child: HubClickable(
+                      borderRadius: HubRadius.smAll,
+                      onTap: onOpenInbox,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: HubSpacing.sm,
+                          vertical: HubSpacing.xs,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              unread > 0
+                                  ? Icons.notifications_active_rounded
+                                  : Icons.notifications_outlined,
+                              size: 20,
+                              color:
+                                  unread > 0 ? activeFg : AppTheme.ink(context),
+                            ),
+                            const SizedBox(width: HubSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                'Hộp thư',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: HubFontSize.small,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTheme.ink(context),
+                                ),
+                              ),
+                            ),
+                            if (unread > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: HubSpacing.xs,
+                                  vertical: 2,
+                                ),
+                                constraints: const BoxConstraints(minWidth: 22),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.loveRose,
+                                  borderRadius: HubRadius.pillAll,
+                                ),
+                                child: Text(
+                                  unread > 99 ? '99+' : '$unread',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: HubFontSize.caption,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: HubSpacing.xxs),
+                  Tooltip(
+                    message: 'Cài đặt',
+                    child: HubClickable(
+                      borderRadius: HubRadius.smAll,
+                      onTap: onOpenSettings,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: HubSpacing.sm,
+                          vertical: HubSpacing.xs,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.settings_rounded,
+                              size: 20,
+                              color: AppTheme.ink(context),
+                            ),
+                            const SizedBox(width: HubSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                'Cài đặt',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: HubFontSize.small,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTheme.ink(context),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (showPrivacyBtn) ...[
+                    const SizedBox(height: HubSpacing.xxs),
+                    Tooltip(
+                      message: privacyOn
+                          ? 'Tắt chế độ riêng tư'
+                          : 'Ẩn số tiền và số điện thoại',
+                      child: HubClickable(
+                        borderRadius: HubRadius.smAll,
+                        onTap: onTogglePrivacy,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: HubSpacing.sm,
+                            vertical: HubSpacing.xs,
+                          ),
+                          decoration: BoxDecoration(
+                            color: privacyOn
+                                ? AppTheme.tintAmber(context)
+                                : Colors.transparent,
+                            borderRadius: HubRadius.smAll,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                privacyOn
+                                    ? Icons.visibility_off_rounded
+                                    : Icons.visibility_outlined,
+                                size: 20,
+                                color: privacyOn
+                                    ? AppTheme.onTintAmber(context)
+                                    : AppTheme.muted(context),
+                              ),
+                              const SizedBox(width: HubSpacing.sm),
+                              Expanded(
+                                child: Text(
+                                  privacyOn ? 'Đang ẩn riêng tư' : 'Ẩn số tiền',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: HubFontSize.small,
+                                    fontWeight: FontWeight.w600,
+                                    color: privacyOn
+                                        ? AppTheme.onTintAmber(context)
+                                        : AppTheme.ink(context),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (showSosBtn) ...[
+                    const SizedBox(height: HubSpacing.xs),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: HubSpacing.xs,
+                      ),
+                      child: Row(
+                        children: [
+                          const SosHeaderButton(),
+                          const SizedBox(width: HubSpacing.xs),
+                          Expanded(
+                            child: Text(
+                              'Giữ để gọi SOS',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: HubFontSize.caption,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.muted(context),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSpaceButton(BuildContext context, AppSpace sp, bool dark) {
+    final selected = state.activeSpace == sp;
+    final lockedClan = sp == AppSpace.clan && !state.hasClan;
+    final baseColor = sp.defaultColor;
+    final fg = _readableAccent(dark, baseColor);
+    return HubClickable(
+      borderRadius: BorderRadius.circular(6),
+      onTap: () => onSpaceSelected(sp),
+      child: AnimatedContainer(
+        duration: HubMotion.fast,
+        curve: HubMotion.curve,
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected
+              ? baseColor.withValues(alpha: dark ? 0.24 : 0.14)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        alignment: Alignment.center,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            sp.shortLabel,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: HubFontSize.caption,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+              color: selected
+                  ? fg
+                  : (lockedClan
+                      ? AppTheme.muted(context).withValues(alpha: 0.7)
+                      : AppTheme.muted(context)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNavItem(
+    BuildContext context,
+    int idx,
+    ({IconData icon, IconData outline, String label}) item,
+    bool dark,
+    Color activeFg,
+  ) {
+    final active = idx == currentIndex;
+    return HubClickable(
+      borderRadius: HubRadius.smAll,
+      onTap: () => onTabSelected(idx),
+      child: AnimatedContainer(
+        duration: HubMotion.normal,
+        curve: Curves.easeOutCubic,
+        constraints: const BoxConstraints(minHeight: 44),
+        padding: const EdgeInsets.symmetric(
+          horizontal: HubSpacing.sm,
+          vertical: HubSpacing.xs,
+        ),
+        decoration: BoxDecoration(
+          color: active
+              ? accentColor.withValues(alpha: dark ? 0.22 : 0.12)
+              : Colors.transparent,
+          borderRadius: HubRadius.smAll,
+        ),
+        child: Row(
+          children: [
+            Icon(
+              active ? item.icon : item.outline,
+              size: 22,
+              color: active ? activeFg : AppTheme.muted(context),
+            ),
+            const SizedBox(width: HubSpacing.sm),
+            Expanded(
+              child: Text(
+                item.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: HubFontSize.small,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                  color: active ? activeFg : AppTheme.ink(context),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _HeaderIconPill extends StatelessWidget {
@@ -1728,7 +2305,7 @@ class _RefinedBottomDock extends StatelessWidget {
               Text(
                 item.label,
                 style: TextStyle(
-                  fontSize: HubFontSize.caption,
+                  fontSize: vertical ? 13 : HubFontSize.caption,
                   fontWeight: active ? FontWeight.w700 : FontWeight.w600,
                   color: active ? activeFg : AppTheme.muted(context),
                 ),
@@ -1847,7 +2424,7 @@ class SessionExpiredBanner extends StatelessWidget {
       color: AppTheme.tintAmber(context),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          if (scaled && constraints.maxWidth < 480) {
+          if (scaled && constraints.maxWidth < HubBreakpoints.medium) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
