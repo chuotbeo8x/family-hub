@@ -3,9 +3,9 @@
 Mọi màn hình dùng **token có tên** và **component dùng chung** dưới đây, không gõ số hay mã màu trực tiếp. Đổi một quy tắc chỉ cần sửa một chỗ.
 
 - Token: `mobile/lib/core/theme/app_theme.dart`
-- Component: `mobile/lib/core/widgets/hub_components.dart` và `hub_kit.dart` (màn hình chỉ cần import `hub_components.dart`)
+- Component: `mobile/lib/core/widgets/hub_components.dart`, `hub_kit.dart` và `mobile/lib/core/widgets/hub_adaptive.dart` (màn hình chỉ cần import `hub_components.dart`)
 - Xem tất cả ở sáng/tối: **Cài đặt → Nâng cao → Bộ sưu tập giao diện** (chỉ bản debug) — `features/dev/presentation/design_gallery_screen.dart`
-- Test: `test/ui_foundation_test.dart` (token, tương phản), `test/hub_kit_test.dart` (component), `test/design_gallery_golden_test.dart` (ảnh)
+- Test: `test/ui_foundation_test.dart` (token, tương phản), `test/hub_kit_test.dart` (component), `test/design_gallery_golden_test.dart` (ảnh), `test/ui_audit/` (`hub_adaptive_test.dart`, `phone_regression_390_test.dart`, `wide_layout_screenshots_test.dart` và bộ test màn rộng Đợt 2–5)
 - Quyết định liên quan: DEC-025 (lưới 4, thang chữ, giữ thẻ chào, nút ẩn số tiền, bộ lọc 4 ô), DEC-027 (font Google Sans Flex, không emoji)
 
 ---
@@ -51,11 +51,11 @@ Font: **Google Sans Flex** (OFL 1.1), đóng gói trong `assets/fonts/google_san
 
 Chỉ thêm `.copyWith(color: …)` khi cần đổi màu. Code cũ dùng `fontSize: HubFontSize.small` (12 · 14 · 16 · 18 · 20 · 24). Không có chữ dưới 12. Cỡ chữ = cài đặt điện thoại × "Cỡ chữ" trong app, tối đa 1,6 lần.
 
-### Khoảng cách — `HubSpacing`, `HubGap`
-4 · 8 · 12 · 16 · 24 · 32 (`xxs` · `xs` · `sm` · `md` · `lg` · `xl`), thêm `fabSafe` 88 (đáy danh sách có nút nổi) và `maxContentWidth` 720.
+### Khoảng cách — `HubSpacing`, `HubGap`, `HubBreakpoints`
+4 · 8 · 12 · 16 · 24 · 32 (`xxs` · `xs` · `sm` · `md` · `lg` · `xl`), thêm `fabSafe` 88 (đáy danh sách có nút nổi) và `maxContentWidth` 720 (cùng các ngưỡng `HubBreakpoints` cho màn rộng ở Mục 2).
 
 - Lề màn hình, đệm thẻ: `md` (16). Giữa thẻ: `sm` (12). Giữa mục: `lg` (24). Trong thẻ: `xxs`/`xs`/`sm`.
-- Thân trang cuộn: `HubPage` hoặc `hubPagePadding(context)` — 16 trên điện thoại, căn giữa 720 trên tablet.
+- Thân trang cuộn: `HubPage` hoặc `hubPagePadding(context)` — 16 trên điện thoại, căn giữa tối đa `720` trên máy tính bảng dựa theo bề rộng thực tế của vùng chứa (`LayoutBuilder` / `HubLayoutScope`, không tính nhầm bề rộng đã trừ thanh điều hướng dọc).
 - `SizedBox(height: HubSpacing.xs)` trong cột; `HubGap.xs` là ô vuông, chỉ dùng khi chắc chắn không lệch hướng.
 
 ### Bo góc — `HubRadius`
@@ -69,7 +69,52 @@ Chỉ thêm `.copyWith(color: …)` khi cần đổi màu. Code cũ dùng `fontS
 
 ---
 
-## 2. Component
+## 2. Bố cục thích ứng 4 mức (Material 3)
+
+### 4 mức cửa sổ — `HubWindowClass` & `HubBreakpoints`
+
+| Mức `HubWindowClass` | Bề rộng (px) | Đại diện | Điều hướng vỏ app | Mẫu bố cục nội dung | Form / Sheet / Bộ chọn |
+|---|---|---|---|---|---|
+| `compact` | `< 600` | `390x844` (điện thoại) | Thanh đáy `_RefinedBottomDock` + `AppBar` | 1 cột dọc giữ nguyên điện thoại | Đẩy toàn màn (`Navigator.push`) / bottom sheet có `HubSheetHandle` |
+| `medium` | `600–839` | `820x1180` (tablet dọc), `800x600` | Thanh dọc gọn (`96px`, chữ `13px`) + `AppBar` | 1 cột thoáng (`<= 720px`) căn đúng giữa vùng chứa | Đẩy toàn màn gói khung giữa `<= 560px` / bottom sheet `<= 560px` có `HubSheetHandle` |
+| `expanded` | `840–1199` | `1180x820` (tablet ngang / laptop nhỏ) | Thanh dọc mở rộng `_WideNavigationSidebar` (`220px`), ẩn `AppBar` | 2 khung (`List-Detail` / `Supporting Pane`) hoặc lưới 2 cột | `Dialog` bo góc nổi giữa màn (`<= 420–560px`, bỏ `HubSheetHandle`, không dùng `AlertDialog`) |
+| `large` | `>= 1200` | `1440x900` (máy tính / Web) | Thanh dọc mở rộng `_WideNavigationSidebar` (`240px`), ẩn `AppBar` | 2 khung rộng, Tin nhắn 3 khung, lưới 2 cột rộng (`<= 1160px`) | `Dialog` bo góc nổi giữa màn (`<= 420–560px`, bỏ `HubSheetHandle`, không dùng `AlertDialog`) |
+
+Các hằng số kích thước dùng chung (`HubBreakpoints` trong `app_theme.dart` và `HubSpacing.maxContentWidth`):
+- `HubBreakpoints.medium = 600`, `HubBreakpoints.expanded = 840`, `HubBreakpoints.large = 1200`
+- `HubBreakpoints.maxFormWidth = 560`, `HubSpacing.maxContentWidth = 720`, `HubBreakpoints.maxWideContentWidth = 1160`
+- `HubBreakpoints.compactRailWidth = 96`, `HubBreakpoints.expandedSidebarWidth = 220`, `HubBreakpoints.largeSidebarWidth = 240`
+
+### Hạ tầng thích ứng — `hub_adaptive.dart` & `hubNow()`
+
+- `HubWindowClass` / `hubWindowClassOf(width)` & `HubWindowContext` (`hubWindowClass`, `isCompactWindow`, `isMediumOrWider`, `hubUsesSplitView` `>= 840`, `hubUsesDialogOverlay` `>= 840`, `isLargeWindow` `>= 1200`).
+- `HubLayoutScope`: truyền `availableWidth` thực tế của vùng nội dung (sau khi trừ rail/sidebar hoặc khung trái) qua `InheritedWidget`, tránh lỗi đọc `MediaQuery` toàn cửa sổ gây bóp lệch.
+- `HubAdaptiveScaffold`: khung vỏ app thuần slot (`appBar`, `body`, `bottomNavigationBar`, `compactRail`, `expandedSidebar`, `floatingActionButton`, `backgroundColor`, `showAppBarOnExpanded`) tự bọc `HubLayoutScope` cho thân trang.
+- `HubContentFrame`: giới hạn và căn giữa nội dung theo `constraints.maxWidth` của vùng chứa (`560` cho chào/đăng nhập/form, `720` cho bài đọc & Người cao tuổi, `1160` cho lưới rộng).
+- `HubListDetail`: tự chuyển 1 cột (`< 840px`) sang 2 khung trái/phải (`>= 840px`, cột trái `340px` ở `expanded` / `380px` ở `large`, `VerticalDivider`, hỗ trợ `Esc` đóng mục phụ).
+- `showHubAdaptiveSheet`: ngưỡng 3 mức cho sheet, menu `"⋮"`, chi tiết và bộ chọn (`< 600` bottom sheet, `600–839` bottom sheet `<= 560px`, `>= 840` `Dialog` có `Esc` và `CloseButton`).
+- `HubClickable`: thay `GestureDetector` tự dựng để có con trỏ bàn tay (`SystemMouseCursors.click`), nền hover nhẹ, hỗ trợ focus bàn phím và `Semantics(button: true)`, giữ trong suốt ở trạng thái tĩnh để không lệch điểm ảnh điện thoại.
+- `HubEscShortcut`: bắt phím `Esc` thống nhất cho hộp thoại, bảng phụ và màn hình (tự nhường cho bộ gõ IME tiếng Việt khi đang gõ dấu).
+- `hubNow()` / `hubNowOverride` (`mobile/lib/core/utils/hub_clock.dart`): nguồn thời gian dùng chung cho giao diện, giúp test và chụp ảnh đối chứng cố định giờ `07:30`.
+
+### Mẫu bố cục theo từng nhóm màn hình
+
+| Nhóm màn hình | Điện thoại `< 600` & Vừa `600–839` | Rộng `840–1199` & Lớn `>= 1200` | Quy tắc bổ sung |
+|---|---|---|---|
+| Điều hướng vỏ app | Thanh đáy (`< 600`) / thanh dọc `96px` chữ `13px` (`600–839`) + `AppBar` | `_WideNavigationSidebar` `220px` / `240px` gom bộ chọn không gian, 4 mục chính, Hộp thư kèm badge, Cài đặt, SOS, Riêng tư | Ẩn `AppBar` trống từ `>= 840px`, giữ đủ các banner dùng thử / hết phiên / xem như |
+| Màn chào & Đăng nhập | 1 cột giữ nguyên (`< 600`); căn giữa `<= 560px` (`600–839`) | Khung tập trung căn giữa `<= 560px` (`HubContentFrame`) | Các bảng phụ tài khoản dùng `showHubAdaptiveSheet` |
+| Hôm nay | 1 cột dọc cân giữa (`<= 720px`) | Lưới 2 cột (trái: Hero, Cần làm ngay, Việc hôm nay, Nhịp cầu yêu thương 2 thẻ ngang; phải: Uống thuốc/Giỗ, Thuốc, Lời mời, Lịch, Bếp, Tiện ích) | Bộ lọc có nhãn `"Lọc hôm nay:"` tách biệt với thanh chọn không gian bên trái; nút `'Đã uống'` màu chính xanh ngọc |
+| Danh sách – Chi tiết (2 khung) | 1 cột danh sách, chạm mở route mới hoặc sheet | `HubListDetail` 2 khung song song cho Sổ tay (7 mô-đun con + Gia dụng), Thu chi (thanh ghi nhanh trong cột trái), Két (bản cài đặt), Gia đình & Hồ sơ (`MemberProfileBody`; trang lẻ `<= 760px`), Quỹ họ, Khuyến học | **Két giữ nguyên ẩn trên bản Web** (hiện thẻ thông báo bảo mật Lựa chọn A) |
+| Hộp thư & Tin nhắn | 3 tab trong `HubSegmentedBar`, mở từng cuộc trò chuyện | `>= 840`: 2 khung (Thông báo/Cần duyệt và Danh sách kênh \| Cuộc trò chuyện, thẻ tin & `MessageComposer <= 780px`); `>= 1200`: mở **3 khung** (`Danh sách \| Cuộc trò chuyện \| Chuỗi trả lời` `380px`) | `Enter` gửi tin, `Shift+Enter` xuống dòng, chặn lặp và an toàn bộ gõ IME tiếng Việt |
+| Khung phụ (`Supporting Pane`) | Bảng Lịch trên danh sách dưới; Cây gia phả toàn khung + sheet dưới | Lịch: tuần/tháng trái + Quá hạn & danh sách ngày + xem nhanh mục phải; Gia phả: cây/mạng lưới (thanh chế độ `<= 360px`, tìm tên `<= 320px`, nút zoom chuột) + khung chi tiết `360px` / `380px` bên phải | Phím `Esc` hoặc nút đóng để ẩn khung chi tiết gia phả |
+| Cài đặt (`SettingsScreen`) | Thanh tab ở `AppBar.bottom` (`< 600`); thanh tab căn giữa `<= 720px` (`600–839`) | Bỏ `AppBar.bottom`; 2 cột gồm danh mục trái `240px` (`Ứng dụng`, `Cá nhân`, `Không gian`) + nội dung phải `<= 720px` | Nhấn `Esc` quay lại màn chính khi đẩy từ vỏ app |
+| Form / Sheet / Bộ chọn | `< 600`: toàn màn / bottom sheet; `600–839`: đẩy trang `<= 560px` / bottom sheet `<= 560px` có tay kéo | `Dialog` bo góc nổi giữa màn (`<= 560px` cho Form/`showHubSheet` có `CloseButton` + giữ hỏi `"Bỏ thay đổi?"`; `<= 420px` cho menu `"⋮"`; `<= 480–520px` cho chi tiết/chọn/ngày/âm lịch/thành viên) | Tuyệt đối không dùng `AlertDialog`, bỏ `HubSheetHandle` ở `>= 840px` |
+| Tương tác máy tính | Hỗ trợ chạm & cuộn bình thường | `_HubDesktopScrollBehavior` bật `Scrollbar` thanh mảnh + kéo chuột trên desktop/Web; con trỏ bàn tay + hover qua `HubClickable`; phím `Esc` và `Enter` | Không làm xê dịch điểm ảnh ở `390x844` |
+| Chế độ Người cao tuổi | **1 cột duy nhất `<= 720px`** | **Giữ nguyên 1 cột duy nhất `<= 720px`**, không chia nhiều khung | Chữ nút giữ 1 dòng (`hubButtonLabel`) ở `textScale: 1.6` |
+
+---
+
+## 3. Component
 
 | Component | Khi nào dùng | Ghi chú |
 |---|---|---|
@@ -81,9 +126,9 @@ Chỉ thêm `.copyWith(color: …)` khi cần đổi màu. Code cũ dùng `fontS
 | `HubSpaceFilterBar` | Lọc Cá nhân / Gia đình / Dòng họ | **Giữ kiểu ô "Tất cả" + 3 ô** (DEC-025) |
 | `HubSegmentedBar` | Chọn 2–4 chế độ trên một hàng | Dùng thay `SegmentedButton` (Tuần/Tháng, Sáng/Tối, Khoản chi/thu) |
 | `HubTextField` | Ô nhập | Nhãn luôn hiện; `optional: true` → "(tùy chọn)"; lỗi dưới ô, kiểm khi rời ô |
-| `openFullScreenForm` | Form thêm/sửa | Một nút Lưu ghim đáy; xoá có Hoàn tác |
-| `showHubSheet` | Bảng trượt | Tay kéo, tiêu đề, nút chính ghim đáy |
-| `showHubActionSheet` | Menu "⋮ / …" | Bảng trượt dưới lên với các dòng to (`HubSheetAction`, `danger:` cho Xoá); không dùng menu thả xuống |
+| `openFullScreenForm` | Form thêm/sửa | `< 600px`: đẩy toàn màn (`Navigator.push`); `600–839px`: đẩy toàn màn gói khung giữa `<= 560px`; `>= 840px`: `Dialog` nổi `<= 560px` (không dùng `AlertDialog`), giữ `CloseButton` + `Esc` hỏi `"Bỏ thay đổi?"`; một nút Lưu ghim đáy; xoá có Hoàn tác |
+| `showHubSheet` | Bảng trượt / hộp thoại | `< 600px`: bottom sheet có `HubSheetHandle`; `600–839px`: bottom sheet `<= 560px` có `HubSheetHandle`; `>= 840px`: `Dialog` bo góc `<= 560px` bỏ tay kéo, có `CloseButton` + `Esc`, nút chính ghim đáy |
+| `showHubActionSheet` | Menu "⋮ / …" | Các dòng to (`HubSheetAction`, `danger:` cho Xoá); không dùng menu thả xuống. `< 600px`: bottom sheet; `600–839px`: bottom sheet `<= 560px`; `>= 840px`: `Dialog` gọn `<= 420px` bỏ tay kéo, hỗ trợ `Esc` |
 | `showHubDialog` | Hỏi một câu | Chỉ khi không hoàn tác được; nút ghi rõ việc |
 | `confirmDeleteDialog` | Xoá không khôi phục | "Xoá vĩnh viễn" / "Giữ lại" |
 | `deleteWithUndo` | Xoá khôi phục được | "Đã xoá · Hoàn tác" |
@@ -100,7 +145,7 @@ Tên mới có tiền tố `Hub`; tên cũ (`SoftSurfaceCard`, `StatusPill`…) 
 
 ---
 
-## 3. Nên / không nên
+## 4. Nên / không nên
 
 | Nên | Không nên |
 |---|---|
@@ -111,7 +156,7 @@ Tên mới có tiền tố `Hub`; tên cũ (`SoftSurfaceCard`, `StatusPill`…) 
 | `deleteWithUndo(...)` | Hỏi "Bạn có chắc không?" cho thứ khôi phục được |
 | Một `primary` mỗi màn | Hai nút cùng nổi bật cạnh nhau |
 | Nhắc thuốc, SOS luôn mở | Khoá tính năng an toàn sau gói trả phí |
-| Icon Material (`Icons.favorite_rounded`) | Emoji trong chữ ("❤️ Đã đọc") |
+| Icon Material (`Icons.favorite_rounded`) | Ký tự emoji trong chữ (ví dụ "Trái tim Đã đọc" bằng emoji) |
 
 ---
 
@@ -126,7 +171,7 @@ Tên mới có tiền tố `Hub`; tên cũ (`SoftSurfaceCard`, `StatusPill`…) 
 - Đang chọn: nền nhạt theo màu chính/màu mùa lễ, chữ đậm cùng màu, **không viền**. Chip của Flutter tự theo `chipTheme`; ô tự làm dùng `AppTheme.tintSurface` + `AppTheme.accentText`, viền `Colors.transparent`.
 - Nền đặc chỉ cho lựa chọn chính của màn: ô lưới "Tất cả", bộ lọc 4 ô không gian, ngày đang chọn trên lịch.
 
-## 4. Câu chữ
+## 5. Câu chữ
 
 - Không dùng từ kỹ thuật: OTP, GPS, Offline, Break-Glass, Ego, mô-đun, máy chủ, mặc định… → "mã", "vị trí", "mất mạng", "mở Két khẩn cấp".
 - Không giải thích điều nhãn đã nói rõ. Dòng phụ chỉ dùng khi thêm thông tin thật (giờ, số lượng, trạng thái).
@@ -135,14 +180,14 @@ Tên mới có tiền tố `Hub`; tên cũ (`SoftSurfaceCard`, `StatusPill`…) 
 - Danh sách trống: "Chưa có X." Không thêm "trong không gian này", không hướng dẫn bấm nút (nút đã hiện sẵn).
 - Công cụ cho lập trình (địa chỉ máy chủ, "Xem như thành viên", Bộ sưu tập giao diện) chỉ hiện ở bản debug.
 
-## 5. Hiện trạng (27/11/2026)
+## 6. Hiện trạng
 
-Sau đợt C, số giá trị gõ trực tiếp còn lại (ngoài thẻ chào Hôm nay, cố ý giữ nguyên):
-- `Color(0x…)`: ~70 — chủ yếu dải màu trang trí sơ đồ gia phả, màn Người cao tuổi (luôn sáng, có chủ ý), màu avatar.
-- `fontSize` số: ~16 (phần lớn trong thẻ chào).
-- 3 SnackBar tự dựng có nội dung phức tạp.
+- **27/11/2026 (sau đợt C):** số giá trị gõ trực tiếp còn lại (ngoài thẻ chào Hôm nay, cố ý giữ nguyên):
+  - `Color(0x…)`: ~70 — chủ yếu dải màu trang trí sơ đồ gia phả, màn Người cao tuổi (luôn sáng, có chủ ý), màu avatar.
+  - `fontSize` số: ~16 (phần lớn trong thẻ chào).
+  - 3 SnackBar tự dựng có nội dung phức tạp.
+  - Đo lại: xem lệnh trong `docs/ui-audit/` hoặc mục Rà soát của kế hoạch design system.
+- **07/12/2026 (bố cục màn rộng — nhánh `claude/bo-cuc-man-rong`, chưa tự gộp `main`):** hoàn tất chuẩn thích ứng 4 mức Material 3 (`1110 tests passed`, `0` cảnh báo analyze mới, giữ 65 baseline info), đối chứng điểm ảnh `390x844` (`COMPARE_390=true`) đạt `25/25 = 0/329160 px` (ngoại trừ nút `'Đã uống'` xanh ngọc màn 02 cập nhật có chủ đích), lưu đủ 100 ảnh sau nâng cấp tại `docs/ui-audit/2026-12-06-man-rong/sau-nang-cap/` và giữ nguyên 100 ảnh gốc Giai đoạn 1.
 
-Đo lại: xem lệnh trong `docs/ui-audit/` hoặc mục Rà soát của kế hoạch design system.
-
-## 6. Cập nhật ảnh golden
-Sau khi đổi giao diện có chủ ý: `flutter test test/design_gallery_golden_test.dart --update-goldens`, xem ảnh trong `test/goldens/`, rồi commit. Ảnh tạo trên Linux, chữ dùng font của môi trường test (hiện thành ô) — so bố cục, màu, khoảng cách.
+## 7. Cập nhật ảnh golden
+Sau khi đổi giao diện có chủ ý: `flutter test test/design_gallery_golden_test.dart --update-goldens`, xem ảnh trong `test/goldens/`, rồi commit. Ảnh tạo trên Linux, chữ dùng font của môi trường test (hiện thành ô) — so bố cục, màu, khoảng cách. Đối chứng màn rộng dùng `flutter test --dart-define=CAPTURE_SCREENSHOTS=true --dart-define=CAPTURE_DIR=../docs/ui-audit/2026-12-06-man-rong/sau-nang-cap test/ui_audit/wide_layout_screenshots_test.dart` và `flutter test --dart-define=COMPARE_390=true test/ui_audit/wide_layout_screenshots_test.dart`.

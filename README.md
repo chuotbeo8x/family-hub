@@ -7,8 +7,11 @@ Hệ điều hành gia đình và phả hệ dòng họ đa tầng theo mô hìn
 ## Tài Liệu Dự Án
 
 - **Tài liệu Thiết kế Kỹ thuật (Design Document):** [docs/superpowers/specs/2026-11-26-family-hub-design.md](docs/superpowers/specs/2026-11-26-family-hub-design.md)
+- **Hệ Thống Thiết Kế (Design System & Bố Cục Thích Ứng):** [docs/design-system.md](docs/design-system.md)
 - **Kế hoạch Triển khai TDD (Implementation Plan):** [docs/superpowers/plans/2026-11-26-family-hub.md](docs/superpowers/plans/2026-11-26-family-hub.md)
 - **Kế hoạch Đồng bộ Phần 4 (Ảnh Storage, Web, Két E2EE):** [docs/superpowers/plans/2026-12-06-anh-web-ket.md](docs/superpowers/plans/2026-12-06-anh-web-ket.md)
+- **Đánh Giá Hiện Trạng Bố Cục Màn Rộng (25 màn × 4 cỡ):** [docs/ui-audit/2026-12-06-man-rong/DANH-GIA.md](docs/ui-audit/2026-12-06-man-rong/DANH-GIA.md)
+- **Kế hoạch Bố Cục Màn Rộng (Máy Tính Bảng & Máy Tính):** [docs/superpowers/plans/2026-12-06-bo-cuc-man-rong.md](docs/superpowers/plans/2026-12-06-bo-cuc-man-rong.md)
 - **Tiến Độ Dự Án:** [docs/PROGRESS.md](docs/PROGRESS.md)
 - **Bản Mẫu Giao Diện Tương Tác (Interactive UI Prototype):** [prototype/index.html](prototype/index.html)
 
@@ -21,6 +24,7 @@ Hệ điều hành gia đình và phả hệ dòng họ đa tầng theo mô hìn
 3. **Linh Hồn Hệ Thống:** Nhịp Cầu Yêu Thương nhắc hỏi thăm người thân theo ngữ cảnh thời tiết/chu kỳ (dùng danh mục 34 tỉnh/thành mới từ 01/7/2025, bỏ cấp huyện ở gợi ý/mẫu) và đồng bộ trực tiếp sang Hộp Thư Yêu Thương ở Chế Độ Người Cao Tuổi.
 4. **Chế Độ Người Cao Tuổi Thanh Lịch:** Cỡ chữ lớn 16–22px, tương phản cao, Lịch Âm–Dương Hồ Ngọc Đức, ngày giỗ chạp, xác nhận uống thuốc 1 chạm đồng bộ chuông báo cục bộ (trên điện thoại), và Nút Báo Động Khẩn Cấp SOS kèm 115.
 5. **Ảnh Cloud Storage & Bản Web Đa Nền Tảng:** Ảnh tự nén JPEG chuẩn, lưu cache bền vững trên máy, xếp hàng tải lên khi mất mạng và tự dọn rác qua Cloud Function; bản Web dùng chung mã nguồn Flutter không `dart:io`, lưu cục bộ bằng IndexedDB và triển khai qua Firebase Hosting.
+6. **Bố Cục Thích Ứng 4 Mức Chuẩn Material 3 (`HubWindowClass`):** Phân tầng tự động theo bề rộng cửa sổ (`compact < 600`, `medium 600–839`, `expanded 840–1199`, `large >= 1200`) qua `HubAdaptiveScaffold`, `HubLayoutScope`, `HubContentFrame`, `HubListDetail` và `showHubAdaptiveSheet`. Từ `840px` trở lên, vỏ app dùng thanh điều hướng bên mở rộng (`220–240px`), Hôm nay hiển thị lưới 2 cột kèm bộ lọc rõ nghĩa, các màn Sổ tay / Thu chi / Két (trên bản cài đặt) / Gia đình & Hồ sơ / Quỹ họ / Khuyến học / Cài đặt chuyển sang 2 khung Danh sách - Chi tiết, Lịch & Gia phả có khung phụ bên phải, Tin nhắn mở 3 khung từ `1200px`, còn Form/Sheet/Bộ chọn chuyển sang hộp thoại `Dialog` gọn; hỗ trợ tương tác máy tính (`Scrollbar`, hover/con trỏ `HubClickable`, phím `Esc`, `Enter`/`Shift+Enter`), đồng thời giữ nguyên trải nghiệm điện thoại `390px`, giữ Chế độ Người cao tuổi 1 cột (`<= 720px`) và ẩn Két trên bản Web.
 
 ---
 
@@ -106,19 +110,22 @@ npm test
 cd firebase/functions
 npm run build && npm test
 
-# 3. Toàn bộ kiểm thử Flutter & phân tích tĩnh (997 tests passed, 0 cảnh báo mới)
+# 3. Toàn bộ kiểm thử Flutter, phân tích tĩnh, đối chiếu 390px & build Web / APK v8
 cd mobile
 flutter test
-flutter analyze lib
+flutter analyze --no-fatal-infos lib
+flutter test --dart-define=COMPARE_390=true test/ui_audit/wide_layout_screenshots_test.dart
 flutter build web --release
+flutter build apk --release --split-per-abi --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols
 ```
 
-Số liệu kiểm thử mới nhất toàn dự án (tính đến nhánh `claude/tinh-thanh-34`):
-- Flutter (`cd mobile && flutter test`): **997 tests passed** (`All tests passed!`)
-- Phân tích tĩnh (`cd mobile && flutter analyze lib`): **0 cảnh báo/lỗi mới** (giữ 65 baseline info sẵn có)
-- Luật bảo mật Firestore & Storage (`cd firebase && npm test`): **4 files, 95 tests passed**
-- Cloud Functions (`cd firebase/functions && npm run build && npm test`): **7 files, 60 tests passed**
-- Bản Web (`cd mobile && flutter build web --release`): build thành công ra `mobile/build/web/`
+Số liệu kiểm thử mới nhất toàn dự án (tính đến nhánh `claude/bo-cuc-man-rong`, tách từ `main` sau khi `claude/tinh-thanh-34` đã merge tại `b8adc41`; chưa tự gộp `main`, chờ người dùng duyệt):
+- Flutter (`cd mobile && flutter test`): **1110 tests passed** (`All tests passed!`, đã gồm `phone_regression_390_test.dart` và các bộ test Đợt 1–6)
+- Phân tích tĩnh (`cd mobile && flutter analyze --no-fatal-infos lib`): **0 cảnh báo/lỗi mới** (giữ 65 baseline info sẵn có)
+- Đối chiếu giao diện điện thoại `390x844` (`COMPARE_390=true`): **25/25 màn đạt `0/329160 px` (`0.0000%`)** (ngoại trừ nút `'Đã uống'` xanh ngọc ở màn 02 đã cập nhật ảnh đối chứng có chủ đích), lưu đủ 100 ảnh đối chứng sau nâng cấp tại `docs/ui-audit/2026-12-06-man-rong/sau-nang-cap/` và giữ nguyên 100 ảnh gốc Giai đoạn 1
+- Luật bảo mật Firestore & Storage (`cd firebase && npm test`): **4 files, 95 tests passed** (giữ nguyên từ `b8adc41`)
+- Cloud Functions (`cd firebase/functions && npm run build && npm test`): **7 files, 60 tests passed** (giữ nguyên từ `b8adc41`)
+- Bản Web (`cd mobile && flutter build web --release`): build thành công ra `mobile/build/web/` (từ `b8adc41`; build lại Web & APK v8 arm64 sau khi duyệt và gộp nhánh `claude/bo-cuc-man-rong` vào `main`)
 
 Cách dữ liệu nằm trên server gồm: `families/{fid}` (dữ liệu nhà, `directMessages`, `sosAlerts`, `sentReminders`, Storage `families/{fid}/media/...`), 23 collection dưới `clans/{cid}` + `clanInvites/{code}` + Storage `clans/{cid}/media/...`, `users/{uid}` (con trỏ `familyId`/`clanId`, `devices/{deviceId}`, Két E2EE `vaultMeta/keyBundle`, `vaultDocs/{docId}` và Storage `users/{uid}/vault/{docId}/{pageId}.enc`). Chi tiết quyền truy cập được ghi và kiểm thử tại `firebase/firestore.rules` và `firebase/storage.rules`.
 
@@ -158,3 +165,8 @@ Cách dữ liệu nằm trên server gồm: `families/{fid}` (dữ liệu nhà, 
 - **Ảnh Cloud Storage (`CloudMediaService`, `HubRemoteImage`, `firebase/storage.rules`, `media_cleanup.ts`):** nén mọi ảnh bằng `image` thuần Dart (cạnh dài tối đa `1600px`, ảnh đại diện `512px`, JPEG `80%`, tự xoay EXIF); lưu cache bền vững trên máy (`MediaLocalCache`) và xếp hàng tải lên khi mất mạng (`MediaUploadQueue`); ấn định sẵn ref `'storage:...'` từ lúc tạo để bản ghi bất biến như hoá đơn `FundEntry` không cần cập nhật lại; đổi ảnh đại diện Hồ sơ cá nhân tự đồng bộ trong Gia đình và tự sao chép sang `portraitPath` Dòng họ khi đã nối tài khoản (giữ vòng tròn chữ cái `PersonMonogramAvatar` khi chưa có ảnh, chặn `senior` sửa avatar); sao chép ảnh sang đường dẫn độc lập khi nộp `TermResult` sang khuyến học, duyệt `ScholarshipSubmission` sang `ScholarshipAward` hoặc chuyển không gian Nếp nhà; Cloud Function `media_cleanup` tự dọn ảnh mồ côi khi tài liệu Firestore thực sự bị xoá hoặc thay ảnh (giữ nguyên khi Hoàn tác 5 giây, tuyệt đối không xoá ảnh `fund/` / `fundEntries`).
 - **Két giấy tờ mã hoá đầu cuối E2EE (`VaultCryptoV2`, `VaultKeyStorage`, `CloudVaultSyncService`):** nâng cấp Két sang chuẩn `PBKDF2-HMAC-SHA256` (`210.000` vòng) + `DEK` 256-bit ngẫu nhiên + `AES-256-GCM` bọc cả siêu dữ liệu lẫn tệp trang `.enc`; giữ `DEK` trong `flutter_secure_storage` (Android Keystore / iOS Keychain), tuyệt đối không gửi khoá hay mật khẩu lên máy chủ; di chuyển an toàn dữ liệu Két v1 sang v2 (xác minh đọc giải mã được bản v2 trước khi xoá v1); đồng bộ riêng theo tài khoản tại `users/{uid}/vaultMeta/keyBundle`, `users/{uid}/vaultDocs/{docId}` và Storage `users/{uid}/vault/{docId}/{pageId}.enc` (chặn tuyệt đối khỏi `families/` và `clans/`); mở Két trên máy thứ hai bằng Mật khẩu Két riêng (>= 8 ký tự) hoặc **Mã dự phòng 24 ký tự / mã QR**; sửa quyền nút `"Mở két khẩn cấp"` và dọn tệp tạm chia sẻ qua `PlatformFileShare`.
 - **Bản Web & ranh giới bảo mật (`IndexedDbKeyValueStore`, `NoopLocalAlarmService`, `PlatformFileShare`, `PlatformCapabilities`):** tách sạch `dart:io`, `HttpClient`, `sqflite`, `path_provider`, `flutter_local_notifications`, `timezone`, `flutter_secure_storage`, `Image.file` và `Platform.is*` khỏi code dùng chung; lưu bền vững trên trình duyệt bằng IndexedDB (`package:web` + dự phòng RAM nhất quán), tải PDF/CSV/JSON trực tiếp qua `PlatformFileShare`, cấu hình Firebase Hosting SPA trong `firebase/firebase.json`; **ẩn Két giấy tờ trên bản Web** (*"Két giấy tờ chỉ mở trên điện thoại để bảo vệ an toàn"*), ẩn chuông nhắc giờ cục bộ & sinh trắc học, đổi nút gọi trực tiếp sang SnackBar số điện thoại và nút SOS sang mở Thẻ khẩn cấp kèm lời nhắc gọi bằng điện thoại.
+
+**Bố cục màn rộng (Máy tính bảng & Máy tính) hiện hỗ trợ (nhánh `claude/bo-cuc-man-rong`, chưa tự gộp `main` — chờ người dùng duyệt):**
+- **Hạ tầng thích ứng 4 mức (`hub_adaptive.dart`, `HubBreakpoints`, `hubNow()`):** phân loại `compact (< 600)`, `medium (600–839)`, `expanded (840–1199)` và `large (>= 1200)` qua `HubAdaptiveScaffold`, `HubLayoutScope`, `HubContentFrame`, `HubListDetail`, `showHubAdaptiveSheet`, `HubClickable` và `HubEscShortcut`; sửa `hubPagePadding` và `HubPage` đọc đúng bề rộng thực tế sau thanh điều hướng dọc.
+- **Bố cục theo nhóm màn hình:** giữ nguyên trải nghiệm điện thoại `390px` (25/25 màn `0/329160 px` với nút `'Đã uống'` xanh ngọc cập nhật có chủ đích); `medium` giữ thanh dọc `96px` chữ `13px`, đẩy trang và bottom sheet giới hạn `<= 560px`; từ `>= 840px` dùng `_WideNavigationSidebar` (`220px`/`240px`), Màn chào/Đăng nhập `<= 560px`, Hôm nay lưới 2 cột + nhãn `"Lọc hôm nay:"`, 2 khung cho Sổ tay (7 mô-đun + Gia dụng), Thu chi, Két (trên bản cài đặt; vẫn ẩn trên Web), Gia đình & Hồ sơ (`<= 760px` khi mở lẻ), Quỹ họ, Khuyến học, Cài đặt (danh mục trái `240px`), khung phụ cho Lịch & Gia phả, Tin nhắn **3 khung từ `>= 1200px`**, Form/Sheet/Bộ chọn sang `Dialog` (`<= 420–560px`), và giữ nguyên **Chế độ Người cao tuổi 1 cột (`<= 720px`)** với chữ nút 1 dòng.
+- **Tương tác máy tính:** `_HubDesktopScrollBehavior` bật `Scrollbar` và kéo chuột trên desktop/Web; hover & con trỏ bàn tay thống nhất qua `HubClickable`; `Esc` đóng bảng phụ/hộp thoại (nhường bộ gõ IME); `Enter` gửi tin và `Shift+Enter` xuống dòng trong `MessageComposer`.
