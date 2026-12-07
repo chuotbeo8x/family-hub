@@ -9,7 +9,7 @@
 **Cách làm:**
 - Giai đoạn 1 đã chụp đủ 100 ảnh hiện trạng ở 4 cỡ (`390x844`, `820x1180`, `1180x820`, `1440x900`) và đối chiếu mã nguồn (`DANH-GIA.md`).
 - Giai đoạn 2 triển khai thành **6 đợt tuần tự**:
-  - **Đợt 1:** Xây hạ tầng dùng chung (`hub_adaptive.dart`, `HubWindowClass`, sửa `hubPagePadding`, `HubAdaptiveScaffold`, `HubListDetail`, `showHubAdaptiveSheet`) và nâng cấp vỏ điều hướng trong `mobile/lib/main.dart`.
+  - **Đợt 1:** Xây hạ tầng dùng chung (`hub_adaptive.dart`, `HubWindowClass`, `HubAdaptiveScaffold`, `HubListDetail`, `showHubAdaptiveSheet`, sửa `hubPagePadding` và `HubPage`) và tích hợp `HubAdaptiveScaffold` vào `mobile/lib/main.dart`.
   - **Đợt 2:** Căn giữa Màn chào / Đăng nhập (`<= 560px`) và nâng cấp màn Hôm nay sang lưới 2–3 cột ưu tiên rõ ràng.
   - **Đợt 3:** Chuyển toàn bộ nhóm màn Danh sách - Chi tiết (`Sổ tay` + các mô-đun con, `Thu chi`, `Két`, `Hộp thư & Tin nhắn`, `Gia đình & Hồ sơ`, `Quỹ họ`, `Khuyến học`).
   - **Đợt 4:** Chuyển **Lịch** và **Gia phả** sang bố cục nội dung chính + khung chi tiết bên phải.
@@ -29,7 +29,7 @@
 
 - **Điều kiện chạy test & kiểm tra tĩnh:**
   - Mọi commit phải chạy `cd mobile && /opt/flutter/bin/flutter test` in `All tests passed!`.
-  - `cd mobile && /opt/flutter/bin/flutter analyze lib`: không thêm cảnh báo hay lỗi mới nào (chấp nhận baseline sẵn có: các deprecation của `package:flutter/material.dart`, và 2 cảnh báo `unnecessary_import` ở `kinship_lookup_screen.dart:5`, `vault_screen.dart:2`).
+  - `cd mobile && /opt/flutter/bin/flutter analyze lib`: không thêm cảnh báo hay lỗi mới nào (chấp nhận baseline sẵn có: các deprecation của `package:flutter/material.dart`, và 2 cảnh báo `unnecessary_import` ở `kinship_lookup_screen.dart:5`, `vault_screen.dart:1`).
   - Không chạy `dart format` lên tệp có sẵn ngoài phạm vi thay đổi.
   - Nếu chạm bản Web (`mobile/lib/main.dart`, `mobile/lib/core/platform/...`), chạy thêm `cd mobile && /opt/flutter/bin/flutter build web --release`.
 - **Ràng buộc giao diện & nghiệp vụ bắt buộc:**
@@ -45,7 +45,7 @@
 
 ## Chỗ dễ sai cần tránh
 
-1. **Lỗi đọc `MediaQuery.sizeOf(context).width` thay vì bề rộng thực tế của vùng chứa (`LayoutBuilder`):** `hubPagePadding` (`hub_components.dart:710`) đang lấy tổng bề rộng cửa sổ (1440px) thay vì bề rộng bên trong khung sau khi đã trừ thanh điều hướng dọc (96px hoặc 256px). Kết quả đã khiến 4 tab chính bị bóp còn `624px` và lệch sang phải! Mọi phép tính lề và rẽ nhánh cột trong màn hình con BẮT BUỘC phải dựa vào `constraints.maxWidth` của `LayoutBuilder` (hoặc đọc một `HubLayoutScope` cung cấp bề rộng vùng nội dung), chỉ dùng `MediaQuery.sizeOf(context).width` cho cấp vỏ app (`HubWindowClass`) và hộp thoại/sheet cấp root.
+1. **Lỗi đọc `MediaQuery.sizeOf(context).width` thay vì bề rộng thực tế của vùng chứa (`LayoutBuilder`):** `hubPagePadding` (`hub_components.dart:710`) đang lấy tổng bề rộng cửa sổ (1440px) thay vì bề rộng bên trong khung sau khi đã trừ thanh điều hướng dọc (96px hoặc 220–240px). Kết quả đã khiến 4 tab chính bị bóp còn `624px` và lệch sang phải! Mọi phép tính lề và rẽ nhánh cột trong màn hình con BẮT BUỘC phải dựa vào `constraints.maxWidth` của `LayoutBuilder` (hoặc đọc một `HubLayoutScope` cung cấp bề rộng vùng nội dung), chỉ dùng `MediaQuery.sizeOf(context).width` cho cấp vỏ app (`HubWindowClass`) và hộp thoại/sheet cấp root.
 2. **Dùng `Navigator.push` trong nhánh `List-Detail` làm mất khung hai cột hoặc làm hỏng bài test cũ trên điện thoại:** Khi test widget mặc định chạy ở khổ `800x600` (khổ mặc định của `WidgetTester` trong `flutter test`!) hoặc `390x844`:
    - Lưu ý cực kỳ quan trọng: Khổ mặc định của `flutter_test` là **`800x600`**! Nếu đặt ngưỡng `List-Detail` tại `>= 600` hoặc quên kiểm tra ngưỡng, hàng loạt bài test cũ trên `mobile/test/*_test.dart` (tìm nút Back, tìm `AppBar` của màn pushed, hoặc `tester.pumpAndSettle`) có thể bị ảnh hưởng!
    - Đặt ngưỡng `List-Detail` từ **`>= 840px`** (`expanded` và `large`) giúp toàn bộ bài test chạy ở khổ mặc định `800x600` lẫn điện thoại `390x844` đi đúng luồng chuẩn `compact/medium`, đồng thời máy tính bảng ngang (`1180`) và máy tính (`1440`) dùng `List-Detail`. Các test cũ nếu cần giữ nguyên hành vi màn pushed vẫn hoạt động ổn định, còn test màn rộng mới sẽ dùng `t.view.physicalSize = Size(1180, 820)` / `Size(1440, 900)`.
@@ -70,12 +70,12 @@ enum HubWindowClass {
 }
 ```
 
-| Bậc cửa sổ | Dải rộng (px) | Đại diện | Thanh điều hướng | Mẫu bố cục chính | Hộp thoại & Form |
+| Bậc cửa sổ | Dải rộng (px) | Đại diện | Thanh điều hướng (`HubAdaptiveScaffold`) | Mẫu bố cục chính | Hộp thoại & Form |
 |---|---|---|---|---|---|
-| `compact` | `< 600` | `390x844` | Thanh đáy (`bottomNavigationBar`) | 1 cột giữ nguyên hiện tại | Sheet đáy + Form toàn màn |
-| `medium` | `600 – 839` | `820x1180` | Thanh dọc gọn (`88px`) | 1–2 cột thoáng (`<= 760px`), chưa ép 2 khung | Hộp thoại giữa màn (`<= 560px`) |
-| `expanded` | `840 – 1199` | `1180x820` | Thanh dọc gọn (`88px`) | `List-Detail` / `Supporting Pane` / Lưới 2 cột | Hộp thoại giữa (`<= 560px`), menu nổi `<= 400px` |
-| `large` | `>= 1200` | `1440x900` | Thanh dọc mở rộng (`248px`, có bộ chọn không gian, Hộp thư, Cài đặt) | `List-Detail` rộng / Lưới 2–3 cột / Khung phải `380–440px` | Hộp thoại giữa (`<= 560px`), menu nổi `<= 400px` |
+| `compact` | `< 600` | `390x844` | Thanh đáy (`_RefinedBottomDock`) + `AppBar` như cũ | 1 cột giữ nguyên hiện tại | Sheet đáy + Form toàn màn |
+| `medium` | `600 – 839` | `820x1180` | Thanh dọc gọn (`96px`, chữ rõ `13px`) + `AppBar` | 1–2 cột thoáng (`<= 760px`), chưa ép 2 khung | Hộp thoại giữa màn (`<= 560px`) |
+| `expanded` | `840 – 1199` | `1180x820` | Thanh dọc mở rộng (`220px`, gom thương hiệu, bộ chọn không gian, 4 mục chính, Hộp thư kèm badge, Cài đặt) | `List-Detail` / `Supporting Pane` / Lưới 2 cột | Hộp thoại giữa (`<= 560px`), menu nổi `<= 420px` |
+| `large` | `>= 1200` | `1440x900` | Thanh dọc mở rộng (`240px`, gom thương hiệu, bộ chọn không gian, 4 mục chính, Hộp thư kèm badge, Cài đặt) | `List-Detail` rộng / Lưới 2–3 cột / Khung phải `380–440px` | Hộp thoại giữa (`<= 560px`), menu nổi `<= 420px` |
 
 ---
 
@@ -90,18 +90,25 @@ enum HubWindowClass {
      - `bool get isMediumOrWider` (`>= 600`)
      - `bool get hubUsesSplitView` (`>= 840` — dùng cho `List-Detail` và `Supporting Pane`)
      - `bool get isLargeWindow` (`>= 1200`)
+   - `class HubAdaptiveScaffold extends StatelessWidget`: khung bố cục điều hướng 4 mức cửa sổ cho vỏ ứng dụng (`_FamilyHubShell` trong `mobile/lib/main.dart`), thay thế cách ghép thủ công `AppBar` + `_withSideRail` + `_RefinedBottomDock(vertical: wide)`:
+     - **API chính:** nhận `currentIndex`, `onDestinationSelected`, danh sách 4 mục chính (`destinations`), thông tin thương hiệu/không gian và bộ chọn `Cá nhân / Gia đình / Dòng họ` (`activeSpace`, `spaceTitle`, `onSelectSpace`), `unreadInboxCount` + `onOpenInbox`, `onOpenSettings`, `appBar` (hiển thị ở `compact` và `medium`), `compactBottomBar` (nhận `_RefinedBottomDock` ở `compact`), `topBanners` (nhận dải nhấn mùa lễ, banner dùng thử `"Bạn đang xem thử dữ liệu mẫu"`, banner hết phiên đám mây và banner `"Đang xem như ..."`), `body`, `floatingActionButton` (tuỳ chọn) và các nút phụ (`SOS`, `Riêng tư`).
+     - **4 chế độ hiển thị theo `HubWindowClass`:**
+       - `compact (< 600)`: đặt thanh điều hướng đáy `_RefinedBottomDock` + `AppBar` phía trên, `topBanners` + `body` ở giữa và `floatingActionButton` giữ nguyên 100% hành vi điện thoại.
+       - `medium (600–839)`: đặt thanh dọc gọn rộng `96px` bên trái có nhãn chữ rõ hơn (`13px`) + `AppBar` phía trên; vùng nội dung bên phải bọc `Expanded` chứa `topBanners` + `body` và hỗ trợ `floatingActionButton`.
+       - `expanded (840–1199)` & `large (>= 1200)`: đặt thanh dọc mở rộng rộng `220–240px` (`220px` ở `expanded`, `240px` ở `large`) chứa thương hiệu Gia Ký / tên không gian, bộ chọn `Cá nhân / Gia đình / Dòng họ`, 4 mục điều hướng chính dạng hàng ngang, `Hộp thư` kèm badge chưa đọc, `Cài đặt` và nút phụ (`Riêng tư` / `SOS` nếu bật); bỏ `AppBar` trống kéo dài `1100px`, vẫn đặt `topBanners` ở đầu vùng nội dung chính và giữ nguyên `floatingActionButton`.
    - `class HubContentFrame extends StatelessWidget`: tự tính độ rộng dựa trên `LayoutBuilder` (không phụ thuộc `MediaQuery` tổng cửa sổ!), căn giữa nội dung với `maxWidth` tuỳ mục đích (`560` cho form/auth, `720` cho bài đọc dài và Senior mode, `1080–1200` cho lưới).
    - `class HubListDetail extends StatelessWidget`:
      - Khi vùng chứa `< 840px` (hoặc khi bật `forceSinglePane`): chỉ render `listPane`, thao tác mở mục con gọi callback `onOpenDetailRoute` đẩy trang hoặc mở sheet như cũ.
      - Khi vùng chứa `>= 840px`: render `Row` gồm `SizedBox(width: listWidth)` (`340px` ở `840–1199`, `380–400px` ở `>= 1200`), `VerticalDivider(width: 1)`, và `Expanded(child: detailPane ?? emptyDetail)`. Hỗ trợ nhấn `Esc` để đóng/bỏ chọn mục phụ nếu có nút đóng.
    - `Future<T?> showHubAdaptiveSheet<T>(...)`:
      - `compact (< 600)`: giữ nguyên `showModalBottomSheet` có `HubSheetHandle`.
-     - `>= 600`: hiển thị `Dialog` căn giữa bo tròn `HubRadius.lgAll`, giới hạn `maxWidth` (`420` cho action menu, `500–560` cho detail/picker/select), có nút `X` đóng ở góc phải trên + hỗ trợ phím `Esc`.
+     - `>= 600`: hiển thị `Dialog` căn giữa bo tròn `HubRadius.lgAll`, giới hạn `maxWidth` (`400–420` cho action menu, `500–560` cho detail/picker/select), bỏ `HubSheetHandle`, có nút `X` đóng ở góc phải trên + hỗ trợ phím `Esc`.
    - `class HubClickable extends StatefulWidget`: bọc `MouseRegion(cursor: SystemMouseCursors.click)` + trạng thái hover mượt (`AnimatedContainer` / lớp phủ màu nhẹ 4–6%) + `Semantics(button: true)` + `InkWell` / `Focus` hỗ trợ bàn phím. Dùng để thay thế hàng loạt `GestureDetector` tự chế.
    - `class HubEscShortcut extends StatelessWidget`: bọc `CallbackShortcuts` xử lý `LogicalKeyboardKey.escape` nhất quán cho mọi hộp thoại/panel/form.
 
-2. **Nâng cấp `hubPagePadding` và `AppTheme` (`mobile/lib/core/widgets/hub_components.dart`, `mobile/lib/core/theme/app_theme.dart`):**
-   - Trong `hubPagePadding`: giữ tương thích chữ ký cũ để không vỡ bất kỳ màn nào đang gọi, đồng thời bổ sung tham số tuỳ chọn `double? availableWidth` và `double maxWidth = HubSpacing.maxContentWidth`. Ở các màn nằm trong shell có rail, truyền chiều rộng thực tế (hoặc dùng `HubAdaptiveListPage` bọc `LayoutBuilder`) để không bao giờ bị trừ nhầm `96px` gây lệch tâm `624px`.
+2. **Nâng cấp `hubPagePadding`, `HubPage` và `AppTheme` (`mobile/lib/core/widgets/hub_components.dart`, `mobile/lib/core/theme/app_theme.dart`):**
+   - Trong `hubPagePadding`: giữ tương thích chữ ký cũ để không vỡ bất kỳ màn nào đang gọi, đồng thời bổ sung tham số tuỳ chọn `double? availableWidth` và `double maxWidth = HubSpacing.maxContentWidth`.
+   - Trong `HubPage` (`hub_components.dart:723`, widget bọc trang cuộn sẵn có): bọc `LayoutBuilder` để truyền tự động `availableWidth: constraints.maxWidth` vào `hubPagePadding` và thêm tham số tuỳ chọn `double maxWidth = HubSpacing.maxContentWidth`. Nhờ đó mọi màn nằm trong `HubAdaptiveScaffold` dùng `HubPage` hoặc truyền `availableWidth` không bao giờ bị trừ nhầm chiều rộng rail gây lệch tâm `624px`.
    - Trong `_FullScreenFormScaffold` / `openFullScreenForm` (`hub_components.dart:1046-1304`):
      - Khi `width < 600`: giữ nguyên đẩy route toàn màn hình.
      - Khi `width >= 600`: mở `showDialog` chứa khung bo tròn tối đa `560px` rộng, cao tối đa `min(height * 0.88, 760)`, góc trên có nút đóng `X` gọi `_confirmLeave()`, hỗ trợ phím `Esc` gọi `_confirmLeave()`, chân hộp thoại giữ nút `Lưu` rộng vừa theo khung `560px` chứ không dài `1408px`.
@@ -110,52 +117,53 @@ enum HubWindowClass {
 
 ### 2.2. Phác thảo ASCII cho từng màn chính
 
-#### (1) Khung điều hướng 3 cỡ (`main.dart`)
+#### (1) Khung điều hướng 4 mức cửa sổ (`HubAdaptiveScaffold` trong `main.dart`)
 
 ```text
-390x844 (Compact < 600): giữ nguyên 100%
+390x844 (Compact < 600): giữ nguyên 100% (AppBar + _RefinedBottomDock đáy)
 +---------------------------------------+
 | [v Tổ Ấm Nhỏ (Hùng...)]   (O) (26) (*)|
 +---------------------------------------+
-|                                       |
+| [Banner dùng thử/hết phiên/xem như]   | (nếu có)
 |          Nội dung 1 cột               |
-|                                       |
+|                                  [FAB]| (nếu có)
 +---------------------------------------+
 | [Hôm nay]  [Lịch]  [Sổ tay] [Gia đình]|
 +---------------------------------------+
 
-820x1180 & 1180x820 (Medium/Expanded 600..1199): rail gọn 88px
-+--------+------------------------------+
-| [N]    | [v Tổ Ấm Nhỏ]   (O) (26) (*) |
-| Hôm nay|------------------------------+
-|        |                              |
-| [L]    |  Nội dung cân đúng giữa vùng |
-| Lịch   |  phải (không bị bóp 624px!)  |
-|        |                              |
-| [S]    |                              |
-| Sổ tay |                              |
-|        |                              |
-| [G]    |                              |
-| G.đình |                              |
-+--------+------------------------------+
+820x1180 (Medium 600..839): thanh dọc gọn 96px (chữ rõ 13px) + AppBar
++---------+-----------------------------+
+|  [N]    | [v Tổ Ấm Nhỏ]  (O) (26) (*) |
+| Hôm nay |-----------------------------+
+|         | [Banner dùng thử / xem như] | (nếu có)
+|  [L]    |                             |
+|  Lịch   |  Nội dung cân đúng giữa     |
+|         |  vùng phải 724px (không bị  |
+|  [S]    |  bóp 624px hay lệch tâm!)   |
+|  Sổ tay |                             |
+|         |                             |
+|  [G]    |                             |
+| Gia đình|                        [FAB]|
++---------+-----------------------------+
 
-1440x900 (Large >= 1200): rail mở rộng 248px, gom Space + Hộp thư + Cài đặt
-+--------------------+--------------------------------------------+
-| [Gia Ký]           | (Chỉ hiện tiêu đề tab / nút riêng tư / SOS |
-| +----------------+ |  nếu cần, KHÔNG còn thanh trống 1100px!)   |
-| | (H) Tổ Ấm Nhỏ v| |--------------------------------------------+
-| +----------------+ |                                            |
-|                    |                                            |
-| > [o] Hôm nay      |                                            |
-|   [=] Lịch         |   Vùng nội dung chính (1192px rộng)        |
-|   [=] Sổ tay       |   tận dụng Lưới 2-3 cột hoặc List-Detail   |
-|   [=] Gia đình     |                                            |
-|                    |                                            |
-| ------------------ |                                            |
-|   [B] Hộp thư (26) |                                            |
-|   [*] Cài đặt      |                                            |
-|   [O] Ẩn số tiền   |                                            |
-+--------------------+--------------------------------------------+
+1180x820 (Expanded 840..1199, rail 220px) & 1440x900 (Large >= 1200, rail 240px):
++----------------------+------------------------------------------+
+| Gia Ký               | [Banner dùng thử / hết phiên / xem như]  | (nếu có)
+| +------------------+ |------------------------------------------+
+| | (H) Tổ Ấm Nhỏ  v | |                                          |
+| | Cá nhân|GĐ|D.họ  | |                                          |
+| +------------------+ |                                          |
+|                      |   Vùng nội dung chính                    |
+| > [o] Hôm nay        |   (960px ở 1180 / 1200px ở 1440)         |
+|   [=] Lịch           |   tận dụng Lưới 2-3 cột hoặc List-Detail |
+|   [=] Sổ tay         |   (KHÔNG còn AppBar rỗng kéo dài 1100px) |
+|   [=] Gia đình       |                                          |
+|                      |                                          |
+| -------------------- |                                          |
+|   [B] Hộp thư  (26)  |                                          |
+|   [*] Cài đặt        |                                          |
+|   [O] Ẩn số tiền     |                                     [FAB]|
++----------------------+------------------------------------------+
 ```
 
 #### (2) Màn chào & các bước bắt đầu (`OnboardingScreen`, `SignInScreen`)
@@ -297,7 +305,46 @@ enum HubWindowClass {
 +-----------------------+--------------------------------------------------------+
 ```
 
-#### (8) Chế độ Người cao tuổi (`SeniorDashboardScreen`)
+#### (8) Form & Sheet (`openFullScreenForm`, `showHubActionSheet`, `showHubAdaptiveSheet`)
+
+```text
+[A] Form thêm / sửa (openFullScreenForm)
+390x844 (Compact < 600):                >= 600 (820 / 1180 / 1440):
+Đẩy toàn màn hình như cũ                Hộp thoại nổi căn giữa (maxWidth 560px)
++-----------------------+               +-----------------------------------------------+
+| [X] Thêm việc mới     |               |  (Nền mờ giữ ngữ cảnh danh sách phía sau)     |
++-----------------------+               |       +-------------------------------+       |
+| Tiêu đề               |               |       | Thêm việc mới             [X] | <- Esc|
+| [___________________] |               |       +-------------------------------+   hỏi |
+| Người phụ trách       |               |       | Tiêu đề                       |  "Bỏ  |
+| [ Chọn thành viên v ] |               |       | [___________________________] | thay  |
+| Hạn hoàn thành        |               |       | Người phụ trách               | đổi?" |
+| [ 08/12/2026      v ] |               |       | [ Chọn thành viên         v ] |       |
+|                       |               |       | Hạn hoàn thành                |       |
+|                       |               |       | [ 08/12/2026              v ] |       |
++-----------------------+               |       +-------------------------------+       |
+| [        Lưu        ] |               |       | [            Lưu            ] |       |
++-----------------------+               |       +-------------------------------+       |
+                                        +-----------------------------------------------+
+
+[B] Menu "⋮" & Sheet (showHubActionSheet / showHubAdaptiveSheet)
+390x844 (Compact < 600):                >= 600 (820 / 1180 / 1440):
+Bottom sheet dính đáy (HubSheetHandle)  Sheet nổi bo 4 góc (400-420px), bỏ HubSheetHandle
++-----------------------+               +-----------------------------------------------+
+| (Màn hình mờ bên trên)|               |  (Nền mờ, bấm ngoài hoặc Esc để đóng)         |
+|                       |               |           +-----------------------+           |
++-----------------------+               |           | Tuỳ chọn          [X] |           |
+|        [ === ]        | <- Handle     |           +-----------------------+           |
+| Tuỳ chọn              |               |           | > Xem chi tiết        | <- hover  |
+|   Xem chi tiết        |               |           |   Chỉnh sửa           |  + chuột  |
+|   Chỉnh sửa           |               |           |   Chia sẻ             |  bàn tay  |
+|   Chia sẻ             |               |           | --------------------- |           |
+|   [ Xoá mục này ]     |               |           | [    Xoá mục này    ] |           |
++-----------------------+               |           +-----------------------+           |
+                                        +-----------------------------------------------+
+```
+
+#### (9) Chế độ Người cao tuổi (`SeniorDashboardScreen`)
 
 ```text
 390x844, 820x1180, 1180x820, 1440x900 (GIỮ 1 CỘT DUY NHẤT Ở MỌI CỠ):
@@ -340,31 +387,31 @@ Có **3 điểm thiết kế giao diện** cần chủ dự án xác nhận trư
 
 ### Đợt 1: Hạ tầng thích ứng Material 3 & Khung điều hướng (`main.dart`)
 
-#### Task 1.1: Tạo hạ tầng `hub_adaptive.dart`, vá lỗi `hubPagePadding` và chuẩn `HubWindowClass`
+#### Task 1.1: Tạo hạ tầng `hub_adaptive.dart` (`HubWindowClass`, `HubAdaptiveScaffold`, `HubListDetail`) và vá lỗi `hubPagePadding` / `HubPage`
 - **Files:**
-  - Create: `mobile/lib/core/widgets/hub_adaptive.dart`
+  - Create: `mobile/lib/core/widgets/hub_adaptive.dart` (`HubWindowClass`, `HubWindowContext`, `HubAdaptiveScaffold`, `HubContentFrame`, `HubListDetail`, `showHubAdaptiveSheet`, `HubClickable`, `HubEscShortcut`)
   - Modify: `mobile/lib/core/theme/app_theme.dart` (thêm các hằng số `HubBreakpoints`: `medium = 600`, `expanded = 840`, `large = 1200`; `maxFormWidth = 560`, `maxWideContentWidth = 1160`)
-  - Modify: `mobile/lib/core/widgets/hub_components.dart` (export `hub_adaptive.dart`, sửa `hubPagePadding` hỗ trợ `availableWidth` thực tế + tạo `HubAdaptivePage`)
+  - Modify: `mobile/lib/core/widgets/hub_components.dart` (export `hub_adaptive.dart`, sửa `hubPagePadding` hỗ trợ `availableWidth` thực tế và nâng cấp `HubPage` bọc `LayoutBuilder` truyền `availableWidth` vào `hubPagePadding`)
 - **Test:**
   - Create: `mobile/test/ui_audit/hub_adaptive_test.dart`
 - **Chi tiết TDD:**
-  - [ ] **Step 1:** Viết test hỏng kiểm tra `hubWindowClassOf` tại `390` (`compact`), `600`/`820` (`medium`), `840`/`1180` (`expanded`), `1200`/`1440` (`large`); kiểm tra `HubListDetail` ở `390x844` và `800x600` chỉ hiện 1 cột còn `840x820`, `1180x820`, `1440x900` hiện 2 khung trái/phải; kiểm tra `HubContentFrame` nằm bên trong `Row` có rail `96px` vẫn đạt đúng `720px` cân giữa chứ không bị co thành `624px`.
+  - [ ] **Step 1:** Viết test hỏng kiểm tra `hubWindowClassOf` tại `390` (`compact`), `600`/`820` (`medium`), `840`/`1180` (`expanded`), `1200`/`1440` (`large`); kiểm tra `HubAdaptiveScaffold` ở `390x844` dùng thanh đáy + `AppBar`, ở `820x1180` dùng thanh dọc gọn `96px` chữ `13px`, ở `1180x820` và `1440x900` dùng thanh dọc mở rộng `220–240px` chứa thương hiệu/không gian, bộ chọn `Cá nhân / Gia đình / Dòng họ`, 4 mục chính, Hộp thư kèm badge, Cài đặt cùng `topBanners` và `floatingActionButton`; kiểm tra `HubListDetail` ở `390x844` và `800x600` chỉ hiện 1 cột còn `840x820`, `1180x820`, `1440x900` hiện 2 khung trái/phải; kiểm tra `HubContentFrame` và `HubPage` nằm bên trong `Row` có rail `96px` vẫn đạt đúng `720px` cân giữa chứ không bị co thành `624px`.
   - [ ] **Step 2:** Chạy `cd mobile && /opt/flutter/bin/flutter test test/ui_audit/hub_adaptive_test.dart` -> mong đợi FAIL.
-  - [ ] **Step 3:** Cài đặt `hub_adaptive.dart` (`HubWindowClass`, `HubWindowContext`, `HubContentFrame`, `HubListDetail`, `HubAdaptivePage`, `HubClickable`, `HubEscShortcut`), cập nhật `app_theme.dart` và `hub_components.dart`.
+  - [ ] **Step 3:** Cài đặt `hub_adaptive.dart` (`HubWindowClass`, `HubWindowContext`, `HubAdaptiveScaffold`, `HubContentFrame`, `HubListDetail`, `showHubAdaptiveSheet`, `HubClickable`, `HubEscShortcut`), cập nhật `app_theme.dart` và `hub_components.dart` (`hubPagePadding`, `HubPage`).
   - [ ] **Step 4:** Chạy lại test mới và toàn bộ `flutter test && flutter analyze lib` -> mong đợi PASS hết.
-  - [ ] **Step 5:** Commit `Bố cục màn rộng: thêm hạ tầng HubWindowClass, HubListDetail và sửa hubPagePadding`.
+  - [ ] **Step 5:** Commit `Bố cục màn rộng: thêm hạ tầng HubAdaptiveScaffold, HubListDetail và sửa hubPagePadding`.
 
-#### Task 1.2: Nâng cấp vỏ điều hướng 3 mức trong `main.dart` (`_FamilyHubShell`, `_RefinedBottomDock`)
+#### Task 1.2: Tích hợp `HubAdaptiveScaffold` cho vỏ điều hướng 4 mức trong `main.dart` (`_FamilyHubShell`)
 - **Files:**
-  - Modify: `mobile/lib/main.dart` (thay thế `wide = width >= 768` dòng 1311 và `constraints.maxWidth < 480` dòng 1850; nâng cấp `_RefinedBottomDock` thành `HubAdaptiveNav` có 3 chế độ: đáy `< 600`, thanh dọc gọn `88px` cho `600–1199`, thanh dọc mở rộng `248px` cho `>= 1200` chứa bộ chọn không gian, 4 tab, Hộp thư có badge chưa đọc, Cài đặt và nút Riêng tư; chuyển space pill sang `HubClickable`)
+  - Modify: `mobile/lib/main.dart` (thay thế `wide = width >= 768` dòng 1311 và `constraints.maxWidth < 480` dòng 1850; gọi thẳng `HubAdaptiveScaffold` trong `_FamilyHubShell` thay cho `Scaffold` + `_withSideRail`: `compact < 600` giữ nguyên `_RefinedBottomDock` ở đáy + `AppBar`, `medium 600–839` dùng thanh dọc gọn `96px` có chữ rõ `13px`, `expanded 840–1199` & `large >= 1200` dùng thanh dọc mở rộng `220–240px` chứa thương hiệu/không gian, bộ chọn `Cá nhân / Gia đình / Dòng họ`, 4 tab chính, Hộp thư có badge chưa đọc, Cài đặt và nút Riêng tư/SOS; truyền đầy đủ banner dùng thử/hết phiên/xem như vào `topBanners` và chuyển space pill sang `HubClickable`)
 - **Test:**
-  - Modify: `mobile/test/ui_audit/hub_adaptive_test.dart` (bổ sung test shell ở `390`, `820`, `1180`, `1440`)
+  - Modify: `mobile/test/ui_audit/hub_adaptive_test.dart` (bổ sung test `_FamilyHubShell` ở `390`, `820`, `1180`, `1440`)
 - **Chi tiết TDD:**
-  - [ ] **Step 1:** Viết test kiểm tra `_FamilyHubShell` ở `390x844` dùng thanh đáy không có rail; ở `820x1180` và `1180x820` dùng thanh dọc gọn; ở `1440x900` dùng thanh dọc mở rộng chứa tên không gian, nút Hộp thư và nút Cài đặt mà không đẩy các nút ra cách nhau 1100px trên AppBar.
+  - [ ] **Step 1:** Viết test kiểm tra `_FamilyHubShell` gọi `HubAdaptiveScaffold`: ở `390x844` dùng thanh đáy `_RefinedBottomDock` không có rail; ở `820x1180` dùng thanh dọc gọn `96px` chữ `13px`; ở `1180x820` và `1440x900` dùng thanh dọc mở rộng `220–240px` chứa bộ chọn `Cá nhân / Gia đình / Dòng họ`, 4 mục chính, nút Hộp thư kèm badge và nút Cài đặt mà không đẩy các nút ra cách nhau 1100px trên AppBar, đồng thời vẫn hiển thị đầy đủ các banner dùng thử/hết phiên/xem như.
   - [ ] **Step 2:** Chạy test mới -> mong đợi FAIL.
   - [ ] **Step 3:** Cập nhật `mobile/lib/main.dart`.
   - [ ] **Step 4:** Chạy toàn bộ `flutter test && flutter analyze lib` -> PASS.
-  - [ ] **Step 5:** Commit `Bố cục màn rộng: nâng cấp thanh điều hướng 3 mức theo chuẩn Material 3`.
+  - [ ] **Step 5:** Commit `Bố cục màn rộng: tích hợp HubAdaptiveScaffold 4 mức trong main.dart`.
 
 ---
 

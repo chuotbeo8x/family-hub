@@ -232,7 +232,7 @@ Trước khi đi vào từng màn, ảnh chụp và mã nguồn cho thấy **6 �
 - **Chi tiết 6 nhóm lỗi:**
   1. **Chỗ trống phí:** Ở `1440x900`, thanh tìm kiếm, dãy chip lọc và 2 bài viết chỉ chiếm phần trên ở giữa màn hình; 50% hai bên và gần 50% phía dưới bỏ trống.
   2. **Chữ, thẻ hoặc nút kéo giãn:** Mỗi thẻ bài viết kéo dài `720px` dù nội dung tóm tắt chỉ có 1 dòng; nút `+ Viết bài mới` nằm ở góc dưới phải cách cột giữa 360px.
-  3. **Thao tác đẩy che danh sách:** Bấm vào bài viết gọi `HeritageModuleView.openArticleReader` (`heritage_module_view.dart:118`) đẩy hẳn sang trang đọc bài mới, muốn chuyển sang bài khác lại phải bấm Back.
+  3. **Thao tác đẩy che danh sách:** Bấm vào bài viết hoặc văn khấn dịp lễ gọi `HeritageModuleView.openArticleReader` (`heritage_module_view.dart:28, 693, 719`) đẩy hẳn sang trang đọc bài mới, muốn chuyển sang bài khác lại phải bấm Back.
   4. **Sheet hoặc hộp thoại sai cỡ:** Form viết/sửa bài viết dùng `openFullScreenForm` phủ hết 1440x900; chế độ xem ảnh `_PhotoViewer` không có điều khiển mũi tên bàn phím.
   5. **Thiếu hover, con trỏ bàn tay, thanh cuộn:** Thẻ ảnh `HeritagePhotos` (`heritage_module_view.dart:1104, 1124`) dùng `GestureDetector` thiếu con trỏ bàn tay; chưa có `Scrollbar`.
   6. **Thiếu phím `Esc` và `Enter`:** Mở trình xem ảnh hoặc form viết bài chưa có `Esc` đóng.
@@ -354,7 +354,7 @@ Trước khi đi vào từng màn, ảnh chụp và mã nguồn cho thấy **6 �
   2. **Chữ, thẻ hoặc nút kéo giãn:** Ngược lại trên `390x844` chữ trong nút cây bị cắt (`Nguyễn Khắc K...`, `Mạng lưới ...`) thì trên `1440x900`, `HubSegmentedBar` (`Cây phụ hệ | Mạng lưới 360°`) kéo dài **~1280px**, thanh tìm kiếm `Tìm tên` kéo dài **~1260px** (`genealogy_dual_view.dart:1941-2085`).
   3. **Thao tác đẩy che danh sách:** Bấm vào 1 thành viên trên cây gọi `_showMemberDetails` (`genealogy_dual_view.dart:519`) bật modal che cây; từ đó bấm `Xem hồ sơ` hoặc `Xưng hô với tôi` đẩy tiếp màn mới che hết cây.
   4. **Sheet hoặc hộp thoại sai cỡ:** `_showMemberDetails` dùng `showModalBottomSheet` dính đáy dù bên trong chứa rất nhiều nút (`Gọi`, `Xưng hô với tôi`, `Hôn nhân`, `Xem hồ sơ`, `Đặt làm tâm`, `Thêm con`, `Thêm vợ/chồng`, `Sửa hồ sơ`, `Xóa`). Các form `_showQuickAdd`, `_showMemberEditorDialog`, `_showSelfEditForm` gọi `openFullScreenForm` tràn toàn màn `1440x900`. Menu `...` và lọc Chi dùng bottom sheet đáy.
-  5. **Thiếu hover, con trỏ bàn tay, thanh cuộn:** Thẻ người và nút `Thu gọn` trên `PatrilinealTreeWidget` (`patrilineal_tree_widget.dart:264, 388`) và `EgoNetworkGraphWidget` (`ego_network_graph_widget.dart:139, 226`) đều dùng `GestureDetector` không có con trỏ bàn tay (`SystemMouseCursors.click`) hay viền hover khi rê chuột; trên desktop nên có thêm nút thu phóng `+/- / Đặt giữa` rõ cho chuột thay vì chỉ phụ thuộc véo 2 ngón (`Icons.pinch_rounded`).
+  5. **Thiếu hover, con trỏ bàn tay, thanh cuộn:** Thẻ người (`patrilineal_tree_widget.dart:264`) và thẻ vợ/chồng `_SpousePill` (`patrilineal_tree_widget.dart:388`) trên `PatrilinealTreeWidget` cùng `EgoNetworkGraphWidget` (`ego_network_graph_widget.dart:139, 226`) đều dùng `GestureDetector` không có con trỏ bàn tay (`SystemMouseCursors.click`) hay viền hover khi rê chuột (còn nút `Thu gọn` dùng `InkWell` tại `patrilineal_tree_widget.dart:145` nên bổ sung hover/tooltip rõ hơn cho desktop); trên desktop nên có thêm nút thu phóng `+/- / Đặt giữa` rõ cho chuột thay vì chỉ phụ thuộc véo 2 ngón (`Icons.pinch_rounded`).
   6. **Thiếu phím `Esc` và `Enter`:** Nhấn `Esc` chưa bỏ chọn người hoặc đóng khung chi tiết/tìm kiếm; ô `Tìm tên` chưa nhấn `Enter` để nhảy tới người khớp đầu tiên.
 
 ---
@@ -390,7 +390,7 @@ Trước khi đi vào từng màn, ảnh chụp và mã nguồn cho thấy **6 �
 ---
 
 ### 22. Cài đặt
-- **Tệp nguồn:** `mobile/lib/features/settings/presentation/settings_screen.dart` (`SettingsScreen`, `_tierTab`), `account_sync_section.dart` (`AccountSyncSection`), `clan_cloud_section.dart` (`ClanCloudSection`)
+- **Tệp nguồn:** `mobile/lib/features/settings/presentation/settings_screen.dart` (`SettingsScreen`, `_tierTab`), `mobile/lib/features/settings/presentation/account_sync_section.dart` (`AccountSyncSection`), `mobile/lib/features/settings/presentation/clan_cloud_section.dart` (`ClanCloudSection`)
 - **Ảnh đối chiếu:** `22-cai-dat-390x844.png`, `22-cai-dat-820x1180.png`, `22-cai-dat-1180x820.png`, `22-cai-dat-1440x900.png`
 - **Mức độ ảnh hưởng:** **Nặng** (`390x844` gọn; ở `820`, `1180`, `1440` thanh tab `Ứng dụng | Cá nhân | Không gian` kéo giãn hết chiều ngang tách rời khỏi phần nội dung `720px` rất mất cân đối).
 - **Mẫu Material 3 phù hợp:** Danh sách và chi tiết (`List-Detail`) hoặc Cài đặt 2 cột: cột danh mục bên trái `240–260px` (`Ứng dụng`, `Cá nhân`, `Không gian: Cá nhân / Gia đình / Dòng họ`) + khung nội dung bên phải `<= 720px`.
