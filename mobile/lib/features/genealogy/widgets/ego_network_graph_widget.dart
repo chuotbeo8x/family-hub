@@ -8,6 +8,7 @@ import '../data/genealogy_state.dart';
 class EgoNetworkGraphWidget extends StatelessWidget {
   final List<ClanMember> members;
   final String? egoMemberId;
+  final String? selectedMemberId;
   final void Function(ClanMember member)? onSelectMember;
   final bool largeText;
 
@@ -15,6 +16,7 @@ class EgoNetworkGraphWidget extends StatelessWidget {
     super.key,
     this.members = const [],
     this.egoMemberId,
+    this.selectedMemberId,
     this.onSelectMember,
     this.largeText = false,
   });
@@ -123,6 +125,8 @@ class EgoNetworkGraphWidget extends StatelessWidget {
                       badge: sat.badge,
                       color: sat.color,
                       largeText: largeText,
+                      selected: selectedMemberId != null &&
+                          selectedMemberId == sat.member.id,
                       onTap: onSelectMember == null
                           ? null
                           : () => onSelectMember!(sat.member),
@@ -136,59 +140,73 @@ class EgoNetworkGraphWidget extends StatelessWidget {
                   child: Semantics(
                     button: ego != null && onSelectMember != null,
                     label: ego == null ? 'Giữa sơ đồ' : '${ego.name}, ở giữa sơ đồ',
-                    child: GestureDetector(
-                    onTap: (ego != null && onSelectMember != null)
-                        ? () => onSelectMember!(ego)
-                        : null,
-                    child: Container(
-                      width: 128,
-                      height: 128,
+                    child: DecoratedBox(
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: const LinearGradient(
-                          colors: [
-                            AppTheme.primaryEmerald,
-                            AppTheme.primaryDeepPine,
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        border: Border.all(
-                          color: const Color(0xFFFDE68A),
-                          width: 3,
-                        ),
                         boxShadow:
                             AppTheme.coloredShadow(AppTheme.primaryEmeraldDark),
                       ),
-                      padding: const EdgeInsets.all(HubSpacing.sm),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text(
-                            'TRUNG TÂM',
-                            style: TextStyle(
-                              fontSize: HubFontSize.caption,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.8,
-                              color: Color(0xFFFDE68A),
+                      child: HubClickable(
+                        borderRadius: HubRadius.pillAll,
+                        onTap: (ego != null && onSelectMember != null)
+                            ? () => onSelectMember!(ego)
+                            : null,
+                        child: Container(
+                          width: 128,
+                          height: 128,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: const LinearGradient(
+                              colors: [
+                                AppTheme.primaryEmerald,
+                                AppTheme.primaryDeepPine,
+                              ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            border: Border.all(
+                              color: (ego != null &&
+                                      selectedMemberId != null &&
+                                      selectedMemberId == ego.id)
+                                  ? Colors.white
+                                  : const Color(0xFFFDE68A),
+                              width: (ego != null &&
+                                      selectedMemberId != null &&
+                                      selectedMemberId == ego.id)
+                                  ? 4.2
+                                  : 3,
                             ),
                           ),
-                          const SizedBox(height: HubSpacing.xxs),
-                          Text(
-                            ego?.name ?? 'Chủ hộ',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: largeText ? 14 : 13,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                          padding: const EdgeInsets.all(HubSpacing.sm),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Text(
+                                'TRUNG TÂM',
+                                style: TextStyle(
+                                  fontSize: HubFontSize.caption,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.8,
+                                  color: Color(0xFFFDE68A),
+                                ),
+                              ),
+                              const SizedBox(height: HubSpacing.xxs),
+                              Text(
+                                ego?.name ?? 'Chủ hộ',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: largeText ? 14 : 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
                   ),
                 ),
               ],
@@ -205,6 +223,7 @@ class _SatelliteChip extends StatelessWidget {
   final String badge;
   final Color color;
   final bool largeText;
+  final bool selected;
   final VoidCallback? onTap;
 
   const _SatelliteChip({
@@ -212,6 +231,7 @@ class _SatelliteChip extends StatelessWidget {
     required this.badge,
     required this.color,
     required this.largeText,
+    this.selected = false,
     this.onTap,
   });
 
@@ -223,21 +243,28 @@ class _SatelliteChip extends StatelessWidget {
       label: '${member.name}, $badge${member.isAlive ? '' : ', đã mất'}',
       hint: onTap == null ? null : 'Mở hồ sơ',
       excludeSemantics: true,
-      child: GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 116,
-        padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.sm),
+      child: DecoratedBox(
         decoration: BoxDecoration(
-          color: AppTheme.cardColor(context),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: color.withValues(alpha: dark ? 0.55 : 0.35),
-            width: 1.4,
-          ),
           boxShadow: dark ? const [] : AppTheme.softShadow,
         ),
-        child: Column(
+        child: HubClickable(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Container(
+            width: 116,
+            padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.sm),
+            decoration: BoxDecoration(
+              color: AppTheme.cardColor(context),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: selected
+                    ? color
+                    : color.withValues(alpha: dark ? 0.55 : 0.35),
+                width: selected ? 2.4 : 1.4,
+              ),
+            ),
+            child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             PersonMonogramAvatar(
@@ -272,8 +299,9 @@ class _SatelliteChip extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ],
+          ),
         ),
-      ),
+        ),
       ),
     );
   }

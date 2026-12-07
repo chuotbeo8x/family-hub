@@ -58,9 +58,13 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
   // Pan/zoom of the graph; the 360° view opens centred on the middle person.
   final TransformationController _viewer = TransformationController();
   Object? _centeredFor;
+  String? _selectedMemberId;
+  Size? _lastCanvasSize;
+  final TextEditingController _searchCtrl = TextEditingController();
 
   @override
   void dispose() {
+    _searchCtrl.dispose();
     _viewer.dispose();
     super.dispose();
   }
@@ -85,6 +89,40 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
           : 0.0;
       _viewer.value = Matrix4.translationValues(dx, dy, 0);
     });
+  }
+
+  void _zoomBy(double factor) {
+    final currentScale = _viewer.value.getMaxScaleOnAxis();
+    if (currentScale <= 0) return;
+    final nextScale = (currentScale * factor).clamp(0.45, 2.8);
+    final actualFactor = nextScale / currentScale;
+    final focal = Offset(
+      (_lastCanvasSize?.width ?? 400) / 2,
+      (_lastCanvasSize?.height ?? 300) / 2,
+    );
+    _viewer.value = Matrix4.translationValues(focal.dx, focal.dy, 0) *
+        Matrix4.diagonal3Values(actualFactor, actualFactor, 1) *
+        Matrix4.translationValues(-focal.dx, -focal.dy, 0) *
+        _viewer.value;
+  }
+
+  void _resetCenter() {
+    setState(() => _centeredFor = null);
+    if (_lastCanvasSize != null) {
+      _centerGraph(_lastCanvasSize!);
+    }
+  }
+
+  void _openMemberDetails(
+    GenealogyState state,
+    ClanMember member, {
+    required bool isWide,
+  }) {
+    if (isWide) {
+      setState(() => _selectedMemberId = member.id);
+      return;
+    }
+    _showMemberDetailsModal(state, member);
   }
 
   GenealogyState _resolveState(BuildContext context) {
@@ -333,7 +371,12 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
   /// "Gia đình" in a person's details: father, mother, each spouse in
   /// order and colour (Vợ cả, Vợ hai…), and the children, grouped by
   /// mother when there is more than one. Every name opens that person.
-  List<Widget> _familySection(BuildContext ctx, GenealogyState state, ClanMember member) {
+  List<Widget> _familySection(
+    BuildContext ctx,
+    GenealogyState state,
+    ClanMember member, {
+    ValueChanged<ClanMember>? onSelectRelative,
+  }) {
     final father = member.parentId != null ? state.findMember(member.parentId!) : null;
     final mother = member.motherId != null ? state.findMember(member.motherId!) : null;
     final marriages = state.marriagesOf(member.id);
@@ -343,8 +386,12 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
     final adopted = state.isAdopted(member.id) && father != null;
 
     void open(ClanMember other) {
+      if (onSelectRelative != null) {
+        onSelectRelative(other);
+        return;
+      }
       Navigator.pop(ctx);
-      _showMemberDetails(state, other);
+      _showMemberDetailsModal(state, other);
     }
 
     int spouseIndex(String id) => marriages.indexWhere((m) => m.person.id == id);
@@ -509,7 +556,48 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
     ];
   }
 
-  void _showMemberDetails(GenealogyState state, ClanMember member) {
+  void _showMemberDetailsModal(GenealogyState state, ClanMember member) {
+    showHubAdaptiveSheet<void>(
+      context: context,
+      dialogMaxWidth: HubBreakpoints.maxFormWidth,
+      builder: (ctx) {
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              HubSpacing.lg,
+              HubSpacing.md,
+              HubSpacing.lg,
+              HubSpacing.lg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: _buildMemberDetailsBody(
+                ctx,
+                state,
+                member,
+                embedded: false,
+                onClose: () => Navigator.pop(ctx),
+                onSelectRelative: (other) {
+                  Navigator.pop(ctx);
+                  _showMemberDetailsModal(state, other);
+                },
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  List<Widget> _buildMemberDetailsBody(
+    BuildContext ctx,
+    GenealogyState state,
+    ClanMember member, {
+    required bool embedded,
+    required VoidCallback onClose,
+    required ValueChanged<ClanMember> onSelectRelative,
+  }) {
     final appState = FamilyHubScope.maybeOf(context);
     final currentYear = hubNow().year;
     final computedSolar = member.computeSolarAnniversaryForYear(currentYear);
@@ -517,77 +605,88 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
         ? appState.maskPhone(member.phone)
         : member.phone;
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) {
-        return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(HubSpacing.lg, HubSpacing.md, HubSpacing.lg, HubSpacing.lg),
+    return [
+      if (!embedded) ...[
+        if (!ctx.hubUsesDialogOverlay) ...[
+          const HubSheetHandle(),
+          const SizedBox(height: HubSpacing.md),
+        ] else ...[
+          Row(
+            children: [
+              Text(
+                'Chi tiết thành viên',
+                style: TextStyle(
+                  fontSize: HubFontSize.title,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.ink(ctx),
+                ),
+              ),
+              const Spacer(),
+              CloseButton(onPressed: onClose),
+            ],
+          ),
+          const SizedBox(height: HubSpacing.xs),
+        ],
+      ],
+      Row(
+        children: [
+          PersonMonogramAvatar(
+            name: member.name,
+            avatarPath: member.portraitPath,
+            size: 56,
+            startColor: member.isAlive
+                ? AppTheme.primaryEmerald
+                : AppTheme.primaryAmber,
+            endColor: member.isAlive
+                ? AppTheme.primaryEmeraldDark
+                : AppTheme.primaryAmberDark,
+          ),
+          const SizedBox(width: HubSpacing.sm),
+          Expanded(
             child: Column(
-              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const HubSheetHandle(),
-                const SizedBox(height: HubSpacing.md),
-                Row(
-                  children: [
-                    PersonMonogramAvatar(
-                      name: member.name,
-                      avatarPath: member.portraitPath,
-                      size: 56,
-                      startColor: member.isAlive
-                          ? AppTheme.primaryEmerald
-                          : AppTheme.primaryAmber,
-                      endColor: member.isAlive
-                          ? AppTheme.primaryEmeraldDark
-                          : AppTheme.primaryAmberDark,
-                    ),
-                    const SizedBox(width: HubSpacing.sm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            member.name,
-                            style: const TextStyle(
-                              fontSize: HubFontSize.heading,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
-                          const SizedBox(height: HubSpacing.xxs),
-                          Text(
-                            [
-                              member.relation,
-                              if (state.siblingLabel(member).isNotEmpty) state.siblingLabel(member),
-                              if (member.branch.isNotEmpty) member.branch,
-                              'Đời ${member.generation}',
-                              if (member.birthYear != null || member.deathYear != null)
-                                member.isAlive
-                                    ? 'Sinh ${member.birthYear}'
-                                    : '${member.birthYear ?? '?'} – ${member.deathYear ?? '?'}',
-                              if (member.province.isNotEmpty) member.province,
-                            ].join(' • '),
-                            style: const TextStyle(
-                              color: AppTheme.inkMuted,
-                              fontSize: HubFontSize.small,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    StatusPill(
-                      label: member.isAlive ? 'Còn sống' : 'Đã khuất',
-                      backgroundColor: member.isAlive
-                          ? HubColors.success(context).tint
-                          : HubColors.warning(context).tint,
-                      textColor: member.isAlive
-                          ? HubColors.success(context).onTint
-                          : HubColors.warning(context).onTint,
-                    ),
-                  ],
+                Text(
+                  member.name,
+                  style: const TextStyle(
+                    fontSize: HubFontSize.heading,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                  ),
                 ),
+                const SizedBox(height: HubSpacing.xxs),
+                Text(
+                  [
+                    member.relation,
+                    if (state.siblingLabel(member).isNotEmpty)
+                      state.siblingLabel(member),
+                    if (member.branch.isNotEmpty) member.branch,
+                    'Đời ${member.generation}',
+                    if (member.birthYear != null || member.deathYear != null)
+                      member.isAlive
+                          ? 'Sinh ${member.birthYear}'
+                          : '${member.birthYear ?? '?'} – ${member.deathYear ?? '?'}',
+                    if (member.province.isNotEmpty) member.province,
+                  ].join(' • '),
+                  style: const TextStyle(
+                    color: AppTheme.inkMuted,
+                    fontSize: HubFontSize.small,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          StatusPill(
+            label: member.isAlive ? 'Còn sống' : 'Đã khuất',
+            backgroundColor: member.isAlive
+                ? HubColors.success(ctx).tint
+                : HubColors.warning(ctx).tint,
+            textColor: member.isAlive
+                ? HubColors.success(ctx).onTint
+                : HubColors.warning(ctx).onTint,
+          ),
+        ],
+      ),
                 if (member.tabooName.isNotEmpty || member.courtesyName.isNotEmpty || member.birthPlace.isNotEmpty) ...[
                   const SizedBox(height: HubSpacing.xs),
                   Text(
@@ -624,7 +723,12 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                   ),
                   const SizedBox(height: HubSpacing.sm),
                 ],
-                ..._familySection(ctx, state, member),
+                ..._familySection(
+                  ctx,
+                  state,
+                  member,
+                  onSelectRelative: onSelectRelative,
+                ),
                 if (!member.isAlive && member.deathAnniversaryLunar != null) ...[
                   SoftSurfaceCard(
                     padding: const EdgeInsets.all(HubSpacing.md),
@@ -842,7 +946,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                           icon: const Icon(Icons.call_rounded, size: 17),
                           label: _fitLabel('Gọi'),
                           onPressed: () {
-                            Navigator.pop(ctx);
+                            if (!embedded) onClose();
                             if (!PlatformCapabilities.canCallPhoneDirect) {
                               if (mounted) {
                                 showHubSnackBar(
@@ -871,7 +975,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                       icon: const Icon(Icons.record_voice_over_outlined, size: 18),
                       label: _fitLabel('Xưng hô với tôi'),
                       onPressed: () {
-                        Navigator.pop(ctx);
+                        if (!embedded) onClose();
                         openKinshipLookup(context, otherId: member.id);
                       },
                     ),
@@ -885,7 +989,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                       icon: const Icon(Icons.favorite_border_rounded, size: 18),
                       label: _fitLabel('Hôn nhân'),
                       onPressed: () {
-                        Navigator.pop(ctx);
+                        if (!embedded) onClose();
                         _showMarriagesSheet(state, member);
                       },
                     ),
@@ -899,7 +1003,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                       icon: const Icon(Icons.person_outline_rounded, size: 18),
                       label: _fitLabel('Xem hồ sơ'),
                       onPressed: () {
-                        Navigator.pop(ctx);
+                        if (!embedded) onClose();
                         openMemberProfile(context, member.id);
                       },
                     ),
@@ -914,7 +1018,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                     onPressed: () {
                       state.setEgoMember(member.id);
                       setState(() => _mode = GenealogyViewMode.egoCentric);
-                      Navigator.pop(ctx);
+                      if (!embedded) onClose();
                     },
                   ),
                 ),
@@ -930,7 +1034,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                             icon: const Icon(Icons.edit_outlined, size: 18),
                             label: _fitLabel('Sửa thông tin'),
                             onPressed: () {
-                              Navigator.pop(ctx);
+                              if (!embedded) onClose();
                               _showSelfEditForm(state, member);
                             },
                           ),
@@ -942,7 +1046,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                           icon: const Icon(Icons.rate_review_outlined, size: 18),
                           label: _fitLabel('Đề nghị sửa'),
                           onPressed: () {
-                            Navigator.pop(ctx);
+                            if (!embedded) onClose();
                             _showChangeRequestForm(appState, member);
                           },
                         ),
@@ -967,7 +1071,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                             icon: const Icon(Icons.child_care_rounded, size: 18),
                             label: _fitLabel('Thêm con'),
                             onPressed: () {
-                              Navigator.pop(ctx);
+                              if (!embedded) onClose();
                               _showQuickAdd(state, member, 'child');
                             },
                           ),
@@ -979,7 +1083,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                           icon: const Icon(Icons.favorite_border_rounded, size: 18),
                           label: _fitLabel(member.isFemale ? 'Thêm chồng' : 'Thêm vợ'),
                           onPressed: () {
-                            Navigator.pop(ctx);
+                            if (!embedded) onClose();
                             _showQuickAdd(state, member, 'spouse');
                           },
                         ),
@@ -996,7 +1100,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                         icon: const Icon(Icons.elderly_rounded, size: 18),
                         label: _fitLabel('Thêm cha'),
                         onPressed: () {
-                          Navigator.pop(ctx);
+                          if (!embedded) onClose();
                           _showQuickAdd(state, member, 'parent');
                         },
                       ),
@@ -1010,7 +1114,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                           icon: const Icon(Icons.edit_outlined, size: 18),
                           label: _fitLabel('Sửa hồ sơ'),
                           onPressed: () {
-                            Navigator.pop(ctx);
+                            if (!embedded) onClose();
                             _showMemberEditorDialog(state, existing: member);
                           },
                         ),
@@ -1034,7 +1138,11 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                               );
                               if (!ok) return;
                               state.removeMember(member.id);
-                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (embedded) {
+                                if (mounted) onClose();
+                              } else {
+                                if (ctx.mounted) onClose();
+                              }
                             },
                           ),
                         ),
@@ -1042,12 +1150,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                     ],
                   ),
                 ],
-              ],
-            ),
-          ),
-        );
-      },
-    );
+    ];
   }
 
   /// Quick add next to a person: a child (father, generation and branch
@@ -1935,297 +2038,596 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
         final currentBranch = state.availableBranches.contains(_selectedBranch)
             ? _selectedBranch
             : 'Tất cả';
+        final selectedMember = _selectedMemberId == null
+            ? null
+            : state.findMember(_selectedMemberId!);
 
-        return Column(
-          children: [
-            // Mode Switcher + Add Member
-            Padding(
-              padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.xs, HubSpacing.md, HubSpacing.xs),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: HubSegmentedBar<GenealogyViewMode>(
-                      value: _mode,
-                      onChanged: (next) => setState(() => _mode = next),
-                      items: const [
-                        (
-                          value: GenealogyViewMode.patrilineal,
-                          label: 'Cây phụ hệ',
-                          icon: Icons.account_tree_rounded,
-                        ),
-                        (
-                          value: GenealogyViewMode.egoCentric,
-                          label: 'Mạng lưới 360°',
-                          icon: Icons.hub_rounded,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: HubSpacing.xs),
-                  IconButton.filledTonal(
-                    tooltip: 'Thêm lựa chọn',
-                    icon: const Icon(Icons.more_horiz_rounded),
-                    onPressed: () => _showTreeMenu(state),
-                  ),
-                  if (FamilyHubScope.maybeOf(context)?.canEditGenealogy ??
-                      true) ...[
-                    const SizedBox(width: HubSpacing.xs),
-                    Material(
-                      color: AppTheme.primaryEmerald,
-                      borderRadius: HubRadius.smAll,
-                      child: InkWell(
-                        onTap: () {
-                          HubHaptics.light();
-                          _showMemberEditorDialog(state);
-                        },
-                        borderRadius: HubRadius.smAll,
-                        child: const SizedBox(
-                          width: 46,
-                          height: 46,
-                          child: Icon(
-                            Icons.person_add_alt_1_rounded,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final availableWidth = constraints.hasBoundedWidth
+                ? constraints.maxWidth
+                : HubLayoutScope.availableWidthOf(context);
+            final isWide = availableWidth >= HubBreakpoints.expanded;
+            final canEdit =
+                FamilyHubScope.maybeOf(context)?.canEditGenealogy ?? true;
 
-            // Search + Branch filter bar (custom HubSelect sheet)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(HubSpacing.md, 0, HubSpacing.md, HubSpacing.xs),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Container(
-                      height: 40,
-                      padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
-                      decoration: BoxDecoration(
-                        color: AppTheme.cardColor(context),
-                        borderRadius: HubRadius.smAll,
-                        border: Border.all(color: AppTheme.border(context)),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.search_rounded,
-                              size: 18, color: AppTheme.muted(context)),
-                          const SizedBox(width: HubSpacing.xs),
-                          Expanded(
-                            child: TextField(
-                              onChanged: (v) => setState(() => _searchQuery = v),
-                              decoration: InputDecoration(
-                                filled: false,
-                                border: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                isDense: true,
-                                contentPadding: EdgeInsets.zero,
-                                hintText: 'Tìm tên',
-                                hintStyle: TextStyle(fontFamily: AppTheme.fontFamily,
-                                  fontSize: HubFontSize.small,
-                                  color: AppTheme.muted(context),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: HubSpacing.xs),
-                  InkWell(
-                    borderRadius: HubRadius.smAll,
-                    onTap: () async {
-                      final picked = await showHubSelectSheet<String>(
-                        context: context,
-                        title: 'Lọc theo Chi / Cành họ',
-                        selectedValue: currentBranch,
-                        options: state.availableBranches
-                            .map((b) => HubSelectOption<String>(
-                                  value: b,
-                                  label: b,
-                                  icon: Icons.account_tree_outlined,
-                                ))
-                            .toList(),
-                      );
-                      if (picked != null && picked.value != null) {
-                        setState(() => _selectedBranch = picked.value!);
-                      }
-                    },
-                    child: Container(
-                      height: 40,
-                      padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
-                      decoration: BoxDecoration(
-                        color: AppTheme.cardColor(context),
-                        borderRadius: HubRadius.smAll,
-                        border: Border.all(color: AppTheme.border(context)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            currentBranch,
-                            style: TextStyle(
-                              fontSize: HubFontSize.caption,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.ink(context),
-                            ),
-                          ),
-                          const SizedBox(width: HubSpacing.xxs),
-                          Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 18,
-                            color: AppTheme.muted(context),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: HubSpacing.xs),
-                  IconButton.filledTonal(
-                    tooltip: 'Lọc người',
-                    isSelected: _lifeFilter != 'all',
-                    icon: const Icon(Icons.filter_list_rounded),
-                    onPressed: () async {
-                      final picked = await showHubSelectSheet<String>(
-                        context: context,
-                        title: 'Lọc người',
-                        selectedValue: _lifeFilter,
-                        searchable: false,
-                        options: const [
-                          HubSelectOption(value: 'all', label: 'Tất cả'),
-                          HubSelectOption(value: 'alive', label: 'Còn sống'),
-                          HubSelectOption(value: 'dead', label: 'Đã khuất'),
-                          HubSelectOption(value: 'gio', label: 'Có giỗ trong tháng âm này'),
-                        ],
-                      );
-                      if (picked?.value != null) setState(() => _lifeFilter = picked!.value!);
-                    },
-                  ),
-                ],
-              ),
-            ),
-            if (matched != null)
-              SizedBox(
-                height: 40,
-                child: matched.isEmpty
-                    ? Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: HubSpacing.md),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text('Không có ai khớp.',
-                              style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context))),
-                        ),
-                      )
-                    : ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.fromLTRB(HubSpacing.md, 0, HubSpacing.md, HubSpacing.xs),
-                        itemCount: matched.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: HubSpacing.xs),
-                        itemBuilder: (_, i) => HubRowAction(
-                          label: '${matched[i].name} · đời ${matched[i].generation}',
-                          outlined: true,
-                          onPressed: () => _showMemberDetails(state, matched[i]),
-                        ),
-                      ),
-              ),
+            final segmentedBar = HubSegmentedBar<GenealogyViewMode>(
+              value: _mode,
+              onChanged: (next) => setState(() => _mode = next),
+              items: const [
+                (
+                  value: GenealogyViewMode.patrilineal,
+                  label: 'Cây phụ hệ',
+                  icon: Icons.account_tree_rounded,
+                ),
+                (
+                  value: GenealogyViewMode.egoCentric,
+                  label: 'Mạng lưới 360°',
+                  icon: Icons.hub_rounded,
+                ),
+              ],
+            );
 
-            // Interactive Zoomable / Pannable Crisp Canvas
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(HubSpacing.md, 0, HubSpacing.md, HubSpacing.md),
-                child: SoftSurfaceCard(
-                  padding: EdgeInsets.zero,
-                  color: AppTheme.subtleBg(context),
-                  child: Stack(
-                    children: [
-                      ClipRRect(
-                        borderRadius: HubRadius.mdAll,
-                        child: RepaintBoundary(
-                          child: LayoutBuilder(builder: (context, box) {
-                          _centerGraph(box.biggest);
-                          return InteractiveViewer(
-                            transformationController: _viewer,
-                            boundaryMargin: const EdgeInsets.all(160),
-                            minScale: 0.45,
-                            maxScale: 2.8,
-                            constrained: false,
-                            child: KeyedSubtree(
-                              key: _graphKey,
-                              child: _mode == GenealogyViewMode.patrilineal
-                                ? PatrilinealTreeWidget(
-                                    members: state.members,
-                                    marriagesOf: state.marriagesOf,
-                                    isAdopted: state.isAdopted,
-                                    hideDivorced: FamilyHubScope.maybeOf(context)
-                                            ?.spaceSettings(AppSpace.clan)
-                                            .hideFormerSpouses ??
-                                        false,
-                                    highlightedIds: highlightIds,
-                                    collapsedIds: shownCollapsed,
-                                    onToggleCollapse: (id) => setState(() {
-                                      if (!_collapsed!.remove(id)) _collapsed!.add(id);
-                                    }),
-                                    largeText: widget.largeText,
-                                    onSelectMember: (m) =>
-                                        _showMemberDetails(state, m),
-                                  )
-                                : EgoNetworkGraphWidget(
-                                    members: state.members,
-                                    egoMemberId: state.egoMemberId,
-                                    largeText: widget.largeText,
-                                    onSelectMember: (m) =>
-                                        _showMemberDetails(state, m),
-                                  ),
-                            ),
-                          );
-                          }),
-                        ),
-                      ),
-                      Positioned(
-                        right: 12,
-                        bottom: 12,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: HubSpacing.sm,
-                            vertical: HubSpacing.xxs,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.cardColor(context)
-                                .withValues(alpha: 0.92),
-                            borderRadius: HubRadius.pillAll,
-                            border: Border.all(color: AppTheme.border(context)),
-                            boxShadow: AppTheme.isDark(context)
-                                ? const []
-                                : AppTheme.softShadow,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.pinch_rounded,
-                                  size: 14, color: AppTheme.muted(context)),
-                              const SizedBox(width: HubSpacing.xxs),
-                              Text(
-                                'Chạm vào người để xem',
-                                style: TextStyle(
-                                  fontSize: HubFontSize.caption,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppTheme.muted(context),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
+            final moreButton = IconButton.filledTonal(
+              tooltip: 'Thêm lựa chọn',
+              icon: const Icon(Icons.more_horiz_rounded),
+              onPressed: () => _showTreeMenu(state),
+            );
+
+            final addButton = Material(
+              color: AppTheme.primaryEmerald,
+              borderRadius: HubRadius.smAll,
+              child: InkWell(
+                onTap: () {
+                  HubHaptics.light();
+                  _showMemberEditorDialog(state);
+                },
+                borderRadius: HubRadius.smAll,
+                child: const SizedBox(
+                  width: 46,
+                  height: 46,
+                  child: Icon(
+                    Icons.person_add_alt_1_rounded,
+                    color: Colors.white,
+                    size: 20,
                   ),
                 ),
               ),
-            ),
-          ],
+            );
+
+            final searchBox = Container(
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
+              decoration: BoxDecoration(
+                color: AppTheme.cardColor(context),
+                borderRadius: HubRadius.smAll,
+                border: Border.all(color: AppTheme.border(context)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.search_rounded,
+                      size: 18, color: AppTheme.muted(context)),
+                  const SizedBox(width: HubSpacing.xs),
+                  Expanded(
+                    child: TextField(
+                      controller: _searchCtrl,
+                      onChanged: (v) => setState(() => _searchQuery = v),
+                      onSubmitted: (_) {
+                        if (matched != null && matched.isNotEmpty) {
+                          _openMemberDetails(
+                            state,
+                            matched.first,
+                            isWide: isWide,
+                          );
+                        }
+                      },
+                      decoration: InputDecoration(
+                        filled: false,
+                        border: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        isDense: true,
+                        contentPadding: EdgeInsets.zero,
+                        hintText: 'Tìm tên',
+                        hintStyle: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: HubFontSize.small,
+                          color: AppTheme.muted(context),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+
+            final branchDropdown = InkWell(
+              borderRadius: HubRadius.smAll,
+              onTap: () async {
+                final picked = await showHubSelectSheet<String>(
+                  context: context,
+                  title: 'Lọc theo Chi / Cành họ',
+                  selectedValue: currentBranch,
+                  options: state.availableBranches
+                      .map((b) => HubSelectOption<String>(
+                            value: b,
+                            label: b,
+                            icon: Icons.account_tree_outlined,
+                          ))
+                      .toList(),
+                );
+                if (picked != null && picked.value != null) {
+                  setState(() => _selectedBranch = picked.value!);
+                }
+              },
+              child: Container(
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
+                decoration: BoxDecoration(
+                  color: AppTheme.cardColor(context),
+                  borderRadius: HubRadius.smAll,
+                  border: Border.all(color: AppTheme.border(context)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 160),
+                      child: Text(
+                        currentBranch,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: HubFontSize.caption,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.ink(context),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: HubSpacing.xxs),
+                    Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 18,
+                      color: AppTheme.muted(context),
+                    ),
+                  ],
+                ),
+              ),
+            );
+
+            final filterButton = IconButton.filledTonal(
+              tooltip: 'Lọc người',
+              isSelected: _lifeFilter != 'all',
+              icon: const Icon(Icons.filter_list_rounded),
+              onPressed: () async {
+                final picked = await showHubSelectSheet<String>(
+                  context: context,
+                  title: 'Lọc người',
+                  selectedValue: _lifeFilter,
+                  searchable: false,
+                  options: const [
+                    HubSelectOption(value: 'all', label: 'Tất cả'),
+                    HubSelectOption(value: 'alive', label: 'Còn sống'),
+                    HubSelectOption(value: 'dead', label: 'Đã khuất'),
+                    HubSelectOption(
+                        value: 'gio', label: 'Có giỗ trong tháng âm này'),
+                  ],
+                );
+                if (picked?.value != null) {
+                  setState(() => _lifeFilter = picked!.value!);
+                }
+              },
+            );
+
+            final List<Widget> toolbarRows;
+            if (!isWide) {
+              toolbarRows = [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    HubSpacing.md,
+                    HubSpacing.xs,
+                    HubSpacing.md,
+                    HubSpacing.xs,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(child: segmentedBar),
+                      const SizedBox(width: HubSpacing.xs),
+                      moreButton,
+                      if (canEdit) ...[
+                        const SizedBox(width: HubSpacing.xs),
+                        addButton,
+                      ],
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    HubSpacing.md,
+                    0,
+                    HubSpacing.md,
+                    HubSpacing.xs,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(child: searchBox),
+                      const SizedBox(width: HubSpacing.xs),
+                      branchDropdown,
+                      const SizedBox(width: HubSpacing.xs),
+                      filterButton,
+                    ],
+                  ),
+                ),
+              ];
+            } else if (availableWidth >= 1060) {
+              toolbarRows = [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    HubSpacing.md,
+                    HubSpacing.xs,
+                    HubSpacing.md,
+                    HubSpacing.xs,
+                  ),
+                  child: Row(
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 320),
+                        child: segmentedBar,
+                      ),
+                      const SizedBox(width: HubSpacing.sm),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 280),
+                        child: searchBox,
+                      ),
+                      const SizedBox(width: HubSpacing.xs),
+                      branchDropdown,
+                      const SizedBox(width: HubSpacing.xs),
+                      filterButton,
+                      const Spacer(),
+                      moreButton,
+                      if (canEdit) ...[
+                        const SizedBox(width: HubSpacing.xs),
+                        addButton,
+                      ],
+                    ],
+                  ),
+                ),
+              ];
+            } else {
+              toolbarRows = [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    HubSpacing.md,
+                    HubSpacing.xs,
+                    HubSpacing.md,
+                    HubSpacing.xs,
+                  ),
+                  child: Row(
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 360),
+                        child: segmentedBar,
+                      ),
+                      const Spacer(),
+                      moreButton,
+                      if (canEdit) ...[
+                        const SizedBox(width: HubSpacing.xs),
+                        addButton,
+                      ],
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    HubSpacing.md,
+                    0,
+                    HubSpacing.md,
+                    HubSpacing.xs,
+                  ),
+                  child: Row(
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 320),
+                        child: searchBox,
+                      ),
+                      const SizedBox(width: HubSpacing.xs),
+                      branchDropdown,
+                      const SizedBox(width: HubSpacing.xs),
+                      filterButton,
+                    ],
+                  ),
+                ),
+              ];
+            }
+
+            final canvasWidget = Padding(
+              padding: const EdgeInsets.fromLTRB(
+                HubSpacing.md,
+                0,
+                HubSpacing.md,
+                HubSpacing.md,
+              ),
+              child: SoftSurfaceCard(
+                padding: EdgeInsets.zero,
+                color: AppTheme.subtleBg(context),
+                child: Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: HubRadius.mdAll,
+                      child: RepaintBoundary(
+                        child: LayoutBuilder(
+                          builder: (context, box) {
+                            _lastCanvasSize = box.biggest;
+                            _centerGraph(box.biggest);
+                            return InteractiveViewer(
+                              transformationController: _viewer,
+                              boundaryMargin: const EdgeInsets.all(160),
+                              minScale: 0.45,
+                              maxScale: 2.8,
+                              constrained: false,
+                              child: KeyedSubtree(
+                                key: _graphKey,
+                                child: _mode == GenealogyViewMode.patrilineal
+                                    ? PatrilinealTreeWidget(
+                                        members: state.members,
+                                        marriagesOf: state.marriagesOf,
+                                        isAdopted: state.isAdopted,
+                                        hideDivorced:
+                                            FamilyHubScope.maybeOf(context)
+                                                    ?.spaceSettings(
+                                                        AppSpace.clan)
+                                                    .hideFormerSpouses ??
+                                                false,
+                                        highlightedIds: highlightIds,
+                                        selectedMemberId: isWide
+                                            ? selectedMember?.id
+                                            : null,
+                                        collapsedIds: shownCollapsed,
+                                        onToggleCollapse: (id) => setState(() {
+                                          if (!_collapsed!.remove(id)) {
+                                            _collapsed!.add(id);
+                                          }
+                                        }),
+                                        largeText: widget.largeText,
+                                        onSelectMember: (m) =>
+                                            _openMemberDetails(
+                                          state,
+                                          m,
+                                          isWide: isWide,
+                                        ),
+                                      )
+                                    : EgoNetworkGraphWidget(
+                                        members: state.members,
+                                        egoMemberId: state.egoMemberId,
+                                        selectedMemberId: isWide
+                                            ? selectedMember?.id
+                                            : null,
+                                        largeText: widget.largeText,
+                                        onSelectMember: (m) =>
+                                            _openMemberDetails(
+                                          state,
+                                          m,
+                                          isWide: isWide,
+                                        ),
+                                      ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 12,
+                      bottom: 12,
+                      child: isWide
+                          ? SoftSurfaceCard(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: HubSpacing.xxs,
+                                vertical: 2,
+                              ),
+                              borderRadius: HubRadius.pillAll,
+                              color: AppTheme.cardColor(context)
+                                  .withValues(alpha: 0.92),
+                              boxShadow: AppTheme.isDark(context)
+                                  ? const []
+                                  : AppTheme.softShadow,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Thu nhỏ',
+                                    visualDensity: VisualDensity.compact,
+                                    icon: const Icon(Icons.remove_rounded,
+                                        size: 18),
+                                    onPressed: () => _zoomBy(0.85),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Đặt giữa',
+                                    visualDensity: VisualDensity.compact,
+                                    icon: const Icon(
+                                        Icons.center_focus_strong_rounded,
+                                        size: 18),
+                                    onPressed: _resetCenter,
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Phóng to',
+                                    visualDensity: VisualDensity.compact,
+                                    icon:
+                                        const Icon(Icons.add_rounded, size: 18),
+                                    onPressed: () => _zoomBy(1.2),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: HubSpacing.sm,
+                                vertical: HubSpacing.xxs,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppTheme.cardColor(context)
+                                    .withValues(alpha: 0.92),
+                                borderRadius: HubRadius.pillAll,
+                                border:
+                                    Border.all(color: AppTheme.border(context)),
+                                boxShadow: AppTheme.isDark(context)
+                                    ? const []
+                                    : AppTheme.softShadow,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.pinch_rounded,
+                                      size: 14, color: AppTheme.muted(context)),
+                                  const SizedBox(width: HubSpacing.xxs),
+                                  Text(
+                                    'Chạm vào người để xem',
+                                    style: TextStyle(
+                                      fontSize: HubFontSize.caption,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.muted(context),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+
+            return HubEscShortcut(
+              enabled: isWide && selectedMember != null,
+              trapFocusScope: false,
+              onEscape: () => setState(() => _selectedMemberId = null),
+              child: Column(
+                children: [
+                  ...toolbarRows,
+                  if (matched != null)
+                    SizedBox(
+                      height: 40,
+                      child: matched.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: HubSpacing.md),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text('Không có ai khớp.',
+                                    style: TextStyle(
+                                        fontSize: HubFontSize.small,
+                                        color: AppTheme.muted(context))),
+                              ),
+                            )
+                          : ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.fromLTRB(
+                                  HubSpacing.md, 0, HubSpacing.md, HubSpacing.xs),
+                              itemCount: matched.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(width: HubSpacing.xs),
+                              itemBuilder: (_, i) => HubRowAction(
+                                label:
+                                    '${matched[i].name} · đời ${matched[i].generation}',
+                                outlined: true,
+                                onPressed: () => _openMemberDetails(
+                                  state,
+                                  matched[i],
+                                  isWide: isWide,
+                                ),
+                              ),
+                            ),
+                    ),
+                  Expanded(
+                    child: isWide && selectedMember != null
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: canvasWidget),
+                              const VerticalDivider(width: 1, thickness: 1),
+                              HubEscShortcut(
+                                enabled: true,
+                                trapFocusScope: true,
+                                onEscape: () =>
+                                    setState(() => _selectedMemberId = null),
+                                child: SizedBox(
+                                  width: availableWidth >= HubBreakpoints.large
+                                      ? 380.0
+                                      : 350.0,
+                                  child: Material(
+                                    color: AppTheme.cardColor(context),
+                                    child: Builder(
+                                      builder: (panelCtx) => Column(
+                                        children: [
+                                          Padding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                              HubSpacing.md,
+                                              HubSpacing.sm,
+                                              HubSpacing.xs,
+                                              HubSpacing.sm,
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    'Chi tiết thành viên',
+                                                    style: TextStyle(
+                                                      fontSize:
+                                                          HubFontSize.title,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: AppTheme.ink(
+                                                          panelCtx),
+                                                    ),
+                                                  ),
+                                                ),
+                                                IconButton(
+                                                  icon: const Icon(
+                                                      Icons.close_rounded),
+                                                  tooltip: 'Đóng',
+                                                  onPressed: () => setState(() =>
+                                                      _selectedMemberId = null),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const Divider(height: 1),
+                                          Expanded(
+                                            child: SingleChildScrollView(
+                                              padding: const EdgeInsets.all(
+                                                  HubSpacing.md),
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children:
+                                                    _buildMemberDetailsBody(
+                                                  panelCtx,
+                                                  state,
+                                                  selectedMember,
+                                                  embedded: true,
+                                                  onClose: () => setState(() =>
+                                                      _selectedMemberId = null),
+                                                  onSelectRelative: (other) =>
+                                                      setState(() =>
+                                                          _selectedMemberId =
+                                                              other.id),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        : canvasWidget,
+                  ),
+                ],
+              ),
+            );
+          },
         );
       },
     );

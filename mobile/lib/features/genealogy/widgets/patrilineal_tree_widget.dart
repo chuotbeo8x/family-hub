@@ -9,6 +9,7 @@ import 'spouse_palette.dart';
 class PatrilinealTreeWidget extends StatelessWidget {
   final List<ClanMember> members;
   final Set<String>? highlightedIds;
+  final String? selectedMemberId;
   final void Function(ClanMember member)? onSelectMember;
   final bool largeText;
 
@@ -30,6 +31,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
     super.key,
     this.members = const [],
     this.highlightedIds,
+    this.selectedMemberId,
     this.onSelectMember,
     this.largeText = false,
     this.marriagesOf,
@@ -246,6 +248,8 @@ class PatrilinealTreeWidget extends StatelessWidget {
     }
 
     final dark = AppTheme.isDark(context);
+    final isSelected =
+        selectedMemberId != null && selectedMemberId == member.id;
     return Opacity(
       opacity: isHighlighted ? 1.0 : 0.32,
       // Screen readers announce the person instead of reading every label
@@ -261,39 +265,48 @@ class PatrilinealTreeWidget extends StatelessWidget {
                 '${marriages.take(3).map((m) => m.person.name).join(', ')}',
         ].join(', '),
         hint: onSelectMember == null ? null : 'Mở hồ sơ',
-        child: GestureDetector(
-        onTap: onSelectMember == null ? null : () => onSelectMember!(member),
-        child: Container(
-          width: cardWidth,
-          padding: const EdgeInsets.all(HubSpacing.md),
+        child: DecoratedBox(
           decoration: BoxDecoration(
-            gradient: isRoot
-                ? const LinearGradient(
-                    colors: [AppTheme.primaryDeepPine, Color(0xFF1E3A5F)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : null,
-            color: isRoot
-                ? null
-                : (isSelf
-                    ? AppTheme.tintEmerald(context)
-                    : AppTheme.cardColor(context)),
             borderRadius: HubRadius.mdAll,
-            border: Border.all(
-              color: isRoot
-                  ? AppTheme.inkBody
-                  : (isSelf
-                      ? AppTheme.primaryEmerald
-                      : (member.isAlive
-                          ? AppTheme.border(context)
-                          : const Color(0xFFF59E0B))),
-              width: isSelf ? 1.8 : 1.2,
-            ),
             boxShadow: isRoot
                 ? AppTheme.coloredShadow(AppTheme.primaryDeepPine)
                 : (dark ? const [] : AppTheme.softShadow),
           ),
+          child: HubClickable(
+            borderRadius: HubRadius.mdAll,
+            onTap: onSelectMember == null ? null : () => onSelectMember!(member),
+            child: Container(
+              width: cardWidth,
+              padding: const EdgeInsets.all(HubSpacing.md),
+              decoration: BoxDecoration(
+                gradient: isRoot
+                    ? const LinearGradient(
+                        colors: [AppTheme.primaryDeepPine, Color(0xFF1E3A5F)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      )
+                    : null,
+                color: isRoot
+                    ? null
+                    : (isSelf
+                        ? AppTheme.tintEmerald(context)
+                        : AppTheme.cardColor(context)),
+                borderRadius: HubRadius.mdAll,
+                border: Border.all(
+                  color: isSelected
+                      ? (isRoot
+                          ? const Color(0xFFFDE68A)
+                          : AppTheme.primaryEmerald)
+                      : (isRoot
+                          ? AppTheme.inkBody
+                          : (isSelf
+                              ? AppTheme.primaryEmerald
+                              : (member.isAlive
+                                  ? AppTheme.border(context)
+                                  : const Color(0xFFF59E0B)))),
+                  width: isSelected ? 2.4 : (isSelf ? 1.8 : 1.2),
+                ),
+              ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -385,7 +398,8 @@ class PatrilinealTreeWidget extends StatelessWidget {
               ),
               for (final mar in marriages.take(3)) ...[
                 const SizedBox(height: HubSpacing.xs),
-                GestureDetector(
+                HubClickable(
+                  borderRadius: HubRadius.xsAll,
                   onTap: onSelectMember == null
                       ? null
                       : () => onSelectMember!(mar.person),
@@ -396,13 +410,16 @@ class PatrilinealTreeWidget extends StatelessWidget {
                         ? spouseOrdinal(mar.index, allMarriages.length, female: mar.person.isFemale)
                         : null,
                     colors: spouseColors(context, mar.index),
+                    selected: selectedMemberId != null &&
+                        selectedMemberId == mar.person.id,
                   ),
                 ),
               ],
             ],
           ),
         ),
-      ),
+          ),
+        ),
       ),
     );
   }
@@ -460,11 +477,13 @@ class _SpousePill extends StatelessWidget {
   /// "Vợ cả", "Vợ hai"… when there is more than one spouse.
   final String? label;
   final ({Color tint, Color onTint}) colors;
+  final bool selected;
   const _SpousePill({
     required this.name,
     required this.status,
     required this.colors,
     this.label,
+    this.selected = false,
   });
 
   @override
@@ -481,6 +500,14 @@ class _SpousePill extends StatelessWidget {
             ? Colors.transparent
             : (widowed ? AppTheme.subtleBg(context) : colors.tint),
         borderRadius: HubRadius.xsAll,
+        border: selected
+            ? Border.all(
+                color: divorced || widowed
+                    ? AppTheme.primaryEmerald
+                    : colors.onTint,
+                width: 1.8,
+              )
+            : null,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
