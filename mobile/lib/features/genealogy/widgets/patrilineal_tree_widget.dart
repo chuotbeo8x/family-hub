@@ -34,7 +34,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
   /// Wide card widths with headroom for real names (a four-word name like
   /// "Nguyễn Thị Phương Thảo" fits on one line at both text sizes, even
   /// with the selected border).
-  static const double wideCardWidth = 240.0;
+  static const double wideCardWidth = 244.0;
   static const double wideCardWidthLarge = 272.0;
 
   const PatrilinealTreeWidget({

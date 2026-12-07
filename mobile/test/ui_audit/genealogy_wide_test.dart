@@ -283,7 +283,7 @@ void main() {
       await pumpHost(t, state, GenealogyDualView(state: state.genealogy), ValueKey('gen-wide-$size'));
 
       expect(t.widget<PatrilinealTreeWidget>(find.byType(PatrilinealTreeWidget)).wideCards, isTrue);
-      expect(cardWidth(t, 'Nguyễn Khắc Cường'), 240.0);
+      expect(cardWidth(t, 'Nguyễn Khắc Cường'), 244.0);
       expectNoTruncation(t, PatrilinealTreeWidget);
       for (final name in ['Nguyễn Khắc Khởi', 'Nguyễn Khắc Trưởng', 'Nguyễn Khắc Cường', 'Trần Thị Mai']) {
         final tip = find.ancestor(of: inTree(find.text(name)).first, matching: find.byType(Tooltip)).first;
@@ -330,7 +330,7 @@ void main() {
       final cases = <(Widget, double)>[
         (
           PatrilinealTreeWidget(members: members, wideCards: true, largeText: large, selectedMemberId: 'c'),
-          large ? 272.0 : 240.0,
+          large ? 272.0 : 244.0,
         ),
         (
           EgoNetworkGraphWidget(members: members, egoMemberId: 'r', wideCards: true, largeText: large, selectedMemberId: 'c'),
