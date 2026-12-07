@@ -509,7 +509,10 @@ void main() {
         t,
         viewport: const Size(1440, 900),
         sidebarWidth: 240,
-        detailPane: const Text('Chi tiet 1440'),
+        detailPane: const Focus(
+          autofocus: true,
+          child: Text('Chi tiet 1440'),
+        ),
         onCloseDetail: () => closed = true,
         onSplitSeen: (s) => seenSplit = s,
       );
@@ -539,6 +542,232 @@ void main() {
       expect(find.byType(VerticalDivider), findsNothing);
       expect(find.text('Chi tiet an'), findsNothing);
     });
+
+    testWidgets(
+        'cung cap dung HubLayoutScope.maybeWidthOf o nhanh 1 cot va 2 cot trai/phai',
+        (t) async {
+      // 1 cot tai 390x844 -> availableWidth = 390.
+      double? listScope;
+      double? detailScope;
+      setViewport(t, const Size(390, 844));
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HubListDetail(
+              listBuilder: (ctx, isSplit) {
+                listScope = HubLayoutScope.maybeWidthOf(ctx);
+                return const SizedBox.shrink();
+              },
+              detailPane: Builder(
+                builder: (ctx) {
+                  detailScope = HubLayoutScope.maybeWidthOf(ctx);
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(listScope, 390.0);
+      expect(detailScope, isNull);
+
+      // 2 cot tai 1180x820 doc lap -> trai 340, phai 1180 - 340 - 1 = 839.
+      listScope = null;
+      detailScope = null;
+      setViewport(t, const Size(1180, 820));
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HubListDetail(
+              listBuilder: (ctx, isSplit) {
+                listScope = HubLayoutScope.maybeWidthOf(ctx);
+                return const SizedBox.shrink();
+              },
+              detailPane: Builder(
+                builder: (ctx) {
+                  detailScope = HubLayoutScope.maybeWidthOf(ctx);
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(listScope, 340.0);
+      expect(detailScope, 1180.0 - 340.0 - 1.0);
+
+      // 2 cot tai 1440x900 doc lap -> trai 380, phai 1440 - 380 - 1 = 1059.
+      listScope = null;
+      detailScope = null;
+      setViewport(t, const Size(1440, 900));
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HubListDetail(
+              listBuilder: (ctx, isSplit) {
+                listScope = HubLayoutScope.maybeWidthOf(ctx);
+                return const SizedBox.shrink();
+              },
+              detailPane: Builder(
+                builder: (ctx) {
+                  detailScope = HubLayoutScope.maybeWidthOf(ctx);
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(listScope, 380.0);
+      expect(detailScope, 1440.0 - 380.0 - 1.0);
+    });
+
+    testWidgets(
+        'khong overflow khi splitBreakpoint tuy bien nho hon expandedListWidth (300 tai 320px)',
+        (t) async {
+      double? leftScope;
+      double? rightScope;
+      setViewport(t, const Size(390, 844));
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 320,
+                height: 500,
+                child: HubListDetail(
+                  splitBreakpoint: 300,
+                  listBuilder: (ctx, isSplit) {
+                    leftScope = HubLayoutScope.maybeWidthOf(ctx);
+                    return Container(
+                      key: const Key('clamped-list-pane'),
+                      child: const Text('Danh sach hep'),
+                    );
+                  },
+                  detailPane: Builder(
+                    builder: (ctx) {
+                      rightScope = HubLayoutScope.maybeWidthOf(ctx);
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(t.takeException(), isNull);
+      expect(t.getSize(find.byKey(const Key('clamped-list-pane'))).width, 319.0);
+      expect(leftScope, 319.0);
+      expect(rightScope, 0.0);
+    });
+
+    testWidgets(
+        'nhan Tab trong HubListDetail di chuyen duoc ra widget ben ngoai, khong bi nhot',
+        (t) async {
+      setViewport(t, const Size(1180, 820));
+      final sidebarFocus = FocusNode();
+      final listFocus = FocusNode();
+      final detailFocus = FocusNode();
+      addTearDown(() {
+        sidebarFocus.dispose();
+        listFocus.dispose();
+        detailFocus.dispose();
+      });
+
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Row(
+              children: [
+                SizedBox(
+                  width: 220,
+                  child: OutlinedButton(
+                    focusNode: sidebarFocus,
+                    onPressed: () {},
+                    child: const Text('Sidebar'),
+                  ),
+                ),
+                Expanded(
+                  child: HubListDetail(
+                    onCloseDetail: () {},
+                    listBuilder: (_, __) => OutlinedButton(
+                      focusNode: listFocus,
+                      autofocus: true,
+                      onPressed: () {},
+                      child: const Text('Nut danh sach'),
+                    ),
+                    detailPane: OutlinedButton(
+                      focusNode: detailFocus,
+                      onPressed: () {},
+                      child: const Text('Nut chi tiet'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(listFocus.hasPrimaryFocus, isTrue);
+
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      await t.pump();
+      expect(detailFocus.hasPrimaryFocus, isTrue);
+
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      await t.pump();
+      expect(sidebarFocus.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets(
+        'thay doi onCloseDetail giua null va non-null khong remount hay mat chu dang nhap',
+        (t) async {
+      setViewport(t, const Size(1180, 820));
+      var showDetail = false;
+      late StateSetter updateParent;
+
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) {
+                updateParent = setState;
+                return HubListDetail(
+                  listBuilder: (_, __) => const _StatefulListInput(),
+                  detailPane: showDetail ? const Text('Chi tiet moi') : null,
+                  onCloseDetail: showDetail
+                      ? () => setState(() => showDetail = false)
+                      : null,
+                );
+              },
+            ),
+          ),
+        ),
+      );
+
+      await t.enterText(find.byKey(const Key('list-search-input')), 'Gia ky');
+      await t.pump();
+      expect(find.text('Gia ky'), findsOneWidget);
+
+      updateParent(() => showDetail = true);
+      await t.pump();
+      expect(find.text('Chi tiet moi'), findsOneWidget);
+      final afterOpen = t.widget<TextField>(
+        find.byKey(const Key('list-search-input')),
+      );
+      expect(afterOpen.controller?.text, 'Gia ky');
+
+      updateParent(() => showDetail = false);
+      await t.pump();
+      final afterClose = t.widget<TextField>(
+        find.byKey(const Key('list-search-input')),
+      );
+      expect(afterClose.controller?.text, 'Gia ky');
+    });
   });
 
   group('showHubAdaptiveSheet', () {
@@ -546,7 +775,9 @@ void main() {
       WidgetTester t, {
       required Size viewport,
       double dialogMaxWidth = 520,
+      double sheetMaxWidth = HubBreakpoints.maxFormWidth,
       bool barrierDismissible = true,
+      Widget? child,
     }) async {
       setViewport(t, viewport);
       await t.pumpWidget(
@@ -558,13 +789,16 @@ void main() {
                   showHubAdaptiveSheet<void>(
                     context: context,
                     dialogMaxWidth: dialogMaxWidth,
+                    sheetMaxWidth: sheetMaxWidth,
                     barrierDismissible: barrierDismissible,
-                    builder: (_) => const SizedBox(
-                      key: Key('adaptive-sheet-body'),
-                      width: 1000,
-                      height: 200,
-                      child: Text('Noi dung sheet'),
-                    ),
+                    builder: (_) =>
+                        child ??
+                        const SizedBox(
+                          key: Key('adaptive-sheet-body'),
+                          width: 1000,
+                          height: 200,
+                          child: Text('Noi dung sheet'),
+                        ),
                   );
                 },
                 child: const Text('Mo sheet'),
@@ -604,6 +838,32 @@ void main() {
       }
     });
 
+    testWidgets(
+        '800x600 va 820x1180 voi dialogMaxWidth=420 bi gioi han <= 420, va sheetMaxWidth=700 bi kep tran <= 560',
+        (t) async {
+      for (final size in [const Size(800, 600), const Size(820, 1180)]) {
+        await openSheet(t, viewport: size, dialogMaxWidth: 420);
+        expect(find.byType(BottomSheet), findsOneWidget, reason: '$size');
+        expect(
+          t.getSize(find.byKey(const Key('adaptive-sheet-body'))).width,
+          lessThanOrEqualTo(420.0),
+          reason: 'dialogMaxWidth=420 at $size',
+        );
+        Navigator.of(t.element(find.byType(BottomSheet))).pop();
+        await t.pumpAndSettle();
+
+        await openSheet(t, viewport: size, sheetMaxWidth: 700);
+        expect(find.byType(BottomSheet), findsOneWidget, reason: '$size');
+        expect(
+          t.getSize(find.byKey(const Key('adaptive-sheet-body'))).width,
+          lessThanOrEqualTo(560.0),
+          reason: 'sheetMaxWidth=700 clamped at $size',
+        );
+        Navigator.of(t.element(find.byType(BottomSheet))).pop();
+        await t.pumpAndSettle();
+      }
+    });
+
     testWidgets('840x820, 1180x820 va 1440x900 mo Dialog (khong AlertDialog), <= dialogMaxWidth, Esc dong khi barrierDismissible=true',
         (t) async {
       for (final size in [
@@ -632,6 +892,69 @@ void main() {
       }
     });
 
+    testWidgets(
+        '1180x820: Dialog chi co Text dong duoc bang Esc, Dialog co TextField(autofocus: true) giu focus',
+        (t) async {
+      // Dialog chi co Text (khong co nut/TextField).
+      await openSheet(
+        t,
+        viewport: const Size(1180, 820),
+        child: const Padding(
+          padding: EdgeInsets.all(16),
+          child: Text('Chi co chu'),
+        ),
+      );
+      expect(find.byType(Dialog), findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+
+      // Dialog co TextField(autofocus: true).
+      final inputFocus = FocusNode();
+      final inputCtrl = TextEditingController();
+      addTearDown(() {
+        inputFocus.dispose();
+        inputCtrl.dispose();
+      });
+      await openSheet(
+        t,
+        viewport: const Size(1180, 820),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: TextField(
+            key: const Key('dialog-autofocus-input'),
+            controller: inputCtrl,
+            focusNode: inputFocus,
+            autofocus: true,
+          ),
+        ),
+      );
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(inputFocus.hasPrimaryFocus, isTrue);
+
+      // Khi dang composing IME trong Dialog -> Esc khong duoc dong Dialog.
+      inputCtrl.value = const TextEditingValue(
+        text: 'an',
+        selection: TextSelection.collapsed(offset: 2),
+        composing: TextRange(start: 0, end: 2),
+      );
+      await t.pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+
+      // Het composing -> Esc dong Dialog binh thuong.
+      inputCtrl.value = const TextEditingValue(
+        text: 'an',
+        selection: TextSelection.collapsed(offset: 2),
+        composing: TextRange.empty,
+      );
+      await t.pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+    });
+
     testWidgets('1180x820 khong tu dong bang Esc khi barrierDismissible=false',
         (t) async {
       await openSheet(
@@ -644,6 +967,134 @@ void main() {
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pumpAndSettle();
       expect(find.byType(Dialog), findsOneWidget);
+    });
+  });
+
+  group('Fallback unbounded width (Minor #1)', () {
+    testWidgets(
+        'HubContentFrame, HubListDetail va HubPage trong SingleChildScrollView ngang khong loi va dung fallback',
+        (t) async {
+      // HubContentFrame trong SingleChildScrollView ngang + HubLayoutScope(640).
+      setViewport(t, const Size(1180, 820));
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HubLayoutScope(
+              availableWidth: 640,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: HubContentFrame(
+                  maxWidth: 720,
+                  child: Container(
+                    key: const Key('unbounded-content-frame'),
+                    height: 80,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(t.takeException(), isNull);
+      expect(
+        t.getSize(find.byKey(const Key('unbounded-content-frame'))).width,
+        640.0,
+      );
+
+      // HubListDetail trong SingleChildScrollView ngang + HubLayoutScope(1000).
+      double? unboundedLeftScope;
+      double? unboundedRightScope;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HubLayoutScope(
+              availableWidth: 1000,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: HubListDetail(
+                  listBuilder: (ctx, isSplit) {
+                    unboundedLeftScope = HubLayoutScope.maybeWidthOf(ctx);
+                    return Container(
+                      key: const Key('unbounded-list-pane'),
+                      child: const Text('Danh sach'),
+                    );
+                  },
+                  detailPane: Builder(
+                    builder: (ctx) {
+                      unboundedRightScope = HubLayoutScope.maybeWidthOf(ctx);
+                      return const Text('Chi tiet');
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(t.takeException(), isNull);
+      expect(
+        t.getSize(find.byKey(const Key('unbounded-list-pane'))).width,
+        340.0,
+      );
+      expect(unboundedLeftScope, 340.0);
+      expect(unboundedRightScope, 1000.0 - 340.0 - 1.0);
+
+      // HubPage trong SingleChildScrollView ngang + HubLayoutScope(960).
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HubLayoutScope(
+              availableWidth: 960,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: HubPage(
+                  children: [
+                    Container(
+                      key: const Key('unbounded-hub-page-item'),
+                      height: 80,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(t.takeException(), isNull);
+      final pageItemRect =
+          t.getRect(find.byKey(const Key('unbounded-hub-page-item')));
+      expect(pageItemRect.width, 720.0);
+      expect(pageItemRect.left, (960.0 - 720.0) / 2);
+
+      // HubListDetail 1 cot trong SingleChildScrollView ngang + HubLayoutScope(500).
+      double? singleScope;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HubLayoutScope(
+              availableWidth: 500,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: HubListDetail(
+                  listBuilder: (ctx, isSplit) {
+                    singleScope = HubLayoutScope.maybeWidthOf(ctx);
+                    return Container(
+                      key: const Key('unbounded-single-pane'),
+                      child: const Text('Danh sach 1 cot'),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(t.takeException(), isNull);
+      expect(singleScope, 500.0);
+      expect(
+        t.getSize(find.byKey(const Key('unbounded-single-pane'))).width,
+        500.0,
+      );
     });
   });
 
@@ -715,20 +1166,183 @@ void main() {
       expect(tapped, isTrue);
     });
 
-    testWidgets('HubEscShortcut bat phim Escape goi onEscape', (t) async {
-      var escaped = false;
+    testWidgets(
+        'HubClickable reset _hovered ve false khi chuyen sang onTap: null luc dang hover',
+        (t) async {
+      var enabled = true;
+      late StateSetter updateState;
+
       await t.pumpWidget(
         MaterialApp(
-          home: HubEscShortcut(
-            onEscape: () => escaped = true,
-            child: const Text('Khung'),
+          home: Scaffold(
+            body: Center(
+              child: StatefulBuilder(
+                builder: (context, setState) {
+                  updateState = setState;
+                  return HubClickable(
+                    borderRadius: HubRadius.smAll,
+                    onTap: enabled ? () {} : null,
+                    child: const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: Text('Nut hover'),
+                    ),
+                  );
+                },
+              ),
+            ),
           ),
         ),
       );
+
+      final gesture = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.addPointer(location: Offset.zero);
+      addTearDown(gesture.removePointer);
+      await gesture.moveTo(t.getCenter(find.text('Nut hover')));
+      await t.pump();
+
+      final hoveredFg = t
+          .widget<AnimatedContainer>(
+            find.descendant(
+              of: find.byType(HubClickable),
+              matching: find.byType(AnimatedContainer),
+            ),
+          )
+          .foregroundDecoration as BoxDecoration?;
+      expect(hoveredFg?.color?.a, greaterThan(0));
+
+      // Chuyen sang disabled khi con tro van o ben trong.
+      updateState(() => enabled = false);
+      await t.pump();
+      final disabledFg = t
+          .widget<AnimatedContainer>(
+            find.descendant(
+              of: find.byType(HubClickable),
+              matching: find.byType(AnimatedContainer),
+            ),
+          )
+          .foregroundDecoration as BoxDecoration?;
+      expect(disabledFg?.color, Colors.transparent);
+
+      // Di chuyen chuot ra ngoai khi dang disabled, sau do bat lai: khong bi ket hover.
+      await gesture.moveTo(Offset.zero);
+      await t.pump();
+      updateState(() => enabled = true);
+      await t.pump();
+      final reenabledFg = t
+          .widget<AnimatedContainer>(
+            find.descendant(
+              of: find.byType(HubClickable),
+              matching: find.byType(AnimatedContainer),
+            ),
+          )
+          .foregroundDecoration as BoxDecoration?;
+      expect(reenabledFg?.color, Colors.transparent);
+    });
+
+    testWidgets('HubEscShortcut bat phim Escape goi onEscape va bo qua KeyRepeat/KeyUp',
+        (t) async {
+      var escapeCount = 0;
+      await t.pumpWidget(
+        MaterialApp(
+          home: HubEscShortcut(
+            onEscape: () => escapeCount++,
+            child: const Focus(
+              autofocus: true,
+              child: Text('Khung'),
+            ),
+          ),
+        ),
+      );
+
+      await t.sendKeyDownEvent(LogicalKeyboardKey.escape);
+      await t.pump();
+      expect(escapeCount, 1);
+
+      await t.sendKeyRepeatEvent(LogicalKeyboardKey.escape);
+      await t.pump();
+      expect(escapeCount, 1);
+
+      await t.sendKeyUpEvent(LogicalKeyboardKey.escape);
+      await t.pump();
+      expect(escapeCount, 1);
+    });
+
+    testWidgets(
+        'TextField(autofocus: true) trong HubEscShortcut giu focus va IME composing chan Esc',
+        (t) async {
+      final controller = TextEditingController();
+      final focusNode = FocusNode();
+      var escaped = false;
+      addTearDown(() {
+        controller.dispose();
+        focusNode.dispose();
+      });
+
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: HubEscShortcut(
+              onEscape: () => escaped = true,
+              child: TextField(
+                controller: controller,
+                focusNode: focusNode,
+                autofocus: true,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(focusNode.hasPrimaryFocus, isTrue);
+
+      // Mo trang thai composing IME tieng Viet -> Esc khong duoc kich hoat onEscape.
+      controller.value = const TextEditingValue(
+        text: 'an',
+        selection: TextSelection.collapsed(offset: 2),
+        composing: TextRange(start: 0, end: 2),
+      );
+      await t.pump();
+
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pump();
+      expect(escaped, isFalse);
+
+      // Khi het composing -> Esc kich hoat onEscape.
+      controller.value = const TextEditingValue(
+        text: 'an',
+        selection: TextSelection.collapsed(offset: 2),
+        composing: TextRange.empty,
+      );
+      await t.pump();
 
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pump();
       expect(escaped, isTrue);
     });
   });
+}
+
+class _StatefulListInput extends StatefulWidget {
+  const _StatefulListInput();
+
+  @override
+  State<_StatefulListInput> createState() => _StatefulListInputState();
+}
+
+class _StatefulListInputState extends State<_StatefulListInput> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      key: const Key('list-search-input'),
+      controller: _controller,
+    );
+  }
 }

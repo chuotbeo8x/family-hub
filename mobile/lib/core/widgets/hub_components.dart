@@ -748,7 +748,7 @@ class HubPage extends StatelessWidget {
         final width = constraints.hasBoundedWidth
             ? constraints.maxWidth
             : HubLayoutScope.availableWidthOf(context);
-        return ListView(
+        final listView = ListView(
           controller: controller,
           physics: AppTheme.scrollPhysics,
           padding: hubPagePadding(
@@ -760,6 +760,9 @@ class HubPage extends StatelessWidget {
           ),
           children: children,
         );
+        return constraints.hasBoundedWidth
+            ? listView
+            : SizedBox(width: width, child: listView);
       },
     );
   }

@@ -231,32 +231,58 @@ class HubListDetail extends StatelessWidget {
             ? constraints.maxWidth
             : HubLayoutScope.availableWidthOf(context);
         final isSplit = !forceSinglePane && availableWidth >= splitBreakpoint;
+
+        late final Widget content;
         if (!isSplit) {
-          return listBuilder(context, false);
+          content = HubLayoutScope(
+            availableWidth: availableWidth,
+            child: Builder(
+              builder: (innerCtx) => listBuilder(innerCtx, false),
+            ),
+          );
+        } else {
+          final rawListWidth = availableWidth >= HubBreakpoints.large
+              ? largeListWidth
+              : expandedListWidth;
+          final listWidth = math.min(
+            rawListWidth,
+            math.max(0.0, availableWidth - 1.0),
+          );
+          final detailWidth = math.max(0.0, availableWidth - listWidth - 1.0);
+          final rightPane =
+              detailPane ?? emptyDetail ?? const SizedBox.shrink();
+
+          content = Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: listWidth,
+                child: HubLayoutScope(
+                  availableWidth: listWidth,
+                  child: Builder(
+                    builder: (innerCtx) => listBuilder(innerCtx, true),
+                  ),
+                ),
+              ),
+              const VerticalDivider(width: 1, thickness: 1),
+              Expanded(
+                child: HubLayoutScope(
+                  availableWidth: detailWidth,
+                  child: rightPane,
+                ),
+              ),
+            ],
+          );
         }
 
-        final listWidth = availableWidth >= HubBreakpoints.large
-            ? largeListWidth
-            : expandedListWidth;
-        final rightPane =
-            detailPane ?? emptyDetail ?? const SizedBox.shrink();
+        final bounded = constraints.hasBoundedWidth
+            ? content
+            : SizedBox(width: availableWidth, child: content);
 
-        final row = Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              width: listWidth,
-              child: listBuilder(context, true),
-            ),
-            const VerticalDivider(width: 1, thickness: 1),
-            Expanded(child: rightPane),
-          ],
-        );
-
-        if (onCloseDetail == null) return row;
         return HubEscShortcut(
+          enabled: isSplit && onCloseDetail != null,
           onEscape: onCloseDetail,
-          child: row,
+          child: bounded,
         );
       },
     );
@@ -310,6 +336,7 @@ Future<T?> showHubAdaptiveSheet<T>({
         );
         if (barrierDismissible) {
           dialog = HubEscShortcut(
+            trapFocusScope: true,
             onEscape: () => Navigator.of(dialogCtx).maybePop(),
             child: dialog,
           );
@@ -320,6 +347,10 @@ Future<T?> showHubAdaptiveSheet<T>({
   }
 
   final isMedium = width >= HubBreakpoints.medium;
+  final effectiveMediumMaxWidth = math.min(
+    math.min(dialogMaxWidth, sheetMaxWidth),
+    HubBreakpoints.maxFormWidth,
+  );
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
@@ -334,7 +365,8 @@ Future<T?> showHubAdaptiveSheet<T>({
           borderRadius:
               BorderRadius.vertical(top: Radius.circular(HubRadius.lg)),
         ),
-    constraints: isMedium ? BoxConstraints(maxWidth: sheetMaxWidth) : null,
+    constraints:
+        isMedium ? BoxConstraints(maxWidth: effectiveMediumMaxWidth) : null,
     builder: builder,
   );
 }
@@ -368,6 +400,16 @@ class HubClickable extends StatefulWidget {
 class _HubClickableState extends State<HubClickable> {
   bool _hovered = false;
 
+  bool get _enabled => widget.onTap != null || widget.onLongPress != null;
+
+  @override
+  void didUpdateWidget(covariant HubClickable oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_enabled && _hovered) {
+      _hovered = false;
+    }
+  }
+
   void _setHovered(bool value) {
     if (_hovered == value) return;
     setState(() => _hovered = value);
@@ -375,7 +417,7 @@ class _HubClickableState extends State<HubClickable> {
 
   @override
   Widget build(BuildContext context) {
-    final enabled = widget.onTap != null || widget.onLongPress != null;
+    final enabled = _enabled;
     final radius = widget.borderRadius;
     final resolvedHoverColor = widget.hoverColor ??
         AppTheme.ink(context).withValues(alpha: 0.05);
@@ -426,26 +468,68 @@ class HubEscShortcut extends StatelessWidget {
   final Widget child;
   final bool enabled;
   final bool autofocus;
+  final bool trapFocusScope;
 
   const HubEscShortcut({
     super.key,
-    required this.onEscape,
+    this.onEscape,
     required this.child,
     this.enabled = true,
     this.autofocus = true,
+    this.trapFocusScope = false,
   });
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (!enabled || onEscape == null) return KeyEventResult.ignored;
+    if (event.logicalKey != LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    final hardware = HardwareKeyboard.instance;
+    if (hardware.isControlPressed ||
+        hardware.isAltPressed ||
+        hardware.isMetaPressed ||
+        hardware.isShiftPressed) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyDownEvent || event is KeyRepeatEvent) {
+      final focusContext = FocusManager.instance.primaryFocus?.context;
+      if (focusContext != null) {
+        EditableTextState? editableState;
+        if (focusContext is StatefulElement &&
+            focusContext.state is EditableTextState) {
+          editableState = focusContext.state as EditableTextState;
+        } else {
+          editableState =
+              focusContext.findAncestorStateOfType<EditableTextState>();
+        }
+        if (editableState != null) {
+          final composing = editableState.currentTextEditingValue.composing;
+          if (composing.isValid && !composing.isCollapsed) {
+            // Nhuong Esc cho IME nen tang va chan DismissIntent cua ModalRoute dong Dialog nham.
+            return KeyEventResult.skipRemainingHandlers;
+          }
+        }
+      }
+    }
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    onEscape!.call();
+    return KeyEventResult.handled;
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (!enabled || onEscape == null) return child;
-    return CallbackShortcuts(
-      bindings: <ShortcutActivator, VoidCallback>{
-        const SingleActivator(LogicalKeyboardKey.escape): onEscape!,
-      },
-      child: FocusScope(
-        autofocus: autofocus,
-        child: child,
-      ),
+    final scopedChild = trapFocusScope
+        ? FocusScope(
+            autofocus: autofocus,
+            child: child,
+          )
+        : child;
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      includeSemantics: false,
+      onKeyEvent: _handleKeyEvent,
+      child: scopedChild,
     );
   }
 }
