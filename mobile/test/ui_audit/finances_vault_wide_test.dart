@@ -65,6 +65,26 @@ void main() {
       .focusNode
       .hasFocus;
 
+  test('Goi y danh muc khong nham tu mot am tiet; doc so tien go tay', () {
+    String? s(String t, {AppSpace space = AppSpace.family, bool income = false}) =>
+        suggestFinanceCategory(t, space, income: income);
+    expect(s('quà cho vợ'), isNull);
+    expect(s('mua cho con'), isNull);
+    expect(s('ăn quán'), 'Sinh hoạt');
+    expect(s('cà phê'), 'Sinh hoạt');
+    expect(s('đi chợ'), 'Sinh hoạt');
+    expect(s('vở viết cho con'), 'Học tập');
+    expect(s('quần áo'), 'Mua sắm');
+    expect(s('Tiền điện tháng 12'), 'Hóa đơn');
+    expect(s('điện thoại mới'), isNull);
+    expect(s('lương tháng 12', income: true), 'Lương');
+    expect(s('đám cưới bạn', space: AppSpace.personal), isNull);
+    expect(parseMoneyInput('250k'), 250000);
+    expect(parseMoneyInput('250.000'), 250000);
+    expect(parseMoneyInput('1,5tr'), 1500000);
+    expect(parseMoneyInput('abc'), 0);
+  });
+
   testWidgets('Thu chi 1440x900: thanh tren, nhap nhanh Tab/Enter, khung phai 360, Esc ve tong quan', (t) async {
     final state = createState(t);
     setViewport(t, const Size(1440, 900));

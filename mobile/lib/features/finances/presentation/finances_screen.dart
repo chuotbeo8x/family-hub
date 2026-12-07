@@ -65,7 +65,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
   bool _qeIncome = false;
   String? _qeCategory;
   bool _qeCategoryManual = false;
-  DateTime _qeDate = DateTime(hubNow().year, hubNow().month, hubNow().day);
+  DateTime? _qeDate; // null: lấy ngày hôm nay lúc ghi
   String? _qePayer;
 
   @override
@@ -782,9 +782,17 @@ class _FinancesScreenState extends State<FinancesScreen> {
       (amount <= 0 ? _qeAmountFocus : _qeTitleFocus).requestFocus();
       return;
     }
-    final space = state.activeSpace;
-    final category = _quickCategory(space);
+    final active = state.activeSpace;
+    final category = _quickCategory(active);
+    // Giống ghi nhanh trên điện thoại: sổ cá nhân có thể mặc định vào Quỹ chung.
+    final space = active == AppSpace.personal &&
+            state.userProfile.defaultExpenseShared
+        ? AppSpace.family
+        : active;
     final isFamily = space == AppSpace.family;
+    final payer = active == AppSpace.family
+        ? (_qePayer ?? state.actingDisplayName)
+        : state.actingDisplayName;
     final created = ExpenseRecord(
       id: state.newUniqueId('exp', state.expenses.map((e) => e.id)),
       title: title,
@@ -793,7 +801,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
       isShared: isFamily,
       isIncome: _qeIncome,
       date: FamilyHubState.expenseDateStamp(_qeDate),
-      paidBy: isFamily ? (_qePayer ?? state.actingDisplayName) : '',
+      paidBy: isFamily ? payer : '',
       familyId: isFamily ? 'fam-100' : null,
       spaceOwner: space,
     );
@@ -819,7 +827,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
     final today = DateTime(now.year, now.month, now.day);
     final picked = await showDatePicker(
       context: context,
-      initialDate: _qeDate.isAfter(today) ? today : _qeDate,
+      initialDate: _qeDate == null || _qeDate!.isAfter(today) ? today : _qeDate!,
       firstDate: DateTime(2000),
       lastDate: today,
     );
@@ -832,9 +840,11 @@ class _FinancesScreenState extends State<FinancesScreen> {
     final options = financeCategoryOptions(space, income: _qeIncome);
     final category = _quickCategory(space);
     final now = hubNow();
-    final isToday = _qeDate.year == now.year &&
-        _qeDate.month == now.month &&
-        _qeDate.day == now.day;
+    final picked = _qeDate;
+    final isToday = picked == null ||
+        (picked.year == now.year &&
+            picked.month == now.month &&
+            picked.day == now.day);
     final payers = <String>{
       if (state.actingDisplayName.trim().isNotEmpty) state.actingDisplayName.trim(),
       if (isFamily)
@@ -943,7 +953,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
             suffix: const Icon(Icons.calendar_today_rounded, size: 18),
           ),
           child: oneLine(
-            isToday ? 'Hôm nay' : FamilyHubState.expenseDateStamp(_qeDate),
+            isToday ? 'Hôm nay' : FamilyHubState.expenseDateStamp(picked),
           ),
         ),
       ),
@@ -1251,9 +1261,6 @@ class _FinancesScreenState extends State<FinancesScreen> {
               }).toList();
         final visible = searched.take(_visibleCount).toList();
         final remaining = searched.length - visible.length;
-        final selectedExpense =
-            visible.where((e) => e.id == _selectedExpenseId).firstOrNull ??
-                visible.firstOrNull;
 
         final incomeTotal = summary.income;
         final budget = incomeTotal > 0
@@ -1635,10 +1642,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 ]),
             ];
 
-        List<Widget> buildTransactionsSection(
-          BuildContext ctx, {
-          required bool selectInPlace,
-        }) =>
+        List<Widget> buildTransactionsSection(BuildContext ctx) =>
             [
               SectionHeader(
                 title: 'Thu chi tháng ${_month.month} (${filtered.length})',
@@ -1656,7 +1660,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   (value: 'PERSONAL', label: 'Khoản chi', icon: null),
                 ],
               ),
-              if (selectInPlace || spaceExpenses.length >= 6) ...[
+              if (spaceExpenses.length >= 6) ...[
                 const SizedBox(height: HubSpacing.xs),
                 TextField(
                   focusNode: _searchFocus,
@@ -1696,17 +1700,11 @@ class _FinancesScreenState extends State<FinancesScreen> {
                               ),
                             _TransactionRow(
                               item: visible[i],
-                              isSelected: selectInPlace &&
-                                  selectedExpense?.id == visible[i].id,
                               displayAmount: state.maskMoney(
                                 '${visible[i].isIncome ? "+" : "-"}${formatVndDigits(visible[i].amount)} đ',
                               ),
-                              onTap: selectInPlace
-                                  ? () => setState(
-                                        () => _selectedExpenseId = visible[i].id,
-                                      )
-                                  : () =>
-                                      _showExpenseDetailSheet(state, visible[i]),
+                              onTap: () =>
+                                  _showExpenseDetailSheet(state, visible[i]),
                               onPromote: () {
                                 HubHaptics.light();
                                 state.promoteExpenseToFamily(visible[i].id);
@@ -1763,7 +1761,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   children: [
                     ...buildSummaryAndBills(context),
                     const SizedBox(height: HubSpacing.md),
-                    ...buildTransactionsSection(context, selectInPlace: false),
+                    ...buildTransactionsSection(context),
                   ],
                 ),
               );
@@ -2305,14 +2303,12 @@ class _TransactionRow extends StatelessWidget {
   final String displayAmount;
   final VoidCallback onTap;
   final VoidCallback onPromote;
-  final bool isSelected;
 
   const _TransactionRow({
     required this.item,
     required this.displayAmount,
     required this.onTap,
     required this.onPromote,
-    this.isSelected = false,
   });
 
   @override
@@ -2324,7 +2320,7 @@ class _TransactionRow extends StatelessWidget {
         ? Icons.savings_rounded
         : (item.isShared ? Icons.groups_rounded : Icons.lock_person_rounded);
 
-    final row = InkWell(
+    return InkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.all(HubSpacing.md),
@@ -2430,12 +2426,6 @@ class _TransactionRow extends StatelessWidget {
           ],
         ),
       ),
-    );
-
-    if (!isSelected) return row;
-    return Material(
-      color: AppTheme.tintSurface(context, iconColor),
-      child: row,
     );
   }
 }
@@ -2623,19 +2613,21 @@ String? suggestFinanceCategory(String title, AppSpace space, {required bool inco
       .join(' ');
   if (words.isEmpty) return null;
   final padded = ' $words ';
+  // Chỉ dùng cụm từ rõ nghĩa; tránh từ một âm tiết dễ nhầm (vở/vợ, chợ/cho,
+  // quần/quán, áo, cá/cà, mạng, điện...).
   const expenseRules = <String, List<String>>{
-    'Xe cộ': ['xang', 'sac xe', 'sac dien', 'gui xe', 'rua xe', 'bao duong', 'sua xe', 'thay dau', 'thue pin', 've xe'],
-    'Hóa đơn': ['tien dien', 'dien', 'tien nuoc', 'internet', 'mang', 'wifi', 'gas', 'truyen hinh', 'cuoc', 'hoa don', 'phi dich vu'],
-    'Y tế': ['thuoc', 'kham', 'benh vien', 'vien phi', 'nha khoa', 'bac si'],
-    'Học tập': ['hoc phi', 'hoc them', 'hoc', 'sach', 'vo'],
+    'Xe cộ': ['do xang', 'tien xang', 'sac xe', 'sac dien', 'gui xe', 'rua xe', 'bao duong', 'sua xe', 'thay dau', 'thue pin', 've xe'],
+    'Hóa đơn': ['tien dien', 'hoa don dien', 'tien nuoc', 'internet', 'wifi', 'tien mang', 'cuoc mang', 'tien gas', 'truyen hinh', 'hoa don', 'phi dich vu', 'phi quan ly', 'cuoc dien thoai'],
+    'Y tế': ['tien thuoc', 'mua thuoc', 'thuoc men', 'kham benh', 'di kham', 'benh vien', 'vien phi', 'nha khoa', 'bac si'],
+    'Học tập': ['hoc phi', 'hoc them', 'tien hoc', 'sach vo', 'vo viet', 'sach giao khoa', 'dung cu hoc tap'],
     'Trả nợ': ['tra no', 'tra gop'],
-    'Hiếu hỉ': ['dam cuoi', 'dam gio', 'phung vieng', 'mung cuoi', 'tham om'],
-    'Mua sắm': ['quan ao', 'ao', 'quan', 'giay', 'dep', 'tui', 'my pham'],
-    'Sinh hoạt': ['cho', 'sieu thi', 'sua', 'bim', 'rau', 'thit', 'ca', 'gao', 'trung', 'com', 'an sang', 'an trua', 'an toi'],
+    'Hiếu hỉ': ['dam cuoi', 'an cuoi', 'mung cuoi', 'dam gio', 'dam hieu', 'phung vieng', 'tham om'],
+    'Mua sắm': ['quan ao', 'mua ao', 'giay dep', 'mua giay', 'my pham', 'tui xach'],
+    'Sinh hoạt': ['di cho', 'sieu thi', 'an uong', 'do an', 'an sang', 'an trua', 'an toi', 'an quan', 'ca phe', 'tra sua', 'bim sua', 'sua bot', 'rau cu', 'thit', 'gao'],
   };
   const incomeRules = <String, List<String>>{
-    'Lương': ['luong'],
-    'Thưởng': ['thuong', 'li xi', 'qua'],
+    'Lương': ['luong', 'tien luong'],
+    'Thưởng': ['tien thuong', 'thuong tet', 'li xi'],
     'Quỹ chung': ['gop quy', 'quy chung'],
   };
   final allowed = {

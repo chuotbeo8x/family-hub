@@ -1655,7 +1655,7 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                         onClose: closeDetail,
                       ),
                       Expanded(
-                        child: _buildLoanDetailPane(context, state, selected, canAdd),
+                        child: _buildLoanDetailPane(context, state, selected),
                       ),
                     ],
                   ),
@@ -1898,22 +1898,8 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
   Widget _buildLoanDetailPane(
     BuildContext context,
     FamilyHubState state,
-    LoanRecord? loan,
-    bool canAdd,
+    LoanRecord loan,
   ) {
-    if (loan == null) {
-      return HubEmptyState(
-        icon: Icons.credit_card_rounded,
-        color: AppTheme.accentIndigo,
-        title: 'Chưa có khoản vay nào',
-        subtitle: canAdd
-            ? 'Thêm khoản vay, trả góp hoặc cho mượn để theo dõi kỳ trả.'
-            : 'Chưa có dữ liệu vay và trả góp trong không gian này.',
-        actionLabel: canAdd ? 'Thêm khoản vay' : null,
-        onAction: canAdd ? () => _showLoanEditorDialog(context, state) : null,
-      );
-    }
-
     final orig = loan.originalAmount > 0 ? loan.originalAmount : loan.remainingAmount;
     final paid = orig - loan.remainingAmount;
     String money(int v) => state.maskMoney('${formatVndDigits(v)} đ');
@@ -2106,9 +2092,6 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
         final owe = loans.where((l) => !l.isLend && !l.isSettled).toList();
         final owed = loans.where((l) => l.isLend && !l.isSettled).toList();
         final done = loans.where((l) => l.isSettled).toList();
-        final orderedLoans = [...owe, ...owed, ...done];
-        final selectedLoan = orderedLoans.where((l) => l.id == _selectedLoanId).firstOrNull ??
-            orderedLoans.firstOrNull;
         final canAdd = state.canEditFinance(state.activeSpace);
         String money(int v) => state.maskMoney('${formatVndDigits(v)} đ');
 
@@ -2121,19 +2104,14 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
             if (widget.embedded || isWide || context.hubUsesSplitView) {
               return _buildDesktopLoans(context, state, availableWidth);
             }
-            final isSplit = !widget.embedded && isWide;
-            final showFab = !widget.embedded && !isWide;
-            final showInlineAdd = widget.embedded || isWide;
-
-            Widget row(LoanRecord loan, bool split) {
+            // Điện thoại (dưới 840px): một cột, nút nổi Thêm khoản vay.
+            Widget row(LoanRecord loan) {
               final orig = loan.originalAmount > 0 ? loan.originalAmount : loan.remainingAmount;
               final pct = orig <= 0 ? 0 : (((orig - loan.remainingAmount) / orig) * 100).round();
-              final isSelected = split && selectedLoan?.id == loan.id;
               return HubListRow(
                 icon: loan.isLend ? Icons.call_received_rounded : Icons.account_balance_outlined,
                 iconColor: AppTheme.accentIndigo,
                 title: loan.title,
-                highlight: isSelected ? HubColors.accent(context, AppTheme.accentIndigo) : null,
                 subtitle: [
                   loan.lender,
                   if (!loan.isSettled) 'còn ${money(loan.remainingAmount)}',
@@ -2157,15 +2135,13 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                           );
                         },
                       ),
-                onTap: split
-                    ? () => setState(() => _selectedLoanId = loan.id)
-                    : () => _showLoanDetailSheet(context, state, loan),
+                onTap: () => _showLoanDetailSheet(context, state, loan),
               );
             }
 
             return Scaffold(
               backgroundColor: Colors.transparent,
-              floatingActionButton: showFab && canAdd
+              floatingActionButton: canAdd
                   ? FloatingActionButton.extended(
                       icon: const Icon(Icons.add_rounded),
                       label: const Text('Thêm khoản vay'),
@@ -2173,26 +2149,14 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                     )
                   : null,
               body: HubListDetail(
-                forceSinglePane: widget.embedded,
-                listBuilder: (listCtx, split) => ListView(
+                listBuilder: (listCtx, _) => ListView(
                   padding: hubPagePadding(
                     listCtx,
                     top: 8,
-                    bottom: showFab ? HubSpacing.fabSafe : HubSpacing.xl,
+                    bottom: HubSpacing.fabSafe,
                     availableWidth: HubLayoutScope.availableWidthOf(listCtx),
                   ),
                   children: [
-                    if (showInlineAdd && canAdd) ...[
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          icon: const Icon(Icons.add_rounded, size: 18),
-                          label: hubButtonLabel('Thêm khoản vay'),
-                          onPressed: () => _showLoanEditorDialog(listCtx, state),
-                        ),
-                      ),
-                      const SizedBox(height: HubSpacing.sm),
-                    ],
                     SoftSurfaceCard(
                       padding: const EdgeInsets.all(HubSpacing.md),
                       child: Row(
@@ -2244,28 +2208,22 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                       const SizedBox(height: HubSpacing.md),
                       SectionHeader(title: 'Mình đi vay (${owe.length})'),
                       const SizedBox(height: HubSpacing.xs),
-                      HubListGroup(children: [for (final l in owe) row(l, split)]),
+                      HubListGroup(children: [for (final l in owe) row(l)]),
                     ],
                     if (owed.isNotEmpty) ...[
                       const SizedBox(height: HubSpacing.md),
                       SectionHeader(title: 'Mình cho vay (${owed.length})'),
                       const SizedBox(height: HubSpacing.xs),
-                      HubListGroup(children: [for (final l in owed) row(l, split)]),
+                      HubListGroup(children: [for (final l in owed) row(l)]),
                     ],
                     if (done.isNotEmpty) ...[
                       const SizedBox(height: HubSpacing.md),
                       SectionHeader(title: 'Đã xong (${done.length})'),
                       const SizedBox(height: HubSpacing.xs),
-                      HubListGroup(children: [for (final l in done) row(l, split)]),
+                      HubListGroup(children: [for (final l in done) row(l)]),
                     ],
                   ],
                 ),
-                detailPane: isSplit
-                    ? Builder(
-                        builder: (detailCtx) =>
-                            _buildLoanDetailPane(detailCtx, state, selectedLoan, canAdd),
-                      )
-                    : null,
               ),
             );
           },
