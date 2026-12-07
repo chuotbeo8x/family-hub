@@ -1634,11 +1634,15 @@ class _TodayScreenState extends State<TodayScreen> {
               title:
                   'Việc hôm nay (${todayTasksList.where((t) => !t.isCompletedAt(now)).length})',
               actionLabel: showAddButton &&
-                      state.canAddTaskIn(_spaceFilter ?? state.activeSpace)
+                      state.canAddTaskIn(state.activeSpace) &&
+                      (_spaceFilter == null ||
+                          _spaceFilter == state.activeSpace)
                   ? '+ Thêm việc'
                   : null,
               onAction: showAddButton &&
-                      state.canAddTaskIn(_spaceFilter ?? state.activeSpace)
+                      state.canAddTaskIn(state.activeSpace) &&
+                      (_spaceFilter == null ||
+                          _spaceFilter == state.activeSpace)
                   ? () => openTaskForm(context, state)
                   : null,
             ),
@@ -2383,12 +2387,18 @@ class _TodayScreenState extends State<TodayScreen> {
                   ),
                   children: [
                     // 0. ALL-SPACES QUICK FILTER ([All icon] | Cá nhân | Gia đình | Dòng họ)
-                    HubSpaceFilterBar(
-                      state: state,
-                      selectedSpace: _spaceFilter,
-                      allTooltip: 'Tất cả hôm nay',
-                      onChanged: (sp) => setState(() => _spaceFilter = sp),
-                    ),
+                    if (context.hubUsesSplitView)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: _buildWideSpaceFilter(context, state),
+                      )
+                    else
+                      HubSpaceFilterBar(
+                        state: state,
+                        selectedSpace: _spaceFilter,
+                        allTooltip: 'Tất cả hôm nay',
+                        onChanged: (sp) => setState(() => _spaceFilter = sp),
+                      ),
                     if (_spaceFilter == AppSpace.clan && !state.hasClan) ...[
                       const SizedBox(height: HubSpacing.sm),
                       const ClanStartPanel(),
@@ -2604,7 +2614,6 @@ class _TodayScreenState extends State<TodayScreen> {
     required bool selected,
     required VoidCallback onTap,
   }) {
-    final dark = AppTheme.isDark(context);
     final textAccent = AppTheme.accentText(context, accent);
     return HubClickable(
       borderRadius: HubRadius.pillAll,
@@ -2622,9 +2631,7 @@ class _TodayScreenState extends State<TodayScreen> {
               : AppTheme.cardColor(context),
           borderRadius: HubRadius.pillAll,
           border: Border.all(
-            color: selected
-                ? textAccent.withValues(alpha: dark ? 0.55 : 0.4)
-                : AppTheme.border(context),
+            color: selected ? Colors.transparent : AppTheme.border(context),
           ),
         ),
         child: Text(

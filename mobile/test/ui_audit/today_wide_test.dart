@@ -604,5 +604,207 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      '900x800: thanh ben trai hien Khong gian dang mo, than 1 cot va hien bo loc Loc hom nay (khong HubSpaceFilterBar)',
+      (t) async {
+        setViewport(t, const Size(900, 800));
+        final state = createSampleState(t);
+
+        await t.pumpWidget(FamilyHubApp(initialState: state));
+        await t.pumpAndSettle();
+
+        expect(t.takeException(), isNull);
+        const sidebarWidth = HubBreakpoints.expandedSidebarWidth;
+        expect(
+          HubLayoutScope.maybeWidthOf(t.element(find.byType(TodayScreen))),
+          900.0 - sidebarWidth,
+        );
+
+        expect(
+          insideLeftSidebar(
+            t,
+            find.text('Không gian đang mở'),
+            sidebarWidth,
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(HubSpaceFilterBar), findsNothing);
+        expect(
+          insideRightBody(
+            t,
+            find.text('Lọc hôm nay:'),
+            sidebarWidth,
+          ),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('today-wide-body')), findsNothing);
+
+        final heroRect = t.getRect(find.textContaining('Giờ Hoàng đạo'));
+        expect(heroRect.left, greaterThanOrEqualTo(sidebarWidth));
+        expect(heroRect.right, lessThanOrEqualTo(900.0));
+
+        final scrollable = find.descendant(
+          of: find.byType(TodayScreen),
+          matching: find.byType(Scrollable),
+        );
+        await t.scrollUntilVisible(
+          find.text('Uống thuốc'),
+          250,
+          scrollable: scrollable,
+        );
+        await t.pumpAndSettle();
+        final medsTileRect = t.getRect(find.text('Uống thuốc'));
+        expect(medsTileRect.left, lessThan(heroRect.right));
+
+        await t.scrollUntilVisible(
+          find.textContaining('Việc hôm nay ('),
+          250,
+          scrollable: scrollable,
+        );
+        await t.pumpAndSettle();
+        final tasksHeaderRect =
+            t.getRect(find.textContaining('Việc hôm nay ('));
+        expect(tasksHeaderRect.left, lessThan(heroRect.right));
+        expect(t.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      '1440x900: nut + Them viec chi hien khi khop activeSpace va du quyen them viec cua activeSpace',
+      (t) async {
+        setViewport(t, const Size(1440, 900));
+        final state = createSampleState(t);
+        expect(state.activeSpace, AppSpace.family);
+        expect(state.canAddTaskIn(AppSpace.family), isTrue);
+
+        await t.pumpWidget(
+          FamilyHubApp(
+            key: const ValueKey('today-add-family'),
+            initialState: state,
+          ),
+        );
+        await t.pumpAndSettle();
+
+        final wideFilterWrap = find.ancestor(
+          of: find.text('Lọc hôm nay:'),
+          matching: find.byType(Wrap),
+        );
+        expect(wideFilterWrap, findsOneWidget);
+
+        // Dang o Gia dinh, loc "Tat ca" -> hien "+ Them viec".
+        expect(find.text('+ Thêm việc'), findsOneWidget);
+
+        // Loc "Ca nhan" -> an "+ Them viec" de tranh tao nham sang Gia dinh.
+        await t.tap(
+          find.descendant(of: wideFilterWrap, matching: find.text('Cá nhân')),
+        );
+        await t.pumpAndSettle();
+        expect(find.textContaining('Việc hôm nay ('), findsOneWidget);
+        expect(find.text('+ Thêm việc'), findsNothing);
+
+        // Loc "Gia dinh" -> hien lai "+ Them viec".
+        await t.tap(
+          find.descendant(of: wideFilterWrap, matching: find.text('Gia đình')),
+        );
+        await t.pumpAndSettle();
+        expect(find.textContaining('Việc hôm nay ('), findsOneWidget);
+        expect(find.text('+ Thêm việc'), findsOneWidget);
+
+        // Loc lai "Tat ca" -> van hien "+ Them viec".
+        await t.tap(
+          find.descendant(of: wideFilterWrap, matching: find.text('Tất cả')),
+        );
+        await t.pumpAndSettle();
+        expect(find.text('+ Thêm việc'), findsOneWidget);
+
+        // Chuyen sang Dong ho voi vai tro khong co quyen them viec dong ho:
+        // du co quyen o Gia dinh va loc sang "Gia dinh", van khong hien "+ Them viec".
+        final clanState = createSampleState(t);
+        clanState.setSpace(AppSpace.clan);
+        clanState.setActingMember('fm3');
+        expect(clanState.activeSpace, AppSpace.clan);
+        expect(clanState.canAddTaskIn(AppSpace.clan), isFalse);
+        expect(clanState.canAddTaskIn(AppSpace.family), isTrue);
+
+        await t.pumpWidget(
+          FamilyHubApp(
+            key: const ValueKey('today-add-clan-no-perm'),
+            initialState: clanState,
+          ),
+        );
+        await t.pumpAndSettle();
+
+        final clanFilterWrap = find.ancestor(
+          of: find.text('Lọc hôm nay:'),
+          matching: find.byType(Wrap),
+        );
+        expect(find.text('+ Thêm việc'), findsNothing);
+
+        await t.tap(
+          find.descendant(of: clanFilterWrap, matching: find.text('Gia đình')),
+        );
+        await t.pumpAndSettle();
+        expect(find.textContaining('Việc hôm nay ('), findsOneWidget);
+        expect(find.text('+ Thêm việc'), findsNothing);
+        expect(t.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      '1180x820: chip dang chon trong _buildWideFilterChip khong co vien (Colors.transparent)',
+      (t) async {
+        setViewport(t, const Size(1180, 820));
+        final state = createSampleState(t);
+
+        await t.pumpWidget(FamilyHubApp(initialState: state));
+        await t.pumpAndSettle();
+
+        final wideFilterWrap = find.ancestor(
+          of: find.text('Lọc hôm nay:'),
+          matching: find.byType(Wrap),
+        );
+        final allChipText =
+            find.descendant(of: wideFilterWrap, matching: find.text('Tất cả'));
+        final personalChipText =
+            find.descendant(of: wideFilterWrap, matching: find.text('Cá nhân'));
+
+        BoxDecoration chipDecorationOf(Finder labelFinder) {
+          final container = t.widget<AnimatedContainer>(
+            find
+                .ancestor(
+                  of: labelFinder,
+                  matching: find.byType(AnimatedContainer),
+                )
+                .first,
+          );
+          return container.decoration! as BoxDecoration;
+        }
+
+        // Ban dau "Tat ca" dang chon -> vien trong suot; "Ca nhan" chua chon -> co vien border.
+        expect(
+          chipDecorationOf(allChipText).border,
+          Border.all(color: Colors.transparent),
+        );
+        expect(
+          chipDecorationOf(personalChipText).border,
+          Border.all(color: AppTheme.border(t.element(personalChipText))),
+        );
+
+        // Bam chon "Ca nhan" -> "Ca nhan" co vien trong suot, "Tat ca" co vien border.
+        await t.tap(personalChipText);
+        await t.pumpAndSettle();
+
+        expect(
+          chipDecorationOf(personalChipText).border,
+          Border.all(color: Colors.transparent),
+        );
+        expect(
+          chipDecorationOf(allChipText).border,
+          Border.all(color: AppTheme.border(t.element(allChipText))),
+        );
+        expect(t.takeException(), isNull);
+      },
+    );
   });
 }
