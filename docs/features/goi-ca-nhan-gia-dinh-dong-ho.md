@@ -4,6 +4,7 @@
 - Ngày: 27/11/2026
 - Hướng đã chọn: **Cách A** — mô-đun gia đình mở hết ở mọi gói; chỉ giới hạn số lượng; mô-đun dòng họ chỉ mở ở gói Dòng họ (DEC-026).
 - Liên quan: DEC-010 (Freemium, không quảng cáo, Google Play Billing), DEC-001 (dòng họ là tuỳ chọn).
+- **Cập nhật 07/12/2026 (DEC-034):** chỉnh lại mức giới hạn miễn phí và làm giai đoạn 1 trước như một **cái khoá**, chưa thu tiền. Xem mục 14. Chỗ nào mục 3, 11, 13 khác mục 14 thì theo mục 14.
 
 > Tên 3 gói đặt theo 3 loại không gian của app: **gói Cá nhân** (miễn phí), **gói Gia đình**, **gói Dòng họ**. Khi nói về không gian thì viết "nhà", "họ" để khỏi lẫn với tên gói. Trong code: `personal`, `family`, `clan`.
 
@@ -191,3 +192,38 @@ App **hiện lưu dữ liệu riêng trên từng máy**; phần máy chủ (`ba
 3. Mức dung lượng: gói Cá nhân 500 MB, gói Gia đình 10 GB, họ chưa mua gói 1 GB, gói Dòng họ 50 GB.
 4. Gói Dòng họ tặng gói Gia đình cho **đúng một nhà** (nhà của người mua).
 5. Chỉ **quản trị** được mua gói.
+
+## 14. Cập nhật 07/12/2026: khoá trước, chưa thu tiền (DEC-034)
+
+**Bối cảnh.**
+- App dùng cho gia đình chủ dự án là chính, chưa có kế hoạch thu tiền.
+- Bản web gia-ky.web.app thì ai có link cũng đăng nhập và tạo nhà được, trong khi project Firebase đang ở gói Blaze, tính tiền theo mức dùng.
+- Vì vậy cần khoá trước để người lạ không tạo dữ liệu tốn tiền. Cách làm là triển khai **giai đoạn 1** ở mục 10 nhưng **không thu tiền**.
+
+**Cách làm.**
+- Mọi nhà và họ mặc định ở mức miễn phí theo bảng dưới.
+- Nhà và họ của chủ dự án (cùng người quen nếu muốn) được **bật tay** lên gói Gia đình hoặc Dòng họ từ máy chủ.
+- Muốn thu tiền về sau thì chỉ cần làm tiếp giai đoạn 2 (Google Play Billing); phần giới hạn đã có sẵn.
+- Mọi con số để trong **một tài liệu cấu hình trên Firestore**, đổi không cần build lại app. Có kiểm tra ở máy chủ (luật Firestore, Cloud Function), không chỉ ẩn nút trong app.
+- Chạm giới hạn: vẫn theo mục 4. Với người không có gói thì câu mời nâng cấp đổi thành "Liên hệ người quản lý app để mở thêm", vì chưa bán gói.
+
+**Mức giới hạn miễn phí mới** (thay cho các con số tương ứng ở mục 3):
+
+| Giới hạn (miễn phí) | Cũ | Mới | Lý do |
+|---|---|---|---|
+| Người dùng trong nhà | 6 | **8** | Nhà ba thế hệ ở chung là chạm 6 ngay. Máy ông bà ở chế độ người cao tuổi vẫn không tính. |
+| Giấy tờ trong Két | 5 | **10** | Một người đã có căn cước, bằng lái, bảo hiểm, đăng ký xe. Mỗi giấy tờ chỉ vài trăm KB. |
+| Ảnh, tài liệu của nhà | 500 MB | **500 MB** (giữ) | Ảnh là chỗ tốn tiền duy nhất. Sau khi nén vẫn được khoảng 600–800 ảnh. |
+| Sơ đồ họ hàng của nhà | 3 đời | **4 đời** | Ông bà, bố mẹ, con, cháu là nhà bình thường. |
+| Cây gia phả của họ | 5 đời | **Không giới hạn đời, tối đa 300 người** | Gia phả Việt thường 8–15 đời; khoá 5 đời thì gần như vô dụng. Tốn tiền là số người, không phải số đời. |
+| Người dùng trong họ | 30 | **30** (giữ) | Đủ cho ban liên lạc và các chi trưởng. |
+| Ảnh, tư liệu của họ | 1 GB | **1 GB** (giữ) | |
+| Quỹ họ, Khuyến học, duyệt thành viên, ghép nhánh | Khoá | **Khoá** (giữ) | Phần giá trị nhất cho dòng họ. |
+| Nhà một tài khoản được tạo | chưa có | **2** | Chặn tạo hàng loạt. |
+| Họ một tài khoản được tạo | chưa có | **1** | Chặn tạo hàng loạt. |
+
+**Ngoài app (chủ dự án tự làm):** đặt cảnh báo ngân sách trên Google Cloud ở các mức **2, 5 và 10 USD mỗi tháng**.
+
+**Nguyên tắc chỉnh số.**
+- Đặt khoảng 3–5 lần nhu cầu thật: người dùng bình thường không chạm tới, còn ai phá thì bị chặn sớm.
+- Dùng vài tháng, thấy chỗ nào chật thì nới trong tài liệu cấu hình.

@@ -413,3 +413,24 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - **Giữ màu chính xanh lục** của app (DEC-025); màu hồng đỏ – cam của logo chỉ dùng cho logo.
 - **Cập nhật 29/11/2026:** tagline đổi thành **"Giữ nếp nhà · Nối dòng họ"** để nói tới cả gia đình lẫn dòng họ. Vẫn nằm trong khối chữ như cũ, chạy ngang trước đuôi chữ "ý"; chữ dựng từ font Google Sans Flex Bold (nghiêng nhẹ, viền cùng màu cho đậm). Icon và màn khởi động đổi sang nền gradient, biểu tượng trắng; màn mở app là logo dọc phóng to rồi thu về giữa.
 - **Ghi chú kỹ thuật:** ảnh logo xuất từ SVG ra PNG (`assets/brand/`, `android/.../mipmap-*`, `drawable-*/splash_logo.png`); mã nội bộ (tên gói, kênh thông báo `family_hub_*`, tên lớp) giữ nguyên để không mất dữ liệu và cài đè được bản cũ.
+
+## DEC-034: Khoá trước theo gói, chưa thu tiền
+- **Trạng thái:** Đã chốt (07/12/2026).
+- **Bối cảnh:**
+  - App dùng cho gia đình chủ dự án là chính, chưa tính thu tiền.
+  - Bản web công khai, project Firebase ở gói Blaze, nên người lạ tạo nhà hoặc tải ảnh nặng thì chủ dự án trả tiền.
+- **Quyết định:**
+  - Làm giai đoạn 1 của đặc tả gói (`docs/features/goi-ca-nhan-gia-dinh-dong-ho.md`) như một cái khoá: mọi nhà và họ mặc định ở mức miễn phí. Nhà và họ của chủ dự án được bật tay lên gói Gia đình hoặc Dòng họ. Chưa làm thanh toán.
+  - Chỉnh mức miễn phí:
+    - người dùng trong nhà 8;
+    - Két 10 giấy tờ;
+    - ảnh của nhà 500 MB;
+    - sơ đồ họ hàng của nhà 4 đời;
+    - gia phả của họ không giới hạn đời, tối đa 300 người;
+    - người dùng trong họ 30;
+    - ảnh của họ 1 GB;
+    - Quỹ họ, Khuyến học, duyệt thành viên và ghép nhánh vẫn khoá.
+  - Thêm giới hạn mỗi tài khoản: tạo tối đa 2 nhà và 1 họ.
+  - Mọi con số để trong một tài liệu cấu hình trên Firestore, có kiểm tra ở máy chủ.
+  - Chủ dự án tự đặt cảnh báo ngân sách Google Cloud ở 2, 5 và 10 USD mỗi tháng.
+- **Thứ tự:** làm sau phần bố cục màn rộng. Chi tiết ở mục 14 của đặc tả gói.
