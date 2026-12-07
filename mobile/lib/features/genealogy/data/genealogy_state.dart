@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../core/sync/genealogy_projection.dart';
 import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/utils/vietnamese_utils.dart';
+import '../../../core/utils/hub_clock.dart';
 
 class RelationEdge {
   final String from;
@@ -508,7 +509,7 @@ class GenealogyState extends ChangeNotifier {
   static final Random _editRandom = Random.secure();
 
   static String _nextEditId() {
-    final us = DateTime.now().microsecondsSinceEpoch;
+    final us = hubNow().microsecondsSinceEpoch;
     final suffix =
         _editRandom.nextInt(0x1000000).toRadixString(36).padLeft(5, '0');
     return 'te_${us}_$suffix';
@@ -516,7 +517,7 @@ class GenealogyState extends ChangeNotifier {
 
   String _nextMemberId() {
     while (true) {
-      final us = DateTime.now().microsecondsSinceEpoch;
+      final us = hubNow().microsecondsSinceEpoch;
       final suffix =
           _editRandom.nextInt(0x1000000).toRadixString(36).padLeft(5, '0');
       final id = 'm_${us}_$suffix';
@@ -539,7 +540,7 @@ class GenealogyState extends ChangeNotifier {
   void _log(String action, ClanMember m, [String detail = '']) {
     _history.add(TreeEdit(
       id: _nextEditId(),
-      atIso: DateTime.now().toIso8601String(),
+      atIso: hubNow().toIso8601String(),
       byName: actorName?.call() ?? '',
       personId: m.id,
       personName: m.name,

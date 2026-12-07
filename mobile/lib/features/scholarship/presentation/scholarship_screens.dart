@@ -17,6 +17,7 @@ import '../../../core/widgets/hub_remote_image.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../settings/presentation/clan_roles.dart';
+import '../../../core/utils/hub_clock.dart';
 
 // Khuyến học (DEC-016): one round per school year with a deadline, an
 // award day and the clan fund campaign that pays. Anyone sends an
@@ -821,7 +822,7 @@ Future<void> showAwardForm(BuildContext context, {ScholarshipAward? existing}) {
                 id: awardId,
                 studentName: name,
                 achievement: '',
-                schoolYear: round?.schoolYear ?? schoolYearOf(DateTime.now()),
+                schoolYear: round?.schoolYear ?? schoolYearOf(hubNow()),
                 rewardAmount: 0,
                 claimed: false,
                 roundId: round?.id ?? '',
@@ -889,7 +890,7 @@ Future<void> showAwardForm(BuildContext context, {ScholarshipAward? existing}) {
 /// Open or edit a round: school year, dates, the fund that pays, rates.
 Future<void> showRoundForm(BuildContext context, {ScholarshipRound? existing}) {
   final state = FamilyHubScope.of(context);
-  final thisYear = schoolYearOf(DateTime.now());
+  final thisYear = schoolYearOf(hubNow());
   final startY = int.parse(thisYear.substring(0, 4));
   final years = [for (var y = startY; y >= startY - 2; y--) '$y–${y + 1}'];
   var year = existing?.schoolYear ?? thisYear;

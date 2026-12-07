@@ -8,6 +8,7 @@ import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
+import '../../../core/utils/hub_clock.dart';
 
 // Phương tiện: cars and motorbikes, petrol or electric. Each vehicle has a
 // detail page with its dates (inspection, insurance, road fee, battery
@@ -161,7 +162,7 @@ class VehicleDetailScreen extends StatelessWidget {
       return Scaffold(appBar: AppBar());
     }
     final k = v.kindInfo;
-    final today = DateTime.now();
+    final today = hubNow();
     final logs = state.maintenanceFor(v.id);
     final next = state.nextServices(v.id);
     final yearCost = state.vehicleCostThisYear(v.id);
@@ -514,7 +515,7 @@ Future<void> showVehicleForm(BuildContext context, {VehicleRecord? existing}) {
         return false;
       }
       final v = VehicleRecord(
-        id: existing?.id ?? 'veh_${DateTime.now().microsecondsSinceEpoch}',
+        id: existing?.id ?? 'veh_${hubNow().microsecondsSinceEpoch}',
         name: nameCtrl.text.trim(),
         plate: plateCtrl.text.trim(),
         driver: driverIds.isEmpty ? '' : state.resolveMemberName(driverIds.first, driverName),
@@ -832,7 +833,7 @@ Future<void> showInspectionForm(BuildContext context, VehicleRecord v) {
           HubDatePickerField(
             label: 'Hạn đăng kiểm mới',
             value: next,
-            firstDate: DateTime.now(),
+            firstDate: hubNow(),
             onChanged: (x) => setForm(() => next = x),
           ),
           HubGap.sm,

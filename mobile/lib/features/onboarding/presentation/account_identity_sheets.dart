@@ -16,6 +16,7 @@ import '../../../core/widgets/hub_select.dart';
 import '../../settings/presentation/account_sync_section.dart';
 import '../../settings/presentation/clan_cloud_section.dart';
 import 'sign_in_screen.dart';
+import '../../../core/utils/hub_clock.dart';
 
 /// Xin quyền thông báo và đăng ký token FCM ngay sau khi vào/tạo nhà hoặc họ
 /// thành công (chạy không chặn UI, bỏ qua khi đang ở bản Dùng thử).
@@ -199,7 +200,7 @@ Future<void> showCreateInviteSheet(
         final activeInvites = useCloudFamily
             ? const <SpaceInvite>[]
             : state.spaceInvites
-                .where((i) => i.spaceType == space && i.isValidAt(DateTime.now()))
+                .where((i) => i.spaceType == space && i.isValidAt(hubNow()))
                 .toList();
 
         String? resolveSelectedName(String? pid) {
@@ -654,7 +655,7 @@ Future<bool> showRedeemInviteSheet(
 
   final activeLocalCodes = state.spaceInvites
       .where((i) =>
-          i.isValidAt(DateTime.now()) &&
+          i.isValidAt(hubNow()) &&
           (!seniorModeOnly || i.isSeniorPairing) &&
           (!clanOnly || i.spaceType == AppSpace.clan))
       .toList();

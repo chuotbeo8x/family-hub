@@ -12,6 +12,7 @@ import '../../../core/widgets/member_picker.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/utils/money_format.dart';
 import '../../notebook/presentation/health_study_forms.dart';
+import '../../../core/utils/hub_clock.dart';
 
 // Đợt 2 nấc 2c: Sổ khám bệnh, tồn thuốc, chỉ số ông bà (DEC-013);
 // kiêng ăn & đi chợ từ thực đơn, lịch học thêm; hạn giấy tờ, bảo dưỡng
@@ -354,10 +355,10 @@ class _VitalsScreenState extends State<VitalsScreen> {
               if (t == null || !context.mounted) return;
               final hhmm = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
               state.addTask(HouseholdTask(
-                id: 'task_vital_${DateTime.now().millisecondsSinceEpoch}',
+                id: 'task_vital_${hubNow().millisecondsSinceEpoch}',
                 title: 'Đo ${vitalKindLabels[_kind]!.toLowerCase()} cho ${widget.personName}',
                 assignee: 'Chưa giao',
-                dueDate: _day(DateTime.now()),
+                dueDate: _day(hubNow()),
                 dueTime: hhmm,
                 recurrence: 'Hằng ngày',
                 remindBefore: 0,
@@ -612,10 +613,10 @@ void showMedicalVisitDetail(BuildContext context, FamilyHubState state, MedicalV
 
 Future<void> showMedicalVisitForm(BuildContext context, {MedicalVisit? existing}) {
   final state = FamilyHubScope.of(context);
-  final visitId = existing?.id ?? 'mv_${DateTime.now().microsecondsSinceEpoch}';
+  final visitId = existing?.id ?? 'mv_${hubNow().microsecondsSinceEpoch}';
   var ids = existing == null || existing.personId.isEmpty ? <String>[] : [existing.personId];
   var name = existing?.personName ?? '';
-  var date = existing?.date ?? _day(DateTime.now());
+  var date = existing?.date ?? _day(hubNow());
   var next = existing?.nextVisit ?? '';
   final costCtrl = TextEditingController(text: existing == null || existing.cost == 0 ? '' : '${existing.cost}');
   var toFinance = true;

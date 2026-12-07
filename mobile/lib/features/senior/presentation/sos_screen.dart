@@ -10,6 +10,7 @@ import '../../../core/services/sos_service.dart';
 import '../../../core/state/app_state.dart';
 import 'emergency_card.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/hub_clock.dart';
 
 /// Full-screen SOS (DEC-029).
 ///
@@ -153,7 +154,7 @@ class _SosScreenState extends State<SosScreen> {
     final state = _state ?? FamilyHubScope.of(context);
     final contacts = state.sosContacts;
     final msg = state.buildSosMessage(
-      at: DateTime.now(),
+      at: hubNow(),
       lat: _loc?.lat,
       lng: _loc?.lng,
       accuracyM: _loc?.accuracyM,

@@ -23,6 +23,7 @@ import 'tomb_journey_screen.dart';
 import 'genealogy_table_screens.dart';
 import '../widgets/spouse_palette.dart';
 import '../widgets/patrilineal_tree_widget.dart';
+import '../../../core/utils/hub_clock.dart';
 
 enum GenealogyViewMode {
   patrilineal, // Cây Phụ Hệ Dòng Họ
@@ -221,7 +222,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
       case 'dead':
         return !m.isAlive;
       case 'gio':
-        final l = VietnameseLunarCalendar.solarToLunar(SolarDate.fromDateTime(DateTime.now()));
+        final l = VietnameseLunarCalendar.solarToLunar(SolarDate.fromDateTime(hubNow()));
         return !m.isAlive && m.deathLunarMonth == l.month;
       default:
         return true;
@@ -510,7 +511,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
 
   void _showMemberDetails(GenealogyState state, ClanMember member) {
     final appState = FamilyHubScope.maybeOf(context);
-    final currentYear = DateTime.now().year;
+    final currentYear = hubNow().year;
     final computedSolar = member.computeSolarAnniversaryForYear(currentYear);
     final displayPhone = appState != null
         ? appState.maskPhone(member.phone)
@@ -1206,7 +1207,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
             day: existing!.deathLunarDay!,
             month: existing.deathLunarMonth!,
             year: VietnameseLunarCalendar.solarToLunar(
-                    SolarDate.fromDateTime(DateTime.now()))
+                    SolarDate.fromDateTime(hubNow()))
                 .year,
             leap: existing.deathLunarLeap,
           ))

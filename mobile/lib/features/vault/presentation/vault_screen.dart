@@ -12,6 +12,7 @@ import '../../../core/widgets/hub_select.dart';
 import '../../care/presentation/care_screens.dart';
 import '../../../core/widgets/member_picker.dart';
 import 'vault_sync_sheets.dart';
+import '../../../core/utils/hub_clock.dart';
 
 typedef VaultTempShareCallback = PlatformShareFilesOverride;
 
@@ -29,7 +30,7 @@ Future<void> shareVaultPagesWithTempCleanup({
   VaultTempShareCallback? shareFiles,
   VaultTempDirectoryResolver? tempDirectoryResolver,
 }) async {
-  final stamp = DateTime.now().microsecondsSinceEpoch;
+  final stamp = hubNow().microsecondsSinceEpoch;
   final payload = <PlatformShareFile>[
     for (var i = 0; i < pages.length; i++)
       PlatformShareFile(
@@ -123,7 +124,7 @@ class _VaultScreenState extends State<VaultScreen> {
           showHubSnackBar(pageCtx, 'Nhập tên và chọn loại giấy tờ.');
           return false;
         }
-        final now = DateTime.now();
+        final now = hubNow();
         final d =
             '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
         final docId = existing?.id ?? 'v_${now.millisecondsSinceEpoch}';
@@ -351,8 +352,8 @@ class _VaultScreenState extends State<VaultScreen> {
               placeholder: 'Không hết hạn',
               value: expiryText(),
               allowClear: true,
-              firstDate: DateTime(DateTime.now().year - 5),
-              lastDate: DateTime(DateTime.now().year + 30),
+              firstDate: DateTime(hubNow().year - 5),
+              lastDate: DateTime(hubNow().year + 30),
               onChanged: (v) => setFormState(() => expiry = FamilyHubState.parseDdMmYyyy(v)),
             ),
             if (expiry != null)
@@ -975,7 +976,7 @@ class _VaultScreenState extends State<VaultScreen> {
         }
 
         final grant = state.emergencyGrant;
-        final grantValid = grant.isValidAt(DateTime.now());
+        final grantValid = grant.isValidAt(hubNow());
         final docs = state.visibleVaultDocs;
         final isFamilyVault = state.activeSpace == AppSpace.family;
         final canAccessVault = state.canAccessSharedVault();

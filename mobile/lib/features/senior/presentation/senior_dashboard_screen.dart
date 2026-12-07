@@ -12,6 +12,7 @@ import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../events/presentation/invitation_screens.dart';
 import '../../genealogy/presentation/genealogy_dual_view.dart';
+import '../../../core/utils/hub_clock.dart';
 
 /// Chế Độ Người Cao Tuổi — Real 115 & Speed-Dial calls, Emergency SMS, Love Inbox History, Contact CRUD.
 class SeniorDashboardScreen extends StatefulWidget {
@@ -158,7 +159,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             relation.trim().isEmpty ? 'Người thân' : relation.trim();
         if (existing == null) {
           state.addSeniorContact(SeniorContact(
-            id: 'sc_${DateTime.now().millisecondsSinceEpoch}',
+            id: 'sc_${hubNow().millisecondsSinceEpoch}',
             name: nameCtrl.text.trim(),
             relation: resolvedRel,
             phone: phoneCtrl.text.trim(),
@@ -285,7 +286,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
     return AnimatedBuilder(
       animation: state,
       builder: (context, _) {
-        final now = DateTime.now();
+        final now = hubNow();
         final todaySolar = SolarDate.fromDateTime(now);
         final todayLunar = VietnameseLunarCalendar.solarToLunar(todaySolar);
         final weekday = VietnameseLunarCalendar.getWeekdayVietnamese(now);
@@ -950,7 +951,7 @@ class _SeniorInvitations extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final pending = state.pendingInvitationsForMe();
-    final now = DateTime.now();
+    final now = hubNow();
     final today = DateTime(now.year, now.month, now.day);
     final answered = state.invitationsForMe().where((i) {
       final me = state.actorPersonIdFor(i.space);

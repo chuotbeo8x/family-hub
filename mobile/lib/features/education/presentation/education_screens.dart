@@ -16,6 +16,7 @@ import '../../../core/widgets/hub_remote_image.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../scholarship/presentation/scholarship_screens.dart';
+import '../../../core/utils/hub_clock.dart';
 
 // Học tập (Gia đình): pick a child, see the school card (class, homeroom
 // teacher, class group), what is coming (exams, school events), extra
@@ -26,7 +27,7 @@ import '../../scholarship/presentation/scholarship_screens.dart';
 int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 String _vnd(FamilyHubState s, int v) => s.maskMoney('${formatVndDigits(v)} đ');
 DateTime _today() {
-  final n = DateTime.now();
+  final n = hubNow();
   return DateTime(n.year, n.month, n.day);
 }
 
@@ -664,7 +665,7 @@ Future<void> showExamForm(BuildContext context, {ExamSchedule? existing, String 
       }
       final e = (existing ??
               ExamSchedule(
-                id: 'ex_${DateTime.now().microsecondsSinceEpoch}',
+                id: 'ex_${hubNow().microsecondsSinceEpoch}',
                 studentName: name,
                 title: '',
                 examDate: date,
@@ -730,7 +731,7 @@ Future<void> showClassForm(BuildContext context, {ClassSchedule? existing, Strin
         return false;
       }
       state.saveClassSchedule(ClassSchedule(
-        id: existing?.id ?? 'cls_${DateTime.now().microsecondsSinceEpoch}',
+        id: existing?.id ?? 'cls_${hubNow().microsecondsSinceEpoch}',
         personId: ids.first,
         personName: state.resolveMemberName(ids.first, name),
         subject: subject.text.trim(),
@@ -818,7 +819,7 @@ Future<void> showFeeForm(BuildContext context, {SchoolFee? existing, String pers
         return false;
       }
       state.saveSchoolFee(SchoolFee(
-        id: existing?.id ?? 'sf_${DateTime.now().microsecondsSinceEpoch}',
+        id: existing?.id ?? 'sf_${hubNow().microsecondsSinceEpoch}',
         personId: ids.first,
         title: title.text.trim(),
         amount: _digits(amount.text),
@@ -903,10 +904,10 @@ Future<void> showSchoolEventForm(BuildContext context) {
 
 Future<void> showTermResultForm(BuildContext context, {String personId = '', TermResult? existing}) {
   final state = FamilyHubScope.of(context);
-  final resultId = existing?.id ?? 'tr_${DateTime.now().microsecondsSinceEpoch}';
+  final resultId = existing?.id ?? 'tr_${hubNow().microsecondsSinceEpoch}';
   var ids = <String>[if (existing != null) existing.personId, if (existing == null && personId.isNotEmpty) personId];
   var name = ids.isEmpty ? '' : state.spaceMemberNameById(ids.first);
-  final thisYear = schoolYearOf(DateTime.now());
+  final thisYear = schoolYearOf(hubNow());
   final y0 = int.parse(thisYear.substring(0, 4));
   final years = [for (var y = y0; y >= y0 - 4; y--) '$y–${y + 1}'];
   var year = existing?.schoolYear ?? thisYear;

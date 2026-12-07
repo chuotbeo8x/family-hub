@@ -12,6 +12,7 @@ import '../../../core/widgets/hub_components.dart';
 import '../../inbox/presentation/conversation_screens.dart';
 import '../../notebook/presentation/item_detail_sheets.dart';
 import '../../settings/presentation/settings_screen.dart';
+import '../../../core/utils/hub_clock.dart';
 
 /// Opens the profile of a person (space member, family-tree person…).
 Future<void> openMemberProfile(BuildContext context, String personId) {
@@ -161,7 +162,7 @@ class MemberProfileScreen extends StatelessWidget {
           _ => '',
         },
     };
-    final age = FamilyHubState.ageOn(birthDate, birthYear, DateTime.now());
+    final age = FamilyHubState.ageOn(birthDate, birthYear, hubNow());
     final isAlive = person?.isAlive ?? treeMember?.isAlive ?? true;
     final canEdit = member != null &&
         memberSpace != null &&
@@ -183,7 +184,7 @@ class MemberProfileScreen extends StatelessWidget {
     final tasks = state.openTasksForPerson(pid);
     final exams = state.examsForPerson(pid);
     final awards = state.scholarshipsForPerson(pid);
-    final nextBirthday = isAlive ? FamilyHubState.daysToBirthday(birthDate, DateTime.now()) : null;
+    final nextBirthday = isAlive ? FamilyHubState.daysToBirthday(birthDate, hubNow()) : null;
 
     void callMember() {
       if (!PlatformCapabilities.canCallPhoneDirect) {

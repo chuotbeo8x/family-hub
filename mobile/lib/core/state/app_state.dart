@@ -101,7 +101,7 @@ class SosLogEntry {
   Map<String, dynamic> toJson() =>
       {'atIso': atIso, 'summary': summary, 'isTest': isTest};
   factory SosLogEntry.fromJson(Map<String, dynamic> j) => SosLogEntry(
-        atIso: j['atIso'] as String? ?? DateTime.now().toIso8601String(),
+        atIso: j['atIso'] as String? ?? hubNow().toIso8601String(),
         summary: j['summary'] as String? ?? '',
         isTest: j['isTest'] as bool? ?? false,
       );
@@ -315,7 +315,7 @@ class MedicineDose {
   bool takenOnDay(DateTime on) =>
       takenOn.isNotEmpty ? takenOn == dayKey(on) : _seedTaken;
 
-  bool get taken => takenOnDay(DateTime.now());
+  bool get taken => takenOnDay(hubNow());
 
   String get groupKey => groupId.isEmpty ? 'a$alarmId' : groupId;
 
@@ -362,7 +362,7 @@ class MedicineDose {
 
   /// The day it was taken, seed flag turned into today's date.
   String get _storedTakenOn =>
-      takenOn.isNotEmpty ? takenOn : (_seedTaken ? dayKey(DateTime.now()) : '');
+      takenOn.isNotEmpty ? takenOn : (_seedTaken ? dayKey(hubNow()) : '');
 
   MedicineDose copyWith({
     String? title,
@@ -390,7 +390,7 @@ class MedicineDose {
         startDate: startDate ?? this.startDate,
         endDate: endDate ?? this.endDate,
         pillsPerDose: pillsPerDose ?? this.pillsPerDose,
-        takenOn: takenOn ?? (taken == null ? _storedTakenOn : (taken ? dayKey(DateTime.now()) : '')),
+        takenOn: takenOn ?? (taken == null ? _storedTakenOn : (taken ? dayKey(hubNow()) : '')),
         takenBy: takenBy ?? this.takenBy,
         alarmId: alarmId,
         title: title ?? this.title,
@@ -675,9 +675,9 @@ class RecurringBill {
   static String monthKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}';
 
   bool paidIn(DateTime d) => paidMonth.isNotEmpty ? paidMonth == monthKey(d) : _seedPaid;
-  bool get paidThisMonth => paidIn(DateTime.now());
+  bool get paidThisMonth => paidIn(hubNow());
   String get _storedPaidMonth =>
-      paidMonth.isNotEmpty ? paidMonth : (_seedPaid ? monthKey(DateTime.now()) : '');
+      paidMonth.isNotEmpty ? paidMonth : (_seedPaid ? monthKey(hubNow()) : '');
 
   RecurringBill copyWith({
     String? title,
@@ -780,9 +780,9 @@ class LoanRecord {
   bool get isSettled => remainingAmount <= 0;
   bool paidIn(DateTime d) =>
       paidMonth.isNotEmpty ? paidMonth == RecurringBill.monthKey(d) : _seedPaid;
-  bool get paidThisMonth => paidIn(DateTime.now());
+  bool get paidThisMonth => paidIn(hubNow());
   String get _storedPaidMonth =>
-      paidMonth.isNotEmpty ? paidMonth : (_seedPaid ? RecurringBill.monthKey(DateTime.now()) : '');
+      paidMonth.isNotEmpty ? paidMonth : (_seedPaid ? RecurringBill.monthKey(hubNow()) : '');
 
   /// Installments left at the monthly amount.
   int get monthsLeft => monthlyPayment <= 0 ? 0 : (remainingAmount / monthlyPayment).ceil();
@@ -1026,7 +1026,7 @@ class EmergencyBreakGlassGrant {
         grantedToRelation: j['grantedToRelation'] as String,
         active: j['active'] as bool? ?? false,
         expiresAt:
-            DateTime.tryParse(j['expiresAt'] as String? ?? '') ?? DateTime.now(),
+            DateTime.tryParse(j['expiresAt'] as String? ?? '') ?? hubNow(),
       );
 }
 
@@ -2248,9 +2248,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _careLastContactedIso
       ..clear()
       ..addAll({
-        'fm5': DateTime.now().subtract(const Duration(days: 6)).toIso8601String(),
-        'cm1': DateTime.now().subtract(const Duration(days: 15)).toIso8601String(),
-        'cm2': DateTime.now().subtract(const Duration(days: 7)).toIso8601String(),
+        'fm5': hubNow().subtract(const Duration(days: 6)).toIso8601String(),
+        'cm1': hubNow().subtract(const Duration(days: 15)).toIso8601String(),
+        'cm2': hubNow().subtract(const Duration(days: 7)).toIso8601String(),
       });
 
     _loveMessages
@@ -2542,7 +2542,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         KitchenDish(id: 'd_lauga', name: 'Lẩu gà lá é', ingredients: ['Gà ta', 'Lá é', 'Bún', 'Nấm']),
       ]);
 
-    final monday = weekStartOf(DateTime.now());
+    final monday = weekStartOf(hubNow());
     const week = [
       ['Cá kho tộ', 'Rau muống luộc', 'Canh chua'],
       ['Gà rang gừng', 'Đậu phụ sốt cà chua'],
@@ -3138,7 +3138,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       grantedToName: 'Trần Thị Mai',
       grantedToRelation: 'Vợ (Quản trị Quỹ)',
       active: false,
-      expiresAt: DateTime.now().add(const Duration(hours: 24)),
+      expiresAt: hubNow().add(const Duration(hours: 24)),
     );
 
     _vaccines
@@ -3637,6 +3637,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _directLineCache = null;
     _directLineRev = -1;
     _inboxCacheRevision = -1;
+    _inboxCacheTimeKey = null;
     _cachedInboxNotifications = null;
 
     _activeSpace = AppSpace.family;
@@ -4370,7 +4371,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       isVerified: true,
       onboardingCompleted: true,
       isExploreMode: false,
-      lastLoginAtIso: DateTime.now().toIso8601String(),
+      lastLoginAtIso: hubNow().toIso8601String(),
     );
     _isSeniorMode = true;
     _appSettings = _appSettings.copyWith(launchInSeniorMode: true);
@@ -4559,7 +4560,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           ? matchReason
           : 'Khớp hồ sơ "$targetPersonName" trên cây gia phả — chờ Quản trị duyệt',
       status: ClaimRequestStatus.pending,
-      createdAtIso: DateTime.now().toIso8601String(),
+      createdAtIso: hubNow().toIso8601String(),
     );
     _claimRequests.insert(0, req);
     _commit();
@@ -4615,7 +4616,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         email: email,
         displayName: nextDisplayName,
         isVerified: verified,
-        lastLoginAtIso: DateTime.now().toIso8601String(),
+        lastLoginAtIso: hubNow().toIso8601String(),
       );
     }
     if (profileChanged) {
@@ -5814,7 +5815,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       members: type == AppSpace.personal ? const [] : [selfMember],
     );
     final instance = SpaceInstance(
-      id: '${type.name}_${DateTime.now().millisecondsSinceEpoch}',
+      id: '${type.name}_${hubNow().millisecondsSinceEpoch}',
       type: type,
       settings: newSettings,
     );
@@ -6504,7 +6505,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       claimedPersonId: selfPersonId,
       onboardingCompleted: true,
       isExploreMode: false,
-      lastLoginAtIso: DateTime.now().toIso8601String(),
+      lastLoginAtIso: hubNow().toIso8601String(),
     );
 
     if (_appSettings.vaultPin == '1234') {
@@ -6592,7 +6593,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     int validDays = 7,
     int? maxUses,
   }) {
-    final now = DateTime.now();
+    final now = hubNow();
     final prefix = isSeniorPairing
         ? 'SR'
         : (space == AppSpace.clan ? 'CL' : 'FH');
@@ -6681,7 +6682,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         message: 'Không tìm thấy mã mời này. Vui lòng kiểm tra lại 6 ký tự mã.',
       );
     }
-    if (!invite.isValidAt(DateTime.now())) {
+    if (!invite.isValidAt(hubNow())) {
       return const InviteRedemptionResult(
         success: false,
         message: 'Mã mời đã hết hạn, đã dùng hết lượt hoặc đã bị thu hồi.',
@@ -6718,7 +6719,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         claimedPersonId: pid,
         onboardingCompleted: true,
         isExploreMode: false,
-        lastLoginAtIso: DateTime.now().toIso8601String(),
+        lastLoginAtIso: hubNow().toIso8601String(),
       );
       _userProfile = baseProfile.copyWith(
         fullName: target.fullName,
@@ -6763,7 +6764,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         claimedPersonId: pid,
         onboardingCompleted: true,
         isExploreMode: false,
-        lastLoginAtIso: DateTime.now().toIso8601String(),
+        lastLoginAtIso: hubNow().toIso8601String(),
       );
       _userProfile = baseProfile.copyWith(
         fullName: target.fullName,
@@ -6864,7 +6865,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         matchReason:
             'Khớp hồ sơ "${shadowCandidate.fullName}" trên ${invite.spaceName} — chờ Quản trị duyệt',
         status: ClaimRequestStatus.pending,
-        createdAtIso: DateTime.now().toIso8601String(),
+        createdAtIso: hubNow().toIso8601String(),
       );
       _claimRequests.insert(0, req);
       _authAccount = _authAccount.copyWith(
@@ -7179,7 +7180,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Active subtle seasonal theme resolved offline via Lunar/Solar calendar
   /// (or manual preview override from App Settings).
   HubSeasonalTheme get activeSeasonalTheme => SeasonalThemeResolver.resolve(
-        date: DateTime.now(),
+        date: hubNow(),
         userBirthDate: _userProfile.birthDate,
         autoEnabled: _appSettings.autoSeasonalTheme,
         overrideKey: _appSettings.seasonalThemeOverride,
@@ -7854,7 +7855,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   bool _isValidEmergencyGrantForActor([DateTime? now]) {
-    final at = now ?? DateTime.now();
+    final at = now ?? hubNow();
     if (!_emergencyGrant.isValidAt(at)) return false;
     final granted = _normalizeDelegateName(_emergencyGrant.grantedToName);
     if (granted.isEmpty) return false;
@@ -7896,7 +7897,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final m = genealogy.findMember(personId);
     if (m == null || m.parentId != me) return false;
     final year = m.birthYear;
-    return year == null || DateTime.now().year - year < 16;
+    return year == null || hubNow().year - year < 16;
   }
 
   // ---- Branch merge (DEC-004) ----
@@ -7916,7 +7917,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   void _pruneMergeSnapshots([DateTime? now]) {
-    final cutoff = (now ?? DateTime.now()).subtract(const Duration(days: 30));
+    final cutoff = (now ?? hubNow()).subtract(const Duration(days: 30));
     _mergeSnapshots.removeWhere(
         (m) => DateTime.parse(m['atIso'] as String).isBefore(cutoff));
   }
@@ -7933,7 +7934,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final merged = mapped.length - added;
     final summary = 'Ghép nhánh ${plan.package.clanName.isEmpty ? plan.package.senderName : plan.package.clanName}: '
         'thêm $added, gộp $merged';
-    final now = DateTime.now();
+    final now = hubNow();
     _mergeSnapshots.insert(0, {
       'id': 'merge_${now.microsecondsSinceEpoch}',
       'atIso': now.toIso8601String(),
@@ -8007,7 +8008,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     required String kind,
     String note = '',
   }) {
-    final now = DateTime.now();
+    final now = hubNow();
     final req = TreeChangeRequest(
       id: _newUniqueId('tcr', _treeChanges.map((r) => r.id)),
       personId: personId,
@@ -8241,13 +8242,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (_appSettings.autoLockMinutes <= 0) return false;
     final until = _securityUnlockedUntil;
     if (until == null) return false;
-    return DateTime.now().isBefore(until);
+    return hubNow().isBefore(until);
   }
 
   void markSecurityUnlocked() {
     if (_appSettings.autoLockMinutes > 0) {
       _securityUnlockedUntil =
-          DateTime.now().add(Duration(minutes: _appSettings.autoLockMinutes));
+          hubNow().add(Duration(minutes: _appSettings.autoLockMinutes));
     } else {
       _securityUnlockedUntil = null;
     }
@@ -8408,7 +8409,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   // ==================== VIỆC NHÀ & VIỆC CẦN LÀM ====================
   static String _todayDdMmYyyy() {
-    final n = DateTime.now();
+    final n = hubNow();
     return '${n.day.toString().padLeft(2, '0')}/${n.month.toString().padLeft(2, '0')}/${n.year}';
   }
 
@@ -8423,7 +8424,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Today's tasks plus one-time tasks that slipped past their day.
   List<HouseholdTask> todayTasks({AppSpace? spaceFilter, DateTime? now}) {
-    final today = now ?? DateTime.now();
+    final today = now ?? hubNow();
     return _tasks.where((t) {
       if (spaceFilter != null && t.spaceOwner != spaceFilter) return false;
       final due = parseDdMmYyyy(t.dueDate);
@@ -8433,7 +8434,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// One-time tasks past their day and not done, oldest first.
   List<HouseholdTask> overdueTasks({AppSpace? spaceFilter, DateTime? now}) {
-    final t0 = now ?? DateTime.now();
+    final t0 = now ?? hubNow();
     final out = _tasks.where((t) {
       if (spaceFilter != null && t.spaceOwner != spaceFilter) return false;
       return t.isOverdueAt(t0, parseDdMmYyyy(t.dueDate));
@@ -8443,12 +8444,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   TaskGroup taskGroup(HouseholdTask t, [DateTime? now]) =>
-      t.groupAt(now ?? DateTime.now(), parseDdMmYyyy(t.dueDate));
+      t.groupAt(now ?? hubNow(), parseDdMmYyyy(t.dueDate));
 
   /// Tasks split into Quá hạn / Hôm nay / Sắp tới / Không có hạn / Đã xong,
   /// each sorted by its next day and time.
   Map<TaskGroup, List<HouseholdTask>> groupTasks(Iterable<HouseholdTask> list, [DateTime? now]) {
-    final t0 = now ?? DateTime.now();
+    final t0 = now ?? hubNow();
     final out = {for (final g in TaskGroup.values) g: <HouseholdTask>[]};
     for (final t in list) {
       out[taskGroup(t, t0)]!.add(t);
@@ -8530,7 +8531,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final ids = newIds.where((id) => id != me && id != (actingMemberForSpace(t.spaceOwner)?.id ?? '')).toList();
     if (ids.isEmpty) return;
     final names = resolveMemberNames(ids, '');
-    final now = DateTime.now();
+    final now = hubNow();
     final due = t.hasDue ? ' · hạn ${t.dueDate}' : '';
     _savedNotifications.insert(
       0,
@@ -8555,7 +8556,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// When the next reminder of [t] fires, or null (no time, no reminder,
   /// done for this round).
   DateTime? taskReminderTime(HouseholdTask t, [DateTime? now]) {
-    final t0 = now ?? DateTime.now();
+    final t0 = now ?? hubNow();
     if (t.remindBefore == null || t.dueTime == null || t.recurrence == 'Theo giờ') return null;
     final parts = t.dueTime!.split(':');
     final h = int.tryParse(parts.first);
@@ -8601,7 +8602,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final t = _tasks[idx];
       if (!canCompleteTask(t)) return;
       final nowDone = !t.isCompletedAt();
-      final now = DateTime.now();
+      final now = hubNow();
       final history = nowDone
           ? [
               TaskDone(byId: actorPersonIdFor(t.spaceOwner), byName: actingDisplayName, atIso: now.toIso8601String()),
@@ -8662,7 +8663,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   FamilyPlan createPlanFromTemplate(PlanTemplate t, {DateTime? from}) {
-    final now = from ?? DateTime.now();
+    final now = from ?? hubNow();
     var start = DateTime(now.year, now.month, now.day);
     var end = start.add(Duration(days: t.days));
     var title = t.title;
@@ -8714,7 +8715,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Plan steps due today or overdue, not done, of plans still running.
   List<(FamilyPlan, PlanStep)> planStepsDue({AppSpace? spaceFilter, DateTime? now}) {
-    final t0 = now ?? DateTime.now();
+    final t0 = now ?? hubNow();
     final today = DateTime(t0.year, t0.month, t0.day);
     final out = <(FamilyPlan, PlanStep)>[];
     for (final p in _plans) {
@@ -8732,7 +8733,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// with every step done).
   bool isPlanFinished(FamilyPlan p, [DateTime? now]) {
     if (p.closed) return true;
-    final t0 = now ?? DateTime.now();
+    final t0 = now ?? hubNow();
     final end = parseDdMmYyyy(p.endDate);
     return end != null &&
         end.isBefore(DateTime(t0.year, t0.month, t0.day)) &&
@@ -8784,7 +8785,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final e = recordFundExpense(campaignId: campaignId, title: label, amount: amount);
       if (e == null) return false;
     } else {
-      final now = DateTime.now();
+      final now = hubNow();
       addExpense(ExpenseRecord(
         id: _newUniqueId('exp_plan', _expenses.map((e) => e.id)),
         title: label,
@@ -9038,7 +9039,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     Duration maxAge = const Duration(minutes: 30),
   }) async {
     final last = _lastLocationRefresh;
-    if (last != null && DateTime.now().difference(last) < maxAge) return;
+    if (last != null && hubNow().difference(last) < maxAge) return;
     await refreshLocationAndWeather();
   }
 
@@ -9062,7 +9063,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   Future<void> refreshLocationAndWeather({
     bool requestPermissionIfNeeded = false,
   }) async {
-    _lastLocationRefresh = DateTime.now();
+    _lastLocationRefresh = hubNow();
     // Location is only read once the user said yes (DEC-028); the OS prompt
     // is shown only from the one-time sheet or the Settings switch.
     final loc = locationEnabled
@@ -9230,13 +9231,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (next.isBefore(today)) {
       next = DateTime(now.year + 1, m, d);
     }
-    return next.difference(today).inDays;
+    return _calendarDayDiff(today, next);
   }
 
   /// Automatically computes prioritized Care Suggestions from members, cadence,
   /// GPS distance, Open-Meteo weather, anniversaries, holidays, birthdays, exams & medicines.
   List<CareSuggestion> computeCareSuggestions([DateTime? referenceNow]) {
-    final now = referenceNow ?? DateTime.now();
+    final now = referenceNow ?? hubNow();
     final today = DateTime(now.year, now.month, now.day);
     final dayKey = '${today.year}-${today.month}-${today.day}';
     if (referenceNow == null &&
@@ -9531,7 +9532,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   void markCareContacted(String idOrPersonId) {
     final key = _extractPersonId(idOrPersonId);
-    _careLastContactedIso[key] = DateTime.now().toIso8601String();
+    _careLastContactedIso[key] = hubNow().toIso8601String();
     _careSnoozedUntilIso.remove(key);
     _commit();
   }
@@ -9539,7 +9540,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   void snoozeCarePerson(String idOrPersonId, {int days = 3}) {
     final key = _extractPersonId(idOrPersonId);
     _careSnoozedUntilIso[key] =
-        DateTime.now().add(Duration(days: days)).toIso8601String();
+        hubNow().add(Duration(days: days)).toIso8601String();
     _commit();
   }
 
@@ -9575,7 +9576,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     required String message,
     String? suggestionId,
   }) {
-    final now = DateTime.now();
+    final now = hubNow();
     final hh = now.hour.toString().padLeft(2, '0');
     final mm = now.minute.toString().padLeft(2, '0');
     final cleanMsg = message.trim();
@@ -9632,6 +9633,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   int _inboxCacheRevision = -1;
   bool? _inboxCacheCanAccessVault;
+  String? _inboxCacheTimeKey;
   List<HubNotification>? _cachedInboxNotifications;
 
   String get currentActorPersonId {
@@ -9661,12 +9663,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     bool actionableOnly = false,
     DateTime? referenceTime,
   }) {
-    final now = referenceTime ?? DateTime.now();
+    final now = referenceTime ?? hubNow();
+    final currentKey =
+        '${now.year}-${now.month}-${now.day}-${now.hour}:${now.minute}';
     List<HubNotification> base;
 
     if (referenceTime == null &&
         _inboxCacheRevision == _stateRevision &&
         _inboxCacheCanAccessVault == PlatformCapabilities.canAccessVault &&
+        _inboxCacheTimeKey == currentKey &&
         _cachedInboxNotifications != null) {
       base = _cachedInboxNotifications!;
     } else {
@@ -9967,7 +9972,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             timeLabel: 'ODO ${formatKm(d.vehicle.odometerKm)} km',
           ));
         }
-        for (final d in [...vehicleDeadlines(), ...applianceDeadlines()]) {
+        for (final d in [
+          ...vehicleDeadlines(now: now),
+          ...applianceDeadlines(now: now),
+        ]) {
           addItem(HubNotification(
             id: 'live_asset_${d.assetId}_${d.what}_${formatDdMmYyyy(d.date)}',
             space: d.space,
@@ -10057,6 +10065,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         _cachedInboxNotifications = base;
         _inboxCacheRevision = _stateRevision;
         _inboxCacheCanAccessVault = PlatformCapabilities.canAccessVault;
+        _inboxCacheTimeKey = currentKey;
       }
     }
 
@@ -10089,7 +10098,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   bool get isCurrentlyInQuietHours =>
       _appSettings.quietHoursEnabled &&
       isWithinQuietHours(
-        DateTime.now(),
+        hubNow(),
         _appSettings.quietStart,
         _appSettings.quietEnd,
       );
@@ -10102,7 +10111,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _savedNotifications.insert(0, notification);
     _commit();
 
-    final now = nowOverride ?? DateTime.now();
+    final now = nowOverride ?? hubNow();
     final isEmergency = notification.priority == NotificationPriority.p0Emergency;
     final inQuiet = _appSettings.quietHoursEnabled &&
         isWithinQuietHours(now, _appSettings.quietStart, _appSettings.quietEnd);
@@ -10121,7 +10130,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   Future<bool> sendTestNotification() async {
-    final now = DateTime.now();
+    final now = hubNow();
     final hh = now.hour.toString().padLeft(2, '0');
     final mm = now.minute.toString().padLeft(2, '0');
     return dispatchLocalNotification(
@@ -10186,7 +10195,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   void snoozeNotification(String id, Duration duration) {
     _snoozedNotificationUntilIso[id] =
-        DateTime.now().add(duration).toIso8601String();
+        hubNow().add(duration).toIso8601String();
     _commit();
   }
 
@@ -10383,7 +10392,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Open tasks assigned to the person (by member id or stored name).
   List<HouseholdTask> openTasksForPerson(String personId) {
     final names = _namesOfPerson(personId);
-    final now = DateTime.now();
+    final now = hubNow();
     return _tasks.where((t) {
       if (t.isCompletedAt(now)) return false;
       return _itemIsFor(t.assigneeIds, t.assignee, personId, names);
@@ -10606,7 +10615,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }) {
     final clean = content.trim();
     if (clean.isEmpty) return null;
-    final now = DateTime.now();
+    final now = hubNow();
     final hh = now.hour.toString().padLeft(2, '0');
     final mm = now.minute.toString().padLeft(2, '0');
     final actorId = actorPersonIdFor(channel.space);
@@ -10681,7 +10690,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// One-tap reply from Senior Mode without typing on tiny keyboards.
   void sendSeniorQuickReply(String replyText) {
-    final now = DateTime.now();
+    final now = hubNow();
     final hh = now.hour.toString().padLeft(2, '0');
     final mm = now.minute.toString().padLeft(2, '0');
     final actorId = actorPersonIdFor(AppSpace.family);
@@ -10779,7 +10788,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   static String messageTimeLabel(FamilyMessage m, {DateTime? now}) {
     final at = DateTime.tryParse(m.createdAtIso);
     if (at == null) return m.timeLabel;
-    final t = now ?? DateTime.now();
+    final t = now ?? hubNow();
     final days = DateTime(t.year, t.month, t.day).difference(DateTime(at.year, at.month, at.day)).inDays;
     String two(int x) => x.toString().padLeft(2, '0');
     final hm = '${two(at.hour)}:${two(at.minute)}';
@@ -10914,7 +10923,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       inv.hostPersonId == actorPersonIdFor(inv.space);
 
   bool canAnswerInvitation(EventInvitation inv, [DateTime? now]) =>
-      !inv.locked && !inv.cancelled && !inv.isPastDeadline(now ?? DateTime.now());
+      !inv.locked && !inv.cancelled && !inv.isPastDeadline(now ?? hubNow());
 
   /// Invitations I host or am invited to, soonest first.
   List<EventInvitation> invitationsForMe() {
@@ -10968,7 +10977,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     InvitationKind? kind,
     String note = '',
   }) {
-    final now = DateTime.now();
+    final now = hubNow();
     final id = _newUniqueId('inv', _invitations.map((i) => i.id));
     final dateLabel = invitationDateLabel(eventDate);
     final deadlineIso = deadline == null
@@ -11135,7 +11144,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (inv != null && !canAnswerInvitation(inv)) return;
     final actorId = actorPersonIdFor(space);
     final actorName = actingDisplayName;
-    final nowIso = DateTime.now().toIso8601String();
+    final nowIso = hubNow().toIso8601String();
     final idx = _eventRsvps.indexWhere(
       (r) => r.eventId == eventId && r.personId == actorId,
     );
@@ -11175,7 +11184,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   DateTime _timeFromLabel(String label) {
-    final now = DateTime.now();
+    final now = hubNow();
     final parts = label.split(':');
     final h = int.tryParse(parts[0]) ?? 8;
     final m = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
@@ -11257,7 +11266,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// or the family's), visits, shots, tasks given to them. Medicines are
   /// shown on their own.
   List<({String time, String title, String detail, IconData icon})> seniorAgendaToday([DateTime? now]) {
-    final t = now ?? DateTime.now();
+    final t = now ?? hubNow();
     final day = SolarDate.fromDateTime(t);
     final me = actingDisplayName.toLowerCase();
     final out = <({String time, String title, String detail, IconData icon})>[];
@@ -11329,7 +11338,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (isExploreMode ||
         !d.alarmEnabled ||
         !_appSettings.notifyMedicine ||
-        _courseOver(d, DateTime.now())) {
+        _courseOver(d, hubNow())) {
       return;
     }
     await alarmService.scheduleMedicineReminder(
@@ -11397,7 +11406,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         : _medicineDoses.where((d) => d.groupKey == groupKey).toList();
     final gid = old.isNotEmpty
         ? (old.first.groupId.isNotEmpty ? old.first.groupId : 'mg_${old.first.alarmId}')
-        : 'mg_${DateTime.now().microsecondsSinceEpoch}';
+        : 'mg_${hubNow().microsecondsSinceEpoch}';
     final uniqueTimes = {for (final t in times) t.trim()}.where((t) => t.isNotEmpty).toList()..sort();
     final kept = <MedicineDose>[];
     for (final t in uniqueTimes) {
@@ -11517,7 +11526,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (idx == -1) return;
     final current = _medicineDoses[idx];
     if (!canMarkDose(current)) return;
-    final now = DateTime.now();
+    final now = hubNow();
     final today = MedicineDose.dayKey(now);
     final nextTaken = !current.taken;
     final hh = now.hour.toString().padLeft(2, '0');
@@ -11642,7 +11651,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     // A new dish joins the family dishes so its ingredients can be added.
     for (final n in clean) {
       if (dishByName(n) == null) {
-        _dishes.add(KitchenDish(id: 'd_${DateTime.now().microsecondsSinceEpoch}_${_dishes.length}', name: n));
+        _dishes.add(KitchenDish(id: 'd_${hubNow().microsecondsSinceEpoch}_${_dishes.length}', name: n));
       }
     }
     _commit();
@@ -11665,7 +11674,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   /// Dinner of today, from the menu ('' when not planned).
-  String get tonightDinner => dishesFor(DateTime.now(), 'toi').join(', ');
+  String get tonightDinner => dishesFor(hubNow(), 'toi').join(', ');
 
   // --- Kiêng ăn: warnings from dish names and their ingredients
   /// A tag matches whole words only, so "kiêng cá" does not hit "cà
@@ -11758,7 +11767,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       return false;
     }
     _shoppingList.add(ShoppingItem(
-      id: 'sh_${DateTime.now().microsecondsSinceEpoch}_${_shoppingList.length}',
+      id: 'sh_${hubNow().microsecondsSinceEpoch}_${_shoppingList.length}',
       name: n[0].toUpperCase() + n.substring(1),
       quantity: quantity.trim(),
       category: shoppingCategoryFor(n),
@@ -11856,7 +11865,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         .whereType<String>()
         .toSet()
         .join(', ');
-    final now = DateTime.now();
+    final now = hubNow();
     final record = ExpenseRecord(
       id: _newUniqueId('exp_shop', _expenses.map((e) => e.id)),
       title: title,
@@ -11905,14 +11914,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Date stored on new records: dd/mm/yyyy.
   static String expenseDateStamp([DateTime? at]) {
-    final d = at ?? DateTime.now();
+    final d = at ?? hubNow();
     return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
   }
 
   /// Reads the loose dates on records: 'Hôm nay', 'Hôm qua', 'dd/mm' or
   /// 'dd/mm/yyyy'. A 'dd/mm' later than next month is taken as last year.
   static DateTime parseExpenseDate(String raw, [DateTime? now]) {
-    final today = now ?? DateTime.now();
+    final today = now ?? hubNow();
     final base = DateTime(today.year, today.month, today.day);
     final t = raw.trim().toLowerCase();
     if (t.isEmpty || t == 'hôm nay') return base;
@@ -12108,7 +12117,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final idx = _recurringBills.indexWhere((b) => b.id == id);
     if (idx == -1) return;
     final bill = _recurringBills[idx];
-    final at = now ?? DateTime.now();
+    final at = now ?? hubNow();
     final key = RecurringBill.monthKey(at);
     final expenseId = 'bill_exp_${bill.id}_$key';
     if (bill.paidIn(at)) {
@@ -12138,7 +12147,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Bills not paid this month whose due day is within [days] or passed.
   List<({RecurringBill bill, int daysLeft})> billsDue({DateTime? now, int days = 3}) {
-    final t = now ?? DateTime.now();
+    final t = now ?? hubNow();
     final today = DateTime(t.year, t.month, t.day);
     final out = <({RecurringBill bill, int daysLeft})>[];
     for (final b in _recurringBills) {
@@ -12247,7 +12256,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final idx = _loans.indexWhere((l) => l.id == id);
     if (idx == -1) return;
     final current = _loans[idx];
-    final at = now ?? DateTime.now();
+    final at = now ?? hubNow();
     final key = RecurringBill.monthKey(at);
     final expenseId =
         'loan_exp_${current.id}_${at.year}${at.month.toString().padLeft(2, '0')}';
@@ -12290,7 +12299,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Installments not done this month with a due day within [days] or past.
   List<({LoanRecord loan, int daysLeft})> loansDue({DateTime? now, int days = 3}) {
-    final t = now ?? DateTime.now();
+    final t = now ?? hubNow();
     final today = DateTime(t.year, t.month, t.day);
     final out = <({LoanRecord loan, int daysLeft})>[];
     for (final l in _loans) {
@@ -12331,7 +12340,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// within 3 days.
   List<({String id, AppSpace space, String title, String body, String date})> upcomingHealth(
       {DateTime? now, int days = 3}) {
-    final t = now ?? DateTime.now();
+    final t = now ?? hubNow();
     final today = DateTime(t.year, t.month, t.day);
     final out = <({String id, AppSpace space, String title, String body, String date})>[];
     String when(int left) => left < 0 ? 'đã quá ${-left} ngày' : (left == 0 ? 'hôm nay' : 'còn $left ngày');
@@ -12423,10 +12432,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     bool pastGiven = true,
     DateTime? now,
   }) {
-    final t = now ?? DateTime.now();
+    final t = now ?? hubNow();
     final today = DateTime(t.year, t.month, t.day);
     var n = 0;
-    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final stamp = hubNow().microsecondsSinceEpoch;
     for (final v in childVaccineSchedule) {
       final d = clampedMonthDay(birth.year + (birth.month - 1 + v.months) ~/ 12,
           (birth.month - 1 + v.months) % 12 + 1, birth.day);
@@ -12483,7 +12492,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   int medPillsNow(String groupKey, [DateTime? now]) {
     final st = medicineStockForGroup(groupKey);
     if (st == null) return 0;
-    final t = now ?? DateTime.now();
+    final t = now ?? hubNow();
     final planned = st.pillsLeft - st.pillsNow(t);
     final ticked = _medTakes
         .where((m) => m.groupKey == groupKey && m.atIso.compareTo(st.countedAtIso) >= 0)
@@ -12516,7 +12525,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         alarmId: alarmId,
         pillsLeft: pills,
         perDay: per,
-        countedAtIso: (at ?? DateTime.now()).toIso8601String(),
+        countedAtIso: (at ?? hubNow()).toIso8601String(),
       ));
     }
     _commit();
@@ -12524,7 +12533,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Medicines lasting [medicineLowDays] days or fewer (one per medicine).
   List<({MedicineDose dose, int daysLeft})> lowMedicines([DateTime? now]) {
-    final at = now ?? DateTime.now();
+    final at = now ?? hubNow();
     final out = <({MedicineDose dose, int daysLeft})>[];
     for (final g in medicineGroups()) {
       if (medicineStockForGroup(g.first.groupKey) == null) continue;
@@ -12563,7 +12572,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Latest reading of each kind that is out of range, within 3 days.
   List<({VitalReading reading, String warning})> vitalAlerts([DateTime? now]) {
-    final at = now ?? DateTime.now();
+    final at = now ?? hubNow();
     final out = <({VitalReading reading, String warning})>[];
     for (final p in vitalPeople) {
       for (final kind in vitalKindLabels.keys) {
@@ -12589,13 +12598,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     DateTime? at,
   }) {
     final r = VitalReading(
-      id: 'vt_${DateTime.now().microsecondsSinceEpoch}',
+      id: 'vt_${hubNow().microsecondsSinceEpoch}',
       personId: personId,
       personName: personName,
       kind: kind,
       value: value,
       value2: value2,
-      atIso: (at ?? DateTime.now()).toIso8601String(),
+      atIso: (at ?? hubNow()).toIso8601String(),
       note: note,
     );
     _vitals.add(r);
@@ -12794,9 +12803,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final who = spaceMemberNameById(f.personId);
       expenseId = _assetExpense('${f.title}${who.isEmpty ? '' : ' ($who)'}', f.amount, AppSpace.family, 'Học tập').id;
     }
-    final due = parseDdMmYyyy(f.dueDate) ?? DateTime.now();
+    final due = parseDdMmYyyy(f.dueDate) ?? hubNow();
     final paidFee = f.copyWith(
-        prevDueDate: f.dueDate, lastExpenseId: expenseId, lastPaidOn: formatDdMmYyyy(DateTime.now()));
+        prevDueDate: f.dueDate, lastExpenseId: expenseId, lastPaidOn: formatDdMmYyyy(hubNow()));
     _schoolFees[i] = switch (f.repeat) {
       'monthly' => paidFee.copyWith(dueDate: formatDdMmYyyy(addMonths(due, 1))),
       'term' => paidFee.copyWith(dueDate: formatDdMmYyyy(addMonths(due, 5))),
@@ -12819,7 +12828,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// School events (họp phụ huynh, nộp giấy tờ, nghỉ học…) from today on.
   List<CustomCalendarEvent> upcomingSchoolEvents([DateTime? now]) {
-    final t = now ?? DateTime.now();
+    final t = now ?? hubNow();
     final today = DateTime(t.year, t.month, t.day);
     return _customEvents
         .where((e) => e.branch == schoolEventBranch && !e.solarDate.toDateTime().isBefore(today))
@@ -12837,14 +12846,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Study reminders: exams within 3 days, school events within 2, fees
   /// due within 5 (or late), and today's pick-ups for whoever drives.
   List<({String id, String title, String body, String when})> studyReminders([DateTime? now]) {
-    final t = now ?? DateTime.now();
+    final t = now ?? hubNow();
     final today = DateTime(t.year, t.month, t.day);
     final out = <({String id, String title, String body, String when})>[];
     String name(String id) => spaceMemberNameById(id);
     for (final e in _examSchedules.where((e) => e.spaceOwner == AppSpace.family && e.result.isEmpty)) {
       final d = parseDdMmYyyy(e.examDate);
       if (d == null) continue;
-      final left = d.difference(today).inDays;
+      final left = _calendarDayDiff(today, d);
       if (left < 0 || left > 3) continue;
       out.add((
         id: 'exam_${e.id}',
@@ -12857,7 +12866,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     for (final e in _examSchedules.where((e) => e.spaceOwner == AppSpace.family && e.result.isEmpty)) {
       final d = parseDdMmYyyy(e.examDate);
       if (d == null) continue;
-      final ago = today.difference(d).inDays;
+      final ago = _calendarDayDiff(d, today);
       if (ago < 1 || ago > 7) continue;
       out.add((
         id: 'exam_result_${e.id}',
@@ -12867,7 +12876,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       ));
     }
     for (final ev in upcomingSchoolEvents(today)) {
-      final left = ev.solarDate.toDateTime().difference(today).inDays;
+      final left = _calendarDayDiff(today, ev.solarDate.toDateTime());
       if (left > 2) continue;
       out.add((
         id: 'school_${ev.id}',
@@ -12879,7 +12888,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     for (final f in _schoolFees.where((f) => !f.paid)) {
       final d = parseDdMmYyyy(f.dueDate);
       if (d == null) continue;
-      final left = d.difference(today).inDays;
+      final left = _calendarDayDiff(today, d);
       if (left > 5) continue;
       out.add((
         id: 'fee_${f.id}',
@@ -12907,7 +12916,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// forgotten doses, overdue tasks, plan steps, bills, installments,
   /// expired papers. [space] null = every space.
   List<({String kind, String id, String title, String detail})> urgentNow({AppSpace? space, DateTime? now}) {
-    final t = now ?? DateTime.now();
+    final t = now ?? hubNow();
     bool inSpace(AppSpace s) => space == null || s == space;
     final out = <({String kind, String id, String title, String detail})>[];
     for (final d in missedDoses(now: t)) {
@@ -12960,13 +12969,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   List<({VaultDocument doc, int daysLeft})> expiringDocs([DateTime? now]) {
-    final at = now ?? DateTime.now();
+    final at = now ?? hubNow();
     final today = DateTime(at.year, at.month, at.day);
     final out = <({VaultDocument doc, int daysLeft})>[];
     for (final d in _vaultDocs) {
       final exp = parseDdMmYyyy(d.expiryDate);
       if (exp == null) continue;
-      final left = exp.difference(today).inDays;
+      final left = _calendarDayDiff(today, exp);
       if (left <= docExpiryRemindDays.first) out.add((doc: d, daysLeft: left));
     }
     out.sort((a, b) => a.daysLeft.compareTo(b.daysLeft));
@@ -12995,7 +13004,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       {DateTime? now}) {
     final v = vehicleById(vehicleId);
     if (v == null) return const [];
-    final today = _dateOnly(now ?? DateTime.now());
+    final today = _dateOnly(now ?? hubNow());
     final seen = <String>{};
     final out = <({MaintenanceLog log, int kmLeft, int? daysLeft})>[];
     for (final m in maintenanceFor(vehicleId)) {
@@ -13031,6 +13040,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
+  static int _calendarDayDiff(DateTime from, DateTime to) =>
+      DateTime.utc(to.year, to.month, to.day)
+          .difference(DateTime.utc(from.year, from.month, from.day))
+          .inDays;
+
   static DateTime addMonths(DateTime d, int months) {
     final y = d.year + (d.month - 1 + months) ~/ 12;
     final m = (d.month - 1 + months) % 12 + 1;
@@ -13041,7 +13055,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Date the battery rent is due this month (or next, once paid).
   DateTime? batteryRentDue(VehicleRecord v, {DateTime? now}) {
     if (!v.rentsBattery) return null;
-    final today = _dateOnly(now ?? DateTime.now());
+    final today = _dateOnly(now ?? hubNow());
     final key = '${today.year}-${today.month.toString().padLeft(2, '0')}';
     final day = v.batteryRentDay.clamp(1, 28);
     final thisMonth = DateTime(today.year, today.month, day);
@@ -13051,13 +13065,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Dates coming up for vehicles: inspection, insurance, road fee, battery
   /// warranty (owned) and battery rent. [withinDays] ahead, plus overdue.
   List<AssetDeadline> vehicleDeadlines({DateTime? now, int withinDays = 30, AppSpace? space}) {
-    final today = _dateOnly(now ?? DateTime.now());
+    final today = _dateOnly(now ?? hubNow());
     final out = <AssetDeadline>[];
     for (final v in _vehicles) {
       if (space != null && v.spaceOwner != space) continue;
       void add(String what, DateTime? d, {int window = 30, bool keepPast = true}) {
         if (d == null) return;
-        final left = d.difference(today).inDays;
+        final left = _calendarDayDiff(today, d);
         if (left > window || (!keepPast && left < 0)) return;
         out.add(AssetDeadline(
           assetId: v.id,
@@ -13118,13 +13132,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     String prevValue = '',
   }) {
     final v = vehicleById(vehicleId);
-    final day = at ?? DateTime.now();
+    final day = at ?? hubNow();
     final exp = (toFinance && cost > 0 && v != null)
         ? _assetExpense('$kind: ${v.name}', cost, v.spaceOwner, vehicleExpenseCategory)
         : null;
     final gap = v?.kindInfo.services[kind] ?? (maintenanceKinds[kind] == null ? null : (km: maintenanceKinds[kind]!, months: 0));
     final log = MaintenanceLog(
-      id: 'mt_${DateTime.now().microsecondsSinceEpoch}',
+      id: 'mt_${hubNow().microsecondsSinceEpoch}',
       vehicleId: vehicleId,
       kind: kind,
       km: km,
@@ -13196,7 +13210,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Everything logged for the vehicle this year (services, inspection,
   /// charging, rent, repairs).
   int vehicleCostThisYear(String vehicleId, {DateTime? now}) {
-    final y = (now ?? DateTime.now()).year;
+    final y = (now ?? hubNow()).year;
     return _maintenanceLogs
         .where((m) => m.vehicleId == vehicleId && parseDdMmYyyy(m.date)?.year == y)
         .fold(0, (a, m) => a + m.cost);
@@ -13254,7 +13268,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final i = _vehicles.indexWhere((v) => v.id == vehicleId);
     if (i == -1) return;
     _vehicles[i] = _vehicles[i].copyWith(
-        batteryHealth: percent.clamp(0, 100), batteryCheckedDate: formatDdMmYyyy(at ?? DateTime.now()));
+        batteryHealth: percent.clamp(0, 100), batteryCheckedDate: formatDdMmYyyy(at ?? hubNow()));
     _commit();
   }
 
@@ -13301,9 +13315,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         ? _assetExpense('${isCare ? issue : 'Sửa $issue'}: ${a.name}', cost, AppSpace.family, 'Hóa đơn')
         : null;
     final r = ApplianceRepair(
-      id: 'rp_${DateTime.now().microsecondsSinceEpoch}',
+      id: 'rp_${hubNow().microsecondsSinceEpoch}',
       applianceId: applianceId,
-      date: formatDdMmYyyy(at ?? DateTime.now()),
+      date: formatDdMmYyyy(at ?? hubNow()),
       issue: issue,
       repairer: repairer,
       cost: cost,
@@ -13363,12 +13377,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Warranty ending soon and periodic care coming due (or overdue).
   List<AssetDeadline> applianceDeadlines({DateTime? now, int withinDays = 30}) {
-    final today = _dateOnly(now ?? DateTime.now());
+    final today = _dateOnly(now ?? hubNow());
     final out = <AssetDeadline>[];
     for (final a in _appliances) {
       final w = parseDdMmYyyy(a.warrantyUntil);
       if (w != null) {
-        final left = w.difference(today).inDays;
+        final left = _calendarDayDiff(today, w);
         if (left >= 0 && left <= withinDays) {
           out.add(AssetDeadline(
               assetId: a.id, assetName: a.name, space: AppSpace.family,
@@ -13377,7 +13391,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       }
       final c = nextCareDate(a);
       if (c != null) {
-        final left = c.difference(today).inDays;
+        final left = _calendarDayDiff(today, c);
         if (left <= 7) {
           out.add(AssetDeadline(
               assetId: a.id, assetName: a.name, space: AppSpace.family,
@@ -13481,7 +13495,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }) {
     if (studentName.trim().isEmpty) return 'Chọn người được khen.';
     final round = openScholarshipRound;
-    final d = now ?? DateTime.now();
+    final d = now ?? hubNow();
     final due = round == null ? null : parseDdMmYyyy(round.deadline);
     if (due != null && DateTime(d.year, d.month, d.day).isAfter(due)) {
       return 'Đợt ${round!.schoolYear} đã hết hạn nộp (${round.deadline}).';
@@ -13523,11 +13537,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       achievement: achievement.trim(),
       schoolYear: schoolYear.trim().isNotEmpty
           ? normalizeSchoolYear(schoolYear)
-          : (round?.schoolYear ?? schoolYearOf(DateTime.now())),
+          : (round?.schoolYear ?? schoolYearOf(hubNow())),
       photoPath: photoPath,
       submittedBy: actingDisplayName,
       submittedById: actorPersonIdFor(AppSpace.clan),
-      submittedAtIso: DateTime.now().toIso8601String(),
+      submittedAtIso: hubNow().toIso8601String(),
       category: category,
       roundId: round?.id ?? '',
     );
@@ -13554,7 +13568,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       clearPhoto: photoPath == null,
       status: 'pending',
       reviewNote: '',
-      submittedAtIso: DateTime.now().toIso8601String(),
+      submittedAtIso: hubNow().toIso8601String(),
     );
     _commit();
     return true;
@@ -14276,7 +14290,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         ));
       }
     }
-    final now = DateTime.now();
+    final now = hubNow();
     final hh = now.hour.toString().padLeft(2, '0');
     final mm = now.minute.toString().padLeft(2, '0');
     _savedNotifications.insert(
@@ -14431,10 +14445,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     DateTime? at,
   }) {
     final r = SplitRecord(
-      id: 'split_${DateTime.now().microsecondsSinceEpoch}',
+      id: 'split_${hubNow().microsecondsSinceEpoch}',
       title: title.trim().isEmpty ? 'Chia tiền' : title.trim(),
       total: total,
-      atIso: (at ?? DateTime.now()).toIso8601String(),
+      atIso: (at ?? hubNow()).toIso8601String(),
       shares: [for (final n in names) SplitShare(name: n, amount: 0)],
     ).recomputed();
     _splits.add(r);
@@ -14579,7 +14593,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final existing =
         existingIds is Set<String> ? existingIds : existingIds.toSet();
     while (true) {
-      final us = DateTime.now().microsecondsSinceEpoch;
+      final us = hubNow().microsecondsSinceEpoch;
       final suffix = String.fromCharCodes([
         for (var i = 0; i < 6; i++)
           _fundIdChars.codeUnitAt(_fundIdRandom.nextInt(_fundIdChars.length)),
@@ -14619,7 +14633,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       mode: mode,
       perUnit: mode == 'free' ? 0 : perUnit,
       hideAmounts: hideAmounts,
-      createdAt: DateTime.now().toIso8601String(),
+      createdAt: hubNow().toIso8601String(),
     );
     _fundCampaigns.add(c);
     _commit();
@@ -14665,7 +14679,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       amount: amount,
       units: units,
       note: note.trim(),
-      atIso: (at ?? DateTime.now()).toIso8601String(),
+      atIso: (at ?? hubNow()).toIso8601String(),
       confirmed: confirmed,
       confirmedBy: confirmed ? actingDisplayName : '',
       recordedBy: actingDisplayName,
@@ -14695,7 +14709,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       personName: actingDisplayName,
       amount: amount,
       note: title.trim(),
-      atIso: (at ?? DateTime.now()).toIso8601String(),
+      atIso: (at ?? hubNow()).toIso8601String(),
       receiptPath: receiptPath,
       recordedBy: actingDisplayName,
     );
@@ -14725,7 +14739,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       personName: actingDisplayName,
       amount: target.amount,
       note: reason.trim(),
-      atIso: DateTime.now().toIso8601String(),
+      atIso: hubNow().toIso8601String(),
       voidOf: id,
       recordedBy: actingDisplayName,
     );
@@ -14775,7 +14789,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (!canManageFund || from == null || to == null || fromId == toId || to.closed) return false;
     final left = fundTotals(fromId).balance;
     if (left <= 0) return false;
-    final now = DateTime.now();
+    final now = hubNow();
     _fundEntries.add(FundEntry(
       id: _newFundId('fe'),
       campaignId: fromId,
@@ -14886,7 +14900,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   EmergencyBreakGlassGrant get emergencyGrant => _emergencyGrant;
 
   void logVaultAudit(String action) {
-    final now = DateTime.now();
+    final now = hubNow();
     final ts =
         '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
     _vaultAuditLogs.insert(0, VaultAuditEntry(timestamp: ts, action: action));
@@ -14913,7 +14927,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   bool _hasFutureVaultReminder(VaultDocument doc, [DateTime? now]) {
     final exp = parseDdMmYyyy(doc.expiryDate);
     if (exp == null) return false;
-    final t = now ?? DateTime.now();
+    final t = now ?? hubNow();
     for (final days in _vaultRemindDays) {
       final at = DateTime(exp.year, exp.month, exp.day - days, 8, 0);
       if (at.isAfter(t)) return true;
@@ -14935,7 +14949,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (!_appSettings.notifyBillsAndVehicles) return;
     final exp = parseDdMmYyyy(doc.expiryDate);
     if (exp == null) return;
-    final now = DateTime.now();
+    final now = hubNow();
     final payload = _vaultReminderPayload(doc.id);
     for (final days in _vaultRemindDays) {
       final at = DateTime(exp.year, exp.month, exp.day - days, 8, 0);
@@ -14956,7 +14970,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   void addVaultDocument(VaultDocument doc) {
     final normalized = doc.updatedAtIso.isEmpty
-        ? doc.copyWith(updatedAtIso: DateTime.now().toUtc().toIso8601String())
+        ? doc.copyWith(updatedAtIso: hubNow().toUtc().toIso8601String())
         : doc;
     _vaultDocs.insert(0, normalized);
     if (!isExploreMode &&
@@ -14980,7 +14994,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final previous = _vaultDocs[idx];
       final nextIso = (updated.updatedAtIso.isEmpty ||
               updated.updatedAtIso == previous.updatedAtIso)
-          ? DateTime.now().toUtc().toIso8601String()
+          ? hubNow().toUtc().toIso8601String()
           : updated.updatedAtIso;
       final normalized = updated.copyWith(updatedAtIso: nextIso);
       _vaultDocs[idx] = normalized;
@@ -15075,7 +15089,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       grantedToName: grantedToName,
       grantedToRelation: grantedToRelation,
       active: active,
-      expiresAt: DateTime.now().add(duration),
+      expiresAt: hubNow().add(duration),
     );
     logVaultAudit(active
         ? 'Bật ủy quyền khẩn cấp cho $grantedToName (${duration.inHours}h)'
@@ -15288,7 +15302,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         wifiSsid: wifiSsid.trim(),
         wifiPassword: wifiPassword,
         wifiSecurity: wifiSecurity,
-        updatedAtIso: DateTime.now().toIso8601String(),
+        updatedAtIso: hubNow().toIso8601String(),
       ),
     );
     _commit();
@@ -15299,7 +15313,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final idx = _sharedNotes.indexWhere((n) => n.id == updated.id);
     if (idx != -1) {
       _sharedNotes[idx] = updated.copyWith(
-          updatedBy: actingDisplayName, updatedAtIso: DateTime.now().toIso8601String());
+          updatedBy: actingDisplayName, updatedAtIso: hubNow().toIso8601String());
       _commit();
     }
   }
@@ -15501,7 +15515,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
     var next = on(now.year);
     if (next.isBefore(today)) next = on(now.year + 1);
-    return next.difference(today).inDays;
+    return _calendarDayDiff(today, next);
   }
 
   /// SOS text: who, when, where (with accuracy), home address, battery.
@@ -15543,7 +15557,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _sosLog.insert(
       0,
       SosLogEntry(
-        atIso: (at ?? DateTime.now()).toIso8601String(),
+        atIso: (at ?? hubNow()).toIso8601String(),
         summary: summary,
         isTest: isTest,
       ),
@@ -15635,7 +15649,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// When the next reminder of [ev] goes off, or null.
   DateTime? eventReminderTime(CustomCalendarEvent ev, [DateTime? now]) {
-    final t = now ?? DateTime.now();
+    final t = now ?? hubNow();
     if (ev.remindBefore == null) return null;
     final parts = (ev.startTime.isEmpty ? '08:00' : ev.startTime).split(':');
     final h = int.tryParse(parts.first) ?? 8;
@@ -15679,7 +15693,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Events with a reminder whose reminder time has come and that have not
   /// started yet (shown in Hộp thư).
   List<({CustomCalendarEvent event, DateTime day})> eventsToRemind([DateTime? now]) {
-    final t = now ?? DateTime.now();
+    final t = now ?? hubNow();
     final out = <({CustomCalendarEvent event, DateTime day})>[];
     for (final ev in _customEvents) {
       if (ev.remindBefore == null) continue;
@@ -15721,7 +15735,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Past due and not done: one-time tasks, this month's bills, loan
   /// installments, vaccines, vehicle inspections.
   bool isCalendarItemOverdue(UnifiedCalendarItem it, [DateTime? now]) {
-    final t = now ?? DateTime.now();
+    final t = now ?? hubNow();
     final today = DateTime(t.year, t.month, t.day);
     if (it.isCompleted || !it.date.isBefore(today)) return false;
     if (it.id.startsWith('u_bill_')) {
@@ -15744,7 +15758,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Overdue items of the last [days] days, oldest first.
   List<UnifiedCalendarItem> overdueCalendarItems(
       {AppSpace? spaceFilter, int days = 30, DateTime? now}) {
-    final t = now ?? DateTime.now();
+    final t = now ?? hubNow();
     final today = DateTime(t.year, t.month, t.day);
     final out = <UnifiedCalendarItem>[];
     for (var i = days; i >= 1; i--) {
@@ -16104,7 +16118,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         if (exp == null) continue;
         final space = ownerCodeToSpace(d.spaceOwner);
         if (!matches(space, CalendarSourceType.event)) continue;
-        final left = exp.difference(date).inDays;
+        final left = _calendarDayDiff(date, exp);
         if (left == 0 || docExpiryRemindDays.contains(left)) {
           items.add(UnifiedCalendarItem(
             id: 'u_docexp_${d.id}_$left',
@@ -16165,13 +16179,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   List<UnifiedCalendarItem> todayUnifiedItems({AppSpace? spaceFilter}) =>
-      unifiedEventsForDate(DateTime.now(), spaceFilter: spaceFilter);
+      unifiedEventsForDate(hubNow(), spaceFilter: spaceFilter);
 
   List<UnifiedCalendarItem> upcomingUnifiedItems({
     int days = 7,
     AppSpace? spaceFilter,
   }) {
-    final now = DateTime.now();
+    final now = hubNow();
     final tomorrow = DateTime(now.year, now.month, now.day)
         .add(const Duration(days: 1));
     return unifiedEventsInRange(
@@ -16375,7 +16389,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           m.deathLunarLeap,
           today,
         );
-        final diff = upcoming.toDateTime().difference(today).inDays;
+        final diff = _calendarDayDiff(today, upcoming.toDateTime());
         if (best == null || diff < best.daysUntil) {
           best = (member: m, solarDate: upcoming, daysUntil: diff);
         }
@@ -16801,7 +16815,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
                 [for (final n in list as List) n.toString()])))));
     } else if (j['weeklyMeals'] is Map) {
       // Older saves: 7 lines "Thứ 2…Chủ Nhật" become this week's dinners.
-      final monday = weekStartOf(DateTime.now());
+      final monday = weekStartOf(hubNow());
       const order = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ Nhật'];
       final old = j['weeklyMeals'] as Map;
       _menu.clear();

@@ -15,6 +15,7 @@ import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../../core/widgets/hub_remote_image.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../settings/presentation/clan_roles.dart';
+import '../../../core/utils/hub_clock.dart';
 
 // DEC-008: clan fund by campaign. Relatives scan a VietQR with the amount
 // and message filled in; the treasurer confirms. Entries are never deleted:
@@ -871,7 +872,7 @@ Future<void> showFundCampaignForm(BuildContext context, {FundCampaign? existing}
             icon: const Icon(Icons.event_outlined),
             label: Text(deadline == null ? 'Chọn hạn chót' : 'Hạn chót ${_day(deadline!)}'),
             onPressed: () async {
-              final now = DateTime.now();
+              final now = hubNow();
               final d = await showDatePicker(
                 context: ctx,
                 firstDate: now,

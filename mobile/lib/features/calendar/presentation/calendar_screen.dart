@@ -10,6 +10,7 @@ import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/member_picker.dart';
 import 'calendar_item_detail_sheet.dart';
 import '../../../core/utils/money_format.dart';
+import '../../../core/utils/hub_clock.dart';
 
 /// Tab 2: Lịch Âm–Dương Hợp Nhất — Mặc định hiển thị theo Tuần (Week View)
 /// với tuỳ chọn mở rộng Tháng, bộ lọc theo Không gian & Chủ đề, tự động tổng hợp
@@ -38,7 +39,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
+    final now = hubNow();
     _selectedDate = DateTime(now.year, now.month, now.day);
     _focusedMonth = DateTime(now.year, now.month, 1);
   }
@@ -119,7 +120,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   void _jumpToToday() {
     HubHaptics.selection();
-    final now = DateTime.now();
+    final now = hubNow();
     setState(() {
       _selectedDate = DateTime(now.year, now.month, now.day);
       _focusedMonth = DateTime(now.year, now.month, 1);
@@ -170,7 +171,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         .where(sideOk)
         .toList();
 
-    final nextAnniv = state.getNextAnniversary(DateTime.now());
+    final nextAnniv = state.getNextAnniversary(hubNow());
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -588,7 +589,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     FamilyHubState state,
     DateTime weekStart,
   ) {
-    final now = DateTime.now();
+    final now = hubNow();
     final today = DateTime(now.year, now.month, now.day);
 
     return Row(
@@ -679,7 +680,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final leadingBlanks = firstDay.weekday - DateTime.monday;
     final totalCells = leadingBlanks + daysInMonth;
     final rows = (totalCells / 7).ceil();
-    final now = DateTime.now();
+    final now = hubNow();
     final today = DateTime(now.year, now.month, now.day);
 
     return Column(

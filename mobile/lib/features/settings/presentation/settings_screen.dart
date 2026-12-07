@@ -29,6 +29,7 @@ import 'clan_cloud_section.dart';
 import 'clan_roles.dart';
 import '../../senior/presentation/emergency_card.dart';
 import '../../../core/services/sos_service.dart';
+import '../../../core/utils/hub_clock.dart';
 
 /// Unified 3-Tier Settings Center:
 /// Tab 0: Cài đặt Ứng dụng (Device / App)
@@ -2338,7 +2339,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               label: 'Ngày sinh',
               value: birthCtrl.text,
               firstDate: DateTime(1920),
-              lastDate: DateTime.now(),
+              lastDate: hubNow(),
               allowClear: true,
               showQuickChips: false,
               onChanged: (v) => setFormState(() => birthCtrl.text = v),
@@ -2932,7 +2933,7 @@ void showSpaceMemberEditor(
   final linkablePersons = state.allPersons
       .where((p) => p.isAlive && !existingSpacePids.contains(p.id))
       .toList();
-  final newMemberId = existing?.id ?? 'mem_${DateTime.now().millisecondsSinceEpoch}';
+  final newMemberId = existing?.id ?? 'mem_${hubNow().millisecondsSinceEpoch}';
   String? avatarPath = space == AppSpace.clan
       ? (existing == null
           ? null

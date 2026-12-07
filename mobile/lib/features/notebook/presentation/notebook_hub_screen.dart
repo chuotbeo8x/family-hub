@@ -22,6 +22,7 @@ import '../../appliances/presentation/appliance_screens.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/utils/money_format.dart';
+import '../../../core/utils/hub_clock.dart';
 
 /// Opens Space Settings (Tab 2) for configuring the active space's features.
 void showModuleConfigSheet(BuildContext context, FamilyHubState state) {
@@ -214,7 +215,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         spaceLoans.fold<int>(0, (sum, l) => sum + l.remainingAmount);
 
     final spaceTasks = state.tasksForSpace(space);
-    final now = DateTime.now();
+    final now = hubNow();
     final pendingTasks = spaceTasks.where((t) => !t.isCompletedAt(now)).length;
     final spacePlans = state.plansForSpace(space);
 
@@ -1042,7 +1043,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
         final rate = double.tryParse(rateCtrl.text.replaceAll(',', '.')) ?? 0;
         if (existing == null) {
           state.addLoan(LoanRecord(
-            id: 'loan_${DateTime.now().millisecondsSinceEpoch}',
+            id: 'loan_${hubNow().millisecondsSinceEpoch}',
             title: titleCtrl.text.trim(),
             lender: lenderCtrl.text.trim(),
             originalAmount: orig > 0 ? orig : rem,

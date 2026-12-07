@@ -12,6 +12,7 @@ import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../../core/widgets/hub_remote_image.dart';
 import '../../../core/widgets/hub_select.dart';
+import '../../../core/utils/hub_clock.dart';
 
 // Gia dụng & thợ (DEC-014): each appliance has its warranty (reminded a
 // month ahead), the trusted repairer one tap away, photos of the warranty
@@ -22,7 +23,7 @@ int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 String _dmy(DateTime d) => FamilyHubState.formatDdMmYyyy(d);
 
 DateTime _today() {
-  final n = DateTime.now();
+  final n = hubNow();
   return DateTime(n.year, n.month, n.day);
 }
 
@@ -402,7 +403,7 @@ Future<void> showRepairForm(BuildContext context, HomeAppliance a, {bool care = 
   final whoCtrl = TextEditingController(text: a.repairerName);
   final costCtrl = TextEditingController();
   final noteCtrl = TextEditingController();
-  var date = _dmy(DateTime.now());
+  var date = _dmy(hubNow());
   var toFinance = true;
   return openFullScreenForm(
     context: context,
@@ -437,7 +438,7 @@ Future<void> showRepairForm(BuildContext context, HomeAppliance a, {bool care = 
           HubDatePickerField(
             label: 'Ngày',
             value: date,
-            lastDate: DateTime.now(),
+            lastDate: hubNow(),
             onChanged: (x) => setForm(() => date = x),
           ),
           HubGap.sm,
@@ -501,7 +502,7 @@ Future<void> showApplianceForm(BuildContext context, {HomeAppliance? existing}) 
         return false;
       }
       state.saveAppliance(HomeAppliance(
-        id: existing?.id ?? 'ap_${DateTime.now().microsecondsSinceEpoch}',
+        id: existing?.id ?? 'ap_${hubNow().microsecondsSinceEpoch}',
         name: nameCtrl.text.trim(),
         brand: brandCtrl.text.trim(),
         boughtDate: bought,
@@ -535,7 +536,7 @@ Future<void> showApplianceForm(BuildContext context, {HomeAppliance? existing}) 
             label: 'Ngày mua',
             value: bought,
             allowClear: true,
-            lastDate: DateTime.now(),
+            lastDate: hubNow(),
             onChanged: (x) => setForm(() => bought = x),
           ),
           HubGap.sm,

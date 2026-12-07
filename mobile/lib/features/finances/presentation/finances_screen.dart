@@ -12,6 +12,7 @@ import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../../core/utils/money_format.dart';
 import '../../clan_fund/presentation/clan_fund_screen.dart';
+import '../../../core/utils/hub_clock.dart';
 
 /// Backwards-compatible Expense model used by unit tests.
 class Expense {
@@ -44,7 +45,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
   String _filter = 'ALL'; // 'ALL', 'SHARED', 'PERSONAL'
   int _visibleCount = 20;
   String _searchQuery = '';
-  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  DateTime _month = DateTime(hubNow().year, hubNow().month);
   final TextEditingController _quickLogCtrl = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
 
@@ -95,7 +96,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
           : 'Sinh hoạt',
       isShared: targetSpace == AppSpace.family,
       date: FamilyHubState.expenseDateStamp(
-          DateTime.now().subtract(Duration(days: parsed.daysAgo))),
+          hubNow().subtract(Duration(days: parsed.daysAgo))),
       note: 'Ghi chi nhanh (${targetSpace.shortLabel})',
       paidBy: targetSpace == AppSpace.family ? state.actingDisplayName : '',
       familyId: targetSpace == AppSpace.family ? 'fam-100' : null,
@@ -476,7 +477,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
       },
       builder: (pageCtx, _) => [
         HubFormSection(
-          title: 'Tháng ${DateTime.now().month}',
+          title: 'Tháng ${hubNow().month}',
           children: [
             TextField(
               controller: ctrl,
@@ -577,7 +578,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
           return true;
         }
         state.addRecurringBill(RecurringBill(
-          id: 'bill_${DateTime.now().millisecondsSinceEpoch}',
+          id: 'bill_${hubNow().millisecondsSinceEpoch}',
           title: titleCtrl.text.trim(),
           estimatedAmount: amt,
           dueDayOfMonth: dueDay!,
@@ -644,7 +645,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
         final prevMonth = DateTime(_month.year, _month.month - 1);
         final prev =
             state.monthSummary(prevMonth.year, prevMonth.month, space: space);
-        final now = DateTime.now();
+        final now = hubNow();
         final isThisMonth =
             _month.year == now.year && _month.month == now.month;
         final catBudgets = state.categoryBudgetsFor(space);

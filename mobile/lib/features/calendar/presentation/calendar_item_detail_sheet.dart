@@ -9,6 +9,7 @@ import '../../events/presentation/invitation_screens.dart';
 import '../../notebook/presentation/heritage_module_view.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/utils/money_format.dart';
+import '../../../core/utils/hub_clock.dart';
 
 
 /// Shared Material 3 Bottom Sheet displaying full details & 1-tap actions for any
@@ -41,7 +42,7 @@ void showUnifiedCalendarItemDetailSheet(
   final customEv = isCustom ? state.customEvents.where((e) => e.id == item.sourceId).firstOrNull : null;
   final inviteKey = state.invitationKeyForItem(item);
   final invitation = state.invitationForEventKey(inviteKey);
-  final now = DateTime.now();
+  final now = hubNow();
   final isUpcoming = !item.date
       .isBefore(DateTime(now.year, now.month, now.day));
   final canStartInvite = invitation == null &&

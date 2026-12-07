@@ -7,6 +7,7 @@ import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../care/presentation/care_screens.dart';
+import '../../../core/utils/hub_clock.dart';
 
 // Bếp nhà: menu by real date and meal, the family's dishes with their
 // ingredients, and the shared shopping list.
@@ -37,12 +38,12 @@ class MealPlanView extends StatefulWidget {
 }
 
 class _MealPlanViewState extends State<MealPlanView> {
-  DateTime _monday = weekStartOf(DateTime.now());
+  DateTime _monday = weekStartOf(hubNow());
 
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
-    final today = DateTime.now();
+    final today = hubNow();
     final days = [for (var i = 0; i < 7; i++) _monday.add(Duration(days: i))];
     final sunday = days.last;
     final isThisWeek = menuDayKey(_monday) == menuDayKey(weekStartOf(today));
@@ -504,7 +505,7 @@ Future<void> showDishForm(BuildContext context, {KitchenDish? existing}) {
         for (final p in ingCtrl.text.split(RegExp(r'[,;\n]')))
           if (p.trim().isNotEmpty) p.trim()[0].toUpperCase() + p.trim().substring(1),
       ];
-      state.saveDish((existing ?? KitchenDish(id: 'd_${DateTime.now().microsecondsSinceEpoch}', name: ''))
+      state.saveDish((existing ?? KitchenDish(id: 'd_${hubNow().microsecondsSinceEpoch}', name: ''))
           .copyWith(name: nameCtrl.text.trim(), ingredients: ings));
       return true;
     },
@@ -870,7 +871,7 @@ class TodayKitchenCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
-    final today = DateTime.now();
+    final today = hubNow();
     final dinner = state.dishesFor(today, 'toi');
     final pending = state.pendingShopping;
     final bought = state.boughtShoppingItems;

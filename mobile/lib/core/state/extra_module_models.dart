@@ -1,5 +1,6 @@
 import '../utils/lunar_calendar.dart';
 import 'settings_models.dart';
+import '../utils/hub_clock.dart';
 
 AppSpace _parseSpaceSafe(dynamic raw, AppSpace fallback) {
   if (raw is String) {
@@ -227,7 +228,7 @@ class HouseholdTask {
     final last =
         lastCompletedAt != null ? DateTime.tryParse(lastCompletedAt!) : null;
     if (last == null) return completed;
-    final now = reference ?? DateTime.now();
+    final now = reference ?? hubNow();
     if (recurrence == 'Theo giờ') {
       final hrs = repeatIntervalHours ?? 2;
       return now.difference(last).inMinutes < hrs * 60;

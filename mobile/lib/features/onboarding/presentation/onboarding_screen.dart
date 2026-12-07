@@ -11,6 +11,7 @@ import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_select.dart';
 import 'account_identity_sheets.dart';
 import 'sign_in_screen.dart';
+import '../../../core/utils/hub_clock.dart';
 
 enum _OnboardingFlow { create, join }
 
@@ -700,7 +701,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       label: 'Ngày sinh',
                       value: _birthCtrl.text,
                       firstDate: DateTime(1920),
-                      lastDate: DateTime.now(),
+                      lastDate: hubNow(),
                       allowClear: true,
                       showQuickChips: false,
                       onChanged: (v) => setState(() => _birthCtrl.text = v),

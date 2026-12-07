@@ -1318,7 +1318,7 @@ class _TodayScreenState extends State<TodayScreen> {
         // Late things first: forgotten doses, overdue tasks, bills…
         Builder(builder: (_) {
           final urgent = state
-              .urgentNow(space: _spaceFilter)
+              .urgentNow(space: _spaceFilter, now: now)
               .where(
                 (u) => PlatformCapabilities.canAccessVault || u.kind != 'doc',
               )

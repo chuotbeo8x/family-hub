@@ -9,6 +9,7 @@ import '../../../core/widgets/member_picker.dart';
 import '../../../core/utils/money_format.dart';
 import '../../events/presentation/invitation_screens.dart';
 import 'item_detail_sheets.dart';
+import '../../../core/utils/hub_clock.dart';
 
 String _fmt(DateTime dt) =>
     '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
@@ -357,7 +358,7 @@ class _TasksModuleViewState extends State<TasksModuleView> {
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
-    final now = DateTime.now();
+    final now = hubNow();
     final all = state.tasksForSpace();
     final scope = _onlyMine ? all.where(state.isTaskAssignedToActingMember).toList() : all;
     final groups = state.groupTasks(scope, now);
@@ -753,7 +754,7 @@ class _PlansModuleViewState extends State<PlansModuleView> {
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
-    final now = DateTime.now();
+    final now = hubNow();
     final plans = state.plansForSpace();
     final running = plans.where((p) => !state.isPlanFinished(p, now)).toList();
     final finished = plans.where((p) => state.isPlanFinished(p, now)).toList();
@@ -933,7 +934,7 @@ void _openStepForm(BuildContext context, FamilyHubState state, FamilyPlan plan, 
         state.addPlanStep(
           plan.id,
           PlanStep(
-            id: 'ps_${DateTime.now().millisecondsSinceEpoch}',
+            id: 'ps_${hubNow().millisecondsSinceEpoch}',
             title: titleCtrl.text.trim(),
             assignee: name,
             assigneeId: id,
@@ -1122,7 +1123,7 @@ class _PlanDetailPageState extends State<_PlanDetailPage> {
           );
         }
         final plan = match.first;
-        final now = DateTime.now();
+        final now = hubNow();
         final today = DateTime(now.year, now.month, now.day);
         final pct = (plan.progress * 100).round();
         final leader = state.resolveMemberName(plan.leaderId, plan.leader);

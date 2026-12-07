@@ -11,6 +11,7 @@ import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_remote_image.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
+import '../../../core/utils/hub_clock.dart';
 
 /// Module "Nếp Nhà" — Kho bài viết văn cúng, gia phong, kinh nghiệm & ký ức lưu truyền.
 class HeritageModuleView extends StatefulWidget {
@@ -88,7 +89,7 @@ class HeritageModuleView extends StatefulWidget {
           showHubSnackBar(pageCtx, 'Nhập tiêu đề và nội dung bài viết.');
           return false;
         }
-        final now = DateTime.now();
+        final now = hubNow();
         final dateStr =
             '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
         final autoSummary = summaryCtrl.text.trim().isNotEmpty
@@ -985,7 +986,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                       for (final part in fillPrayer(
                         article.content,
                         prayerValues(
-                          now: DateTime.now(),
+                          now: hubNow(),
                           householder: widget.state.userProfile.fullName,
                           address: widget.state.userProfile.homeAddress,
                         ),

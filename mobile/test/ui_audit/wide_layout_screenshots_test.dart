@@ -899,6 +899,42 @@ void main() {
       expect(actual.isBefore(before), isFalse);
       expect(actual.isAfter(after), isFalse);
     });
+
+    test(
+        'hubNowOverride updates quiet hours, urgentNow, and computeInboxNotifications without stale cache',
+        () {
+      addTearDown(() => hubNowOverride = null);
+      hubNowOverride = () => DateTime(2026, 12, 7, 13, 30);
+      final state = FamilyHubState.sample(storage: MemoryKeyValueStore());
+      addTearDown(state.dispose);
+
+      expect(state.isCurrentlyInQuietHours, isFalse);
+      final urgentAt1330 = state.urgentNow();
+      final inboxAt1330 = state.computeInboxNotifications();
+      expect(urgentAt1330.where((u) => u.kind == 'dose'), isNotEmpty);
+      expect(
+        inboxAt1330.any((n) => n.title.contains('chưa uống')),
+        isTrue,
+      );
+
+      hubNowOverride = () => DateTime(2026, 12, 7, 7, 30);
+      expect(state.isCurrentlyInQuietHours, isFalse);
+      final urgentAt0730 = state.urgentNow();
+      final inboxAt0730 = state.computeInboxNotifications();
+      expect(urgentAt0730.where((u) => u.kind == 'dose'), isEmpty);
+      expect(
+        inboxAt0730.any((n) => n.title.contains('chưa uống')),
+        isFalse,
+      );
+      expect(urgentAt0730, isNot(equals(urgentAt1330)));
+      expect(
+        inboxAt0730.map((n) => n.title).toSet(),
+        isNot(equals(inboxAt1330.map((n) => n.title).toSet())),
+      );
+
+      hubNowOverride = () => DateTime(2026, 12, 7, 2, 0);
+      expect(state.isCurrentlyInQuietHours, isTrue);
+    });
     return;
   }
 

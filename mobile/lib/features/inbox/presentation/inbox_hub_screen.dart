@@ -12,6 +12,7 @@ import '../../clan_fund/presentation/clan_fund_screen.dart';
 import '../../onboarding/presentation/sign_in_screen.dart';
 import '../../../core/utils/money_format.dart';
 import 'notification_grouping.dart';
+import '../../../core/utils/hub_clock.dart';
 
 /// Unified Notification Center, Structured 3-Channel Messaging, and Action/RSVP Inbox (v12).
 /// Opened from the AppBar Bell + Badge icon so Bottom Navigation stays clean at 4 tabs.
@@ -45,7 +46,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     final pendingApprovals = state.reviewableClaimRequests.length +
         (PlatformCapabilities.canAccessVault &&
                 state.canManageVaultBreakGlass(AppSpace.family) &&
-                state.emergencyGrant.isValidAt(DateTime.now())
+                state.emergencyGrant.isValidAt(hubNow())
             ? 1
             : 0) +
         state.reviewableTreeChanges.length +
@@ -473,7 +474,7 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
         setState(() => _activeTab = 2);
       case NotificationCategory.anniversary:
         Navigator.of(context).maybePop();
-        state.openCalendarWithIntent(focusDate: DateTime.now());
+        state.openCalendarWithIntent(focusDate: hubNow());
       case NotificationCategory.medicine:
         _openModule(context, state, 'health', item);
       case NotificationCategory.finance:
@@ -711,9 +712,9 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
     final pendingClaims = state.reviewableClaimRequests;
     final breakGlassActive = PlatformCapabilities.canAccessVault &&
         state.canManageVaultBreakGlass(AppSpace.family) &&
-        state.emergencyGrant.isValidAt(DateTime.now());
+        state.emergencyGrant.isValidAt(hubNow());
     final activeInvites = state.spaceInvites
-        .where((i) => i.isValidAt(DateTime.now()))
+        .where((i) => i.isValidAt(hubNow()))
         .toList();
 
     final myInvitations = state.invitationsForMe();
