@@ -79,6 +79,9 @@ class NotebookHubScreen extends StatefulWidget {
 }
 
 class _NotebookHubScreenState extends State<NotebookHubScreen> {
+  String? _selectedModuleId;
+  AppSpace? _lastSpace;
+
   String _shortMoney(int amount) {
     final abs = amount.abs();
     final sign = amount < 0 ? '-' : '';
@@ -198,10 +201,30 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     );
   }
 
+  void _pushWebVaultPage(BuildContext context, FamilyHubState state, AppSpace space) {
+    Navigator.of(context).push(
+      HubPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(
+            title: Text(
+              space == AppSpace.clan ? 'Tư liệu họ' : 'Két giấy tờ',
+            ),
+            actions: [_spacePill(state)],
+          ),
+          body: const VaultScreen(),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final space = state.activeSpace;
+    if (_lastSpace != space) {
+      _lastSpace = space;
+      _selectedModuleId = null;
+    }
     final spaceCfg = state.spaceSettings(space);
 
     final spaceExpenses = state.expensesForSpace(space);
@@ -525,261 +548,672 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       ..addAll(ordered);
 
     // Opened from a notification: jump straight to the requested module.
-    final pendingModule = state.consumeNotebookModule();
-    if (pendingModule != null) {
-      if (pendingModule == 'vault' && !allowVaultOnPlatform) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            Navigator.of(context).push(
-              HubPageRoute<void>(
-                builder: (_) => Scaffold(
-                  appBar: AppBar(
-                    title: Text(
-                      space == AppSpace.clan ? 'Tư liệu họ' : 'Két giấy tờ',
-                    ),
-                    actions: [_spacePill(state)],
-                  ),
-                  body: const VaultScreen(),
-                ),
-              ),
-            );
-          }
-        });
-      } else {
-        final target = groups
-            .where((g) => g.children.any((c) => c.id == pendingModule))
-            .firstOrNull;
-        if (target != null) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) {
-              _openGroupPage(
-                context,
-                state,
-                target,
-                initialModuleId: pendingModule,
-              );
+    String? pendingToProcess = state.consumeNotebookModule();
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : HubLayoutScope.availableWidthOf(context);
+        final isWide = availableWidth >= HubBreakpoints.expanded;
+
+        if (pendingToProcess != null) {
+          final pendingModule = pendingToProcess!;
+          pendingToProcess = null;
+          if (isWide) {
+            if (pendingModule == 'vault' && !allowVaultOnPlatform) {
+              _selectedModuleId = 'vault';
+            } else if (groups.any((g) => g.children.any((c) => c.id == pendingModule))) {
+              _selectedModuleId = pendingModule;
             }
-          });
+          } else {
+            if (pendingModule == 'vault' && !allowVaultOnPlatform) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) {
+                  _pushWebVaultPage(context, state, space);
+                }
+              });
+            } else {
+              final target = groups
+                  .where((g) => g.children.any((c) => c.id == pendingModule))
+                  .firstOrNull;
+              if (target != null) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) {
+                    _openGroupPage(
+                      context,
+                      state,
+                      target,
+                      initialModuleId: pendingModule,
+                    );
+                  }
+                });
+              }
+            }
+          }
         }
-      }
-    }
 
-    return ListView(
-      controller: widget.scrollController,
-      physics: AppTheme.scrollPhysics,
-      padding: hubPagePadding(context, top: 8, bottom: 28),
-      children: [
-        // 1. Clean Space Notebook Header (NO redundant Tuỳ chỉnh button)
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _notebookTitle(space),
-              style: TextStyle(
-                fontSize: HubFontSize.heading,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.4,
-                color: AppTheme.ink(context),
-              ),
-            ),
-            const SizedBox(height: HubSpacing.xxs),
-            Text(
-              '${state.spaceTitleFor(space)}',
-              style: TextStyle(
-                fontSize: HubFontSize.small,
-                color: AppTheme.muted(context),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: HubSpacing.sm),
+        final bool selectedIsWebVault =
+            !allowVaultOnPlatform && _selectedModuleId == 'vault';
+        _GroupModuleCardData? selectedGroup;
+        _SubModuleEntry? selectedChild;
+        if (!selectedIsWebVault && groups.isNotEmpty) {
+          selectedGroup = groups
+                  .where((g) => g.children.any((c) => c.id == _selectedModuleId))
+                  .firstOrNull ??
+              groups.first;
+          selectedChild = selectedGroup.children
+                  .where((c) => c.id == _selectedModuleId)
+                  .firstOrNull ??
+              selectedGroup.children.first;
+        }
 
-        // 2. Space Summary Card (KPI strip)
-        RepaintBoundary(
-          child: Container(
-            padding: const EdgeInsets.all(HubSpacing.md),
-            decoration: BoxDecoration(
-              borderRadius: HubRadius.mdAll,
-              gradient: LinearGradient(
-                colors: [
-                  spaceCfg.accentColor,
-                  Color.lerp(spaceCfg.accentColor, AppTheme.primaryDeepPine, 0.35)!,
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              boxShadow: AppTheme.coloredShadow(spaceCfg.accentColor),
-            ),
-            child: Row(
+        Widget buildDetailPane(BuildContext detailCtx) {
+          if (selectedIsWebVault) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _summaryKpi(
-                  label: space == AppSpace.personal ? 'Chi tháng này' : 'Số dư quỹ',
-                  value: space == AppSpace.personal
-                      ? _shortMoney(spaceExpenseTotal)
-                      : _shortMoney(spaceBalance),
-                ),
-                _summaryDivider(),
-                _summaryKpi(
-                  label: 'Việc chưa xong',
-                  value: '$pendingTasks việc',
-                ),
-                _summaryDivider(),
-                _summaryKpi(
-                  label: 'Tổng mục lưu',
-                  value: '$totalManagedItems mục',
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: HubSpacing.md),
-
-        // 3. 2-Column Tier-1 Functional Group Grid (4-6 clean cards, never overwhelming)
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: groups.length,
-          // Card height follows the text size (no clipping with large text);
-          // width is capped so tablets show 3 columns instead of 2 giant
-          // cards with the content pushed to the bottom.
-          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 280,
-            crossAxisSpacing: HubSpacing.sm,
-            mainAxisSpacing: HubSpacing.sm,
-            mainAxisExtent:
-                92 + 108 * MediaQuery.textScalerOf(context).scale(16) / 16,
-          ),
-          itemBuilder: (ctx, idx) {
-            final group = groups[idx];
-            return SoftSurfaceCard(
-              padding: const EdgeInsets.all(HubSpacing.md),
-              onTap: () => _openGroupPage(context, state, group),
-              semanticLabel:
-                  '${group.title}. ${group.primaryMetric}. ${group.secondaryMetric}',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Container(
+                  padding: const EdgeInsets.fromLTRB(
+                      HubSpacing.lg, HubSpacing.md, HubSpacing.lg, HubSpacing.sm),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: AppTheme.divider(detailCtx)),
+                    ),
+                  ),
+                  child: Row(
                     children: [
-                      SoftIconBadge(
-                        icon: group.icon,
-                        color: group.color,
-                        size: 42,
+                      const SoftIconBadge(
+                        icon: Icons.shield_outlined,
+                        color: AppTheme.royalIndigo,
+                        size: 36,
                       ),
-                      if (group.hasAlert)
-                        Container(
-                          width: 9,
-                          height: 9,
-                          decoration: const BoxDecoration(
-                            color: AppTheme.loveRose,
-                            shape: BoxShape.circle,
-                          ),
-                        )
-                      else
-                        const Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 13,
-                          color: AppTheme.inkMuted,
+                      const SizedBox(width: HubSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          space == AppSpace.clan ? 'Tư liệu họ' : 'Két giấy tờ',
+                          style: HubText.heading(detailCtx),
                         ),
+                      ),
+                      _spacePill(state),
                     ],
                   ),
-                  // Text sits right under the icon (no gap in the middle of
-                  // the card); spare height stays at the bottom.
-                  const SizedBox(height: HubSpacing.sm),
-                  Text(
-                    group.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: HubFontSize.body,
-                      fontWeight: FontWeight.w700,
-                      height: 1.25,
-                      color: AppTheme.ink(context),
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  const SizedBox(height: HubSpacing.xxs),
-                  Text(
-                    group.primaryMetric,
-                    style: TextStyle(
-                      fontSize: HubFontSize.small,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.accentText(context, group.color),
-                    ),
-                  ),
-                  const SizedBox(height: HubSpacing.xxs),
-                  Text(
-                    group.secondaryMetric,
-                    style: TextStyle(
-                      fontSize: HubFontSize.caption,
-                      height: 1.3,
-                      color: AppTheme.muted(context),
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
+                ),
+                const Expanded(child: VaultScreen()),
+              ],
             );
-          },
-        ),
-        if (!allowVaultOnPlatform) ...[
-          const SizedBox(height: HubSpacing.md),
-          SoftSurfaceCard(
-            padding: const EdgeInsets.all(HubSpacing.md),
-            onTap: () {
-              Navigator.of(context).push(
-                HubPageRoute<void>(
-                  builder: (_) => Scaffold(
-                    appBar: AppBar(
-                      title: Text(
-                        space == AppSpace.clan ? 'Tư liệu họ' : 'Két giấy tờ',
-                      ),
-                      actions: [_spacePill(state)],
-                    ),
-                    body: const VaultScreen(),
+          }
+
+          if (selectedGroup == null || selectedChild == null) {
+            return const SizedBox.shrink();
+          }
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(
+                    HubSpacing.lg, HubSpacing.md, HubSpacing.lg, HubSpacing.sm),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: AppTheme.divider(detailCtx)),
                   ),
                 ),
-              );
-            },
-            child: Row(
-              children: [
-                const SoftIconBadge(
-                  icon: Icons.shield_outlined,
-                  color: AppTheme.royalIndigo,
-                  size: 42,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        SoftIconBadge(
+                          icon: selectedGroup.icon,
+                          color: selectedGroup.color,
+                          size: 36,
+                        ),
+                        const SizedBox(width: HubSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            selectedGroup.title,
+                            style: HubText.heading(detailCtx),
+                          ),
+                        ),
+                        _spacePill(state),
+                      ],
+                    ),
+                    if (selectedGroup.children.length > 1) ...[
+                      const SizedBox(height: HubSpacing.sm),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (final child in selectedGroup.children)
+                              Padding(
+                                padding: const EdgeInsets.only(right: HubSpacing.xs),
+                                child: ChoiceChip(
+                                  avatar: Icon(child.icon, size: 16),
+                                  label: Text(child.label),
+                                  selected: child.id == selectedChild.id,
+                                  onSelected: (_) {
+                                    HubHaptics.selection();
+                                    setState(() => _selectedModuleId = child.id);
+                                  },
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-                const SizedBox(width: HubSpacing.sm),
-                Expanded(
-                  child: Column(
+              ),
+              Expanded(
+                child: KeyedSubtree(
+                  key: ValueKey('${space.name}_${selectedChild.id}'),
+                  child: _buildSelectedModuleBody(
+                    detailCtx,
+                    state,
+                    selectedChild.id,
+                    embedded: true,
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+
+        return HubListDetail(
+          listBuilder: (listCtx, isSplit) {
+            if (!isSplit) {
+              return ListView(
+                controller: widget.scrollController,
+                physics: AppTheme.scrollPhysics,
+                padding: hubPagePadding(
+                  listCtx,
+                  top: 8,
+                  bottom: 28,
+                  availableWidth: HubLayoutScope.availableWidthOf(listCtx),
+                ),
+                children: [
+                  // 1. Clean Space Notebook Header (NO redundant Tuỳ chỉnh button)
+                  Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        space == AppSpace.clan ? 'Tư liệu họ' : 'Két giấy tờ',
+                        _notebookTitle(space),
                         style: TextStyle(
+                          fontSize: HubFontSize.heading,
                           fontWeight: FontWeight.w700,
-                          fontSize: HubFontSize.small,
-                          color: AppTheme.ink(context),
+                          letterSpacing: -0.4,
+                          color: AppTheme.ink(listCtx),
                         ),
                       ),
                       const SizedBox(height: HubSpacing.xxs),
                       Text(
-                        PlatformCapabilities.vaultWebOnlyMessage,
+                        state.spaceTitleFor(space),
                         style: TextStyle(
-                          fontSize: HubFontSize.caption,
-                          color: AppTheme.muted(context),
-                          height: 1.4,
+                          fontSize: HubFontSize.small,
+                          color: AppTheme.muted(listCtx),
                         ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: HubSpacing.sm),
+
+                  // 2. Space Summary Card (KPI strip)
+                  RepaintBoundary(
+                    child: Container(
+                      padding: const EdgeInsets.all(HubSpacing.md),
+                      decoration: BoxDecoration(
+                        borderRadius: HubRadius.mdAll,
+                        gradient: LinearGradient(
+                          colors: [
+                            spaceCfg.accentColor,
+                            Color.lerp(spaceCfg.accentColor, AppTheme.primaryDeepPine, 0.35)!,
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        boxShadow: AppTheme.coloredShadow(spaceCfg.accentColor),
+                      ),
+                      child: Row(
+                        children: [
+                          _summaryKpi(
+                            label: space == AppSpace.personal ? 'Chi tháng này' : 'Số dư quỹ',
+                            value: space == AppSpace.personal
+                                ? _shortMoney(spaceExpenseTotal)
+                                : _shortMoney(spaceBalance),
+                          ),
+                          _summaryDivider(),
+                          _summaryKpi(
+                            label: 'Việc chưa xong',
+                            value: '$pendingTasks việc',
+                          ),
+                          _summaryDivider(),
+                          _summaryKpi(
+                            label: 'Tổng mục lưu',
+                            value: '$totalManagedItems mục',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: HubSpacing.md),
+
+                  // 3. 2-Column Tier-1 Functional Group Grid (4-6 clean cards, never overwhelming)
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: groups.length,
+                    // Card height follows the text size (no clipping with large text);
+                    // width is capped so tablets show 3 columns instead of 2 giant
+                    // cards with the content pushed to the bottom.
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 280,
+                      crossAxisSpacing: HubSpacing.sm,
+                      mainAxisSpacing: HubSpacing.sm,
+                      mainAxisExtent:
+                          92 + 108 * MediaQuery.textScalerOf(listCtx).scale(16) / 16,
+                    ),
+                    itemBuilder: (ctx, idx) {
+                      final group = groups[idx];
+                      return SoftSurfaceCard(
+                        padding: const EdgeInsets.all(HubSpacing.md),
+                        onTap: () => _openGroupPage(listCtx, state, group),
+                        semanticLabel:
+                            '${group.title}. ${group.primaryMetric}. ${group.secondaryMetric}',
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                SoftIconBadge(
+                                  icon: group.icon,
+                                  color: group.color,
+                                  size: 42,
+                                ),
+                                if (group.hasAlert)
+                                  Container(
+                                    width: 9,
+                                    height: 9,
+                                    decoration: const BoxDecoration(
+                                      color: AppTheme.loveRose,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  )
+                                else
+                                  const Icon(
+                                    Icons.arrow_forward_ios_rounded,
+                                    size: 13,
+                                    color: AppTheme.inkMuted,
+                                  ),
+                              ],
+                            ),
+                            // Text sits right under the icon (no gap in the middle of
+                            // the card); spare height stays at the bottom.
+                            const SizedBox(height: HubSpacing.sm),
+                            Text(
+                              group.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: HubFontSize.body,
+                                fontWeight: FontWeight.w700,
+                                height: 1.25,
+                                color: AppTheme.ink(listCtx),
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                            const SizedBox(height: HubSpacing.xxs),
+                            Text(
+                              group.primaryMetric,
+                              style: TextStyle(
+                                fontSize: HubFontSize.small,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.accentText(listCtx, group.color),
+                              ),
+                            ),
+                            const SizedBox(height: HubSpacing.xxs),
+                            Text(
+                              group.secondaryMetric,
+                              style: TextStyle(
+                                fontSize: HubFontSize.caption,
+                                height: 1.3,
+                                color: AppTheme.muted(listCtx),
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                  if (!allowVaultOnPlatform) ...[
+                    const SizedBox(height: HubSpacing.md),
+                    SoftSurfaceCard(
+                      padding: const EdgeInsets.all(HubSpacing.md),
+                      onTap: () => _pushWebVaultPage(listCtx, state, space),
+                      child: Row(
+                        children: [
+                          const SoftIconBadge(
+                            icon: Icons.shield_outlined,
+                            color: AppTheme.royalIndigo,
+                            size: 42,
+                          ),
+                          const SizedBox(width: HubSpacing.sm),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  space == AppSpace.clan ? 'Tư liệu họ' : 'Két giấy tờ',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: HubFontSize.small,
+                                    color: AppTheme.ink(listCtx),
+                                  ),
+                                ),
+                                const SizedBox(height: HubSpacing.xxs),
+                                Text(
+                                  PlatformCapabilities.vaultWebOnlyMessage,
+                                  style: TextStyle(
+                                    fontSize: HubFontSize.caption,
+                                    color: AppTheme.muted(listCtx),
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            }
+
+            return ListView(
+              controller: widget.scrollController,
+              physics: AppTheme.scrollPhysics,
+              padding: const EdgeInsets.fromLTRB(
+                HubSpacing.md,
+                HubSpacing.md,
+                HubSpacing.md,
+                HubSpacing.lg,
+              ),
+              children: [
+                Text(
+                  _notebookTitle(space),
+                  style: TextStyle(
+                    fontSize: HubFontSize.heading,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
+                    color: AppTheme.ink(listCtx),
+                  ),
                 ),
+                const SizedBox(height: HubSpacing.xxs),
+                Text(
+                  state.spaceTitleFor(space),
+                  style: TextStyle(
+                    fontSize: HubFontSize.small,
+                    color: AppTheme.muted(listCtx),
+                  ),
+                ),
+                const SizedBox(height: HubSpacing.sm),
+                RepaintBoundary(
+                  child: Container(
+                    padding: const EdgeInsets.all(HubSpacing.sm),
+                    decoration: BoxDecoration(
+                      borderRadius: HubRadius.mdAll,
+                      gradient: LinearGradient(
+                        colors: [
+                          spaceCfg.accentColor,
+                          Color.lerp(spaceCfg.accentColor, AppTheme.primaryDeepPine, 0.35)!,
+                        ],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      boxShadow: AppTheme.coloredShadow(spaceCfg.accentColor),
+                    ),
+                    child: Row(
+                      children: [
+                        _compactSummaryKpi(
+                          label: space == AppSpace.personal ? 'Chi tháng này' : 'Số dư quỹ',
+                          value: space == AppSpace.personal
+                              ? _shortMoney(spaceExpenseTotal)
+                              : _shortMoney(spaceBalance),
+                        ),
+                        _compactSummaryDivider(),
+                        _compactSummaryKpi(
+                          label: 'Việc chưa xong',
+                          value: '$pendingTasks việc',
+                        ),
+                        _compactSummaryDivider(),
+                        _compactSummaryKpi(
+                          label: 'Tổng mục lưu',
+                          value: '$totalManagedItems mục',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: HubSpacing.md),
+                for (final group in groups) ...[
+                  Builder(builder: (itemCtx) {
+                    final isSelected =
+                        !selectedIsWebVault && selectedGroup == group;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: HubSpacing.xs),
+                      child: HubClickable(
+                        borderRadius: HubRadius.mdAll,
+                        semanticLabel:
+                            '${group.title}. ${group.primaryMetric}. ${group.secondaryMetric}',
+                        onTap: () {
+                          HubHaptics.selection();
+                          setState(() => _selectedModuleId = group.children.first.id);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(HubSpacing.sm),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? AppTheme.tintSurface(itemCtx, group.color)
+                                : AppTheme.cardColor(itemCtx),
+                            borderRadius: HubRadius.mdAll,
+                            border: Border.all(
+                              color: isSelected
+                                  ? group.color.withValues(alpha: 0.75)
+                                  : AppTheme.border(itemCtx),
+                              width: isSelected ? 1.5 : 1,
+                            ),
+                            boxShadow: isSelected
+                                ? HubElevation.flat
+                                : HubElevation.cardOf(itemCtx),
+                          ),
+                          child: Row(
+                            children: [
+                              SoftIconBadge(
+                                icon: group.icon,
+                                color: group.color,
+                                size: 40,
+                              ),
+                              const SizedBox(width: HubSpacing.sm),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      group.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: HubFontSize.body,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppTheme.ink(itemCtx),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      group.primaryMetric,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: HubFontSize.small,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppTheme.accentText(itemCtx, group.color),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      group.secondaryMetric,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: HubFontSize.caption,
+                                        height: 1.3,
+                                        color: AppTheme.muted(itemCtx),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: HubSpacing.xs),
+                              if (group.hasAlert)
+                                Container(
+                                  width: 9,
+                                  height: 9,
+                                  decoration: const BoxDecoration(
+                                    color: AppTheme.loveRose,
+                                    shape: BoxShape.circle,
+                                  ),
+                                )
+                              else
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 18,
+                                  color: isSelected
+                                      ? AppTheme.accentText(itemCtx, group.color)
+                                      : AppTheme.muted(itemCtx),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+                if (!allowVaultOnPlatform) ...[
+                  const SizedBox(height: HubSpacing.xs),
+                  HubClickable(
+                    borderRadius: HubRadius.mdAll,
+                    onTap: () {
+                      HubHaptics.selection();
+                      setState(() => _selectedModuleId = 'vault');
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(HubSpacing.sm),
+                      decoration: BoxDecoration(
+                        color: selectedIsWebVault
+                            ? AppTheme.tintSurface(listCtx, AppTheme.royalIndigo)
+                            : AppTheme.cardColor(listCtx),
+                        borderRadius: HubRadius.mdAll,
+                        border: Border.all(
+                          color: selectedIsWebVault
+                              ? AppTheme.royalIndigo.withValues(alpha: 0.75)
+                              : AppTheme.border(listCtx),
+                          width: selectedIsWebVault ? 1.5 : 1,
+                        ),
+                        boxShadow: selectedIsWebVault
+                            ? HubElevation.flat
+                            : HubElevation.cardOf(listCtx),
+                      ),
+                      child: Row(
+                        children: [
+                          const SoftIconBadge(
+                            icon: Icons.shield_outlined,
+                            color: AppTheme.royalIndigo,
+                            size: 40,
+                          ),
+                          const SizedBox(width: HubSpacing.sm),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  space == AppSpace.clan ? 'Tư liệu họ' : 'Két giấy tờ',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: HubFontSize.small,
+                                    color: AppTheme.ink(listCtx),
+                                  ),
+                                ),
+                                const SizedBox(height: HubSpacing.xxs),
+                                Text(
+                                  PlatformCapabilities.vaultWebOnlyMessage,
+                                  style: TextStyle(
+                                    fontSize: HubFontSize.caption,
+                                    color: AppTheme.muted(listCtx),
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ],
+            );
+          },
+          detailPane: Builder(builder: buildDetailPane),
+        );
+      },
+    );
+  }
+
+  Widget _compactSummaryKpi({required String label, required String value}) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: HubFontSize.caption,
+              color: Colors.white.withValues(alpha: 0.8),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: HubSpacing.xxs),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              softWrap: false,
+              style: const TextStyle(
+                fontSize: HubFontSize.body,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
             ),
           ),
         ],
-      ],
+      ),
+    );
+  }
+
+  Widget _compactSummaryDivider() {
+    return Container(
+      width: 1,
+      height: 32,
+      margin: const EdgeInsets.symmetric(horizontal: HubSpacing.xs),
+      color: Colors.white.withValues(alpha: 0.25),
     );
   }
 
@@ -822,21 +1256,22 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
   Widget _buildSelectedModuleBody(
     BuildContext context,
     FamilyHubState state,
-    String moduleId,
-  ) {
+    String moduleId, {
+    bool embedded = false,
+  }) {
     switch (moduleId) {
       case 'finance':
         return const FinancesScreen(isSeniorMode: false);
       case 'vault':
         return const VaultScreen();
       case 'tasks':
-        return TasksModuleView(state: state);
+        return TasksModuleView(state: state, embedded: embedded);
       case 'plans':
-        return PlansModuleView(state: state);
+        return PlansModuleView(state: state, embedded: embedded);
       case 'heritage':
-        return HeritageModuleView(state: state);
+        return HeritageModuleView(state: state, embedded: embedded);
       case 'loans':
-        return _buildLoansView(context, state);
+        return _LoansModuleView(state: state, embedded: embedded);
       case 'health':
         return const HealthView();
       case 'education':
@@ -844,7 +1279,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       case 'vehicles':
         return const VehiclesView();
       case 'notes':
-        return _buildNotesView(context, state);
+        return _NotesModuleView(state: state, embedded: embedded);
       case 'meals':
         return _buildMealsView(context, state);
       case 'shopping':
@@ -949,7 +1384,28 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     );
   }
 
-  // ==================== 1. LOANS (FULL CRUD + DETAIL) ====================
+  // ==================== 6. WEEKLY MEALS (TAP ANY DAY TO EDIT) ====================
+  Widget _buildMealsView(BuildContext context, FamilyHubState state) =>
+      const MealPlanView();
+}
+
+// ==================== 1. LOANS (FULL CRUD + DETAIL + SPLIT) ====================
+class _LoansModuleView extends StatefulWidget {
+  final FamilyHubState state;
+  final bool embedded;
+
+  const _LoansModuleView({
+    required this.state,
+    this.embedded = false,
+  });
+
+  @override
+  State<_LoansModuleView> createState() => _LoansModuleViewState();
+}
+
+class _LoansModuleViewState extends State<_LoansModuleView> {
+  String? _selectedLoanId;
+
   void _showLoanDetailSheet(
     BuildContext context,
     FamilyHubState state,
@@ -1169,137 +1625,420 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     );
   }
 
-  Widget _buildLoansView(BuildContext context, FamilyHubState state) {
-    final loans = state.loansForSpace();
-    final totals = state.loanTotals(space: state.activeSpace);
-    final owe = loans.where((l) => !l.isLend && !l.isSettled).toList();
-    final owed = loans.where((l) => l.isLend && !l.isSettled).toList();
-    final done = loans.where((l) => l.isSettled).toList();
-    String money(int v) => state.maskMoney('${formatVndDigits(v)} đ');
-
-    Widget row(LoanRecord loan) {
-      final orig = loan.originalAmount > 0 ? loan.originalAmount : loan.remainingAmount;
-      final pct = orig <= 0 ? 0 : (((orig - loan.remainingAmount) / orig) * 100).round();
-      return HubListRow(
-        icon: loan.isLend ? Icons.call_received_rounded : Icons.account_balance_outlined,
-        iconColor: AppTheme.accentIndigo,
-        title: loan.title,
-        subtitle: [
-          loan.lender,
-          if (!loan.isSettled) 'còn ${money(loan.remainingAmount)}',
-          if (!loan.isSettled) '${loan.isLend ? 'thu' : 'trả'} được $pct%',
-          if (!loan.isSettled && loan.dueDay > 0) 'ngày ${loan.dueDay}',
-        ].join(' · '),
-        trailing: loan.isSettled || loan.monthlyPayment <= 0 || !state.canEditFinance(loan.spaceOwner)
-            ? const Icon(Icons.chevron_right_rounded)
-            : HubRowAction(
-                label: loan.paidThisMonth ? 'Đã xong kỳ' : (loan.isLend ? 'Đã nhận' : 'Đóng kỳ'),
-                outlined: loan.paidThisMonth,
-                onPressed: () {
-                  state.toggleLoanPaid(loan.id);
-                  showHubSnackBar(
-                    context,
-                    loan.paidThisMonth
-                        ? 'Đã bỏ kỳ này.'
-                        : (loan.isLend ? 'Đã ghi khoản thu vào Thu chi.' : 'Đã trừ dư nợ và ghi khoản chi vào Thu chi.'),
-                  );
-                },
-              ),
-        onTap: () => _showLoanDetailSheet(context, state, loan),
+  Widget _buildLoanDetailPane(
+    BuildContext context,
+    FamilyHubState state,
+    LoanRecord? loan,
+    bool canAdd,
+  ) {
+    if (loan == null) {
+      return HubEmptyState(
+        icon: Icons.credit_card_rounded,
+        color: AppTheme.accentIndigo,
+        title: 'Chưa có khoản vay nào',
+        subtitle: canAdd
+            ? 'Thêm khoản vay, trả góp hoặc cho mượn để theo dõi kỳ trả.'
+            : 'Chưa có dữ liệu vay và trả góp trong không gian này.',
+        actionLabel: canAdd ? 'Thêm khoản vay' : null,
+        onAction: canAdd ? () => _showLoanEditorDialog(context, state) : null,
       );
     }
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      floatingActionButton: state.canEditFinance(state.activeSpace)
-          ? FloatingActionButton.extended(
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Thêm khoản vay'),
-              onPressed: () => _showLoanEditorDialog(context, state),
-            )
-          : null,
-      body: ListView(
-        padding: hubPagePadding(context, top: 8, bottom: HubSpacing.fabSafe),
-        children: [
-          SoftSurfaceCard(
-            padding: const EdgeInsets.all(HubSpacing.md),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+    final orig = loan.originalAmount > 0 ? loan.originalAmount : loan.remainingAmount;
+    final paid = orig - loan.remainingAmount;
+    String money(int v) => state.maskMoney('${formatVndDigits(v)} đ');
+    final canEdit = state.canEditFinance(loan.spaceOwner);
+    final lines = <HubDetailLine>[
+      HubDetailLine(Icons.account_balance_wallet_outlined, 'Còn lại', money(loan.remainingAmount)),
+      HubDetailLine(
+        Icons.done_all_rounded,
+        loan.isLend ? 'Đã thu' : 'Đã trả',
+        '${money(paid)} / ${money(orig)}',
+      ),
+      if (loan.monthlyPayment > 0)
+        HubDetailLine(
+          Icons.event_repeat_rounded,
+          'Mỗi tháng',
+          '${money(loan.monthlyPayment)} · còn khoảng ${loan.monthsLeft} kỳ',
+        ),
+      if (loan.dueDay > 0)
+        HubDetailLine(Icons.event_rounded, 'Ngày đóng', 'Ngày ${loan.dueDay} hằng tháng'),
+      if (loan.interestRate > 0)
+        HubDetailLine(
+          Icons.percent_rounded,
+          'Lãi suất',
+          '${loan.interestRate}%/năm · tháng này khoảng ${money(loan.monthInterest)} tiền lãi',
+        ),
+    ];
+
+    return ListView(
+      padding: hubPagePadding(
+        context,
+        top: HubSpacing.lg,
+        bottom: HubSpacing.xl,
+        availableWidth: HubLayoutScope.availableWidthOf(context),
+      ),
+      children: [
+        SoftSurfaceCard(
+          padding: const EdgeInsets.all(HubSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SoftIconBadge(
+                    icon: loan.isLend ? Icons.call_received_rounded : Icons.account_balance_outlined,
+                    color: AppTheme.accentIndigo,
+                    size: 44,
+                  ),
+                  HubGap.sm,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(loan.title, style: HubText.heading(context)),
+                        HubGap.xxs,
+                        Text(
+                          loan.isLend ? '${loan.lender} nợ mình' : 'Mình nợ ${loan.lender}',
+                          style: HubText.bodySmall(context).copyWith(color: AppTheme.muted(context)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (loan.isSettled || loan.paidThisMonth) ...[
+                HubGap.sm,
+                Wrap(
+                  spacing: HubSpacing.xs,
+                  runSpacing: HubSpacing.xs,
+                  children: [
+                    if (loan.isSettled)
+                      StatusPill.role(
+                        label: loan.isLend ? 'Đã thu xong' : 'Đã trả xong',
+                        role: HubColors.success(context),
+                      ),
+                    if (!loan.isSettled && loan.paidThisMonth)
+                      StatusPill.role(
+                        label: loan.isLend ? 'Đã nhận kỳ tháng này' : 'Đã đóng kỳ tháng này',
+                        role: HubColors.accent(context, AppTheme.accentIndigo),
+                      ),
+                  ],
+                ),
+              ],
+              const Divider(height: 24),
+              for (final line in lines)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: HubSpacing.xs),
+                  child: Row(
                     children: [
-                      Text('Mình còn nợ', style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context))),
-                      Text(money(totals.owe),
-                          style: const TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w800)),
+                      Icon(line.icon, size: 20, color: AppTheme.muted(context)),
+                      HubGap.sm,
+                      SizedBox(
+                        width: 112,
+                        child: Text(line.label, style: HubText.caption(context)),
+                      ),
+                      Expanded(
+                        child: Text(
+                          line.value,
+                          style: HubText.bodySmall(context).copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.ink(context),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Người khác nợ mình', style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context))),
-                      Text(money(totals.owed),
-                          style: const TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w800)),
-                    ],
+              if (loan.note.trim().isNotEmpty) ...[
+                HubGap.sm,
+                Container(
+                  padding: const EdgeInsets.all(HubSpacing.sm),
+                  decoration: BoxDecoration(
+                    color: AppTheme.subtleBg(context),
+                    borderRadius: HubRadius.smAll,
+                  ),
+                  child: Text(
+                    loan.note.trim(),
+                    style: HubText.bodySmall(context).copyWith(
+                      color: AppTheme.ink(context),
+                      height: 1.45,
+                    ),
                   ),
                 ),
               ],
-            ),
+            ],
           ),
-          if (loans.isEmpty) ...[
-            const SizedBox(height: HubSpacing.md),
-            Text('Chưa có khoản vay, trả góp hay cho mượn nào.',
-                style: TextStyle(color: AppTheme.muted(context))),
-          ],
-          if (owe.isNotEmpty) ...[
-            const SizedBox(height: HubSpacing.md),
-            SectionHeader(title: 'Mình đi vay (${owe.length})'),
-            const SizedBox(height: HubSpacing.xs),
-            HubListGroup(children: [for (final l in owe) row(l)]),
-          ],
-          if (owed.isNotEmpty) ...[
-            const SizedBox(height: HubSpacing.md),
-            SectionHeader(title: 'Mình cho vay (${owed.length})'),
-            const SizedBox(height: HubSpacing.xs),
-            HubListGroup(children: [for (final l in owed) row(l)]),
-          ],
-          if (done.isNotEmpty) ...[
-            const SizedBox(height: HubSpacing.md),
-            SectionHeader(title: 'Đã xong (${done.length})'),
-            const SizedBox(height: HubSpacing.xs),
-            HubListGroup(children: [for (final l in done) row(l)]),
-          ],
+        ),
+        HubGap.md,
+        if (canEdit && !loan.isSettled) ...[
+          HubButton(
+            label: loan.paidThisMonth
+                ? 'Bỏ kỳ tháng này'
+                : (loan.isLend ? 'Đã nhận tiền kỳ này' : 'Đóng kỳ tháng này'),
+            icon: Icons.payments_rounded,
+            expand: true,
+            size: HubButtonSize.lg,
+            onPressed: () {
+              final wasPaid = loan.paidThisMonth;
+              state.toggleLoanPaid(loan.id);
+              showHubSnackBar(
+                context,
+                wasPaid
+                    ? 'Đã bỏ kỳ này.'
+                    : (loan.isLend
+                        ? 'Đã ghi khoản thu vào Thu chi.'
+                        : 'Đã trừ dư nợ và ghi khoản chi vào Thu chi.'),
+              );
+            },
+          ),
+          HubGap.sm,
         ],
-      ),
+        if (canEdit)
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: hubButtonLabel('Sửa'),
+                  onPressed: () => _showLoanEditorDialog(context, state, existing: loan),
+                ),
+              ),
+              HubGap.xs,
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: hubDangerOutlinedStyle(context),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  label: hubButtonLabel('Xoá'),
+                  onPressed: () => deleteWithUndo(
+                    context,
+                    state: state,
+                    message: 'Đã xoá khoản vay.',
+                    delete: () => state.removeLoan(loan.id),
+                  ),
+                ),
+              ),
+            ],
+          ),
+      ],
     );
   }
 
-  // ==================== 2. HEALTH: VACCINES + MEDICINES (FULL CRUD) ====================
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.state;
+    return AnimatedBuilder(
+      animation: state,
+      builder: (context, _) {
+        final loans = state.loansForSpace();
+        final totals = state.loanTotals(space: state.activeSpace);
+        final owe = loans.where((l) => !l.isLend && !l.isSettled).toList();
+        final owed = loans.where((l) => l.isLend && !l.isSettled).toList();
+        final done = loans.where((l) => l.isSettled).toList();
+        final orderedLoans = [...owe, ...owed, ...done];
+        final selectedLoan = orderedLoans.where((l) => l.id == _selectedLoanId).firstOrNull ??
+            orderedLoans.firstOrNull;
+        final canAdd = state.canEditFinance(state.activeSpace);
+        String money(int v) => state.maskMoney('${formatVndDigits(v)} đ');
 
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final availableWidth = constraints.hasBoundedWidth
+                ? constraints.maxWidth
+                : HubLayoutScope.availableWidthOf(context);
+            final isWide = availableWidth >= HubBreakpoints.expanded;
+            final isSplit = !widget.embedded && isWide;
+            final showFab = !widget.embedded && !isWide;
+            final showInlineAdd = widget.embedded || isWide;
 
-  // ==================== 3. EDUCATION & SCHOLARSHIP (FULL CRUD) ====================
+            Widget row(LoanRecord loan, bool split) {
+              final orig = loan.originalAmount > 0 ? loan.originalAmount : loan.remainingAmount;
+              final pct = orig <= 0 ? 0 : (((orig - loan.remainingAmount) / orig) * 100).round();
+              final isSelected = split && selectedLoan?.id == loan.id;
+              return HubListRow(
+                icon: loan.isLend ? Icons.call_received_rounded : Icons.account_balance_outlined,
+                iconColor: AppTheme.accentIndigo,
+                title: loan.title,
+                highlight: isSelected ? HubColors.accent(context, AppTheme.accentIndigo) : null,
+                subtitle: [
+                  loan.lender,
+                  if (!loan.isSettled) 'còn ${money(loan.remainingAmount)}',
+                  if (!loan.isSettled) '${loan.isLend ? 'thu' : 'trả'} được $pct%',
+                  if (!loan.isSettled && loan.dueDay > 0) 'ngày ${loan.dueDay}',
+                ].join(' · '),
+                trailing: loan.isSettled || loan.monthlyPayment <= 0 || !state.canEditFinance(loan.spaceOwner)
+                    ? const Icon(Icons.chevron_right_rounded)
+                    : HubRowAction(
+                        label: loan.paidThisMonth ? 'Đã xong kỳ' : (loan.isLend ? 'Đã nhận' : 'Đóng kỳ'),
+                        outlined: loan.paidThisMonth,
+                        onPressed: () {
+                          state.toggleLoanPaid(loan.id);
+                          showHubSnackBar(
+                            context,
+                            loan.paidThisMonth
+                                ? 'Đã bỏ kỳ này.'
+                                : (loan.isLend
+                                    ? 'Đã ghi khoản thu vào Thu chi.'
+                                    : 'Đã trừ dư nợ và ghi khoản chi vào Thu chi.'),
+                          );
+                        },
+                      ),
+                onTap: split
+                    ? () => setState(() => _selectedLoanId = loan.id)
+                    : () => _showLoanDetailSheet(context, state, loan),
+              );
+            }
 
+            return Scaffold(
+              backgroundColor: Colors.transparent,
+              floatingActionButton: showFab && canAdd
+                  ? FloatingActionButton.extended(
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Thêm khoản vay'),
+                      onPressed: () => _showLoanEditorDialog(context, state),
+                    )
+                  : null,
+              body: HubListDetail(
+                forceSinglePane: widget.embedded,
+                listBuilder: (listCtx, split) => ListView(
+                  padding: hubPagePadding(
+                    listCtx,
+                    top: 8,
+                    bottom: showFab ? HubSpacing.fabSafe : HubSpacing.xl,
+                    availableWidth: HubLayoutScope.availableWidthOf(listCtx),
+                  ),
+                  children: [
+                    if (showInlineAdd && canAdd) ...[
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          icon: const Icon(Icons.add_rounded, size: 18),
+                          label: hubButtonLabel('Thêm khoản vay'),
+                          onPressed: () => _showLoanEditorDialog(listCtx, state),
+                        ),
+                      ),
+                      const SizedBox(height: HubSpacing.sm),
+                    ],
+                    SoftSurfaceCard(
+                      padding: const EdgeInsets.all(HubSpacing.md),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Mình còn nợ',
+                                    style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(listCtx))),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    money(totals.owe),
+                                    style: const TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w800),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: HubSpacing.sm),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Người khác nợ mình',
+                                    style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(listCtx))),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    money(totals.owed),
+                                    style: const TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w800),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (loans.isEmpty) ...[
+                      const SizedBox(height: HubSpacing.md),
+                      Text('Chưa có khoản vay, trả góp hay cho mượn nào.',
+                          style: TextStyle(color: AppTheme.muted(listCtx))),
+                    ],
+                    if (owe.isNotEmpty) ...[
+                      const SizedBox(height: HubSpacing.md),
+                      SectionHeader(title: 'Mình đi vay (${owe.length})'),
+                      const SizedBox(height: HubSpacing.xs),
+                      HubListGroup(children: [for (final l in owe) row(l, split)]),
+                    ],
+                    if (owed.isNotEmpty) ...[
+                      const SizedBox(height: HubSpacing.md),
+                      SectionHeader(title: 'Mình cho vay (${owed.length})'),
+                      const SizedBox(height: HubSpacing.xs),
+                      HubListGroup(children: [for (final l in owed) row(l, split)]),
+                    ],
+                    if (done.isNotEmpty) ...[
+                      const SizedBox(height: HubSpacing.md),
+                      SectionHeader(title: 'Đã xong (${done.length})'),
+                      const SizedBox(height: HubSpacing.xs),
+                      HubListGroup(children: [for (final l in done) row(l, split)]),
+                    ],
+                  ],
+                ),
+                detailPane: isSplit
+                    ? Builder(
+                        builder: (detailCtx) =>
+                            _buildLoanDetailPane(detailCtx, state, selectedLoan, canAdd),
+                      )
+                    : null,
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
 
-  // ==================== 4. VEHICLES (FULL CRUD + DETAIL) ====================
-  // ==================== 5. SHARED NOTES (SPACE ISOLATED + PIN + SENSITIVE LOCK + FULL CRUD) ====================
+// ==================== 5. SHARED NOTES (SPACE ISOLATED + PIN + SENSITIVE LOCK + FULL CRUD) ====================
+class _NotesModuleView extends StatefulWidget {
+  final FamilyHubState state;
+  final bool embedded;
+
+  const _NotesModuleView({
+    required this.state,
+    this.embedded = false,
+  });
+
+  @override
+  State<_NotesModuleView> createState() => _NotesModuleViewState();
+}
+
+class _NotesModuleViewState extends State<_NotesModuleView> {
+  String? _selectedNoteId;
+
   Future<void> _handleOpenNote(
     BuildContext context,
     FamilyHubState state,
-    SharedNote note,
-  ) async {
-    if (note.isSensitive) {
+    SharedNote note, {
+    required bool isSplit,
+  }) async {
+    if (note.isSensitive && !state.isSecuritySessionUnlocked) {
       final verified = await verifySensitiveAccess(
         context,
         state,
         title: 'Mở ghi chú nhạy cảm',
-        subtitle:
-            'Nhập mã PIN để xem "${note.title}":',
+        subtitle: 'Nhập mã PIN để xem "${note.title}":',
       );
       if (!verified || !context.mounted) return;
     }
-    _showNoteDetailSheet(context, state, note);
+    if (isSplit) {
+      setState(() => _selectedNoteId = note.id);
+    } else {
+      _showNoteDetailSheet(context, state, note);
+    }
   }
 
   void _showNoteDetailSheet(
@@ -1345,7 +2084,8 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                       showHubSnackBar(ctx, 'Đã sao chép nội dung ghi chú.');
                     },
                   ),
-                  IconButton(tooltip: 'Ghim hoặc bỏ ghim', 
+                  IconButton(
+                    tooltip: 'Ghim hoặc bỏ ghim',
                     icon: Icon(
                       note.pinned
                           ? Icons.push_pin_rounded
@@ -1425,10 +2165,10 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
                 if (note.content.trim().isNotEmpty) const SizedBox(height: HubSpacing.sm),
               ],
               if (note.content.trim().isNotEmpty)
-              SelectableText(
-                note.content,
-                style: const TextStyle(fontSize: HubFontSize.small, height: 1.55),
-              ),
+                SelectableText(
+                  note.content,
+                  style: const TextStyle(fontSize: HubFontSize.small, height: 1.55),
+                ),
               const SizedBox(height: HubSpacing.md),
               Row(
                 children: [
@@ -1645,130 +2385,386 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
     );
   }
 
-  Widget _buildNotesView(BuildContext context, FamilyHubState state) {
-    final notes = state.visibleNotes;
+  Widget _buildNoteDetailPane(
+    BuildContext context,
+    FamilyHubState state,
+    SharedNote? note,
+  ) {
+    if (note == null) {
+      return HubEmptyState(
+        icon: Icons.sticky_note_2_rounded,
+        color: AppTheme.accentViolet,
+        title: 'Chưa có ghi chú nào',
+        subtitle: 'Lưu Wi-Fi, mã cửa hoặc các ghi chú dùng chung để mở nhanh.',
+        actionLabel: 'Thêm ghi chú',
+        onAction: () => _showNoteEditorDialog(context, state),
+      );
+    }
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.note_add_rounded),
-        label: const Text('Thêm ghi chú'),
-        onPressed: () => _showNoteEditorDialog(context, state),
+    final locked = note.isSensitive && !state.isSecuritySessionUnlocked;
+    return ListView(
+      padding: hubPagePadding(
+        context,
+        top: HubSpacing.lg,
+        bottom: HubSpacing.xl,
+        availableWidth: HubLayoutScope.availableWidthOf(context),
       ),
-      body: ListView(
-        padding: hubPagePadding(context, top: 8, bottom: HubSpacing.fabSafe),
-        children: [
-          SectionHeader(
-            title: state.activeSpace == AppSpace.personal
-                ? 'Ghi chú riêng tư (cá nhân)'
-                : 'Ghi chú dùng chung (gia đình)',
-          ),
-          const SizedBox(height: HubSpacing.sm),
-          if (notes.isEmpty)
-            const SoftSurfaceCard(
-              padding: EdgeInsets.all(20),
-              child: Center(
-                child: Text(
-                  'Chưa có ghi chú.',
-                  style: TextStyle(color: AppTheme.inkMuted),
-                ),
-              ),
-            )
-          else
-            ...notes.map((note) => Padding(
-                  padding: const EdgeInsets.only(bottom: HubSpacing.sm),
-                  child: SoftSurfaceCard(
-                    padding: const EdgeInsets.all(HubSpacing.md),
-                    onTap: () => _handleOpenNote(context, state, note),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (note.pinned) ...[
-                              const Padding(
-                                padding: EdgeInsets.only(top: 2, right: HubSpacing.xs),
-                                child: Icon(Icons.push_pin_rounded,
-                                    size: 16, color: AppTheme.accentViolet),
-                              ),
-                            ],
-                            Expanded(
-                              child: Text(
-                                note.title,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: HubFontSize.body,
-                                  height: 1.3,
-                                  color: AppTheme.ink(context),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: HubSpacing.xs),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            StatusPill(
-                              label: note.updatedBy,
-                              backgroundColor: AppTheme.subtleBg(context),
-                              textColor: AppTheme.muted(context),
-                              fontSize: HubFontSize.caption,
-                            ),
-                            if (note.isSensitive)
-                              StatusPill(
-                                label: 'Nhạy cảm',
-                                icon: Icons.lock_rounded,
-                                backgroundColor: HubColors.accent(context, HubColors.accent(context, AppTheme.accentIndigo).onTint).tint,
-                                textColor: HubColors.accent(context, AppTheme.accentIndigo).onTint,
-                                fontSize: HubFontSize.caption,
-                              ),
-                          ],
-                        ),
-                        const Divider(height: 18, color: AppTheme.borderNeutral),
-                        if (note.isSensitive)
-                          Row(
-                            children: [
-                              const Icon(Icons.visibility_off_rounded,
-                                  size: 16, color: AppTheme.accentIndigo),
-                              const SizedBox(width: HubSpacing.xs),
-                              Expanded(
-                                child: Text(
-                                  '•••••••• • Chạm để mở',
-                                  style: TextStyle(
-                                    fontSize: HubFontSize.small,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppTheme.accentIndigo,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          )
-                        else
-                          Text(
-                            note.content,
-                            style: TextStyle(
-                              fontSize: HubFontSize.small,
-                              height: 1.55,
-                              color: AppTheme.inkSecondaryOf(context),
-                            ),
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                      ],
+      children: [
+        SoftSurfaceCard(
+          padding: const EdgeInsets.all(HubSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      note.title,
+                      style: HubText.heading(context),
                     ),
                   ),
-                )),
+                  if (!locked)
+                    IconButton(
+                      tooltip: 'Sao chép nội dung',
+                      icon: const Icon(Icons.copy_rounded, size: 20),
+                      onPressed: () async {
+                        await Clipboard.setData(ClipboardData(
+                            text: note.isWifi
+                                ? [
+                                    'Wi-Fi: ${note.wifiSsid}',
+                                    if (note.wifiSecurity != 'nopass') 'Mật khẩu: ${note.wifiPassword}',
+                                    if (note.content.trim().isNotEmpty) note.content.trim(),
+                                  ].join('\n')
+                                : note.content));
+                        if (!context.mounted) return;
+                        showHubSnackBar(context, 'Đã sao chép nội dung ghi chú.');
+                      },
+                    ),
+                  IconButton(
+                    tooltip: 'Ghim hoặc bỏ ghim',
+                    icon: Icon(
+                      note.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+                      color: note.pinned ? AppTheme.accentViolet : AppTheme.muted(context),
+                    ),
+                    onPressed: () => state.togglePinNote(note.id),
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    '${note.updatedBy} • ${note.spaceOwner == "PERSONAL" ? "Cá nhân" : "Gia đình"}',
+                    style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
+                  ),
+                  if (note.isSensitive)
+                    StatusPill(
+                      label: locked ? 'Đang khoá' : 'Đã mở khóa',
+                      icon: locked ? Icons.lock_rounded : Icons.lock_open_rounded,
+                      backgroundColor: HubColors.accent(
+                              context, HubColors.accent(context, AppTheme.accentIndigo).onTint)
+                          .tint,
+                      textColor: HubColors.accent(context, AppTheme.accentIndigo).onTint,
+                      fontSize: HubFontSize.caption,
+                    ),
+                ],
+              ),
+              const Divider(height: 22),
+              if (locked)
+                Column(
+                  children: [
+                    const SoftIconBadge(
+                      icon: Icons.lock_rounded,
+                      color: AppTheme.accentIndigo,
+                      size: 48,
+                    ),
+                    HubGap.sm,
+                    Text(
+                      'Ghi chú nhạy cảm được bảo vệ bằng mã PIN.',
+                      textAlign: TextAlign.center,
+                      style: HubText.bodySmall(context),
+                    ),
+                    HubGap.md,
+                    FilledButton.icon(
+                      icon: const Icon(Icons.lock_open_rounded, size: 18),
+                      label: hubButtonLabel('Mở khoá để xem'),
+                      onPressed: () => _handleOpenNote(context, state, note, isSplit: true),
+                    ),
+                  ],
+                )
+              else ...[
+                if (note.isWifi) ...[
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.all(HubSpacing.sm),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: HubRadius.mdAll),
+                      child: QrImageView(
+                        data: wifiQrPayload(note.wifiSsid, note.wifiPassword, security: note.wifiSecurity),
+                        size: 180,
+                        backgroundColor: Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: HubSpacing.xs),
+                  Center(
+                    child: Text(
+                      'Mở máy ảnh, quét mã để vào mạng ${note.wifiSsid}',
+                      textAlign: TextAlign.center,
+                      style: HubText.caption(context),
+                    ),
+                  ),
+                  const SizedBox(height: HubSpacing.xs),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          note.wifiSecurity == 'nopass'
+                              ? 'Mạng ${note.wifiSsid} · không mật khẩu'
+                              : 'Mạng ${note.wifiSsid} · mật khẩu ${note.wifiPassword}',
+                          style: const TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Chia sẻ thông tin Wi-Fi',
+                        icon: const Icon(Icons.share_rounded, size: 20),
+                        onPressed: () => NativeActionsService.shareTextContent(
+                          subject: 'Wi-Fi ${note.wifiSsid}',
+                          text: note.wifiSecurity == 'nopass'
+                              ? 'Wi-Fi: ${note.wifiSsid} (không mật khẩu)'
+                              : 'Wi-Fi: ${note.wifiSsid}\nMật khẩu: ${note.wifiPassword}',
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (note.content.trim().isNotEmpty) const SizedBox(height: HubSpacing.sm),
+                ],
+                if (note.content.trim().isNotEmpty)
+                  SelectableText(
+                    note.content,
+                    style: const TextStyle(fontSize: HubFontSize.small, height: 1.55),
+                  ),
+              ],
+            ],
+          ),
+        ),
+        if (!locked) ...[
+          HubGap.md,
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: hubButtonLabel('Sửa ghi chú'),
+                  onPressed: () => _showNoteEditorDialog(context, state, existing: note),
+                ),
+              ),
+              HubGap.xs,
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: hubDangerOutlinedStyle(context),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  label: hubButtonLabel('Xóa'),
+                  onPressed: () => deleteWithUndo(
+                    context,
+                    state: state,
+                    message: 'Đã xoá ghi chú.',
+                    delete: () => state.removeSharedNote(note.id),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
-      ),
+      ],
     );
   }
 
-  // ==================== 6. WEEKLY MEALS (TAP ANY DAY TO EDIT) ====================
-  Widget _buildMealsView(BuildContext context, FamilyHubState state) =>
-      const MealPlanView();
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.state;
+    return AnimatedBuilder(
+      animation: state,
+      builder: (context, _) {
+        final notes = state.visibleNotes;
+        final selectedNote =
+            notes.where((n) => n.id == _selectedNoteId).firstOrNull ?? notes.firstOrNull;
 
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final availableWidth = constraints.hasBoundedWidth
+                ? constraints.maxWidth
+                : HubLayoutScope.availableWidthOf(context);
+            final isWide = availableWidth >= HubBreakpoints.expanded;
+            final isSplit = !widget.embedded && isWide;
+            final showFab = !widget.embedded && !isWide;
+            final showInlineAdd = widget.embedded || isWide;
 
+            return Scaffold(
+              backgroundColor: Colors.transparent,
+              floatingActionButton: showFab
+                  ? FloatingActionButton.extended(
+                      icon: const Icon(Icons.note_add_rounded),
+                      label: const Text('Thêm ghi chú'),
+                      onPressed: () => _showNoteEditorDialog(context, state),
+                    )
+                  : null,
+              body: HubListDetail(
+                forceSinglePane: widget.embedded,
+                listBuilder: (listCtx, split) => ListView(
+                  padding: hubPagePadding(
+                    listCtx,
+                    top: 8,
+                    bottom: showFab ? HubSpacing.fabSafe : HubSpacing.xl,
+                    availableWidth: HubLayoutScope.availableWidthOf(listCtx),
+                  ),
+                  children: [
+                    if (showInlineAdd) ...[
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          icon: const Icon(Icons.note_add_rounded, size: 18),
+                          label: hubButtonLabel('Thêm ghi chú'),
+                          onPressed: () => _showNoteEditorDialog(listCtx, state),
+                        ),
+                      ),
+                      const SizedBox(height: HubSpacing.sm),
+                    ],
+                    SectionHeader(
+                      title: state.activeSpace == AppSpace.personal
+                          ? 'Ghi chú riêng tư (cá nhân)'
+                          : 'Ghi chú dùng chung (gia đình)',
+                    ),
+                    const SizedBox(height: HubSpacing.sm),
+                    if (notes.isEmpty)
+                      const SoftSurfaceCard(
+                        padding: EdgeInsets.all(20),
+                        child: Center(
+                          child: Text(
+                            'Chưa có ghi chú.',
+                            style: TextStyle(color: AppTheme.inkMuted),
+                          ),
+                        ),
+                      )
+                    else
+                      ...notes.map((note) {
+                        final isSelected = split && selectedNote?.id == note.id;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: HubSpacing.sm),
+                          child: SoftSurfaceCard(
+                            padding: const EdgeInsets.all(HubSpacing.md),
+                            color: isSelected
+                                ? AppTheme.tintSurface(listCtx, AppTheme.accentViolet)
+                                : null,
+                            border: isSelected
+                                ? Border.all(
+                                    color: AppTheme.accentViolet.withValues(alpha: 0.75),
+                                    width: 1.5,
+                                  )
+                                : null,
+                            onTap: () => _handleOpenNote(listCtx, state, note, isSplit: split),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (note.pinned) ...[
+                                      const Padding(
+                                        padding: EdgeInsets.only(top: 2, right: HubSpacing.xs),
+                                        child: Icon(Icons.push_pin_rounded,
+                                            size: 16, color: AppTheme.accentViolet),
+                                      ),
+                                    ],
+                                    Expanded(
+                                      child: Text(
+                                        note.title,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: HubFontSize.body,
+                                          height: 1.3,
+                                          color: AppTheme.ink(listCtx),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: HubSpacing.xs),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    StatusPill(
+                                      label: note.updatedBy,
+                                      backgroundColor: AppTheme.subtleBg(listCtx),
+                                      textColor: AppTheme.muted(listCtx),
+                                      fontSize: HubFontSize.caption,
+                                    ),
+                                    if (note.isSensitive)
+                                      StatusPill(
+                                        label: 'Nhạy cảm',
+                                        icon: Icons.lock_rounded,
+                                        backgroundColor: HubColors.accent(
+                                                listCtx,
+                                                HubColors.accent(listCtx, AppTheme.accentIndigo)
+                                                    .onTint)
+                                            .tint,
+                                        textColor:
+                                            HubColors.accent(listCtx, AppTheme.accentIndigo).onTint,
+                                        fontSize: HubFontSize.caption,
+                                      ),
+                                  ],
+                                ),
+                                const Divider(height: 18, color: AppTheme.borderNeutral),
+                                if (note.isSensitive)
+                                  const Row(
+                                    children: [
+                                      Icon(Icons.visibility_off_rounded,
+                                          size: 16, color: AppTheme.accentIndigo),
+                                      SizedBox(width: HubSpacing.xs),
+                                      Expanded(
+                                        child: Text(
+                                          '•••••••• • Chạm để mở',
+                                          style: TextStyle(
+                                            fontSize: HubFontSize.small,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppTheme.accentIndigo,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                else
+                                  Text(
+                                    note.content,
+                                    style: TextStyle(
+                                      fontSize: HubFontSize.small,
+                                      height: 1.55,
+                                      color: AppTheme.inkSecondaryOf(listCtx),
+                                    ),
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                  ],
+                ),
+                detailPane: isSplit
+                    ? Builder(
+                        builder: (detailCtx) =>
+                            _buildNoteDetailPane(detailCtx, state, selectedNote),
+                      )
+                    : null,
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
 }

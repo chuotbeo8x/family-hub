@@ -18,12 +18,14 @@ class HeritageModuleView extends StatefulWidget {
   final FamilyHubState state;
   final String? initialCategory;
   final bool showAllSpaces;
+  final bool embedded;
 
   const HeritageModuleView({
     super.key,
     required this.state,
     this.initialCategory,
     this.showAllSpaces = false,
+    this.embedded = false,
   });
 
   static void openArticleReader(
@@ -562,6 +564,7 @@ class HeritageModuleView extends StatefulWidget {
 class _HeritageModuleViewState extends State<HeritageModuleView> {
   late String _categoryFilter;
   final TextEditingController _searchCtrl = TextEditingController();
+  String? _selectedArticleId;
 
   @override
   void initState() {
@@ -593,211 +596,316 @@ class _HeritageModuleViewState extends State<HeritageModuleView> {
   @override
   Widget build(BuildContext context) {
     final state = widget.state;
-    final raw = widget.showAllSpaces
-        ? state.heritageArticles
-        : state.heritageArticlesForSpace();
-    final q = _searchCtrl.text.trim();
+    return AnimatedBuilder(
+      animation: state,
+      builder: (context, _) {
+        final raw = widget.showAllSpaces
+            ? state.heritageArticles
+            : state.heritageArticlesForSpace();
+        final q = _searchCtrl.text.trim();
 
-    final articles = raw.where((a) {
-      if (_categoryFilter != 'Tất cả' && a.category != _categoryFilter) {
-        return false;
-      }
-      if (q.isNotEmpty) {
-        return matchesVietnameseQuery(a.title, q) ||
-            matchesVietnameseQuery(a.summary, q) ||
-            matchesVietnameseQuery(a.content, q) ||
-            matchesVietnameseQuery(a.author, q);
-      }
-      return true;
-    }).toList();
+        final articles = raw.where((a) {
+          if (_categoryFilter != 'Tất cả' && a.category != _categoryFilter) {
+            return false;
+          }
+          if (q.isNotEmpty) {
+            return matchesVietnameseQuery(a.title, q) ||
+                matchesVietnameseQuery(a.summary, q) ||
+                matchesVietnameseQuery(a.content, q) ||
+                matchesVietnameseQuery(a.author, q);
+          }
+          return true;
+        }).toList();
 
-    final canEdit = state.canEditHeritage();
+        final canEdit = state.canEditHeritage();
+        final selectedArticle =
+            articles.where((a) => a.id == _selectedArticleId).firstOrNull ??
+                articles.firstOrNull;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      floatingActionButton: canEdit
-          ? FloatingActionButton.extended(
-              icon: const Icon(Icons.edit_note_rounded),
-              label: const Text('Viết bài mới'),
-              onPressed: () =>
-                  HeritageModuleView.openArticleEditor(context, state),
-            )
-          : null,
-      body: ListView(
-        padding: hubPagePadding(context, top: 12, bottom: HubSpacing.fabSafe),
-        children: [
-          TextField(
-            controller: _searchCtrl,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              hintText: 'Tìm bài viết',
-              prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: _searchCtrl.text.isNotEmpty
-                  ? IconButton(tooltip: 'Xoá tìm kiếm', 
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                      onPressed: () {
-                        _searchCtrl.clear();
-                        setState(() {});
-                      },
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final availableWidth = constraints.hasBoundedWidth
+                ? constraints.maxWidth
+                : HubLayoutScope.availableWidthOf(context);
+            final isWide = availableWidth >= HubBreakpoints.expanded;
+            final isSplit = !widget.embedded && isWide;
+            final showFab = !widget.embedded && !isWide;
+            final showInlineAdd = widget.embedded || isWide;
+
+            return Scaffold(
+              backgroundColor: Colors.transparent,
+              floatingActionButton: showFab && canEdit
+                  ? FloatingActionButton.extended(
+                      icon: const Icon(Icons.edit_note_rounded),
+                      label: const Text('Viết bài mới'),
+                      onPressed: () =>
+                          HeritageModuleView.openArticleEditor(context, state),
                     )
                   : null,
-            ),
-          ),
-          const SizedBox(height: HubSpacing.xs),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final cat in const [
-                  'Tất cả',
-                  'Văn cúng',
-                  'Gia phong',
-                  'Kinh nghiệm',
-                  'Ký ức',
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(right: HubSpacing.xs),
-                    child: ChoiceChip(
-                      label: Text(cat),
-                      selected: _categoryFilter == cat,
-                      onSelected: (_) => setState(() => _categoryFilter = cat),
-                    ),
+              body: HubListDetail(
+                forceSinglePane: widget.embedded,
+                listBuilder: (listCtx, split) => ListView(
+                  padding: hubPagePadding(
+                    listCtx,
+                    top: 12,
+                    bottom: showFab ? HubSpacing.fabSafe : HubSpacing.xl,
+                    availableWidth: HubLayoutScope.availableWidthOf(listCtx),
                   ),
-              ],
-            ),
-          ),
-          if (!widget.showAllSpaces && state.activeSpace == AppSpace.clan && q.isEmpty)
-            Builder(builder: (_) {
-              final occ = state.clanOccasions();
-              if (occ.isEmpty) return const SizedBox.shrink();
-              return Padding(
-                padding: const EdgeInsets.only(top: HubSpacing.sm),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SectionHeader(title: 'Dịp lễ sắp tới của họ'),
-                    const SizedBox(height: HubSpacing.xs),
-                    HubListGroup(children: [
-                      for (final o in occ.take(4))
-                        HubListRow(
-                          icon: Icons.local_fire_department_outlined,
-                          iconColor: AppTheme.primaryAmber,
-                          title: o.item.title,
-                          subtitle: [
-                            '${o.item.date.day}/${o.item.date.month}${o.item.lunarLabel != null ? ' (${o.item.lunarLabel})' : ''}',
-                            o.keepers.isEmpty ? 'Ban lễ nghi: chưa giao' : 'Lo lễ: ${o.keepers}',
-                            o.prayer == null ? 'chưa gán văn khấn' : 'văn khấn: ${o.prayer!.title}',
-                          ].join(' · '),
-                          trailing: o.prayer == null ? null : const Icon(Icons.chevron_right_rounded),
-                          onTap: o.prayer == null
-                              ? null
-                              : () => HeritageModuleView.openArticleReader(context, state, o.prayer!),
+                    if (showInlineAdd && canEdit) ...[
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          icon: const Icon(Icons.edit_note_rounded, size: 18),
+                          label: hubButtonLabel('Viết bài mới'),
+                          onPressed: () =>
+                              HeritageModuleView.openArticleEditor(listCtx, state),
                         ),
-                    ]),
-                  ],
-                ),
-              );
-            }),
-          const SizedBox(height: HubSpacing.sm),
-          if (articles.isEmpty)
-            SoftSurfaceCard(
-              padding: const EdgeInsets.all(20),
-              child: Text(
-                'Chưa có bài viết.',
-                style: TextStyle(color: AppTheme.muted(context)),
-              ),
-            )
-          else
-            ...articles.map((art) {
-              final c = _catColor(art.category);
-              final authorName =
-                  state.resolveMemberName(art.authorId, art.author);
-              return Padding(
-                padding: const EdgeInsets.only(bottom: HubSpacing.sm),
-                child: SoftSurfaceCard(
-                  padding: const EdgeInsets.all(HubSpacing.md),
-                  onTap: () =>
-                      HeritageModuleView.openArticleReader(context, state, art),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Row 1: Category + Pin (keep title on its own full-width row!)
-                      Row(
+                      ),
+                      const SizedBox(height: HubSpacing.sm),
+                    ],
+                    TextField(
+                      controller: _searchCtrl,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        hintText: 'Tìm bài viết',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        suffixIcon: _searchCtrl.text.isNotEmpty
+                            ? IconButton(
+                                tooltip: 'Xoá tìm kiếm',
+                                icon: const Icon(Icons.close_rounded, size: 18),
+                                onPressed: () {
+                                  _searchCtrl.clear();
+                                  setState(() {});
+                                },
+                              )
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(height: HubSpacing.xs),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
                         children: [
-                          StatusPill(
-                            label: art.category,
-                            backgroundColor: c.withValues(alpha: 0.14),
-                            textColor: c,
-                            fontSize: HubFontSize.caption,
-                          ),
-                          if (art.pinned) ...[
-                            const SizedBox(width: HubSpacing.xs),
-                            Icon(Icons.push_pin_rounded, size: 15, color: c),
-                          ],
-                          if (art.photos.isNotEmpty) ...[
-                            const SizedBox(width: HubSpacing.xs),
-                            Icon(Icons.photo_outlined, size: 15, color: AppTheme.muted(context)),
-                            const SizedBox(width: 2),
-                            Text(
-                              '${art.photos.length} ảnh',
-                              style: TextStyle(
-                                fontSize: HubFontSize.caption,
-                                color: AppTheme.muted(context),
+                          for (final cat in const [
+                            'Tất cả',
+                            'Văn cúng',
+                            'Gia phong',
+                            'Kinh nghiệm',
+                            'Ký ức',
+                          ])
+                            Padding(
+                              padding: const EdgeInsets.only(right: HubSpacing.xs),
+                              child: ChoiceChip(
+                                label: Text(cat),
+                                selected: _categoryFilter == cat,
+                                onSelected: (_) =>
+                                    setState(() => _categoryFilter = cat),
                               ),
                             ),
-                          ],
-                          const Spacer(),
-                          Text(
-                            art.updatedAt,
-                            style: TextStyle(
-                              fontSize: HubFontSize.caption,
-                              color: AppTheme.muted(context),
-                            ),
-                          ),
                         ],
                       ),
-                      const SizedBox(height: HubSpacing.xs),
-                      // Row 2: Full-width non-truncated article title
-                      Text(
-                        art.title,
-                        style: TextStyle(
-                          fontSize: HubFontSize.body,
-                          fontWeight: FontWeight.w700,
-                          height: 1.35,
-                          color: AppTheme.ink(context),
-                        ),
-                      ),
-                      if (art.summary.isNotEmpty) ...[
-                        const SizedBox(height: HubSpacing.xs),
-                        Text(
-                          art.summary,
-                          style: TextStyle(
-                            fontSize: HubFontSize.small,
-                            height: 1.45,
-                            color: AppTheme.muted(context),
+                    ),
+                    if (!widget.showAllSpaces &&
+                        state.activeSpace == AppSpace.clan &&
+                        q.isEmpty)
+                      Builder(builder: (_) {
+                        final occ = state.clanOccasions();
+                        if (occ.isEmpty) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.only(top: HubSpacing.sm),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const SectionHeader(title: 'Dịp lễ sắp tới của họ'),
+                              const SizedBox(height: HubSpacing.xs),
+                              HubListGroup(children: [
+                                for (final o in occ.take(4))
+                                  HubListRow(
+                                    icon: Icons.local_fire_department_outlined,
+                                    iconColor: AppTheme.primaryAmber,
+                                    title: o.item.title,
+                                    subtitle: [
+                                      '${o.item.date.day}/${o.item.date.month}${o.item.lunarLabel != null ? ' (${o.item.lunarLabel})' : ''}',
+                                      o.keepers.isEmpty
+                                          ? 'Ban lễ nghi: chưa giao'
+                                          : 'Lo lễ: ${o.keepers}',
+                                      o.prayer == null
+                                          ? 'chưa gán văn khấn'
+                                          : 'văn khấn: ${o.prayer!.title}',
+                                    ].join(' · '),
+                                    trailing: o.prayer == null
+                                        ? null
+                                        : const Icon(Icons.chevron_right_rounded),
+                                    onTap: o.prayer == null
+                                        ? null
+                                        : () {
+                                            if (split) {
+                                              setState(() {
+                                                _categoryFilter = 'Tất cả';
+                                                _searchCtrl.clear();
+                                                _selectedArticleId = o.prayer!.id;
+                                              });
+                                            } else {
+                                              HeritageModuleView.openArticleReader(
+                                                listCtx,
+                                                state,
+                                                o.prayer!,
+                                              );
+                                            }
+                                          },
+                                  ),
+                              ]),
+                            ],
                           ),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
+                        );
+                      }),
+                    const SizedBox(height: HubSpacing.sm),
+                    if (articles.isEmpty)
+                      SoftSurfaceCard(
+                        padding: const EdgeInsets.all(20),
+                        child: Text(
+                          'Chưa có bài viết.',
+                          style: TextStyle(color: AppTheme.muted(listCtx)),
                         ),
-                      ],
-                      if (authorName.isNotEmpty) ...[
-                        const SizedBox(height: HubSpacing.xs),
-                        Text(
-                          'Biên soạn: $authorName',
-                          style: TextStyle(
-                            fontSize: HubFontSize.caption,
-                            fontWeight: FontWeight.w600,
-                            color: c,
+                      )
+                    else
+                      ...articles.map((art) {
+                        final c = _catColor(art.category);
+                        final authorName =
+                            state.resolveMemberName(art.authorId, art.author);
+                        final isSelected =
+                            split && selectedArticle?.id == art.id;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: HubSpacing.sm),
+                          child: SoftSurfaceCard(
+                            padding: const EdgeInsets.all(HubSpacing.md),
+                            color: isSelected
+                                ? AppTheme.tintSurface(listCtx, c)
+                                : null,
+                            border: isSelected
+                                ? Border.all(
+                                    color: c.withValues(alpha: 0.75),
+                                    width: 1.5,
+                                  )
+                                : null,
+                            onTap: split
+                                ? () => setState(() => _selectedArticleId = art.id)
+                                : () => HeritageModuleView.openArticleReader(
+                                      listCtx,
+                                      state,
+                                      art,
+                                    ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Row 1: Category + Pin (keep title on its own full-width row!)
+                                Row(
+                                  children: [
+                                    StatusPill(
+                                      label: art.category,
+                                      backgroundColor: c.withValues(alpha: 0.14),
+                                      textColor: c,
+                                      fontSize: HubFontSize.caption,
+                                    ),
+                                    if (art.pinned) ...[
+                                      const SizedBox(width: HubSpacing.xs),
+                                      Icon(Icons.push_pin_rounded,
+                                          size: 15, color: c),
+                                    ],
+                                    if (art.photos.isNotEmpty) ...[
+                                      const SizedBox(width: HubSpacing.xs),
+                                      Icon(Icons.photo_outlined,
+                                          size: 15,
+                                          color: AppTheme.muted(listCtx)),
+                                      const SizedBox(width: 2),
+                                      Text(
+                                        '${art.photos.length} ảnh',
+                                        style: TextStyle(
+                                          fontSize: HubFontSize.caption,
+                                          color: AppTheme.muted(listCtx),
+                                        ),
+                                      ),
+                                    ],
+                                    const Spacer(),
+                                    Text(
+                                      art.updatedAt,
+                                      style: TextStyle(
+                                        fontSize: HubFontSize.caption,
+                                        color: AppTheme.muted(listCtx),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: HubSpacing.xs),
+                                // Row 2: Full-width non-truncated article title
+                                Text(
+                                  art.title,
+                                  style: TextStyle(
+                                    fontSize: HubFontSize.body,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.35,
+                                    color: AppTheme.ink(listCtx),
+                                  ),
+                                ),
+                                if (art.summary.isNotEmpty) ...[
+                                  const SizedBox(height: HubSpacing.xs),
+                                  Text(
+                                    art.summary,
+                                    style: TextStyle(
+                                      fontSize: HubFontSize.small,
+                                      height: 1.45,
+                                      color: AppTheme.muted(listCtx),
+                                    ),
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                                if (authorName.isNotEmpty) ...[
+                                  const SizedBox(height: HubSpacing.xs),
+                                  Text(
+                                    'Biên soạn: $authorName',
+                                    style: TextStyle(
+                                      fontSize: HubFontSize.caption,
+                                      fontWeight: FontWeight.w600,
+                                      color: c,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
-                    ],
-                  ),
+                        );
+                      }),
+                  ],
                 ),
-              );
-            }),
-        ],
-      ),
+                detailPane: isSplit
+                    ? (selectedArticle == null
+                        ? HubEmptyState(
+                            icon: Icons.auto_stories_rounded,
+                            color: AppTheme.primaryAmberDark,
+                            title: 'Chưa có bài viết nào',
+                            subtitle: canEdit
+                                ? 'Viết bài mới hoặc thay đổi bộ lọc để xem nội dung.'
+                                : 'Thử thay đổi từ khoá tìm kiếm hoặc chuyên mục.',
+                            actionLabel: canEdit ? 'Viết bài mới' : null,
+                            onAction: canEdit
+                                ? () => HeritageModuleView.openArticleEditor(
+                                    context, state)
+                                : null,
+                          )
+                        : HeritageArticleReaderBody(
+                            key: ValueKey(selectedArticle.id),
+                            state: state,
+                            articleId: selectedArticle.id,
+                            embeddedInSplit: true,
+                          ))
+                    : null,
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }
@@ -860,10 +968,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
           );
         }
         final article = found.first;
-        final authorName =
-            widget.state.resolveMemberName(article.authorId, article.author);
         final canEdit = widget.state.canEditHeritage(article.spaceOwner);
-        final canDelete = widget.state.canDeleteRecords(article.spaceOwner);
 
         return Scaffold(
           bottomNavigationBar: !_isPrayer
@@ -934,142 +1039,266 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
             ],
           ),
           body: SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, HubSpacing.sm, 20, 40),
-              children: [
-                StatusPill(
-                  label:
-                      '${article.category} • ${article.spaceOwner.shortLabel}',
-                  backgroundColor: HubColors.warning(context).tint,
-                  textColor: HubColors.warning(context).onTint,
-                  fontSize: HubFontSize.caption,
-                ),
-                const SizedBox(height: HubSpacing.sm),
-                Text(
-                  article.title,
-                  style: TextStyle(
-                    fontSize: (_fontSize + 5).clamp(20.0, 30.0),
-                    fontWeight: FontWeight.w800,
-                    height: 1.3,
-                    letterSpacing: -0.3,
-                    color: AppTheme.ink(context),
-                  ),
-                ),
-                const SizedBox(height: HubSpacing.xs),
-                Text(
-                  '${authorName.isNotEmpty ? "$authorName • " : ""}Cập nhật ${article.updatedAt}'
-                  '${article.editedBy.isNotEmpty && article.editedBy != authorName ? ' bởi ${article.editedBy}' : ''}',
-                  style: TextStyle(
-                    fontSize: HubFontSize.small,
-                    color: AppTheme.muted(context),
-                  ),
-                ),
-                if (article.photos.any((f) => f.trim().isNotEmpty)) ...[
-                  const SizedBox(height: HubSpacing.md),
-                  HeritagePhotos(
-                    paths: [
-                      for (final f in article.photos)
-                        if (f.trim().isNotEmpty) f
-                    ],
-                  ),
-                ],
-                const Divider(height: 28),
-                SelectableText.rich(
-                  TextSpan(
-                    style: TextStyle(
-                      fontSize: _fontSize,
-                      height: 1.75,
-                      color: AppTheme.ink(context),
-                    ),
-                    children: [
-                      // Placeholders filled with today's context (DEC-015).
-                      for (final part in fillPrayer(
-                        article.content,
-                        prayerValues(
-                          now: hubNow(),
-                          householder: widget.state.userProfile.fullName,
-                          address: widget.state.userProfile.homeAddress,
-                        ),
-                      ))
-                        TextSpan(
-                          text: part.text,
-                          style: part.filled
-                              ? const TextStyle(fontWeight: FontWeight.w700)
-                              : (part.missing
-                                  ? TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      color: AppTheme.onTintAmber(context),
-                                      backgroundColor:
-                                          AppTheme.tintAmber(context),
-                                    )
-                                  : null),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 28),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 48),
-                        ),
-                        icon: const Icon(Icons.copy_rounded, size: 18),
-                        label: hubButtonLabel('Sao chép'),
-                        onPressed: () async {
-                          await Clipboard.setData(
-                            ClipboardData(
-                              text: '${article.title}\n\n${article.content}',
-                            ),
-                          );
-                          if (!context.mounted) return;
-                          showHubSnackBar(context, 'Đã sao chép nội dung bài viết.');
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: HubSpacing.xs),
-                    Expanded(
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 48),
-                        ),
-                        icon: const Icon(Icons.share_rounded, size: 18),
-                        label: hubButtonLabel('Chia sẻ'),
-                        onPressed: () => NativeActionsService.shareTextContent(
-                          subject: article.title,
-                          text: '${article.title}\n\n${article.content}',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (canDelete) ...[
-                  const SizedBox(height: HubSpacing.sm),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTheme.loveRoseDark,
-                      side: BorderSide(
-                        color: AppTheme.loveRose.withValues(alpha: 0.45),
-                      ),
-                      minimumSize: const Size(double.infinity, 48),
-                    ),
-                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                    label: const Text('Xóa bài viết này'),
-                    onPressed: () async {
-                      deleteWithUndo(
-                        context,
-                        state: widget.state,
-                        message: 'Đã xoá bài viết.',
-                        delete: () => widget.state.removeHeritageArticle(article.id),
-                      );
-                      if (context.mounted) Navigator.of(context).pop();
-                    },
-                  ),
-                ],
-              ],
+            child: HeritageArticleReaderBody(
+              state: widget.state,
+              articleId: widget.articleId,
+              fontSize: _fontSize,
+              embeddedInSplit: false,
+              onDeleted: () {
+                if (context.mounted) Navigator.of(context).pop();
+              },
             ),
           ),
+        );
+      },
+    );
+  }
+}
+
+/// Shared body for reading a Nếp Nhà article (used both full-screen and inside split detail pane).
+class HeritageArticleReaderBody extends StatefulWidget {
+  final FamilyHubState state;
+  final String articleId;
+  final double initialFontSize;
+  final double? fontSize;
+  final bool embeddedInSplit;
+  final VoidCallback? onDeleted;
+
+  const HeritageArticleReaderBody({
+    super.key,
+    required this.state,
+    required this.articleId,
+    this.initialFontSize = 16.5,
+    this.fontSize,
+    this.embeddedInSplit = false,
+    this.onDeleted,
+  });
+
+  @override
+  State<HeritageArticleReaderBody> createState() =>
+      _HeritageArticleReaderBodyState();
+}
+
+class _HeritageArticleReaderBodyState extends State<HeritageArticleReaderBody> {
+  late double _localFontSize;
+
+  @override
+  void initState() {
+    super.initState();
+    _localFontSize = widget.initialFontSize;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: widget.state,
+      builder: (context, _) {
+        final found = widget.state.heritageArticles
+            .where((a) => a.id == widget.articleId)
+            .toList();
+        if (found.isEmpty) {
+          return const Center(child: Text('Bài viết đã được xóa.'));
+        }
+        final article = found.first;
+        final authorName =
+            widget.state.resolveMemberName(article.authorId, article.author);
+        final canEdit = widget.state.canEditHeritage(article.spaceOwner);
+        final canDelete = widget.state.canDeleteRecords(article.spaceOwner);
+        final fontSize = widget.fontSize ?? _localFontSize;
+
+        return ListView(
+          padding: widget.embeddedInSplit
+              ? hubPagePadding(
+                  context,
+                  top: HubSpacing.lg,
+                  bottom: HubSpacing.xl,
+                  availableWidth: HubLayoutScope.availableWidthOf(context),
+                )
+              : const EdgeInsets.fromLTRB(20, HubSpacing.sm, 20, 40),
+          children: [
+            if (widget.embeddedInSplit)
+              Row(
+                children: [
+                  StatusPill(
+                    label:
+                        '${article.category} • ${article.spaceOwner.shortLabel}',
+                    backgroundColor: HubColors.warning(context).tint,
+                    textColor: HubColors.warning(context).onTint,
+                    fontSize: HubFontSize.caption,
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    tooltip: 'Giảm cỡ chữ',
+                    icon: const Text('A-',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: HubFontSize.body)),
+                    onPressed: () => setState(() => _localFontSize =
+                        (_localFontSize - 1.5).clamp(14.0, 34.0)),
+                  ),
+                  IconButton(
+                    tooltip: 'Tăng cỡ chữ',
+                    icon: const Text('A+',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: HubFontSize.body)),
+                    onPressed: () => setState(() => _localFontSize =
+                        (_localFontSize + 1.5).clamp(14.0, 34.0)),
+                  ),
+                  if (canEdit)
+                    IconButton(
+                      tooltip: article.pinned ? 'Bỏ ghim' : 'Ghim lên đầu',
+                      icon: Icon(
+                        article.pinned
+                            ? Icons.push_pin_rounded
+                            : Icons.push_pin_outlined,
+                      ),
+                      onPressed: () =>
+                          widget.state.togglePinHeritageArticle(article.id),
+                    ),
+                  if (canEdit)
+                    IconButton(
+                      tooltip: 'Chỉnh sửa',
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: () => HeritageModuleView.openArticleEditor(
+                        context,
+                        widget.state,
+                        existing: article,
+                      ),
+                    ),
+                ],
+              )
+            else
+              StatusPill(
+                label: '${article.category} • ${article.spaceOwner.shortLabel}',
+                backgroundColor: HubColors.warning(context).tint,
+                textColor: HubColors.warning(context).onTint,
+                fontSize: HubFontSize.caption,
+              ),
+            const SizedBox(height: HubSpacing.sm),
+            Text(
+              article.title,
+              style: TextStyle(
+                fontSize: (fontSize + 5).clamp(20.0, 30.0),
+                fontWeight: FontWeight.w800,
+                height: 1.3,
+                letterSpacing: -0.3,
+                color: AppTheme.ink(context),
+              ),
+            ),
+            const SizedBox(height: HubSpacing.xs),
+            Text(
+              '${authorName.isNotEmpty ? "$authorName • " : ""}Cập nhật ${article.updatedAt}'
+              '${article.editedBy.isNotEmpty && article.editedBy != authorName ? ' bởi ${article.editedBy}' : ''}',
+              style: TextStyle(
+                fontSize: HubFontSize.small,
+                color: AppTheme.muted(context),
+              ),
+            ),
+            if (article.photos.any((f) => f.trim().isNotEmpty)) ...[
+              const SizedBox(height: HubSpacing.md),
+              HeritagePhotos(
+                paths: [
+                  for (final f in article.photos)
+                    if (f.trim().isNotEmpty) f
+                ],
+              ),
+            ],
+            const Divider(height: 28),
+            SelectableText.rich(
+              TextSpan(
+                style: TextStyle(
+                  fontSize: fontSize,
+                  height: 1.75,
+                  color: AppTheme.ink(context),
+                ),
+                children: [
+                  // Placeholders filled with today's context (DEC-015).
+                  for (final part in fillPrayer(
+                    article.content,
+                    prayerValues(
+                      now: hubNow(),
+                      householder: widget.state.userProfile.fullName,
+                      address: widget.state.userProfile.homeAddress,
+                    ),
+                  ))
+                    TextSpan(
+                      text: part.text,
+                      style: part.filled
+                          ? const TextStyle(fontWeight: FontWeight.w700)
+                          : (part.missing
+                              ? TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.onTintAmber(context),
+                                  backgroundColor:
+                                      AppTheme.tintAmber(context),
+                                )
+                              : null),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 28),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                    ),
+                    icon: const Icon(Icons.copy_rounded, size: 18),
+                    label: hubButtonLabel('Sao chép'),
+                    onPressed: () async {
+                      await Clipboard.setData(
+                        ClipboardData(
+                          text: '${article.title}\n\n${article.content}',
+                        ),
+                      );
+                      if (!context.mounted) return;
+                      showHubSnackBar(context, 'Đã sao chép nội dung bài viết.');
+                    },
+                  ),
+                ),
+                const SizedBox(width: HubSpacing.xs),
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                    ),
+                    icon: const Icon(Icons.share_rounded, size: 18),
+                    label: hubButtonLabel('Chia sẻ'),
+                    onPressed: () => NativeActionsService.shareTextContent(
+                      subject: article.title,
+                      text: '${article.title}\n\n${article.content}',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (canDelete) ...[
+              const SizedBox(height: HubSpacing.sm),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.loveRoseDark,
+                  side: BorderSide(
+                    color: AppTheme.loveRose.withValues(alpha: 0.45),
+                  ),
+                  minimumSize: const Size(double.infinity, 48),
+                ),
+                icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                label: const Text('Xóa bài viết này'),
+                onPressed: () async {
+                  deleteWithUndo(
+                    context,
+                    state: widget.state,
+                    message: 'Đã xoá bài viết.',
+                    delete: () => widget.state.removeHeritageArticle(article.id),
+                  );
+                  widget.onDeleted?.call();
+                },
+              ),
+            ],
+          ],
         );
       },
     );
@@ -1102,7 +1331,8 @@ class _HeritagePhotosState extends State<HeritagePhotos> {
   Widget build(BuildContext context) {
     final paths = widget.paths;
     if (paths.length == 1) {
-      return GestureDetector(
+      return HubClickable(
+        borderRadius: BorderRadius.circular(18),
         onTap: () => _open(0),
         child: HubRemoteImage(
           pathOrRef: paths.first,
@@ -1122,7 +1352,8 @@ class _HeritagePhotosState extends State<HeritagePhotos> {
             onPageChanged: (i) => setState(() => _page = i),
             itemBuilder: (_, i) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: GestureDetector(
+              child: HubClickable(
+                borderRadius: BorderRadius.circular(18),
                 onTap: () => _open(i),
                 child: HubRemoteImage(
                   pathOrRef: paths[i],
