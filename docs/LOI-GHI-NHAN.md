@@ -55,3 +55,35 @@ Mức độ:
 5. Màu đỏ viền chỉ dùng cho Xoá. Rời nhà và Đăng xuất dùng viền thường.
 
 **Liên quan:** đợt 5 bố cục sẽ làm Cài đặt dạng 2 cột. Nên làm L-001 cùng lúc, hoặc ngay trước đợt 5, để không phải sửa Cài đặt hai lần.
+
+---
+
+## L-002: Đăng xuất rồi đăng nhập lại thì app lại hỏi vị trí
+
+- **Ngày:** 07/12/2026.
+- **Bản:** APK v8 (b8adc41), điện thoại. Màn: Hôm nay, ngay sau khi đăng nhập lại.
+- **Mức độ:** Vừa. Không hỏng gì, nhưng phiền và làm người dùng mất tin tưởng ("sao xin suốt ngày").
+- **Trạng thái:** Đã ghi, chưa giao.
+
+**Người dùng thấy:** lần nào thoát ra rồi vào lại tài khoản, màn Hôm nay cũng hiện lại sheet "Thời tiết nơi bạn đang ở" để xin quyền vị trí. Máy đã cho phép từ trước rồi mà vẫn hỏi.
+
+**Nguyên nhân:**
+- Đăng xuất gọi `clearAllAccountData()`, hàm này gọi tiếp `_clearToEmptyState()` (`mobile/lib/core/state/app_state.dart`). Trong đó có dòng `_appSettings = const AppSettings()`, nên `locationConsent` quay về `'ask'`.
+- Màn Hôm nay (`_maybeAskLocation` trong `today_screen.dart`) thấy `shouldAskLocation` đúng thì hiện lại sheet. Nó không kiểm tra xem hệ điều hành đã cho quyền chưa.
+- Gốc rễ: những cài đặt thuộc về **chiếc máy** đang bị xoá chung với dữ liệu của **tài khoản**. Đó là quyền vị trí, giao diện sáng hay tối, cỡ chữ, mùa lễ. Riêng quyền vị trí là do hệ điều hành giữ, app không nên tự quên.
+
+**Hướng sửa:**
+1. **Tách cài đặt của máy khỏi cài đặt của tài khoản:**
+   - Lưu ở khoá riêng, không bị xoá khi đăng xuất: lựa chọn vị trí, giao diện sáng/tối/tự động, cỡ chữ, mùa lễ.
+   - Vẫn xoá khi đăng xuất: các cài đặt gắn với người như hồ sơ, không gian mở khi vào app, chế độ riêng tư.
+2. **Trước khi hiện sheet xin vị trí, hỏi hệ điều hành trước** (`Geolocator.checkPermission`):
+   - Máy đã cho quyền (đang dùng app hoặc luôn luôn): tự đặt `locationConsent = 'on'`, không hỏi.
+   - Máy đã từ chối hẳn (`deniedForever`): đặt `'off'`, không hỏi. Ai muốn bật thì vào Cài đặt.
+   - Chỉ hiện sheet khi hệ điều hành chưa hỏi lần nào.
+3. **Rà quyền thông báo** (`requestNotificationPermissionAfterCloudJoin`, `push_token_service`) xem có bị hỏi lại sau khi đăng nhập không. Nếu máy đã cho quyền thì chỉ đăng ký lại mã máy, không hỏi.
+4. **Test:**
+   - đăng xuất rồi đăng nhập lại với quyền vị trí đã cấp: không hiện sheet;
+   - giao diện tối và cỡ chữ lớn vẫn giữ sau khi đăng xuất;
+   - hồ sơ người dùng vẫn bị xoá.
+
+**Liên quan:** cùng chỗ với L-001 (đăng xuất). Nên làm chung một đợt sửa.
