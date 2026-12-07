@@ -6,6 +6,7 @@ import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/theme/app_theme.dart';
 import 'package:family_hub/core/utils/hub_clock.dart';
 import 'package:family_hub/core/widgets/hub_components.dart';
+import 'package:family_hub/features/genealogy/data/genealogy_state.dart';
 import 'package:family_hub/features/genealogy/presentation/genealogy_dual_view.dart';
 import 'package:family_hub/features/genealogy/widgets/ego_network_graph_widget.dart';
 import 'package:family_hub/features/genealogy/widgets/patrilineal_tree_widget.dart';
@@ -282,7 +283,7 @@ void main() {
       await pumpHost(t, state, GenealogyDualView(state: state.genealogy), ValueKey('gen-wide-$size'));
 
       expect(t.widget<PatrilinealTreeWidget>(find.byType(PatrilinealTreeWidget)).wideCards, isTrue);
-      expect(cardWidth(t, 'Nguyễn Khắc Cường'), PatrilinealTreeWidget.wideCardWidth);
+      expect(cardWidth(t, 'Nguyễn Khắc Cường'), 240.0);
       expectNoTruncation(t, PatrilinealTreeWidget);
       for (final name in ['Nguyễn Khắc Khởi', 'Nguyễn Khắc Trưởng', 'Nguyễn Khắc Cường', 'Trần Thị Mai']) {
         final tip = find.ancestor(of: inTree(find.text(name)).first, matching: find.byType(Tooltip)).first;
@@ -308,5 +309,29 @@ void main() {
     expect(t.widget<PatrilinealTreeWidget>(find.byType(PatrilinealTreeWidget)).wideCards, isFalse);
     expect(cardWidth(t, 'Nguyễn Khắc Cường'), 192.0);
     expect(inTree(find.byType(Tooltip)), findsNothing);
+  });
+
+  testWidgets('ten that dai "Nguyễn Thị Phương Thảo" vua mot dong trong the rong 240px', (t) async {
+    setViewport(t, const Size(1440, 900));
+    const members = [
+      ClanMember(id: 'r', name: 'Nguyễn Văn Hùng', relation: 'Ông', branch: 'Chi 1', generation: 1),
+      ClanMember(
+        id: 'c',
+        name: 'Nguyễn Thị Phương Thảo',
+        relation: 'Con gái',
+        branch: 'Chi 1',
+        generation: 2,
+        parentId: 'r',
+        side: 'SELF',
+      ),
+    ];
+    await t.pumpWidget(MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: const Scaffold(
+        body: Center(child: PatrilinealTreeWidget(members: members, wideCards: true, selectedMemberId: 'c')),
+      ),
+    ));
+    expect(cardWidth(t, 'Nguyễn Thị Phương Thảo'), 240.0);
+    expectNoTruncation(t, PatrilinealTreeWidget);
   });
 }

@@ -31,10 +31,11 @@ class PatrilinealTreeWidget extends StatelessWidget {
   /// tooltip with the full name on hover. Phones keep the 192px cards.
   final bool wideCards;
 
-  /// Smallest widths where every name and line in the sample tree fits on
-  /// one line (selected border included).
-  static const double wideCardWidth = 224.0;
-  static const double wideCardWidthLarge = 244.0;
+  /// Wide card widths with headroom for real names (at normal text size a
+  /// four-word name like "Nguyễn Thị Phương Thảo" fits on one line, even
+  /// with the selected border).
+  static const double wideCardWidth = 240.0;
+  static const double wideCardWidthLarge = 260.0;
 
   const PatrilinealTreeWidget({
     super.key,

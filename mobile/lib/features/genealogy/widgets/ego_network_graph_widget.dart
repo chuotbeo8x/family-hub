@@ -16,10 +16,9 @@ class EgoNetworkGraphWidget extends StatelessWidget {
   /// a bigger orbit to keep them apart, and a full-name tooltip on hover.
   final bool wideCards;
 
-  /// Smallest satellite widths where every name in the sample fits on one
-  /// line (selected border included); phones keep 116px.
-  static const double wideSatelliteWidth = 148.0;
-  static const double wideSatelliteWidthLarge = 160.0;
+  /// Satellite widths with headroom for real names; phones keep 116px.
+  static const double wideSatelliteWidth = 156.0;
+  static const double wideSatelliteWidthLarge = 172.0;
 
   const EgoNetworkGraphWidget({
     super.key,
@@ -105,13 +104,10 @@ class EgoNetworkGraphWidget extends StatelessWidget {
     final satWidth = wideCards
         ? (largeText ? wideSatelliteWidthLarge : wideSatelliteWidth)
         : 116.0;
-    final canvasSize = wideCards
-        ? (largeText ? 696.0 : 600.0)
-        : (largeText ? 540.0 : 480.0);
+    // Phone (116px): orbit 158/176 and canvas 480/540 exactly as before.
+    final orbitRadius = (largeText ? 176.0 : 158.0) * satWidth / 116;
+    final canvasSize = 2 * (orbitRadius + satWidth / 2 + (largeText ? 36.0 : 24.0));
     final center = Offset(canvasSize / 2, canvasSize / 2);
-    final orbitRadius = wideCards
-        ? (largeText ? 244.0 : 202.0)
-        : (largeText ? 176.0 : 158.0);
 
     return Padding(
       padding: const EdgeInsets.all(HubSpacing.md),
@@ -264,22 +260,22 @@ class _SatelliteChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = AppTheme.isDark(context);
     final clickable = HubClickable(
+      borderRadius: BorderRadius.circular(18),
+      onTap: onTap,
+      child: Container(
+        width: width,
+        padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.sm),
+        decoration: BoxDecoration(
+          color: AppTheme.cardColor(context),
           borderRadius: BorderRadius.circular(18),
-          onTap: onTap,
-          child: Container(
-            width: width,
-            padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.sm),
-            decoration: BoxDecoration(
-              color: AppTheme.cardColor(context),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: selected
-                    ? color
-                    : color.withValues(alpha: dark ? 0.55 : 0.35),
-                width: selected ? 2.4 : 1.4,
-              ),
-            ),
-            child: Column(
+          border: Border.all(
+            color: selected
+                ? color
+                : color.withValues(alpha: dark ? 0.55 : 0.35),
+            width: selected ? 2.4 : 1.4,
+          ),
+        ),
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             PersonMonogramAvatar(
@@ -314,9 +310,9 @@ class _SatelliteChip extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ],
-          ),
         ),
-        );
+      ),
+    );
     return Semantics(
       button: onTap != null,
       label: '${member.name}, $badge${member.isAlive ? '' : ', đã mất'}',
