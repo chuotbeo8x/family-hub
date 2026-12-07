@@ -192,7 +192,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
         final isDeletedCustom = fb.id.startsWith('u_ev_') &&
             !state.customEvents.any((e) => e.id == fb.sourceId);
         if (!isDeletedCustom) {
-          activeDetail = fb;
+          for (final it in state.unifiedEventsForDate(fb.date)) {
+            if (it.id == _selectedItemId) {
+              activeDetail = it;
+              break;
+            }
+          }
+          activeDetail ??= fb;
         }
       }
     }

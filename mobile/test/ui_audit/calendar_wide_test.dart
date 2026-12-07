@@ -181,6 +181,64 @@ void main() {
     },
   );
 
+  testWidgets(
+    '1440x900: bam muc Qua han va danh dau hoan thanh cap nhat nut hoan tac tai cho trong panel phai',
+    (t) async {
+      setViewport(t, const Size(1440, 900));
+      final state = createSampleState(t);
+      await pumpApp(t, state, const ValueKey('cal-overdue-1440'));
+
+      final calFinder = find.byType(CalendarScreen);
+      final divX = t
+          .getRect(find.descendant(of: calFinder, matching: find.byType(VerticalDivider)))
+          .left;
+
+      expect(find.textContaining('Quá hạn ('), findsOneWidget);
+      const overdueTitle = 'Kỳ trả góp: Trả góp Đồng hồ thể thao cá nhân';
+      final overdueCard = find.descendant(
+        of: calFinder,
+        matching: find.text(overdueTitle),
+      );
+      expect(overdueCard, findsOneWidget);
+      expect(t.getRect(overdueCard).left, greaterThan(divX));
+
+      await t.tap(overdueCard);
+      await t.pumpAndSettle();
+
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
+
+      final detailBody = find.byType(UnifiedCalendarItemDetailBody);
+      expect(detailBody, findsOneWidget);
+      expect(t.getRect(detailBody).left, greaterThan(divX));
+
+      final confirmBtn = find.descendant(
+        of: detailBody,
+        matching: find.text('Xác nhận đã đóng kỳ này'),
+      );
+      expect(confirmBtn, findsOneWidget);
+
+      await t.tap(confirmBtn);
+      await t.pumpAndSettle();
+
+      expect(find.byType(UnifiedCalendarItemDetailBody), findsOneWidget);
+      expect(
+        find.descendant(
+          of: detailBody,
+          matching: find.text('Hoàn tác kỳ này'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: detailBody,
+          matching: find.text('Xác nhận đã đóng kỳ này'),
+        ),
+        findsNothing,
+      );
+    },
+  );
+
   testWidgets('390x844: giu 1 cot va hien FloatingActionButton', (t) async {
     setViewport(t, const Size(390, 844));
     final state = createSampleState(t);

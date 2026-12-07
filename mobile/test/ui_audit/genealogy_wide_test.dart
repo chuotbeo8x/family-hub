@@ -168,6 +168,13 @@ void main() {
 
       final divX = t.getRect(find.byType(VerticalDivider)).left;
       expect(t.getRect(find.text('Chi tiết thành viên')).left, greaterThan(divX));
+      final panelMaterial = find
+          .ancestor(
+            of: find.text('Chi tiết thành viên'),
+            matching: find.byType(Material),
+          )
+          .first;
+      expect(t.getSize(panelMaterial).width, 360.0);
       final egoBtn = find.text('Đặt làm tâm Mạng lưới 360°');
       expect(t.getRect(egoBtn).left, greaterThan(divX));
 
@@ -184,6 +191,47 @@ void main() {
         find.descendant(of: egoCenter, matching: find.byType(MouseRegion)).first,
       );
       expect(egoCursor.cursor, SystemMouseCursors.click);
+    },
+  );
+
+  testWidgets(
+    '1440x900 GenealogyDualView: xoa thanh vien trong panel phai, xac nhan dialog tu dong dong panel va xoa khoi cay',
+    (t) async {
+      setViewport(t, const Size(1440, 900));
+      final state = createState(t);
+      await pumpHost(
+        t,
+        state,
+        GenealogyDualView(state: state.genealogy),
+        const ValueKey('gen-delete-1440'),
+      );
+
+      expect(state.genealogy.findMember('m4'), isNotNull);
+      await t.tap(find.text('Nguyễn Khắc Cường').first);
+      await t.pumpAndSettle();
+
+      final divFinder = find.byType(VerticalDivider);
+      expect(divFinder, findsOneWidget);
+      final divX = t.getRect(divFinder).left;
+      expect(t.getRect(find.text('Chi tiết thành viên')).left, greaterThan(divX));
+
+      final deleteBtn = find.text('Xóa');
+      expect(deleteBtn, findsOneWidget);
+      expect(t.getRect(deleteBtn).left, greaterThan(divX));
+
+      await t.ensureVisible(deleteBtn);
+      await t.pumpAndSettle();
+      await t.tap(deleteBtn);
+      await t.pumpAndSettle();
+
+      expect(find.text('Xóa hồ sơ thành viên?'), findsOneWidget);
+      await t.tap(find.text('Xoá vĩnh viễn'));
+      await t.pumpAndSettle();
+
+      expect(find.byType(VerticalDivider), findsNothing);
+      expect(find.text('Chi tiết thành viên'), findsNothing);
+      expect(state.genealogy.findMember('m4'), isNull);
+      expect(find.text('Nguyễn Khắc Cường'), findsNothing);
     },
   );
 

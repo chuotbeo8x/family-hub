@@ -2552,7 +2552,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                 child: SizedBox(
                                   width: availableWidth >= HubBreakpoints.large
                                       ? 380.0
-                                      : 350.0,
+                                      : 360.0,
                                   child: Material(
                                     color: AppTheme.cardColor(context),
                                     child: Builder(
