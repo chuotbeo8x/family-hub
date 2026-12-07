@@ -1037,19 +1037,48 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 ],
               );
             }
+            final firstRow = Row(
+              children: [
+                toggle,
+                gap,
+                SizedBox(width: 120, child: amountField),
+                gap,
+                Expanded(child: titleField),
+              ],
+            );
+            // Cot hep (vd. Thu chi trong So tay 1440 co khung phai): tach
+            // Ngay + Ghi xuong dong rieng de Danh muc / Ai chi khong bi ep.
+            if (isFamily && constraints.maxWidth < 560) {
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  firstRow,
+                  const SizedBox(height: HubSpacing.xs),
+                  Row(
+                    children: [
+                      Expanded(child: categoryField),
+                      gap,
+                      Expanded(child: payerField),
+                    ],
+                  ),
+                  const SizedBox(height: HubSpacing.xs),
+                  Row(
+                    children: [
+                      Expanded(child: dateField),
+                      if (routeHint != null) ...[gap, routeHint],
+                      gap,
+                      submit,
+                    ],
+                  ),
+                ],
+              );
+            }
             return Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    toggle,
-                    gap,
-                    SizedBox(width: 120, child: amountField),
-                    gap,
-                    Expanded(child: titleField),
-                  ],
-                ),
+                firstRow,
                 const SizedBox(height: HubSpacing.xs),
                 Row(
                   children: [

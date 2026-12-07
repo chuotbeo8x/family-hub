@@ -235,6 +235,16 @@ void main() {
     expect(find.byType(VerticalDivider), findsOneWidget);
   });
 
+  testWidgets('So tay 1440 (vung noi dung 1200 sau thanh ben): Danh muc va Ai chi khong bi ep', (t) async {
+    final state = createState(t);
+    setViewport(t, const Size(1200, 900));
+    await pumpHost(t, state, const NotebookHubScreen());
+    expect(find.byKey(const ValueKey('hub-ledger-panel')), findsOneWidget);
+    expect(t.getSize(find.byKey(const ValueKey('fin-qe-category'))).width, greaterThan(140));
+    expect(t.getSize(find.byKey(const ValueKey('fin-qe-payer'))).width, greaterThan(140));
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('FinancesScreen 390x844: giu 1 cot va bottomNavigationBar', (t) async {
     final state = createState(t);
     setViewport(t, const Size(390, 844));
