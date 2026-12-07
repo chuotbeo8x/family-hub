@@ -806,5 +806,82 @@ void main() {
         expect(t.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      '390x844 va 1440x900: nut Da uong cua _MedicineRow dung mau primaryEmerald chu trang, bam xong doi sang Xong nen tintEmerald',
+      (t) async {
+        for (final size in [const Size(390, 844), const Size(1440, 900)]) {
+          setViewport(t, size);
+          final state = createSampleState(t);
+
+          await t.pumpWidget(
+            FamilyHubApp(
+              key: ValueKey('med-btn-$size'),
+              initialState: state,
+            ),
+          );
+          await t.pumpAndSettle();
+
+          final scrollable = find.descendant(
+            of: find.byType(TodayScreen),
+            matching: find.byType(Scrollable),
+          );
+          await t.scrollUntilVisible(
+            find.text('Nhắc uống thuốc hôm nay'),
+            250,
+            scrollable: scrollable,
+          );
+          await t.pumpAndSettle();
+
+          final medCard = find
+              .ancestor(
+                of: find.text('Đã uống').first,
+                matching: find.byType(SoftSurfaceCard),
+              )
+              .first;
+          final medBtn = find
+              .descendant(
+                of: medCard,
+                matching: find.byType(AnimatedContainer),
+              )
+              .first;
+          await t.ensureVisible(medBtn);
+          await t.pumpAndSettle();
+
+          final beforeLabel = find.descendant(
+            of: medBtn,
+            matching: find.byType(Text),
+          );
+          expect(t.widget<Text>(beforeLabel).data, 'Đã uống', reason: '$size');
+          expect(
+            t.widget<Text>(beforeLabel).style?.color,
+            Colors.white,
+            reason: '$size',
+          );
+          expect(
+            (t.widget<AnimatedContainer>(medBtn).decoration! as BoxDecoration)
+                .color,
+            AppTheme.primaryEmerald,
+            reason: '$size',
+          );
+
+          await t.tap(medBtn);
+          await t.pumpAndSettle();
+
+          final afterLabel = find.descendant(
+            of: medBtn,
+            matching: find.byType(Text),
+          );
+          expect(t.widget<Text>(afterLabel).data, 'Xong', reason: '$size');
+          expect(
+            (t.widget<AnimatedContainer>(medBtn).decoration! as BoxDecoration)
+                .color,
+            AppTheme.tintEmerald(t.element(medBtn)),
+            reason: '$size',
+          );
+          expect(t.takeException(), isNull, reason: '$size');
+        }
+      },
+    );
   });
 }

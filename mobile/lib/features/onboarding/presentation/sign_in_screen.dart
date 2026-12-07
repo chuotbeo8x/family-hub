@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/auth/auth_service.dart';
@@ -260,120 +262,147 @@ class _SignInScreenState extends State<SignInScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final formChildren = <Widget>[
+      Text(
+        'Đăng nhập để cả nhà dùng chung một sổ, đổi máy không mất dữ liệu.',
+        style: TextStyle(
+          fontSize: HubFontSize.small,
+          height: 1.4,
+          color: AppTheme.muted(context),
+        ),
+      ),
+      const SizedBox(height: HubSpacing.md),
+      HubButton(
+        label: 'Tiếp tục với Google',
+        icon: Icons.account_circle_rounded,
+        size: HubButtonSize.lg,
+        expand: true,
+        onPressed: _busy ? null : _google,
+      ),
+      const SizedBox(height: HubSpacing.lg),
+      const SectionHeader(title: 'Dùng email'),
+      const SizedBox(height: HubSpacing.xs),
+      SoftSurfaceCard(
+        padding: const EdgeInsets.all(HubSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_register) ...[
+              TextField(
+                controller: _nameCtrl,
+                enabled: !_busy,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Tên của bạn',
+                  prefixIcon: Icon(Icons.person_rounded),
+                ),
+              ),
+              const SizedBox(height: HubSpacing.sm),
+            ],
+            TextField(
+              controller: _emailCtrl,
+              enabled: !_busy,
+              keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                labelText: 'Email',
+                prefixIcon: Icon(Icons.mail_outline_rounded),
+              ),
+            ),
+            const SizedBox(height: HubSpacing.sm),
+            TextField(
+              controller: _passwordCtrl,
+              enabled: !_busy,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _email(),
+              decoration: const InputDecoration(
+                labelText: 'Mật khẩu',
+                prefixIcon: Icon(Icons.lock_outline_rounded),
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: HubSpacing.sm),
+              _ErrorText(_error!),
+            ],
+            const SizedBox(height: HubSpacing.md),
+            HubButton(
+              label: _register ? 'Tạo tài khoản' : 'Đăng nhập',
+              kind: HubButtonKind.secondary,
+              expand: true,
+              onPressed: _busy ? null : _email,
+            ),
+            const SizedBox(height: HubSpacing.xs),
+            Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() {
+                              _register = !_register;
+                              _error = null;
+                            }),
+                    child: hubButtonLabel(
+                        _register ? 'Đã có tài khoản' : 'Tạo tài khoản'),
+                  ),
+                ),
+                if (!_register)
+                  Expanded(
+                    child: TextButton(
+                      onPressed: _busy ? null : _resetPassword,
+                      child: hubButtonLabel('Quên mật khẩu'),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ];
+
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
       appBar: AppBar(title: const Text('Tài khoản')),
-      body: ListView(
-        physics: AppTheme.scrollPhysics,
-        padding: hubPagePadding(
-          context,
-          top: HubSpacing.sm,
-          bottom: 32,
-          maxWidth: HubBreakpoints.maxFormWidth,
-        ),
-        children: [
-          Text(
-            'Đăng nhập để cả nhà dùng chung một sổ, đổi máy không mất dữ liệu.',
-            style: TextStyle(
-              fontSize: HubFontSize.small,
-              height: 1.4,
-              color: AppTheme.muted(context),
-            ),
-          ),
-          const SizedBox(height: HubSpacing.md),
-          HubButton(
-            label: 'Tiếp tục với Google',
-            icon: Icons.account_circle_rounded,
-            size: HubButtonSize.lg,
-            expand: true,
-            onPressed: _busy ? null : _google,
-          ),
-          const SizedBox(height: HubSpacing.lg),
-          const SectionHeader(title: 'Dùng email'),
-          const SizedBox(height: HubSpacing.xs),
-          SoftSurfaceCard(
-            padding: const EdgeInsets.all(HubSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (_register) ...[
-                  TextField(
-                    controller: _nameCtrl,
-                    enabled: !_busy,
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'Tên của bạn',
-                      prefixIcon: Icon(Icons.person_rounded),
+      body: context.hubUsesSplitView
+          ? SafeArea(
+              top: false,
+              child: LayoutBuilder(
+                builder: (context, box) => SingleChildScrollView(
+                  physics: AppTheme.scrollPhysics,
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: math.max(0.0, box.maxHeight - 48),
                     ),
-                  ),
-                  const SizedBox(height: HubSpacing.sm),
-                ],
-                TextField(
-                  controller: _emailCtrl,
-                  enabled: !_busy,
-                  keyboardType: TextInputType.emailAddress,
-                  autocorrect: false,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: 'Email',
-                    prefixIcon: Icon(Icons.mail_outline_rounded),
-                  ),
-                ),
-                const SizedBox(height: HubSpacing.sm),
-                TextField(
-                  controller: _passwordCtrl,
-                  enabled: !_busy,
-                  obscureText: true,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _email(),
-                  decoration: const InputDecoration(
-                    labelText: 'Mật khẩu',
-                    prefixIcon: Icon(Icons.lock_outline_rounded),
-                  ),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: HubSpacing.sm),
-                  _ErrorText(_error!),
-                ],
-                const SizedBox(height: HubSpacing.md),
-                HubButton(
-                  label: _register ? 'Tạo tài khoản' : 'Đăng nhập',
-                  kind: HubButtonKind.secondary,
-                  expand: true,
-                  onPressed: _busy ? null : _email,
-                ),
-                const SizedBox(height: HubSpacing.xs),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextButton(
-                        onPressed: _busy
-                            ? null
-                            : () => setState(() {
-                                  _register = !_register;
-                                  _error = null;
-                                }),
-                        child: hubButtonLabel(
-                            _register ? 'Đã có tài khoản' : 'Tạo tài khoản'),
-                      ),
-                    ),
-                    if (!_register)
-                      Expanded(
-                        child: TextButton(
-                          onPressed: _busy ? null : _resetPassword,
-                          child: hubButtonLabel('Quên mật khẩu'),
+                    child: Center(
+                      child: HubContentFrame(
+                        maxWidth: HubBreakpoints.maxFormWidth,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: formChildren,
                         ),
                       ),
-                  ],
+                    ),
+                  ),
                 ),
-              ],
+              ),
+            )
+          : ListView(
+              physics: AppTheme.scrollPhysics,
+              padding: hubPagePadding(
+                context,
+                top: HubSpacing.sm,
+                bottom: 32,
+                maxWidth: HubBreakpoints.maxFormWidth,
+              ),
+              children: formChildren,
             ),
-          ),
-        ],
-      ),
     );
   }
 }

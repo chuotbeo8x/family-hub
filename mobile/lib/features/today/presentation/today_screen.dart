@@ -2722,7 +2722,7 @@ class _MedicineRow extends StatelessWidget {
                               decoration: BoxDecoration(
                                 color: dose.taken
                                     ? AppTheme.tintEmerald(context)
-                                    : AppTheme.loveRose,
+                                    : AppTheme.primaryEmerald,
                                 borderRadius: HubRadius.pillAll,
                               ),
                               child: Text(

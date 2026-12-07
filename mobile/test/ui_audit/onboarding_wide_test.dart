@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:family_hub/core/auth/auth_service.dart';
@@ -18,7 +19,53 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+String _resolveAssetPath(String relativeFromMobile) {
+  if (File(relativeFromMobile).existsSync()) return relativeFromMobile;
+  final fromRepoRoot = 'mobile/$relativeFromMobile';
+  if (File(fromRepoRoot).existsSync()) return fromRepoRoot;
+  return relativeFromMobile;
+}
+
+Future<void> _loadFontFamily(String family, List<String> paths) async {
+  final loader = FontLoader(family);
+  var added = 0;
+  for (final path in paths) {
+    final file = File(path);
+    if (await file.exists()) {
+      final bytes = await file.readAsBytes();
+      loader.addFont(Future<ByteData>.value(ByteData.sublistView(bytes)));
+      added++;
+    }
+  }
+  if (added > 0) {
+    await loader.load();
+  }
+}
+
+Future<void> _loadAppFonts() async {
+  await _loadFontFamily(AppTheme.fontFamily, [
+    _resolveAssetPath('assets/fonts/google_sans_flex/GoogleSansFlex-Regular.ttf'),
+    _resolveAssetPath('assets/fonts/google_sans_flex/GoogleSansFlex-Medium.ttf'),
+    _resolveAssetPath('assets/fonts/google_sans_flex/GoogleSansFlex-SemiBold.ttf'),
+    _resolveAssetPath('assets/fonts/google_sans_flex/GoogleSansFlex-Bold.ttf'),
+  ]);
+
+  final flutterRoot = Platform.environment['FLUTTER_ROOT'] ?? '/opt/flutter';
+  final materialFontsDir = '$flutterRoot/bin/cache/artifacts/material_fonts';
+  await _loadFontFamily('MaterialIcons', [
+    '$materialFontsDir/MaterialIcons-Regular.otf',
+  ]);
+  await _loadFontFamily('Roboto', [
+    '$materialFontsDir/Roboto-Regular.ttf',
+    '$materialFontsDir/Roboto-Medium.ttf',
+    '$materialFontsDir/Roboto-Bold.ttf',
+  ]);
+}
+
 void main() {
+  setUpAll(() async {
+    await _loadAppFonts();
+  });
   void setViewport(WidgetTester t, Size size) {
     t.view.physicalSize = size;
     t.view.devicePixelRatio = 1.0;
@@ -297,6 +344,85 @@ void main() {
         expect(t.getSize(cards.at(i)).width, 350.0);
       }
     });
+
+    testWidgets(
+      '1440x900: buoc 0, buoc 3 OnboardingScreen va SignInScreen can giua theo chieu doc',
+      (t) async {
+        const viewport = Size(1440, 900);
+        setViewport(t, viewport);
+        final harness = createCloudHarness(t);
+        await harness.auth.signInWithGoogle();
+
+        await pumpOnboarding(
+          t,
+          state: harness.state,
+          cloud: harness.cloud,
+          appKey: 'v-center-onboarding',
+        );
+
+        final heroTop = t
+            .getRect(
+              find
+                  .ancestor(
+                    of: find.text('Gìn giữ nếp nhà,\nkết nối nhiều thế hệ'),
+                    matching: find.byType(Container),
+                  )
+                  .first,
+            )
+            .top;
+        final tryBottom =
+            t.getRect(find.widgetWithText(TextButton, 'Dùng thử')).bottom;
+        final step0TopGap = heroTop;
+        final step0BottomGap = viewport.height - tryBottom;
+        expect(step0TopGap, greaterThan(40));
+        expect((step0TopGap - step0BottomGap).abs(), lessThanOrEqualTo(32));
+
+        await t.tap(find.text('Đăng nhập'));
+        await t.pumpAndSettle();
+        final step3HeaderTop = t
+            .getRect(
+              find
+                  .ancestor(
+                    of: find.byTooltip('Quay lại'),
+                    matching: find.byType(Padding),
+                  )
+                  .first,
+            )
+            .top;
+        final step3Bottom = t
+            .getRect(find.widgetWithText(SoftSurfaceCard, 'Vào nhà bằng mã'))
+            .bottom;
+        final step3TopGap = step3HeaderTop;
+        final step3BottomGap = viewport.height - step3Bottom;
+        expect(step3TopGap, greaterThan(40));
+        expect((step3TopGap - step3BottomGap).abs(), lessThanOrEqualTo(32));
+
+        await t.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('v-center-signin'),
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.lightTheme,
+            home: SignInScreen(auth: FakeAuthService()),
+          ),
+        );
+        await t.pumpAndSettle();
+
+        final bodyTop = t.getRect(find.byType(AppBar)).bottom;
+        final introTop = t
+            .getRect(
+              find.text(
+                'Đăng nhập để cả nhà dùng chung một sổ, đổi máy không mất dữ liệu.',
+              ),
+            )
+            .top;
+        final emailBottom =
+            t.getRect(find.byType(SoftSurfaceCard).first).bottom;
+        final signInTopGap = introTop - bodyTop;
+        final signInBottomGap = viewport.height - emailBottom;
+        expect(signInTopGap, greaterThan(40));
+        expect((signInTopGap - signInBottomGap).abs(), lessThanOrEqualTo(32));
+      },
+    );
   });
 
   group('SignInScreen & openJoinWithCode bo cuc man rong & dien thoai', () {
