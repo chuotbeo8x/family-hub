@@ -60,50 +60,119 @@ void main() {
     expect(t.takeException(), isNull);
   }
 
-  testWidgets('FinancesScreen 1440x900: 2 khung, ghi nhanh <= 520px, chon giao dich cap nhat phai', (t) async {
-    final state = createState(t);
-    state.addExpense(const ExpenseRecord(
-      id: 'exp_priv_wide',
-      title: 'Mua sách cá nhân',
-      amount: 120000,
-      category: 'Học tập',
-      isShared: false,
-      date: 'Hôm nay',
-      note: 'Chi tiết sách kỹ năng',
-      spaceOwner: AppSpace.family,
-    ));
+  bool hasFocus(WidgetTester t, Finder field) => t
+      .widget<EditableText>(find.descendant(of: field, matching: find.byType(EditableText)))
+      .focusNode
+      .hasFocus;
 
+  testWidgets('Thu chi 1440x900: thanh tren, nhap nhanh Tab/Enter, khung phai 360, Esc ve tong quan', (t) async {
+    final state = createState(t);
     setViewport(t, const Size(1440, 900));
     await pumpHost(t, state, const FinancesScreen());
 
-    expect(find.byType(HubListDetail), findsOneWidget);
-    expect(find.byType(VerticalDivider), findsOneWidget);
-    final divX = t.getRect(find.byType(VerticalDivider)).left;
-    expect(divX, closeTo(420, 2));
+    // Thanh tren cung, khong con o ghi nhanh kieu dien thoai
+    expect(find.text('Ghi nhanh khoản chi'), findsNothing);
+    expect(find.text('Tháng 12/2026'), findsOneWidget);
+    expect(find.text('Còn lại'), findsOneWidget);
+    expect(find.text('Báo cáo năm'), findsOneWidget);
+    expect(find.text('Xuất Excel'), findsOneWidget);
+    expect(find.byTooltip('Thu / chi chi tiết'), findsOneWidget);
+    expect(find.byType(VerticalDivider), findsNothing);
 
-    final quickField = find.ancestor(of: find.text('Ghi nhanh khoản chi'), matching: find.byType(SoftSurfaceCard));
-    expect(quickField, findsOneWidget);
-    expect(t.getRect(quickField).right, lessThan(divX));
-    expect(t.getSize(quickField).width, lessThanOrEqualTo(520));
-    expect(t.widget<Scaffold>(find.byType(Scaffold).last).bottomNavigationBar, isNull);
+    // Khung phai 360px mac dinh la tong quan; danh sach nam trong 300px dau
+    final panel = find.byKey(const ValueKey('hub-ledger-panel'));
+    expect(t.getSize(panel).width, closeTo(360, 1));
+    expect(find.descendant(of: panel, matching: find.text('Chi theo danh mục')), findsOneWidget);
+    final list = find.byKey(const ValueKey('fin-tx-list'));
+    expect(t.getRect(list).top, lessThan(300));
+    expect(t.getRect(list).right, lessThanOrEqualTo(t.getRect(panel).left + 1));
 
-    // Giao dịch đầu tiên mặc định hiện ở khung phải + nút Đưa vào Quỹ chung
-    expect(t.getRect(find.text('Ghi chú: Chi tiết sách kỹ năng')).left, greaterThan(divX));
-    expect(t.getRect(find.text('Sửa')).left, greaterThan(divX));
-    expect(t.getRect(find.text('Xoá')).left, greaterThan(divX));
-
-    // Chọn giao dịch khác ở khung phải cập nhật chi tiết
-    await t.ensureVisible(find.text('Đi chợ & Bỉm sữa Bé Bắp'));
-    await t.tap(find.text('Đi chợ & Bỉm sữa Bé Bắp'));
+    // Nhap nhanh: Tab sang Noi dung, Enter ghi, giu danh muc + ngay, tro ve So tien
+    final amount = find.byKey(const ValueKey('fin-qe-amount'));
+    final title = find.byKey(const ValueKey('fin-qe-title'));
+    final before = state.expenses.length;
+    await t.enterText(amount, '250k');
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    expect(hasFocus(t, title), isTrue);
+    await t.enterText(title, 'Tiền điện tháng 12');
+    await t.pump();
+    expect(t.widget<DropdownButton<String>>(find.byKey(const ValueKey('fin-qe-category'))).value, 'Hóa đơn');
+    await t.testTextInput.receiveAction(TextInputAction.done);
     await t.pumpAndSettle();
-    expect(t.getRect(find.text('Ghi chú: Siêu thị WinMart gần nhà')).left, greaterThan(divX));
+    expect(state.expenses.length, before + 1);
+    final first = state.expenses.firstWhere((e) => e.title == 'Tiền điện tháng 12');
+    expect(first.amount, 250000);
+    expect(first.category, 'Hóa đơn');
+    expect(first.isShared, isTrue);
+    expect(hasFocus(t, amount), isTrue);
+    expect(find.descendant(of: amount, matching: find.text('250k')), findsNothing);
 
-    // Embedded trong NotebookHubScreen không kéo giãn thanh ghi nhanh
+    await t.enterText(amount, '30000');
+    await t.enterText(title, 'Mua kẹo');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    final second = state.expenses.firstWhere((e) => e.title == 'Mua kẹo');
+    expect(second.category, 'Hóa đơn');
+    expect(second.date, first.date);
+    expect(second.paidBy, first.paidBy);
+    expect(hasFocus(t, amount), isTrue);
+
+    // Bam giao dich -> chi tiet ben phai co X, Sua, Xoa; Esc ve tong quan
+    await t.tap(find.descendant(of: list, matching: find.text('Mua kẹo')));
+    await t.pumpAndSettle();
+    expect(find.descendant(of: panel, matching: find.byTooltip('Đóng')), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.text('Sửa')), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.text('Xoá')), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(find.descendant(of: panel, matching: find.text('Sửa')), findsNothing);
+    expect(find.descendant(of: panel, matching: find.text('Chi theo danh mục')), findsOneWidget);
+
+    // Nut chinh mo form chi tiet
+    await t.tap(find.byTooltip('Thu / chi chi tiết'));
+    await t.pumpAndSettle();
+    expect(find.text('Thêm thu / chi'), findsOneWidget);
+  });
+
+  testWidgets('Thu chi 1000 va 900: chi 2 cot, khung phai 360/320, khong tran', (t) async {
+    final state = createState(t);
+    for (final (w, panelW) in [(1000.0, 360.0), (900.0, 320.0)]) {
+      setViewport(t, Size(w, 800));
+      await pumpHost(t, state, const FinancesScreen());
+      final panel = find.byKey(const ValueKey('hub-ledger-panel'));
+      expect(t.getSize(panel).width, closeTo(panelW, 1));
+      expect(t.getRect(find.byKey(const ValueKey('fin-tx-list'))).left, lessThan(HubSpacing.xl));
+      expect(find.byKey(const ValueKey('fin-qe-amount')), findsOneWidget);
+      expect(find.text('Ghi nhanh khoản chi'), findsNothing);
+    }
+  });
+
+  testWidgets('So tay 1440x900: Thu chi nhung co nhap nhanh; Vay no cung khung, Esc dong chi tiet', (t) async {
+    final state = createState(t);
+    setViewport(t, const Size(1440, 900));
     await pumpHost(t, state, const NotebookHubScreen());
     expect(find.byType(FinancesScreen), findsOneWidget);
-    final embQuick = find.ancestor(of: find.text('Ghi nhanh khoản chi'), matching: find.byType(SoftSurfaceCard));
-    expect(t.getSize(embQuick).width, lessThanOrEqualTo(520));
-    expect(t.widget<Scaffold>(find.byType(Scaffold).last).bottomNavigationBar, isNull);
+    expect(find.text('Ghi nhanh khoản chi'), findsNothing);
+    expect(find.byKey(const ValueKey('fin-qe-amount')), findsOneWidget);
+    expect(find.byType(VerticalDivider), findsOneWidget);
+
+    await t.tap(find.text('Vay & trả góp'));
+    await t.pumpAndSettle();
+    expect(find.text('Thêm khoản vay'), findsOneWidget);
+    final panel = find.byKey(const ValueKey('hub-ledger-panel'));
+    expect(t.getSize(panel).width, closeTo(360, 1));
+    expect(find.descendant(of: panel, matching: find.text('Tổng quan vay nợ')), findsOneWidget);
+
+    final loan = state.loansForSpace().first;
+    await t.tap(find.text(loan.title).first);
+    await t.pumpAndSettle();
+    expect(find.descendant(of: panel, matching: find.text('Chi tiết khoản vay')), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.byTooltip('Đóng')), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(find.descendant(of: panel, matching: find.text('Tổng quan vay nợ')), findsOneWidget);
+    expect(find.byType(VerticalDivider), findsOneWidget);
   });
 
   testWidgets('FinancesScreen 390x844: giu 1 cot va bottomNavigationBar', (t) async {

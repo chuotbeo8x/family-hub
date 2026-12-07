@@ -4,6 +4,7 @@ import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/widgets/hub_ledger_layout.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
@@ -1405,6 +1406,275 @@ class _LoansModuleView extends StatefulWidget {
 
 class _LoansModuleViewState extends State<_LoansModuleView> {
   String? _selectedLoanId;
+  String _loanFilter = 'ALL';
+  String _loanQuery = '';
+  final FocusNode _loanPanelFocus = FocusNode(skipTraversal: true);
+
+  @override
+  void dispose() {
+    _loanPanelFocus.dispose();
+    super.dispose();
+  }
+
+  /// Máy tính (từ 840px): thanh trên cùng, danh sách ở giữa, khung phải
+  /// tổng quan / chi tiết (X hoặc Esc để đóng).
+  Widget _buildDesktopLoans(
+    BuildContext context,
+    FamilyHubState state,
+    double availableWidth,
+  ) {
+    final loans = state.loansForSpace();
+    final totals = state.loanTotals(space: state.activeSpace);
+    final canAdd = state.canEditFinance(state.activeSpace);
+    final showPanel = HubLedgerLayout.showsPanel(availableWidth);
+    final danger = HubColors.danger(context).fg;
+    final emerald = AppTheme.onTintEmerald(context);
+    String money(int v) => state.maskMoney('${formatVndDigits(v)} đ');
+    final q = normalizeVietnamese(_loanQuery);
+    bool matches(LoanRecord l) =>
+        q.isEmpty || normalizeVietnamese('${l.title} ${l.lender} ${l.note}').contains(q);
+    final owe = loans.where((l) => !l.isLend && !l.isSettled && matches(l)).toList();
+    final owed = loans.where((l) => l.isLend && !l.isSettled && matches(l)).toList();
+    final done = loans.where((l) => l.isSettled && matches(l)).toList();
+    final selected =
+        showPanel ? loans.where((l) => l.id == _selectedLoanId).firstOrNull : null;
+    final dueLoans = loans.where((l) => !l.isSettled && l.monthlyPayment > 0).toList()
+      ..sort((a, b) => a.dueDay.compareTo(b.dueDay));
+    void closeDetail() => setState(() => _selectedLoanId = null);
+    void open(LoanRecord loan) {
+      if (!showPanel) {
+        _showLoanDetailSheet(context, state, loan);
+        return;
+      }
+      setState(() => _selectedLoanId = loan.id);
+      _loanPanelFocus.requestFocus();
+    }
+
+    Widget row(LoanRecord loan) {
+      final orig = loan.originalAmount > 0 ? loan.originalAmount : loan.remainingAmount;
+      final pct = orig <= 0 ? 0 : (((orig - loan.remainingAmount) / orig) * 100).round();
+      return HubListRow(
+        icon: loan.isLend ? Icons.call_received_rounded : Icons.account_balance_outlined,
+        iconColor: AppTheme.accentIndigo,
+        title: loan.title,
+        highlight: selected?.id == loan.id
+            ? HubColors.accent(context, AppTheme.accentIndigo)
+            : null,
+        subtitle: [
+          loan.lender,
+          if (!loan.isSettled) 'còn ${money(loan.remainingAmount)}',
+          if (!loan.isSettled) '${loan.isLend ? 'thu' : 'trả'} được $pct%',
+          if (!loan.isSettled && loan.dueDay > 0) 'ngày ${loan.dueDay}',
+        ].join(' · '),
+        trailing: loan.isSettled || loan.monthlyPayment <= 0 || !state.canEditFinance(loan.spaceOwner)
+            ? const Icon(Icons.chevron_right_rounded)
+            : HubRowAction(
+                label: loan.paidThisMonth ? 'Đã xong kỳ' : (loan.isLend ? 'Đã nhận' : 'Đóng kỳ'),
+                outlined: loan.paidThisMonth,
+                onPressed: () {
+                  state.toggleLoanPaid(loan.id);
+                  showHubSnackBar(
+                    context,
+                    loan.paidThisMonth
+                        ? 'Đã bỏ kỳ này.'
+                        : (loan.isLend
+                            ? 'Đã ghi khoản thu vào Thu chi.'
+                            : 'Đã trừ dư nợ và ghi khoản chi vào Thu chi.'),
+                  );
+                },
+              ),
+        onTap: () => open(loan),
+      );
+    }
+
+    List<Widget> section(String title, List<LoanRecord> items) => [
+          const SizedBox(height: HubSpacing.sm),
+          SectionHeader(title: '$title (${items.length})'),
+          const SizedBox(height: HubSpacing.xs),
+          HubListGroup(children: [for (final l in items) row(l)]),
+        ];
+
+    final showOwe = _loanFilter == 'ALL' || _loanFilter == 'BORROW';
+    final showOwed = _loanFilter == 'ALL' || _loanFilter == 'LEND';
+    final showDone = _loanFilter == 'ALL' || _loanFilter == 'DONE';
+    final nothing = (!showOwe || owe.isEmpty) &&
+        (!showOwed || owed.isEmpty) &&
+        (!showDone || done.isEmpty);
+
+    List<Widget> overview() => [
+          Text('Tổng quan vay nợ', style: HubText.title(context)),
+          const SizedBox(height: HubSpacing.sm),
+          SoftSurfaceCard(
+            padding: const EdgeInsets.all(HubSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                HubLedgerStat(label: 'Mình còn nợ', value: money(totals.owe), color: danger),
+                const SizedBox(height: HubSpacing.sm),
+                HubLedgerStat(label: 'Người khác nợ mình', value: money(totals.owed), color: emerald),
+                const SizedBox(height: HubSpacing.sm),
+                HubLedgerStat(
+                  label: 'Đang theo dõi',
+                  value: '${loans.where((l) => !l.isSettled).length} khoản, đã xong ${loans.where((l) => l.isSettled).length}',
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: HubSpacing.md),
+          const SectionHeader(title: 'Kỳ đóng hằng tháng'),
+          const SizedBox(height: HubSpacing.xs),
+          if (dueLoans.isEmpty)
+            Text('Không có kỳ nào phải đóng.', style: HubText.caption(context))
+          else
+            HubListGroup(children: [
+              for (final l in dueLoans)
+                HubListRow(
+                  icon: l.paidThisMonth ? Icons.check_circle_rounded : Icons.event_repeat_rounded,
+                  iconColor: l.paidThisMonth ? AppTheme.primaryEmerald : AppTheme.accentIndigo,
+                  title: l.title,
+                  subtitle: [
+                    if (l.dueDay > 0) 'Ngày ${l.dueDay}',
+                    money(l.monthlyPayment),
+                    if (l.paidThisMonth) 'tháng này đã xong',
+                  ].join(' · '),
+                  onTap: () => open(l),
+                ),
+            ]),
+        ];
+
+    final topBar = Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: HubSpacing.lg,
+      runSpacing: HubSpacing.xs,
+      children: [
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: HubSpacing.lg,
+          runSpacing: HubSpacing.xs,
+          children: [
+            HubLedgerStat(label: 'Mình còn nợ', value: money(totals.owe), color: danger),
+            HubLedgerStat(label: 'Người khác nợ mình', value: money(totals.owed), color: emerald),
+          ],
+        ),
+        if (canAdd)
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.primaryEmerald,
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: hubButtonLabel('Thêm khoản vay'),
+            onPressed: () => _showLoanEditorDialog(context, state),
+          ),
+      ],
+    );
+
+    final segmented = HubSegmentedBar<String>(
+      value: _loanFilter,
+      onChanged: (v) => setState(() => _loanFilter = v),
+      items: const [
+        (value: 'ALL', label: 'Tất cả', icon: null),
+        (value: 'BORROW', label: 'Đi vay', icon: null),
+        (value: 'LEND', label: 'Cho vay', icon: null),
+        (value: 'DONE', label: 'Đã xong', icon: null),
+      ],
+    );
+    final search = TextField(
+      onChanged: (v) => setState(() => _loanQuery = v.trim()),
+      decoration: const InputDecoration(
+        isDense: true,
+        prefixIcon: Icon(Icons.search_rounded, size: 19),
+        hintText: 'Tìm khoản vay',
+      ),
+    );
+
+    final center = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              HubSpacing.lg, HubSpacing.md, HubSpacing.lg, HubSpacing.xs),
+          child: LayoutBuilder(
+            builder: (context, c) => c.maxWidth < 600
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [segmented, const SizedBox(height: HubSpacing.xs), search],
+                  )
+                : Row(
+                    children: [
+                      SizedBox(width: 380, child: segmented),
+                      const SizedBox(width: HubSpacing.sm),
+                      Expanded(child: search),
+                    ],
+                  ),
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            key: const ValueKey('loan-list'),
+            padding: const EdgeInsets.fromLTRB(
+                HubSpacing.lg, 0, HubSpacing.lg, HubSpacing.lg),
+            children: [
+              if (nothing) ...[
+                const SizedBox(height: HubSpacing.md),
+                Text(
+                  loans.isEmpty
+                      ? 'Chưa có khoản vay, trả góp hay cho mượn nào.'
+                      : 'Không có khoản vay phù hợp.',
+                  style: TextStyle(color: AppTheme.muted(context)),
+                ),
+              ],
+              if (showOwe && owe.isNotEmpty) ...section('Mình đi vay', owe),
+              if (showOwed && owed.isNotEmpty) ...section('Mình cho vay', owed),
+              if (showDone && done.isNotEmpty) ...section('Đã xong', done),
+              if (!showPanel) ...[
+                const SizedBox(height: HubSpacing.lg),
+                ...overview(),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+
+    final panel = !showPanel
+        ? null
+        : Focus(
+            focusNode: _loanPanelFocus,
+            child: selected == null
+                ? ListView(
+                    padding: const EdgeInsets.all(HubSpacing.md),
+                    children: overview(),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      HubLedgerPanelHeader(
+                        title: 'Chi tiết khoản vay',
+                        onClose: closeDetail,
+                      ),
+                      Expanded(
+                        child: _buildLoanDetailPane(context, state, selected, canAdd),
+                      ),
+                    ],
+                  ),
+          );
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: HubEscShortcut(
+        enabled: selected != null,
+        onEscape: closeDetail,
+        child: HubLedgerLayout(
+          availableWidth: availableWidth,
+          topBar: topBar,
+          center: center,
+          panel: panel,
+        ),
+      ),
+    );
+  }
 
   void _showLoanDetailSheet(
     BuildContext context,
@@ -1848,6 +2118,9 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
                 ? constraints.maxWidth
                 : HubLayoutScope.availableWidthOf(context);
             final isWide = availableWidth >= HubBreakpoints.expanded;
+            if (widget.embedded || isWide || context.hubUsesSplitView) {
+              return _buildDesktopLoans(context, state, availableWidth);
+            }
             final isSplit = !widget.embedded && isWide;
             final showFab = !widget.embedded && !isWide;
             final showInlineAdd = widget.embedded || isWide;
