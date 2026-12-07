@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
@@ -126,38 +127,248 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final dark = AppTheme.isDark(context);
+    final usesSplit = context.hubUsesSplitView;
+    final isMedium = context.isMediumOrWider && !usesSplit;
+    final canEscPop = usesSplit && Navigator.of(context).canPop();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Cài đặt'),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(54),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(HubSpacing.md, 0, HubSpacing.md, HubSpacing.sm),
-            child: Container(
-              padding: const EdgeInsets.all(HubSpacing.xxs),
-              decoration: BoxDecoration(
-                color: dark ? AppTheme.inkPrimary : AppTheme.surfaceSubtle,
-                borderRadius: HubRadius.smAll,
+    PreferredSizeWidget? appBarBottom;
+    if (!usesSplit) {
+      final tabStrip = Container(
+        key: const ValueKey('settings_tier_tab_bar'),
+        padding: const EdgeInsets.all(HubSpacing.xxs),
+        decoration: BoxDecoration(
+          color: dark ? AppTheme.inkPrimary : AppTheme.surfaceSubtle,
+          borderRadius: HubRadius.smAll,
+        ),
+        child: Row(
+          children: [
+            _tierTab(0, 'Ứng dụng', Icons.tune_rounded),
+            _tierTab(1, 'Cá nhân', Icons.person_outline_rounded),
+            _tierTab(2, 'Không gian', Icons.workspaces_rounded),
+          ],
+        ),
+      );
+      appBarBottom = PreferredSize(
+        preferredSize: const Size.fromHeight(54),
+        child: isMedium
+            ? HubContentFrame(
+                maxWidth: HubSpacing.maxContentWidth,
+                padding: const EdgeInsets.fromLTRB(
+                    HubSpacing.md, 0, HubSpacing.md, HubSpacing.sm),
+                child: tabStrip,
+              )
+            : Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    HubSpacing.md, 0, HubSpacing.md, HubSpacing.sm),
+                child: tabStrip,
               ),
-              child: Row(
+      );
+    }
+
+    return HubEscShortcut(
+      enabled: canEscPop,
+      trapFocusScope: canEscPop,
+      onEscape: () => Navigator.of(context).maybePop(),
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Cài đặt'),
+          bottom: appBarBottom,
+        ),
+        body: usesSplit
+            ? Column(
                 children: [
-                  _tierTab(0, 'Ứng dụng', Icons.tune_rounded),
-                  _tierTab(1, 'Cá nhân', Icons.person_outline_rounded),
-                  _tierTab(2, 'Không gian', Icons.workspaces_rounded),
+                  Divider(height: 1, color: AppTheme.divider(context)),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        const navWidth = 240.0;
+                        final available = constraints.hasBoundedWidth
+                            ? constraints.maxWidth
+                            : MediaQuery.sizeOf(context).width;
+                        final detailWidth =
+                            math.max(0.0, available - navWidth - 1.0);
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SizedBox(
+                              width: navWidth,
+                              child: _buildWideCategorySidebar(context, state),
+                            ),
+                            const VerticalDivider(width: 1, thickness: 1),
+                            Expanded(
+                              child: HubLayoutScope(
+                                availableWidth: detailWidth,
+                                child: Builder(
+                                  builder: (detailCtx) => IndexedStack(
+                                    index: _selectedTab,
+                                    children: [
+                                      _buildAppSettingsTab(detailCtx, state),
+                                      _buildPersonalSettingsTab(
+                                          detailCtx, state),
+                                      _buildSpaceSettingsTab(detailCtx, state),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              )
+            : IndexedStack(
+                index: _selectedTab,
+                children: [
+                  _buildAppSettingsTab(context, state),
+                  _buildPersonalSettingsTab(context, state),
+                  _buildSpaceSettingsTab(context, state),
                 ],
               ),
-            ),
-          ),
+      ),
+    );
+  }
+
+  Widget _buildWideCategorySidebar(BuildContext context, FamilyHubState state) {
+    final dark = AppTheme.isDark(context);
+    return Container(
+      color: AppTheme.cardColor(context),
+      child: SafeArea(
+        right: false,
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.all(HubSpacing.sm),
+          children: [
+            _wideNavItem(0, 'Ứng dụng', Icons.tune_rounded, dark),
+            const SizedBox(height: HubSpacing.xxs),
+            _wideNavItem(1, 'Cá nhân', Icons.person_outline_rounded, dark),
+            const SizedBox(height: HubSpacing.xxs),
+            _wideNavItem(2, 'Không gian', Icons.workspaces_rounded, dark),
+            for (final sp in AppSpace.values)
+              _wideSpaceSubItem(context, state, sp, dark),
+          ],
         ),
       ),
-      body: IndexedStack(
-        index: _selectedTab,
-        children: [
-          _buildAppSettingsTab(context, state),
-          _buildPersonalSettingsTab(context, state),
-          _buildSpaceSettingsTab(context, state),
-        ],
+    );
+  }
+
+  Widget _wideNavItem(int index, String label, IconData icon, bool dark) {
+    final selected = _selectedTab == index;
+    final activeFg = AppTheme.accentText(context, AppTheme.primaryEmerald);
+    return HubClickable(
+      borderRadius: HubRadius.smAll,
+      onTap: () => setState(() => _selectedTab = index),
+      child: AnimatedContainer(
+        duration: HubMotion.fast,
+        curve: HubMotion.curve,
+        constraints: const BoxConstraints(minHeight: 44),
+        padding: const EdgeInsets.symmetric(
+          horizontal: HubSpacing.sm,
+          vertical: HubSpacing.xs,
+        ),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppTheme.primaryEmerald.withValues(alpha: dark ? 0.22 : 0.12)
+              : Colors.transparent,
+          borderRadius: HubRadius.smAll,
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 20,
+              color: selected ? activeFg : AppTheme.muted(context),
+            ),
+            const SizedBox(width: HubSpacing.sm),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: HubFontSize.small,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                      color: selected ? activeFg : AppTheme.ink(context),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _wideSpaceSubItem(
+    BuildContext context,
+    FamilyHubState state,
+    AppSpace sp,
+    bool dark,
+  ) {
+    final spCfg = state.spaceSettings(sp);
+    final selected = _selectedTab == 2 && _editingSpace == sp;
+    final activeFg = AppTheme.accentText(context, spCfg.accentColor);
+    return Padding(
+      padding: const EdgeInsets.only(left: HubSpacing.md, top: HubSpacing.xxs),
+      child: HubClickable(
+        borderRadius: HubRadius.smAll,
+        onTap: () => setState(() {
+          _selectedTab = 2;
+          _editingSpace = sp;
+        }),
+        child: AnimatedContainer(
+          duration: HubMotion.fast,
+          curve: HubMotion.curve,
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(
+            horizontal: HubSpacing.sm,
+            vertical: HubSpacing.xs,
+          ),
+          decoration: BoxDecoration(
+            color: selected
+                ? spCfg.accentColor.withValues(alpha: dark ? 0.24 : 0.14)
+                : Colors.transparent,
+            borderRadius: HubRadius.smAll,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                sp.icon,
+                size: 18,
+                color: selected ? activeFg : spCfg.accentColor,
+              ),
+              const SizedBox(width: HubSpacing.xs),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Không gian ${sp.shortLabel}',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: HubFontSize.small,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        color: selected
+                            ? activeFg
+                            : AppTheme.inkSecondaryOf(context),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -166,54 +377,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final selected = _selectedTab == index;
     final dark = AppTheme.isDark(context);
     return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _selectedTab = index),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(
-              vertical: HubSpacing.xs, horizontal: HubSpacing.xxs),
-          decoration: BoxDecoration(
-            color: selected
-                ? (dark ? AppTheme.inkBody : Colors.white)
-                : Colors.transparent,
-            borderRadius: HubRadius.xsAll,
-            boxShadow: selected && !dark
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.06),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : const [],
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  icon,
-                  size: 16,
-                  color: selected
-                      ? AppTheme.primaryEmerald
-                      : AppTheme.muted(context),
-                ),
-                const SizedBox(width: HubSpacing.xxs),
-                Text(
-                  label,
-                  maxLines: 1,
-                  softWrap: false,
-                  style: TextStyle(
-                    fontSize: HubFontSize.small,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        decoration: BoxDecoration(
+          color: selected
+              ? (dark ? AppTheme.inkBody : Colors.white)
+              : Colors.transparent,
+          borderRadius: HubRadius.xsAll,
+          boxShadow: selected && !dark
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : const [],
+        ),
+        child: HubClickable(
+          borderRadius: HubRadius.xsAll,
+          onTap: () => setState(() => _selectedTab = index),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+                vertical: HubSpacing.xs, horizontal: HubSpacing.xxs),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    icon,
+                    size: 16,
                     color: selected
-                        ? AppTheme.ink(context)
+                        ? AppTheme.primaryEmerald
                         : AppTheme.muted(context),
                   ),
-                ),
-              ],
+                  const SizedBox(width: HubSpacing.xxs),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: HubFontSize.small,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                      color: selected
+                          ? AppTheme.ink(context)
+                          : AppTheme.muted(context),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1407,7 +1621,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   final active = cfg.accentColorValue == hex;
                   return Padding(
                     padding: const EdgeInsets.only(right: HubSpacing.sm),
-                    child: GestureDetector(
+                    child: HubClickable(
+                      borderRadius: HubRadius.pillAll,
                       onTap: canManageSpace
                           ? () => state.updateSpaceSettings(
                                 cfg.copyWith(accentColorValue: hex),
@@ -1827,6 +2042,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ],
     );
+    if (context.hubUsesSplitView) {
+      return list;
+    }
+    final spaceBarRow = Row(
+      key: const ValueKey('settings_space_bottom_bar'),
+      children: AppSpace.values.map((sp) {
+        final selected = _editingSpace == sp;
+        final spCfg = state.spaceSettings(sp);
+        return Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(
+              right: sp != AppSpace.clan ? HubSpacing.xs : 0,
+            ),
+            child: HubClickable(
+              borderRadius: HubRadius.smAll,
+              onTap: () => setState(() => _editingSpace = sp),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(vertical: HubSpacing.sm),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? spCfg.accentColor
+                      : AppTheme.cardColor(context),
+                  borderRadius: HubRadius.smAll,
+                  border: Border.all(
+                    color: selected
+                        ? spCfg.accentColor
+                        : AppTheme.borderNeutral.withValues(alpha: 0.6),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    Icon(
+                      sp.icon,
+                      size: 18,
+                      color: selected ? Colors.white : spCfg.accentColor,
+                    ),
+                    const SizedBox(height: HubSpacing.xxs),
+                    Text(
+                      sp.shortLabel,
+                      style: TextStyle(
+                        fontSize: HubFontSize.caption,
+                        fontWeight: FontWeight.w700,
+                        color: selected
+                            ? Colors.white
+                            : AppTheme.ink(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      }).toList(),
+    );
     // Space switch pinned at the bottom, within thumb reach while scrolling.
     return Column(
       children: [
@@ -1839,57 +2110,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
                   HubSpacing.md, HubSpacing.sm, HubSpacing.md, HubSpacing.sm),
-              child: Row(
-          children: AppSpace.values.map((sp) {
-            final selected = _editingSpace == sp;
-            final spCfg = state.spaceSettings(sp);
-            return Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  right: sp != AppSpace.clan ? HubSpacing.xs : 0,
-                ),
-                child: GestureDetector(
-                  onTap: () => setState(() => _editingSpace = sp),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(vertical: HubSpacing.sm),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? spCfg.accentColor
-                          : AppTheme.cardColor(context),
-                      borderRadius: HubRadius.smAll,
-                      border: Border.all(
-                        color: selected
-                            ? spCfg.accentColor
-                            : AppTheme.borderNeutral.withValues(alpha: 0.6),
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        Icon(
-                          sp.icon,
-                          size: 18,
-                          color: selected ? Colors.white : spCfg.accentColor,
-                        ),
-                        const SizedBox(height: HubSpacing.xxs),
-                        Text(
-                          sp.shortLabel,
-                          style: TextStyle(
-                            fontSize: HubFontSize.caption,
-                            fontWeight: FontWeight.w700,
-                            color: selected
-                                ? Colors.white
-                                : AppTheme.ink(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
+              child: context.isMediumOrWider
+                  ? HubContentFrame(
+                      maxWidth: HubSpacing.maxContentWidth,
+                      child: spaceBarRow,
+                    )
+                  : spaceBarRow,
             ),
           ),
         ),

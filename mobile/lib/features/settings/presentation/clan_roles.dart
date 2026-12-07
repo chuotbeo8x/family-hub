@@ -116,17 +116,13 @@ Future<void> _updateClanDuty(
 
 /// One duty: what it allows, who holds it, and (admins) give or take it.
 Future<void> showClanDutySheet(BuildContext context, FamilyHubState state, ClanDuty d) {
-  return showModalBottomSheet<void>(
+  return showHubAdaptiveSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: AppTheme.cardColor(context),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
+    dialogMaxWidth: HubBreakpoints.maxFormWidth,
     builder: (ctx) => ListenableBuilder(
       listenable: state,
       builder: (ctx, _) {
+        final isDialog = ctx.hubUsesDialogOverlay;
         final holders = state.clanDutyHolders(d);
         final canAssign = state.canAssignRoles(AppSpace.clan);
         final others = state
@@ -134,14 +130,21 @@ Future<void> showClanDutySheet(BuildContext context, FamilyHubState state, ClanD
             .members
             .where((m) => !m.hasDuty(d) && m.accessLevel != SpaceAccessLevel.viewer)
             .toList();
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.sm, HubSpacing.md, HubSpacing.lg),
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            HubSpacing.md,
+            isDialog ? HubSpacing.md : HubSpacing.sm,
+            HubSpacing.md,
+            HubSpacing.lg,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const HubSheetHandle(),
-              const SizedBox(height: HubSpacing.md),
+              if (!isDialog) ...[
+                const HubSheetHandle(),
+                const SizedBox(height: HubSpacing.md),
+              ],
               Row(
                 children: [
                   SoftIconBadge(icon: d.icon, color: AppTheme.primaryEmerald, size: 40),
@@ -156,6 +159,7 @@ Future<void> showClanDutySheet(BuildContext context, FamilyHubState state, ClanD
                       ),
                     ),
                   ),
+                  if (isDialog) const CloseButton(),
                 ],
               ),
               const SizedBox(height: HubSpacing.sm),
@@ -251,15 +255,11 @@ Future<void> showWhoCanDoWhat(BuildContext context) {
     SpaceAccessLevel.member,
     SpaceAccessLevel.viewer,
   ];
-  return showModalBottomSheet<void>(
+  return showHubAdaptiveSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: AppTheme.cardColor(context),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
+    dialogMaxWidth: HubBreakpoints.maxFormWidth,
     builder: (ctx) {
+      final isDialog = ctx.hubUsesDialogOverlay;
       Widget block(IconData icon, Color color, String title, String body) => Padding(
             padding: const EdgeInsets.only(bottom: HubSpacing.sm),
             child: Row(
@@ -300,6 +300,64 @@ Future<void> showWhoCanDoWhat(BuildContext context) {
               ),
             ),
           );
+      final items = <Widget>[
+        if (!isDialog) ...[
+          const HubSheetHandle(),
+          const SizedBox(height: HubSpacing.md),
+          Text(
+            'Ai làm được gì',
+            style: TextStyle(
+              fontSize: HubFontSize.title,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.ink(ctx),
+            ),
+          ),
+        ] else
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Ai làm được gì',
+                  style: TextStyle(
+                    fontSize: HubFontSize.title,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.ink(ctx),
+                  ),
+                ),
+              ),
+              const CloseButton(),
+            ],
+          ),
+        const SizedBox(height: HubSpacing.xs),
+        Text(
+          'Mỗi người có một cấp quyền. Nhiệm vụ cho thêm quyền làm một việc cụ thể, một người giữ được nhiều nhiệm vụ.',
+          style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(ctx)),
+        ),
+        const SizedBox(height: HubSpacing.md),
+        head('Cấp quyền'),
+        for (final l in levels)
+          block(l.icon, l.color, l.labelFor(AppSpace.clan), l.descriptionFor(AppSpace.clan)),
+        head('Nhiệm vụ'),
+        for (final d in ClanDuty.values)
+          block(d.icon, AppTheme.primaryEmerald, d.label, d.rights),
+        const SizedBox(height: HubSpacing.xs),
+        Text(
+          'Nhiệm vụ chưa có ai giữ thì quản trị viên làm thay. Chỉ quản trị viên được đổi cấp quyền và giao nhiệm vụ.',
+          style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(ctx)),
+        ),
+      ];
+      if (isDialog) {
+        return ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(
+            HubSpacing.md,
+            HubSpacing.md,
+            HubSpacing.md,
+            HubSpacing.lg,
+          ),
+          children: items,
+        );
+      }
       return DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.8,
@@ -307,35 +365,7 @@ Future<void> showWhoCanDoWhat(BuildContext context) {
         builder: (ctx, scroll) => ListView(
           controller: scroll,
           padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.sm, HubSpacing.md, HubSpacing.lg),
-          children: [
-            const HubSheetHandle(),
-            const SizedBox(height: HubSpacing.md),
-            Text(
-              'Ai làm được gì',
-              style: TextStyle(
-                fontSize: HubFontSize.title,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.ink(ctx),
-              ),
-            ),
-            const SizedBox(height: HubSpacing.xs),
-            Text(
-              'Mỗi người có một cấp quyền. Nhiệm vụ cho thêm quyền làm một việc cụ thể, một người giữ được nhiều nhiệm vụ.',
-              style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(ctx)),
-            ),
-            const SizedBox(height: HubSpacing.md),
-            head('Cấp quyền'),
-            for (final l in levels)
-              block(l.icon, l.color, l.labelFor(AppSpace.clan), l.descriptionFor(AppSpace.clan)),
-            head('Nhiệm vụ'),
-            for (final d in ClanDuty.values)
-              block(d.icon, AppTheme.primaryEmerald, d.label, d.rights),
-            const SizedBox(height: HubSpacing.xs),
-            Text(
-              'Nhiệm vụ chưa có ai giữ thì quản trị viên làm thay. Chỉ quản trị viên được đổi cấp quyền và giao nhiệm vụ.',
-              style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(ctx)),
-            ),
-          ],
+          children: items,
         ),
       );
     },
