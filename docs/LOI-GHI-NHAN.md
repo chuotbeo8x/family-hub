@@ -295,3 +295,27 @@ Vấn đề:
    - ở 1440x900, gõ số tiền và nội dung rồi Enter thì thêm một giao dịch và con trỏ về lại ô Số tiền;
    - danh sách giao dịch nằm trong 300px đầu màn hình;
    - ảnh 390px không đổi.
+
+---
+
+## L-008: Góp ý đợt 4 bố cục (Lịch, Gia phả) và bộ chụp ảnh
+
+- **Ngày:** 07/12/2026.
+- **Bản:** nhánh `claude/bo-cuc-man-rong` (c4c034a), cỡ 1440x900.
+- **Mức độ:** Nhẹ.
+- **Trạng thái:** Đã ghi. Gửi Neon cùng L-007 trước đợt 6.
+
+**Kết quả review đợt 4:**
+- 1096 test qua hết, không có lỗi code mới.
+- 25 ảnh 390px không lệch điểm ảnh nào.
+- Lịch: lưới tháng bên trái, Quá hạn và lịch ngày đang chọn bên phải. Đạt.
+- Gia phả: cây chiếm toàn màn, có nút thu nhỏ, đặt giữa, phóng to cho chuột. Đạt.
+
+**Cần sửa:**
+1. **Bộ chụp ảnh vẫn hỏng** ở màn `24-sheet-menu-ba-cham` cỡ 1180 và 1440 (đã báo ở review đợt 3, chưa sửa).
+   - Lý do: từ 840px, khung chi tiết thông báo bên phải cũng có nút "Nhắc lại sau 30 phút", nên `find.text` ra 2 kết quả.
+   - Sửa: tìm bên trong sheet hoặc hộp thoại vừa mở (`find.descendant` với `BottomSheet`/`Dialog`).
+2. **Lịch ở màn rộng:** hàng "Cá nhân, Gia đình, Dòng họ" ở đầu cột trái trùng chữ với chỗ chọn không gian ở thanh bên, giống lỗi màn Hôm nay đã sửa ở đợt 2. Thêm nhãn "Lọc lịch:" và dùng cùng kiểu chip "Lọc hôm nay:" cho đồng bộ.
+3. **Gia phả ở màn rộng:** thẻ người trên cây vẫn rộng như trên điện thoại, nên tên bị cắt ("Nguyễn Khắc K...", "Cụ Trường Chi • Giỗ 15/...") trong khi màn còn rất nhiều chỗ.
+   - Từ 840px, nới thẻ để tên đầy đủ hiện trên một dòng (khoảng 240px).
+   - Hoặc hiện tên đầy đủ khi rê chuột (tooltip).
