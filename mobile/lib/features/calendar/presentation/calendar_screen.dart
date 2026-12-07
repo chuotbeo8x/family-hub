@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../genealogy/data/genealogy_state.dart';
 import '../../hub/presentation/clan_start.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
@@ -35,6 +36,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
   String? _sideFilter; // giỗ: 'noi' | 'ngoai' | null = cả hai (DEC-005)
   final GlobalKey _weekSummaryKey = GlobalKey();
   int _lastAppliedIntentNonce = 0;
+  String? _selectedItemId;
+  UnifiedCalendarItem? _selectedFallbackItem;
 
   @override
   void initState() {
@@ -171,165 +174,419 @@ class _CalendarScreenState extends State<CalendarScreen> {
         .where(sideOk)
         .toList();
 
+    final overdue = state.overdueCalendarItems(spaceFilter: _spaceFilter);
     final nextAnniv = state.getNextAnniversary(hubNow());
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'calendar_add_event',
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Thêm sự kiện'),
-        onPressed: () {
-          HubHaptics.light();
-          _showAddOrEditEventDialog(context, state);
-        },
-      ),
-      body: SingleChildScrollView(
-        controller: widget.scrollController,
-        physics: AppTheme.scrollPhysics,
-        padding: hubPagePadding(context, top: 8, bottom: HubSpacing.fabSafe),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-          // 1. Space Filter Bar ([All icon] | Cá nhân | Gia đình | Dòng họ)
-          HubSpaceFilterBar(
-            state: state,
-            selectedSpace: _spaceFilter,
-            allTooltip: 'Tất cả không gian',
-            onChanged: (sp) => setState(() => _spaceFilter = sp),
-          ),
-          if (_spaceFilter == AppSpace.clan && !state.hasClan) ...[
-            const SizedBox(height: HubSpacing.sm),
-            const ClanStartPanel(),
-          ],
-          const SizedBox(height: HubSpacing.xs),
+    UnifiedCalendarItem? activeDetail;
+    if (_selectedItemId != null) {
+      for (final it in [...overdue, ...dayItems, ...weekItems]) {
+        if (it.id == _selectedItemId) {
+          activeDetail = it;
+          break;
+        }
+      }
+      if (activeDetail == null &&
+          _selectedFallbackItem != null &&
+          _selectedFallbackItem!.id == _selectedItemId) {
+        final fb = _selectedFallbackItem!;
+        final isDeletedCustom = fb.id.startsWith('u_ev_') &&
+            !state.customEvents.any((e) => e.id == fb.sourceId);
+        if (!isDeletedCustom) {
+          activeDetail = fb;
+        }
+      }
+    }
 
-          // 2. Week / Month Calendar Card (with horizontal swipe)
-          SoftSurfaceCard(
-            padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.md, HubSpacing.md, HubSpacing.md),
-            child: Column(
-              children: [
-                // Header: Month/Week range + Today + Week/Month switch
-                Row(
-                  children: [
-                    IconButton(tooltip: 'Lùi lại', 
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.chevron_left_rounded),
-                      onPressed: () =>
-                          _isWeekView ? _shiftWeek(-1) : _shiftMonth(-1),
-                    ),
-                    Expanded(
-                      child: Column(
-                        children: [
-                          Text(
-                            _isWeekView
-                                ? 'Tuần ${weekStart.day}/${weekStart.month} – ${weekEnd.day}/${weekEnd.month}/${weekEnd.year}'
-                                : 'Tháng ${_focusedMonth.month} / ${_focusedMonth.year}',
-                            style: TextStyle(
-                              fontSize: HubFontSize.body,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.ink(context),
-                              letterSpacing: -0.2,
-                            ),
-                          ),
-                          const SizedBox(height: HubSpacing.xxs),
-                          Text(
-                            '${selectedLunar.fullLabel} · tiết $selectedSolarTerm',
-                            style: TextStyle(
-                              fontSize: HubFontSize.caption,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.onTintAmber(context),
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(tooltip: 'Tiếp theo', 
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.chevron_right_rounded),
-                      onPressed: () =>
-                          _isWeekView ? _shiftWeek(1) : _shiftMonth(1),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: HubSpacing.xs),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    ActionChip(
-                      visualDensity: VisualDensity.compact,
-                      avatar: const Icon(Icons.today_rounded, size: 15),
-                      label: const Text('Hôm nay',
-                          style: TextStyle(
-                              fontSize: HubFontSize.caption, fontWeight: FontWeight.w700)),
-                      onPressed: _jumpToToday,
-                    ),
-                    SizedBox(
-                      width: 168,
-                      child: HubSegmentedBar<bool>(
-                        items: const [
-                          (value: true, label: 'Tuần', icon: null),
-                          (value: false, label: 'Tháng', icon: null),
-                        ],
-                        value: _isWeekView,
-                        onChanged: (v) => setState(() => _isWeekView = v),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: HubSpacing.sm),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : HubLayoutScope.availableWidthOf(context);
+        final isSplit = availableWidth >= HubBreakpoints.expanded;
 
-                // Weekday headers
-                const Row(
-                  children: [
-                    _WeekdayLabel('T2'),
-                    _WeekdayLabel('T3'),
-                    _WeekdayLabel('T4'),
-                    _WeekdayLabel('T5'),
-                    _WeekdayLabel('T6'),
-                    _WeekdayLabel('T7', isWeekend: true),
-                    _WeekdayLabel('CN', isWeekend: true),
-                  ],
-                ),
-                const SizedBox(height: HubSpacing.xs),
-
-                // Calendar grid: swipe left/right to navigate weeks or months
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onHorizontalDragEnd: (details) {
-                    final vx = details.primaryVelocity ?? 0;
-                    if (vx.abs() < 220) return;
-                    final delta = vx < 0 ? 1 : -1;
-                    if (_isWeekView) {
-                      _shiftWeek(delta);
-                    } else {
-                      _shiftMonth(delta);
-                    }
+        return Scaffold(
+          backgroundColor: Colors.transparent,
+          floatingActionButton: !isSplit
+              ? FloatingActionButton.extended(
+                  heroTag: 'calendar_add_event',
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Thêm sự kiện'),
+                  onPressed: () {
+                    HubHaptics.light();
+                    _showAddOrEditEventDialog(context, state);
                   },
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 180),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    child: KeyedSubtree(
-                      key: ValueKey<String>(
-                        _isWeekView
-                            ? 'w_${weekStart.year}_${weekStart.month}_${weekStart.day}'
-                            : 'm_${_focusedMonth.year}_${_focusedMonth.month}',
-                      ),
-                      child: _isWeekView
-                          ? _buildWeekStrip(context, state, weekStart)
-                          : _buildMonthGrid(context, state),
+                )
+              : null,
+          body: isSplit
+              ? HubListDetail(
+                  expandedListWidth: 420,
+                  largeListWidth: 480,
+                  onCloseDetail: _selectedItemId != null
+                      ? () => setState(() {
+                            _selectedItemId = null;
+                            _selectedFallbackItem = null;
+                          })
+                      : null,
+                  listBuilder: (listCtx, _) => SingleChildScrollView(
+                    controller: widget.scrollController,
+                    physics: AppTheme.scrollPhysics,
+                    padding: const EdgeInsets.fromLTRB(
+                      HubSpacing.md,
+                      8,
+                      HubSpacing.md,
+                      28,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        HubSpaceFilterBar(
+                          state: state,
+                          selectedSpace: _spaceFilter,
+                          allTooltip: 'Tất cả không gian',
+                          onChanged: (sp) => setState(() => _spaceFilter = sp),
+                        ),
+                        if (_spaceFilter == AppSpace.clan &&
+                            !state.hasClan) ...[
+                          const SizedBox(height: HubSpacing.sm),
+                          const ClanStartPanel(),
+                        ],
+                        const SizedBox(height: HubSpacing.xs),
+                        _buildCalendarCard(
+                          listCtx,
+                          state,
+                          weekStart: weekStart,
+                          weekEnd: weekEnd,
+                          selectedLunar: selectedLunar,
+                          selectedSolarTerm: selectedSolarTerm,
+                        ),
+                        const SizedBox(height: HubSpacing.sm),
+                        FilledButton.icon(
+                          icon: const Icon(Icons.add_rounded, size: 18),
+                          label: const Text('Thêm sự kiện'),
+                          onPressed: () {
+                            HubHaptics.light();
+                            _showAddOrEditEventDialog(context, state);
+                          },
+                        ),
+                        const SizedBox(height: HubSpacing.sm),
+                        _buildTypeFilterChips(isSplit: true),
+                        if (nextAnniv != null &&
+                            (_spaceFilter == null ||
+                                _spaceFilter == AppSpace.clan) &&
+                            (_typeFilter == null ||
+                                _typeFilter ==
+                                    CalendarSourceType.anniversary)) ...[
+                          const SizedBox(height: HubSpacing.md),
+                          _buildNextAnnivBanner(
+                            listCtx,
+                            state,
+                            nextAnniv,
+                            isSplit: true,
+                            activeDetailId: activeDetail?.id,
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
+                  detailPane: Builder(
+                    builder: (detailCtx) => SingleChildScrollView(
+                      physics: AppTheme.scrollPhysics,
+                      padding: hubPagePadding(detailCtx, top: 8, bottom: 28),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (activeDetail != null) ...[
+                            UnifiedCalendarItemDetailBody(
+                              state: state,
+                              item: activeDetail,
+                              embedded: true,
+                              onEditCustomEvent: (ev) =>
+                                  _showAddOrEditEventDialog(
+                                context,
+                                state,
+                                existing: ev,
+                              ),
+                              onJumpToDateOnCalendar:
+                                  activeDetail.date.year !=
+                                              _selectedDate.year ||
+                                          activeDetail.date.month !=
+                                              _selectedDate.month ||
+                                          activeDetail.date.day !=
+                                              _selectedDate.day
+                                      ? () {
+                                          final dt = DateTime(
+                                            activeDetail!.date.year,
+                                            activeDetail.date.month,
+                                            activeDetail.date.day,
+                                          );
+                                          setState(() {
+                                            _selectedDate = dt;
+                                            _focusedMonth = DateTime(
+                                              dt.year,
+                                              dt.month,
+                                              1,
+                                            );
+                                          });
+                                        }
+                                      : null,
+                              onClose: () => setState(() {
+                                _selectedItemId = null;
+                                _selectedFallbackItem = null;
+                              }),
+                            ),
+                            const SizedBox(height: HubSpacing.md),
+                          ],
+                          ..._buildAgendaSections(
+                            detailCtx,
+                            state,
+                            overdue: overdue,
+                            dayItems: dayItems,
+                            weekItems: weekItems,
+                            dayOpen: dayOpen,
+                            selectedLunar: selectedLunar,
+                            weekStart: weekStart,
+                            weekEnd: weekEnd,
+                            isSplit: true,
+                            activeDetailId: activeDetail?.id,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              : SingleChildScrollView(
+                  controller: widget.scrollController,
+                  physics: AppTheme.scrollPhysics,
+                  padding: hubPagePadding(
+                    context,
+                    top: 8,
+                    bottom: HubSpacing.fabSafe,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 1. Space Filter Bar ([All icon] | Cá nhân | Gia đình | Dòng họ)
+                      HubSpaceFilterBar(
+                        state: state,
+                        selectedSpace: _spaceFilter,
+                        allTooltip: 'Tất cả không gian',
+                        onChanged: (sp) => setState(() => _spaceFilter = sp),
+                      ),
+                      if (_spaceFilter == AppSpace.clan && !state.hasClan) ...[
+                        const SizedBox(height: HubSpacing.sm),
+                        const ClanStartPanel(),
+                      ],
+                      const SizedBox(height: HubSpacing.xs),
 
+                      // 2. Week / Month Calendar Card (with horizontal swipe)
+                      _buildCalendarCard(
+                        context,
+                        state,
+                        weekStart: weekStart,
+                        weekEnd: weekEnd,
+                        selectedLunar: selectedLunar,
+                        selectedSolarTerm: selectedSolarTerm,
+                      ),
+
+                      const SizedBox(height: HubSpacing.sm),
+
+                      // 3. Category Filter Chips
+                      _buildTypeFilterChips(isSplit: false),
+                      const SizedBox(height: HubSpacing.sm),
+
+                      // 4 & 5. Overdue + Selected Day Agenda + Full Week Overview
+                      ..._buildAgendaSections(
+                        context,
+                        state,
+                        overdue: overdue,
+                        dayItems: dayItems,
+                        weekItems: weekItems,
+                        dayOpen: dayOpen,
+                        selectedLunar: selectedLunar,
+                        weekStart: weekStart,
+                        weekEnd: weekEnd,
+                        isSplit: false,
+                      ),
+
+                      // 6. Next Clan Anniversary Banner (opens rich detail sheet with Burial GPS, Prayer & RSVP)
+                      if (nextAnniv != null &&
+                          (_spaceFilter == null ||
+                              _spaceFilter == AppSpace.clan) &&
+                          (_typeFilter == null ||
+                              _typeFilter ==
+                                  CalendarSourceType.anniversary)) ...[
+                        const SizedBox(height: HubSpacing.md),
+                        _buildNextAnnivBanner(
+                          context,
+                          state,
+                          nextAnniv,
+                          isSplit: false,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+        );
+      },
+    );
+  }
+
+  Widget _buildCalendarCard(
+    BuildContext context,
+    FamilyHubState state, {
+    required DateTime weekStart,
+    required DateTime weekEnd,
+    required LunarDate selectedLunar,
+    required String selectedSolarTerm,
+  }) {
+    return SoftSurfaceCard(
+      padding: const EdgeInsets.fromLTRB(
+        HubSpacing.md,
+        HubSpacing.md,
+        HubSpacing.md,
+        HubSpacing.md,
+      ),
+      child: Column(
+        children: [
+          // Header: Month/Week range + Today + Week/Month switch
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Lùi lại',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.chevron_left_rounded),
+                onPressed: () =>
+                    _isWeekView ? _shiftWeek(-1) : _shiftMonth(-1),
+              ),
+              Expanded(
+                child: Column(
+                  children: [
+                    Text(
+                      _isWeekView
+                          ? 'Tuần ${weekStart.day}/${weekStart.month} – ${weekEnd.day}/${weekEnd.month}/${weekEnd.year}'
+                          : 'Tháng ${_focusedMonth.month} / ${_focusedMonth.year}',
+                      style: TextStyle(
+                        fontSize: HubFontSize.body,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.ink(context),
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(height: HubSpacing.xxs),
+                    Text(
+                      '${selectedLunar.fullLabel} · tiết $selectedSolarTerm',
+                      style: TextStyle(
+                        fontSize: HubFontSize.caption,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.onTintAmber(context),
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Tiếp theo',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.chevron_right_rounded),
+                onPressed: () =>
+                    _isWeekView ? _shiftWeek(1) : _shiftMonth(1),
+              ),
+            ],
+          ),
+          const SizedBox(height: HubSpacing.xs),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              ActionChip(
+                visualDensity: VisualDensity.compact,
+                avatar: const Icon(Icons.today_rounded, size: 15),
+                label: const Text(
+                  'Hôm nay',
+                  style: TextStyle(
+                    fontSize: HubFontSize.caption,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onPressed: _jumpToToday,
+              ),
+              SizedBox(
+                width: 168,
+                child: HubSegmentedBar<bool>(
+                  items: const [
+                    (value: true, label: 'Tuần', icon: null),
+                    (value: false, label: 'Tháng', icon: null),
+                  ],
+                  value: _isWeekView,
+                  onChanged: (v) => setState(() => _isWeekView = v),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: HubSpacing.sm),
 
-          // 3. Category Filter Chips
+          // Weekday headers
+          const Row(
+            children: [
+              _WeekdayLabel('T2'),
+              _WeekdayLabel('T3'),
+              _WeekdayLabel('T4'),
+              _WeekdayLabel('T5'),
+              _WeekdayLabel('T6'),
+              _WeekdayLabel('T7', isWeekend: true),
+              _WeekdayLabel('CN', isWeekend: true),
+            ],
+          ),
+          const SizedBox(height: HubSpacing.xs),
+
+          // Calendar grid: swipe left/right to navigate weeks or months
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragEnd: (details) {
+              final vx = details.primaryVelocity ?? 0;
+              if (vx.abs() < 220) return;
+              final delta = vx < 0 ? 1 : -1;
+              if (_isWeekView) {
+                _shiftWeek(delta);
+              } else {
+                _shiftMonth(delta);
+              }
+            },
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              child: KeyedSubtree(
+                key: ValueKey<String>(
+                  _isWeekView
+                      ? 'w_${weekStart.year}_${weekStart.month}_${weekStart.day}'
+                      : 'm_${_focusedMonth.year}_${_focusedMonth.month}',
+                ),
+                child: _isWeekView
+                    ? _buildWeekStrip(context, state, weekStart)
+                    : _buildMonthGrid(context, state),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTypeFilterChips({required bool isSplit}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (isSplit)
+          Wrap(
+            spacing: HubSpacing.xs,
+            runSpacing: HubSpacing.xs,
+            children: [
+              _typeChip(null, 'Tất cả lịch'),
+              for (final t in CalendarSourceType.values) _typeChip(t, t.label),
+            ],
+          )
+        else
           SizedBox(
             height: 34,
             child: ListView(
@@ -337,249 +594,289 @@ class _CalendarScreenState extends State<CalendarScreen> {
               children: [
                 _typeChip(null, 'Tất cả lịch'),
                 const SizedBox(width: HubSpacing.xs),
-                ...CalendarSourceType.values.map((t) => Padding(
-                      padding: const EdgeInsets.only(right: HubSpacing.xs),
-                      child: _typeChip(t, t.label),
-                    )),
+                ...CalendarSourceType.values.map(
+                  (t) => Padding(
+                    padding: const EdgeInsets.only(right: HubSpacing.xs),
+                    child: _typeChip(t, t.label),
+                  ),
+                ),
               ],
             ),
           ),
-
-          if (_typeFilter == CalendarSourceType.anniversary) ...[
-            const SizedBox(height: HubSpacing.xs),
-            HubSegmentedBar<String>(
-              value: _sideFilter ?? '',
-              items: const [
-                (value: '', label: 'Tất cả', icon: null),
-                (value: 'noi', label: 'Bên Nội', icon: null),
-                (value: 'ngoai', label: 'Bên Ngoại', icon: null),
-              ],
-              onChanged: (v) =>
-                  setState(() => _sideFilter = v.isEmpty ? null : v),
-            ),
-          ],
-          const SizedBox(height: HubSpacing.sm),
-
-          // Past due and not done (last 30 days).
-          Builder(builder: (_) {
-            final overdue = state.overdueCalendarItems(spaceFilter: _spaceFilter);
-            if (overdue.isEmpty) return const SizedBox.shrink();
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SectionHeader(title: 'Quá hạn (${overdue.length})'),
-                const SizedBox(height: HubSpacing.xs),
-                for (final item in overdue)
-                  _buildCalendarItemCard(context, state, item, showDateBadge: true),
-                const SizedBox(height: HubSpacing.sm),
-              ],
-            );
-          }),
-
-          // 4. Selected Day Agenda
-          SectionHeader(
-            title:
-                'Ngày ${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year} (${dayItems.length})',
-            trailing: Text(
-              selectedLunar.shortLabel,
-              style: TextStyle(
-                fontSize: HubFontSize.caption,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.onTintAmber(context),
-              ),
-            ),
-          ),
+        if (_typeFilter == CalendarSourceType.anniversary) ...[
           const SizedBox(height: HubSpacing.xs),
+          HubSegmentedBar<String>(
+            value: _sideFilter ?? '',
+            items: const [
+              (value: '', label: 'Tất cả', icon: null),
+              (value: 'noi', label: 'Bên Nội', icon: null),
+              (value: 'ngoai', label: 'Bên Ngoại', icon: null),
+            ],
+            onChanged: (v) =>
+                setState(() => _sideFilter = v.isEmpty ? null : v),
+          ),
+        ],
+      ],
+    );
+  }
 
-          if (dayItems.isEmpty)
-            SoftSurfaceCard(
-              padding: const EdgeInsets.all(HubSpacing.md),
-              child: Row(
-                children: [
-                  const SoftIconBadge(
-                    icon: Icons.event_available_rounded,
-                    color: AppTheme.primaryEmerald,
-                    size: 42,
-                  ),
-                  const SizedBox(width: HubSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Không có lịch nào trong ngày này',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: HubFontSize.small,
-                            color: AppTheme.ink(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+  List<Widget> _buildAgendaSections(
+    BuildContext context,
+    FamilyHubState state, {
+    required List<UnifiedCalendarItem> overdue,
+    required List<UnifiedCalendarItem> dayItems,
+    required List<UnifiedCalendarItem> weekItems,
+    required bool dayOpen,
+    required LunarDate selectedLunar,
+    required DateTime weekStart,
+    required DateTime weekEnd,
+    required bool isSplit,
+    String? activeDetailId,
+  }) {
+    return [
+      if (overdue.isNotEmpty)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SectionHeader(title: 'Quá hạn (${overdue.length})'),
+            const SizedBox(height: HubSpacing.xs),
+            for (final item in overdue)
+              _buildCalendarItemCard(
+                context,
+                state,
+                item,
+                showDateBadge: true,
+                isSplit: isSplit,
+                selected: isSplit && activeDetailId == item.id,
               ),
-            )
-          else
-          ...[
-            ...(dayOpen || dayItems.length <= _kDayFold + 1
-                    ? dayItems
-                    : dayItems.take(_kDayFold))
-                .map((item) => _buildCalendarItemCard(
-                      context,
-                      state,
-                      item,
-                      showDateBadge: false,
-                    )),
-            if (dayItems.length > _kDayFold + 1)
-              Center(
-                child: TextButton.icon(
-                  icon: Icon(
-                    dayOpen ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-                    size: 18,
-                  ),
-                  label: Text(dayOpen
-                      ? 'Thu gọn'
-                      : 'Xem thêm ${dayItems.length - _kDayFold} mục'),
-                  onPressed: () {
-                    HubHaptics.selection();
-                    setState(() => _openDay = dayOpen ? null : _selectedDate);
-                  },
+            const SizedBox(height: HubSpacing.sm),
+          ],
+        ),
+      SectionHeader(
+        title:
+            'Ngày ${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year} (${dayItems.length})',
+        trailing: Text(
+          selectedLunar.shortLabel,
+          style: TextStyle(
+            fontSize: HubFontSize.caption,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.onTintAmber(context),
+          ),
+        ),
+      ),
+      const SizedBox(height: HubSpacing.xs),
+      if (dayItems.isEmpty)
+        SoftSurfaceCard(
+          padding: const EdgeInsets.all(HubSpacing.md),
+          child: Row(
+            children: [
+              const SoftIconBadge(
+                icon: Icons.event_available_rounded,
+                color: AppTheme.primaryEmerald,
+                size: 42,
+              ),
+              const SizedBox(width: HubSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Không có lịch nào trong ngày này',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: HubFontSize.small,
+                        color: AppTheme.ink(context),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-          ],
-
-          // 5. Full Week Overview List (so user sees entire week at a glance!)
-          const SizedBox(height: HubSpacing.md),
-          KeyedSubtree(
-            key: _weekSummaryKey,
-            child: SectionHeader(
-              title:
-                  'Tổng hợp trong tuần (${weekStart.day}/${weekStart.month} – ${weekEnd.day}/${weekEnd.month})',
-              trailing: StatusPill(
-                label: '${weekItems.length} mục',
-                backgroundColor: AppTheme.tintSky(context),
-                textColor: AppTheme.onTintSky(context),
-                fontSize: HubFontSize.caption,
+            ],
+          ),
+        )
+      else ...[
+        ...(dayOpen || dayItems.length <= _kDayFold + 1
+                ? dayItems
+                : dayItems.take(_kDayFold))
+            .map(
+          (item) => _buildCalendarItemCard(
+            context,
+            state,
+            item,
+            showDateBadge: false,
+            isSplit: isSplit,
+            selected: isSplit && activeDetailId == item.id,
+          ),
+        ),
+        if (dayItems.length > _kDayFold + 1)
+          Center(
+            child: TextButton.icon(
+              icon: Icon(
+                dayOpen
+                    ? Icons.expand_less_rounded
+                    : Icons.expand_more_rounded,
+                size: 18,
               ),
+              label: Text(
+                dayOpen
+                    ? 'Thu gọn'
+                    : 'Xem thêm ${dayItems.length - _kDayFold} mục',
+              ),
+              onPressed: () {
+                HubHaptics.selection();
+                setState(() => _openDay = dayOpen ? null : _selectedDate);
+              },
             ),
           ),
-          const SizedBox(height: HubSpacing.xs),
-          if (weekItems.isEmpty)
-            SoftSurfaceCard(
-              padding: const EdgeInsets.all(HubSpacing.md),
-              child: Text(
-                'Tuần này chưa có lịch.',
-                style:
-                    TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context)),
-              ),
-            )
-          else
-            ...weekItems.map((item) => _buildCalendarItemCard(
-                  context,
-                  state,
-                  item,
-                  showDateBadge: true,
-                )),
-
-          // 6. Next Clan Anniversary Banner (opens rich detail sheet with Burial GPS, Prayer & RSVP)
-          if (nextAnniv != null &&
-              (_spaceFilter == null || _spaceFilter == AppSpace.clan) &&
-              (_typeFilter == null ||
-                  _typeFilter == CalendarSourceType.anniversary)) ...[
-            const SizedBox(height: HubSpacing.md),
-            SoftSurfaceCard(
-              padding: const EdgeInsets.all(HubSpacing.md),
-              color: AppTheme.tintAmber(context),
-              border: Border.all(
-                  color: AppTheme.primaryAmber.withValues(alpha: 0.4)),
-              onTap: () {
-                HubHaptics.selection();
-                final dt = nextAnniv.solarDate.toDateTime();
-                final annivItem = UnifiedCalendarItem(
-                  id: 'u_anniv_${nextAnniv.member.id}_${dt.year}',
-                  sourceId: nextAnniv.member.id,
-                  sourceType: CalendarSourceType.anniversary,
-                  space: AppSpace.clan,
-                  date: dt,
-                  title:
-                      'Giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})',
-                  subtitle: nextAnniv.member.biography.isNotEmpty
-                      ? nextAnniv.member.biography
-                      : '${nextAnniv.member.branch}',
-                  lunarLabel:
-                      '${nextAnniv.member.deathAnniversaryLunar} • ${daysLeftLabel(nextAnniv.daysUntil)}',
-                  heritageKeyword: 'Giỗ',
-                  burialMemberId: nextAnniv.member.id,
-                );
-                showUnifiedCalendarItemDetailSheet(
-                  context,
-                  state,
-                  annivItem,
-                  onJumpToDateOnCalendar: () {
-                    setState(() {
-                      _selectedDate = dt;
-                      _focusedMonth = DateTime(dt.year, dt.month, 1);
-                    });
-                    if (widget.scrollController != null &&
-                        widget.scrollController!.hasClients) {
-                      widget.scrollController!.animateTo(
-                        0,
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeOutCubic,
-                      );
-                    }
-                  },
-                );
-              },
-              child: Row(
-                children: [
-                  SoftIconBadge(
-                    icon: Icons.local_fire_department_rounded,
-                    color: AppTheme.onTintAmber(context),
-                    size: 44,
-                  ),
-                  const SizedBox(width: HubSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'NGÀY GIỖ SẮP TỚI',
-                          style: TextStyle(
-                            fontSize: HubFontSize.caption,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.6,
-                            color: AppTheme.onTintAmber(context),
-                          ),
-                        ),
-                        const SizedBox(height: HubSpacing.xxs),
-                        Text(
-                          'Giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: HubFontSize.small,
-                            color: AppTheme.ink(context),
-                          ),
-                        ),
-                        Text(
-                          '${nextAnniv.solarDate.formatted} (Âm ${nextAnniv.member.deathAnniversaryLunar}) • ${daysLeftLabel(nextAnniv.daysUntil)}',
-                          style: TextStyle(
-                            fontSize: HubFontSize.caption,
-                            color: AppTheme.muted(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.chevron_right_rounded,
-                      color: AppTheme.onTintAmber(context)),
-                ],
-              ),
-            ),
-          ],
-        ],
+      ],
+      const SizedBox(height: HubSpacing.md),
+      KeyedSubtree(
+        key: _weekSummaryKey,
+        child: SectionHeader(
+          title:
+              'Tổng hợp trong tuần (${weekStart.day}/${weekStart.month} – ${weekEnd.day}/${weekEnd.month})',
+          trailing: StatusPill(
+            label: '${weekItems.length} mục',
+            backgroundColor: AppTheme.tintSky(context),
+            textColor: AppTheme.onTintSky(context),
+            fontSize: HubFontSize.caption,
+          ),
         ),
+      ),
+      const SizedBox(height: HubSpacing.xs),
+      if (weekItems.isEmpty)
+        SoftSurfaceCard(
+          padding: const EdgeInsets.all(HubSpacing.md),
+          child: Text(
+            'Tuần này chưa có lịch.',
+            style: TextStyle(
+              fontSize: HubFontSize.small,
+              color: AppTheme.muted(context),
+            ),
+          ),
+        )
+      else
+        ...weekItems.map(
+          (item) => _buildCalendarItemCard(
+            context,
+            state,
+            item,
+            showDateBadge: true,
+            isSplit: isSplit,
+            selected: isSplit && activeDetailId == item.id,
+          ),
+        ),
+    ];
+  }
+
+  Widget _buildNextAnnivBanner(
+    BuildContext context,
+    FamilyHubState state,
+    ({ClanMember member, SolarDate solarDate, int daysUntil}) nextAnniv, {
+    required bool isSplit,
+    String? activeDetailId,
+  }) {
+    final dt = nextAnniv.solarDate.toDateTime();
+    final annivItem = UnifiedCalendarItem(
+      id: 'u_anniv_${nextAnniv.member.id}_${dt.year}',
+      sourceId: nextAnniv.member.id,
+      sourceType: CalendarSourceType.anniversary,
+      space: AppSpace.clan,
+      date: dt,
+      title: 'Giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})',
+      subtitle: nextAnniv.member.biography.isNotEmpty
+          ? nextAnniv.member.biography
+          : nextAnniv.member.branch,
+      lunarLabel:
+          '${nextAnniv.member.deathAnniversaryLunar} • ${daysLeftLabel(nextAnniv.daysUntil)}',
+      heritageKeyword: 'Giỗ',
+      burialMemberId: nextAnniv.member.id,
+    );
+    final selected = isSplit && activeDetailId == annivItem.id;
+
+    return SoftSurfaceCard(
+      padding: const EdgeInsets.all(HubSpacing.md),
+      color: AppTheme.tintAmber(context),
+      border: Border.all(
+        color: selected
+            ? AppTheme.primaryAmber
+            : AppTheme.primaryAmber.withValues(alpha: 0.4),
+        width: selected ? 1.6 : 1.0,
+      ),
+      onTap: () {
+        HubHaptics.selection();
+        if (isSplit) {
+          setState(() {
+            _selectedItemId = annivItem.id;
+            _selectedFallbackItem = annivItem;
+          });
+          return;
+        }
+        showUnifiedCalendarItemDetailSheet(
+          context,
+          state,
+          annivItem,
+          onJumpToDateOnCalendar: () {
+            setState(() {
+              _selectedDate = dt;
+              _focusedMonth = DateTime(dt.year, dt.month, 1);
+            });
+            if (widget.scrollController != null &&
+                widget.scrollController!.hasClients) {
+              widget.scrollController!.animateTo(
+                0,
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOutCubic,
+              );
+            }
+          },
+        );
+      },
+      child: Row(
+        children: [
+          SoftIconBadge(
+            icon: Icons.local_fire_department_rounded,
+            color: AppTheme.onTintAmber(context),
+            size: 44,
+          ),
+          const SizedBox(width: HubSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'NGÀY GIỖ SẮP TỚI',
+                  style: TextStyle(
+                    fontSize: HubFontSize.caption,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                    color: AppTheme.onTintAmber(context),
+                  ),
+                ),
+                const SizedBox(height: HubSpacing.xxs),
+                Text(
+                  'Giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: HubFontSize.small,
+                    color: AppTheme.ink(context),
+                  ),
+                ),
+                Text(
+                  '${nextAnniv.solarDate.formatted} (Âm ${nextAnniv.member.deathAnniversaryLunar}) • ${daysLeftLabel(nextAnniv.daysUntil)}',
+                  style: TextStyle(
+                    fontSize: HubFontSize.caption,
+                    color: AppTheme.muted(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            Icons.chevron_right_rounded,
+            color: AppTheme.onTintAmber(context),
+          ),
+        ],
       ),
     );
   }
@@ -611,61 +908,65 @@ class _CalendarScreenState extends State<CalendarScreen> {
         final dotSpaces = items.map((e) => e.space).toSet().take(3).toList();
 
         return Expanded(
-          child: GestureDetector(
-            onTap: () => setState(() {
-              _selectedDate = day;
-              _focusedMonth = DateTime(day.year, day.month, 1);
-            }),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              margin: const EdgeInsets.symmetric(horizontal: 2),
-              padding: const EdgeInsets.symmetric(vertical: HubSpacing.sm),
-              decoration: BoxDecoration(
-                color: selected
-                    ? AppTheme.primaryEmerald
-                    : (isToday
-                        ? AppTheme.primaryEmerald.withValues(alpha: 0.12)
-                        : Colors.transparent),
-                borderRadius: HubRadius.smAll,
-                border: isToday && !selected
-                    ? Border.all(color: AppTheme.primaryEmerald, width: 1.3)
-                    : null,
-              ),
-              child: Column(
-                children: [
-                  Text(
-                    '${day.day}',
-                    style: TextStyle(
-                      fontSize: HubFontSize.body,
-                      fontWeight: FontWeight.w700,
-                      color: selected
-                          ? Colors.white
-                          : (day.weekday >= 6
-                              ? AppTheme.loveRoseDark
-                              : AppTheme.ink(context)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: HubClickable(
+              borderRadius: HubRadius.smAll,
+              onTap: () => setState(() {
+                _selectedDate = day;
+                _focusedMonth = DateTime(day.year, day.month, 1);
+              }),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                margin: EdgeInsets.zero,
+                padding: const EdgeInsets.symmetric(vertical: HubSpacing.sm),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? AppTheme.primaryEmerald
+                      : (isToday
+                          ? AppTheme.primaryEmerald.withValues(alpha: 0.12)
+                          : Colors.transparent),
+                  borderRadius: HubRadius.smAll,
+                  border: isToday && !selected
+                      ? Border.all(color: AppTheme.primaryEmerald, width: 1.3)
+                      : null,
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      '${day.day}',
+                      style: TextStyle(
+                        fontSize: HubFontSize.body,
+                        fontWeight: FontWeight.w700,
+                        color: selected
+                            ? Colors.white
+                            : (day.weekday >= 6
+                                ? AppTheme.loveRoseDark
+                                : AppTheme.ink(context)),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: HubSpacing.xxs),
-                  Text(
-                    lunar.day == 1 ? '${lunar.day}/${lunar.month}' : '${lunar.day}',
-                    style: TextStyle(
-                      fontSize: HubFontSize.caption,
-                      fontWeight: lunar.day == 1 || lunar.day == 15
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                      color: selected
-                          ? Colors.white.withValues(alpha: 0.9)
-                          : (lunar.day == 1 || lunar.day == 15
-                              ? AppTheme.primaryAmberDark
-                              : AppTheme.muted(context)),
+                    const SizedBox(height: HubSpacing.xxs),
+                    Text(
+                      lunar.day == 1 ? '${lunar.day}/${lunar.month}' : '${lunar.day}',
+                      style: TextStyle(
+                        fontSize: HubFontSize.caption,
+                        fontWeight: lunar.day == 1 || lunar.day == 15
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: selected
+                            ? Colors.white.withValues(alpha: 0.9)
+                            : (lunar.day == 1 || lunar.day == 15
+                                ? AppTheme.primaryAmberDark
+                                : AppTheme.muted(context)),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: HubSpacing.xxs),
-                  SizedBox(
-                    height: 10,
-                    child: _dayMarks(state, dotSpaces, items.length, selected, 5),
-                  ),
-                ],
+                    const SizedBox(height: HubSpacing.xxs),
+                    SizedBox(
+                      height: 10,
+                      child: _dayMarks(state, dotSpaces, items.length, selected, 5),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -713,49 +1014,53 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   items.map((e) => e.space).toSet().take(3).toList();
 
               return Expanded(
-                child: GestureDetector(
-                  onTap: () => setState(() => _selectedDate = day),
-                  child: Container(
-                    height: 48,
-                    margin: const EdgeInsets.all(1.5),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? AppTheme.primaryEmerald
-                          : (isToday
-                              ? AppTheme.primaryEmerald.withValues(alpha: 0.12)
-                              : Colors.transparent),
-                      borderRadius: HubRadius.xsAll,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          '$dayNum',
-                          style: TextStyle(
-                            fontSize: HubFontSize.small,
-                            fontWeight: FontWeight.w700,
-                            color: selected
-                                ? Colors.white
-                                : AppTheme.ink(context),
+                child: Padding(
+                  padding: const EdgeInsets.all(1.5),
+                  child: HubClickable(
+                    borderRadius: HubRadius.xsAll,
+                    onTap: () => setState(() => _selectedDate = day),
+                    child: Container(
+                      height: 48,
+                      margin: EdgeInsets.zero,
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? AppTheme.primaryEmerald
+                            : (isToday
+                                ? AppTheme.primaryEmerald.withValues(alpha: 0.12)
+                                : Colors.transparent),
+                        borderRadius: HubRadius.xsAll,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            '$dayNum',
+                            style: TextStyle(
+                              fontSize: HubFontSize.small,
+                              fontWeight: FontWeight.w700,
+                              color: selected
+                                  ? Colors.white
+                                  : AppTheme.ink(context),
+                            ),
                           ),
-                        ),
-                        Text(
-                          lunar.day == 1
-                              ? '${lunar.day}/${lunar.month}'
-                              : '${lunar.day}',
-                          style: TextStyle(
-                            fontSize: HubFontSize.caption,
-                            color: selected
-                                ? Colors.white70
-                                : AppTheme.muted(context),
+                          Text(
+                            lunar.day == 1
+                                ? '${lunar.day}/${lunar.month}'
+                                : '${lunar.day}',
+                            style: TextStyle(
+                              fontSize: HubFontSize.caption,
+                              color: selected
+                                  ? Colors.white70
+                                  : AppTheme.muted(context),
+                            ),
                           ),
-                        ),
-                        if (dotSpaces.isNotEmpty)
-                          SizedBox(
-                            height: 10,
-                            child: _dayMarks(state, dotSpaces, items.length, selected, 4),
-                          ),
-                      ],
+                          if (dotSpaces.isNotEmpty)
+                            SizedBox(
+                              height: 10,
+                              child: _dayMarks(state, dotSpaces, items.length, selected, 4),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -811,15 +1116,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
     // Selected = light tint + coloured text, no border (one selection look
     // across the app).
     final color = type?.color ?? Theme.of(context).colorScheme.primary;
-    return GestureDetector(
+    return HubClickable(
+      borderRadius: HubRadius.pillAll,
       onTap: () {
         HubHaptics.selection();
         setState(() => _typeFilter = type);
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
+        height: 34,
         padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
-        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected
               ? color.withValues(alpha: dark ? 0.24 : 0.14)
@@ -829,14 +1135,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
             color: selected ? Colors.transparent : AppTheme.border(context),
           ),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: HubFontSize.caption,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-            color: selected
-                ? AppTheme.accentText(context, color)
-                : AppTheme.muted(context),
+        child: Center(
+          widthFactor: 1.0,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: HubFontSize.caption,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+              color: selected
+                  ? AppTheme.accentText(context, color)
+                  : AppTheme.muted(context),
+            ),
           ),
         ),
       ),
@@ -848,6 +1157,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     FamilyHubState state,
     UnifiedCalendarItem item, {
     required bool showDateBadge,
+    bool isSplit = false,
+    bool selected = false,
   }) {
     final spaceColor = state.spaceSettings(item.space).accentColor;
     final typeColor = item.sourceType.color;
@@ -856,7 +1167,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
       padding: const EdgeInsets.only(bottom: HubSpacing.sm),
       child: SoftSurfaceCard(
         padding: const EdgeInsets.all(HubSpacing.md),
-        onTap: () => _showItemDetailSheet(context, state, item),
+        border: selected ? Border.all(color: typeColor, width: 1.5) : null,
+        onTap: isSplit
+            ? () {
+                HubHaptics.selection();
+                setState(() {
+                  _selectedItemId = item.id;
+                  _selectedFallbackItem = item;
+                });
+              }
+            : () => _showItemDetailSheet(context, state, item),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
