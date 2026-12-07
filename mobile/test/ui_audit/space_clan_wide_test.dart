@@ -83,6 +83,13 @@ void main() {
     expect(find.byType(MemberProfileBody), findsOneWidget);
     expect(t.getRect(find.text('Nhắn')).left, greaterThan(divX));
     expect(t.getRect(find.text('Gọi')).left, greaterThan(divX));
+    final selectedMat = t.widget<Material>(
+      find.ancestor(
+        of: find.widgetWithText(HubMemberRow, 'Trần Thị Mai'),
+        matching: find.byType(Material),
+      ).first,
+    );
+    expect(selectedMat.color, isNotNull);
   });
 
   testWidgets('1440x900 SpaceHubScreen Cá nhân: 2 cột hồ sơ và cài đặt cạnh nhau', (t) async {
@@ -120,6 +127,21 @@ void main() {
     );
     expect(callBtn, findsOneWidget);
     expect(t.getSize(callBtn).width, lessThanOrEqualTo(240));
+  });
+
+  testWidgets('1440x900 openMemberProfile đẩy MemberProfileScreen và Esc đóng lại', (t) async {
+    final state = createState(t, space: AppSpace.family);
+    setViewport(t, const Size(1440, 900));
+    await pumpHost(t, state, const Scaffold(body: SizedBox.shrink()));
+
+    final pushFuture = openMemberProfile(t.element(find.byType(Scaffold)), 'p_hoa');
+    await t.pumpAndSettle();
+    expect(find.byType(MemberProfileScreen), findsOneWidget);
+
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(find.byType(MemberProfileScreen), findsNothing);
+    await pushFuture;
   });
 
   testWidgets('1440x900 ClanFundScreen: 2 khung, nút tạo đợt ở cột trái, bấm đổi đợt phải và QR dialog', (t) async {

@@ -447,7 +447,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                       ],
                     );
                     if (!isSelected) return row;
-                    return ColoredBox(
+                    return Material(
                       color: AppTheme.tintSurface(rowCtx, famCfg.accentColor),
                       child: row,
                     );

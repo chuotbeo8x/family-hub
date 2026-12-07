@@ -39,8 +39,10 @@ class MemberProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final isSelf = _isSelfPerson(state, personId);
+    final canEscPop = context.hubUsesSplitView && Navigator.of(context).canPop();
     return HubEscShortcut(
-      enabled: context.hubUsesSplitView && Navigator.of(context).canPop(),
+      enabled: canEscPop,
+      trapFocusScope: canEscPop,
       onEscape: () => Navigator.of(context).maybePop(),
       child: Scaffold(
         backgroundColor: AppTheme.canvasColor(context),
