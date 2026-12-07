@@ -762,7 +762,10 @@ void main() {
         await t.tap(find.text('Tao khong gian'));
         await t.pumpAndSettle();
 
-        final swatches = find.byType(HubClickable);
+        final swatches = find.descendant(
+          of: find.byType(Wrap),
+          matching: find.byType(HubClickable),
+        );
         expect(swatches, findsNWidgets(6));
 
         final mouseRegion = t.widget<MouseRegion>(

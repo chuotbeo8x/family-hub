@@ -1665,7 +1665,7 @@ class _MessageComposerState extends State<MessageComposer> {
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent ||
+    if ((event is! KeyDownEvent && event is! KeyRepeatEvent) ||
         (event.logicalKey != LogicalKeyboardKey.enter &&
             event.logicalKey != LogicalKeyboardKey.numpadEnter)) {
       return KeyEventResult.ignored;
@@ -1688,6 +1688,9 @@ class _MessageComposerState extends State<MessageComposer> {
     final composing = _ctrl.value.composing;
     if (composing.isValid && !composing.isCollapsed) {
       return KeyEventResult.ignored;
+    }
+    if (event is KeyRepeatEvent) {
+      return KeyEventResult.handled;
     }
     _send();
     return KeyEventResult.handled;

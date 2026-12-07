@@ -841,7 +841,17 @@ final List<_ScreenDescriptor> _screens = [
         home: const InboxHubScreen(initialTab: 0),
       );
       await _tapFinder(t, find.byIcon(Icons.more_vert_rounded).first);
-      expect(find.text('Nhắc lại sau 30 phút'), findsOneWidget);
+      if (vp.size.width >= HubBreakpoints.expanded) {
+        expect(
+          find.descendant(
+            of: find.byType(Dialog),
+            matching: find.text('Nhắc lại sau 30 phút'),
+          ),
+          findsOneWidget,
+        );
+      } else {
+        expect(find.text('Nhắc lại sau 30 phút'), findsOneWidget);
+      }
     },
   ),
   _ScreenDescriptor(

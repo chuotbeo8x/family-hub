@@ -96,6 +96,20 @@ void main() {
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
     await t.pump();
     expect(sent.length, 1);
+
+    await t.enterText(field, 'Tin 2');
+    await t.pump();
+    await t.sendKeyDownEvent(LogicalKeyboardKey.enter);
+    await t.pump();
+    expect(sent.length, 2);
+    expect(ctrl.text, isEmpty);
+    final repeatHandled = await t.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+    await t.pump();
+    await t.sendKeyUpEvent(LogicalKeyboardKey.enter);
+    await t.pump();
+    expect(repeatHandled, isTrue);
+    expect(sent.length, 2);
+    expect(ctrl.text, isEmpty);
   });
 
   testWidgets('SeniorDashboardScreen 1440x900 & 390x844 textScale 1.6: 1 cot <= 720px, AppBar gon, nut 1 dong', (t) async {
