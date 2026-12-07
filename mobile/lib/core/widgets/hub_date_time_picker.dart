@@ -96,14 +96,14 @@ class HubDatePickerField extends StatelessWidget {
     var day = parsed?.day ?? 1;
     var month = parsed?.month ?? 1;
 
-    await showModalBottomSheet<void>(
+    await showHubAdaptiveSheet<void>(
       context: context,
+      dialogMaxWidth: 480,
+      sheetMaxWidth: HubBreakpoints.maxFormWidth,
       backgroundColor: AppTheme.cardColor(context),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
+          final isDialog = ctx.hubUsesDialogOverlay;
           final maxDay = DateTime(2024, month + 1, 0).day; // 2024 leap year allows 29/02
           if (day > maxDay) day = maxDay;
           return SafeArea(
@@ -113,15 +113,25 @@ class HubDatePickerField extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const HubSheetHandle(),
-                  const SizedBox(height: HubSpacing.sm),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: HubFontSize.title,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.ink(ctx),
-                    ),
+                  if (!isDialog) ...[
+                    const HubSheetHandle(),
+                    const SizedBox(height: HubSpacing.sm),
+                  ],
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: HubFontSize.title,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.ink(ctx),
+                          ),
+                        ),
+                      ),
+                      if (isDialog)
+                        CloseButton(onPressed: () => Navigator.of(ctx).pop()),
+                    ],
                   ),
                   const SizedBox(height: HubSpacing.sm),
                   Row(
