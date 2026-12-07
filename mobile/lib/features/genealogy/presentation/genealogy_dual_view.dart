@@ -2388,6 +2388,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                           }
                                         }),
                                         largeText: widget.largeText,
+                                        wideCards: isWide,
                                         onSelectMember: (m) =>
                                             _openMemberDetails(
                                           state,
@@ -2402,6 +2403,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                                             ? selectedMember?.id
                                             : null,
                                         largeText: widget.largeText,
+                                        wideCards: isWide,
                                         onSelectMember: (m) =>
                                             _openMemberDetails(
                                           state,

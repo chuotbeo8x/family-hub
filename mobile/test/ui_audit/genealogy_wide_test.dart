@@ -11,6 +11,7 @@ import 'package:family_hub/features/genealogy/widgets/ego_network_graph_widget.d
 import 'package:family_hub/features/genealogy/widgets/patrilineal_tree_widget.dart';
 import 'package:family_hub/features/hub/presentation/space_hub_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -255,4 +256,57 @@ void main() {
       expect(find.byType(HubSheetHandle), findsOneWidget);
     },
   );
+
+  // L-008 #3: tu 840px the gia pha rong hon, ten hien du tren mot dong.
+  Finder inTree(Finder f) => find.descendant(of: find.byType(PatrilinealTreeWidget), matching: f);
+
+  double cardWidth(WidgetTester t, String name) => t
+      .getSize(find.ancestor(of: inTree(find.text(name)).first, matching: find.byType(HubClickable)).first)
+      .width;
+
+  void expectNoTruncation(WidgetTester t, Type graph) {
+    final paragraphs = t.renderObjectList<RenderParagraph>(
+      find.descendant(of: find.byType(graph), matching: find.byType(RichText)),
+    );
+    expect(paragraphs, isNotEmpty);
+    for (final p in paragraphs) {
+      expect(p.didExceedMaxLines, isFalse, reason: 'bi cat: "${p.text.toPlainText()}"');
+    }
+  }
+
+  for (final size in const [Size(1440, 900), Size(1180, 820)]) {
+    testWidgets('${size.width.toInt()}: the gia pha rong ${PatrilinealTreeWidget.wideCardWidth.toInt()}px, ten khong bi cat, co tooltip ten day du',
+        (t) async {
+      setViewport(t, size);
+      final state = createState(t);
+      await pumpHost(t, state, GenealogyDualView(state: state.genealogy), ValueKey('gen-wide-$size'));
+
+      expect(t.widget<PatrilinealTreeWidget>(find.byType(PatrilinealTreeWidget)).wideCards, isTrue);
+      expect(cardWidth(t, 'Nguyễn Khắc Cường'), PatrilinealTreeWidget.wideCardWidth);
+      expectNoTruncation(t, PatrilinealTreeWidget);
+      for (final name in ['Nguyễn Khắc Khởi', 'Nguyễn Khắc Trưởng', 'Nguyễn Khắc Cường', 'Trần Thị Mai']) {
+        final tip = find.ancestor(of: inTree(find.text(name)).first, matching: find.byType(Tooltip)).first;
+        expect(t.widget<Tooltip>(tip).message, name);
+      }
+
+      await t.tap(find.text('Mạng lưới 360°').first);
+      await t.pumpAndSettle();
+      expect(t.widget<EgoNetworkGraphWidget>(find.byType(EgoNetworkGraphWidget)).wideCards, isTrue);
+      expectNoTruncation(t, EgoNetworkGraphWidget);
+      expect(
+        find.descendant(of: find.byType(EgoNetworkGraphWidget), matching: find.byType(Tooltip)),
+        findsWidgets,
+      );
+    });
+  }
+
+  testWidgets('390x844: the gia pha giu 192px va khong them Tooltip', (t) async {
+    setViewport(t, const Size(390, 844));
+    final state = createState(t);
+    await pumpHost(t, state, GenealogyDualView(state: state.genealogy), const ValueKey('gen-390-cards'));
+
+    expect(t.widget<PatrilinealTreeWidget>(find.byType(PatrilinealTreeWidget)).wideCards, isFalse);
+    expect(cardWidth(t, 'Nguyễn Khắc Cường'), 192.0);
+    expect(inTree(find.byType(Tooltip)), findsNothing);
+  });
 }

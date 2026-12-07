@@ -752,7 +752,7 @@ void main() {
     );
 
     testWidgets(
-      '1180x820: chip dang chon trong _buildWideFilterChip khong co vien (Colors.transparent)',
+      '1180x820: chip dang chon trong HubWideSpaceFilterBar khong co vien (Colors.transparent)',
       (t) async {
         setViewport(t, const Size(1180, 820));
         final state = createSampleState(t);

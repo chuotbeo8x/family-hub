@@ -27,6 +27,15 @@ class PatrilinealTreeWidget extends StatelessWidget {
   final Set<String> collapsedIds;
   final void Function(String id)? onToggleCollapse;
 
+  /// Wide screens (>= 840px): wider cards so names fit on one line, and a
+  /// tooltip with the full name on hover. Phones keep the 192px cards.
+  final bool wideCards;
+
+  /// Smallest widths where every name and line in the sample tree fits on
+  /// one line (selected border included).
+  static const double wideCardWidth = 224.0;
+  static const double wideCardWidthLarge = 244.0;
+
   const PatrilinealTreeWidget({
     super.key,
     this.members = const [],
@@ -39,6 +48,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
     this.hideDivorced = false,
     this.collapsedIds = const {},
     this.onToggleCollapse,
+    this.wideCards = false,
   });
 
   /// Everyone below [id] in the tree.
@@ -123,7 +133,9 @@ class PatrilinealTreeWidget extends StatelessWidget {
   }) {
     if (!visited.add(node.id)) return const SizedBox.shrink();
     final children = GenealogyState.sortSiblings(all.where((m) => m.parentId == node.id).toList());
-    final cardWidth = largeText ? 216.0 : 192.0;
+    final cardWidth = wideCards
+        ? (largeText ? wideCardWidthLarge : wideCardWidth)
+        : (largeText ? 216.0 : 192.0);
     final folded = collapsedIds.contains(node.id);
     final lineColor = AppTheme.isDark(context) ? AppTheme.inkSecondary : AppTheme.darkInkMuted;
     // With two or more wives, each child is marked in its mother's colour.
@@ -272,7 +284,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
                 ? AppTheme.coloredShadow(AppTheme.primaryDeepPine)
                 : (dark ? const [] : AppTheme.softShadow),
           ),
-          child: HubClickable(
+          child: _maybeTooltip(member.name, HubClickable(
             borderRadius: HubRadius.mdAll,
             onTap: onSelectMember == null ? null : () => onSelectMember!(member),
             child: Container(
@@ -398,7 +410,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
               ),
               for (final mar in marriages.take(3)) ...[
                 const SizedBox(height: HubSpacing.xs),
-                HubClickable(
+                _maybeTooltip(mar.person.name, HubClickable(
                   borderRadius: HubRadius.xsAll,
                   onTap: onSelectMember == null
                       ? null
@@ -413,16 +425,22 @@ class PatrilinealTreeWidget extends StatelessWidget {
                     selected: selectedMemberId != null &&
                         selectedMemberId == mar.person.id,
                   ),
-                ),
+                )),
               ],
             ],
           ),
         ),
-          ),
+          )),
         ),
       ),
     );
   }
+
+  /// Full name on hover, only on wide screens (the card already has its
+  /// own semantics label).
+  Widget _maybeTooltip(String name, Widget child) => wideCards
+      ? Tooltip(message: name, excludeFromSemantics: true, child: child)
+      : child;
 }
 
 /// One child's share of the connector: a piece of the horizontal bar

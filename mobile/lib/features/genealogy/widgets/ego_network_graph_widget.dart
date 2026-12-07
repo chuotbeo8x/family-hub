@@ -12,6 +12,15 @@ class EgoNetworkGraphWidget extends StatelessWidget {
   final void Function(ClanMember member)? onSelectMember;
   final bool largeText;
 
+  /// Wide screens (>= 840px): wider satellites so names fit on one line,
+  /// a bigger orbit to keep them apart, and a full-name tooltip on hover.
+  final bool wideCards;
+
+  /// Smallest satellite widths where every name in the sample fits on one
+  /// line (selected border included); phones keep 116px.
+  static const double wideSatelliteWidth = 148.0;
+  static const double wideSatelliteWidthLarge = 160.0;
+
   const EgoNetworkGraphWidget({
     super.key,
     this.members = const [],
@@ -19,6 +28,7 @@ class EgoNetworkGraphWidget extends StatelessWidget {
     this.selectedMemberId,
     this.onSelectMember,
     this.largeText = false,
+    this.wideCards = false,
   });
 
   ClanMember? _findById(String? id) {
@@ -90,9 +100,18 @@ class EgoNetworkGraphWidget extends StatelessWidget {
       ));
     }
 
-    final canvasSize = largeText ? 540.0 : 480.0;
+    // Wide: orbit grows with the satellite width so neighbours keep the
+    // same gap, and the canvas keeps the same margin around the orbit.
+    final satWidth = wideCards
+        ? (largeText ? wideSatelliteWidthLarge : wideSatelliteWidth)
+        : 116.0;
+    final canvasSize = wideCards
+        ? (largeText ? 696.0 : 600.0)
+        : (largeText ? 540.0 : 480.0);
     final center = Offset(canvasSize / 2, canvasSize / 2);
-    final orbitRadius = largeText ? 176.0 : 158.0;
+    final orbitRadius = wideCards
+        ? (largeText ? 244.0 : 202.0)
+        : (largeText ? 176.0 : 158.0);
 
     return Padding(
       padding: const EdgeInsets.all(HubSpacing.md),
@@ -118,13 +137,15 @@ class EgoNetworkGraphWidget extends StatelessWidget {
 
                 for (final sat in satellites)
                   Positioned(
-                    left: center.dx + math.cos(sat.angle) * orbitRadius - 58,
+                    left: center.dx + math.cos(sat.angle) * orbitRadius - satWidth / 2,
                     top: center.dy + math.sin(sat.angle) * orbitRadius - 46,
                     child: _SatelliteChip(
                       member: sat.member,
                       badge: sat.badge,
                       color: sat.color,
                       largeText: largeText,
+                      width: satWidth,
+                      tooltip: wideCards,
                       selected: selectedMemberId != null &&
                           selectedMemberId == sat.member.id,
                       onTap: onSelectMember == null
@@ -223,6 +244,8 @@ class _SatelliteChip extends StatelessWidget {
   final String badge;
   final Color color;
   final bool largeText;
+  final double width;
+  final bool tooltip;
   final bool selected;
   final VoidCallback? onTap;
 
@@ -231,6 +254,8 @@ class _SatelliteChip extends StatelessWidget {
     required this.badge,
     required this.color,
     required this.largeText,
+    this.width = 116,
+    this.tooltip = false,
     this.selected = false,
     this.onTap,
   });
@@ -238,21 +263,11 @@ class _SatelliteChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = AppTheme.isDark(context);
-    return Semantics(
-      button: onTap != null,
-      label: '${member.name}, $badge${member.isAlive ? '' : ', đã mất'}',
-      hint: onTap == null ? null : 'Mở hồ sơ',
-      excludeSemantics: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: dark ? const [] : AppTheme.softShadow,
-        ),
-        child: HubClickable(
+    final clickable = HubClickable(
           borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: Container(
-            width: 116,
+            width: width,
             padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.sm),
             decoration: BoxDecoration(
               color: AppTheme.cardColor(context),
@@ -301,7 +316,20 @@ class _SatelliteChip extends StatelessWidget {
           ],
           ),
         ),
+        );
+    return Semantics(
+      button: onTap != null,
+      label: '${member.name}, $badge${member.isAlive ? '' : ', đã mất'}',
+      hint: onTap == null ? null : 'Mở hồ sơ',
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: dark ? const [] : AppTheme.softShadow,
         ),
+        child: tooltip
+            ? Tooltip(message: member.name, excludeFromSemantics: true, child: clickable)
+            : clickable,
       ),
     );
   }
