@@ -1285,7 +1285,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       case 'shopping':
         return ShoppingListView(embedded: embedded);
       case 'scholarship':
-        return const ScholarshipView();
+        return ScholarshipView(embedded: embedded);
       case 'appliances':
         return AppliancesView(embedded: embedded);
       case 'genealogy_book':
