@@ -187,3 +187,63 @@ Mức độ:
 6. **Test:**
    - chỉ có một tiết khí trong 7 ngày: câu không chứa chữ "việc";
    - có 2 sự kiện và 1 tiết khí: tiêu đề là "7 ngày tới (2)".
+
+---
+
+## L-006: Luồng bắt đầu (onboarding) cần thiết kế lại
+
+- **Ngày:** 07/12/2026.
+- **Bản:** APK v8 (b8adc41) và web.
+- **Mức độ:** Vừa. Đây là ấn tượng đầu tiên của mọi người dùng mới, kể cả người nhà được mời vào.
+- **Trạng thái:** Đã ghi. Cần viết đặc tả và người dùng duyệt trước khi giao, vì là thiết kế lại chứ không phải sửa một chỗ.
+
+**Hiện trạng** (`mobile/lib/features/onboarding/presentation/onboarding_screen.dart`):
+
+Các bước trong code: `_step` 0 là màn chào, 3 là "Chọn cách bắt đầu", 1 là "Hồ sơ của bạn", 2 là "Tổ ấm và người thân".
+
+Vấn đề:
+1. **Chọn hai lần.**
+   - Màn chào có 3 thẻ "Đăng nhập", "Tạo gia đình mới", "Vào nhà bằng mã mời". Cả 3 đều dẫn đến cùng một bước đăng nhập.
+   - Sau đó, nếu tài khoản chưa có nhà, màn "Chọn cách bắt đầu" lại hỏi đúng hai lựa chọn "Tạo gia đình mới" và "Vào nhà bằng mã".
+2. **Lựa chọn bị bỏ qua.** Bấm "Tạo gia đình mới" nhưng tài khoản đã có nhà thì app vào thẳng nhà cũ. Hành vi này đúng, nhưng app không nói gì nên người dùng thấy lạ.
+3. **Người được mời phải điền hồ sơ trước khi vào nhà.**
+   - Bước "Hồ sơ của bạn" hỏi giới tính, ngày sinh, quê quán.
+   - Trong khi nhà có thể đã có sẵn hồ sơ của người đó, do người mời thêm từ trước. Dễ sinh ra hai hồ sơ cho cùng một người.
+4. **"Thêm nhanh người thân" (+ Thêm Vợ, Chồng, con, bố, mẹ)** chỉ tạo hồ sơ tên, không mời ai cả. Người dùng dễ tưởng đã mời người thân, trong khi muốn mời thật thì phải vào Cài đặt tạo mã.
+5. **Không biết mình đang ở bước mấy.** Các bước không có chỉ báo "Bước 1/2"; nút Quay lại chỉ có ở vài bước.
+6. **Xin quyền rải rác:**
+   - quyền thông báo xin ngay sau khi vào nhà (`requestNotificationPermissionAfterCloudJoin`);
+   - quyền vị trí xin ở màn Hôm nay;
+   - mỗi lần đăng nhập lại có thể bị hỏi lại (L-002).
+
+**Hướng thiết kế lại** (đề xuất, chờ người dùng góp ý):
+1. **Màn chào chỉ hỏi "bạn vào bằng cách nào":**
+   - nút chính "Bắt đầu" (Google hoặc email);
+   - thẻ "Máy của ông bà" (giữ nguyên luồng không mật khẩu);
+   - liên kết nhỏ "Dùng thử".
+2. **Đăng nhập xong mà đã có nhà hoặc họ** thì vào thẳng, kèm một dòng "Đã vào lại nhà X" (đã có). Nếu người dùng đã chọn "Tạo gia đình mới" mà tài khoản đã có nhà, nói rõ: "Tài khoản này đã ở nhà X. Muốn tạo thêm nhà thì vào Cài đặt."
+3. **Chưa có nhà** thì hỏi **một lần**: "Tạo nhà mới", "Tôi có mã mời", "Dùng một mình trước".
+   - Mở app từ link mời thì bỏ qua câu hỏi này.
+4. **Tạo nhà mới**, 2 bước có chỉ báo và nút Quay lại:
+   - **Bước 1/2, "Bạn là ai":**
+     - tên và ảnh lấy sẵn từ Google (xem L-003);
+     - giới tính;
+     - ngày sinh và quê quán để "Thêm sau", không bắt điền.
+   - **Bước 2/2, "Nhà của bạn":**
+     - tên nhà;
+     - ngay sau đó là màn **"Mời người thân"** có mã hoặc link chia sẻ (Thành viên, Máy của ông bà).
+     - Phần "Thêm nhanh người thân" đổi tên thành "Thêm người chưa dùng app (con nhỏ, ông bà)" và để tuỳ chọn.
+5. **Tôi có mã mời:**
+   - nhập mã;
+   - màn xem trước "Bạn sắp vào nhà X, do Y quản lý";
+   - nếu nhà đã có hồ sơ chưa gắn tài khoản, hỏi "Bạn là ai trong nhà này?", chọn một hồ sơ có sẵn hoặc "Người mới". Như vậy không bị trùng;
+   - xong thì vào nhà. Không bắt điền hồ sơ trước.
+6. **Một màn xin quyền gom lại** sau khi vào nhà lần đầu: thông báo (nhắc thuốc, giỗ, SOS) và vị trí (thời tiết).
+   - Mỗi quyền một dòng giải thích và một nút; có "Để sau".
+   - Chỉ hỏi những quyền điện thoại chưa trả lời (khớp L-002).
+7. **Màn rộng:** khung 560px ở giữa (đợt 2 bố cục đã làm), giữ nguyên.
+
+**Liên quan:**
+- Thay cho prompt "làm rõ luồng bắt đầu" soạn trước đó (chưa gửi Neon).
+- Gắn với L-002 (xin quyền) và L-003 (ảnh Google).
+- Nên làm sau khi xong đợt 6 bố cục, vì đổi giao diện điện thoại.
