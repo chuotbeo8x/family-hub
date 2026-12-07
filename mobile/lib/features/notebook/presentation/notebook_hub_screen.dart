@@ -1261,9 +1261,9 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
   }) {
     switch (moduleId) {
       case 'finance':
-        return const FinancesScreen(isSeniorMode: false);
+        return FinancesScreen(isSeniorMode: false, embedded: embedded);
       case 'vault':
-        return const VaultScreen();
+        return VaultScreen(embedded: embedded);
       case 'tasks':
         return TasksModuleView(state: state, embedded: embedded);
       case 'plans':
@@ -1291,7 +1291,7 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       case 'genealogy_book':
         return _buildGenealogyBookView(context, state);
       default:
-        return const FinancesScreen(isSeniorMode: false);
+        return FinancesScreen(isSeniorMode: false, embedded: embedded);
     }
   }
 

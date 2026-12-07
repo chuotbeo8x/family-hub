@@ -52,12 +52,14 @@ class VaultScreen extends StatefulWidget {
   final VaultTempShareCallback? shareTempFiles;
   final VaultTempDirectoryResolver? tempDirectoryResolver;
   final VaultPickImageCallback? pickImageOverride;
+  final bool embedded;
 
   const VaultScreen({
     super.key,
     this.shareTempFiles,
     this.tempDirectoryResolver,
     this.pickImageOverride,
+    this.embedded = false,
   });
 
   @override
@@ -68,9 +70,134 @@ class _VaultScreenState extends State<VaultScreen> {
   late final FamilyHubState _fallbackState = FamilyHubState();
   final ImagePicker _picker = ImagePicker();
   int _editFileSeq = 0;
+  String? _selectedDocId;
+  int _decryptGen = 0;
+  String? _loadedDocKey;
+  List<Uint8List> _decryptedPages = <Uint8List>[];
+  bool _decryptLoading = false;
+  bool _decryptFailed = false;
 
   FamilyHubState _resolveState(BuildContext context) {
     return FamilyHubScope.maybeOf(context) ?? _fallbackState;
+  }
+
+  @override
+  void dispose() {
+    _decryptGen++;
+    _wipeDecryptedBuffers();
+    super.dispose();
+  }
+
+  String _docContentKey(VaultDocument doc) =>
+      '${doc.id}|${doc.encryptedFilePath ?? ''}|${doc.ivBase64 ?? ''}|${doc.pagePaths.join(',')}|${doc.pageIvs.join(',')}';
+
+  void _wipePages(List<Uint8List> pages) {
+    for (final b in pages) {
+      b.fillRange(0, b.length, 0);
+    }
+  }
+
+  void _wipeDecryptedBuffers() {
+    _wipePages(_decryptedPages);
+    _decryptedPages = <Uint8List>[];
+    _loadedDocKey = null;
+    _decryptLoading = false;
+    _decryptFailed = false;
+  }
+
+  Future<({List<Uint8List> pages, bool decryptFailed})> _decryptDocumentPages(
+    FamilyHubState state,
+    VaultDocument item,
+  ) async {
+    final pages = <Uint8List>[];
+    var decryptFailed = false;
+    if (item.hasEncryptedAttachment) {
+      try {
+        final b = await state.cryptoService.decryptStoredFile(
+          item.encryptedFilePath!,
+          item.ivBase64!,
+          docId: item.id,
+        );
+        if (b != null) pages.add(b);
+      } catch (_) {
+        decryptFailed = true;
+      }
+    }
+    for (var i = 0; i < item.pagePaths.length && i < item.pageIvs.length; i++) {
+      try {
+        final b = await state.cryptoService.decryptStoredFile(
+          item.pagePaths[i],
+          item.pageIvs[i],
+          docId: item.id,
+        );
+        if (b != null) pages.add(b);
+      } catch (_) {
+        decryptFailed = true;
+      }
+    }
+    return (pages: pages, decryptFailed: decryptFailed);
+  }
+
+  Future<void> _performSplitDecrypt(
+    FamilyHubState state,
+    VaultDocument doc,
+    String key,
+    int gen,
+  ) async {
+    final result = await _decryptDocumentPages(state, doc);
+    if (!mounted || gen != _decryptGen || _loadedDocKey != key) {
+      _wipePages(result.pages);
+      return;
+    }
+    setState(() {
+      _wipePages(_decryptedPages);
+      _decryptedPages = result.pages;
+      _decryptLoading = false;
+      _decryptFailed = result.decryptFailed;
+    });
+  }
+
+  void _prepareSplitDoc(
+    FamilyHubState state,
+    VaultDocument? doc, {
+    bool immediate = false,
+  }) {
+    if (doc == null) {
+      if (_loadedDocKey != null || _decryptedPages.isNotEmpty || _decryptLoading) {
+        _decryptGen++;
+        _wipeDecryptedBuffers();
+      }
+      return;
+    }
+    final targetKey = _docContentKey(doc);
+    if (targetKey == _loadedDocKey) return;
+    _decryptGen++;
+    _wipeDecryptedBuffers();
+    _loadedDocKey = targetKey;
+    final hasPages = doc.hasEncryptedAttachment || doc.pagePaths.isNotEmpty;
+    if (!hasPages) return;
+    _decryptLoading = true;
+    final gen = _decryptGen;
+    if (immediate) {
+      _performSplitDecrypt(state, doc, targetKey, gen);
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || gen != _decryptGen || _loadedDocKey != targetKey) {
+          return;
+        }
+        _performSplitDecrypt(state, doc, targetKey, gen);
+      });
+    }
+  }
+
+  void _selectSplitDoc(FamilyHubState state, VaultDocument doc) {
+    final targetKey = _docContentKey(doc);
+    if (_selectedDocId == doc.id && _loadedDocKey == targetKey) return;
+    state.logVaultAudit('Mở ${doc.title}');
+    setState(() {
+      _selectedDocId = doc.id;
+      _prepareSplitDoc(state, doc, immediate: true);
+    });
   }
 
   Future<void> _unlockVault(FamilyHubState state) async {
@@ -487,282 +614,325 @@ class _VaultScreenState extends State<VaultScreen> {
   ) async {
     if (!PlatformCapabilities.canAccessVault) return;
     state.logVaultAudit('Mở ${item.title}');
-    final pages = <Uint8List>[];
-    var decryptFailed = false;
-    if (item.hasEncryptedAttachment) {
-      try {
-        final b = await state.cryptoService.decryptStoredFile(
-          item.encryptedFilePath!,
-          item.ivBase64!,
-          docId: item.id,
-        );
-        if (b != null) pages.add(b);
-      } catch (_) {
-        decryptFailed = true;
-      }
+    final result = await _decryptDocumentPages(state, item);
+    final pages = result.pages;
+    if (!mounted) {
+      _wipePages(pages);
+      return;
     }
-    for (var i = 0; i < item.pagePaths.length && i < item.pageIvs.length; i++) {
-      try {
-        final b = await state.cryptoService.decryptStoredFile(
-          item.pagePaths[i],
-          item.pageIvs[i],
-          docId: item.id,
-        );
-        if (b != null) pages.add(b);
-      } catch (_) {
-        decryptFailed = true;
-      }
-    }
-    if (!mounted) return;
-    if (decryptFailed) {
+    if (result.decryptFailed) {
       showHubSnackBar(context, 'Không thể giải mã một số ảnh giấy tờ.');
     }
 
-    showModalBottomSheet(
+    showHubAdaptiveSheet<void>(
       context: context,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(HubSpacing.lg, HubSpacing.md, HubSpacing.lg, HubSpacing.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const HubSheetHandle(),
-              const SizedBox(height: HubSpacing.md),
-              Row(
-                children: [
-                  SoftIconBadge(
-                    icon: Icons.description_rounded,
-                    color: _docColor(item.type),
-                    size: 46,
-                  ),
-                  const SizedBox(width: HubSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.title,
-                          style: const TextStyle(
-                            fontSize: HubFontSize.title,
-                            fontWeight: FontWeight.w700,
+      builder: (ctx) {
+        final isDialog = ctx.hubUsesDialogOverlay;
+        return SafeArea(
+          top: !isDialog,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              HubSpacing.lg,
+              HubSpacing.md,
+              HubSpacing.lg,
+              HubSpacing.lg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!isDialog) ...[
+                  const HubSheetHandle(),
+                  const SizedBox(height: HubSpacing.md),
+                ],
+                Row(
+                  children: [
+                    SoftIconBadge(
+                      icon: Icons.description_rounded,
+                      color: _docColor(item.type),
+                      size: 46,
+                    ),
+                    const SizedBox(width: HubSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.title,
+                            style: const TextStyle(
+                              fontSize: HubFontSize.title,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: HubSpacing.xxs),
-                        Text(
-                          [
-                      item.type,
-                      if (item.ownerName.isNotEmpty) item.ownerName,
-                      if (item.expiryDate.isNotEmpty) 'hết hạn ${item.expiryDate}',
-                      item.encryptedSize,
-                    ].join(' • '),
-                          style: const TextStyle(
-                            fontSize: HubFontSize.caption,
-                            color: AppTheme.inkMuted,
+                          const SizedBox(height: HubSpacing.xxs),
+                          Text(
+                            [
+                              item.type,
+                              if (item.ownerName.isNotEmpty) item.ownerName,
+                              if (item.expiryDate.isNotEmpty)
+                                'hết hạn ${item.expiryDate}',
+                              item.encryptedSize,
+                            ].join(' • '),
+                            style: const TextStyle(
+                              fontSize: HubFontSize.caption,
+                              color: AppTheme.inkMuted,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
+                    ),
+                    if (isDialog)
+                      IconButton(
+                        tooltip: 'Đóng',
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: HubSpacing.sm),
+                StatusPill(
+                  label: item.spaceOwner == 'PERSONAL'
+                      ? 'Két cá nhân riêng tư'
+                      : (item.spaceOwner == 'CLAN'
+                          ? 'Tư liệu dòng họ'
+                          : 'Két chung gia đình'),
+                  backgroundColor: HubColors.success(ctx).tint,
+                  textColor: HubColors.success(ctx).onTint,
+                ),
+                if (item.note.isNotEmpty) ...[
+                  const SizedBox(height: HubSpacing.sm),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(HubSpacing.md),
+                    decoration: BoxDecoration(
+                      color: AppTheme.subtleBg(ctx),
+                      borderRadius: HubRadius.smAll,
+                    ),
+                    child: Text(
+                      item.note,
+                      style: const TextStyle(fontSize: HubFontSize.small, height: 1.5),
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: HubSpacing.sm),
-              StatusPill(
-                label: item.spaceOwner == 'PERSONAL'
-                    ? 'Két cá nhân riêng tư'
-                    : (item.spaceOwner == 'CLAN'
-                        ? 'Tư liệu dòng họ'
-                        : 'Két chung gia đình'),
-                backgroundColor: HubColors.success(context).tint,
-                textColor: HubColors.success(context).onTint,
-              ),
-              if (item.note.isNotEmpty) ...[
-                const SizedBox(height: HubSpacing.sm),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(HubSpacing.md),
-                  decoration: BoxDecoration(
-                    color: AppTheme.subtleBg(context),
-                    borderRadius: HubRadius.smAll,
-                  ),
-                  child: Text(
-                    item.note,
-                    style: const TextStyle(fontSize: HubFontSize.small, height: 1.5),
-                  ),
-                ),
-              ],
-              if (item.ownerName.isNotEmpty || item.docNumber.isNotEmpty || item.expiryDate.isNotEmpty) ...[
-                const SizedBox(height: HubSpacing.sm),
-                if (item.ownerName.isNotEmpty)
-                  Text('Của: ${item.ownerName}', style: const TextStyle(fontSize: HubFontSize.small)),
-                if (item.expiryDate.isNotEmpty)
-                  Text('Hết hạn: ${item.expiryDate}', style: const TextStyle(fontSize: HubFontSize.small)),
-                if (item.docNumber.isNotEmpty)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text('Số: ${item.maskedNumber}',
-                            style: const TextStyle(fontSize: HubFontSize.small, fontWeight: FontWeight.w700)),
-                      ),
-                      TextButton.icon(
-                        icon: const Icon(Icons.copy_rounded, size: 16),
-                        label: const Text('Chép số'),
-                        onPressed: () async {
-                          await Clipboard.setData(ClipboardData(text: item.docNumber));
-                          state.logVaultAudit('Chép số ${item.title}');
-                          if (ctx.mounted) showHubSnackBar(ctx, 'Đã chép số giấy tờ.');
-                        },
-                      ),
-                    ],
-                  ),
-              ],
-              if (pages.isNotEmpty) ...[
-                const SizedBox(height: HubSpacing.sm),
-                Text(
-                  pages.length == 1 ? 'Ảnh giấy tờ' : 'Ảnh giấy tờ (${pages.length} trang, vuốt ngang)',
-                  style: const TextStyle(
-                    fontSize: HubFontSize.caption,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.primaryEmeraldDark,
-                  ),
-                ),
-                const SizedBox(height: HubSpacing.xs),
-                SizedBox(
-                  height: 220,
-                  child: PageView(
-                    children: [
-                      for (final b in pages)
-                        Padding(
-                          padding: const EdgeInsets.only(right: HubSpacing.xs),
-                          child: ClipRRect(
-                            borderRadius: HubRadius.smAll,
-                            child: Image.memory(b, fit: BoxFit.contain),
+                if (item.ownerName.isNotEmpty ||
+                    item.docNumber.isNotEmpty ||
+                    item.expiryDate.isNotEmpty) ...[
+                  const SizedBox(height: HubSpacing.sm),
+                  if (item.ownerName.isNotEmpty)
+                    Text(
+                      'Của: ${item.ownerName}',
+                      style: const TextStyle(fontSize: HubFontSize.small),
+                    ),
+                  if (item.expiryDate.isNotEmpty)
+                    Text(
+                      'Hết hạn: ${item.expiryDate}',
+                      style: const TextStyle(fontSize: HubFontSize.small),
+                    ),
+                  if (item.docNumber.isNotEmpty)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Số: ${item.maskedNumber}',
+                            style: const TextStyle(
+                              fontSize: HubFontSize.small,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                    ],
+                        TextButton.icon(
+                          icon: const Icon(Icons.copy_rounded, size: 16),
+                          label: const Text('Chép số'),
+                          onPressed: () async {
+                            await Clipboard.setData(
+                              ClipboardData(text: item.docNumber),
+                            );
+                            state.logVaultAudit('Chép số ${item.title}');
+                            if (ctx.mounted) {
+                              showHubSnackBar(ctx, 'Đã chép số giấy tờ.');
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                ],
+                if (pages.isNotEmpty) ...[
+                  const SizedBox(height: HubSpacing.sm),
+                  Text(
+                    pages.length == 1
+                        ? 'Ảnh giấy tờ'
+                        : 'Ảnh giấy tờ (${pages.length} trang, vuốt ngang)',
+                    style: const TextStyle(
+                      fontSize: HubFontSize.caption,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.primaryEmeraldDark,
+                    ),
                   ),
+                  const SizedBox(height: HubSpacing.xs),
+                  SizedBox(
+                    height: 220,
+                    child: PageView(
+                      children: [
+                        for (final b in pages)
+                          Padding(
+                            padding: const EdgeInsets.only(right: HubSpacing.xs),
+                            child: ClipRRect(
+                              borderRadius: HubRadius.smAll,
+                              child: Image.memory(b, fit: BoxFit.contain),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: HubSpacing.xs),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.ios_share_rounded, size: 18),
+                      label: hubButtonLabel('Gửi ảnh giấy tờ'),
+                      onPressed: () async {
+                        final ok = await confirmDeleteDialog(
+                          ctx,
+                          title: 'Gửi ảnh giấy tờ?',
+                          message:
+                              'Ảnh sẽ rời khỏi két, không còn được khoá. Chỉ gửi cho người tin cậy.',
+                          confirmLabel: 'Gửi',
+                        );
+                        if (!ok) return;
+                        await shareVaultPagesWithTempCleanup(
+                          docId: item.id,
+                          title: item.title,
+                          pages: pages,
+                          onBeforeShare: () =>
+                              state.logVaultAudit('Gửi ảnh ${item.title}'),
+                          shareFiles: widget.shareTempFiles,
+                          tempDirectoryResolver: widget.tempDirectoryResolver,
+                        );
+                      },
+                    ),
+                  ),
+                ],
+                const SizedBox(height: HubSpacing.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: hubButtonLabel('Sửa / Đính kèm ảnh'),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _showDocumentEditorDialog(state, existing: item);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: HubSpacing.xs),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: hubDangerOutlinedStyle(ctx),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                        label: hubButtonLabel('Xóa vĩnh viễn'),
+                        onPressed: () async {
+                          final ok = await confirmDeleteDialog(
+                            ctx,
+                            title: 'Xóa vĩnh viễn giấy tờ?',
+                            message: 'Xoá "${item.title}" và ảnh kèm theo.',
+                            confirmLabel: 'Xóa vĩnh viễn',
+                          );
+                          if (!ok) return;
+                          await state.removeVaultDocument(item.id);
+                          if (ctx.mounted) Navigator.pop(ctx);
+                        },
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: HubSpacing.xs),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    icon: const Icon(Icons.ios_share_rounded, size: 18),
-                    label: hubButtonLabel('Gửi ảnh giấy tờ'),
-                    onPressed: () async {
-                      final ok = await confirmDeleteDialog(
-                        ctx,
-                        title: 'Gửi ảnh giấy tờ?',
-                        message: 'Ảnh sẽ rời khỏi két, không còn được khoá. Chỉ gửi cho người tin cậy.',
-                        confirmLabel: 'Gửi',
-                      );
-                      if (!ok) return;
-                      await shareVaultPagesWithTempCleanup(
-                        docId: item.id,
-                        title: item.title,
-                        pages: pages,
-                        onBeforeShare: () =>
-                            state.logVaultAudit('Gửi ảnh ${item.title}'),
-                        shareFiles: widget.shareTempFiles,
-                        tempDirectoryResolver: widget.tempDirectoryResolver,
+              ],
+            ),
+          ),
+        );
+      },
+    ).whenComplete(() => _wipePages(pages));
+  }
+
+  void _showAuditLogSheet(FamilyHubState state) {
+    showHubAdaptiveSheet<void>(
+      context: context,
+      builder: (ctx) {
+        final isDialog = ctx.hubUsesDialogOverlay;
+        return SafeArea(
+          top: !isDialog,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              20,
+              HubSpacing.md,
+              20,
+              HubSpacing.lg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!isDialog) ...[
+                  const HubSheetHandle(),
+                  const SizedBox(height: HubSpacing.md),
+                ],
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Nhật ký truy cập két',
+                        style: TextStyle(
+                          fontSize: HubFontSize.title,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (isDialog)
+                      IconButton(
+                        tooltip: 'Đóng',
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: HubSpacing.sm),
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: state.vaultAuditLogs.length,
+                    separatorBuilder: (_, __) =>
+                        Divider(height: 14, color: AppTheme.divider(ctx)),
+                    itemBuilder: (logCtx, idx) {
+                      final log = state.vaultAuditLogs[idx];
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          StatusPill(
+                            label: log.timestamp,
+                            backgroundColor: AppTheme.surfaceSecondary(logCtx),
+                            textColor: AppTheme.inkSecondaryOf(logCtx),
+                            fontSize: HubFontSize.caption,
+                          ),
+                          const SizedBox(width: HubSpacing.xs),
+                          Expanded(
+                            child: Text(
+                              log.action,
+                              style: TextStyle(
+                                fontSize: HubFontSize.small,
+                                color: AppTheme.ink(logCtx),
+                              ),
+                            ),
+                          ),
+                        ],
                       );
                     },
                   ),
                 ),
               ],
-              const SizedBox(height: HubSpacing.md),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: hubButtonLabel('Sửa / Đính kèm ảnh'),
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _showDocumentEditorDialog(state, existing: item);
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: HubSpacing.xs),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: hubDangerOutlinedStyle(ctx),
-                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                      label: hubButtonLabel('Xóa vĩnh viễn'),
-                      onPressed: () async {
-                        final ok = await confirmDeleteDialog(
-                          ctx,
-                          title: 'Xóa vĩnh viễn giấy tờ?',
-                          message:
-                              'Xoá "${item.title}" và ảnh kèm theo.',
-                          confirmLabel: 'Xóa vĩnh viễn',
-                        );
-                        if (!ok) return;
-                        await state.removeVaultDocument(item.id);
-                        if (ctx.mounted) Navigator.pop(ctx);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
-    );
-  }
-
-  void _showAuditLogSheet(FamilyHubState state) {
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, HubSpacing.md, 20, HubSpacing.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Nhật ký truy cập két',
-                style: TextStyle(fontSize: HubFontSize.title, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: HubSpacing.sm),
-              Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: state.vaultAuditLogs.length,
-                  separatorBuilder: (_, __) =>
-                      Divider(height: 14, color: AppTheme.divider(context)),
-                  itemBuilder: (logCtx, idx) {
-                    final log = state.vaultAuditLogs[idx];
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        StatusPill(
-                          label: log.timestamp,
-                          backgroundColor: AppTheme.surfaceSecondary(logCtx),
-                          textColor: AppTheme.inkSecondaryOf(logCtx),
-                          fontSize: HubFontSize.caption,
-                        ),
-                        const SizedBox(width: HubSpacing.xs),
-                        Expanded(
-                          child: Text(
-                            log.action,
-                            style: TextStyle(
-                              fontSize: HubFontSize.small,
-                              color: AppTheme.ink(logCtx),
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -904,277 +1074,279 @@ class _VaultScreenState extends State<VaultScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final state = _resolveState(context);
+  Widget _buildSplitDetailCard(
+    BuildContext context,
+    FamilyHubState state,
+    VaultDocument item,
+  ) {
+    final spaceLabel = item.spaceOwner == 'PERSONAL'
+        ? 'Két cá nhân riêng tư'
+        : (item.spaceOwner == 'CLAN'
+            ? 'Tư liệu dòng họ'
+            : 'Két chung gia đình');
+    final hasAnyEncryptedPhoto =
+        item.hasEncryptedAttachment || item.pagePaths.isNotEmpty;
 
-    return AnimatedBuilder(
-      animation: state,
-      builder: (context, _) {
-        if (!PlatformCapabilities.canAccessVault) {
-          return ListView(
-            physics: AppTheme.scrollPhysics,
-            padding: hubPagePadding(context, top: 12, bottom: 28),
+    return SoftSurfaceCard(
+      padding: const EdgeInsets.all(HubSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              SoftSurfaceCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: HubSpacing.lg,
-                  vertical: HubSpacing.xl,
-                ),
+              SoftIconBadge(
+                icon: Icons.description_rounded,
+                color: _docColor(item.type),
+                size: 46,
+              ),
+              const SizedBox(width: HubSpacing.sm),
+              Expanded(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SoftIconBadge(
-                      icon: Icons.shield_outlined,
-                      color: AppTheme.royalIndigo,
-                      size: 64,
-                    ),
-                    const SizedBox(height: HubSpacing.md),
-                    const StatusPill(
-                      label: 'CHỈ MỞ TRÊN ĐIỆN THOẠI',
-                      backgroundColor: Color(0x1E4F46E5),
-                      textColor: AppTheme.royalIndigo,
-                      fontSize: HubFontSize.caption,
-                    ),
-                    const SizedBox(height: HubSpacing.sm),
                     Text(
-                      state.activeSpace == AppSpace.clan
-                          ? 'Tư liệu dòng họ'
-                          : 'Két giấy tờ',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: HubFontSize.heading,
+                      item.title,
+                      style: const TextStyle(
+                        fontSize: HubFontSize.title,
                         fontWeight: FontWeight.w700,
-                        color: AppTheme.ink(context),
                       ),
                     ),
-                    const SizedBox(height: HubSpacing.xs),
+                    const SizedBox(height: HubSpacing.xxs),
                     Text(
-                      PlatformCapabilities.vaultWebOnlyMessage,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: HubFontSize.body,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.ink(context),
-                        height: 1.45,
-                      ),
-                    ),
-                    const SizedBox(height: HubSpacing.xs),
-                    Text(
-                      PlatformCapabilities.vaultWebOnlyDetail,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: HubFontSize.small,
-                        color: AppTheme.muted(context),
-                        height: 1.45,
+                      [
+                        item.type,
+                        if (item.ownerName.isNotEmpty) item.ownerName,
+                        if (item.expiryDate.isNotEmpty)
+                          'hết hạn ${item.expiryDate}',
+                        item.encryptedSize,
+                      ].join(' • '),
+                      style: const TextStyle(
+                        fontSize: HubFontSize.caption,
+                        color: AppTheme.inkMuted,
                       ),
                     ),
                   ],
                 ),
               ),
             ],
-          );
-        }
-
-        final grant = state.emergencyGrant;
-        final grantValid = grant.isValidAt(hubNow());
-        final docs = state.visibleVaultDocs;
-        final isFamilyVault = state.activeSpace == AppSpace.family;
-        final canAccessVault = state.canAccessSharedVault();
-        final canManageBreakGlass =
-            state.canManageVaultBreakGlass(AppSpace.family);
-
-        if (!state.isSecuritySessionUnlocked || !canAccessVault) {
-          return ListView(
-            physics: AppTheme.scrollPhysics,
-            padding: hubPagePadding(context, top: 12, bottom: 28),
-            children: [
-              // DARK OBSIDIAN VAULT HERO CARD
-              RepaintBoundary(
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: HubRadius.lgAll,
-                    gradient: const LinearGradient(
-                      colors: [AppTheme.primaryDeepPine, AppTheme.inkPrimary],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
+          ),
+          const SizedBox(height: HubSpacing.sm),
+          StatusPill(
+            label: spaceLabel,
+            backgroundColor: HubColors.success(context).tint,
+            textColor: HubColors.success(context).onTint,
+          ),
+          if (item.note.isNotEmpty) ...[
+            const SizedBox(height: HubSpacing.sm),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(HubSpacing.md),
+              decoration: BoxDecoration(
+                color: AppTheme.subtleBg(context),
+                borderRadius: HubRadius.smAll,
+              ),
+              child: Text(
+                item.note,
+                style: const TextStyle(fontSize: HubFontSize.small, height: 1.5),
+              ),
+            ),
+          ],
+          if (item.ownerName.isNotEmpty ||
+              item.docNumber.isNotEmpty ||
+              item.expiryDate.isNotEmpty) ...[
+            const SizedBox(height: HubSpacing.sm),
+            if (item.ownerName.isNotEmpty)
+              Text(
+                'Của: ${item.ownerName}',
+                style: const TextStyle(fontSize: HubFontSize.small),
+              ),
+            if (item.expiryDate.isNotEmpty)
+              Text(
+                'Hết hạn: ${item.expiryDate}',
+                style: const TextStyle(fontSize: HubFontSize.small),
+              ),
+            if (item.docNumber.isNotEmpty)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Số: ${item.maskedNumber}',
+                      style: const TextStyle(
+                        fontSize: HubFontSize.small,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                    boxShadow: AppTheme.coloredShadow(AppTheme.primaryDeepPine),
                   ),
-                  child: ClipRRect(
-                    borderRadius: HubRadius.lgAll,
-                    child: CustomPaint(
-                      painter: const HeritagePatternPainter(
-                        color: Color(0x1410B981),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: HubSpacing.lg,
-                          vertical: HubSpacing.xl,
-                        ),
-                        child: Column(
-                          children: [
-                            Container(
-                              width: 84,
-                              height: 84,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppTheme.primaryEmerald
-                                    .withValues(alpha: 0.16),
-                                border: Border.all(
-                                  color: AppTheme.primaryEmerald
-                                      .withValues(alpha: 0.5),
-                                  width: 1.5,
-                                ),
-                              ),
-                              child: Icon(
-                                canAccessVault
-                                    ? Icons.shield_rounded
-                                    : Icons.lock_person_rounded,
-                                size: 42,
-                                color: canAccessVault
-                                    ? const Color(0xFF34D399)
-                                    : AppTheme.primaryAmber,
-                              ),
-                            ),
-                            const SizedBox(height: HubSpacing.md),
-                            StatusPill(
-                              label: canAccessVault
-                                  ? 'KHÓA BẢO MẬT RIÊNG TƯ'
-                                  : 'GIỚI HẠN QUYỀN TRUY CẬP',
-                              backgroundColor: canAccessVault
-                                  ? const Color(0x2210B981)
-                                  : const Color(0x22F59E0B),
-                              textColor: canAccessVault
-                                  ? const Color(0xFF6EE7B7)
-                                  : const Color(0xFFFCD34D),
-                              fontSize: HubFontSize.caption,
-                            ),
-                            const SizedBox(height: HubSpacing.sm),
-                            Text(
-                              state.activeSpace == AppSpace.clan
-                                  ? 'Tư liệu dòng họ'
-                                  : (state.activeSpace == AppSpace.personal
-                                      ? 'Két giấy tờ cá nhân'
-                                      : 'Két giấy tờ gia đình'),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontSize: HubFontSize.display,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                                letterSpacing: -0.4,
-                              ),
-                            ),
-                            const SizedBox(height: HubSpacing.xs),
-                            Text(
-                              canAccessVault
-                                  ? '${docs.length} giấy tờ'
-                                  : 'Chỉ quản trị viên mở được Két giấy tờ.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: HubFontSize.small,
-                                color: Colors.white.withValues(alpha: 0.72),
-                                height: 1.5,
-                              ),
-                            ),
-                            const SizedBox(height: HubSpacing.lg),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 52,
-                              child: FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: HubRadius.smAll,
-                                  ),
-                                ),
-                                icon: const Icon(Icons.fingerprint_rounded,
-                                    size: 26),
-                                label: hubButtonLabel(canAccessVault
-                                    ? 'Mở két'
-                                    : 'Cần quyền Quản trị để mở'),
-                                onPressed: canAccessVault
-                                    ? () => _unlockVault(state)
-                                    : null,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  TextButton.icon(
+                    icon: const Icon(Icons.copy_rounded, size: 16),
+                    label: const Text('Chép số'),
+                    onPressed: () async {
+                      await Clipboard.setData(
+                        ClipboardData(text: item.docNumber),
+                      );
+                      state.logVaultAudit('Chép số ${item.title}');
+                      if (mounted) {
+                        showHubSnackBar(this.context, 'Đã chép số giấy tờ.');
+                      }
+                    },
+                  ),
+                ],
+              ),
+          ],
+          if (hasAnyEncryptedPhoto) ...[
+            const SizedBox(height: HubSpacing.md),
+            if (_decryptLoading)
+              Container(
+                height: 360,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: AppTheme.subtleBg(context),
+                  borderRadius: HubRadius.smAll,
+                ),
+                child: const Center(child: CircularProgressIndicator()),
+              )
+            else ...[
+              if (_decryptedPages.isNotEmpty) ...[
+                Text(
+                  _decryptedPages.length == 1
+                      ? 'Ảnh giấy tờ'
+                      : 'Ảnh giấy tờ (${_decryptedPages.length} trang, vuốt ngang)',
+                  style: const TextStyle(
+                    fontSize: HubFontSize.caption,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.primaryEmeraldDark,
                   ),
                 ),
-              ),
-
-              if (isFamilyVault) ...[
-                const SizedBox(height: HubSpacing.sm),
-                SoftSurfaceCard(
-                  padding: const EdgeInsets.all(HubSpacing.md),
-                  onTap: () => _showBreakGlassDialog(state),
-                  child: Row(
+                const SizedBox(height: HubSpacing.xs),
+                SizedBox(
+                  height: 360,
+                  child: PageView(
+                    key: ValueKey('pages_$_loadedDocKey'),
                     children: [
-                      SoftIconBadge(
-                        icon: Icons.health_and_safety_rounded,
-                        color: grantValid
-                            ? AppTheme.primaryAmber
-                            : AppTheme.inkMuted,
-                      ),
-                      const SizedBox(width: HubSpacing.sm),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Mở két khẩn cấp',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: HubFontSize.small,
-                                color: AppTheme.ink(context),
-                              ),
-                            ),
-                            const SizedBox(height: HubSpacing.xxs),
-                            Text(
-                              grantValid
-                                  ? 'Đang bật cho ${grant.grantedToName}'
-                                  : (canManageBreakGlass
-                                      ? 'Cần xác thực PIN để cài đặt'
-                                      : 'Chỉ quản trị viên được cài đặt'),
-                              style: TextStyle(
-                                fontSize: HubFontSize.caption,
-                                color: AppTheme.muted(context),
-                              ),
-                            ),
-                          ],
+                      for (final b in _decryptedPages)
+                        Padding(
+                          padding: const EdgeInsets.only(right: HubSpacing.xs),
+                          child: ClipRRect(
+                            borderRadius: HubRadius.smAll,
+                            child: Image.memory(b, fit: BoxFit.contain),
+                          ),
                         ),
-                      ),
-                      StatusPill(
-                        label: canManageBreakGlass ? 'Xác thực' : 'Quản trị',
-                        backgroundColor: AppTheme.surfaceSecondary(context),
-                        textColor: AppTheme.ink(context),
-                      ),
                     ],
                   ),
                 ),
+                const SizedBox(height: HubSpacing.xs),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.ios_share_rounded, size: 18),
+                    label: hubButtonLabel('Gửi ảnh giấy tờ'),
+                    onPressed: () async {
+                      final genAtTap = _decryptGen;
+                      final ok = await confirmDeleteDialog(
+                        context,
+                        title: 'Gửi ảnh giấy tờ?',
+                        message:
+                            'Ảnh sẽ rời khỏi két, không còn được khoá. Chỉ gửi cho người tin cậy.',
+                        confirmLabel: 'Gửi',
+                      );
+                      if (!ok ||
+                          !mounted ||
+                          genAtTap != _decryptGen ||
+                          _decryptedPages.isEmpty) {
+                        return;
+                      }
+                      final pagesSnapshot = [
+                        for (final b in _decryptedPages) Uint8List.fromList(b),
+                      ];
+                      try {
+                        await shareVaultPagesWithTempCleanup(
+                          docId: item.id,
+                          title: item.title,
+                          pages: pagesSnapshot,
+                          onBeforeShare: () =>
+                              state.logVaultAudit('Gửi ảnh ${item.title}'),
+                          shareFiles: widget.shareTempFiles,
+                          tempDirectoryResolver: widget.tempDirectoryResolver,
+                        );
+                      } finally {
+                        _wipePages(pagesSnapshot);
+                      }
+                    },
+                  ),
+                ),
               ],
-              if (canAccessVault) ...[
-                const SizedBox(height: HubSpacing.sm),
-                VaultCloudSyncCard(
-                  state: state,
-                  showEnablePrompt: false,
+              if (_decryptFailed) ...[
+                const SizedBox(height: HubSpacing.xs),
+                Text(
+                  'Không thể giải mã một số ảnh giấy tờ.',
+                  style: TextStyle(
+                    fontSize: HubFontSize.caption,
+                    color: HubColors.danger(context).fg,
+                  ),
                 ),
               ],
             ],
-          );
-        }
+          ],
+          const SizedBox(height: HubSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: hubButtonLabel('Sửa'),
+                  onPressed: () =>
+                      _showDocumentEditorDialog(state, existing: item),
+                ),
+              ),
+              const SizedBox(width: HubSpacing.xs),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: hubDangerOutlinedStyle(context),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  label: hubButtonLabel('Xoá'),
+                  onPressed: () async {
+                    final ok = await confirmDeleteDialog(
+                      context,
+                      title: 'Xóa vĩnh viễn giấy tờ?',
+                      message: 'Xoá "${item.title}" và ảnh kèm theo.',
+                      confirmLabel: 'Xóa vĩnh viễn',
+                    );
+                    if (!ok || !mounted) return;
+                    _decryptGen++;
+                    _wipeDecryptedBuffers();
+                    await state.removeVaultDocument(item.id);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
-        return ListView(
-          physics: AppTheme.scrollPhysics,
-          padding: hubPagePadding(context, top: 12, bottom: 28),
+  List<Widget> _buildUnlockedListChildren(
+    BuildContext context,
+    FamilyHubState state, {
+    required List<VaultDocument> docs,
+    required bool isFamilyVault,
+    required bool grantValid,
+    required EmergencyBreakGlassGrant grant,
+    required bool canManageBreakGlass,
+    required bool isSplit,
+    VaultDocument? selectedDoc,
+  }) =>
+      [
+        const ExpiringDocsSection(),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const ExpiringDocsSection(),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
+            if (isSplit)
+              Expanded(
+                child: Text(
                   'Giấy Tờ (${docs.length})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: HubFontSize.title,
@@ -1182,136 +1354,535 @@ class _VaultScreenState extends State<VaultScreen> {
                     color: AppTheme.ink(context),
                   ),
                 ),
-                Row(
-                  children: [
-                    IconButton.filledTonal(
-                      icon: const Icon(Icons.history_rounded, size: 20),
-                      tooltip: 'Lịch sử mở két',
-                      onPressed: () => _showAuditLogSheet(state),
-                    ),
-                    const SizedBox(width: HubSpacing.xxs),
-                    IconButton.filledTonal(
-                      icon: const Icon(Icons.add_rounded),
-                      tooltip: 'Thêm giấy tờ & chụp ảnh',
-                      onPressed: () => _showDocumentEditorDialog(state),
-                    ),
-                    const SizedBox(width: HubSpacing.xxs),
-                    FilledButton.tonalIcon(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(48, 40),
-                        padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
-                      ),
-                      icon: const Icon(Icons.lock_rounded, size: 16),
-                      label: const Text('Khóa'),
-                      onPressed: () {
-                        HubHaptics.light();
-                        state.logVaultAudit('Khóa két giấy tờ');
-                        state.lockSecurityNow();
-                      },
-                    ),
-                  ],
+              )
+            else
+              Text(
+                'Giấy Tờ (${docs.length})',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: HubFontSize.title,
+                  letterSpacing: -0.3,
+                  color: AppTheme.ink(context),
+                ),
+              ),
+            Row(
+              children: [
+                IconButton.filledTonal(
+                  icon: const Icon(Icons.history_rounded, size: 20),
+                  tooltip: 'Lịch sử mở két',
+                  onPressed: () => _showAuditLogSheet(state),
+                ),
+                const SizedBox(width: HubSpacing.xxs),
+                IconButton.filledTonal(
+                  icon: const Icon(Icons.add_rounded),
+                  tooltip: 'Thêm giấy tờ & chụp ảnh',
+                  onPressed: () => _showDocumentEditorDialog(state),
+                ),
+                const SizedBox(width: HubSpacing.xxs),
+                FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
+                  ),
+                  icon: const Icon(Icons.lock_rounded, size: 16),
+                  label: const Text('Khóa'),
+                  onPressed: () {
+                    HubHaptics.light();
+                    _decryptGen++;
+                    _wipeDecryptedBuffers();
+                    state.logVaultAudit('Khóa két giấy tờ');
+                    state.lockSecurityNow();
+                  },
                 ),
               ],
             ),
-            if (isFamilyVault) ...[
-              const SizedBox(height: HubSpacing.sm),
-              SoftSurfaceCard(
-                padding: const EdgeInsets.all(HubSpacing.md),
-                onTap: canManageBreakGlass
-                    ? () => _showBreakGlassDialog(state)
-                    : null,
-                child: Row(
-                  children: [
-                    SoftIconBadge(
-                      icon: Icons.health_and_safety_rounded,
-                      color: grantValid
-                          ? AppTheme.primaryAmber
-                          : AppTheme.muted(context),
+          ],
+        ),
+        if (isFamilyVault) ...[
+          const SizedBox(height: HubSpacing.sm),
+          SoftSurfaceCard(
+            padding: const EdgeInsets.all(HubSpacing.md),
+            onTap: canManageBreakGlass
+                ? () => _showBreakGlassDialog(state)
+                : null,
+            child: Row(
+              children: [
+                SoftIconBadge(
+                  icon: Icons.health_and_safety_rounded,
+                  color: grantValid
+                      ? AppTheme.primaryAmber
+                      : AppTheme.muted(context),
+                ),
+                const SizedBox(width: HubSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Mở két khẩn cấp',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: HubFontSize.small,
+                          color: AppTheme.ink(context),
+                        ),
+                      ),
+                      Text(
+                        grantValid
+                            ? 'Đang cấp tạm cho ${grant.grantedToName}'
+                            : (canManageBreakGlass
+                                ? 'Đang tắt'
+                                : 'Chỉ quản trị viên được cài đặt'),
+                        style: TextStyle(
+                          fontSize: HubFontSize.caption,
+                          color: AppTheme.muted(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (canManageBreakGlass)
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppTheme.muted(context),
+                  )
+                else
+                  StatusPill(
+                    label: grantValid ? 'Đang bật' : 'Quản trị',
+                    backgroundColor: AppTheme.surfaceSecondary(context),
+                    textColor: AppTheme.ink(context),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: HubSpacing.sm),
+        VaultCloudSyncCard(
+          state: state,
+          showEnablePrompt: true,
+        ),
+        if (docs.isEmpty)
+          SoftSurfaceCard(
+            padding: const EdgeInsets.all(20),
+            child: Center(
+              child: Text(
+                'Chưa có giấy tờ.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppTheme.muted(context)),
+              ),
+            ),
+          )
+        else
+          HubPaged<VaultDocument>(
+            items: docs,
+            builder: (context, visibleDocs) => SoftSurfaceCard(
+              padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
+              child: Column(
+                children: [
+                  for (var i = 0; i < visibleDocs.length; i++) ...[
+                    if (i > 0)
+                      Divider(
+                        height: 1,
+                        indent: 68,
+                        endIndent: 16,
+                        color: AppTheme.divider(context),
+                      ),
+                    _VaultDocRow(
+                      item: visibleDocs[i],
+                      color: _docColor(visibleDocs[i].type),
+                      isSelected: isSplit && selectedDoc?.id == visibleDocs[i].id,
+                      onOpen: isSplit
+                          ? () => _selectSplitDoc(state, visibleDocs[i])
+                          : () =>
+                              _showDocumentDetailSheet(state, visibleDocs[i]),
                     ),
-                    const SizedBox(width: HubSpacing.sm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Mở két khẩn cấp',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: HubFontSize.small,
-                              color: AppTheme.ink(context),
+                  ],
+                ],
+              ),
+            ),
+          ),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final state = _resolveState(context);
+
+    return AnimatedBuilder(
+      animation: state,
+      builder: (context, _) {
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final availableWidth = constraints.hasBoundedWidth
+                ? constraints.maxWidth
+                : HubLayoutScope.availableWidthOf(context);
+
+            if (!PlatformCapabilities.canAccessVault) {
+              if (_decryptedPages.isNotEmpty ||
+                  _loadedDocKey != null ||
+                  _decryptLoading) {
+                _decryptGen++;
+                _wipeDecryptedBuffers();
+              }
+              return ListView(
+                physics: AppTheme.scrollPhysics,
+                padding: hubPagePadding(
+                  context,
+                  top: 12,
+                  bottom: 28,
+                  availableWidth: availableWidth,
+                ),
+                children: [
+                  SoftSurfaceCard(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: HubSpacing.lg,
+                      vertical: HubSpacing.xl,
+                    ),
+                    child: Column(
+                      children: [
+                        const SoftIconBadge(
+                          icon: Icons.shield_outlined,
+                          color: AppTheme.royalIndigo,
+                          size: 64,
+                        ),
+                        const SizedBox(height: HubSpacing.md),
+                        const StatusPill(
+                          label: 'CHỈ MỞ TRÊN ĐIỆN THOẠI',
+                          backgroundColor: Color(0x1E4F46E5),
+                          textColor: AppTheme.royalIndigo,
+                          fontSize: HubFontSize.caption,
+                        ),
+                        const SizedBox(height: HubSpacing.sm),
+                        Text(
+                          state.activeSpace == AppSpace.clan
+                              ? 'Tư liệu dòng họ'
+                              : 'Két giấy tờ',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: HubFontSize.heading,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.ink(context),
+                          ),
+                        ),
+                        const SizedBox(height: HubSpacing.xs),
+                        Text(
+                          PlatformCapabilities.vaultWebOnlyMessage,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: HubFontSize.body,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.ink(context),
+                            height: 1.45,
+                          ),
+                        ),
+                        const SizedBox(height: HubSpacing.xs),
+                        Text(
+                          PlatformCapabilities.vaultWebOnlyDetail,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: HubFontSize.small,
+                            color: AppTheme.muted(context),
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            }
+
+            final grant = state.emergencyGrant;
+            final grantValid = grant.isValidAt(hubNow());
+            final docs = state.visibleVaultDocs;
+            final isFamilyVault = state.activeSpace == AppSpace.family;
+            final canAccessVault = state.canAccessSharedVault();
+            final canManageBreakGlass =
+                state.canManageVaultBreakGlass(AppSpace.family);
+
+            if (!state.isSecuritySessionUnlocked || !canAccessVault) {
+              if (_decryptedPages.isNotEmpty ||
+                  _loadedDocKey != null ||
+                  _decryptLoading) {
+                _decryptGen++;
+                _wipeDecryptedBuffers();
+              }
+              return ListView(
+                physics: AppTheme.scrollPhysics,
+                padding: hubPagePadding(
+                  context,
+                  top: 12,
+                  bottom: 28,
+                  availableWidth: availableWidth,
+                ),
+                children: [
+                  // DARK OBSIDIAN VAULT HERO CARD
+                  RepaintBoundary(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: HubRadius.lgAll,
+                        gradient: const LinearGradient(
+                          colors: [AppTheme.primaryDeepPine, AppTheme.inkPrimary],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        boxShadow:
+                            AppTheme.coloredShadow(AppTheme.primaryDeepPine),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: HubRadius.lgAll,
+                        child: CustomPaint(
+                          painter: const HeritagePatternPainter(
+                            color: Color(0x1410B981),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: HubSpacing.lg,
+                              vertical: HubSpacing.xl,
+                            ),
+                            child: Column(
+                              children: [
+                                Container(
+                                  width: 84,
+                                  height: 84,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: AppTheme.primaryEmerald
+                                        .withValues(alpha: 0.16),
+                                    border: Border.all(
+                                      color: AppTheme.primaryEmerald
+                                          .withValues(alpha: 0.5),
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    canAccessVault
+                                        ? Icons.shield_rounded
+                                        : Icons.lock_person_rounded,
+                                    size: 42,
+                                    color: canAccessVault
+                                        ? const Color(0xFF34D399)
+                                        : AppTheme.primaryAmber,
+                                  ),
+                                ),
+                                const SizedBox(height: HubSpacing.md),
+                                StatusPill(
+                                  label: canAccessVault
+                                      ? 'KHÓA BẢO MẬT RIÊNG TƯ'
+                                      : 'GIỚI HẠN QUYỀN TRUY CẬP',
+                                  backgroundColor: canAccessVault
+                                      ? const Color(0x2210B981)
+                                      : const Color(0x22F59E0B),
+                                  textColor: canAccessVault
+                                      ? const Color(0xFF6EE7B7)
+                                      : const Color(0xFFFCD34D),
+                                  fontSize: HubFontSize.caption,
+                                ),
+                                const SizedBox(height: HubSpacing.sm),
+                                Text(
+                                  state.activeSpace == AppSpace.clan
+                                      ? 'Tư liệu dòng họ'
+                                      : (state.activeSpace == AppSpace.personal
+                                          ? 'Két giấy tờ cá nhân'
+                                          : 'Két giấy tờ gia đình'),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: HubFontSize.display,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                    letterSpacing: -0.4,
+                                  ),
+                                ),
+                                const SizedBox(height: HubSpacing.xs),
+                                Text(
+                                  canAccessVault
+                                      ? '${docs.length} giấy tờ'
+                                      : 'Chỉ quản trị viên mở được Két giấy tờ.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: HubFontSize.small,
+                                    color: Colors.white.withValues(alpha: 0.72),
+                                    height: 1.5,
+                                  ),
+                                ),
+                                const SizedBox(height: HubSpacing.lg),
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: 52,
+                                  child: FilledButton.icon(
+                                    style: FilledButton.styleFrom(
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: HubRadius.smAll,
+                                      ),
+                                    ),
+                                    icon: const Icon(
+                                      Icons.fingerprint_rounded,
+                                      size: 26,
+                                    ),
+                                    label: hubButtonLabel(
+                                      canAccessVault
+                                          ? 'Mở két'
+                                          : 'Cần quyền Quản trị để mở',
+                                    ),
+                                    onPressed: canAccessVault
+                                        ? () => _unlockVault(state)
+                                        : null,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          Text(
-                            grantValid
-                                ? 'Đang cấp tạm cho ${grant.grantedToName}'
-                                : (canManageBreakGlass
-                                    ? 'Đang tắt'
-                                    : 'Chỉ quản trị viên được cài đặt'),
-                            style: TextStyle(
-                              fontSize: HubFontSize.caption,
-                              color: AppTheme.muted(context),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (isFamilyVault) ...[
+                    const SizedBox(height: HubSpacing.sm),
+                    SoftSurfaceCard(
+                      padding: const EdgeInsets.all(HubSpacing.md),
+                      onTap: () => _showBreakGlassDialog(state),
+                      child: Row(
+                        children: [
+                          SoftIconBadge(
+                            icon: Icons.health_and_safety_rounded,
+                            color: grantValid
+                                ? AppTheme.primaryAmber
+                                : AppTheme.inkMuted,
+                          ),
+                          const SizedBox(width: HubSpacing.sm),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Mở két khẩn cấp',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: HubFontSize.small,
+                                    color: AppTheme.ink(context),
+                                  ),
+                                ),
+                                const SizedBox(height: HubSpacing.xxs),
+                                Text(
+                                  grantValid
+                                      ? 'Đang bật cho ${grant.grantedToName}'
+                                      : (canManageBreakGlass
+                                          ? 'Cần xác thực PIN để cài đặt'
+                                          : 'Chỉ quản trị viên được cài đặt'),
+                                  style: TextStyle(
+                                    fontSize: HubFontSize.caption,
+                                    color: AppTheme.muted(context),
+                                  ),
+                                ),
+                              ],
                             ),
+                          ),
+                          StatusPill(
+                            label: canManageBreakGlass ? 'Xác thực' : 'Quản trị',
+                            backgroundColor: AppTheme.surfaceSecondary(context),
+                            textColor: AppTheme.ink(context),
                           ),
                         ],
                       ),
                     ),
-                    if (canManageBreakGlass)
-                      Icon(
-                        Icons.chevron_right_rounded,
-                        color: AppTheme.muted(context),
-                      )
-                    else
-                      StatusPill(
-                        label: grantValid ? 'Đang bật' : 'Quản trị',
-                        backgroundColor: AppTheme.surfaceSecondary(context),
-                        textColor: AppTheme.ink(context),
-                      ),
                   ],
+                  if (canAccessVault) ...[
+                    const SizedBox(height: HubSpacing.sm),
+                    VaultCloudSyncCard(
+                      state: state,
+                      showEnablePrompt: false,
+                    ),
+                  ],
+                ],
+              );
+            }
+
+            final isSplit =
+                !widget.embedded && availableWidth >= HubBreakpoints.expanded;
+            if (!isSplit) {
+              if (_decryptedPages.isNotEmpty ||
+                  _loadedDocKey != null ||
+                  _decryptLoading) {
+                _decryptGen++;
+                _wipeDecryptedBuffers();
+              }
+              return ListView(
+                physics: AppTheme.scrollPhysics,
+                padding: hubPagePadding(
+                  context,
+                  top: 12,
+                  bottom: 28,
+                  availableWidth: availableWidth,
+                ),
+                children: _buildUnlockedListChildren(
+                  context,
+                  state,
+                  docs: docs,
+                  isFamilyVault: isFamilyVault,
+                  grantValid: grantValid,
+                  grant: grant,
+                  canManageBreakGlass: canManageBreakGlass,
+                  isSplit: false,
+                ),
+              );
+            }
+
+            final selectedDoc =
+                docs.where((d) => d.id == _selectedDocId).firstOrNull ??
+                    docs.firstOrNull;
+            _prepareSplitDoc(state, selectedDoc);
+
+            return HubListDetail(
+              expandedListWidth: 340,
+              largeListWidth: 380,
+              listBuilder: (listCtx, split) => ListView(
+                physics: AppTheme.scrollPhysics,
+                padding: hubPagePadding(
+                  listCtx,
+                  top: 12,
+                  bottom: 28,
+                  availableWidth: HubLayoutScope.availableWidthOf(listCtx),
+                ),
+                children: _buildUnlockedListChildren(
+                  listCtx,
+                  state,
+                  docs: docs,
+                  isFamilyVault: isFamilyVault,
+                  grantValid: grantValid,
+                  grant: grant,
+                  canManageBreakGlass: canManageBreakGlass,
+                  isSplit: split,
+                  selectedDoc: selectedDoc,
                 ),
               ),
-            ],
-            const SizedBox(height: HubSpacing.sm),
-            VaultCloudSyncCard(
-              state: state,
-              showEnablePrompt: true,
-            ),
-            if (docs.isEmpty)
-              SoftSurfaceCard(
-                padding: const EdgeInsets.all(20),
-                child: Center(
-                  child: Text(
-                    'Chưa có giấy tờ.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: AppTheme.muted(context)),
-                  ),
-                ),
-              )
-            else
-              HubPaged<VaultDocument>(
-                items: docs,
-                builder: (context, docs) => SoftSurfaceCard(
-                padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
-                child: Column(
-                  children: [
-                    for (var i = 0; i < docs.length; i++) ...[
-                      if (i > 0)
-                        Divider(
-                          height: 1,
-                          indent: 68,
-                          endIndent: 16,
-                          color: AppTheme.divider(context),
-                        ),
-                      _VaultDocRow(
-                        item: docs[i],
-                        color: _docColor(docs[i].type),
-                        onOpen: () => _showDocumentDetailSheet(state, docs[i]),
-                      ),
+              detailPane: Builder(
+                builder: (detailCtx) {
+                  if (selectedDoc == null) {
+                    return HubEmptyState(
+                      icon: Icons.description_outlined,
+                      color: AppTheme.accentIndigo,
+                      title: 'Chọn hoặc thêm giấy tờ',
+                      subtitle:
+                          'Thêm giấy tờ quan trọng để mã hoá và lưu trữ an toàn trên máy.',
+                      actionLabel: 'Thêm giấy tờ',
+                      onAction: () => _showDocumentEditorDialog(state),
+                    );
+                  }
+                  return ListView(
+                    physics: AppTheme.scrollPhysics,
+                    padding: hubPagePadding(
+                      detailCtx,
+                      top: 12,
+                      bottom: 28,
+                      availableWidth:
+                          HubLayoutScope.availableWidthOf(detailCtx),
+                    ),
+                    children: [
+                      _buildSplitDetailCard(detailCtx, state, selectedDoc),
                     ],
-                  ],
-                ),
+                  );
+                },
               ),
-              ),
-          ],
+            );
+          },
         );
       },
     );
@@ -1322,16 +1893,18 @@ class _VaultDocRow extends StatelessWidget {
   final VaultDocument item;
   final Color color;
   final VoidCallback onOpen;
+  final bool isSelected;
 
   const _VaultDocRow({
     required this.item,
     required this.color,
     required this.onOpen,
+    this.isSelected = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    final row = InkWell(
       onTap: onOpen,
       child: Padding(
         padding: const EdgeInsets.all(HubSpacing.md),
@@ -1377,6 +1950,11 @@ class _VaultDocRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (!isSelected) return row;
+    return Material(
+      color: AppTheme.tintSurface(context, color),
+      child: row,
     );
   }
 }

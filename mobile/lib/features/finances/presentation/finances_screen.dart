@@ -35,7 +35,12 @@ class Expense {
 
 class FinancesScreen extends StatefulWidget {
   final bool isSeniorMode;
-  const FinancesScreen({super.key, this.isSeniorMode = false});
+  final bool embedded;
+  const FinancesScreen({
+    super.key,
+    this.isSeniorMode = false,
+    this.embedded = false,
+  });
 
   @override
   State<FinancesScreen> createState() => _FinancesScreenState();
@@ -45,6 +50,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
   String _filter = 'ALL'; // 'ALL', 'SHARED', 'PERSONAL'
   int _visibleCount = 20;
   String _searchQuery = '';
+  String? _selectedExpenseId;
   DateTime _month = DateTime(hubNow().year, hubNow().month);
   final TextEditingController _quickLogCtrl = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
@@ -115,172 +121,199 @@ class _FinancesScreenState extends State<FinancesScreen> {
   }
 
   void _showExpenseDetailSheet(FamilyHubState state, ExpenseRecord item) {
-    showModalBottomSheet(
+    final canEditFinance = state.canEditFinance(item.spaceOwner);
+    showHubAdaptiveSheet<void>(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(HubSpacing.lg, HubSpacing.md, HubSpacing.lg, HubSpacing.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const HubSheetHandle(),
-              const SizedBox(height: HubSpacing.md),
-              Row(
-                children: [
-                  SoftIconBadge(
-                    icon: item.isIncome
-                        ? Icons.savings_rounded
-                        : (item.isShared
-                            ? Icons.groups_rounded
-                            : Icons.lock_person_rounded),
-                    color: item.isIncome
-                        ? AppTheme.primaryEmerald
-                        : (item.isShared
-                            ? AppTheme.accentSky
-                            : AppTheme.primaryAmber),
-                    size: 48,
-                  ),
-                  const SizedBox(width: HubSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.title,
-                          style: const TextStyle(
-                            fontSize: HubFontSize.title,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: HubSpacing.xxs),
-                        Text(
-                          '${item.category} • ${item.date}',
-                          style: TextStyle(
-                            fontSize: HubFontSize.small,
-                            color: AppTheme.muted(ctx),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+      builder: (ctx) {
+        final isDialog = ctx.hubUsesDialogOverlay;
+        return SafeArea(
+          top: !isDialog,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              HubSpacing.lg,
+              HubSpacing.md,
+              HubSpacing.lg,
+              HubSpacing.lg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!isDialog) ...[
+                  const HubSheetHandle(),
+                  const SizedBox(height: HubSpacing.md),
                 ],
-              ),
-              const SizedBox(height: HubSpacing.md),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(HubSpacing.md),
-                decoration: BoxDecoration(
-                  color: AppTheme.subtleBg(ctx),
-                  borderRadius: HubRadius.smAll,
+                Row(
+                  children: [
+                    SoftIconBadge(
+                      icon: item.isIncome
+                          ? Icons.savings_rounded
+                          : (item.isShared
+                              ? Icons.groups_rounded
+                              : Icons.lock_person_rounded),
+                      color: item.isIncome
+                          ? AppTheme.primaryEmerald
+                          : (item.isShared
+                              ? AppTheme.accentSky
+                              : AppTheme.primaryAmber),
+                      size: 48,
+                    ),
+                    const SizedBox(width: HubSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.title,
+                            style: const TextStyle(
+                              fontSize: HubFontSize.title,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: HubSpacing.xxs),
+                          Text(
+                            '${item.category} • ${item.date}',
+                            style: TextStyle(
+                              fontSize: HubFontSize.small,
+                              color: AppTheme.muted(ctx),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (isDialog)
+                      IconButton(
+                        tooltip: 'Đóng',
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                  ],
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                const SizedBox(height: HubSpacing.md),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(HubSpacing.md),
+                  decoration: BoxDecoration(
+                    color: AppTheme.subtleBg(ctx),
+                    borderRadius: HubRadius.smAll,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        item.isIncome ? 'Khoản Thu / Ngân sách' : 'Khoản chi',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.inkSecondaryOf(ctx),
+                        ),
+                      ),
+                      Text(
+                        state.maskMoney(
+                          '${item.isIncome ? "+" : "-"}${formatVndDigits(item.amount)} đ',
+                        ),
+                        style: TextStyle(
+                          fontSize: HubFontSize.heading,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: item.isIncome
+                              ? AppTheme.onTintEmerald(ctx)
+                              : AppTheme.ink(ctx),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: HubSpacing.sm),
+                Row(
                   children: [
                     Text(
-                      item.isIncome ? 'Khoản Thu / Ngân sách' : 'Khoản chi',
+                      'Phạm vi hiển thị: ',
                       style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.inkSecondaryOf(ctx),
+                        fontSize: HubFontSize.small,
+                        color: AppTheme.muted(ctx),
                       ),
                     ),
-                    Text(
-                      state.maskMoney(
-                        '${item.isIncome ? "+" : "-"}${formatVndDigits(item.amount)} đ',
-                      ),
-                      style: TextStyle(
-                        fontSize: HubFontSize.heading,
-                        fontWeight: FontWeight.w800,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        color: item.isIncome
-                            ? AppTheme.onTintEmerald(ctx)
-                            : AppTheme.ink(ctx),
-                      ),
+                    StatusPill(
+                      label: item.spaceOwner == AppSpace.clan
+                          ? 'Quỹ dòng họ'
+                          : (item.isShared
+                              ? 'Quỹ chung Gia đình'
+                              : 'Chỉ riêng Sổ Cá nhân'),
+                      backgroundColor: item.isShared
+                          ? AppTheme.tintSky(ctx)
+                          : AppTheme.tintAmber(ctx),
+                      textColor: item.isShared
+                          ? AppTheme.onTintSky(ctx)
+                          : AppTheme.onTintAmber(ctx),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: HubSpacing.sm),
-              Row(
-                children: [
+                if (item.note.isNotEmpty) ...[
+                  const SizedBox(height: HubSpacing.sm),
                   Text(
-                    'Phạm vi hiển thị: ',
-                    style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(ctx)),
-                  ),
-                  StatusPill(
-                    label: item.isShared
-                        ? 'Quỹ chung Gia đình'
-                        : 'Chỉ riêng Sổ Cá nhân',
-                    backgroundColor: item.isShared
-                        ? AppTheme.tintSky(ctx)
-                        : AppTheme.tintAmber(ctx),
-                    textColor: item.isShared
-                        ? AppTheme.onTintSky(ctx)
-                        : AppTheme.onTintAmber(ctx),
+                    'Ghi chú: ${item.note}',
+                    style: TextStyle(
+                      fontSize: HubFontSize.small,
+                      color: AppTheme.inkSecondaryOf(ctx),
+                      height: 1.45,
+                    ),
                   ),
                 ],
-              ),
-              if (item.note.isNotEmpty) ...[
-                const SizedBox(height: HubSpacing.sm),
-                Text(
-                  'Ghi chú: ${item.note}',
-                  style: TextStyle(
-                    fontSize: HubFontSize.small,
-                    color: AppTheme.inkSecondaryOf(ctx),
-                    height: 1.45,
-                  ),
-                ),
-              ],
-              const SizedBox(height: HubSpacing.md),
-              if (!item.isShared && !item.isIncome) ...[
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.tonalIcon(
-                    icon: const Icon(Icons.share_rounded, size: 18),
-                    label: const Text('Đưa vào Quỹ Chung Gia Đình'),
-                    onPressed: () {
-                      state.promoteExpenseToFamily(item.id);
-                      Navigator.pop(ctx);
-                    },
-                  ),
-                ),
-                const SizedBox(height: HubSpacing.xs),
-              ],
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: hubButtonLabel('Chỉnh sửa'),
+                const SizedBox(height: HubSpacing.md),
+                if (canEditFinance &&
+                    !item.isShared &&
+                    !item.isIncome &&
+                    item.spaceOwner != AppSpace.clan) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.tonalIcon(
+                      icon: const Icon(Icons.share_rounded, size: 18),
+                      label: const Text('Đưa vào Quỹ Chung Gia Đình'),
                       onPressed: () {
+                        state.promoteExpenseToFamily(item.id);
                         Navigator.pop(ctx);
-                        _showExpenseEditorDialog(state, existing: item);
                       },
                     ),
                   ),
-                  const SizedBox(width: HubSpacing.xs),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: hubDangerOutlinedStyle(ctx),
-                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                      label: hubButtonLabel('Xóa'),
-                      onPressed: () async {
-                        deleteWithUndo(
-                          ctx,
-                          state: state,
-                          message: 'Đã xoá giao dịch.',
-                          delete: () => state.removeExpense(item.id),
-                        );
-                        if (ctx.mounted) Navigator.pop(ctx);
-                      },
-                    ),
-                  ),
+                  const SizedBox(height: HubSpacing.xs),
                 ],
-              ),
-            ],
+                if (canEditFinance)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          label: hubButtonLabel('Chỉnh sửa'),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _showExpenseEditorDialog(state, existing: item);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: HubSpacing.xs),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: hubDangerOutlinedStyle(ctx),
+                          icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                          label: hubButtonLabel('Xóa'),
+                          onPressed: () async {
+                            deleteWithUndo(
+                              ctx,
+                              state: state,
+                              message: 'Đã xoá giao dịch.',
+                              delete: () => state.removeExpense(item.id),
+                            );
+                            if (ctx.mounted) Navigator.pop(ctx);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -629,6 +662,260 @@ class _FinancesScreenState extends State<FinancesScreen> {
     );
   }
 
+  Widget _buildQuickLogCard(BuildContext context, FamilyHubState state) {
+    return SoftSurfaceCard(
+      padding: const EdgeInsets.fromLTRB(
+        HubSpacing.md,
+        HubSpacing.xs,
+        HubSpacing.xs,
+        HubSpacing.xs,
+      ),
+      borderRadius: HubRadius.pillAll,
+      child: Row(
+        children: [
+          const Icon(Icons.bolt_rounded, color: AppTheme.primaryAmber, size: 22),
+          const SizedBox(width: HubSpacing.xs),
+          Expanded(
+            child: TextField(
+              controller: _quickLogCtrl,
+              decoration: InputDecoration(
+                filled: false,
+                border: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: HubSpacing.xs),
+                labelText: 'Ghi nhanh khoản chi',
+                hintStyle: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: HubFontSize.small,
+                  color: AppTheme.muted(context),
+                ),
+              ),
+              onSubmitted: (_) => _handleQuickLog(state),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Thu / chi chi tiết',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.tune_rounded, size: 19, color: AppTheme.muted(context)),
+            onPressed: () {
+              final parsed = FamilyHubState.parseQuickExpense(_quickLogCtrl.text);
+              _showExpenseEditorDialog(
+                state,
+                existing: parsed == null
+                    ? null
+                    : ExpenseRecord(
+                        id: state.newUniqueId(
+                          'exp',
+                          state.expenses.map((e) => e.id),
+                        ),
+                        title: parsed.description,
+                        amount: parsed.amount,
+                        category: 'Sinh hoạt',
+                        isShared:
+                            parsed.isFamily || state.activeSpace == AppSpace.family,
+                        date: FamilyHubState.expenseDateStamp(),
+                        spaceOwner: state.activeSpace,
+                      ),
+              );
+            },
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(56, 44),
+              padding: const EdgeInsets.symmetric(horizontal: HubSpacing.md),
+              shape: RoundedRectangleBorder(
+                borderRadius: HubRadius.pillAll,
+              ),
+            ),
+            onPressed: () => _handleQuickLog(state),
+            child: const Text('Ghi', style: TextStyle(fontSize: HubFontSize.small)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExpenseDetailCard(
+    BuildContext context,
+    FamilyHubState state,
+    ExpenseRecord item,
+    bool canEditFinance,
+  ) {
+    final iconColor = item.isIncome
+        ? AppTheme.primaryEmerald
+        : (item.isShared ? AppTheme.accentSky : AppTheme.primaryAmber);
+    final iconData = item.isIncome
+        ? Icons.savings_rounded
+        : (item.isShared ? Icons.groups_rounded : Icons.lock_person_rounded);
+    final scopeLabel = item.spaceOwner == AppSpace.clan
+        ? 'Quỹ dòng họ'
+        : (item.isShared ? 'Quỹ chung Gia đình' : 'Chỉ riêng Sổ Cá nhân');
+
+    return SoftSurfaceCard(
+      padding: const EdgeInsets.all(HubSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SoftIconBadge(icon: iconData, color: iconColor, size: 48),
+              const SizedBox(width: HubSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.title,
+                      style: const TextStyle(
+                        fontSize: HubFontSize.title,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: HubSpacing.xxs),
+                    Text(
+                      '${item.category} • ${item.date}',
+                      style: TextStyle(
+                        fontSize: HubFontSize.small,
+                        color: AppTheme.muted(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: HubSpacing.md),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(HubSpacing.md),
+            decoration: BoxDecoration(
+              color: AppTheme.subtleBg(context),
+              borderRadius: HubRadius.smAll,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  item.isIncome ? 'Khoản thu' : 'Khoản chi',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.inkSecondaryOf(context),
+                  ),
+                ),
+                Text(
+                  state.maskMoney(
+                    '${item.isIncome ? "+" : "-"}${formatVndDigits(item.amount)} đ',
+                  ),
+                  style: TextStyle(
+                    fontSize: HubFontSize.heading,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: item.isIncome
+                        ? AppTheme.onTintEmerald(context)
+                        : AppTheme.ink(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: HubSpacing.sm),
+          Wrap(
+            spacing: HubSpacing.xs,
+            runSpacing: HubSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              StatusPill(
+                label: scopeLabel,
+                backgroundColor: item.isShared
+                    ? AppTheme.tintSky(context)
+                    : AppTheme.tintAmber(context),
+                textColor: item.isShared
+                    ? AppTheme.onTintSky(context)
+                    : AppTheme.onTintAmber(context),
+              ),
+              if (item.paidBy.isNotEmpty)
+                StatusPill(
+                  label: '${item.isIncome ? "Người góp" : "Người chi"}: ${item.paidBy}',
+                  backgroundColor: AppTheme.surfaceSecondary(context),
+                  textColor: AppTheme.inkSecondaryOf(context),
+                ),
+            ],
+          ),
+          if (item.note.isNotEmpty) ...[
+            const SizedBox(height: HubSpacing.sm),
+            Text(
+              'Ghi chú: ${item.note}',
+              style: TextStyle(
+                fontSize: HubFontSize.small,
+                color: AppTheme.inkSecondaryOf(context),
+                height: 1.45,
+              ),
+            ),
+          ],
+          if (canEditFinance) ...[
+            const SizedBox(height: HubSpacing.md),
+            if (!item.isShared &&
+                !item.isIncome &&
+                item.spaceOwner != AppSpace.clan) ...[
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonalIcon(
+                  icon: const Icon(Icons.share_rounded, size: 18),
+                  label: hubButtonLabel('Đưa vào Quỹ chung'),
+                  onPressed: () {
+                    HubHaptics.light();
+                    state.promoteExpenseToFamily(item.id);
+                    showHubSnackBar(
+                      context,
+                      'Đã chuyển "${item.title}" vào Quỹ Chung.',
+                      icon: Icons.share_rounded,
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: HubSpacing.xs),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: hubButtonLabel('Sửa'),
+                    onPressed: () => _showExpenseEditorDialog(state, existing: item),
+                  ),
+                ),
+                const SizedBox(width: HubSpacing.xs),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: hubDangerOutlinedStyle(context),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                    label: hubButtonLabel('Xoá'),
+                    onPressed: () async {
+                      final confirmed = await confirmDeleteDialog(
+                        context,
+                        title: 'Xoá giao dịch?',
+                        message: 'Xoá "${item.title}" khỏi sổ thu chi.',
+                        confirmLabel: 'Xoá',
+                      );
+                      if (!confirmed || !mounted) return;
+                      deleteWithUndo(
+                        context,
+                        state: state,
+                        message: 'Đã xoá giao dịch.',
+                        delete: () => state.removeExpense(item.id),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = _resolveState(context);
@@ -654,6 +941,18 @@ class _FinancesScreenState extends State<FinancesScreen> {
           if (_filter == 'PERSONAL') return !e.isIncome;
           return true;
         }).toList();
+        final searched = _searchQuery.isEmpty
+            ? filtered
+            : filtered.where((e) {
+                final hay = normalizeVietnamese(
+                    '${e.title} ${e.category} ${e.date} ${e.note}');
+                return hay.contains(normalizeVietnamese(_searchQuery));
+              }).toList();
+        final visible = searched.take(_visibleCount).toList();
+        final remaining = searched.length - visible.length;
+        final selectedExpense =
+            visible.where((e) => e.id == _selectedExpenseId).firstOrNull ??
+                visible.firstOrNull;
 
         final incomeTotal = summary.income;
         final budget = incomeTotal > 0
@@ -680,105 +979,26 @@ class _FinancesScreenState extends State<FinancesScreen> {
 
         final canEditFinance = state.canEditFinance(space);
 
-        // Quick log pinned at the bottom; hidden while searching so the
+        // Quick log pinned at the bottom on narrow phones; hidden while searching so the
         // results have the room.
         // Clan money goes through Quỹ họ (rounds, treasurer confirms), not
         // a second ledger here.
-        final showQuickBar = canEditFinance && !_searchFocus.hasFocus && space != AppSpace.clan;
-        return Scaffold(
-          backgroundColor: Colors.transparent,
-          bottomNavigationBar: showQuickBar
-              ? SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.xs,
-                        HubSpacing.md, HubSpacing.sm + MediaQuery.viewInsetsOf(context).bottom),
-                    child: SoftSurfaceCard(
-                padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.xs, HubSpacing.xs, HubSpacing.xs),
-                borderRadius: HubRadius.pillAll,
-                child: Row(
-                  children: [
-                    const Icon(Icons.bolt_rounded,
-                        color: AppTheme.primaryAmber, size: 22),
-                    const SizedBox(width: HubSpacing.xs),
-                    Expanded(
-                      child: TextField(
-                        controller: _quickLogCtrl,
-                        decoration: InputDecoration(
-                          filled: false,
-                          border: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(vertical: HubSpacing.xs),
-                          labelText: 'Ghi nhanh khoản chi',
-                          hintStyle: TextStyle(fontFamily: AppTheme.fontFamily,
-                            fontSize: HubFontSize.small,
-                            color: AppTheme.muted(context),
-                          ),
-                        ),
-                        onSubmitted: (_) => _handleQuickLog(state),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Thu / chi chi tiết',
-                      visualDensity: VisualDensity.compact,
-                      icon: Icon(Icons.tune_rounded,
-                          size: 19, color: AppTheme.muted(context)),
-                      onPressed: () {
-                        final parsed =
-                            FamilyHubState.parseQuickExpense(_quickLogCtrl.text);
-                        _showExpenseEditorDialog(
-                          state,
-                          existing: parsed == null
-                              ? null
-                              : ExpenseRecord(
-                                  id: state.newUniqueId(
-                                    'exp',
-                                    state.expenses.map((e) => e.id),
-                                  ),
-                                  title: parsed.description,
-                                  amount: parsed.amount,
-                                  category: 'Sinh hoạt',
-                                  isShared: parsed.isFamily ||
-                                      state.activeSpace == AppSpace.family,
-                                  date: FamilyHubState.expenseDateStamp(),
-                                  spaceOwner: state.activeSpace,
-                                ),
-                        );
-                      },
-                    ),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(56, 44),
-                        padding: const EdgeInsets.symmetric(horizontal: HubSpacing.md),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: HubRadius.pillAll,
-                        ),
-                      ),
-                      onPressed: () => _handleQuickLog(state),
-                      child: const Text('Ghi', style: TextStyle(fontSize: HubFontSize.small)),
-                    ),
-                  ],
-                ),
-              ),
-                  ),
-                )
-              : null,
-          body: ListView(
-            physics: AppTheme.scrollPhysics,
-            padding: hubPagePadding(context, top: 8, bottom: HubSpacing.lg),
-            children: [
+        final showQuickBar =
+            canEditFinance && !_searchFocus.hasFocus && space != AppSpace.clan;
+        final showInlineQuickBar = canEditFinance && space != AppSpace.clan;
+
+        List<Widget> buildSummaryAndBills(BuildContext ctx) => [
               if (!canEditFinance) ...[
                 SoftSurfaceCard(
                   padding: const EdgeInsets.all(HubSpacing.sm),
-                  color: AppTheme.tintAmber(context),
+                  color: AppTheme.tintAmber(ctx),
                   border: Border.all(
                     color: AppTheme.primaryAmber.withValues(alpha: 0.45),
                   ),
                   child: Row(
                     children: [
                       Icon(Icons.visibility_rounded,
-                          size: 18, color: AppTheme.onTintAmber(context)),
+                          size: 18, color: AppTheme.onTintAmber(ctx)),
                       const SizedBox(width: HubSpacing.xs),
                       Expanded(
                         child: Text(
@@ -786,7 +1006,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                           style: TextStyle(
                             fontSize: HubFontSize.caption,
                             fontWeight: FontWeight.w600,
-                            color: AppTheme.onTintAmber(context),
+                            color: AppTheme.onTintAmber(ctx),
                           ),
                         ),
                       ),
@@ -797,8 +1017,11 @@ class _FinancesScreenState extends State<FinancesScreen> {
               ],
               if (space == AppSpace.clan) ...[
                 Builder(builder: (_) {
-                  final open = state.fundCampaigns.where((c) => !c.closed).toList();
-                  final waiting = state.canManageFund ? state.pendingFundEntries.length : 0;
+                  final open =
+                      state.fundCampaigns.where((c) => !c.closed).toList();
+                  final waiting = state.canManageFund
+                      ? state.pendingFundEntries.length
+                      : 0;
                   return HubListGroup(children: [
                     HubListRow(
                       icon: Icons.volunteer_activism_outlined,
@@ -809,14 +1032,17 @@ class _FinancesScreenState extends State<FinancesScreen> {
                           : '${open.length} đợt đang thu: ${open.map((c) => c.title).join(', ')}',
                       meta: waiting > 0 ? '$waiting khoản chờ xác nhận' : null,
                       trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => openClanFund(context),
+                      onTap: () => openClanFund(ctx),
                     ),
                   ]);
                 }),
                 const SizedBox(height: HubSpacing.xs),
                 Text(
                   'Tiền của họ thu, chi qua Quỹ họ theo từng đợt, thủ quỹ xác nhận. Dưới đây là các khoản ghi trước đây.',
-                  style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(context)),
+                  style: TextStyle(
+                    fontSize: HubFontSize.caption,
+                    color: AppTheme.muted(ctx),
+                  ),
                 ),
                 const SizedBox(height: HubSpacing.sm),
               ],
@@ -910,7 +1136,8 @@ class _FinancesScreenState extends State<FinancesScreen> {
                               child: LinearProgressIndicator(
                                 value: spentRatio,
                                 minHeight: 7,
-                                backgroundColor: Colors.white.withValues(alpha: 0.18),
+                                backgroundColor:
+                                    Colors.white.withValues(alpha: 0.18),
                                 valueColor: const AlwaysStoppedAnimation(
                                   Color(0xFFFBBF24),
                                 ),
@@ -956,7 +1183,6 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   ),
                 ),
               ),
-
               const SizedBox(height: HubSpacing.sm),
               Row(
                 children: [
@@ -997,8 +1223,10 @@ class _FinancesScreenState extends State<FinancesScreen> {
                               iconColor: AppTheme.primaryEmerald,
                               title: e.key,
                               subtitle: [
-                                if (e.value.spent > 0) 'Chi ${state.maskMoney('${formatVndDigits(e.value.spent)} đ')}',
-                                if (e.value.income > 0) 'Góp ${state.maskMoney('${formatVndDigits(e.value.income)} đ')}',
+                                if (e.value.spent > 0)
+                                  'Chi ${state.maskMoney('${formatVndDigits(e.value.spent)} đ')}',
+                                if (e.value.income > 0)
+                                  'Góp ${state.maskMoney('${formatVndDigits(e.value.income)} đ')}',
                               ].join(' · '),
                             ),
                         ]),
@@ -1021,7 +1249,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                 child: sortedCategories.isEmpty
                     ? Text(
                         'Tháng ${_month.month} chưa có khoản chi.',
-                        style: HubText.bodySmall(context),
+                        style: HubText.bodySmall(ctx),
                       )
                     : Column(
                         children: [
@@ -1038,7 +1266,6 @@ class _FinancesScreenState extends State<FinancesScreen> {
                         ],
                       ),
               ),
-
               // 4. RECURRING BILLS SECTION
               const SizedBox(height: HubSpacing.md),
               SectionHeader(
@@ -1048,22 +1275,35 @@ class _FinancesScreenState extends State<FinancesScreen> {
               ),
               const SizedBox(height: HubSpacing.xs),
               if (spaceBills.isEmpty)
-                Text('Chưa có hoá đơn định kỳ (điện, nước, mạng, học phí…).',
-                    style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(context)))
+                Text(
+                  'Chưa có hoá đơn định kỳ (điện, nước, mạng, học phí…).',
+                  style: TextStyle(
+                    fontSize: HubFontSize.small,
+                    color: AppTheme.muted(ctx),
+                  ),
+                )
               else
                 HubListGroup(children: [
                   for (final bill in spaceBills)
                     Builder(builder: (_) {
                       final paid = bill.paidThisMonth;
-                      final due = clampedMonthDay(now.year, now.month, bill.dueDayOfMonth);
-                      final left = due.difference(DateTime(now.year, now.month, now.day)).inDays;
+                      final due = clampedMonthDay(
+                          now.year, now.month, bill.dueDayOfMonth);
+                      final left =
+                          due.difference(DateTime(now.year, now.month, now.day)).inDays;
                       final late = !paid && left < 0;
-                      final last = bill.lastPaidAmount > 0 ? bill.lastPaidAmount : bill.estimatedAmount;
+                      final last = bill.lastPaidAmount > 0
+                          ? bill.lastPaidAmount
+                          : bill.estimatedAmount;
                       return HubListRow(
-                        icon: paid ? Icons.check_circle_rounded : Icons.receipt_long_rounded,
+                        icon: paid
+                            ? Icons.check_circle_rounded
+                            : Icons.receipt_long_rounded,
                         iconColor: paid
                             ? AppTheme.primaryEmerald
-                            : (late ? HubColors.danger(context).fg : AppTheme.primaryAmber),
+                            : (late
+                                ? HubColors.danger(ctx).fg
+                                : AppTheme.primaryAmber),
                         title: bill.title,
                         subtitle: paid
                             ? 'Đã đóng tháng này · ${state.maskMoney('${formatVndDigits(last)} đ')}'
@@ -1083,10 +1323,13 @@ class _FinancesScreenState extends State<FinancesScreen> {
                       );
                     }),
                 ]),
+            ];
 
-              const SizedBox(height: HubSpacing.md),
-
-              // 5. CUSTOM PILL SEGMENT SWITCHER + SEARCH + WINDOWED PAGINATION (20/page)
+        List<Widget> buildTransactionsSection(
+          BuildContext ctx, {
+          required bool selectInPlace,
+        }) =>
+            [
               SectionHeader(
                 title: 'Thu chi tháng ${_month.month} (${filtered.length})',
               ),
@@ -1103,7 +1346,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   (value: 'PERSONAL', label: 'Khoản chi', icon: null),
                 ],
               ),
-              if (spaceExpenses.length >= 6) ...[
+              if (selectInPlace || spaceExpenses.length >= 6) ...[
                 const SizedBox(height: HubSpacing.xs),
                 TextField(
                   focusNode: _searchFocus,
@@ -1119,28 +1362,15 @@ class _FinancesScreenState extends State<FinancesScreen> {
                   ),
                 ),
               ],
-
               const SizedBox(height: HubSpacing.sm),
-
-              Builder(builder: (_) {
-                final searched = _searchQuery.isEmpty
-                    ? filtered
-                    : filtered.where((e) {
-                        final hay = normalizeVietnamese(
-                            '${e.title} ${e.category} ${e.date} ${e.note}');
-                        return hay.contains(normalizeVietnamese(_searchQuery));
-                      }).toList();
-                final visible = searched.take(_visibleCount).toList();
-                final remaining = searched.length - visible.length;
-
-                if (visible.isEmpty) {
-                  return const HubEmptyState(
-                    icon: Icons.receipt_long_outlined,
-                    title: 'Không có giao dịch phù hợp',
-                    subtitle: 'Thử đổi bộ lọc hoặc xem tháng khác.',
-                  );
-                }
-                return Column(
+              if (visible.isEmpty)
+                const HubEmptyState(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'Không có giao dịch phù hợp',
+                  subtitle: 'Thử đổi bộ lọc hoặc xem tháng khác.',
+                )
+              else
+                Column(
                   children: [
                     SoftSurfaceCard(
                       padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
@@ -1152,15 +1382,21 @@ class _FinancesScreenState extends State<FinancesScreen> {
                                 height: 1,
                                 indent: 68,
                                 endIndent: 16,
-                                color: AppTheme.divider(context),
+                                color: AppTheme.divider(ctx),
                               ),
                             _TransactionRow(
                               item: visible[i],
+                              isSelected: selectInPlace &&
+                                  selectedExpense?.id == visible[i].id,
                               displayAmount: state.maskMoney(
                                 '${visible[i].isIncome ? "+" : "-"}${formatVndDigits(visible[i].amount)} đ',
                               ),
-                              onTap: () =>
-                                  _showExpenseDetailSheet(state, visible[i]),
+                              onTap: selectInPlace
+                                  ? () => setState(
+                                        () => _selectedExpenseId = visible[i].id,
+                                      )
+                                  : () =>
+                                      _showExpenseDetailSheet(state, visible[i]),
                               onPromote: () {
                                 HubHaptics.light();
                                 state.promoteExpenseToFamily(visible[i].id);
@@ -1178,13 +1414,138 @@ class _FinancesScreenState extends State<FinancesScreen> {
                     if (remaining > 0)
                       HubLoadMore(
                         remaining: remaining,
-                        onPressed: () => setState(() => _visibleCount += kHubPageSize),
+                        onPressed: () =>
+                            setState(() => _visibleCount += kHubPageSize),
                       ),
                   ],
-                );
-              }),
-            ],
-          ),
+                ),
+            ];
+
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final availableWidth = constraints.hasBoundedWidth
+                ? constraints.maxWidth
+                : HubLayoutScope.availableWidthOf(context);
+            final isNarrowStandalone = !widget.embedded &&
+                !context.hubUsesSplitView &&
+                availableWidth < HubBreakpoints.expanded;
+
+            if (isNarrowStandalone) {
+              return Scaffold(
+                backgroundColor: Colors.transparent,
+                bottomNavigationBar: showQuickBar
+                    ? SafeArea(
+                        top: false,
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            HubSpacing.md,
+                            HubSpacing.xs,
+                            HubSpacing.md,
+                            HubSpacing.sm + MediaQuery.viewInsetsOf(context).bottom,
+                          ),
+                          child: _buildQuickLogCard(context, state),
+                        ),
+                      )
+                    : null,
+                body: ListView(
+                  physics: AppTheme.scrollPhysics,
+                  padding: hubPagePadding(context, top: 8, bottom: HubSpacing.lg),
+                  children: [
+                    ...buildSummaryAndBills(context),
+                    const SizedBox(height: HubSpacing.md),
+                    ...buildTransactionsSection(context, selectInPlace: false),
+                  ],
+                ),
+              );
+            }
+
+            if (widget.embedded) {
+              return Scaffold(
+                backgroundColor: Colors.transparent,
+                body: ListView(
+                  physics: AppTheme.scrollPhysics,
+                  padding: hubPagePadding(
+                    context,
+                    top: 8,
+                    bottom: HubSpacing.lg,
+                    availableWidth: availableWidth,
+                  ),
+                  children: [
+                    if (showInlineQuickBar) ...[
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
+                          child: _buildQuickLogCard(context, state),
+                        ),
+                      ),
+                      const SizedBox(height: HubSpacing.sm),
+                    ],
+                    ...buildSummaryAndBills(context),
+                    const SizedBox(height: HubSpacing.md),
+                    ...buildTransactionsSection(context, selectInPlace: false),
+                  ],
+                ),
+              );
+            }
+
+            return Scaffold(
+              backgroundColor: Colors.transparent,
+              body: HubListDetail(
+                expandedListWidth: 380,
+                largeListWidth: 420,
+                listBuilder: (listCtx, isSplit) => ListView(
+                  physics: AppTheme.scrollPhysics,
+                  padding: hubPagePadding(
+                    listCtx,
+                    top: 8,
+                    bottom: HubSpacing.lg,
+                    availableWidth: HubLayoutScope.availableWidthOf(listCtx),
+                  ),
+                  children: [
+                    if (showInlineQuickBar) ...[
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
+                          child: _buildQuickLogCard(listCtx, state),
+                        ),
+                      ),
+                      const SizedBox(height: HubSpacing.sm),
+                    ],
+                    ...buildSummaryAndBills(listCtx),
+                    if (!isSplit) ...[
+                      const SizedBox(height: HubSpacing.md),
+                      ...buildTransactionsSection(listCtx, selectInPlace: false),
+                    ],
+                  ],
+                ),
+                detailPane: Builder(
+                  builder: (detailCtx) => ListView(
+                    physics: AppTheme.scrollPhysics,
+                    padding: hubPagePadding(
+                      detailCtx,
+                      top: 8,
+                      bottom: HubSpacing.lg,
+                      availableWidth: HubLayoutScope.availableWidthOf(detailCtx),
+                    ),
+                    children: [
+                      if (selectedExpense != null) ...[
+                        _buildExpenseDetailCard(
+                          detailCtx,
+                          state,
+                          selectedExpense,
+                          canEditFinance,
+                        ),
+                        const SizedBox(height: HubSpacing.md),
+                      ],
+                      ...buildTransactionsSection(detailCtx, selectInPlace: true),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
         );
       },
     );
@@ -1444,12 +1805,14 @@ class _TransactionRow extends StatelessWidget {
   final String displayAmount;
   final VoidCallback onTap;
   final VoidCallback onPromote;
+  final bool isSelected;
 
   const _TransactionRow({
     required this.item,
     required this.displayAmount,
     required this.onTap,
     required this.onPromote,
+    this.isSelected = false,
   });
 
   @override
@@ -1461,7 +1824,7 @@ class _TransactionRow extends StatelessWidget {
         ? Icons.savings_rounded
         : (item.isShared ? Icons.groups_rounded : Icons.lock_person_rounded);
 
-    return InkWell(
+    final row = InkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.all(HubSpacing.md),
@@ -1535,22 +1898,29 @@ class _TransactionRow extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    GestureDetector(
-                      onTap: onPromote,
-                      child: Row(
-                        children: [
-                          Icon(Icons.share_rounded,
-                              size: 14, color: AppTheme.onTintEmerald(context)),
-                          const SizedBox(width: HubSpacing.xxs),
-                          Text(
-                            'Đưa vào Quỹ chung',
-                            style: TextStyle(
-                              fontSize: HubFontSize.caption,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.onTintEmerald(context),
-                            ),
+                    Semantics(
+                      container: true,
+                      button: true,
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: GestureDetector(
+                          onTap: onPromote,
+                          child: Row(
+                            children: [
+                              Icon(Icons.share_rounded,
+                                  size: 14, color: AppTheme.onTintEmerald(context)),
+                              const SizedBox(width: HubSpacing.xxs),
+                              Text(
+                                'Đưa vào Quỹ chung',
+                                style: TextStyle(
+                                  fontSize: HubFontSize.caption,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.onTintEmerald(context),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ],
@@ -1560,6 +1930,12 @@ class _TransactionRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+
+    if (!isSelected) return row;
+    return Material(
+      color: AppTheme.tintSurface(context, iconColor),
+      child: row,
     );
   }
 }
