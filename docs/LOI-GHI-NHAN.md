@@ -247,3 +247,51 @@ Vấn đề:
 - Thay cho prompt "làm rõ luồng bắt đầu" soạn trước đó (chưa gửi Neon).
 - Gắn với L-002 (xin quyền) và L-003 (ảnh Google).
 - Nên làm sau khi xong đợt 6 bố cục, vì đổi giao diện điện thoại.
+
+---
+
+## L-007: Thu chi trên máy tính: thanh ghi nhanh kiểu điện thoại, danh sách giao dịch bị đẩy xuống
+
+- **Ngày:** 07/12/2026.
+- **Bản:** nhánh `claude/bo-cuc-man-rong` (0841367), đợt 3b, cỡ 1440x900. Ảnh: `docs/ui-audit/2026-12-06-man-rong/12-thu-chi-1440x900.png` sau khi chụp lại.
+- **Mức độ:** Vừa. Thu chi là màn dùng nhiều nhất trên máy tính, vì ngồi máy tính là để nhập liền một loạt khoản.
+- **Trạng thái:** Đã ghi. Giao Neon sửa lại đợt 3b.
+
+**Người dùng thấy:**
+1. Thanh "Ghi nhanh khoản chi" vẫn là ô tròn kiểu điện thoại, chỉ nhét vào góc trên cột trái:
+   - chỉ có một ô chữ và nút "Ghi";
+   - danh mục, ngày, thu hay chi phải bấm biểu tượng điều chỉnh mới mở ra;
+   - nhập 10 khoản là phải bấm tới lui mãi.
+2. Cột phải đặt **chi tiết giao dịch đang chọn lên trên**, còn **danh sách giao dịch bị đẩy xuống dưới**. Danh sách mới là nội dung chính, nhưng lại phải cuộn mới thấy.
+3. Cột phải có hai lề trống lớn, trong khi cột trái chật cứng: thẻ quỹ, nút báo cáo, chi theo danh mục, hoá đơn.
+
+**Hướng sửa** (chỉ cỡ từ 840px, điện thoại giữ nguyên thanh ghi nhanh ở đáy như cũ):
+1. **Thanh trên cùng của màn:**
+   - chọn tháng (‹ Tháng 12/2026 ›);
+   - ba số tóm tắt: Thu, Chi, Còn lại;
+   - nút "Báo cáo năm", "Xuất Excel" và nút chính "+ Thêm khoản".
+2. **Hàng nhập nhanh ngay trên đầu danh sách giao dịch.** Mọi ô hiện sẵn trên một hàng:
+   - chọn Chi hoặc Thu;
+   - Số tiền;
+   - Nội dung;
+   - Danh mục (ô chọn, tự gợi ý theo nội dung như bây giờ);
+   - Ngày (mặc định hôm nay);
+   - Ai chi;
+   - nút "Ghi".
+
+   Cách dùng bàn phím:
+   - Tab chuyển ô, Enter là ghi;
+   - ghi xong thì xoá ô Số tiền và Nội dung, giữ Danh mục, Ngày, Ai chi, rồi con trỏ quay về ô Số tiền để nhập khoản tiếp;
+   - có dòng "Đã ghi. Hoàn tác" như hiện tại.
+3. **Cột giữa (chính) là danh sách giao dịch**, cuộn riêng:
+   - đầu cột có ô lọc Tất cả, Khoản thu, Khoản chi và ô tìm;
+   - mỗi dòng gồm ngày, nội dung, danh mục, người chi, số tiền căn phải (chi màu đỏ, thu màu xanh), có hiệu ứng khi rê chuột.
+4. **Khung phải (khoảng 360px):**
+   - chưa chọn giao dịch nào: hiện tổng quan tháng (thẻ Quỹ chung, Chi theo danh mục, Hoá đơn định kỳ);
+   - bấm một giao dịch: chi tiết hiện ở khung này, có nút Sửa, Xoá (viền đỏ) và nút X để quay lại tổng quan. Esc cũng đóng.
+5. **Từ 840 đến 1199px:** hai cột, gồm danh sách (có hàng nhập nhanh) và khung phải. Hàng nhập nhanh xuống thành 2 dòng nếu chật.
+6. Vay và trả góp (tab bên cạnh) dùng cùng khung: danh sách khoản vay ở giữa, chi tiết bên phải.
+7. **Test:**
+   - ở 1440x900, gõ số tiền và nội dung rồi Enter thì thêm một giao dịch và con trỏ về lại ô Số tiền;
+   - danh sách giao dịch nằm trong 300px đầu màn hình;
+   - ảnh 390px không đổi.
