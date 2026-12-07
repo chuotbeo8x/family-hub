@@ -120,7 +120,7 @@ flutter build apk --release --split-per-abi --target-platform android-arm64 --ob
 ```
 
 Số liệu kiểm thử mới nhất toàn dự án (tính đến nhánh `claude/bo-cuc-man-rong`, tách từ `main` sau khi `claude/tinh-thanh-34` đã merge tại `b8adc41`; chưa tự gộp `main`, chờ người dùng duyệt):
-- Flutter (`cd mobile && flutter test`): **1110 tests passed** (`All tests passed!`, đã gồm `phone_regression_390_test.dart` và các bộ test Đợt 1–6)
+- Flutter (`cd mobile && flutter test`): **1121 tests passed** (`All tests passed!`, đã gồm `phone_regression_390_test.dart`, các bộ test Đợt 1–6 và bản sửa L-007, L-008)
 - Phân tích tĩnh (`cd mobile && flutter analyze --no-fatal-infos lib`): **0 cảnh báo/lỗi mới** (giữ 65 baseline info sẵn có)
 - Đối chiếu giao diện điện thoại `390x844` (`COMPARE_390=true`): **25/25 màn đạt `0/329160 px` (`0.0000%`)** (ngoại trừ nút `'Đã uống'` xanh ngọc ở màn 02 đã cập nhật ảnh đối chứng có chủ đích), lưu đủ 100 ảnh đối chứng sau nâng cấp tại `docs/ui-audit/2026-12-06-man-rong/sau-nang-cap/` và giữ nguyên 100 ảnh gốc Giai đoạn 1
 - Luật bảo mật Firestore & Storage (`cd firebase && npm test`): **4 files, 95 tests passed** (giữ nguyên từ `b8adc41`)

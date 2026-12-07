@@ -96,6 +96,9 @@ Các hằng số kích thước dùng chung (`HubBreakpoints` trong `app_theme.d
 - `HubClickable`: thay `GestureDetector` tự dựng để có con trỏ bàn tay (`SystemMouseCursors.click`), nền hover nhẹ, hỗ trợ focus bàn phím và `Semantics(button: true)`, giữ trong suốt ở trạng thái tĩnh để không lệch điểm ảnh điện thoại.
 - `HubEscShortcut`: bắt phím `Esc` thống nhất cho hộp thoại, bảng phụ và màn hình (tự nhường cho bộ gõ IME tiếng Việt khi đang gõ dấu).
 - `hubNow()` / `hubNowOverride` (`mobile/lib/core/utils/hub_clock.dart`): nguồn thời gian dùng chung cho giao diện, giúp test và chụp ảnh đối chứng cố định giờ `07:30`.
+- `HubLedgerLayout` (`hub_ledger_layout.dart`, dùng cho Thu chi và Vay nợ từ `840px`): thanh trên cùng (`HubLedgerStat` cho số tóm tắt + nút chính), cột giữa là danh sách, khung phải cố định `360px` (`320px` khi vùng chứa hẹp hơn `1000px`) chỉ hiện khi vùng chứa từ `700px`; khung phải là tổng quan hoặc chi tiết có `HubLedgerPanelHeader` (nút X, phím `Esc`). Không dùng `VerticalDivider`. Ghi nhanh Thu chi: một hàng khi đủ rộng, 2 dòng khi hẹp, 3 dòng khi cột hẹp hơn `560px`.
+- `HubWideSpaceFilterBar` (`hub_components.dart`, từ `840px`): biểu tượng + nhãn + chip `Tất cả` + 3 chip không gian, tự xuống dòng; dùng chung cho `Lọc hôm nay:` và `Lọc lịch:`.
+- Gia phả màn rộng (`wideCards`): thẻ cây `244px` (chữ to `272px`), thẻ vòng ngoài Mạng lưới 360 `176px` (chữ to `188px`), bán kính vòng nới theo bề rộng thẻ, tooltip tên đầy đủ khi rê chuột. Điện thoại giữ `192/216px` và `116px`.
 
 ### Mẫu bố cục theo từng nhóm màn hình
 
@@ -187,7 +190,7 @@ Tên mới có tiền tố `Hub`; tên cũ (`SoftSurfaceCard`, `StatusPill`…) 
   - `fontSize` số: ~16 (phần lớn trong thẻ chào).
   - 3 SnackBar tự dựng có nội dung phức tạp.
   - Đo lại: xem lệnh trong `docs/ui-audit/` hoặc mục Rà soát của kế hoạch design system.
-- **07/12/2026 (bố cục màn rộng — nhánh `claude/bo-cuc-man-rong`, chưa tự gộp `main`):** hoàn tất chuẩn thích ứng 4 mức Material 3 (`1110 tests passed`, `0` cảnh báo analyze mới, giữ 65 baseline info), đối chứng điểm ảnh `390x844` (`COMPARE_390=true`) đạt `25/25 = 0/329160 px` (ngoại trừ nút `'Đã uống'` xanh ngọc màn 02 cập nhật có chủ đích), lưu đủ 100 ảnh sau nâng cấp tại `docs/ui-audit/2026-12-06-man-rong/sau-nang-cap/` và giữ nguyên 100 ảnh gốc Giai đoạn 1.
+- **07/12/2026 (bố cục màn rộng — nhánh `claude/bo-cuc-man-rong`, chưa tự gộp `main`):** hoàn tất chuẩn thích ứng 4 mức Material 3 (`1110 tests passed`, `0` cảnh báo analyze mới, giữ 65 baseline info), đối chứng điểm ảnh `390x844` (`COMPARE_390=true`) đạt `25/25 = 0/329160 px` (ngoại trừ nút `'Đã uống'` xanh ngọc màn 02 cập nhật có chủ đích), lưu đủ 100 ảnh sau nâng cấp tại `docs/ui-audit/2026-12-06-man-rong/sau-nang-cap/` và giữ nguyên 100 ảnh gốc Giai đoạn 1. Sau khi sửa L-007 (Thu chi, Vay nợ) và L-008 (Lọc lịch, thẻ gia phả): `1121 tests passed`, đối chứng `390x844` vẫn `25/25 = 0/329160 px`, analyze giữ 65 info, đã chụp lại 100 ảnh.
 
 ## 7. Cập nhật ảnh golden
 Sau khi đổi giao diện có chủ ý: `flutter test test/design_gallery_golden_test.dart --update-goldens`, xem ảnh trong `test/goldens/`, rồi commit. Ảnh tạo trên Linux, chữ dùng font của môi trường test (hiện thành ô) — so bố cục, màu, khoảng cách. Đối chứng màn rộng dùng `flutter test --dart-define=CAPTURE_SCREENSHOTS=true --dart-define=CAPTURE_DIR=../docs/ui-audit/2026-12-06-man-rong/sau-nang-cap test/ui_audit/wide_layout_screenshots_test.dart` và `flutter test --dart-define=COMPARE_390=true test/ui_audit/wide_layout_screenshots_test.dart`.
