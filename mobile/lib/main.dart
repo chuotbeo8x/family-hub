@@ -1811,6 +1811,22 @@ class _WideNavigationSidebar extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: HubSpacing.sm),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: HubSpacing.xxs,
+                    ),
+                    child: Text(
+                      'Không gian đang mở',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: HubFontSize.caption,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.muted(context),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: HubSpacing.xxs),
                   Container(
                     padding: const EdgeInsets.all(HubSpacing.xs),
                     decoration: BoxDecoration(

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:family_hub/core/auth/auth_service.dart';
@@ -1375,19 +1376,15 @@ void main() {
     }
 
     Finder insideLeftRegion(WidgetTester t, Finder base, double maxRight) {
-      return find.byWidgetPredicate((widget) {
-        final matches = base.evaluate();
-        for (final el in matches) {
-          if (el.widget == widget) {
-            final box = el.renderObject;
-            if (box is RenderBox && box.hasSize) {
-              final center = box.localToGlobal(box.size.center(Offset.zero));
-              if (center.dx < maxRight) return true;
-            }
-          }
+      final matched = <Element>{};
+      for (final el in base.evaluate()) {
+        final box = el.renderObject;
+        if (box is RenderBox && box.hasSize) {
+          final center = box.localToGlobal(box.size.center(Offset.zero));
+          if (center.dx < maxRight) matched.add(el);
         }
-        return false;
-      });
+      }
+      return find.byElementPredicate(matched.contains);
     }
 
     testWidgets(
@@ -1519,12 +1516,21 @@ void main() {
           reason: '${scenario.size}',
         );
 
-        // HubSpaceFilterBar (su dung hubPagePadding) can giua dung 720px, khong bi bop 624px.
-        final filterRect = t.getRect(find.byType(HubSpaceFilterBar));
-        expect(filterRect.width, HubSpacing.maxContentWidth, reason: '${scenario.size}');
+        // Noi dung TodayScreen tren man rong dung maxWidth 1160 va can giua can doi ben phai sidebar.
+        final wideBodyFinder = find.byKey(const Key('today-wide-body'));
+        expect(wideBodyFinder, findsOneWidget, reason: '${scenario.size}');
+        final wideBodyRect = t.getRect(wideBodyFinder);
         expect(
-          (filterRect.left - scenario.sidebarWidth) -
-              (scenario.size.width - filterRect.right),
+          wideBodyRect.width,
+          math.min(
+            expectedBodyWidth - HubSpacing.md * 2,
+            HubBreakpoints.maxWideContentWidth,
+          ),
+          reason: '${scenario.size}',
+        );
+        expect(
+          (wideBodyRect.left - scenario.sidebarWidth) -
+              (scenario.size.width - wideBodyRect.right),
           closeTo(0.0, 0.01),
           reason: '${scenario.size}',
         );
