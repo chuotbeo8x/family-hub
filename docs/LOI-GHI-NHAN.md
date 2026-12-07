@@ -87,3 +87,43 @@ Mức độ:
    - hồ sơ người dùng vẫn bị xoá.
 
 **Liên quan:** cùng chỗ với L-001 (đăng xuất). Nên làm chung một đợt sửa.
+
+---
+
+## L-003: Đăng nhập Google mà không lấy ảnh đại diện; hai nút chọn ảnh to và thô
+
+- **Ngày:** 07/12/2026.
+- **Bản:** APK v8 (b8adc41), điện thoại. Màn: Cài đặt, tab Cá nhân, sửa hồ sơ, phần "Ảnh đại diện".
+- **Mức độ:** Nhẹ, nhưng là chỗ người dùng thấy ngay khi vào hồ sơ.
+- **Trạng thái:** Đã ghi, chưa giao.
+
+**Người dùng thấy:**
+- Đã đăng nhập bằng Google nhưng hồ sơ vẫn hiện chữ cái đầu tên, không có ảnh Google.
+- Cạnh ảnh có 2 nút viền to "Chụp ảnh" và "Chọn ảnh". Khi đã có ảnh thì thêm nút "Xoá ảnh", nên dễ xuống dòng, nhìn nặng nề.
+
+**Nguyên nhân:**
+- `AuthUser` (`mobile/lib/core/auth/auth_service.dart`) chỉ có uid, email, displayName, providers. Ảnh Google (`photoURL` của Firebase) bị bỏ qua từ đầu.
+- Sửa hồ sơ (`settings_screen.dart`, khoảng dòng 2220–2300) dùng `Wrap` chứa 2–3 `OutlinedButton`. Ở khoảng dòng 3170–3195 có một chỗ nữa làm giống vậy (nút "Chụp", "Chọn ảnh").
+- Trong khi đó, hồ sơ thành viên (`member_profile_screen.dart`, `_pickAvatar`) đã làm đúng cách gọn: một nút mở sheet "Chụp ảnh", "Chọn từ thư viện". Hai chỗ trong Cài đặt chưa dùng lại cách này.
+
+**Hướng sửa:**
+1. **Lấy ảnh Google:**
+   - thêm `photoUrl` vào `AuthUser`, lấy từ `User.photoURL` của Firebase;
+   - lần đầu đăng nhập hoặc tạo hồ sơ, nếu chưa có ảnh đại diện thì tải ảnh Google về (cỡ khoảng 400px), nén như ảnh đại diện thường, rồi đưa lên Storage như mọi ảnh đại diện khác. Như vậy người trong nhà đều thấy, và ảnh không phụ thuộc link Google bị đổi;
+   - **không ghi đè** ảnh người dùng đã tự chọn;
+   - lỗi mạng thì bỏ qua lặng lẽ, giữ chữ cái đầu.
+2. **Một kiểu chọn ảnh cho cả app:**
+   - bấm vào ảnh đại diện (có huy hiệu máy ảnh nhỏ ở góc) thì mở `showHubActionSheet` với các mục:
+     - "Chụp ảnh";
+     - "Chọn từ thư viện";
+     - "Dùng ảnh tài khoản Google" (chỉ hiện khi có ảnh Google);
+     - "Xoá ảnh" (chữ đỏ, chỉ hiện khi đang có ảnh);
+   - bỏ hàng nút to.
+   - Tách thành một hàm dùng chung, gợi ý tên `pickAvatarSource(...)`, rồi dùng cho cả hồ sơ trong Cài đặt (hai chỗ), hồ sơ thành viên và bước hồ sơ lúc bắt đầu.
+3. Giữ quy tắc cũ: người ở chế độ người cao tuổi không đổi được ảnh đại diện (`canEditAvatar`).
+4. **Test:**
+   - đăng nhập Google có ảnh: hồ sơ tự có ảnh;
+   - đã có ảnh tự chọn: đăng nhập lại không bị đổi;
+   - sheet có đủ các mục đúng điều kiện.
+
+**Liên quan:** chạm Cài đặt giống L-001, nên làm chung một đợt.
