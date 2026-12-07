@@ -311,27 +311,41 @@ void main() {
     expect(inTree(find.byType(Tooltip)), findsNothing);
   });
 
-  testWidgets('ten that dai "Nguyễn Thị Phương Thảo" vua mot dong trong the rong 240px', (t) async {
-    setViewport(t, const Size(1440, 900));
-    const members = [
-      ClanMember(id: 'r', name: 'Nguyễn Văn Hùng', relation: 'Ông', branch: 'Chi 1', generation: 1),
-      ClanMember(
-        id: 'c',
-        name: 'Nguyễn Thị Phương Thảo',
-        relation: 'Con gái',
-        branch: 'Chi 1',
-        generation: 2,
-        parentId: 'r',
-        side: 'SELF',
-      ),
-    ];
-    await t.pumpWidget(MaterialApp(
-      theme: AppTheme.lightTheme,
-      home: const Scaffold(
-        body: Center(child: PatrilinealTreeWidget(members: members, wideCards: true, selectedMemberId: 'c')),
-      ),
-    ));
-    expect(cardWidth(t, 'Nguyễn Thị Phương Thảo'), 240.0);
-    expectNoTruncation(t, PatrilinealTreeWidget);
-  });
+  for (final large in [false, true]) {
+    testWidgets('ten that dai "Nguyễn Thị Phương Thảo" vua mot dong o the cay va the vong ngoai (largeText=$large)',
+        (t) async {
+      setViewport(t, const Size(1440, 900));
+      const members = [
+        ClanMember(id: 'r', name: 'Nguyễn Văn Hùng', relation: 'Ông', branch: 'Chi 1', generation: 1),
+        ClanMember(
+          id: 'c',
+          name: 'Nguyễn Thị Phương Thảo',
+          relation: 'Con gái',
+          branch: 'Chi 1',
+          generation: 2,
+          parentId: 'r',
+          side: 'SELF',
+        ),
+      ];
+      final cases = <(Widget, double)>[
+        (
+          PatrilinealTreeWidget(members: members, wideCards: true, largeText: large, selectedMemberId: 'c'),
+          large ? 272.0 : 240.0,
+        ),
+        (
+          EgoNetworkGraphWidget(members: members, egoMemberId: 'r', wideCards: true, largeText: large, selectedMemberId: 'c'),
+          large ? 188.0 : 176.0,
+        ),
+      ];
+      for (final (graph, width) in cases) {
+        await t.pumpWidget(MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(body: SingleChildScrollView(child: Center(child: graph))),
+        ));
+        final name = find.descendant(of: find.byType(graph.runtimeType), matching: find.text('Nguyễn Thị Phương Thảo'));
+        expect(t.getSize(find.ancestor(of: name, matching: find.byType(HubClickable)).first).width, width);
+        expectNoTruncation(t, graph.runtimeType);
+      }
+    });
+  }
 }

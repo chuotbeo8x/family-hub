@@ -16,9 +16,11 @@ class EgoNetworkGraphWidget extends StatelessWidget {
   /// a bigger orbit to keep them apart, and a full-name tooltip on hover.
   final bool wideCards;
 
-  /// Satellite widths with headroom for real names; phones keep 116px.
-  static const double wideSatelliteWidth = 156.0;
-  static const double wideSatelliteWidthLarge = 172.0;
+  /// Satellite widths with headroom for real names ("Nguyễn Thị Phương Thảo"
+  /// fits on one line at both text sizes, selected border included);
+  /// phones keep 116px.
+  static const double wideSatelliteWidth = 176.0;
+  static const double wideSatelliteWidthLarge = 188.0;
 
   const EgoNetworkGraphWidget({
     super.key,
