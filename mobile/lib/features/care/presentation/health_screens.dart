@@ -168,8 +168,16 @@ class TodayDosesCard extends StatelessWidget {
   }
 }
 
-class HealthView extends StatelessWidget {
-  const HealthView({super.key});
+class HealthView extends StatefulWidget {
+  final bool embedded;
+  const HealthView({super.key, this.embedded = false});
+
+  @override
+  State<HealthView> createState() => _HealthViewState();
+}
+
+class _HealthViewState extends State<HealthView> {
+  String? _selectedPerson;
 
   @override
   Widget build(BuildContext context) {
@@ -182,61 +190,111 @@ class HealthView extends StatelessWidget {
         .where((u) => u.space == space)
         .toList();
     final people = healthPeople(state, space);
+    final selectedPerson = people
+            .where((p) => _norm(p) == _norm(_selectedPerson ?? ''))
+            .firstOrNull ??
+        people.firstOrNull;
     final groups = state.medicineGroups(space).where((g) {
       final end = FamilyHubState.parseDdMmYyyy(g.first.endDate);
       return end == null || !end.isBefore(DateTime(now.year, now.month, now.day));
     }).toList();
     final canEdit = state.canEditHealth(space);
 
-    return ListView(
-      padding: hubPagePadding(context, top: 8, bottom: 28),
-      children: [
-        SectionHeader(
-          title: today.isEmpty ? 'Thuốc hôm nay' : 'Thuốc hôm nay ($takenCount/${today.length})',
-          actionLabel: canEdit ? '+ Thêm thuốc' : null,
-          onAction: canEdit ? () => showMedicineEditor(context, state) : null,
-        ),
-        HubGap.xs,
-        if (today.isEmpty)
-          Text('Hôm nay không có thuốc phải uống.', style: HubText.bodySmall(context))
-        else
-          TodayDosesCard(doses: today),
-        if (upcoming.isNotEmpty) ...[
-          HubGap.md,
-          SectionHeader(title: 'Sắp tới (${upcoming.length})'),
-          HubGap.xs,
-          HubListGroup(children: [
-            for (final u in upcoming.take(6))
-              HubListRow(
-                icon: u.id.startsWith('vac_') ? Icons.vaccines_outlined : Icons.local_hospital_outlined,
-                iconColor: u.id.startsWith('vac_') ? AppTheme.primaryEmerald : AppTheme.loveRose,
-                title: u.title,
-                subtitle: u.body,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : HubLayoutScope.availableWidthOf(context);
+        final isWide = availableWidth >= HubBreakpoints.expanded;
+        final isSplit = !widget.embedded && isWide;
+
+        return HubListDetail(
+          forceSinglePane: widget.embedded,
+          listBuilder: (listCtx, split) => ListView(
+            padding: hubPagePadding(
+              listCtx,
+              top: 8,
+              bottom: 28,
+              availableWidth: HubLayoutScope.availableWidthOf(listCtx),
+            ),
+            children: [
+              SectionHeader(
+                title: today.isEmpty ? 'Thuốc hôm nay' : 'Thuốc hôm nay ($takenCount/${today.length})',
+                actionLabel: canEdit ? '+ Thêm thuốc' : null,
+                onAction: canEdit ? () => showMedicineEditor(listCtx, state) : null,
               ),
-          ]),
-        ],
-        if (people.isNotEmpty) ...[
-          HubGap.md,
-          const SectionHeader(title: 'Từng người'),
-          HubGap.xs,
-          HubListGroup(children: [
-            for (final p in people) _PersonRow(name: p, space: space),
-          ]),
-        ],
-        HubGap.md,
-        SectionHeader(title: 'Thuốc đang dùng (${groups.length})'),
-        HubGap.xs,
-        if (groups.isEmpty)
-          Text('Chưa có thuốc nào.', style: HubText.bodySmall(context))
-        else
-          HubListGroup(children: [for (final g in groups) MedicineGroupRow(group: g)]),
-        HubGap.md,
-        _VaccineSummary(space: space),
-        if (space == AppSpace.family) ...[
-          HubGap.md,
-          const VitalsAndVisitsSection(),
-        ],
-      ],
+              HubGap.xs,
+              if (today.isEmpty)
+                Text('Hôm nay không có thuốc phải uống.', style: HubText.bodySmall(listCtx))
+              else
+                TodayDosesCard(doses: today),
+              if (upcoming.isNotEmpty) ...[
+                HubGap.md,
+                SectionHeader(title: 'Sắp tới (${upcoming.length})'),
+                HubGap.xs,
+                HubListGroup(children: [
+                  for (final u in upcoming.take(6))
+                    HubListRow(
+                      icon: u.id.startsWith('vac_') ? Icons.vaccines_outlined : Icons.local_hospital_outlined,
+                      iconColor: u.id.startsWith('vac_') ? AppTheme.primaryEmerald : AppTheme.loveRose,
+                      title: u.title,
+                      subtitle: u.body,
+                    ),
+                ]),
+              ],
+              if (people.isNotEmpty) ...[
+                HubGap.md,
+                const SectionHeader(title: 'Từng người'),
+                HubGap.xs,
+                HubListGroup(children: [
+                  for (final p in people)
+                    _PersonRow(
+                      name: p,
+                      space: space,
+                      selected: split && selectedPerson != null && _norm(selectedPerson) == _norm(p),
+                      onTapOverride: split ? () => setState(() => _selectedPerson = p) : null,
+                    ),
+                ]),
+              ],
+              HubGap.md,
+              SectionHeader(title: 'Thuốc đang dùng (${groups.length})'),
+              HubGap.xs,
+              if (groups.isEmpty)
+                Text('Chưa có thuốc nào.', style: HubText.bodySmall(listCtx))
+              else
+                HubListGroup(children: [for (final g in groups) MedicineGroupRow(group: g)]),
+              HubGap.md,
+              _VaccineSummary(
+                space: space,
+                onOpenPerson: split ? (name) => setState(() => _selectedPerson = name) : null,
+              ),
+              if (space == AppSpace.family) ...[
+                HubGap.md,
+                const VitalsAndVisitsSection(),
+              ],
+            ],
+          ),
+          detailPane: isSplit
+              ? (selectedPerson == null
+                  ? HubEmptyState(
+                      icon: Icons.favorite_outline_rounded,
+                      color: AppTheme.loveRose,
+                      title: 'Chưa có hồ sơ sức khoẻ',
+                      subtitle: canEdit
+                          ? 'Thêm thuốc, mũi tiêm hoặc chỉ số để theo dõi sức khoẻ từng người.'
+                          : 'Chưa có dữ liệu sức khoẻ trong không gian này.',
+                      actionLabel: canEdit ? 'Thêm thuốc' : null,
+                      onAction: canEdit ? () => showMedicineEditor(context, state) : null,
+                    )
+                  : PersonHealthBody(
+                      key: ValueKey('${space.name}_$selectedPerson'),
+                      name: selectedPerson,
+                      space: space,
+                      embeddedInSplit: true,
+                    ))
+              : null,
+        );
+      },
     );
   }
 }
@@ -244,7 +302,14 @@ class HealthView extends StatelessWidget {
 class _PersonRow extends StatelessWidget {
   final String name;
   final AppSpace space;
-  const _PersonRow({required this.name, required this.space});
+  final bool selected;
+  final VoidCallback? onTapOverride;
+  const _PersonRow({
+    required this.name,
+    required this.space,
+    this.selected = false,
+    this.onTapOverride,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -268,10 +333,14 @@ class _PersonRow extends StatelessWidget {
       iconColor: missed > 0 || warn != null ? HubColors.danger(context).fg : AppTheme.primaryEmerald,
       title: name,
       subtitle: missed > 0 ? '$missed lần chưa uống thuốc hôm nay' : (parts.isEmpty ? 'Xem hồ sơ sức khoẻ' : parts.join(' · ')),
-      trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: () => Navigator.of(context).push(
-        HubPageRoute<void>(builder: (_) => PersonHealthScreen(name: name, space: space)),
-      ),
+      highlight: selected ? HubColors.accent(context, AppTheme.loveRose) : null,
+      trailing: selected
+          ? Icon(Icons.chevron_right_rounded, color: HubColors.accent(context, AppTheme.loveRose).fg)
+          : const Icon(Icons.chevron_right_rounded),
+      onTap: onTapOverride ??
+          () => Navigator.of(context).push(
+                HubPageRoute<void>(builder: (_) => PersonHealthScreen(name: name, space: space)),
+              ),
     );
   }
 }
@@ -382,7 +451,8 @@ void showMedicineGroupDetail(BuildContext context, FamilyHubState state, Medicin
 
 class _VaccineSummary extends StatelessWidget {
   final AppSpace space;
-  const _VaccineSummary({required this.space});
+  final ValueChanged<String>? onOpenPerson;
+  const _VaccineSummary({required this.space, this.onOpenPerson});
 
   @override
   Widget build(BuildContext context) {
@@ -420,9 +490,15 @@ class _VaccineSummary extends StatelessWidget {
                   subtitle: 'Đã tiêm $done/${e.value.length} mũi',
                   meta: next == null ? 'Đã tiêm đủ' : 'Mũi tới: ${next.name} · ${_shortDay(next.scheduledDate)}',
                   trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.of(context).push(
-                    HubPageRoute<void>(builder: (_) => PersonHealthScreen(name: e.key, space: space)),
-                  ),
+                  onTap: () {
+                    if (onOpenPerson != null) {
+                      onOpenPerson!(e.key);
+                    } else {
+                      Navigator.of(context).push(
+                        HubPageRoute<void>(builder: (_) => PersonHealthScreen(name: e.key, space: space)),
+                      );
+                    }
+                  },
                 );
               }),
           ]),
@@ -525,6 +601,27 @@ class PersonHealthScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppTheme.canvasColor(context),
+      appBar: AppBar(title: Text(name)),
+      body: PersonHealthBody(name: name, space: space),
+    );
+  }
+}
+
+class PersonHealthBody extends StatelessWidget {
+  final String name;
+  final AppSpace space;
+  final bool embeddedInSplit;
+  const PersonHealthBody({
+    super.key,
+    required this.name,
+    required this.space,
+    this.embeddedInSplit = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final n = _norm(name);
     final now = hubNow();
@@ -544,79 +641,110 @@ class PersonHealthScreen extends StatelessWidget {
     final tags = personId == null ? const <String>[] : (state.dietTags[personId] ?? const <String>[]);
     final canEdit = state.canEditHealth(space);
     final ids = firstMemberId == null ? const <String>[] : [firstMemberId];
+    final summaryParts = [
+      if (groups.isNotEmpty) '${groups.length} loại thuốc',
+      if (shots.isNotEmpty) '${shots.length} mũi tiêm',
+      if (visits.isNotEmpty) '${visits.length} lần khám',
+    ];
 
-    return Scaffold(
-      backgroundColor: AppTheme.canvasColor(context),
-      appBar: AppBar(title: Text(name)),
-      body: ListView(
-        physics: AppTheme.scrollPhysics,
-        padding: hubPagePadding(context, top: 8, bottom: 32),
-        children: [
-          if (today.isNotEmpty) ...[
-            const SectionHeader(title: 'Thuốc hôm nay'),
-            HubGap.xs,
-            TodayDosesCard(doses: today, showPerson: false),
-            HubGap.md,
-          ],
-          SectionHeader(
-            title: 'Thuốc',
-            actionLabel: canEdit ? '+ Thêm' : null,
-            onAction: canEdit ? () => showMedicineEditor(context, state, memberIds: ids, memberName: name) : null,
-          ),
-          HubGap.xs,
-          if (groups.isEmpty)
-            Text('Chưa có thuốc.', style: HubText.bodySmall(context))
-          else
-            HubListGroup(children: [for (final g in groups) MedicineGroupRow(group: g, showPerson: false)]),
-          if (vitalPerson != null) ...[
-            HubGap.md,
-            const SectionHeader(title: 'Chỉ số'),
-            HubGap.xs,
-            HubListGroup(children: [VitalPersonRow(personId: vitalPerson.personId, personName: vitalPerson.personName)]),
-          ],
-          if (space == AppSpace.family) ...[
-            HubGap.md,
-            SectionHeader(
-              title: 'Lần khám (${visits.length})',
-              actionLabel: canEdit ? '+ Ghi' : null,
-              onAction: canEdit ? () => showMedicalVisitForm(context) : null,
-            ),
-            HubGap.xs,
-            if (visits.isEmpty)
-              Text('Chưa có lần khám nào.', style: HubText.bodySmall(context))
-            else
-              HubListGroup(children: [for (final v in visits.take(5)) MedicalVisitRow(visit: v)]),
-          ],
-          HubGap.md,
-          SectionHeader(
-            title: 'Tiêm chủng',
-            actionLabel: canEdit ? '+ Thêm' : null,
-            onAction: canEdit ? () => showVaccineEditor(context, state, memberIds: ids, memberName: name) : null,
-          ),
-          HubGap.xs,
-          if (shots.isEmpty)
-            Text('Chưa có mũi tiêm.', style: HubText.bodySmall(context))
-          else
-            HubListGroup(children: [
-              for (final v in shots)
-                HubListRow(
-                  icon: v.completed ? Icons.check_circle_rounded : Icons.vaccines_outlined,
-                  iconColor: v.completed ? HubColors.success(context).fg : AppTheme.primaryEmerald,
-                  title: v.name,
-                  subtitle: v.completed ? 'Đã tiêm · ${v.scheduledDate}' : 'Hẹn ${v.scheduledDate}',
-                  onTap: () => showVaccineDetail(context, state, v),
-                ),
-            ]),
-          HubGap.md,
-          SectionHeader(
-            title: 'Kiêng ăn và dị ứng',
-            actionLabel: canEdit && personId != null ? 'Sửa' : null,
-            onAction: canEdit && personId != null ? () => showDietTagsForm(context, personId: personId) : null,
-          ),
-          HubGap.xs,
-          Text(tags.isEmpty ? 'Chưa ghi.' : tags.join(', '), style: HubText.bodySmall(context)),
-        ],
+    return ListView(
+      physics: AppTheme.scrollPhysics,
+      padding: hubPagePadding(
+        context,
+        top: embeddedInSplit ? HubSpacing.lg : 8,
+        bottom: embeddedInSplit ? HubSpacing.xl : 32,
+        availableWidth: HubLayoutScope.availableWidthOf(context),
       ),
+      children: [
+        if (embeddedInSplit) ...[
+          SoftSurfaceCard(
+            padding: const EdgeInsets.all(HubSpacing.md),
+            child: Row(
+              children: [
+                PersonMonogramAvatar(name: name, size: 44),
+                HubGap.sm,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name, style: HubText.heading(context)),
+                      HubGap.xxs,
+                      Text(
+                        summaryParts.isEmpty ? 'Hồ sơ sức khoẻ' : summaryParts.join(' · '),
+                        style: HubText.caption(context),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          HubGap.md,
+        ],
+        if (today.isNotEmpty) ...[
+          const SectionHeader(title: 'Thuốc hôm nay'),
+          HubGap.xs,
+          TodayDosesCard(doses: today, showPerson: false),
+          HubGap.md,
+        ],
+        SectionHeader(
+          title: 'Thuốc',
+          actionLabel: canEdit ? '+ Thêm' : null,
+          onAction: canEdit ? () => showMedicineEditor(context, state, memberIds: ids, memberName: name) : null,
+        ),
+        HubGap.xs,
+        if (groups.isEmpty)
+          Text('Chưa có thuốc.', style: HubText.bodySmall(context))
+        else
+          HubListGroup(children: [for (final g in groups) MedicineGroupRow(group: g, showPerson: false)]),
+        if (vitalPerson != null) ...[
+          HubGap.md,
+          const SectionHeader(title: 'Chỉ số'),
+          HubGap.xs,
+          HubListGroup(children: [VitalPersonRow(personId: vitalPerson.personId, personName: vitalPerson.personName)]),
+        ],
+        if (space == AppSpace.family) ...[
+          HubGap.md,
+          SectionHeader(
+            title: 'Lần khám (${visits.length})',
+            actionLabel: canEdit ? '+ Ghi' : null,
+            onAction: canEdit ? () => showMedicalVisitForm(context) : null,
+          ),
+          HubGap.xs,
+          if (visits.isEmpty)
+            Text('Chưa có lần khám nào.', style: HubText.bodySmall(context))
+          else
+            HubListGroup(children: [for (final v in visits.take(5)) MedicalVisitRow(visit: v)]),
+        ],
+        HubGap.md,
+        SectionHeader(
+          title: 'Tiêm chủng',
+          actionLabel: canEdit ? '+ Thêm' : null,
+          onAction: canEdit ? () => showVaccineEditor(context, state, memberIds: ids, memberName: name) : null,
+        ),
+        HubGap.xs,
+        if (shots.isEmpty)
+          Text('Chưa có mũi tiêm.', style: HubText.bodySmall(context))
+        else
+          HubListGroup(children: [
+            for (final v in shots)
+              HubListRow(
+                icon: v.completed ? Icons.check_circle_rounded : Icons.vaccines_outlined,
+                iconColor: v.completed ? HubColors.success(context).fg : AppTheme.primaryEmerald,
+                title: v.name,
+                subtitle: v.completed ? 'Đã tiêm · ${v.scheduledDate}' : 'Hẹn ${v.scheduledDate}',
+                onTap: () => showVaccineDetail(context, state, v),
+              ),
+          ]),
+        HubGap.md,
+        SectionHeader(
+          title: 'Kiêng ăn và dị ứng',
+          actionLabel: canEdit && personId != null ? 'Sửa' : null,
+          onAction: canEdit && personId != null ? () => showDietTagsForm(context, personId: personId) : null,
+        ),
+        HubGap.xs,
+        Text(tags.isEmpty ? 'Chưa ghi.' : tags.join(', '), style: HubText.bodySmall(context)),
+      ],
     );
   }
 }

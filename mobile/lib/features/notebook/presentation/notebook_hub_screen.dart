@@ -1273,21 +1273,21 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
       case 'loans':
         return _LoansModuleView(state: state, embedded: embedded);
       case 'health':
-        return const HealthView();
+        return HealthView(embedded: embedded);
       case 'education':
-        return const EducationView();
+        return EducationView(embedded: embedded);
       case 'vehicles':
-        return const VehiclesView();
+        return VehiclesView(embedded: embedded);
       case 'notes':
         return _NotesModuleView(state: state, embedded: embedded);
       case 'meals':
-        return _buildMealsView(context, state);
+        return _buildMealsView(context, state, embedded: embedded);
       case 'shopping':
-        return const ShoppingListView();
+        return ShoppingListView(embedded: embedded);
       case 'scholarship':
         return const ScholarshipView();
       case 'appliances':
-        return const AppliancesView();
+        return AppliancesView(embedded: embedded);
       case 'genealogy_book':
         return _buildGenealogyBookView(context, state);
       default:
@@ -1385,8 +1385,8 @@ class _NotebookHubScreenState extends State<NotebookHubScreen> {
   }
 
   // ==================== 6. WEEKLY MEALS (TAP ANY DAY TO EDIT) ====================
-  Widget _buildMealsView(BuildContext context, FamilyHubState state) =>
-      const MealPlanView();
+  Widget _buildMealsView(BuildContext context, FamilyHubState state, {bool embedded = false}) =>
+      MealPlanView(embedded: embedded);
 }
 
 // ==================== 1. LOANS (FULL CRUD + DETAIL + SPLIT) ====================

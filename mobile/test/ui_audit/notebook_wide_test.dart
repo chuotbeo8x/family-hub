@@ -7,10 +7,15 @@ import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/theme/app_theme.dart';
 import 'package:family_hub/core/utils/hub_clock.dart';
 import 'package:family_hub/core/widgets/hub_components.dart';
+import 'package:family_hub/features/appliances/presentation/appliance_screens.dart';
+import 'package:family_hub/features/care/presentation/health_screens.dart';
+import 'package:family_hub/features/education/presentation/education_screens.dart';
+import 'package:family_hub/features/kitchen/presentation/kitchen_screens.dart';
 import 'package:family_hub/features/notebook/presentation/heritage_module_view.dart';
 import 'package:family_hub/features/notebook/presentation/notebook_hub_screen.dart';
 import 'package:family_hub/features/notebook/presentation/tasks_plans_views.dart';
 import 'package:family_hub/features/vault/presentation/vault_screen.dart';
+import 'package:family_hub/features/vehicles/presentation/vehicle_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -77,6 +82,18 @@ void main() {
     await t.tap(find.text('Vay & trả góp'));
     await t.pumpAndSettle();
     expect(find.text('Thêm khoản vay'), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
+
+    await t.tap(find.text('Chăm sóc & đời sống'));
+    await t.pumpAndSettle();
+    expect(find.byType(HealthView), findsOneWidget);
+    expect(find.byType(VerticalDivider), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
+
+    await t.tap(find.text('Học tập'));
+    await t.pumpAndSettle();
+    expect(find.byType(EducationView), findsOneWidget);
+    expect(find.byType(VerticalDivider), findsOneWidget);
     expect(find.byType(FloatingActionButton), findsNothing);
 
     setViewport(t, const Size(390, 844));
@@ -176,6 +193,135 @@ void main() {
 
     setViewport(t, const Size(390, 844));
     await pumpHost(t, state, HeritageModuleView(state: state));
+    expect(find.byType(VerticalDivider), findsNothing);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
+  });
+
+  testWidgets('HealthView: 1440x900 2 khung chon nguoi; 390x844 day trang', (t) async {
+    final state = createState(t);
+    setViewport(t, const Size(1440, 900));
+    await pumpHost(t, state, const HealthView());
+
+    expect(find.byType(HubListDetail), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
+    final divX = t.getRect(find.byType(VerticalDivider)).left;
+    expect(find.byType(PersonHealthBody), findsOneWidget);
+    expect(t.getRect(find.byType(PersonHealthBody)).left, greaterThan(divX));
+
+    await t.ensureVisible(find.text('Mẹ Hoa / Bà Nội').first);
+    await t.tap(find.text('Mẹ Hoa / Bà Nội').first);
+    await t.pumpAndSettle();
+    expect(t.getRect(find.text('20:00  Thuốc Uống Tối').last).left, greaterThan(divX));
+
+    setViewport(t, const Size(390, 844));
+    await pumpHost(t, state, const HealthView());
+    expect(find.byType(VerticalDivider), findsNothing);
+    await t.ensureVisible(find.text('Mẹ Hoa / Bà Nội').first);
+    await t.tap(find.text('Mẹ Hoa / Bà Nội').first);
+    await t.pumpAndSettle();
+    expect(find.byType(PersonHealthScreen), findsOneWidget);
+  });
+
+  testWidgets('Kitchen: MealPlanView, DishLibraryScreen, ShoppingListView, adaptive sheet', (t) async {
+    final state = createState(t);
+    setViewport(t, const Size(1440, 900));
+    await pumpHost(t, state, const MealPlanView());
+
+    expect(find.byType(HubListDetail), findsOneWidget);
+    final divX = t.getRect(find.byType(VerticalDivider)).left;
+    expect(t.getRect(find.text('Cá kho tộ').last).left, greaterThan(divX));
+    await t.tap(find.text('Thứ 3, 8/12'));
+    await t.pumpAndSettle();
+    expect(t.getRect(find.text('Gà rang gừng').last).left, greaterThan(divX));
+
+    await pumpHost(t, state, const ShoppingListView());
+    expect(t.getSize(find.byType(TextField)).width, lessThanOrEqualTo(HubSpacing.maxContentWidth));
+
+    await pumpHost(t, state, const DishLibraryScreen());
+    expect(find.byType(HubListDetail), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
+    final dishDivX = t.getRect(find.byType(VerticalDivider)).left;
+    expect(t.getRect(find.text('Thêm món')).right, lessThan(dishDivX));
+    await t.tap(find.text('Rau muống luộc'));
+    await t.pumpAndSettle();
+    expect(t.getRect(find.text('Xoá món')).left, greaterThan(dishDivX));
+
+    await pumpHost(t, state, Builder(builder: (c) => FilledButton(onPressed: () => showDayMenuSheet(c, DateTime(2026, 12, 7)), child: const Text('Mở'))));
+    await t.tap(find.text('Mở'));
+    await t.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.byType(HubSheetHandle), findsNothing);
+    await t.tap(find.byIcon(Icons.close_rounded));
+    await t.pumpAndSettle();
+
+    setViewport(t, const Size(390, 844));
+    await pumpHost(t, state, const MealPlanView());
+    expect(find.byType(VerticalDivider), findsNothing);
+    await t.tap(find.text('Thứ 3, 8/12'));
+    await t.pumpAndSettle();
+    expect(find.byType(HubSheetHandle), findsOneWidget);
+
+    await pumpHost(t, state, const DishLibraryScreen());
+    expect(find.byType(VerticalDivider), findsNothing);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
+  });
+
+  testWidgets('VehiclesView & AppliancesView: 1440x900 2 khung bo FAB; 390x844 giu FAB', (t) async {
+    final state = createState(t);
+    setViewport(t, const Size(1440, 900));
+    await pumpHost(t, state, const VehiclesView());
+    expect(find.byType(HubListDetail), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
+    final vDivX = t.getRect(find.byType(VerticalDivider)).left;
+    expect(t.getRect(find.text('Thêm xe')).right, lessThan(vDivX));
+    expect(find.byType(VehicleDetailBody), findsOneWidget);
+    await t.tap(find.text('Honda Lead 125'));
+    await t.pumpAndSettle();
+    expect(t.getRect(find.textContaining('29D2-514.20').last).left, greaterThan(vDivX));
+
+    await pumpHost(t, state, const AppliancesView());
+    expect(find.byType(HubListDetail), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
+    final aDivX = t.getRect(find.byType(VerticalDivider)).left;
+    expect(t.getRect(find.text('Thêm thiết bị')).right, lessThan(aDivX));
+    expect(find.byType(ApplianceDetailBody), findsOneWidget);
+    await t.tap(find.text('Máy giặt'));
+    await t.pumpAndSettle();
+    expect(t.getRect(find.text('LG 9kg').last).left, greaterThan(aDivX));
+
+    setViewport(t, const Size(390, 844));
+    await pumpHost(t, state, const VehiclesView());
+    expect(find.byType(VerticalDivider), findsNothing);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
+
+    await pumpHost(t, state, const AppliancesView());
+    expect(find.byType(VerticalDivider), findsNothing);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
+  });
+
+  testWidgets('EducationView: 1440x900 2 khung chi tiet tai cho; 390x844 giu FAB', (t) async {
+    final state = createState(t);
+    setViewport(t, const Size(1440, 900));
+    await pumpHost(t, state, const EducationView());
+
+    expect(find.byType(HubListDetail), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
+    final divX = t.getRect(find.byType(VerticalDivider)).left;
+    expect(t.getRect(find.text('Thêm')).right, lessThan(divX));
+    expect(t.getRect(find.text('Lớp 7A3 · THCS Nghĩa Tân')).left, greaterThan(divX));
+
+    await t.ensureVisible(find.textContaining('Học phí tiếng Anh Apollo').first);
+    await t.tap(find.textContaining('Học phí tiếng Anh Apollo').first);
+    await t.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(t.getRect(find.text('Đã đóng, ghi vào Thu chi')).left, greaterThan(divX));
+
+    await pumpHost(t, state, const EducationView(embedded: true));
+    expect(find.byType(VerticalDivider), findsNothing);
+    expect(find.byType(FloatingActionButton), findsNothing);
+
+    setViewport(t, const Size(390, 844));
+    await pumpHost(t, state, const EducationView());
     expect(find.byType(VerticalDivider), findsNothing);
     expect(find.byType(FloatingActionButton), findsOneWidget);
   });
