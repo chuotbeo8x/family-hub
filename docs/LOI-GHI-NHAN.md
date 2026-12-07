@@ -151,3 +151,39 @@ Mức độ:
 - Test: mỗi tab chỉ có đúng một chỗ hiện tên và email tài khoản.
 
 **Liên quan:** L-001, L-002, L-003. Cả bốn lỗi cùng sắp xếp lại Cài đặt, nên làm một đợt, trước hoặc cùng đợt 5 bố cục (Cài đặt 2 cột).
+
+---
+
+## L-005: Màn Hôm nay gọi ngày lễ và tiết khí của hệ thống là "việc"
+
+- **Ngày:** 07/12/2026.
+- **Bản:** APK v8 (b8adc41), điện thoại. Màn: Hôm nay, thẻ "Lịch hôm nay" và "7 ngày tới".
+- **Mức độ:** Nhẹ. Gây hiểu sai, người dùng tưởng mình còn việc phải làm.
+- **Trạng thái:** Đã ghi, chưa giao.
+
+**Người dùng thấy:**
+- Hôm nay không có gì, nhưng thẻ báo "Hôm nay trống lịch. Tuần này còn 2 việc."
+- Thật ra 2 "việc" đó là ngày lễ hoặc tiết khí do lịch tự thêm vào (ví dụ "Tiết Đại Tuyết"), không phải việc ai phải làm.
+
+**Nguyên nhân** (`mobile/lib/features/today/presentation/today_screen.dart`):
+- Câu ở khoảng dòng 1793: `'Hôm nay trống lịch. Tuần này còn ${upcomingSchedule.length} việc.'`.
+- `upcomingSchedule = state.upcomingUnifiedItems(days: 7, ...)` lấy **mọi loại** mục lịch. Trong đó có `CalendarSourceType.holiday` (lễ và tiết khí) và `anniversary` (giỗ). Tất cả bị đếm chung và gọi là "việc".
+- Tiêu đề "7 ngày tới (22)" cũng đếm cả lễ và tiết khí, nên con số phồng lên.
+- Chữ "Tuần này" lại không khớp với "7 ngày tới".
+
+**Hướng sửa:**
+1. **Gọi đúng tên theo loại:**
+   - "việc" chỉ dùng cho công việc (`task`, bước kế hoạch);
+   - "sự kiện" cho sự kiện, lời mời, lịch học, khám;
+   - "ngày lễ" cho `holiday`;
+   - "ngày giỗ" cho `anniversary`.
+2. **Câu khi hôm nay trống:** chỉ đếm những mục người dùng hoặc người nhà tạo ra (mọi loại trừ `holiday`), rồi viết theo loại. Ví dụ:
+   - "Hôm nay trống lịch. 7 ngày tới có 3 sự kiện, 1 việc."
+   - Chỉ có ngày lễ: "Hôm nay trống lịch. 7 ngày tới có Tiết Đại Tuyết (8/12)." Ghi đúng tên, không gọi là việc.
+   - Không có gì: "Hôm nay trống lịch."
+3. **Số trên tiêu đề "7 ngày tới (n)"** chỉ đếm mục không phải lễ. Lễ và tiết khí vẫn hiện trong danh sách nhưng nhạt hơn và không làm tăng số.
+4. **Đổi "Tuần này" thành "7 ngày tới"** cho khớp tiêu đề.
+5. **Rà thêm các chỗ khác** dùng `upcomingUnifiedItems` hoặc `todayUnifiedItems` rồi gọi chung là "việc": đếm "11 việc hôm nay" trên khung chào (`pendingCount`), thông báo nhắc hằng ngày, Hộp thư. Áp dụng cùng quy tắc.
+6. **Test:**
+   - chỉ có một tiết khí trong 7 ngày: câu không chứa chữ "việc";
+   - có 2 sự kiện và 1 tiết khí: tiêu đề là "7 ngày tới (2)".
