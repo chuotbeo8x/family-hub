@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/platform/platform_capabilities.dart';
@@ -7,6 +9,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../members/presentation/member_profile_screen.dart';
 import '../../events/presentation/invitation_screens.dart';
+
+const double _kMaxChatWidth = 780.0;
 
 // Conversations: list → conversation (thread starters) → thread (replies).
 // Everything is stored locally for now; each message already carries its
@@ -40,42 +44,123 @@ Future<void> openDirectConversation(BuildContext context, String personId) {
 }
 
 Future<void> openThread(BuildContext context, String rootId) {
-  return Navigator.of(context).push(
-    HubPageRoute<void>(builder: (_) => ThreadScreen(rootId: rootId)),
+  if (!context.hubUsesSplitView) {
+    return Navigator.of(context).push(
+      HubPageRoute<void>(builder: (_) => ThreadScreen(rootId: rootId)),
+    );
+  }
+  return showHubAdaptiveSheet<void>(
+    context: context,
+    dialogMaxWidth: HubBreakpoints.maxFormWidth,
+    dialogMaxHeight: math.min(MediaQuery.sizeOf(context).height * 0.85, 720.0),
+    builder: (ctx) => ThreadBody(
+      rootId: rootId,
+      embedded: true,
+      onClose: () => Navigator.of(ctx).pop(),
+    ),
   );
 }
 
 /// Picks a person, then opens the direct conversation with them.
-Future<void> showNewDirectMessagePicker(BuildContext context) async {
+Future<void> showNewDirectMessagePicker(
+  BuildContext context, {
+  ValueChanged<String>? onSelected,
+}) async {
   final state = FamilyHubScope.of(context);
   final people = state.directMessageCandidates();
-  final picked = await showHubSheet<String>(
+  final picked = await showHubAdaptiveSheet<String>(
     context: context,
-    title: 'Nhắn riêng cho',
-    builder: (sheetCtx) => people.isEmpty
-        ? const HubEmptyState(
-            icon: Icons.group_outlined,
-            title: 'Chưa có thành viên nào',
-            subtitle: 'Mời người nhà trong Cài đặt.',
-          )
-        : HubListGroup(
-            children: [
-              for (final m in people)
-                HubListRow(
-                  leading: PersonMonogramAvatar(name: m.name, size: 36),
-                  title: m.name,
-                  subtitle: state.relativeRelationFor(
-                    m.effectivePersonId,
-                    fallback: m.relation,
+    dialogMaxWidth: 480,
+    builder: (sheetCtx) {
+      final isDialog = sheetCtx.hubUsesDialogOverlay;
+      final content = people.isEmpty
+          ? const HubEmptyState(
+              icon: Icons.group_outlined,
+              title: 'Chưa có thành viên nào',
+              subtitle: 'Mời người nhà trong Cài đặt.',
+            )
+          : HubListGroup(
+              children: [
+                for (final m in people)
+                  HubListRow(
+                    leading: PersonMonogramAvatar(name: m.name, size: 36),
+                    title: m.name,
+                    subtitle: state.relativeRelationFor(
+                      m.effectivePersonId,
+                      fallback: m.relation,
+                    ),
+                    titleMaxLines: 1,
+                    onTap: () => Navigator.pop(sheetCtx, m.effectivePersonId),
                   ),
-                  titleMaxLines: 1,
-                  onTap: () => Navigator.pop(sheetCtx, m.effectivePersonId),
+              ],
+            );
+      return SafeArea(
+        top: !isDialog,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: isDialog
+                ? double.infinity
+                : MediaQuery.sizeOf(sheetCtx).height * 0.9,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!isDialog) ...[
+                HubGap.sm,
+                const HubSheetHandle(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    HubSpacing.md,
+                    HubSpacing.md,
+                    HubSpacing.md,
+                    HubSpacing.xs,
+                  ),
+                  child: Text('Nhắn riêng cho', style: HubText.heading(sheetCtx)),
                 ),
+              ] else
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    HubSpacing.lg,
+                    HubSpacing.md,
+                    HubSpacing.xs,
+                    HubSpacing.xs,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Nhắn riêng cho',
+                          style: HubText.heading(sheetCtx),
+                        ),
+                      ),
+                      const CloseButton(),
+                    ],
+                  ),
+                ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                    isDialog ? HubSpacing.lg : HubSpacing.md,
+                    0,
+                    isDialog ? HubSpacing.lg : HubSpacing.md,
+                    HubSpacing.md,
+                  ),
+                  child: content,
+                ),
+              ),
             ],
           ),
+        ),
+      );
+    },
   );
   if (picked == null || !context.mounted) return;
-  await openDirectConversation(context, picked);
+  if (onSelected != null) {
+    onSelected(picked);
+  } else {
+    await openDirectConversation(context, picked);
+  }
 }
 
 // ===========================================================================
@@ -83,8 +168,101 @@ Future<void> showNewDirectMessagePicker(BuildContext context) async {
 // ===========================================================================
 
 /// The "Tin nhắn" tab: family channels first, then direct conversations.
-class ConversationListView extends StatelessWidget {
-  const ConversationListView({super.key});
+class ConversationListView extends StatefulWidget {
+  final String? initialConversationKey;
+
+  const ConversationListView({super.key, this.initialConversationKey});
+
+  @override
+  State<ConversationListView> createState() => _ConversationListViewState();
+}
+
+class _ConversationListViewState extends State<ConversationListView> {
+  String? _selectedKey;
+  String? _activeThreadRootId;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedKey = widget.initialConversationKey;
+  }
+
+  @override
+  void didUpdateWidget(covariant ConversationListView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialConversationKey != null &&
+        widget.initialConversationKey != oldWidget.initialConversationKey) {
+      _selectedKey = widget.initialConversationKey;
+      _activeThreadRootId = null;
+    }
+  }
+
+  Widget _buildSplitDetail(BuildContext context, String? effectiveKey) {
+    if (effectiveKey == null) {
+      return const HubEmptyState(
+        icon: Icons.chat_bubble_outline_rounded,
+        title: 'Chưa có cuộc trò chuyện',
+        subtitle: 'Chọn một kênh hoặc bắt đầu tin nhắn mới.',
+      );
+    }
+
+    void openThreadInSplit(String rootId) {
+      if (MediaQuery.sizeOf(context).width >= HubBreakpoints.large) {
+        setState(() => _activeThreadRootId = rootId);
+      } else {
+        showHubAdaptiveSheet<void>(
+          context: context,
+          dialogMaxWidth: HubBreakpoints.maxFormWidth,
+          dialogMaxHeight:
+              math.min(MediaQuery.sizeOf(context).height * 0.85, 720.0),
+          builder: (dCtx) => ThreadBody(
+            rootId: rootId,
+            embedded: true,
+            onClose: () => Navigator.of(dCtx).pop(),
+          ),
+        );
+      }
+    }
+
+    final isLarge = MediaQuery.sizeOf(context).width >= HubBreakpoints.large;
+    if (isLarge && _activeThreadRootId != null) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: ConversationBody(
+              conversationKey: effectiveKey,
+              embedded: true,
+              onOpenThread: openThreadInSplit,
+            ),
+          ),
+          const VerticalDivider(width: 1, thickness: 1),
+          SizedBox(
+            width: 380,
+            child: ThreadBody(
+              rootId: _activeThreadRootId!,
+              embedded: true,
+              onClose: () => setState(() => _activeThreadRootId = null),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (!isLarge && _activeThreadRootId != null) {
+      return ThreadBody(
+        rootId: _activeThreadRootId!,
+        embedded: true,
+        onClose: () => setState(() => _activeThreadRootId = null),
+      );
+    }
+
+    return ConversationBody(
+      conversationKey: effectiveKey,
+      embedded: true,
+      onOpenThread: openThreadInSplit,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -92,53 +270,110 @@ class ConversationListView extends StatelessWidget {
     final conversations = state.messageConversations();
     final channels = conversations.where((c) => !c.isDirect).toList();
     final directs = conversations.where((c) => c.isDirect).toList();
+    final hasSelected = _selectedKey != null &&
+        (conversations.any((c) => c.key == _selectedKey) ||
+            _selectedKey!.startsWith('dm:'));
+    final effectiveKey = hasSelected
+        ? _selectedKey
+        : (conversations.isNotEmpty ? conversations.first.key : null);
 
-    return ListView(
-      physics: AppTheme.scrollPhysics,
-      padding: const EdgeInsets.fromLTRB(
-          HubSpacing.md, 0, HubSpacing.md, HubSpacing.xl),
-      children: [
-        HubListGroup(
-          children: [for (final c in channels) _ConversationRow(conversation: c)],
-        ),
-        HubGap.lg,
-        Row(
-          children: [
-            Expanded(
-              child: Text('Nhắn riêng', style: HubText.heading(context)),
-            ),
-            HubButton(
-              label: 'Tin nhắn mới',
-              icon: Icons.edit_outlined,
-              kind: HubButtonKind.text,
-              onPressed: () => showNewDirectMessagePicker(context),
-            ),
-          ],
-        ),
-        HubGap.xs,
-        if (directs.isEmpty)
-          SoftSurfaceCard(
-            padding: const EdgeInsets.all(HubSpacing.md),
-            child: Text(
-              'Chưa có tin nhắn riêng.',
-              style: HubText.bodySmall(context)
-                  .copyWith(color: AppTheme.muted(context)),
-            ),
-          )
-        else
+    return HubListDetail(
+      expandedListWidth: 320,
+      largeListWidth: 360,
+      onCloseDetail: _activeThreadRootId != null
+          ? () => setState(() => _activeThreadRootId = null)
+          : null,
+      listBuilder: (innerCtx, isSplit) => ListView(
+        physics: AppTheme.scrollPhysics,
+        padding: isSplit
+            ? const EdgeInsets.fromLTRB(
+                HubSpacing.md,
+                HubSpacing.xs,
+                HubSpacing.md,
+                HubSpacing.xl,
+              )
+            : hubPagePadding(innerCtx, top: 0, bottom: HubSpacing.xl),
+        children: [
           HubListGroup(
             children: [
-              for (final c in directs) _ConversationRow(conversation: c),
+              for (final c in channels)
+                _ConversationRow(
+                  conversation: c,
+                  selected: isSplit && c.key == effectiveKey,
+                  onTap: isSplit
+                      ? () => setState(() {
+                            _selectedKey = c.key;
+                            _activeThreadRootId = null;
+                          })
+                      : null,
+                ),
             ],
           ),
-      ],
+          HubGap.lg,
+          Row(
+            children: [
+              Expanded(
+                child: Text('Nhắn riêng', style: HubText.heading(innerCtx)),
+              ),
+              HubButton(
+                label: 'Tin nhắn mới',
+                icon: Icons.edit_outlined,
+                kind: HubButtonKind.text,
+                onPressed: isSplit
+                    ? () => showNewDirectMessagePicker(
+                          context,
+                          onSelected: (pid) => setState(() {
+                            _selectedKey = state.directKeyWith(pid);
+                            _activeThreadRootId = null;
+                          }),
+                        )
+                    : () => showNewDirectMessagePicker(context),
+              ),
+            ],
+          ),
+          HubGap.xs,
+          if (directs.isEmpty)
+            SoftSurfaceCard(
+              padding: const EdgeInsets.all(HubSpacing.md),
+              child: Text(
+                'Chưa có tin nhắn riêng.',
+                style: HubText.bodySmall(innerCtx)
+                    .copyWith(color: AppTheme.muted(innerCtx)),
+              ),
+            )
+          else
+            HubListGroup(
+              children: [
+                for (final c in directs)
+                  _ConversationRow(
+                    conversation: c,
+                    selected: isSplit && c.key == effectiveKey,
+                    onTap: isSplit
+                        ? () => setState(() {
+                              _selectedKey = c.key;
+                              _activeThreadRootId = null;
+                            })
+                        : null,
+                  ),
+              ],
+            ),
+        ],
+      ),
+      detailPane: _buildSplitDetail(context, effectiveKey),
     );
   }
 }
 
 class _ConversationRow extends StatelessWidget {
   final MessageConversation conversation;
-  const _ConversationRow({required this.conversation});
+  final bool selected;
+  final VoidCallback? onTap;
+
+  const _ConversationRow({
+    required this.conversation,
+    this.selected = false,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -161,6 +396,7 @@ class _ConversationRow extends StatelessWidget {
       titleMaxLines: 1,
       subtitle: preview,
       unread: c.unreadCount > 0,
+      highlight: selected ? HubColors.accent(context, accent) : null,
       trailing: Padding(
         padding: const EdgeInsets.only(right: HubSpacing.sm, top: 2),
         child: Column(
@@ -175,7 +411,7 @@ class _ConversationRow extends StatelessWidget {
           ],
         ),
       ),
-      onTap: () => openConversation(context, c.key),
+      onTap: onTap ?? () => openConversation(context, c.key),
     );
   }
 }
@@ -220,40 +456,30 @@ String _shortTime(FamilyMessage m) {
 // CONVERSATION
 // ===========================================================================
 
-class ConversationScreen extends StatefulWidget {
+void _dialPeer(BuildContext context, SpaceMember peerMember) {
+  if (!PlatformCapabilities.canCallPhoneDirect) {
+    showHubSnackBar(
+      context,
+      PlatformCapabilities.directCallPhoneNotice(
+        peerMember.name,
+        peerMember.phone,
+      ),
+      icon: Icons.call_rounded,
+    );
+    return;
+  }
+  NativeActionsService.dialPhone(peerMember.phone);
+}
+
+class ConversationScreen extends StatelessWidget {
   final String conversationKey;
   const ConversationScreen({super.key, required this.conversationKey});
 
   @override
-  State<ConversationScreen> createState() => _ConversationScreenState();
-}
-
-class _ConversationScreenState extends State<ConversationScreen> {
-  bool _markedRead = false;
-
-  /// Newest messages shown; older ones come in pages from the top.
-  int _shown = kHubPageSize;
-
-  void _markRead(FamilyHubState state) {
-    if (_markedRead) return;
-    _markedRead = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) state.markConversationRead(widget.conversationKey);
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
-    _markRead(state);
-    final key = widget.conversationKey;
-    final channel = state.channelForConversation(key);
-    final accent = conversationAccent(channel);
-    final peer = state.peerOfConversation(key);
+    final peer = state.peerOfConversation(conversationKey);
     final peerMember = peer == null ? null : state.spaceMemberForPerson(peer);
-    final roots = state.threadRoots(key);
-    final pinned = state.pinnedMessages(key);
-    final canStart = state.canStartThreadIn(key);
 
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
@@ -269,7 +495,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  state.conversationTitle(key),
+                  state.conversationTitle(conversationKey),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: HubText.title(context)
@@ -277,8 +503,10 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 ),
                 if (peer != null)
                   Text(
-                    state.relativeRelationFor(peer,
-                        fallback: peerMember?.relation ?? 'Thành viên'),
+                    state.relativeRelationFor(
+                      peer,
+                      fallback: peerMember?.relation ?? 'Thành viên',
+                    ),
                     style: HubText.caption(context),
                   ),
               ],
@@ -289,26 +517,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
           IconButton(
             tooltip: 'Tìm trong tin nhắn',
             icon: const Icon(Icons.search_rounded),
-            onPressed: () => _showSearch(context, state, key),
+            onPressed: () => _showSearch(context, state, conversationKey),
           ),
           if (peerMember != null && peerMember.phone.isNotEmpty)
             IconButton(
               tooltip: 'Gọi ${peerMember.name}',
               icon: const Icon(Icons.call_rounded),
-              onPressed: () {
-                if (!PlatformCapabilities.canCallPhoneDirect) {
-                  showHubSnackBar(
-                    context,
-                    PlatformCapabilities.directCallPhoneNotice(
-                      peerMember.name,
-                      peerMember.phone,
-                    ),
-                    icon: Icons.call_rounded,
-                  );
-                  return;
-                }
-                NativeActionsService.dialPhone(peerMember.phone);
-              },
+              onPressed: () => _dialPeer(context, peerMember),
             ),
           if (peer != null)
             IconButton(
@@ -318,76 +533,275 @@ class _ConversationScreenState extends State<ConversationScreen> {
             ),
         ],
       ),
-      body: Column(
-        children: [
-          if (pinned.isNotEmpty)
-            _PinnedBar(messages: pinned, accent: accent),
-          Expanded(
-            child: roots.isEmpty
-                ? HubEmptyState(
-                    icon: Icons.chat_bubble_outline_rounded,
-                    title: 'Chưa có tin nhắn',
-                    subtitle: peer != null
-                        ? 'Gửi lời hỏi thăm ${state.conversationTitle(key)}.'
-                        : 'Gửi tin đầu tiên.',
-                  )
-                : ListView.separated(
-                    reverse: true,
-                    physics: AppTheme.scrollPhysics,
-                    padding: const EdgeInsets.fromLTRB(
-                        HubSpacing.md, HubSpacing.sm, HubSpacing.md, HubSpacing.md),
-                    itemCount: roots.length > _shown ? _shown + 1 : roots.length,
-                    separatorBuilder: (_, __) => HubGap.sm,
-                    itemBuilder: (ctx, i) {
-                      // Reversed list: the last item sits on top.
-                      if (i == _shown) {
-                        return Center(
-                          child: TextButton.icon(
-                            icon: const Icon(Icons.expand_less_rounded, size: 18),
-                            label: Text('Xem tin cũ hơn (còn ${roots.length - _shown})'),
-                            onPressed: () {
-                              HubHaptics.selection();
-                              setState(() => _shown += kHubPageSize);
-                            },
-                          ),
-                        );
-                      }
-                      final msg = roots[roots.length - 1 - i];
-                      return MessageCard(
-                        message: msg,
-                        accent: accent,
-                        showThreadSummary: true,
-                      );
-                    },
-                  ),
-          ),
-          if (canStart)
-            MessageComposer(
-              hint: switch (channel) {
-                MessageChannelType.familyChat => 'Nhắn cả nhà',
-                MessageChannelType.clanBroadcast => 'Đăng tin cho dòng họ',
-                MessageChannelType.seniorMailbox => 'Nhắn ông bà',
-                MessageChannelType.direct =>
-                  'Nhắn ${state.conversationTitle(key)}',
-              },
-              accent: accent,
-              allowPin: channel == MessageChannelType.clanBroadcast,
-              onInvite: () => startInvitation(context,
+      body: ConversationBody(conversationKey: conversationKey),
+    );
+  }
+}
+
+class ConversationBody extends StatefulWidget {
+  final String conversationKey;
+  final bool embedded;
+  final ValueChanged<String>? onOpenThread;
+
+  const ConversationBody({
+    super.key,
+    required this.conversationKey,
+    this.embedded = false,
+    this.onOpenThread,
+  });
+
+  @override
+  State<ConversationBody> createState() => _ConversationBodyState();
+}
+
+class _ConversationBodyState extends State<ConversationBody> {
+  bool _markedRead = false;
+
+  /// Newest messages shown; older ones come in pages from the top.
+  int _shown = kHubPageSize;
+
+  @override
+  void didUpdateWidget(covariant ConversationBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.conversationKey != widget.conversationKey) {
+      _markedRead = false;
+      _shown = kHubPageSize;
+    }
+  }
+
+  void _markRead(FamilyHubState state) {
+    if (_markedRead) return;
+    _markedRead = true;
+    final key = widget.conversationKey;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.conversationKey == key) {
+        state.markConversationRead(key);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = FamilyHubScope.of(context);
+    _markRead(state);
+    final key = widget.conversationKey;
+    final channel = state.channelForConversation(key);
+    final accent = conversationAccent(channel);
+    final peer = state.peerOfConversation(key);
+    final peerMember = peer == null ? null : state.spaceMemberForPerson(peer);
+    final roots = state.threadRoots(key);
+    final pinned = state.pinnedMessages(key);
+    final canStart = state.canStartThreadIn(key);
+    final title = state.conversationTitle(key);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : HubLayoutScope.availableWidthOf(context);
+        final isCapped = availableWidth > _kMaxChatWidth;
+        final hPad = math.max(
+          HubSpacing.md,
+          (availableWidth - _kMaxChatWidth) / 2,
+        );
+
+        final composer = canStart
+            ? MessageComposer(
+                hint: switch (channel) {
+                  MessageChannelType.familyChat => 'Nhắn cả nhà',
+                  MessageChannelType.clanBroadcast => 'Đăng tin cho dòng họ',
+                  MessageChannelType.seniorMailbox => 'Nhắn ông bà',
+                  MessageChannelType.direct => 'Nhắn $title',
+                },
+                accent: accent,
+                allowPin: channel == MessageChannelType.clanBroadcast,
+                showTopBorder: !isCapped,
+                onInvite: () => startInvitation(
+                  context,
                   space: channel == MessageChannelType.clanBroadcast
                       ? AppSpace.clan
-                      : AppSpace.family),
-              onSend: (text, pin) => state.sendToConversation(
-                key,
-                content: text,
-                pinImmediately: pin,
+                      : AppSpace.family,
+                ),
+                onSend: (text, pin) => state.sendToConversation(
+                  key,
+                  content: text,
+                  pinImmediately: pin,
+                ),
+              )
+            : null;
+
+        return Column(
+          children: [
+            if (widget.embedded)
+              Container(
+                padding: const EdgeInsets.fromLTRB(
+                  HubSpacing.md,
+                  HubSpacing.xs,
+                  HubSpacing.xs,
+                  HubSpacing.xs,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.cardColor(context),
+                  border: Border(
+                    bottom: BorderSide(color: AppTheme.divider(context)),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    if (peer != null)
+                      PersonMonogramAvatar(
+                        name: title,
+                        size: 36,
+                        startColor: accent,
+                        endColor: accent.withValues(alpha: 0.72),
+                      )
+                    else
+                      SoftIconBadge(
+                        icon: _channelIcon(channel),
+                        color: accent,
+                        size: 36,
+                      ),
+                    HubGap.sm,
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: HubRadius.xsAll,
+                        onTap: peer == null
+                            ? null
+                            : () => openMemberProfile(context, peer),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: HubText.title(context)
+                                    .copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              if (peer != null)
+                                Text(
+                                  state.relativeRelationFor(
+                                    peer,
+                                    fallback:
+                                        peerMember?.relation ?? 'Thành viên',
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: HubText.caption(context),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Tìm trong tin nhắn',
+                      icon: const Icon(Icons.search_rounded),
+                      onPressed: () => _showSearch(
+                        context,
+                        state,
+                        key,
+                        onOpenThread: widget.onOpenThread,
+                      ),
+                    ),
+                    if (peerMember != null && peerMember.phone.isNotEmpty)
+                      IconButton(
+                        tooltip: 'Gọi ${peerMember.name}',
+                        icon: const Icon(Icons.call_rounded),
+                        onPressed: () => _dialPeer(context, peerMember),
+                      ),
+                    if (peer != null)
+                      IconButton(
+                        tooltip: 'Xem hồ sơ',
+                        icon: const Icon(Icons.person_outline_rounded),
+                        onPressed: () => openMemberProfile(context, peer),
+                      ),
+                  ],
+                ),
               ),
-            )
-          else
-            const _ReadOnlyNote(
-              text: 'Chỉ trưởng họ và ban quản trị được đăng tin mới.',
+            if (pinned.isNotEmpty)
+              _PinnedBar(
+                messages: pinned,
+                accent: accent,
+                maxContentWidth: isCapped ? _kMaxChatWidth : null,
+                onOpenThread: widget.onOpenThread,
+              ),
+            Expanded(
+              child: roots.isEmpty
+                  ? HubEmptyState(
+                      icon: Icons.chat_bubble_outline_rounded,
+                      title: 'Chưa có tin nhắn',
+                      subtitle: peer != null
+                          ? 'Gửi lời hỏi thăm $title.'
+                          : 'Gửi tin đầu tiên.',
+                    )
+                  : ListView.separated(
+                      reverse: true,
+                      physics: AppTheme.scrollPhysics,
+                      padding: EdgeInsets.fromLTRB(
+                        hPad,
+                        HubSpacing.sm,
+                        hPad,
+                        HubSpacing.md,
+                      ),
+                      itemCount:
+                          roots.length > _shown ? _shown + 1 : roots.length,
+                      separatorBuilder: (_, __) => HubGap.sm,
+                      itemBuilder: (ctx, i) {
+                        // Reversed list: the last item sits on top.
+                        if (i == _shown) {
+                          return Center(
+                            child: TextButton.icon(
+                              icon: const Icon(
+                                Icons.expand_less_rounded,
+                                size: 18,
+                              ),
+                              label: Text(
+                                'Xem tin cũ hơn (còn ${roots.length - _shown})',
+                              ),
+                              onPressed: () {
+                                HubHaptics.selection();
+                                setState(() => _shown += kHubPageSize);
+                              },
+                            ),
+                          );
+                        }
+                        final msg = roots[roots.length - 1 - i];
+                        return MessageCard(
+                          message: msg,
+                          accent: accent,
+                          showThreadSummary: true,
+                          onOpenThread: widget.onOpenThread,
+                        );
+                      },
+                    ),
             ),
-        ],
-      ),
+            if (composer != null)
+              if (!isCapped)
+                composer
+              else
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppTheme.cardColor(context),
+                    border: Border(
+                      top: BorderSide(color: AppTheme.divider(context)),
+                    ),
+                  ),
+                  child: HubContentFrame(
+                    maxWidth: _kMaxChatWidth,
+                    child: composer,
+                  ),
+                )
+            else
+              _ReadOnlyNote(
+                text: 'Chỉ trưởng họ và ban quản trị được đăng tin mới.',
+                maxContentWidth: isCapped ? _kMaxChatWidth : null,
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -395,41 +809,59 @@ class _ConversationScreenState extends State<ConversationScreen> {
 class _PinnedBar extends StatelessWidget {
   final List<FamilyMessage> messages;
   final Color accent;
-  const _PinnedBar({required this.messages, required this.accent});
+  final double? maxContentWidth;
+  final ValueChanged<String>? onOpenThread;
+
+  const _PinnedBar({
+    required this.messages,
+    required this.accent,
+    this.maxContentWidth,
+    this.onOpenThread,
+  });
 
   @override
   Widget build(BuildContext context) {
     final first = messages.first;
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: HubSpacing.md,
+        vertical: HubSpacing.sm,
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.push_pin_rounded,
+            size: 16,
+            color: AppTheme.accentText(context, accent),
+          ),
+          HubGap.xs,
+          Expanded(
+            child: Text(
+              first.content,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: HubText.bodySmall(context).copyWith(
+                fontWeight: FontWeight.w600,
+                color: AppTheme.ink(context),
+              ),
+            ),
+          ),
+          if (messages.length > 1) ...[
+            HubGap.xs,
+            Text('+${messages.length - 1}', style: HubText.caption(context)),
+          ],
+        ],
+      ),
+    );
     return Material(
       color: AppTheme.tintSurface(context, accent),
       child: InkWell(
-        onTap: () => openThread(context, first.id),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-              horizontal: HubSpacing.md, vertical: HubSpacing.sm),
-          child: Row(
-            children: [
-              Icon(Icons.push_pin_rounded,
-                  size: 16, color: AppTheme.accentText(context, accent)),
-              HubGap.xs,
-              Expanded(
-                child: Text(
-                  first.content,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: HubText.bodySmall(context).copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.ink(context),
-                  ),
-                ),
-              ),
-              if (messages.length > 1) ...[
-                HubGap.xs,
-                Text('+${messages.length - 1}', style: HubText.caption(context)),
-              ],
-            ],
-          ),
-        ),
+        onTap: () => onOpenThread != null
+            ? onOpenThread!(first.id)
+            : openThread(context, first.id),
+        child: maxContentWidth != null
+            ? HubContentFrame(maxWidth: maxContentWidth!, child: content)
+            : content,
       ),
     );
   }
@@ -437,24 +869,33 @@ class _PinnedBar extends StatelessWidget {
 
 class _ReadOnlyNote extends StatelessWidget {
   final String text;
-  const _ReadOnlyNote({required this.text});
+  final double? maxContentWidth;
+
+  const _ReadOnlyNote({required this.text, this.maxContentWidth});
 
   @override
   Widget build(BuildContext context) {
+    final inner = Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: HubSpacing.md,
+        vertical: HubSpacing.sm,
+      ),
+      child: Text(
+        text,
+        style: HubText.caption(context),
+      ),
+    );
     return SafeArea(
       top: false,
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(
-            horizontal: HubSpacing.md, vertical: HubSpacing.sm),
         decoration: BoxDecoration(
           color: AppTheme.cardColor(context),
           border: Border(top: BorderSide(color: AppTheme.divider(context))),
         ),
-        child: Text(
-          text,
-          style: HubText.caption(context),
-        ),
+        child: maxContentWidth != null
+            ? HubContentFrame(maxWidth: maxContentWidth!, child: inner)
+            : inner,
       ),
     );
   }
@@ -464,39 +905,20 @@ class _ReadOnlyNote extends StatelessWidget {
 // THREAD
 // ===========================================================================
 
-class ThreadScreen extends StatefulWidget {
+class ThreadScreen extends StatelessWidget {
   final String rootId;
   const ThreadScreen({super.key, required this.rootId});
 
   @override
-  State<ThreadScreen> createState() => _ThreadScreenState();
-}
-
-class _ThreadScreenState extends State<ThreadScreen> {
-  bool _markedRead = false;
-
-  @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
-    final root = state.messageById(widget.rootId);
+    final root = state.messageById(rootId);
     if (root == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const HubEmptyState(
-          icon: Icons.chat_bubble_outline_rounded,
-          title: 'Tin nhắn đã bị xoá',
-          subtitle: 'Quay lại để xem các tin khác.',
-        ),
+        body: ThreadBody(rootId: rootId),
       );
     }
-    if (!_markedRead) {
-      _markedRead = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) state.markThreadRead(widget.rootId);
-      });
-    }
-    final accent = conversationAccent(root.channel);
-    final replies = state.threadReplies(root.id);
 
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
@@ -507,8 +929,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
           children: [
             Text(
               'Chuỗi trả lời',
-              style:
-                  HubText.title(context).copyWith(fontWeight: FontWeight.w700),
+              style: HubText.title(context).copyWith(fontWeight: FontWeight.w700),
             ),
             Text(
               state.conversationTitle(root.conversationKey),
@@ -517,53 +938,196 @@ class _ThreadScreenState extends State<ThreadScreen> {
           ],
         ),
       ),
-      body: Column(
+      body: ThreadBody(rootId: rootId),
+    );
+  }
+}
+
+class ThreadBody extends StatefulWidget {
+  final String rootId;
+  final bool embedded;
+  final VoidCallback? onClose;
+
+  const ThreadBody({
+    super.key,
+    required this.rootId,
+    this.embedded = false,
+    this.onClose,
+  });
+
+  @override
+  State<ThreadBody> createState() => _ThreadBodyState();
+}
+
+class _ThreadBodyState extends State<ThreadBody> {
+  bool _markedRead = false;
+
+  @override
+  void didUpdateWidget(covariant ThreadBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.rootId != oldWidget.rootId) {
+      _markedRead = false;
+    }
+  }
+
+  Widget _buildEmbeddedHeader(BuildContext context, String? subtitle) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        HubSpacing.md,
+        HubSpacing.xs,
+        HubSpacing.xs,
+        HubSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: AppTheme.cardColor(context),
+        border: Border(bottom: BorderSide(color: AppTheme.divider(context))),
+      ),
+      child: Row(
         children: [
           Expanded(
-            child: ListView(
-              physics: AppTheme.scrollPhysics,
-              padding: const EdgeInsets.fromLTRB(
-                  HubSpacing.md, HubSpacing.sm, HubSpacing.md, HubSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                MessageCard(message: root, accent: accent, inThread: true),
-                HubGap.md,
-                Row(
-                  children: [
-                    Text(
-                      replies.isEmpty
-                          ? 'Chưa có trả lời'
-                          : '${replies.length} trả lời',
-                      style: HubText.label(context)
-                          .copyWith(color: AppTheme.muted(context)),
-                    ),
-                    HubGap.xs,
-                    Expanded(child: Divider(color: AppTheme.divider(context))),
-                  ],
+                Text(
+                  'Chuỗi trả lời',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: HubText.title(context)
+                      .copyWith(fontWeight: FontWeight.w700),
                 ),
-                HubGap.sm,
-                for (final r in replies) ...[
-                  MessageCard(
-                    message: r,
-                    accent: accent,
-                    inThread: true,
-                    compact: true,
+                if (subtitle != null)
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: HubText.caption(context),
                   ),
-                  HubGap.xs,
-                ],
               ],
             ),
           ),
-          MessageComposer(
-            hint: 'Trả lời ${root.senderName.split(' ').last}',
-            accent: accent,
-            onSend: (text, _) => state.sendToConversation(
-              root.conversationKey,
-              content: text,
-              threadRootId: root.id,
+          if (widget.onClose != null)
+            IconButton(
+              tooltip: 'Đóng',
+              icon: const Icon(Icons.close_rounded),
+              onPressed: widget.onClose,
             ),
-          ),
         ],
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = FamilyHubScope.of(context);
+    final root = state.messageById(widget.rootId);
+    if (root == null) {
+      const empty = HubEmptyState(
+        icon: Icons.chat_bubble_outline_rounded,
+        title: 'Tin nhắn đã bị xoá',
+        subtitle: 'Quay lại để xem các tin khác.',
+      );
+      if (!widget.embedded) return empty;
+      return Column(
+        children: [
+          _buildEmbeddedHeader(context, null),
+          const Expanded(child: empty),
+        ],
+      );
+    }
+
+    if (!_markedRead) {
+      _markedRead = true;
+      final id = widget.rootId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.rootId == id) state.markThreadRead(id);
+      });
+    }
+    final accent = conversationAccent(root.channel);
+    final replies = state.threadReplies(root.id);
+    final conversationTitle = state.conversationTitle(root.conversationKey);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : HubLayoutScope.availableWidthOf(context);
+        final isCapped = availableWidth > _kMaxChatWidth;
+        final hPad = math.max(
+          HubSpacing.md,
+          (availableWidth - _kMaxChatWidth) / 2,
+        );
+
+        final composer = MessageComposer(
+          hint: 'Trả lời ${root.senderName.split(' ').last}',
+          accent: accent,
+          showTopBorder: !isCapped,
+          onSend: (text, _) => state.sendToConversation(
+            root.conversationKey,
+            content: text,
+            threadRootId: root.id,
+          ),
+        );
+
+        return Column(
+          children: [
+            if (widget.embedded)
+              _buildEmbeddedHeader(context, conversationTitle),
+            Expanded(
+              child: ListView(
+                physics: AppTheme.scrollPhysics,
+                padding: EdgeInsets.fromLTRB(
+                  hPad,
+                  HubSpacing.sm,
+                  hPad,
+                  HubSpacing.md,
+                ),
+                children: [
+                  MessageCard(message: root, accent: accent, inThread: true),
+                  HubGap.md,
+                  Row(
+                    children: [
+                      Text(
+                        replies.isEmpty
+                            ? 'Chưa có trả lời'
+                            : '${replies.length} trả lời',
+                        style: HubText.label(context)
+                            .copyWith(color: AppTheme.muted(context)),
+                      ),
+                      HubGap.xs,
+                      Expanded(child: Divider(color: AppTheme.divider(context))),
+                    ],
+                  ),
+                  HubGap.sm,
+                  for (final r in replies) ...[
+                    MessageCard(
+                      message: r,
+                      accent: accent,
+                      inThread: true,
+                      compact: true,
+                    ),
+                    HubGap.xs,
+                  ],
+                ],
+              ),
+            ),
+            if (!isCapped)
+              composer
+            else
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AppTheme.cardColor(context),
+                  border: Border(
+                    top: BorderSide(color: AppTheme.divider(context)),
+                  ),
+                ),
+                child: HubContentFrame(
+                  maxWidth: _kMaxChatWidth,
+                  child: composer,
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -585,6 +1149,8 @@ class MessageCard extends StatelessWidget {
   /// Smaller card for replies.
   final bool compact;
 
+  final ValueChanged<String>? onOpenThread;
+
   const MessageCard({
     super.key,
     required this.message,
@@ -592,7 +1158,16 @@ class MessageCard extends StatelessWidget {
     this.showThreadSummary = false,
     this.inThread = false,
     this.compact = false,
+    this.onOpenThread,
   });
+
+  void _openMessageThread(BuildContext context, String rootId) {
+    if (onOpenThread != null) {
+      onOpenThread!(rootId);
+    } else {
+      openThread(context, rootId);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -611,7 +1186,9 @@ class MessageCard extends StatelessWidget {
       border: msg.isPinned && !msg.isThreadReply
           ? Border.all(color: accent.withValues(alpha: 0.55), width: 1.5)
           : null,
-      onTap: showThreadSummary ? () => openThread(context, msg.id) : null,
+      onTap: showThreadSummary
+          ? () => _openMessageThread(context, msg.id)
+          : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -818,7 +1395,7 @@ class MessageCard extends StatelessWidget {
               replies: replies,
               unread: unreadReplies,
               accent: accent,
-              onTap: () => openThread(context, msg.id),
+              onTap: () => _openMessageThread(context, msg.id),
             ),
           ],
         ],
@@ -854,7 +1431,7 @@ class MessageCard extends StatelessWidget {
     if (act == null || !context.mounted) return;
     switch (act) {
       case 'reply':
-        await openThread(context, msg.threadRootId ?? msg.id);
+        _openMessageThread(context, msg.threadRootId ?? msg.id);
       case 'pin':
         state.togglePinFamilyMessage(msg.id);
       case 'task':
@@ -1045,6 +1622,7 @@ class MessageComposer extends StatefulWidget {
   final String hint;
   final Color accent;
   final bool allowPin;
+  final bool showTopBorder;
 
   /// Returns the sent message, or null when nothing was sent.
   final FamilyMessage? Function(String text, bool pin) onSend;
@@ -1058,6 +1636,7 @@ class MessageComposer extends StatefulWidget {
     required this.accent,
     required this.onSend,
     this.allowPin = false,
+    this.showTopBorder = true,
     this.onInvite,
   });
 
@@ -1089,10 +1668,16 @@ class _MessageComposerState extends State<MessageComposer> {
       top: false,
       child: Container(
         padding: const EdgeInsets.fromLTRB(
-            HubSpacing.md, HubSpacing.xs, HubSpacing.md, HubSpacing.sm),
+          HubSpacing.md,
+          HubSpacing.xs,
+          HubSpacing.md,
+          HubSpacing.sm,
+        ),
         decoration: BoxDecoration(
           color: AppTheme.cardColor(context),
-          border: Border(top: BorderSide(color: AppTheme.divider(context))),
+          border: widget.showTopBorder
+              ? Border(top: BorderSide(color: AppTheme.divider(context)))
+              : null,
         ),
         child: Row(
           children: [
@@ -1121,7 +1706,9 @@ class _MessageComposerState extends State<MessageComposer> {
                   isDense: true,
                   hintText: widget.hint,
                   contentPadding: const EdgeInsets.symmetric(
-                      horizontal: HubSpacing.md, vertical: HubSpacing.sm),
+                    horizontal: HubSpacing.md,
+                    vertical: HubSpacing.sm,
+                  ),
                 ),
               ),
             ),
@@ -1138,28 +1725,52 @@ class _MessageComposerState extends State<MessageComposer> {
   }
 }
 
-
 /// Search the messages of a conversation; a result opens its thread.
-void _showSearch(BuildContext context, FamilyHubState state, String key) {
+void _showSearch(
+  BuildContext context,
+  FamilyHubState state,
+  String key, {
+  ValueChanged<String>? onOpenThread,
+}) {
   var query = '';
-  showModalBottomSheet<void>(
+  showHubAdaptiveSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: AppTheme.cardColor(context),
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    dialogMaxWidth: HubBreakpoints.maxFormWidth,
+    dialogMaxHeight: math.min(MediaQuery.sizeOf(context).height * 0.85, 720.0),
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setSheet) {
+        final isDialog = ctx.hubUsesDialogOverlay;
         final results = state.searchConversation(key, query);
         return Padding(
-          padding: EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.sm, HubSpacing.md,
-              HubSpacing.md + MediaQuery.viewInsetsOf(ctx).bottom),
+          padding: EdgeInsets.fromLTRB(
+            HubSpacing.md,
+            isDialog ? HubSpacing.md : HubSpacing.sm,
+            HubSpacing.md,
+            HubSpacing.md + (isDialog ? 0 : MediaQuery.viewInsetsOf(ctx).bottom),
+          ),
           child: SizedBox(
-            height: MediaQuery.sizeOf(ctx).height * 0.7,
+            height: isDialog
+                ? math.min(MediaQuery.sizeOf(ctx).height * 0.65, 560.0)
+                : MediaQuery.sizeOf(ctx).height * 0.7,
             child: Column(
               children: [
-                const HubSheetHandle(),
-                const SizedBox(height: HubSpacing.sm),
+                if (!isDialog) ...[
+                  const HubSheetHandle(),
+                  const SizedBox(height: HubSpacing.sm),
+                ] else ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Tìm trong tin nhắn',
+                          style: HubText.heading(ctx),
+                        ),
+                      ),
+                      const CloseButton(),
+                    ],
+                  ),
+                  const SizedBox(height: HubSpacing.xs),
+                ],
                 TextField(
                   autofocus: true,
                   decoration: const InputDecoration(
@@ -1173,22 +1784,31 @@ void _showSearch(BuildContext context, FamilyHubState state, String key) {
                   child: query.trim().isEmpty
                       ? const SizedBox.shrink()
                       : (results.isEmpty
-                          ? Text('Không thấy tin nào có chữ này.', style: HubText.bodySmall(ctx))
+                          ? Text(
+                              'Không thấy tin nào có chữ này.',
+                              style: HubText.bodySmall(ctx),
+                            )
                           : ListView(
                               children: [
                                 HubListGroup(children: [
                                   for (final m in results.take(50))
                                     HubListRow(
-                                      icon: m.isPinned ? Icons.push_pin_rounded : Icons.chat_bubble_outline_rounded,
+                                      icon: m.isPinned
+                                          ? Icons.push_pin_rounded
+                                          : Icons.chat_bubble_outline_rounded,
                                       iconColor: AppTheme.primaryEmerald,
                                       title: m.content,
                                       titleMaxLines: 2,
-                                      subtitle: '${m.senderName} · ${FamilyHubState.messageTimeLabel(m)}',
+                                      subtitle:
+                                          '${m.senderName} · ${FamilyHubState.messageTimeLabel(m)}',
                                       onTap: () {
                                         Navigator.pop(ctx);
-                                        Navigator.of(context).push(HubPageRoute<void>(
-                                          builder: (_) => ThreadScreen(rootId: m.threadRootId ?? m.id),
-                                        ));
+                                        final rootId = m.threadRootId ?? m.id;
+                                        if (onOpenThread != null) {
+                                          onOpenThread(rootId);
+                                        } else {
+                                          openThread(context, rootId);
+                                        }
                                       },
                                     ),
                                 ]),
