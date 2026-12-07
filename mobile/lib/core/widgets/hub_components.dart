@@ -5,11 +5,13 @@ import 'package:flutter/services.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 
+import 'hub_adaptive.dart';
 import 'hub_kit.dart';
 import 'hub_remote_image.dart';
 
 // Newer shared pieces (HubButton, HubListRow, showHubSheet…) live in
-// hub_kit.dart; screens keep importing only hub_components.dart.
+// hub_kit.dart and hub_adaptive.dart; screens keep importing only hub_components.dart.
+export 'hub_adaptive.dart';
 export 'hub_kit.dart';
 
 /// Restrained, tactile haptic cues for key interactions.
@@ -706,8 +708,11 @@ EdgeInsets hubPagePadding(
   bool hasFab = false,
   double? bottom,
   double maxWidth = HubSpacing.maxContentWidth,
+  double? availableWidth,
 }) {
-  final width = MediaQuery.sizeOf(context).width;
+  final width = availableWidth ??
+      HubLayoutScope.maybeWidthOf(context) ??
+      MediaQuery.sizeOf(context).width;
   final side = width > maxWidth + HubSpacing.md * 2
       ? (width - maxWidth) / 2
       : HubSpacing.md;
@@ -725,6 +730,7 @@ class HubPage extends StatelessWidget {
   final ScrollController? controller;
   final bool hasFab;
   final double top;
+  final double maxWidth;
 
   const HubPage({
     super.key,
@@ -732,15 +738,29 @@ class HubPage extends StatelessWidget {
     this.controller,
     this.hasFab = false,
     this.top = HubSpacing.xs,
+    this.maxWidth = HubSpacing.maxContentWidth,
   });
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      controller: controller,
-      physics: AppTheme.scrollPhysics,
-      padding: hubPagePadding(context, top: top, hasFab: hasFab),
-      children: children,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : HubLayoutScope.availableWidthOf(context);
+        return ListView(
+          controller: controller,
+          physics: AppTheme.scrollPhysics,
+          padding: hubPagePadding(
+            context,
+            top: top,
+            hasFab: hasFab,
+            maxWidth: maxWidth,
+            availableWidth: width,
+          ),
+          children: children,
+        );
+      },
     );
   }
 }

@@ -51,6 +51,22 @@ class HubSpacing {
   static const double maxContentWidth = 720;
 }
 
+/// Material 3 window-size breakpoints and adaptive layout constants.
+class HubBreakpoints {
+  HubBreakpoints._();
+
+  static const double medium = 600.0;
+  static const double expanded = 840.0;
+  static const double large = 1200.0;
+
+  static const double maxFormWidth = 560.0;
+  static const double maxWideContentWidth = 1160.0;
+
+  static const double compactRailWidth = 96.0;
+  static const double expandedSidebarWidth = 220.0;
+  static const double largeSidebarWidth = 240.0;
+}
+
 /// Font sizes of the type scale. Use these names instead of numbers so the
 /// whole app changes from one place. New code should prefer [HubText].
 class HubFontSize {
