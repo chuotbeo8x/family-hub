@@ -239,6 +239,54 @@ void main() {
     },
   );
 
+  testWidgets(
+    '1180x820 va 1440x900: thanh Loc lich kieu chip giong man Hom nay, bam chip loc theo khong gian',
+    (t) async {
+      for (final size in [const Size(1180, 820), const Size(1440, 900)]) {
+        setViewport(t, size);
+        final state = createSampleState(t);
+        await pumpApp(t, state, ValueKey('cal-filter-$size'));
+
+        final calFinder = find.byType(CalendarScreen);
+        expect(
+          find.descendant(of: calFinder, matching: find.text('Lọc lịch:')),
+          findsOneWidget,
+          reason: '$size',
+        );
+        expect(
+          find.descendant(of: calFinder, matching: find.byType(HubSpaceFilterBar)),
+          findsNothing,
+          reason: '$size',
+        );
+        final bar = find.descendant(
+          of: calFinder,
+          matching: find.byType(HubWideSpaceFilterBar),
+        );
+        expect(bar, findsOneWidget, reason: '$size');
+        expect(find.byTooltip('Tất cả lịch'), findsOneWidget, reason: '$size');
+        expect(t.widget<HubWideSpaceFilterBar>(bar).selectedSpace, isNull);
+        expect(find.text('Ngày 7/12/2026 (4)'), findsOneWidget, reason: '$size');
+
+        await t.tap(find.descendant(
+          of: bar,
+          matching: find.text(AppSpace.personal.shortLabel),
+        ));
+        await t.pumpAndSettle();
+        expect(
+          t.widget<HubWideSpaceFilterBar>(bar).selectedSpace,
+          AppSpace.personal,
+          reason: '$size',
+        );
+        expect(find.text('Ngày 7/12/2026 (4)'), findsNothing, reason: '$size');
+
+        await t.tap(find.descendant(of: bar, matching: find.text('Tất cả')));
+        await t.pumpAndSettle();
+        expect(t.widget<HubWideSpaceFilterBar>(bar).selectedSpace, isNull);
+        expect(find.text('Ngày 7/12/2026 (4)'), findsOneWidget, reason: '$size');
+      }
+    },
+  );
+
   testWidgets('390x844: giu 1 cot va hien FloatingActionButton', (t) async {
     setViewport(t, const Size(390, 844));
     final state = createSampleState(t);
@@ -247,6 +295,14 @@ void main() {
     final calFinder = find.byType(CalendarScreen);
     expect(
       find.descendant(of: calFinder, matching: find.byType(VerticalDivider)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: calFinder, matching: find.byType(HubSpaceFilterBar)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: calFinder, matching: find.byType(HubWideSpaceFilterBar)),
       findsNothing,
     );
     expect(

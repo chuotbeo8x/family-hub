@@ -2548,103 +2548,12 @@ class _TodayScreenState extends State<TodayScreen> {
   }
 
   Widget _buildWideSpaceFilter(BuildContext context, FamilyHubState state) {
-    final dark = AppTheme.isDark(context);
-    final season = HubSeasonalTheme.of(context);
-    final allColor = season.isActive
-        ? AppTheme.readableOnWhiteText(season.primaryFor(Brightness.light))
-        : (dark ? AppTheme.primaryEmerald : AppTheme.inkPrimary);
-    return Wrap(
-      spacing: HubSpacing.xs,
-      runSpacing: 6,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.filter_list_rounded,
-              size: 17,
-              color: AppTheme.muted(context),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              'Lọc hôm nay:',
-              style: TextStyle(
-                fontSize: HubFontSize.small,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.muted(context),
-              ),
-            ),
-          ],
-        ),
-        Tooltip(
-          message: 'Tất cả hôm nay',
-          child: _buildWideFilterChip(
-            context,
-            label: 'Tất cả',
-            accent: allColor,
-            selected: _spaceFilter == null,
-            onTap: () {
-              if (_spaceFilter != null) {
-                HubHaptics.selection();
-                setState(() => _spaceFilter = null);
-              }
-            },
-          ),
-        ),
-        for (final sp in AppSpace.values)
-          _buildWideFilterChip(
-            context,
-            label: sp.shortLabel,
-            accent: state.spaceSettings(sp).accentColor,
-            selected: _spaceFilter == sp,
-            onTap: () {
-              HubHaptics.selection();
-              setState(() => _spaceFilter = _spaceFilter == sp ? null : sp);
-            },
-          ),
-      ],
-    );
-  }
-
-  Widget _buildWideFilterChip(
-    BuildContext context, {
-    required String label,
-    required Color accent,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    final textAccent = AppTheme.accentText(context, accent);
-    return HubClickable(
-      borderRadius: HubRadius.pillAll,
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: HubMotion.of(context, HubMotion.fast),
-        curve: HubMotion.curve,
-        padding: const EdgeInsets.symmetric(
-          horizontal: HubSpacing.sm,
-          vertical: 6,
-        ),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppTheme.tintSurface(context, accent)
-              : AppTheme.cardColor(context),
-          borderRadius: HubRadius.pillAll,
-          border: Border.all(
-            color: selected ? Colors.transparent : AppTheme.border(context),
-          ),
-        ),
-        child: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: HubFontSize.caption,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-            color: selected ? textAccent : AppTheme.inkSecondaryOf(context),
-          ),
-        ),
-      ),
+    return HubWideSpaceFilterBar(
+      state: state,
+      selectedSpace: _spaceFilter,
+      label: 'Lọc hôm nay:',
+      allTooltip: 'Tất cả hôm nay',
+      onChanged: (sp) => setState(() => _spaceFilter = sp),
     );
   }
 }

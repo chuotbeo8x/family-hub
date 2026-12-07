@@ -318,6 +318,135 @@ class HubSpaceFilterBar extends StatelessWidget {
   }
 }
 
+/// Wide-layout (>= 840) space filter: icon + label + `Tất cả` chip + 3 space
+/// chips, wrapping inline. Shared by Today ('Lọc hôm nay:') & Calendar
+/// ('Lọc lịch:'). `selectedSpace == null` means all spaces.
+class HubWideSpaceFilterBar extends StatelessWidget {
+  final FamilyHubState state;
+  final AppSpace? selectedSpace;
+  final String label;
+  final String allTooltip;
+  final ValueChanged<AppSpace?> onChanged;
+
+  const HubWideSpaceFilterBar({
+    super.key,
+    required this.state,
+    required this.selectedSpace,
+    required this.label,
+    required this.allTooltip,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppTheme.isDark(context);
+    final season = HubSeasonalTheme.of(context);
+    final allColor = season.isActive
+        ? AppTheme.readableOnWhiteText(season.primaryFor(Brightness.light))
+        : (dark ? AppTheme.primaryEmerald : AppTheme.inkPrimary);
+    return Wrap(
+      spacing: HubSpacing.xs,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.filter_list_rounded,
+              size: 17,
+              color: AppTheme.muted(context),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: HubFontSize.small,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.muted(context),
+              ),
+            ),
+          ],
+        ),
+        Tooltip(
+          message: allTooltip,
+          child: _WideSpaceFilterChip(
+            label: 'Tất cả',
+            accent: allColor,
+            selected: selectedSpace == null,
+            onTap: () {
+              if (selectedSpace != null) {
+                HubHaptics.selection();
+                onChanged(null);
+              }
+            },
+          ),
+        ),
+        for (final sp in AppSpace.values)
+          _WideSpaceFilterChip(
+            label: sp.shortLabel,
+            accent: state.spaceSettings(sp).accentColor,
+            selected: selectedSpace == sp,
+            onTap: () {
+              HubHaptics.selection();
+              onChanged(selectedSpace == sp ? null : sp);
+            },
+          ),
+      ],
+    );
+  }
+}
+
+class _WideSpaceFilterChip extends StatelessWidget {
+  final String label;
+  final Color accent;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _WideSpaceFilterChip({
+    required this.label,
+    required this.accent,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textAccent = AppTheme.accentText(context, accent);
+    return HubClickable(
+      borderRadius: HubRadius.pillAll,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: HubMotion.of(context, HubMotion.fast),
+        curve: HubMotion.curve,
+        padding: const EdgeInsets.symmetric(
+          horizontal: HubSpacing.sm,
+          vertical: 6,
+        ),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppTheme.tintSurface(context, accent)
+              : AppTheme.cardColor(context),
+          borderRadius: HubRadius.pillAll,
+          border: Border.all(
+            color: selected ? Colors.transparent : AppTheme.border(context),
+          ),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: HubFontSize.caption,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+            color: selected ? textAccent : AppTheme.inkSecondaryOf(context),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SpaceFilterChip extends StatelessWidget {
   final String label;
   final Color accent;

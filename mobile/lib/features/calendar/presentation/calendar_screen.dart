@@ -245,10 +245,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        HubSpaceFilterBar(
+                        HubWideSpaceFilterBar(
                           state: state,
                           selectedSpace: _spaceFilter,
-                          allTooltip: 'Tất cả không gian',
+                          label: 'Lọc lịch:',
+                          allTooltip: 'Tất cả lịch',
                           onChanged: (sp) => setState(() => _spaceFilter = sp),
                         ),
                         if (_spaceFilter == AppSpace.clan &&
