@@ -300,14 +300,16 @@ void main() {
       // Chưa vào nhà -> chưa xin quyền.
       expect(pushAdapter.requestPermissionCalls, 0);
 
-      await _tapText(t, 'Tạo gia đình mới');
+      await _tapText(t, 'Bắt đầu');
       await _tapText(t, 'Tiếp tục với Google');
+      await _tapText(t, 'Tạo nhà mới');
       await t.enterText(
         find.widgetWithText(TextField, 'Họ và tên'),
         'Trần Bình',
       );
       await _tapText(t, 'Tiếp tục');
-      await _tapText(t, 'Hoàn tất');
+      await _tapText(t, 'Tạo nhà');
+      await _tapText(t, 'Xong, vào nhà');
       await _settle(t);
 
       expect(state.needsOnboarding, isFalse);

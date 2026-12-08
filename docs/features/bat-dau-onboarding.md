@@ -238,3 +238,16 @@ Hiện sau lần đầu vào nhà, hoặc sau "Dùng một mình trước". Ch�
 2. **Người được mời tự chọn "Bạn là ai trong nhà này":** đồng ý cách an toàn ở mục 3.5 là người mời gắn sẵn hồ sơ (đề xuất), hay vẫn muốn người vào tự chọn và chấp nhận lộ danh sách người trong nhà cho người cầm mã?
 3. **"Dùng một mình trước":** giữ trong màn chọn (đề xuất), hay bỏ để ai cũng phải có nhà?
 4. **Thứ tự làm:** làm luồng này trước, hay khoá số lượng nhà và họ (DEC-034) trước? Đề xuất làm luồng này trước, vì khoá số lượng cần hiện thông báo ngay trong các màn này.
+
+## 7. Đã làm (08/12/2026, nhánh claude/wonderful-sagan-es6zcz)
+
+Làm đủ mục 3. Các chỗ làm khác đặc tả:
+
+1. **Ô nhập mã:** một ô to, tự viết hoa, chỉ nhận chữ và số, thay cho 6 ô rời. Dán mã vào một ô dễ hơn, và bàn phím người cao tuổi không phải nhảy ô.
+2. **"Bạn là ai" không có ô chọn ảnh:** ảnh Google tự lấy làm ảnh đại diện sau khi tạo nhà (nếu chưa có ảnh). Đổi ảnh sau trong Hồ sơ.
+3. **Người cũ đăng nhập lại** vẫn được xin quyền thông báo như trước (không qua màn xin quyền), vì cần đăng ký máy để nhận thông báo đẩy.
+4. **Không hiện màn xin quyền** (web, máy tính, hoặc điện thoại đã cho đủ quyền): app vẫn đăng ký nhận thông báo đẩy như cũ. Sau màn xin quyền, nếu thông báo đã được cho thì đăng ký luôn. Bấm "Để sau" khi chưa cho quyền thì chưa nhận thông báo đẩy, tới khi bật trong Cài đặt.
+5. **Mã Thành viên gắn hồ sơ** chỉ dùng được một lần. Máy chủ chặn thêm: nếu hồ sơ đó đã có người nhận thì người vào được hồ sơ mới, không chiếm hồ sơ của người khác.
+6. **Thoát app giữa chừng** sau khi đã tạo hoặc vào nhà: mở lại thì vào thẳng app, không quay lại màn bắt đầu.
+
+Máy chủ có hàm mới `previewFamilyInvite`, cần `firebase deploy --only functions`.

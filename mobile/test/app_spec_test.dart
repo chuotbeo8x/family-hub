@@ -1128,20 +1128,20 @@ void main() {
       expect(reloaded.spaceTitle, 'Nhà Ông Bà Ngoại');
     });
 
-    testWidgets('OnboardingScreen without cloud renders 2 paths and enters Explore Mode', (tester) async {
+    testWidgets('OnboardingScreen without cloud renders Bắt đầu + Dùng thử and enters Explore Mode', (tester) async {
       final state = FamilyHubState(storage: MemoryKeyValueStore());
       addTearDown(state.dispose);
 
       await tester.pumpWidget(FamilyHubApp(initialState: state));
       await tester.pumpAndSettle();
 
-      expect(find.text('Dùng một mình trên máy này'), findsOneWidget);
-      expect(find.text('Dùng thử'), findsOneWidget);
+      expect(find.text('Bắt đầu'), findsOneWidget);
+      expect(find.text('Dùng thử với dữ liệu mẫu'), findsOneWidget);
       expect(find.text('Tôi có mã mời'), findsNothing);
       expect(find.text('Máy của ông bà'), findsNothing);
 
       // Tap Explore mode -> enters main shell with Explore Mode banner
-      final exploreBtn = find.text('Dùng thử');
+      final exploreBtn = find.text('Dùng thử với dữ liệu mẫu');
       await tester.ensureVisible(exploreBtn);
       await tester.pumpAndSettle();
       await tester.tap(exploreBtn);

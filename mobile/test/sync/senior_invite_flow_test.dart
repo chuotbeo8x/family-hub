@@ -171,7 +171,7 @@ void _expectSingleLineFittedText(WidgetTester t, String label) {
 
 void main() {
   testWidgets(
-      'màn chào bản có Firebase hiện 5 lựa chọn gồm Máy của ông bà; bản không Firebase vẫn chỉ có 2 lựa chọn',
+      'màn chào bản có Firebase có Bắt đầu, Máy của ông bà, Dùng thử; bản không Firebase không có Máy của ông bà',
       (t) async {
     await t.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => t.binding.setSurfaceSize(null));
@@ -180,11 +180,9 @@ void main() {
     await t.pumpWidget(FamilyHubApp(initialState: d.state, cloud: d.services));
     await _settle(t);
 
-    expect(find.text('Đăng nhập'), findsOneWidget);
-    expect(find.text('Tạo gia đình mới'), findsOneWidget);
-    expect(find.text('Vào nhà bằng mã mời'), findsOneWidget);
+    expect(find.text('Bắt đầu'), findsOneWidget);
     expect(find.text('Máy của ông bà'), findsOneWidget);
-    expect(find.text('Dùng thử'), findsOneWidget);
+    expect(find.text('Dùng thử với dữ liệu mẫu'), findsOneWidget);
     expect(find.text('Tôi có mã mời'), findsNothing);
 
     await _await(t, d.sync.stop());
@@ -195,8 +193,8 @@ void main() {
     await t.pumpWidget(FamilyHubApp(initialState: offlineState));
     await _settle(t);
 
-    expect(find.text('Dùng một mình trên máy này'), findsOneWidget);
-    expect(find.text('Dùng thử'), findsOneWidget);
+    expect(find.text('Bắt đầu'), findsOneWidget);
+    expect(find.text('Dùng thử với dữ liệu mẫu'), findsOneWidget);
     expect(find.text('Máy của ông bà'), findsNothing);
     expect(find.text('Tôi có mã mời'), findsNothing);
     expect(find.text('Đăng nhập'), findsNothing);
@@ -497,7 +495,7 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(
       find.text(
-        'Mã này không phải mã ghép máy Ông/Bà. Hãy dùng mục Vào nhà bằng mã mời.',
+        'Mã này không phải mã ghép máy Ông/Bà. Bấm Bắt đầu rồi chọn Tôi có mã mời.',
       ),
       findsOneWidget,
     );

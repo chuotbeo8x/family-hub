@@ -753,7 +753,7 @@ void main() {
       ),
     );
     await _settle(t);
-    await _tapText(t, 'Dùng thử');
+    await _tapText(t, 'Dùng thử với dữ liệu mẫu');
     expect(d.state.isExploreMode, isFalse);
     expect(find.text('Đăng xuất trước khi dùng dữ liệu mẫu.'), findsOneWidget);
 

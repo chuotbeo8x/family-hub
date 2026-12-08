@@ -26,6 +26,20 @@ String _resolveAssetPath(String relativeFromMobile) {
   return relativeFromMobile;
 }
 
+Finder _filledButton(String label) => find
+    .ancestor(
+      of: find.text(label),
+      matching: find.byWidgetPredicate((w) => w is FilledButton),
+    )
+    .first;
+
+Finder _textButton(String label) => find
+    .ancestor(
+      of: find.text(label),
+      matching: find.byWidgetPredicate((w) => w is TextButton),
+    )
+    .first;
+
 Future<void> _loadFontFamily(String family, List<String> paths) async {
   final loader = FontLoader(family);
   var added = 0;
@@ -169,7 +183,7 @@ void main() {
 
   group('OnboardingScreen bo cuc man rong & dien thoai', () {
     testWidgets(
-      '1440x900 va 820x1180: buoc 0 hero va 4 the chon <= 560px va can giua',
+      '1440x900 va 820x1180: buoc 0 hero, nut Bat dau va the May cua ong ba <= 560px va can giua',
       (t) async {
         for (final viewport in [
           const Size(1440, 900),
@@ -200,21 +214,25 @@ void main() {
           );
 
           final cards = find.byType(SoftSurfaceCard);
-          expect(cards, findsNWidgets(4), reason: '$viewport');
-          for (var i = 0; i < 4; i++) {
-            expectCenteredAndCapped(
-              t,
-              cards.at(i),
-              viewport.width,
-              reason: 'Choice card $i at $viewport',
-            );
-          }
+          expect(cards, findsOneWidget, reason: '$viewport');
+          expectCenteredAndCapped(
+            t,
+            cards,
+            viewport.width,
+            reason: 'Senior card at $viewport',
+          );
+          expectCenteredAndCapped(
+            t,
+            _filledButton('Bắt đầu'),
+            viewport.width,
+            reason: 'Start button at $viewport',
+          );
         }
       },
     );
 
     testWidgets(
-      '1440x900 va 820x1180: buoc 3, buoc 1 va buoc 2 co header va than <= 560px, can giua',
+      '1440x900 va 820x1180: man chon, Ban la ai va Nha cua ban co header va than <= 560px, can giua',
       (t) async {
         for (final viewport in [
           const Size(1440, 900),
@@ -231,10 +249,11 @@ void main() {
             appKey: viewport,
           );
 
-          // Bam Dang nhap -> vao buoc 3 (_buildChooseCloudFlow) vi tai khoan chua co nha.
-          await t.tap(find.text('Đăng nhập'));
+          // Bam Bat dau -> vao man chon vi tai khoan chua co nha.
+          await t.tap(find.text('Bắt đầu'));
           await t.pumpAndSettle();
-          expect(find.text('Chọn cách bắt đầu'), findsOneWidget, reason: '$viewport');
+          expect(find.text('Tài khoản này chưa ở nhà nào.'), findsOneWidget,
+              reason: '$viewport');
 
           final step3Header = find
               .ancestor(
@@ -248,7 +267,7 @@ void main() {
             viewport.width,
             reason: 'Step 3 header at $viewport',
           );
-          final step3Card = find.widgetWithText(SoftSurfaceCard, 'Tạo gia đình mới');
+          final step3Card = find.widgetWithText(SoftSurfaceCard, 'Tạo nhà mới');
           expectCenteredAndCapped(
             t,
             step3Card,
@@ -256,10 +275,10 @@ void main() {
             reason: 'Step 3 body card at $viewport',
           );
 
-          // Bam Tao gia dinh moi -> vao buoc 1 (_buildStepOne).
-          await t.tap(find.text('Tạo gia đình mới'));
+          // Bam Tao nha moi -> vao Ban la ai.
+          await t.tap(find.text('Tạo nhà mới'));
           await t.pumpAndSettle();
-          expect(find.text('Hồ sơ của bạn'), findsOneWidget, reason: '$viewport');
+          expect(find.text('Bạn là ai'), findsOneWidget, reason: '$viewport');
 
           final step1Header = find
               .ancestor(
@@ -275,25 +294,25 @@ void main() {
           );
           expectCenteredAndCapped(
             t,
-            find.byType(HubFormSection).first,
+            find.widgetWithText(TextField, 'Họ và tên'),
             viewport.width,
-            reason: 'Step 1 form section at $viewport',
+            reason: 'Step 1 name field at $viewport',
           );
           expectCenteredAndCapped(
             t,
-            find.widgetWithText(FilledButton, 'Tiếp tục'),
+            _filledButton('Tiếp tục'),
             viewport.width,
             reason: 'Step 1 submit button at $viewport',
           );
 
-          // Nhap ho ten -> vao buoc 2 (_buildStepTwo).
+          // Nhap ho ten -> vao Nha cua ban.
           await t.enterText(
             find.widgetWithText(TextField, 'Họ và tên'),
             'Nguyễn Văn Hùng',
           );
           await t.tap(find.text('Tiếp tục'));
           await t.pumpAndSettle();
-          expect(find.text('Tổ ấm & người thân'), findsOneWidget, reason: '$viewport');
+          expect(find.text('Nhà của bạn'), findsOneWidget, reason: '$viewport');
 
           final step2Header = find
               .ancestor(
@@ -309,13 +328,13 @@ void main() {
           );
           expectCenteredAndCapped(
             t,
-            find.byType(HubFormSection).first,
+            find.widgetWithText(TextField, 'Tên nhà'),
             viewport.width,
-            reason: 'Step 2 form section at $viewport',
+            reason: 'Step 2 house field at $viewport',
           );
           expectCenteredAndCapped(
             t,
-            find.widgetWithText(FilledButton, 'Hoàn tất'),
+            _filledButton('Tạo nhà'),
             viewport.width,
             reason: 'Step 2 submit button at $viewport',
           );
@@ -338,11 +357,8 @@ void main() {
           .first;
       expect(t.getSize(heroFinder).width, 350.0);
 
-      final cards = find.byType(SoftSurfaceCard);
-      expect(cards, findsNWidgets(4));
-      for (var i = 0; i < 4; i++) {
-        expect(t.getSize(cards.at(i)).width, 350.0);
-      }
+      expect(t.getSize(find.byType(SoftSurfaceCard)).width, 350.0);
+      expect(t.getSize(_filledButton('Bắt đầu')).width, 350.0);
     });
 
     testWidgets(
@@ -371,13 +387,13 @@ void main() {
             )
             .top;
         final tryBottom =
-            t.getRect(find.widgetWithText(TextButton, 'Dùng thử')).bottom;
+            t.getRect(_textButton('Dùng thử với dữ liệu mẫu')).bottom;
         final step0TopGap = heroTop;
         final step0BottomGap = viewport.height - tryBottom;
         expect(step0TopGap, greaterThan(40));
         expect((step0TopGap - step0BottomGap).abs(), lessThanOrEqualTo(32));
 
-        await t.tap(find.text('Đăng nhập'));
+        await t.tap(find.text('Bắt đầu'));
         await t.pumpAndSettle();
         final step3HeaderTop = t
             .getRect(
@@ -390,7 +406,7 @@ void main() {
             )
             .top;
         final step3Bottom = t
-            .getRect(find.widgetWithText(SoftSurfaceCard, 'Vào nhà bằng mã'))
+            .getRect(_textButton('Đăng xuất'))
             .bottom;
         final step3TopGap = step3HeaderTop;
         final step3BottomGap = viewport.height - step3Bottom;
@@ -725,7 +741,7 @@ void main() {
         final gesture = await t.createGesture(kind: PointerDeviceKind.mouse);
         await gesture.addPointer(location: Offset.zero);
         addTearDown(gesture.removePointer);
-        await gesture.moveTo(t.getCenter(find.text('Đăng nhập')));
+        await gesture.moveTo(t.getCenter(find.text('Máy của ông bà')));
         await t.pump();
 
         expect(

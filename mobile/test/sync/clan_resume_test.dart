@@ -836,7 +836,7 @@ void main() {
       expect(find.byType(OnboardingScreen), findsOneWidget);
       expect(b.state.needsOnboarding, isTrue);
 
-      await _tapText(t, 'Đăng nhập');
+      await _tapText(t, 'Bắt đầu');
       await _tapText(
         t,
         'Tiếp tục với Google',
@@ -886,7 +886,7 @@ void main() {
       addTearDown(() => _stop(t, b));
       await _pumpApp(t, b);
 
-      await _tapText(t, 'Đăng nhập');
+      await _tapText(t, 'Bắt đầu');
       await _tapText(
         t,
         'Tiếp tục với Google',
@@ -941,7 +941,7 @@ void main() {
       );
       await _settle(t);
 
-      await _tapText(t, 'Đăng nhập');
+      await _tapText(t, 'Bắt đầu');
       await _tapText(t, 'Tiếp tục với Google');
 
       expect(b.state.needsOnboarding, isTrue);
@@ -986,7 +986,7 @@ void main() {
       );
       await _settle(t);
 
-      await _tapText(t, 'Đăng nhập');
+      await _tapText(t, 'Bắt đầu');
       await _tapText(
         t,
         'Tiếp tục với Google',

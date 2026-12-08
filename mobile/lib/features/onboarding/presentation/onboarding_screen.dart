@@ -80,6 +80,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   /// Đang đăng nhập, tạo nhà hay vào nhà: bấm thêm lần nữa không làm gì.
   bool _cloudBusy = false;
+  bool _busySpinner = false;
   bool _confirmingBack = false;
 
   @override
@@ -126,13 +127,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   /// Mỗi lúc chỉ một việc với máy chủ.
-  Future<void> _once(Future<void> Function() run) async {
+  /// Chặn bấm hai lần. [spinner] = false khi việc chạy là một hộp hay
+  /// sheet mở lên (không cần vòng xoay trên nút phía sau).
+  Future<void> _once(Future<void> Function() run, {bool spinner = true}) async {
     if (_cloudBusy) return;
-    setState(() => _cloudBusy = true);
+    setState(() {
+      _cloudBusy = true;
+      _busySpinner = spinner;
+    });
     try {
       await run();
     } finally {
       _cloudBusy = false;
+      _busySpinner = false;
       if (mounted) setState(() {});
     }
   }
@@ -226,7 +233,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           state,
           seniorModeOnly: true,
         );
-      });
+      }, spinner: false);
 
   Future<void> _explore(FamilyHubState state) async {
     HubHaptics.selection();
@@ -556,8 +563,31 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (show) {
       _go(OnboardingStep.permissions);
     } else {
+      // Không hiện màn xin quyền (web, máy tính, hoặc máy đã cho đủ quyền):
+      // vẫn đăng ký nhận thông báo đẩy như trước.
+      unawaited(requestNotificationPermissionAfterCloudJoin(
+          CloudScope.maybeOf(context), state));
       _finishOnboarding(state);
     }
+  }
+
+  /// Sau màn xin quyền: nếu thông báo đã được cho (lúc này hoặc từ trước)
+  /// thì đăng ký nhận thông báo đẩy. Không hỏi thêm hộp nào.
+  void _finishAfterPrimer(FamilyHubState state) {
+    final cloud = CloudScope.maybeOf(context);
+    final actions = _permissionActions(state);
+    unawaited(() async {
+      bool granted;
+      try {
+        granted = await actions.hasNotification();
+      } catch (_) {
+        granted = false;
+      }
+      if (granted) {
+        await requestNotificationPermissionAfterCloudJoin(cloud, state);
+      }
+    }());
+    _finishOnboarding(state);
   }
 
   void _finishOnboarding(FamilyHubState state) {
@@ -682,7 +712,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         style: FilledButton.styleFrom(
           minimumSize: const Size(double.infinity, 54),
         ),
-        icon: _cloudBusy
+        icon: _cloudBusy && _busySpinner
             ? const SizedBox(
                 width: 20,
                 height: 20,
@@ -1083,7 +1113,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       maxWidth: HubBreakpoints.maxFormWidth,
       child: PermissionPrimerScreen(
         actions: _permissionActions(state),
-        onDone: () => _finishOnboarding(state),
+        onDone: () => _finishAfterPrimer(state),
       ),
     );
   }

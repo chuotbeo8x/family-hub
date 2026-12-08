@@ -237,43 +237,54 @@ class _PermissionPrimerScreenState extends State<PermissionPrimerScreen> {
             color: AppTheme.muted(context),
           ),
         ),
-      _PermState.unknown => FilledButton.tonal(
-          onPressed: _busy ? null : onAllow,
-          child: hubButtonLabel('Cho phép'),
+      _PermState.unknown => SizedBox(
+          width: double.infinity,
+          child: FilledButton.tonal(
+            onPressed: _busy ? null : onAllow,
+            child: hubButtonLabel('Cho phép'),
+          ),
         ),
     };
+    // Nút nằm dưới chữ để chữ to (người cao tuổi) không bị bóp hẹp.
     return SoftSurfaceCard(
       padding: const EdgeInsets.all(HubSpacing.md),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: AppTheme.accentText(context, primary), size: 28),
-          const SizedBox(width: HubSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: HubFontSize.title,
-                    fontWeight: FontWeight.w700,
-                  ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon,
+                  color: AppTheme.accentText(context, primary), size: 28),
+              const SizedBox(width: HubSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: HubFontSize.title,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: HubSpacing.xxs),
+                    Text(
+                      body,
+                      style: TextStyle(
+                        fontSize: HubFontSize.body,
+                        color: AppTheme.muted(context),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: HubSpacing.xxs),
-                Text(
-                  body,
-                  style: TextStyle(
-                    fontSize: HubFontSize.body,
-                    color: AppTheme.muted(context),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(width: HubSpacing.sm),
+          const SizedBox(height: HubSpacing.sm),
           trailing,
         ],
       ),

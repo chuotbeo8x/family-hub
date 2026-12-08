@@ -111,7 +111,8 @@ class CloudFamilyService {
   bool _busy = false;
   final ValueNotifier<ActiveInviteCode?> _activeInvite = ValueNotifier(null);
 
-  ValueListenable<ActiveInviteCode?> get activeInviteListenable => _activeInvite;
+  ValueListenable<ActiveInviteCode?> get activeInviteListenable =>
+      _activeInvite;
 
   ActiveInviteCode? get activeInvite {
     final inv = _activeInvite.value;
@@ -454,7 +455,7 @@ class CloudFamilyService {
             return const JoinOutcome(JoinResult.used);
           case SeniorInviteStatus.notSeniorInvite:
             throw const InviteCallFailureException(
-              'Mã này không phải mã ghép máy Ông/Bà. Hãy dùng mục Vào nhà bằng mã mời.',
+              'Mã này không phải mã ghép máy Ông/Bà. Bấm Bắt đầu rồi chọn Tôi có mã mời.',
               code: 'failed-precondition',
             );
           case SeniorInviteStatus.joined:

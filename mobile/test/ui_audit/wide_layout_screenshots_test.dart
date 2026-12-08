@@ -403,7 +403,7 @@ final List<_ScreenDescriptor> _screens = [
   _ScreenDescriptor(
     id: '01',
     slug: 'man-chao',
-    title: 'Màn chào (5 lựa chọn)',
+    title: 'Màn chào (Bắt đầu)',
     render: (t, key, vp) async {
       final store = MemoryKeyValueStore();
       final state = FamilyHubState(storage: store);
@@ -424,11 +424,9 @@ final List<_ScreenDescriptor> _screens = [
       );
       await _settle(t);
       await _precacheWelcomeAssets(t);
-      expect(find.text('Đăng nhập'), findsOneWidget);
-      expect(find.text('Tạo gia đình mới'), findsOneWidget);
-      expect(find.text('Vào nhà bằng mã mời'), findsOneWidget);
+      expect(find.text('Bắt đầu'), findsOneWidget);
       expect(find.text('Máy của ông bà'), findsOneWidget);
-      expect(find.text('Dùng thử'), findsOneWidget);
+      expect(find.text('Dùng thử với dữ liệu mẫu'), findsOneWidget);
     },
   ),
   _ScreenDescriptor(

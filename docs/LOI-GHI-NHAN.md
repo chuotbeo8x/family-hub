@@ -195,7 +195,7 @@ Mức độ:
 - **Ngày:** 07/12/2026.
 - **Bản:** APK v8 (b8adc41) và web.
 - **Mức độ:** Vừa. Đây là ấn tượng đầu tiên của mọi người dùng mới, kể cả người nhà được mời vào.
-- **Trạng thái:** Đặc tả đã duyệt 08/12/2026 (`docs/features/bat-dau-onboarding.md`), có kế hoạch làm `docs/superpowers/plans/2026-12-08-luong-bat-dau.md`. Chưa làm.
+- **Trạng thái:** Đã sửa 08/12/2026 (nhánh claude/wonderful-sagan-es6zcz) theo đặc tả `docs/features/bat-dau-onboarding.md`; chỗ làm khác đặc tả ghi ở mục 7 của đặc tả. Cần deploy Cloud Functions (`previewFamilyInvite` mới).
 
 **Hiện trạng** (`mobile/lib/features/onboarding/presentation/onboarding_screen.dart`):
 

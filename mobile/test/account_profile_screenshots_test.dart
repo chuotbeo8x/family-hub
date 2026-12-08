@@ -214,7 +214,7 @@ void main() {
     }
   });
 
-  testWidgets('01. Màn chào có Firebase (5 lựa chọn)', (t) async {
+  testWidgets('01. Màn chào có Firebase (Bắt đầu, Máy của ông bà)', (t) async {
     await _preparePhoneViewport(t);
     final d = _Device(MemoryBackend(), 'S1')..fresh();
     addTearDown(() async {
@@ -231,17 +231,15 @@ void main() {
     await _settle(t);
     await _precacheWelcomeAssets(t);
 
-    expect(find.text('Đăng nhập'), findsOneWidget);
-    expect(find.text('Tạo gia đình mới'), findsOneWidget);
-    expect(find.text('Vào nhà bằng mã mời'), findsOneWidget);
+    expect(find.text('Bắt đầu'), findsOneWidget);
     expect(find.text('Máy của ông bà'), findsOneWidget);
-    expect(find.text('Dùng thử'), findsOneWidget);
+    expect(find.text('Dùng thử với dữ liệu mẫu'), findsOneWidget);
     expect(t.takeException(), isNull);
 
     await _capturePng(t, key, '01-welcome-firebase.png');
   });
 
-  testWidgets('02. Màn chào không có Firebase (2 lựa chọn)', (t) async {
+  testWidgets('02. Màn chào không có Firebase (Bắt đầu, Dùng thử)', (t) async {
     await _preparePhoneViewport(t);
     final state = FamilyHubState(storage: MemoryKeyValueStore());
     addTearDown(state.dispose);
@@ -255,12 +253,11 @@ void main() {
     await _settle(t);
     await _precacheWelcomeAssets(t);
 
-    expect(find.text('Dùng một mình trên máy này'), findsOneWidget);
-    expect(find.text('Dùng thử'), findsOneWidget);
+    expect(find.text('Bắt đầu'), findsOneWidget);
+    expect(find.text('Dùng thử với dữ liệu mẫu'), findsOneWidget);
     expect(find.text('Máy của ông bà'), findsNothing);
     expect(find.text('Đăng nhập'), findsNothing);
     expect(find.text('Tôi có mã mời'), findsNothing);
-    expect(find.text('Vào nhà bằng mã mời'), findsNothing);
     expect(t.takeException(), isNull);
 
     await _capturePng(t, key, '02-welcome-no-firebase.png');
@@ -282,18 +279,19 @@ void main() {
     );
     await _settle(t);
 
-    await _tapText(t, 'Đăng nhập');
+    await _tapText(t, 'Bắt đầu');
     await _tapText(t, 'Tiếp tục với Google');
 
-    expect(find.text('Chọn cách bắt đầu'), findsOneWidget);
-    expect(find.text('Tạo gia đình mới'), findsOneWidget);
-    expect(find.text('Vào nhà bằng mã'), findsOneWidget);
+    expect(find.text('Tài khoản này chưa ở nhà nào.'), findsOneWidget);
+    expect(find.text('Tạo nhà mới'), findsOneWidget);
+    expect(find.text('Tôi có mã mời'), findsOneWidget);
+    expect(find.text('Dùng một mình trước'), findsOneWidget);
     expect(t.takeException(), isNull);
 
     await _capturePng(t, key, '03-post-login-chooser.png');
   });
 
-  testWidgets('04. Bước "Hồ sơ của bạn" chế độ thường', (t) async {
+  testWidgets('04. Bước "Bạn là ai" chế độ thường', (t) async {
     await _preparePhoneViewport(t);
     final auth = FakeAuthService(fakeGoogleName: 'Nguyễn Minh Anh');
     final d = _Device(MemoryBackend(), 'S4', auth: auth)..fresh();
@@ -310,22 +308,26 @@ void main() {
     );
     await _settle(t);
 
-    await _tapText(t, 'Tạo gia đình mới');
+    await _tapText(t, 'Bắt đầu');
     await _tapText(t, 'Tiếp tục với Google');
+    await _tapText(t, 'Tạo nhà mới');
 
-    expect(find.text('Hồ sơ của bạn'), findsOneWidget);
+    expect(find.text('Bạn là ai'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Nguyễn Minh Anh'), findsOneWidget);
     final genderChips = t.widget<HubChoiceChips<PersonGender>>(
       find.byType(HubChoiceChips<PersonGender>),
     );
     expect(genderChips.value, isNull);
-    expect(find.byType(HubProvincePicker), findsOneWidget);
-    expect(find.text('Chọn tỉnh, thành phố'), findsOneWidget);
+    // Quê quán, ngày sinh để sau (L-006): màn này chỉ hỏi tên và giới tính.
+    expect(find.byType(HubProvincePicker), findsNothing);
+    expect(find.text('Ngày sinh, quê quán: thêm sau trong Hồ sơ.'),
+        findsOneWidget);
     expect(t.takeException(), isNull);
 
     await _capturePng(t, key, '04-profile-step-normal.png');
   });
 
-  testWidgets('05. Bước "Hồ sơ của bạn" chế độ Người cao tuổi', (t) async {
+  testWidgets('05. Bước "Bạn là ai" chế độ Người cao tuổi', (t) async {
     await _preparePhoneViewport(t);
     final auth = FakeAuthService(fakeGoogleName: 'Nguyễn Văn Hùng');
     final d = _Device(MemoryBackend(), 'S5', auth: auth)..fresh();
@@ -346,11 +348,12 @@ void main() {
     );
     await _settle(t);
 
-    await _tapText(t, 'Tạo gia đình mới');
+    await _tapText(t, 'Bắt đầu');
     await _tapText(t, 'Tiếp tục với Google');
+    await _tapText(t, 'Tạo nhà mới');
 
-    expect(find.text('Hồ sơ của bạn'), findsOneWidget);
-    final profileTheme = Theme.of(t.element(find.text('Hồ sơ của bạn')));
+    expect(find.text('Bạn là ai'), findsOneWidget);
+    final profileTheme = Theme.of(t.element(find.text('Bạn là ai')));
     expect(
       profileTheme.inputDecorationTheme.floatingLabelBehavior,
       FloatingLabelBehavior.always,
