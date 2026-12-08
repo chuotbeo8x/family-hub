@@ -326,6 +326,58 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     }
   }
 
+  Future<void> _deleteAccount(CloudServices cloud, FamilyHubState state) async {
+    final user = cloud.auth.currentUser;
+    final client = cloud.membershipClient;
+    if (user == null || client == null) {
+      _snack('Cần đăng nhập để xoá tài khoản.');
+      return;
+    }
+    final ok = await showHubDialog(
+      context: context,
+      title: 'Xoá tài khoản?',
+      message: 'Tài khoản sẽ bị xoá hẳn, không khôi phục được. Bạn sẽ rời '
+          'nhà và dòng họ; dữ liệu riêng như Két và thiết bị nhận thông báo '
+          'bị xoá. Những gì đã ghi chung trong nhà, họ vẫn giữ cho người '
+          'còn lại.',
+      confirmLabel: 'Xoá tài khoản',
+      danger: true,
+    );
+    if (!ok || !mounted) return;
+    final navigator = Navigator.of(context);
+    try {
+      await client.deleteMyAccount(user: user);
+    } catch (e) {
+      _snack(cloudErrorMessage(e));
+      return;
+    }
+    // Tài khoản đã xoá trên máy chủ: dọn máy rồi về màn chào.
+    try {
+      await cloud.signOutAndClear();
+    } catch (_) {}
+    try {
+      await cloud.auth.signOut();
+    } catch (_) {}
+    navigator.popUntil((r) => r.isFirst);
+    if (navigator.mounted) {
+      showHubSnackBar(navigator.context, 'Đã xoá tài khoản.');
+    }
+  }
+
+  Widget _deleteAccountButton(CloudServices cloud, FamilyHubState state) {
+    final danger = HubColors.danger(context).fg;
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(double.infinity, 48),
+        foregroundColor: danger,
+        side: BorderSide(color: danger),
+      ),
+      icon: const Icon(Icons.person_remove_outlined, size: 18),
+      label: hubButtonLabel('Xoá tài khoản'),
+      onPressed: () => _deleteAccount(cloud, state),
+    );
+  }
+
   // ------------------------------------------------------------------- view
 
   @override
@@ -435,6 +487,8 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
           label: hubButtonLabel('Đăng xuất'),
           onPressed: () => _signOut(cloud, state),
         ),
+        const SizedBox(height: HubSpacing.xs),
+        _deleteAccountButton(cloud, state),
       ],
     );
   }
@@ -574,6 +628,8 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
         ],
         const SizedBox(height: HubSpacing.sm),
         _signOutButton(context, cloud, state),
+        const SizedBox(height: HubSpacing.xs),
+        _deleteAccountButton(cloud, state),
       ],
     );
   }
@@ -661,6 +717,8 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
           label: hubButtonLabel('Đăng xuất'),
           onPressed: () => _signOut(cloud, state),
         ),
+        const SizedBox(height: HubSpacing.xs),
+        _deleteAccountButton(cloud, state),
       ],
     );
   }

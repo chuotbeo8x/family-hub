@@ -11,6 +11,7 @@ import 'core/cloud/cloud_family_service.dart';
 import 'core/cloud/cloud_scope.dart';
 import 'core/cloud/cloud_vault_sync_service.dart';
 import 'core/cloud/firebase_bootstrap.dart';
+import 'core/cloud/firebase_guard.dart';
 import 'core/cloud/invite_redeem_client.dart';
 import 'core/cloud/sos_alert_service.dart';
 import 'core/cloud/space_membership_client.dart';
@@ -67,6 +68,10 @@ Future<void> main() async {
   await FirebaseBootstrap.init()
       .timeout(const Duration(seconds: 3), onTimeout: () => false)
       .catchError((_) => false);
+  if (FirebaseBootstrap.isReady) {
+    // App Check + báo lỗi văng app; không chờ để mở app không bị chậm.
+    unawaited(FirebaseGuard.init());
+  }
   final storage = createPlatformKeyValueStore();
   final state = FamilyHubState(
     storage: storage,

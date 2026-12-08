@@ -62,4 +62,5 @@ flutter {
 // Firebase config is optional: apply the plugin only when the file is present.
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
 }

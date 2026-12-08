@@ -54,6 +54,11 @@ abstract class SpaceMembershipClient {
     required String clanId,
     required String confirmName,
   });
+
+  /// Xoá hẳn tài khoản đang đăng nhập: rời nhà và họ, xoá dữ liệu riêng và
+  /// tài khoản đăng nhập. Là quản trị duy nhất thì máy chủ từ chối kèm lời
+  /// nhắn (trao quyền hoặc xoá nhà, xoá họ trước).
+  Future<void> deleteMyAccount({required AuthUser user});
 }
 
 /// Gọi 4 hàm Cloud Functions callable vùng `asia-southeast1` để rời/xoá nhà
@@ -207,6 +212,11 @@ class CloudFunctionsMembershipClient implements SpaceMembershipClient {
       'familyId': familyId,
       'confirmName': confirmName,
     });
+  }
+
+  @override
+  Future<void> deleteMyAccount({required AuthUser user}) async {
+    await _call('deleteMyAccount', const <String, dynamic>{});
   }
 
   @override
@@ -710,4 +720,12 @@ class MemorySpaceMembershipClient implements SpaceMembershipClient {
         confirmName: confirmName,
         meta: _clanMeta,
       );
+
+  @override
+  Future<void> deleteMyAccount({required AuthUser user}) async {
+    throw const MembershipCallFailureException(
+      'Xoá tài khoản cần kết nối máy chủ thật.',
+      code: 'failed-precondition',
+    );
+  }
 }

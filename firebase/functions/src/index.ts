@@ -9,3 +9,4 @@ export * from './events';
 export * from './daily_reminders';
 export * from './media_cleanup';
 export * from './membership';
+export * from './account';
