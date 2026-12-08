@@ -15,6 +15,7 @@ import {
   type Firestore,
   type Query,
 } from 'firebase-admin/firestore';
+import { logger } from 'firebase-functions/v2';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
 import {
@@ -573,15 +574,41 @@ export const systemAdmin = onCall<Record<string, unknown>, Promise<Record<string
   { region: 'asia-southeast1', timeoutSeconds: 120 },
   async (request) => {
     ensureApp();
-    return handleSystemAdmin(
-      {
-        db: getFirestore(),
-        auth: getAuth() as unknown as AdminAuthApi,
-        storageDeleter: createDefaultStoragePrefixDeleter(),
-        authDeleter: createDefaultAuthUserDeleter(),
-      },
-      request.auth?.uid,
-      (request.data ?? {}) as Record<string, unknown>,
-    );
+    try {
+      return await runSystemAdmin(request.auth?.uid, (request.data ?? {}) as Record<string, unknown>);
+    } catch (err) {
+      throw toHttpsError(err, str((request.data as Record<string, unknown> | undefined)?.action));
+    }
   },
 );
+
+/**
+ * Lỗi lạ thành câu đọc được, thay vì "internal" trống. Trang này chỉ chủ hệ
+ * thống dùng, nên ghi kèm câu gốc của Firestore để biết đường sửa.
+ */
+export function toHttpsError(err: unknown, action: string): HttpsError {
+  if (err instanceof HttpsError) return err;
+  const code = (err as { code?: unknown })?.code;
+  const message = err instanceof Error ? err.message : String(err);
+  logger.error('systemAdmin lỗi', { action, code, message });
+  if (code === 9 || /requires an index|index is currently building/i.test(message)) {
+    return new HttpsError(
+      'failed-precondition',
+      'Firestore chưa có hoặc đang tạo chỉ mục cho lệnh này. Chạy deploy firestore:indexes rồi đợi vài phút.',
+    );
+  }
+  return new HttpsError('internal', `Máy chủ lỗi ở lệnh ${action || '?'}: ${message.slice(0, 300)}`);
+}
+
+function runSystemAdmin(uid: string | undefined, data: Record<string, unknown>) {
+  return handleSystemAdmin(
+    {
+      db: getFirestore(),
+      auth: getAuth() as unknown as AdminAuthApi,
+      storageDeleter: createDefaultStoragePrefixDeleter(),
+      authDeleter: createDefaultAuthUserDeleter(),
+    },
+    uid,
+    data,
+  );
+}
