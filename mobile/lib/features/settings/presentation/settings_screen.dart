@@ -35,6 +35,7 @@ import 'space_leave_page.dart';
 import '../../senior/presentation/emergency_card.dart';
 import '../../../core/services/sos_service.dart';
 import '../../../core/utils/hub_clock.dart';
+import '../../genealogy/presentation/person_account_link.dart';
 
 /// Unified 3-Tier Settings Center:
 /// Tab 0: Cài đặt Ứng dụng (Device / App)
@@ -1163,8 +1164,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _buildPersonalSettingsTab(BuildContext context, FamilyHubState state) {
     final profile = state.userProfile;
     final members = state.genealogy.members;
-    final linkedExists =
-        members.any((m) => m.id == profile.linkedGenealogyMemberId);
+    // Đã vào họ trên mạng thì "mình" là người máy chủ gắn cho tài khoản.
+    final myTreeId = state.isClanCloudBound
+        ? state.myClanPersonId
+        : profile.linkedGenealogyMemberId;
+    final linkedExists = members.any((m) => m.id == myTreeId);
+    final pendingSelfClaim = !state.isClanCloudBound
+        ? null
+        : state.claimRequests
+            .where((c) =>
+                c.spaceType == AppSpace.clan &&
+                c.status == ClaimRequestStatus.pending &&
+                c.requesterAccountId == state.authAccount.cloudUid)
+            .firstOrNull;
 
     return ListView(
       padding: hubPagePadding(context, top: 8, bottom: 32),
@@ -1290,7 +1302,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 HubSelectField<String>(
                   label: 'Tôi trên cây gia phả',
                   sheetTitle: 'Chọn bạn trên gia phả',
-                  value: linkedExists ? profile.linkedGenealogyMemberId : null,
+                  value: linkedExists ? myTreeId : null,
                   enableSearch: true,
                   searchHint: 'Tìm tên hoặc đời...',
                   options: members
@@ -1303,12 +1315,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             icon: Icons.account_tree_rounded,
                           ))
                       .toList(),
-                  onChanged: (v) {
-                    if (v != null) {
-                      state.linkMyGenealogyMember(v);
+                  onChanged: (v) async {
+                    if (v == null) return;
+                    // Đã vào họ trên mạng: máy chủ mới quyết ai là ai,
+                    // nên gửi yêu cầu cho quản trị duyệt.
+                    if (state.isClanCloudBound) {
+                      if (await requestClaimTreePerson(context, state, v)) {
+                        return;
+                      }
                     }
+                    state.linkMyGenealogyMember(v);
                   },
                 ),
+              if (pendingSelfClaim != null) ...[
+                const SizedBox(height: HubSpacing.xs),
+                Text(
+                  'Đang chờ quản trị duyệt: ${pendingSelfClaim.targetPersonName}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: HubFontSize.caption,
+                    color: AppTheme.muted(context),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -3187,6 +3217,10 @@ void showSpaceMemberEditor(
                   ? state.authAccount.cloudClanBranchKey
                   : '')));
   final branchCtrl = TextEditingController(text: initialBranch);
+  // Người trên cây mà tài khoản này đang gắn (quản trị đổi được).
+  final initialTreePersonId =
+      isCloudClanMember ? existing.effectivePersonId : '';
+  var treePersonId = initialTreePersonId;
   final canRemove = existing != null &&
       state.canManageMembers(space) &&
       state.canRemoveSpaceMember(space, existing.id);
@@ -3263,6 +3297,19 @@ void showSpaceMemberEditor(
             !prevDuties.containsAll(nextDuties);
         final clan = (pageCtx.mounted ? CloudScope.maybeOf(pageCtx)?.clan : null) ??
             (context.mounted ? CloudScope.maybeOf(context)?.clan : null);
+        if (treePersonId.isNotEmpty &&
+            treePersonId != initialTreePersonId &&
+            clan != null) {
+          final linkCtx = pageCtx.mounted ? pageCtx : context;
+          final ok = await linkClanAccountToPerson(
+            linkCtx,
+            state,
+            uid: uid,
+            oldPersonId: initialTreePersonId,
+            personId: treePersonId,
+          );
+          if (!ok) return false;
+        }
         if ((levelChanged || branchChanged || dutiesChanged) && clan != null) {
           try {
             if (levelChanged) {
@@ -3606,6 +3653,41 @@ void showSpaceMemberEditor(
                   labelText: 'Chi phụ trách',
                 ),
               ),
+              if (state.genealogy.members.isNotEmpty) ...[
+                const SizedBox(height: HubSpacing.sm),
+                HubSelectField<String>(
+                  label: 'Người trên cây',
+                  sheetTitle: 'Tài khoản này là ai trên cây',
+                  placeholder: 'Chưa gắn',
+                  helperText: canAssign
+                      ? 'Hồ sơ cũ nếu đứng lẻ sẽ được xoá khỏi cây.'
+                      : null,
+                  value: state.genealogy.findMember(treePersonId) == null
+                      ? null
+                      : treePersonId,
+                  enabled: canAssign,
+                  enableSearch: true,
+                  searchHint: 'Tìm tên hoặc đời...',
+                  options: [
+                    for (final m in state.genealogy.members)
+                      if (m.isAlive &&
+                          (m.id == treePersonId ||
+                              clanAccountForPerson(state, m.id) == null))
+                        HubSelectOption<String>(
+                          value: m.id,
+                          label: m.name,
+                          subtitle: 'Đời ${m.generation}'
+                              '${m.branch.isNotEmpty ? ' • ${m.branch}' : ''}',
+                          group: 'Đời ${m.generation}',
+                          icon: Icons.account_tree_rounded,
+                        ),
+                  ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    setFormState(() => treePersonId = v);
+                  },
+                ),
+              ],
             ],
             if (space == AppSpace.clan) ...[
               const SizedBox(height: HubSpacing.md),

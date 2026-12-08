@@ -13,6 +13,7 @@ import '../../onboarding/presentation/sign_in_screen.dart';
 import '../../../core/utils/money_format.dart';
 import 'notification_grouping.dart';
 import '../../../core/utils/hub_clock.dart';
+import '../../genealogy/presentation/person_account_link.dart';
 
 /// Unified Notification Center, Structured 3-Channel Messaging, and Action/RSVP Inbox (v12).
 /// Opened from the AppBar Bell + Badge icon so Bottom Navigation stays clean at 4 tabs.
@@ -1031,11 +1032,14 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
               state.canAssignRoles(AppSpace.clan)) {
             final clan = CloudScope.maybeOf(context)?.clan;
             if (clan != null) {
+              final oldPid = clanPersonIdOfAccount(
+                  state, req.requesterAccountId);
               try {
                 await clan.setMemberPersonId(
                   req.requesterAccountId,
                   req.targetPersonId,
                 );
+                dropStrayOldPerson(state, oldPid, req.targetPersonId);
               } catch (e) {
                 if (context.mounted) {
                   showHubSnackBar(context, cloudErrorMessage(e));
@@ -1249,11 +1253,14 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
                             state.canAssignRoles(AppSpace.clan)) {
                           final clan = CloudScope.maybeOf(context)?.clan;
                           if (clan != null) {
+                            final oldPid = clanPersonIdOfAccount(
+                                state, req.requesterAccountId);
                             try {
                               await clan.setMemberPersonId(
                                 req.requesterAccountId,
                                 req.targetPersonId,
                               );
+                              dropStrayOldPerson(state, oldPid, req.targetPersonId);
                             } catch (e) {
                               if (context.mounted) {
                                 showHubSnackBar(

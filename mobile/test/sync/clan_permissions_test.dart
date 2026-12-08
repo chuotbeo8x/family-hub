@@ -12,6 +12,7 @@ import 'package:family_hub/core/sync/remote_store.dart';
 import 'package:family_hub/core/sync/sync_engine.dart';
 import 'package:family_hub/core/sync/sync_space.dart';
 import 'package:family_hub/features/genealogy/data/genealogy_state.dart';
+import 'package:family_hub/features/genealogy/presentation/person_account_link.dart';
 import 'package:family_hub/features/inbox/presentation/inbox_hub_screen.dart';
 import 'package:family_hub/features/onboarding/presentation/account_identity_sheets.dart';
 import 'package:flutter/material.dart';
@@ -1744,6 +1745,147 @@ void main() {
         await a.remote.getDoc('clans/$cid/scholarshipSubmissions', 'ss_x'),
         isNotNull,
       );
+    });
+  });
+
+  group('Ghép người trên cây với tài khoản thật', () {
+    late MemoryBackend backend;
+    late _Clock clock;
+    late _Device a;
+    late _Device b;
+
+    setUp(() {
+      clock = _Clock();
+      backend = MemoryBackend(clock: clock.call);
+      a = _Device('A', backend, clock)..createFresh(fullName: 'Quản Trị A');
+      b = _Device('B', backend, clock)..createFresh(fullName: 'Bé Vy');
+    });
+
+    tearDown(() async {
+      await a.dispose();
+      await b.dispose();
+    });
+
+    test('mã mời gắn sẵn người trên cây: vào là nối thẳng, không đoán theo tên',
+        () async {
+      a.state.genealogy.addMember(const ClanMember(
+        id: 'p_vy',
+        name: 'Nguyễn Thị Vy',
+        relation: 'Cháu',
+        branch: 'Chi 1',
+        generation: 3,
+        side: 'PATERNAL',
+      ));
+      final cid = await a.clanCloud.createClan(a.user);
+      await _settle();
+      final vy = a.state.genealogy.findMember('p_vy')!;
+      expect(canInvitePersonToClan(a.state, vy), isTrue);
+
+      final code = await a.clanCloud.createClanInvite(
+        maxUses: 1,
+        targetPersonId: 'p_vy',
+      );
+      await b.clanCloud.joinClanWithCode(b.user, code);
+      await _settle();
+
+      expect(b.state.myClanPersonId, 'p_vy');
+      expect(
+        (await a.remote.getDoc('clans/$cid/members', 'uid_B'))!['personId'],
+        'p_vy',
+      );
+      expect(clanAccountForPerson(a.state, 'p_vy')?.id, 'cm_uid_B');
+      // Đã có tài khoản thì không mời nữa.
+      expect(canInvitePersonToClan(a.state, vy), isFalse);
+      // Thành viên thường không mời được.
+      expect(canInvitePersonToClan(b.state, vy), isFalse);
+    });
+
+    test('tự chọn mình trên cây thì gửi yêu cầu; quản trị duyệt thì đổi và dọn người lẻ',
+        () async {
+      a.state.genealogy.addMember(const ClanMember(
+        id: 'p_real',
+        name: 'Nguyễn Thị Vy',
+        relation: 'Cháu',
+        branch: 'Chi 1',
+        generation: 3,
+        side: 'PATERNAL',
+      ));
+      final cid = await a.clanCloud.createClan(a.user);
+      final code = await a.clanCloud.createClanInvite();
+      await b.clanCloud.joinClanWithCode(b.user, code);
+      await _settle();
+
+      final oldPid = b.state.myClanPersonId;
+      expect(oldPid, isNot('p_real'));
+
+      // Người của tài khoản khác: không xin được.
+      expect(submitSelfClaim(b.state, a.state.myClanPersonId),
+          SelfClaimOutcome.taken);
+      expect(submitSelfClaim(b.state, oldPid), SelfClaimOutcome.same);
+
+      // Chọn đúng mình: chỉ gửi yêu cầu, máy chủ chưa đổi.
+      expect(submitSelfClaim(b.state, 'p_real'), SelfClaimOutcome.sent);
+      await b.clanSync.flush();
+      await _settle();
+      expect(b.state.myClanPersonId, oldPid);
+      final req = a.state.claimRequests.firstWhere((c) =>
+          c.targetPersonId == 'p_real' &&
+          c.status == ClaimRequestStatus.pending);
+      expect(req.requesterAccountId, 'uid_B');
+
+      // Quản trị duyệt: gắn tài khoản và xoá hồ sơ lẻ cũ.
+      // Hồ sơ tự tạo lúc vào họ chỉ nằm trên máy B (thành viên không tạo
+      // được người trên cây ở máy chủ) và đứng lẻ.
+      expect(isStrayTreePerson(b.state.genealogy, oldPid), isTrue);
+      expect(await a.remote.getDoc('clans/$cid/clanPersons', oldPid), isNull);
+      a.state.approveClaimRequest(req.id);
+      final before = clanPersonIdOfAccount(a.state, 'uid_B');
+      expect(before, oldPid);
+      await a.clanCloud.setMemberPersonId('uid_B', 'p_real');
+      dropStrayOldPerson(a.state, before, 'p_real');
+      await a.clanSync.flush();
+      await _settle();
+
+      expect(b.state.myClanPersonId, 'p_real');
+      // B không còn thấy mình hai lần trên cây.
+      expect(b.state.genealogy.findMember(oldPid), isNull);
+      expect(b.state.genealogy.findMember('p_real'), isNotNull);
+      expect(b.state.genealogy.egoMemberId, 'p_real');
+      expect(await a.remote.getDoc('clans/$cid/clanPersons', 'p_real'),
+          isNotNull);
+    });
+
+    test('người có cha mẹ hay con thì không coi là người lẻ', () async {
+      final tree = a.state.genealogy;
+      tree.addMember(const ClanMember(
+        id: 'p_dad',
+        name: 'Bố',
+        relation: 'Bố',
+        branch: 'Chi 1',
+        generation: 2,
+        side: 'PATERNAL',
+      ));
+      tree.addMember(const ClanMember(
+        id: 'p_kid',
+        name: 'Con',
+        relation: 'Con',
+        branch: 'Chi 1',
+        generation: 3,
+        side: 'PATERNAL',
+        parentId: 'p_dad',
+      ));
+      tree.addMember(const ClanMember(
+        id: 'p_alone',
+        name: 'Người lẻ',
+        relation: 'Thành viên',
+        branch: '',
+        generation: 3,
+        side: 'PATERNAL',
+      ));
+      expect(isStrayTreePerson(tree, 'p_dad'), isFalse);
+      expect(isStrayTreePerson(tree, 'p_kid'), isFalse);
+      expect(isStrayTreePerson(tree, 'p_alone'), isTrue);
+      expect(isStrayTreePerson(tree, 'p_missing'), isFalse);
     });
   });
 }

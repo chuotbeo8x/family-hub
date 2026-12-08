@@ -17,6 +17,7 @@ import '../../settings/presentation/account_sync_section.dart';
 import '../../settings/presentation/clan_cloud_section.dart';
 import 'sign_in_screen.dart';
 import '../../../core/utils/hub_clock.dart';
+import '../../genealogy/presentation/person_account_link.dart';
 
 /// Xin quyền thông báo và đăng ký token FCM ngay sau khi vào/tạo nhà hoặc họ
 /// thành công (chạy không chặn UI, bỏ qua khi đang ở bản Dùng thử).
@@ -1261,11 +1262,14 @@ Future<void> showClaimAndMergeSheet(
                                                         ?.clan
                                                     : null);
                                         if (clan != null) {
+                                          final oldPid = clanPersonIdOfAccount(
+                                              state, req.requesterAccountId);
                                           try {
                                             await clan.setMemberPersonId(
                                               req.requesterAccountId,
                                               req.targetPersonId,
                                             );
+                                            dropStrayOldPerson(state, oldPid, req.targetPersonId);
                                           } catch (e) {
                                             if (ctx.mounted) {
                                               showHubSnackBar(

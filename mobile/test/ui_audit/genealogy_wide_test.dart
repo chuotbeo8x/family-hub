@@ -124,7 +124,7 @@ void main() {
       expect(t.widget<PatrilinealTreeWidget>(find.byType(PatrilinealTreeWidget)).selectedMemberId, 'm4');
       expect(t.getRect(find.text('Nguyễn Khắc Cường').first).right, lessThan(divX));
       expect(t.getRect(find.text('Chi tiết thành viên')).left, greaterThan(divX));
-      expect(t.getRect(find.text('Đặt làm tâm Mạng lưới 360°')).left, greaterThan(divX));
+      expect(t.getRect(find.text('Tâm 360°')).left, greaterThan(divX));
       expect(t.getRect(find.text('Gọi')).left, greaterThan(divX));
 
       final fatherInPanel = find.text('Nguyễn Khắc Trưởng').last;
@@ -177,7 +177,7 @@ void main() {
           )
           .first;
       expect(t.getSize(panelMaterial).width, 360.0);
-      final egoBtn = find.text('Đặt làm tâm Mạng lưới 360°');
+      final egoBtn = find.text('Tâm 360°');
       expect(t.getRect(egoBtn).left, greaterThan(divX));
 
       await t.ensureVisible(egoBtn);
@@ -217,13 +217,16 @@ void main() {
       final divX = t.getRect(divFinder).left;
       expect(t.getRect(find.text('Chi tiết thành viên')).left, greaterThan(divX));
 
-      final deleteBtn = find.text('Xóa');
-      expect(deleteBtn, findsOneWidget);
-      expect(t.getRect(deleteBtn).left, greaterThan(divX));
+      // Xoá nằm trong "Thêm" (sheet), không chiếm một nút riêng.
+      final moreBtn = find.text('Thêm');
+      expect(moreBtn, findsOneWidget);
+      expect(t.getRect(moreBtn).left, greaterThan(divX));
 
-      await t.ensureVisible(deleteBtn);
+      await t.ensureVisible(moreBtn);
       await t.pumpAndSettle();
-      await t.tap(deleteBtn);
+      await t.tap(moreBtn);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Xoá khỏi gia phả'));
       await t.pumpAndSettle();
 
       expect(find.text('Xóa hồ sơ thành viên?'), findsOneWidget);

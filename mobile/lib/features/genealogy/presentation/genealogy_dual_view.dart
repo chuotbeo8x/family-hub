@@ -19,6 +19,7 @@ import '../data/genealogy_state.dart';
 import '../widgets/ego_network_graph_widget.dart';
 import 'branch_merge_screen.dart';
 import 'kinship_lookup_screen.dart';
+import 'person_account_link.dart';
 import 'tomb_journey_screen.dart';
 import 'genealogy_table_screens.dart';
 import '../widgets/spouse_palette.dart';
@@ -968,92 +969,6 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                   ),
                   const SizedBox(height: HubSpacing.sm),
                 ],
-                if (member.id != state.egoMemberId) ...[
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.record_voice_over_outlined, size: 18),
-                      label: _fitLabel('Xưng hô với tôi'),
-                      onPressed: () {
-                        if (!embedded) onClose();
-                        openKinshipLookup(context, otherId: member.id);
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: HubSpacing.xs),
-                ],
-                if (appState?.canEditTreePerson(member.id) ?? true) ...[
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.favorite_border_rounded, size: 18),
-                      label: _fitLabel('Hôn nhân'),
-                      onPressed: () {
-                        if (!embedded) onClose();
-                        _showMarriagesSheet(state, member);
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: HubSpacing.xs),
-                ],
-                if (member.isAlive && appState != null) ...[
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.person_outline_rounded, size: 18),
-                      label: _fitLabel('Xem hồ sơ'),
-                      onPressed: () {
-                        if (!embedded) onClose();
-                        openMemberProfile(context, member.id);
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: HubSpacing.xs),
-                ],
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.tonalIcon(
-                    icon: const Icon(Icons.hub_rounded, size: 18),
-                    label: _fitLabel('Đặt làm tâm Mạng lưới 360°'),
-                    onPressed: () {
-                      state.setEgoMember(member.id);
-                      setState(() => _mode = GenealogyViewMode.egoCentric);
-                      if (!embedded) onClose();
-                    },
-                  ),
-                ),
-                // Not an admin: edit my own (and young children's) details,
-                // or ask the admins for a structure change (DEC-006).
-                if (appState != null && !appState.canEditTreePerson(member.id)) ...[
-                  const SizedBox(height: HubSpacing.xs),
-                  Row(
-                    children: [
-                      if (appState.canSelfEditTreePerson(member.id)) ...[
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            icon: const Icon(Icons.edit_outlined, size: 18),
-                            label: _fitLabel('Sửa thông tin'),
-                            onPressed: () {
-                              if (!embedded) onClose();
-                              _showSelfEditForm(state, member);
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: HubSpacing.xs),
-                      ],
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          icon: const Icon(Icons.rate_review_outlined, size: 18),
-                          label: _fitLabel('Đề nghị sửa'),
-                          onPressed: () {
-                            if (!embedded) onClose();
-                            _showChangeRequestForm(appState, member);
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
                 if (state.historyOf(member.id).isNotEmpty) ...[
                   PersonHistoryRow(
                     state: state,
@@ -1062,95 +977,190 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                   ),
                   const SizedBox(height: HubSpacing.xs),
                 ],
-                if (appState?.canEditTreePerson(member.id) ?? true) ...[
-                  const SizedBox(height: HubSpacing.xs),
-                  Row(
-                    children: [
-                      if (member.side != 'MATERNAL') ...[
-                        Expanded(
-                          child: FilledButton.tonalIcon(
-                            icon: const Icon(Icons.child_care_rounded, size: 18),
-                            label: _fitLabel('Thêm con'),
-                            onPressed: () {
-                              if (!embedded) onClose();
-                              _showQuickAdd(state, member, 'child');
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: HubSpacing.xs),
-                      ],
-                      Expanded(
-                        child: FilledButton.tonalIcon(
-                          icon: const Icon(Icons.favorite_border_rounded, size: 18),
-                          label: _fitLabel(member.isFemale ? 'Thêm chồng' : 'Thêm vợ'),
-                          onPressed: () {
-                            if (!embedded) onClose();
-                            _showQuickAdd(state, member, 'spouse');
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  // A third button on the same row squeezed every label
-                  // too small: "Thêm cha" gets its own row.
-                  if (member.parentId == null && member.side != 'SPOUSE') ...[
-                    const SizedBox(height: HubSpacing.xs),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.tonalIcon(
-                        icon: const Icon(Icons.elderly_rounded, size: 18),
-                        label: _fitLabel('Thêm cha'),
-                        onPressed: () {
-                          if (!embedded) onClose();
-                          _showQuickAdd(state, member, 'parent');
-                        },
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: HubSpacing.xs),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          icon: const Icon(Icons.edit_outlined, size: 18),
-                          label: _fitLabel('Sửa hồ sơ'),
-                          onPressed: () {
-                            if (!embedded) onClose();
-                            _showMemberEditorDialog(state, existing: member);
-                          },
-                        ),
-                      ),
-                      if (member.generation > 1 &&
-                          member.side != 'SELF' &&
-                          (appState?.canEditWholeTree ?? true)) ...[
-                        const SizedBox(width: HubSpacing.xs),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            style: hubDangerOutlinedStyle(ctx),
-                            icon: const Icon(Icons.delete_outline_rounded,
-                                size: 18),
-                            label: _fitLabel('Xóa'),
-                            onPressed: () async {
-                              final ok = await confirmDeleteDialog(
-                                ctx,
-                                title: 'Xóa hồ sơ thành viên?',
-                                message:
-                                    'Xoá "${member.name}" khỏi gia phả? Không hoàn tác được.',
-                              );
-                              if (!ok) return;
-                              state.removeMember(member.id);
-                              if (embedded) {
-                                if (mounted) onClose();
-                              } else {
-                                if (ctx.mounted) onClose();
-                              }
-                            },
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
+                // Thao tác xếp theo mức cần: hàng nút nhỏ để xem, một hàng
+                // nút chính để sửa, còn lại gom vào "Thêm" (mở sheet).
+                ..._memberActions(
+                  ctx,
+                  state,
+                  appState,
+                  member,
+                  embedded: embedded,
+                  onClose: onClose,
+                ),
+    ];
+  }
+
+  List<Widget> _memberActions(
+    BuildContext ctx,
+    GenealogyState state,
+    FamilyHubState? appState,
+    ClanMember member, {
+    required bool embedded,
+    required VoidCallback onClose,
+  }) {
+    void close() {
+      if (!embedded) onClose();
+    }
+
+    final canEdit = appState?.canEditTreePerson(member.id) ?? true;
+    final canSelfEdit =
+        !canEdit && (appState?.canSelfEditTreePerson(member.id) ?? false);
+    final canDelete = canEdit &&
+        member.generation > 1 &&
+        member.side != 'SELF' &&
+        (appState?.canEditWholeTree ?? true);
+    final canInvite =
+        appState != null && canInvitePersonToClan(appState, member);
+    final more = <HubSheetAction<String>>[
+      if (canEdit)
+        const HubSheetAction('marriage', 'Hôn nhân', Icons.favorite_border_rounded),
+      if (canInvite)
+        const HubSheetAction('invite', 'Mời vào app', Icons.person_add_alt_1_rounded),
+      if (appState != null && !canEdit)
+        const HubSheetAction('request', 'Đề nghị sửa', Icons.rate_review_outlined),
+      if (canDelete)
+        const HubSheetAction('delete', 'Xoá khỏi gia phả', Icons.delete_outline_rounded,
+            danger: true),
+    ];
+
+    Future<void> openMore() async {
+      final act = await showHubActionSheet<String>(
+        context: ctx,
+        title: member.name,
+        actions: more,
+      );
+      if (act == null) return;
+      switch (act) {
+        case 'marriage':
+          close();
+          _showMarriagesSheet(state, member);
+        case 'invite':
+          final c = embedded ? context : ctx;
+          if (c.mounted) await invitePersonToClan(c, member);
+        case 'request':
+          close();
+          _showChangeRequestForm(appState!, member);
+        case 'delete':
+          if (!ctx.mounted) return;
+          final ok = await confirmDeleteDialog(
+            ctx,
+            title: 'Xóa hồ sơ thành viên?',
+            message: 'Xoá "${member.name}" khỏi gia phả? Không hoàn tác được.',
+          );
+          if (!ok) return;
+          state.removeMember(member.id);
+          if (embedded) {
+            if (mounted) onClose();
+          } else {
+            if (ctx.mounted) onClose();
+          }
+      }
+    }
+
+    Future<void> openAddPerson() async {
+      final kind = await showHubActionSheet<String>(
+        context: ctx,
+        title: 'Thêm người cạnh ${member.name}',
+        actions: [
+          if (member.side != 'MATERNAL')
+            const HubSheetAction('child', 'Thêm con', Icons.child_care_rounded),
+          HubSheetAction('spouse', member.isFemale ? 'Thêm chồng' : 'Thêm vợ',
+              Icons.favorite_border_rounded),
+          if (member.parentId == null && member.side != 'SPOUSE')
+            const HubSheetAction('parent', 'Thêm cha', Icons.elderly_rounded),
+        ],
+      );
+      if (kind == null) return;
+      close();
+      _showQuickAdd(state, member, kind);
+    }
+
+    final quick = <Widget>[
+      if (member.id != state.egoMemberId)
+        _PersonQuickAction(
+          icon: Icons.record_voice_over_outlined,
+          label: 'Xưng hô',
+          onTap: () {
+            close();
+            openKinshipLookup(context, otherId: member.id);
+          },
+        ),
+      if (member.isAlive && appState != null)
+        _PersonQuickAction(
+          icon: Icons.person_outline_rounded,
+          label: 'Hồ sơ',
+          onTap: () {
+            close();
+            openMemberProfile(context, member.id);
+          },
+        ),
+      _PersonQuickAction(
+        icon: Icons.hub_rounded,
+        label: 'Tâm 360°',
+        tooltip: 'Đặt làm tâm Mạng lưới 360°',
+        onTap: () {
+          state.setEgoMember(member.id);
+          setState(() => _mode = GenealogyViewMode.egoCentric);
+          close();
+        },
+      ),
+      if (more.isNotEmpty)
+        _PersonQuickAction(
+          icon: Icons.more_horiz_rounded,
+          label: 'Thêm',
+          tooltip: 'Thao tác khác',
+          onTap: openMore,
+        ),
+    ];
+
+    return [
+      const SizedBox(height: HubSpacing.xs),
+      Row(
+        children: [
+          for (var i = 0; i < quick.length; i++) ...[
+            if (i > 0) const SizedBox(width: HubSpacing.xs),
+            Expanded(child: quick[i]),
+          ],
+        ],
+      ),
+      if (canEdit) ...[
+        const SizedBox(height: HubSpacing.sm),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.tonalIcon(
+                icon: const Icon(Icons.person_add_alt_rounded, size: 18),
+                label: _fitLabel('Thêm người'),
+                onPressed: openAddPerson,
+              ),
+            ),
+            const SizedBox(width: HubSpacing.xs),
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: _fitLabel('Sửa hồ sơ'),
+                onPressed: () {
+                  close();
+                  _showMemberEditorDialog(state, existing: member);
+                },
+              ),
+            ),
+          ],
+        ),
+      ] else if (canSelfEdit) ...[
+        const SizedBox(height: HubSpacing.sm),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: _fitLabel('Sửa thông tin'),
+            onPressed: () {
+              close();
+              _showSelfEditForm(state, member);
+            },
+          ),
+        ),
+      ],
     ];
   }
 
@@ -2643,3 +2653,66 @@ Widget _fitLabel(String text) => FittedBox(
       fit: BoxFit.scaleDown,
       child: Text(text, maxLines: 1, softWrap: false),
     );
+
+
+/// Nút nhỏ dạng biểu tượng trên chữ, cho các thao tác xem nhanh ở chi tiết
+/// một người (không chiếm cả hàng như nút thường).
+class _PersonQuickAction extends StatelessWidget {
+  const _PersonQuickAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.tooltip,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = Material(
+      color: AppTheme.subtleBg(context),
+      borderRadius: HubRadius.smAll,
+      child: InkWell(
+        borderRadius: HubRadius.smAll,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+                horizontal: HubSpacing.xxs, vertical: HubSpacing.xs),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 20, color: AppTheme.primaryEmeraldDark),
+                const SizedBox(height: HubSpacing.xxs),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: HubFontSize.caption,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.ink(context),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    return Semantics(
+      button: true,
+      label: tooltip ?? label,
+      excludeSemantics: true,
+      child: tooltip == null ? child : Tooltip(message: tooltip!, child: child),
+    );
+  }
+}

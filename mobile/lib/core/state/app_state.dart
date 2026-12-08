@@ -5332,6 +5332,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         _userProfile =
             _userProfile.copyWith(linkedGenealogyMemberId: newClanPid);
       }
+      // Quản trị gắn mình sang người thật trên cây: hồ sơ tự tạo lúc vào họ
+      // (đứng lẻ) không còn dùng, bỏ khỏi cây trên máy.
+      if (oldClanPid != null &&
+          oldClanPid.isNotEmpty &&
+          oldClanPid != newClanPid) {
+        removeLocalSoloGenealogyMember(oldClanPid);
+      }
     }
 
     final current = spaceSettings(AppSpace.clan);
