@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/auth/auth_service.dart';
 import '../../../core/cloud/cloud_family_service.dart';
@@ -364,18 +365,55 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     }
   }
 
-  Widget _deleteAccountButton(CloudServices cloud, FamilyHubState state) {
-    final danger = HubColors.danger(context).fg;
-    return OutlinedButton.icon(
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(double.infinity, 48),
-        foregroundColor: danger,
-        side: BorderSide(color: danger),
-      ),
-      icon: const Icon(Icons.person_remove_outlined, size: 18),
-      label: hubButtonLabel('Xoá tài khoản'),
-      onPressed: () => _deleteAccount(cloud, state),
+  /// Hàng cuối khối tài khoản: nút Đăng xuất, và "⋮" mở bảng có chính
+  /// sách riêng tư và Xoá tài khoản (ít dùng, nên không để nút riêng).
+  Widget _accountActions(CloudServices cloud, FamilyHubState state) {
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 44),
+            ),
+            icon: const Icon(Icons.logout_rounded, size: 18),
+            label: hubButtonLabel('Đăng xuất'),
+            onPressed: () => _signOut(cloud, state),
+          ),
+        ),
+        const SizedBox(width: HubSpacing.xs),
+        IconButton.outlined(
+          tooltip: 'Thêm',
+          constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+          icon: const Icon(Icons.more_vert_rounded, size: 20),
+          onPressed: () => _openAccountMenu(cloud, state),
+        ),
+      ],
     );
+  }
+
+  Future<void> _openAccountMenu(
+      CloudServices cloud, FamilyHubState state) async {
+    final choice = await showHubActionSheet<String>(
+      context: context,
+      title: 'Tài khoản',
+      actions: const [
+        HubSheetAction(
+            'privacy', 'Chính sách riêng tư', Icons.privacy_tip_outlined),
+        HubSheetAction(
+            'delete', 'Xoá tài khoản', Icons.person_remove_outlined,
+            danger: true),
+      ],
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case 'privacy':
+        await launchUrl(
+          Uri.parse('https://gia-ky.web.app/chinh-sach'),
+          mode: LaunchMode.externalApplication,
+        );
+      case 'delete':
+        await _deleteAccount(cloud, state);
+    }
   }
 
   // ------------------------------------------------------------------- view
@@ -478,17 +516,8 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         row,
-        const SizedBox(height: HubSpacing.sm),
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(double.infinity, 48),
-          ),
-          icon: const Icon(Icons.logout_rounded, size: 18),
-          label: hubButtonLabel('Đăng xuất'),
-          onPressed: () => _signOut(cloud, state),
-        ),
-        const SizedBox(height: HubSpacing.xs),
-        _deleteAccountButton(cloud, state),
+        const SizedBox(height: HubSpacing.md),
+        _accountActions(cloud, state),
       ],
     );
   }
@@ -555,21 +584,6 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     );
   }
 
-  Widget _signOutButton(
-    BuildContext context,
-    CloudServices cloud,
-    FamilyHubState state,
-  ) {
-    return OutlinedButton.icon(
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(double.infinity, 48),
-      ),
-      icon: const Icon(Icons.logout_rounded, size: 18),
-      label: hubButtonLabel('Đăng xuất'),
-      onPressed: () => _signOut(cloud, state),
-    );
-  }
-
   Widget _clanOnly(
     BuildContext context,
     CloudServices cloud,
@@ -626,10 +640,8 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
             onPressed: () => _connect(cloud, state),
           ),
         ],
-        const SizedBox(height: HubSpacing.sm),
-        _signOutButton(context, cloud, state),
-        const SizedBox(height: HubSpacing.xs),
-        _deleteAccountButton(cloud, state),
+        const SizedBox(height: HubSpacing.md),
+        _accountActions(cloud, state),
       ],
     );
   }
@@ -708,17 +720,8 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
             onPressed: () => _linkGoogle(cloud),
           ),
         ],
-        const SizedBox(height: HubSpacing.sm),
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(double.infinity, 48),
-          ),
-          icon: const Icon(Icons.logout_rounded, size: 18),
-          label: hubButtonLabel('Đăng xuất'),
-          onPressed: () => _signOut(cloud, state),
-        ),
-        const SizedBox(height: HubSpacing.xs),
-        _deleteAccountButton(cloud, state),
+        const SizedBox(height: HubSpacing.md),
+        _accountActions(cloud, state),
       ],
     );
   }
