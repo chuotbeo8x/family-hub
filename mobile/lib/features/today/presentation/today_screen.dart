@@ -42,6 +42,8 @@ class _TodayScreenState extends State<TodayScreen> {
   /// there is no device location elsewhere.
   void _maybeAskLocation(FamilyHubState state) {
     if (_locationSheetShown || !state.shouldAskLocation) return;
+    // Đã qua màn xin quyền của luồng bắt đầu: không hỏi lại ở đây (L-006).
+    if (state.permissionPrimerSeen) return;
     if (!isMobileNative) return;
     _locationSheetShown = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {

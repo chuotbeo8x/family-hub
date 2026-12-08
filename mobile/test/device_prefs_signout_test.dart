@@ -53,4 +53,29 @@ void main() {
     expect(state.appSettings.themePreference, AppThemePreference.light);
     state.dispose();
   });
+
+  test('đăng xuất giữ "đã qua màn xin quyền" (L-006)', () async {
+    final store = MemoryKeyValueStore();
+    final state =
+        FamilyHubState(storage: store, alarmService: MockLocalAlarmService());
+    state.completeOnboardingCreateNew(
+        fullName: 'Người Dùng', familyName: 'Nhà Riêng');
+    expect(state.permissionPrimerSeen, isFalse);
+    await state.markPermissionPrimerSeen();
+    await state.clearAllAccountData();
+    expect(state.permissionPrimerSeen, isTrue);
+    state.dispose();
+    final reopened =
+        FamilyHubState(storage: store, alarmService: MockLocalAlarmService());
+    await reopened.loadFromStorage(enableFirstRunOnboarding: true);
+    expect(reopened.permissionPrimerSeen, isTrue);
+    reopened.dispose();
+  });
+
+  test('giá trị lạ của permissionPrimerSeen coi là chưa qua', () {
+    final state = FamilyHubState(storage: MemoryKeyValueStore());
+    state.applyDevicePrefsJson({'permissionPrimerSeen': 'yes'});
+    expect(state.permissionPrimerSeen, isFalse);
+    state.dispose();
+  });
 }

@@ -133,6 +133,10 @@ class AppSettings {
   /// 'on', 'off'. Asked once on the Today screen (DEC-028).
   final String locationConsent;
 
+  /// Đã qua màn xin quyền của luồng bắt đầu (L-006): Hôm nay không hỏi vị
+  /// trí nữa. Thuộc về máy, giữ lại khi đăng xuất.
+  final bool permissionPrimerSeen;
+
   /// SOS button in the top bar in normal mode (opt-in).
   final bool showSosButton;
 
@@ -169,6 +173,7 @@ class AppSettings {
     this.autoSeasonalTheme = true,
     this.seasonalThemeOverride = 'auto',
     this.locationConsent = 'ask',
+    this.permissionPrimerSeen = false,
     this.showSosButton = false,
     this.cardShowMedical = true,
     this.cardShowMedicines = true,
@@ -203,6 +208,7 @@ class AppSettings {
     this.autoSeasonalTheme = true,
     this.seasonalThemeOverride = 'auto',
     this.locationConsent = 'ask',
+    this.permissionPrimerSeen = false,
     this.showSosButton = false,
     this.cardShowMedical = true,
     this.cardShowMedicines = true,
@@ -249,6 +255,7 @@ class AppSettings {
     bool? autoSeasonalTheme,
     String? seasonalThemeOverride,
     String? locationConsent,
+    bool? permissionPrimerSeen,
     bool? showSosButton,
     bool? cardShowMedical,
     bool? cardShowMedicines,
@@ -289,6 +296,7 @@ class AppSettings {
       seasonalThemeOverride:
           seasonalThemeOverride ?? this.seasonalThemeOverride,
       locationConsent: locationConsent ?? this.locationConsent,
+      permissionPrimerSeen: permissionPrimerSeen ?? this.permissionPrimerSeen,
       showSosButton: showSosButton ?? this.showSosButton,
       cardShowMedical: cardShowMedical ?? this.cardShowMedical,
       cardShowMedicines: cardShowMedicines ?? this.cardShowMedicines,
@@ -324,6 +332,7 @@ class AppSettings {
         'autoSeasonalTheme': autoSeasonalTheme,
         'seasonalThemeOverride': seasonalThemeOverride,
         'locationConsent': locationConsent,
+        'permissionPrimerSeen': permissionPrimerSeen,
         'showSosButton': showSosButton,
         'cardShowMedical': cardShowMedical,
         'cardShowMedicines': cardShowMedicines,
@@ -349,8 +358,9 @@ class AppSettings {
       notifyAnniversary: json['notifyAnniversary'] as bool? ?? true,
       notifyBillsAndVehicles: json['notifyBillsAndVehicles'] as bool? ?? true,
       notifyCareCircle: json['notifyCareCircle'] as bool? ?? true,
-      notifyMessages:
-          json['notifyMessages'] is bool ? json['notifyMessages'] as bool : true,
+      notifyMessages: json['notifyMessages'] is bool
+          ? json['notifyMessages'] as bool
+          : true,
       notifyTasks:
           json['notifyTasks'] is bool ? json['notifyTasks'] as bool : true,
       notifyInvitations: json['notifyInvitations'] is bool
@@ -376,9 +386,9 @@ class AppSettings {
       showPrivacyButtonOnAppBar:
           json['showPrivacyButtonOnAppBar'] as bool? ?? true,
       autoSeasonalTheme: json['autoSeasonalTheme'] as bool? ?? true,
-      seasonalThemeOverride:
-          json['seasonalThemeOverride'] as String? ?? 'auto',
+      seasonalThemeOverride: json['seasonalThemeOverride'] as String? ?? 'auto',
       locationConsent: json['locationConsent'] as String? ?? 'ask',
+      permissionPrimerSeen: json['permissionPrimerSeen'] == true,
       showSosButton: json['showSosButton'] as bool? ?? false,
       cardShowMedical: json['cardShowMedical'] as bool? ?? true,
       cardShowMedicines: json['cardShowMedicines'] as bool? ?? true,
@@ -577,8 +587,7 @@ class UserProfileSettings {
         shareBirthYearWithClan: json['shareBirthYearWithClan'] as bool? ?? true,
         emergencyContactName: json['emergencyContactName'] as String? ?? '',
         emergencyContactPhone: json['emergencyContactPhone'] as String? ?? '',
-        breakGlassDelegateName:
-            json['breakGlassDelegateName'] as String? ?? '',
+        breakGlassDelegateName: json['breakGlassDelegateName'] as String? ?? '',
         breakGlassWaitHours:
             (json['breakGlassWaitHours'] as num?)?.toInt() ?? 48,
         sosContacts: (json['sosContacts'] as List?)
@@ -672,9 +681,7 @@ extension SpaceAccessLevelX on SpaceAccessLevel {
             ? 'Xem, nộp thành tích, đóng góp, đề nghị sửa gia phả'
             : 'Xem lịch, nhận việc, viết ghi chú';
       case SpaceAccessLevel.viewer:
-        return space == AppSpace.clan
-            ? 'Chỉ xem'
-            : 'Xem lịch và nhắc thuốc';
+        return space == AppSpace.clan ? 'Chỉ xem' : 'Xem lịch và nhắc thuốc';
     }
   }
 
@@ -782,9 +789,12 @@ extension ClanDutyX on ClanDuty {
       };
 
   String get rights => switch (this) {
-        ClanDuty.treasurer => 'Xác nhận tiền chuyển vào Quỹ họ, ghi chi, huỷ bút toán, mở và đóng đợt quỹ; Thu chi của họ',
-        ClanDuty.scholarship => 'Mở đợt khuyến học, duyệt hoặc trả lại hồ sơ, ghi vào Bảng vàng, trao thưởng',
-        ClanDuty.secretary => 'Sửa cây gia phả mọi chi, duyệt đề nghị sửa, ghép nhánh, in sách gia phả',
+        ClanDuty.treasurer =>
+          'Xác nhận tiền chuyển vào Quỹ họ, ghi chi, huỷ bút toán, mở và đóng đợt quỹ; Thu chi của họ',
+        ClanDuty.scholarship =>
+          'Mở đợt khuyến học, duyệt hoặc trả lại hồ sơ, ghi vào Bảng vàng, trao thưởng',
+        ClanDuty.secretary =>
+          'Sửa cây gia phả mọi chi, duyệt đề nghị sửa, ghép nhánh, in sách gia phả',
         ClanDuty.rites => 'Văn khấn, bài Nếp nhà, lịch giỗ chung của họ',
       };
 
@@ -801,7 +811,8 @@ extension ClanDutyX on ClanDuty {
     return [
       if (t.contains('quỹ')) ClanDuty.treasurer.name,
       if (t.contains('khuyến học')) ClanDuty.scholarship.name,
-      if (t.contains('gia phả') || t.contains('thư ký')) ClanDuty.secretary.name,
+      if (t.contains('gia phả') || t.contains('thư ký'))
+        ClanDuty.secretary.name,
       if (t.contains('lễ nghi') || t.contains('văn khấn')) ClanDuty.rites.name,
     ];
   }
@@ -842,7 +853,10 @@ class SpaceMember {
 
   bool hasDuty(ClanDuty d) => duties.contains(d.name);
 
-  List<ClanDuty> get dutyList => [for (final d in ClanDuty.values) if (hasDuty(d)) d];
+  List<ClanDuty> get dutyList => [
+        for (final d in ClanDuty.values)
+          if (hasDuty(d)) d
+      ];
 
   String get effectivePersonId =>
       (personId != null && personId!.isNotEmpty) ? personId! : id;
@@ -994,7 +1008,8 @@ class SpaceSettings {
 
   Color get accentColor => Color(accentColorValue);
 
-  bool isModuleEnabled(OptionalModule module) => enabledModules[module] ?? false;
+  bool isModuleEnabled(OptionalModule module) =>
+      enabledModules[module] ?? false;
 
   SpaceSettings copyWith({
     String? name,
@@ -1045,7 +1060,8 @@ class SpaceSettings {
         'subtitle': subtitle,
         'accentColorValue': accentColorValue,
         'enabledModules': {
-          for (final entry in enabledModules.entries) entry.key.name: entry.value,
+          for (final entry in enabledModules.entries)
+            entry.key.name: entry.value,
         },
         'monthlyBudget': monthlyBudget,
         'billingCutoffDay': billingCutoffDay,
@@ -1066,7 +1082,8 @@ class SpaceSettings {
     Map<String, dynamic> json,
     SpaceSettings fallback,
   ) {
-    final parsedModules = Map<OptionalModule, bool>.from(fallback.enabledModules);
+    final parsedModules =
+        Map<OptionalModule, bool>.from(fallback.enabledModules);
     if (json['enabledModules'] is Map) {
       final raw = json['enabledModules'] as Map;
       for (final m in OptionalModule.values) {
@@ -1077,7 +1094,8 @@ class SpaceSettings {
     }
     final parsedMembers = json['members'] is List
         ? (json['members'] as List)
-            .map((e) => SpaceMember.fromJson(Map<String, dynamic>.from(e as Map)))
+            .map((e) =>
+                SpaceMember.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList()
         : fallback.members;
 
@@ -1085,13 +1103,13 @@ class SpaceSettings {
       space: fallback.space,
       name: json['name'] as String? ?? fallback.name,
       subtitle: json['subtitle'] as String? ?? fallback.subtitle,
-      accentColorValue:
-          (json['accentColorValue'] as num?)?.toInt() ?? fallback.accentColorValue,
+      accentColorValue: (json['accentColorValue'] as num?)?.toInt() ??
+          fallback.accentColorValue,
       enabledModules: parsedModules,
       monthlyBudget:
           (json['monthlyBudget'] as num?)?.toDouble() ?? fallback.monthlyBudget,
-      billingCutoffDay:
-          (json['billingCutoffDay'] as num?)?.toInt() ?? fallback.billingCutoffDay,
+      billingCutoffDay: (json['billingCutoffDay'] as num?)?.toInt() ??
+          fallback.billingCutoffDay,
       careCycleDays:
           (json['careCycleDays'] as num?)?.toInt() ?? fallback.careCycleDays,
       clanBranch: json['clanBranch'] as String? ?? fallback.clanBranch,
@@ -1105,8 +1123,8 @@ class SpaceSettings {
               fallback.anniversaryRemindDaysBefore,
       anniversaryScope: (json['anniversaryScope'] as num?)?.toInt() ??
           fallback.anniversaryScope,
-      hideFormerSpouses: json['hideFormerSpouses'] as bool? ??
-          fallback.hideFormerSpouses,
+      hideFormerSpouses:
+          json['hideFormerSpouses'] as bool? ?? fallback.hideFormerSpouses,
       requireApprovalForGenealogy:
           json['requireApprovalForGenealogy'] as bool? ??
               fallback.requireApprovalForGenealogy,

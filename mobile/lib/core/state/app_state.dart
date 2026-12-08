@@ -6296,6 +6296,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         'autoSeasonalTheme': _appSettings.autoSeasonalTheme,
         'seasonalThemeOverride': _appSettings.seasonalThemeOverride,
         'locationConsent': _appSettings.locationConsent,
+        'permissionPrimerSeen': _appSettings.permissionPrimerSeen,
       };
 
   void applyDevicePrefsJson(Map<String, dynamic> json) {
@@ -6315,6 +6316,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
               const {'ask', 'on', 'off'}.contains(consent)
           ? consent
           : _appSettings.locationConsent,
+      permissionPrimerSeen: json['permissionPrimerSeen'] == true ||
+          _appSettings.permissionPrimerSeen,
     );
   }
 
@@ -9151,6 +9154,17 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   bool get locationEnabled => _appSettings.locationConsent == 'on';
   bool get shouldAskLocation => _appSettings.locationConsent == 'ask';
+
+  /// Đã qua màn xin quyền của luồng bắt đầu (L-006).
+  bool get permissionPrimerSeen => _appSettings.permissionPrimerSeen;
+
+  /// Ghi nhận đã qua màn xin quyền: Hôm nay không hỏi vị trí nữa, và đăng
+  /// xuất vẫn giữ (cài đặt của máy, L-002).
+  Future<void> markPermissionPrimerSeen() async {
+    if (_appSettings.permissionPrimerSeen) return;
+    _appSettings = _appSettings.copyWith(permissionPrimerSeen: true);
+    _commit();
+  }
 
   /// Records the user's choice from the one-time location sheet or the
   /// Settings switch, then refreshes (asking the OS only when turning on).
