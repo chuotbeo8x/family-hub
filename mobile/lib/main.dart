@@ -1788,6 +1788,49 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
   }
 }
 
+/// Logo ở đầu thanh bên màn rộng: đúng cụm logo ở màn bắt đầu (biểu tượng +
+/// chữ Gia Ký kèm khẩu hiệu, cùng tỉ lệ), tô dải màu như màn mở app.
+class _SidebarBrand extends StatelessWidget {
+  const _SidebarBrand();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Gia Ký, giữ nếp nhà, nối dòng họ',
+      child: ExcludeSemantics(
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: ShaderMask(
+              blendMode: BlendMode.srcIn,
+              shaderCallback: AppTheme.brandGradient.createShader,
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Tỉ lệ 30 : 26 như màn bắt đầu, phóng to 1,6 lần.
+                  Image(
+                    image: AssetImage('assets/brand/giaky_mark_white.png'),
+                    height: 48,
+                    filterQuality: FilterQuality.medium,
+                  ),
+                  SizedBox(width: 13),
+                  Image(
+                    image: AssetImage('assets/brand/giaky_wordmark_white.png'),
+                    height: 42,
+                    filterQuality: FilterQuality.medium,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _WideNavigationSidebar extends StatelessWidget {
   final double width;
   final FamilyHubState state;
@@ -1876,73 +1919,16 @@ class _WideNavigationSidebar extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: HubSpacing.xxs,
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      HubSpacing.xs,
+                      HubSpacing.xxs,
+                      HubSpacing.xs,
+                      0,
                     ),
-                    // Logo gốc (biểu tượng + chữ Gia Ký kèm câu "Giữ nếp
-                    // nhà · Nối dòng họ"), tô màu thương hiệu trên nền sáng.
-                    child: Semantics(
-                      label: 'Gia Ký, giữ nếp nhà, nối dòng họ',
-                      child: ExcludeSemantics(
-                        child: Builder(builder: (context) {
-                          final brand = dark
-                              ? Colors.white
-                              : AppTheme.accentText(
-                                  context,
-                                  AppTheme.primaryEmerald,
-                                );
-                          return Row(
-                            children: [
-                              Image.asset(
-                                'assets/brand/giaky_mark_white.png',
-                                height: 40,
-                                color: brand,
-                                colorBlendMode: BlendMode.srcIn,
-                              ),
-                              const SizedBox(width: HubSpacing.xs),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    // Chữ Gia Ký từ logo gốc; câu khẩu hiệu
-                                    // viết lại bằng chữ thật cho đọc được.
-                                    ClipRect(
-                                      child: Align(
-                                        alignment: Alignment.topLeft,
-                                        heightFactor: 0.77,
-                                        child: Image.asset(
-                                          'assets/brand/giaky_wordmark_white.png',
-                                          height: 44,
-                                          color: brand,
-                                          colorBlendMode: BlendMode.srcIn,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      'GIỮ NẾP NHÀ · NỐI DÒNG HỌ',
-                                      maxLines: 1,
-                                      softWrap: false,
-                                      overflow: TextOverflow.fade,
-                                      style: TextStyle(
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 0.3,
-                                        color: brand,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          );
-                        }),
-                      ),
-                    ),
+                    child: _SidebarBrand(),
                   ),
-                  const SizedBox(height: HubSpacing.sm),
+                  const SizedBox(height: HubSpacing.md),
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: HubSpacing.xxs,

@@ -251,6 +251,14 @@ class AppTheme {
   static const String fontFamily = 'GoogleSansFlex';
 
   static const Color primaryEmerald = Color(0xFF059669);
+
+  /// Dải màu thương hiệu như màn mở app: hồng đậm, san hô, vàng; chéo từ
+  /// trên trái xuống dưới phải. Dùng tô logo.
+  static const LinearGradient brandGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFE8365D), Color(0xFFFF6F61), Color(0xFFF5B700)],
+  );
   static const Color primaryEmeraldDark = Color(0xFF047857);
   static const Color primaryDeepPine = Color(0xFF0F172A); // Deep Midnight Slate
   static const Color royalIndigo = Color(0xFF1E3A8A);
