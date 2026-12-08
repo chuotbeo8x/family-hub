@@ -1449,7 +1449,7 @@ void main() {
         expect(t.takeException(), isNull, reason: '$size');
         expect(find.byType(HubAdaptiveScaffold), findsOneWidget, reason: '$size');
         expect(find.byType(AppBar), findsOneWidget, reason: '$size');
-        expect(find.text('Gia Ký'), findsNothing, reason: '$size');
+        expect(find.text('GIỮ NẾP NHÀ · NỐI DÒNG HỌ'), findsNothing, reason: '$size');
 
         final expectedBodyWidth = size.width - HubBreakpoints.compactRailWidth;
         expect(
@@ -1537,7 +1537,11 @@ void main() {
 
         // Thanh ben hien thi day du brand, khong gian, 4 muc chinh, Hop thu + badge, Cai dat, Rieng tu, SOS.
         expect(
-          insideLeftRegion(t, find.text('Gia Ký'), scenario.sidebarWidth),
+          insideLeftRegion(
+            t,
+            find.text('GIỮ NẾP NHÀ · NỐI DÒNG HỌ'),
+            scenario.sidebarWidth,
+          ),
           findsOneWidget,
         );
         expect(

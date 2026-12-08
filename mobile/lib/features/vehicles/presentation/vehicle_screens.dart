@@ -224,8 +224,8 @@ class VehicleDueSection extends StatelessWidget {
 // DETAIL
 // ===========================================================================
 
-Future<void> openVehicle(BuildContext context, String id) => Navigator.of(context)
-    .push(HubPageRoute<void>(builder: (_) => VehicleDetailScreen(vehicleId: id)));
+Future<void> openVehicle(BuildContext context, String id) =>
+    openHubItemDetail<void>(context, (_) => VehicleDetailScreen(vehicleId: id));
 
 class VehicleDetailScreen extends StatelessWidget {
   final String vehicleId;
@@ -245,6 +245,7 @@ class VehicleDetailScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
       appBar: AppBar(
+        leading: hubDetailLeading(context),
         title: Text(v.name),
         actions: [
           IconButton(

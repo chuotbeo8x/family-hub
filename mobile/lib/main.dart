@@ -1880,38 +1880,66 @@ class _WideNavigationSidebar extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(
                       horizontal: HubSpacing.xxs,
                     ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 28,
-                          height: 28,
-                          decoration: BoxDecoration(
-                            color: accentColor.withValues(
-                              alpha: dark ? 0.24 : 0.14,
-                            ),
-                            borderRadius: HubRadius.xsAll,
-                          ),
-                          child: Icon(
-                            Icons.home_work_rounded,
-                            size: 17,
-                            color: activeFg,
-                          ),
-                        ),
-                        const SizedBox(width: HubSpacing.xs),
-                        Expanded(
-                          child: Text(
-                            'Gia Ký',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: HubFontSize.title,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.3,
-                              color: AppTheme.ink(context),
-                            ),
-                          ),
-                        ),
-                      ],
+                    // Logo gốc (biểu tượng + chữ Gia Ký kèm câu "Giữ nếp
+                    // nhà · Nối dòng họ"), tô màu thương hiệu trên nền sáng.
+                    child: Semantics(
+                      label: 'Gia Ký, giữ nếp nhà, nối dòng họ',
+                      child: ExcludeSemantics(
+                        child: Builder(builder: (context) {
+                          final brand = dark
+                              ? Colors.white
+                              : AppTheme.accentText(
+                                  context,
+                                  AppTheme.primaryEmerald,
+                                );
+                          return Row(
+                            children: [
+                              Image.asset(
+                                'assets/brand/giaky_mark_white.png',
+                                height: 40,
+                                color: brand,
+                                colorBlendMode: BlendMode.srcIn,
+                              ),
+                              const SizedBox(width: HubSpacing.xs),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    // Chữ Gia Ký từ logo gốc; câu khẩu hiệu
+                                    // viết lại bằng chữ thật cho đọc được.
+                                    ClipRect(
+                                      child: Align(
+                                        alignment: Alignment.topLeft,
+                                        heightFactor: 0.77,
+                                        child: Image.asset(
+                                          'assets/brand/giaky_wordmark_white.png',
+                                          height: 44,
+                                          color: brand,
+                                          colorBlendMode: BlendMode.srcIn,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'GIỮ NẾP NHÀ · NỐI DÒNG HỌ',
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      overflow: TextOverflow.fade,
+                                      style: TextStyle(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.3,
+                                        color: brand,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
+                        }),
+                      ),
                     ),
                   ),
                   const SizedBox(height: HubSpacing.sm),

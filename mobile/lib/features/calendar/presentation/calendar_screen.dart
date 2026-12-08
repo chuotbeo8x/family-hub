@@ -39,6 +39,39 @@ class _CalendarScreenState extends State<CalendarScreen> {
   String? _selectedItemId;
   UnifiedCalendarItem? _selectedFallbackItem;
 
+  /// Khung phải (màn rộng): cuộn về đầu mỗi khi chọn ngày hay chọn mục,
+  /// để thứ vừa chọn luôn nằm trong tầm nhìn.
+  final ScrollController _detailScroll = ScrollController();
+
+  @override
+  void dispose() {
+    _detailScroll.dispose();
+    super.dispose();
+  }
+
+  void _scrollDetailToTop() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_detailScroll.hasClients) return;
+      _detailScroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  /// Chọn một ngày trên lịch: bỏ chi tiết đang mở để danh sách của ngày
+  /// hiện ngay đầu khung phải.
+  void _selectDay(DateTime day, {bool moveMonth = false}) {
+    setState(() {
+      _selectedDate = day;
+      if (moveMonth) _focusedMonth = DateTime(day.year, day.month, 1);
+      _selectedItemId = null;
+      _selectedFallbackItem = null;
+    });
+    _scrollDetailToTop();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -298,6 +331,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ),
                   detailPane: Builder(
                     builder: (detailCtx) => SingleChildScrollView(
+                      controller: _detailScroll,
                       physics: AppTheme.scrollPhysics,
                       padding: hubPagePadding(detailCtx, top: 8, bottom: 28),
                       child: Column(
@@ -641,7 +675,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     required bool isSplit,
     String? activeDetailId,
   }) {
-    return [
+    // Màn rộng: ngày đang chọn đứng đầu khung phải, Quá hạn xuống sau.
+    final overdueSection = <Widget>[
       if (overdue.isNotEmpty)
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -660,6 +695,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
             const SizedBox(height: HubSpacing.sm),
           ],
         ),
+    ];
+    return [
+      if (!isSplit) ...overdueSection,
       SectionHeader(
         title:
             'Ngày ${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year} (${dayItems.length})',
@@ -738,6 +776,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ),
       ],
       const SizedBox(height: HubSpacing.md),
+      if (isSplit) ...overdueSection,
       KeyedSubtree(
         key: _weekSummaryKey,
         child: SectionHeader(
@@ -818,6 +857,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             _selectedItemId = annivItem.id;
             _selectedFallbackItem = annivItem;
           });
+          _scrollDetailToTop();
           return;
         }
         showUnifiedCalendarItemDetailSheet(
@@ -920,10 +960,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 2),
             child: HubClickable(
               borderRadius: HubRadius.smAll,
-              onTap: () => setState(() {
-                _selectedDate = day;
-                _focusedMonth = DateTime(day.year, day.month, 1);
-              }),
+              onTap: () => _selectDay(day, moveMonth: true),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
                 margin: EdgeInsets.zero,
@@ -1026,7 +1063,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   padding: const EdgeInsets.all(1.5),
                   child: HubClickable(
                     borderRadius: HubRadius.xsAll,
-                    onTap: () => setState(() => _selectedDate = day),
+                    onTap: () => _selectDay(day),
                     child: Container(
                       height: 48,
                       margin: EdgeInsets.zero,
@@ -1183,6 +1220,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   _selectedItemId = item.id;
                   _selectedFallbackItem = item;
                 });
+                _scrollDetailToTop();
               }
             : () => _showItemDetailSheet(context, state, item),
         child: Row(

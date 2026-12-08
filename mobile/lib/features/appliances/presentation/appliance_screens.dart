@@ -173,8 +173,8 @@ class _AppliancesViewState extends State<AppliancesView> {
   }
 }
 
-Future<void> openAppliance(BuildContext context, String id) => Navigator.of(context)
-    .push(HubPageRoute<void>(builder: (_) => ApplianceDetailScreen(applianceId: id)));
+Future<void> openAppliance(BuildContext context, String id) =>
+    openHubItemDetail<void>(context, (_) => ApplianceDetailScreen(applianceId: id));
 
 class ApplianceDetailScreen extends StatelessWidget {
   final String applianceId;
@@ -193,6 +193,7 @@ class ApplianceDetailScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
       appBar: AppBar(
+        leading: hubDetailLeading(context),
         title: Text(a.name),
         actions: [
           IconButton(

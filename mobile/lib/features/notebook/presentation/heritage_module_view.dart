@@ -35,14 +35,14 @@ class HeritageModuleView extends StatefulWidget {
     double initialFontSize = 16.5,
   }) {
     HubHaptics.selection();
-    Navigator.of(context).push(
-      HubPageRoute<void>(
-        builder: (_) => HeritageArticleReaderPage(
-          state: state,
-          articleId: article.id,
-          initialFontSize: initialFontSize,
-        ),
+    openHubItemDetail<void>(
+      context,
+      (_) => HeritageArticleReaderPage(
+        state: state,
+        articleId: article.id,
+        initialFontSize: initialFontSize,
       ),
+      maxWidth: 820,
     );
   }
 
@@ -77,92 +77,7 @@ class HeritageModuleView extends StatefulWidget {
     // Which occasions this văn khấn is read at (assigned here, never guessed).
     final occasions = <String>[...?existing?.occasions];
 
-    openFullScreenForm(
-      context: context,
-      title: existing == null ? 'Viết bài Nếp Nhà mới' : 'Chỉnh sửa bài viết',
-      saveLabel: 'Lưu bài',
-      accentColor: AppTheme.primaryAmberDark,
-      deleteLabel: 'Xóa bài viết này',
-      onDelete: (existing == null || !state.canDeleteRecords(spaceOwner) || !state.canEditHeritage(spaceOwner))
-          ? null
-          : () => state.removeHeritageArticle(existing.id),
-      onSave: (pageCtx, setFormState) async {
-        if (titleCtrl.text.trim().isEmpty || contentCtrl.text.trim().isEmpty) {
-          showHubSnackBar(pageCtx, 'Nhập tiêu đề và nội dung bài viết.');
-          return false;
-        }
-        final now = hubNow();
-        final dateStr =
-            '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
-        final autoSummary = summaryCtrl.text.trim().isNotEmpty
-            ? summaryCtrl.text.trim()
-            : contentCtrl.text
-                .trim()
-                .replaceAll('\n', ' ')
-                .substring(0, contentCtrl.text.trim().length.clamp(0, 110));
-        final chosenAuthorId = authorIds.isNotEmpty ? authorIds.first : null;
-        final resolvedAuthor = chosenAuthorId != null
-            ? state.resolveMemberName(chosenAuthorId, authorText)
-            : authorText.trim();
-
-        final resolvedPhotos = await _syncPhotosToTargetSpace(
-          context: pageCtx,
-          state: state,
-          articleId: articleId,
-          targetSpace: spaceOwner,
-          photos: photos,
-        );
-        final keep = category == 'Văn cúng' ? occasions : const <String>[];
-        if (existing == null) {
-          state.addHeritageArticle(HeritageArticle(
-            id: articleId,
-            occasions: keep,
-            title: titleCtrl.text.trim(),
-            category: category,
-            author: resolvedAuthor,
-            authorId: chosenAuthorId,
-            summary: autoSummary,
-            content: contentCtrl.text.trim(),
-            updatedAt: dateStr,
-            imagePath: resolvedPhotos.isEmpty ? null : resolvedPhotos.first,
-            imagePaths: resolvedPhotos,
-            spaceOwner: spaceOwner,
-          ));
-        } else {
-          state.updateHeritageArticle(existing.copyWith(
-            title: titleCtrl.text.trim(),
-            category: category,
-            author: resolvedAuthor,
-            authorId: chosenAuthorId,
-            summary: autoSummary,
-            content: contentCtrl.text.trim(),
-            updatedAt: dateStr,
-            imagePath: resolvedPhotos.isEmpty ? null : resolvedPhotos.first,
-            clearImage: resolvedPhotos.isEmpty,
-            imagePaths: resolvedPhotos.isEmpty ? null : resolvedPhotos,
-            spaceOwner: spaceOwner,
-            occasions: keep,
-          ));
-        }
-        // One văn khấn per occasion: take it off any other.
-        for (final o in keep) {
-          state.assignPrayer(articleId, o);
-        }
-        return true;
-      },
-      builder: (pageCtx, setFormState) => [
-        HubFormSection(
-          title: 'Thông tin bài viết',
-          children: [
-            TextField(
-              controller: titleCtrl,
-              minLines: 2,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Tiêu đề bài viết',
-                alignLabelWithHint: true,
-              ),
-            ),
+    List<Widget> metaFields(BuildContext pageCtx, StateSetter setFormState) => [
             const SizedBox(height: HubSpacing.sm),
             HubChoiceChips<String>(
               label: 'Chuyên mục',
@@ -227,8 +142,8 @@ class HeritageModuleView extends StatefulWidget {
                 alignLabelWithHint: true,
               ),
             ),
-          ],
-        ),
+    ];
+    List<Widget> occasionsBlock(BuildContext pageCtx, StateSetter setFormState) => [
         if (category == 'Văn cúng') ...[
           const SizedBox(height: HubSpacing.md),
           HubFormSection(
@@ -301,20 +216,8 @@ class HeritageModuleView extends StatefulWidget {
             ],
           ),
         ],
-        const SizedBox(height: HubSpacing.md),
-        HubFormSection(
-          title: 'Nội dung',
-          children: [
-            TextField(
-              controller: contentCtrl,
-              minLines: 12,
-              maxLines: 26,
-              decoration: const InputDecoration(
-                alignLabelWithHint: true,
-              ),
-            ),
-            const SizedBox(height: HubSpacing.xs),
-            // Spots the reader fills in by itself (DEC-015).
+    ];
+    List<Widget> placeholderChips(BuildContext pageCtx) => [
             Text('Chèn chỗ tự điền khi đọc',
                 style: HubText.caption(pageCtx)),
             const SizedBox(height: HubSpacing.xxs),
@@ -340,9 +243,8 @@ class HeritageModuleView extends StatefulWidget {
                   ),
               ],
             ),
-          ],
-        ),
-        const SizedBox(height: HubSpacing.md),
+    ];
+    Widget photosSection(BuildContext pageCtx, StateSetter setFormState) =>
         HubFormSection(
           title: 'Ảnh minh họa (tuỳ chọn)',
           children: [
@@ -491,8 +393,210 @@ class HeritageModuleView extends StatefulWidget {
               ),
             ],
           ],
+        );
+
+    openFullScreenForm(
+      context: context,
+      title: existing == null ? 'Viết bài Nếp Nhà mới' : 'Chỉnh sửa bài viết',
+      saveLabel: 'Lưu bài',
+      accentColor: AppTheme.primaryAmberDark,
+      deleteLabel: 'Xóa bài viết này',
+      onDelete: (existing == null || !state.canDeleteRecords(spaceOwner) || !state.canEditHeritage(spaceOwner))
+          ? null
+          : () => state.removeHeritageArticle(existing.id),
+      onSave: (pageCtx, setFormState) async {
+        if (titleCtrl.text.trim().isEmpty || contentCtrl.text.trim().isEmpty) {
+          showHubSnackBar(pageCtx, 'Nhập tiêu đề và nội dung bài viết.');
+          return false;
+        }
+        final now = hubNow();
+        final dateStr =
+            '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
+        final autoSummary = summaryCtrl.text.trim().isNotEmpty
+            ? summaryCtrl.text.trim()
+            : contentCtrl.text
+                .trim()
+                .replaceAll('\n', ' ')
+                .substring(0, contentCtrl.text.trim().length.clamp(0, 110));
+        final chosenAuthorId = authorIds.isNotEmpty ? authorIds.first : null;
+        final resolvedAuthor = chosenAuthorId != null
+            ? state.resolveMemberName(chosenAuthorId, authorText)
+            : authorText.trim();
+
+        final resolvedPhotos = await _syncPhotosToTargetSpace(
+          context: pageCtx,
+          state: state,
+          articleId: articleId,
+          targetSpace: spaceOwner,
+          photos: photos,
+        );
+        final keep = category == 'Văn cúng' ? occasions : const <String>[];
+        if (existing == null) {
+          state.addHeritageArticle(HeritageArticle(
+            id: articleId,
+            occasions: keep,
+            title: titleCtrl.text.trim(),
+            category: category,
+            author: resolvedAuthor,
+            authorId: chosenAuthorId,
+            summary: autoSummary,
+            content: contentCtrl.text.trim(),
+            updatedAt: dateStr,
+            imagePath: resolvedPhotos.isEmpty ? null : resolvedPhotos.first,
+            imagePaths: resolvedPhotos,
+            spaceOwner: spaceOwner,
+          ));
+        } else {
+          state.updateHeritageArticle(existing.copyWith(
+            title: titleCtrl.text.trim(),
+            category: category,
+            author: resolvedAuthor,
+            authorId: chosenAuthorId,
+            summary: autoSummary,
+            content: contentCtrl.text.trim(),
+            updatedAt: dateStr,
+            imagePath: resolvedPhotos.isEmpty ? null : resolvedPhotos.first,
+            clearImage: resolvedPhotos.isEmpty,
+            imagePaths: resolvedPhotos.isEmpty ? null : resolvedPhotos,
+            spaceOwner: spaceOwner,
+            occasions: keep,
+          ));
+        }
+        // One văn khấn per occasion: take it off any other.
+        for (final o in keep) {
+          state.assignPrayer(articleId, o);
+        }
+        return true;
+      },
+      builder: (pageCtx, setFormState) => [
+        HubFormSection(
+          title: 'Thông tin bài viết',
+          children: [
+            TextField(
+              controller: titleCtrl,
+              minLines: 2,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Tiêu đề bài viết',
+                alignLabelWithHint: true,
+              ),
+            ),
+            ...metaFields(pageCtx, setFormState),
+          ],
         ),
+        ...occasionsBlock(pageCtx, setFormState),
+        const SizedBox(height: HubSpacing.md),
+        HubFormSection(
+          title: 'Nội dung',
+          children: [
+            TextField(
+              controller: contentCtrl,
+              minLines: 12,
+              maxLines: 26,
+              decoration: const InputDecoration(
+                alignLabelWithHint: true,
+              ),
+            ),
+            const SizedBox(height: HubSpacing.xs),
+            ...placeholderChips(pageCtx),
+          ],
+        ),
+        const SizedBox(height: HubSpacing.md),
+        photosSection(pageCtx, setFormState),
       ],
+      // Màn rộng (web, máy tính): trang viết toàn màn, chữ to, khung nội dung
+      // cao hết màn; thông tin, dịp và ảnh ở cột phải.
+      wideBuilder: (pageCtx, setFormState) => (
+        main: [
+          ...placeholderChips(pageCtx),
+          const SizedBox(height: HubSpacing.sm),
+          // Trang giấy: tiêu đề và nội dung trên nền trắng, chữ to dễ đọc.
+          Expanded(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 920),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Theme.of(pageCtx).colorScheme.surface,
+                    borderRadius: HubRadius.lgAll,
+                    border: Border.all(color: AppTheme.divider(pageCtx)),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      HubSpacing.xl,
+                      HubSpacing.lg,
+                      HubSpacing.xl,
+                      HubSpacing.md,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(
+                          controller: titleCtrl,
+                          minLines: 1,
+                          maxLines: 2,
+                          style: HubText.title(pageCtx).copyWith(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                          ),
+                          decoration: const InputDecoration(
+                            hintText: 'Tiêu đề bài viết',
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            filled: false,
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: HubSpacing.sm,
+                          ),
+                          child: Divider(
+                            height: 1,
+                            color: AppTheme.divider(pageCtx),
+                          ),
+                        ),
+                        Expanded(
+                          child: TextField(
+                            controller: contentCtrl,
+                            expands: true,
+                            minLines: null,
+                            maxLines: null,
+                            textAlignVertical: TextAlignVertical.top,
+                            keyboardType: TextInputType.multiline,
+                            style: const TextStyle(fontSize: 18, height: 1.6),
+                            decoration: const InputDecoration(
+                              hintText: 'Viết nội dung bài ở đây...',
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              filled: false,
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+        side: [
+          HubFormSection(
+            title: 'Thông tin bài viết',
+            children: [
+              ...metaFields(pageCtx, setFormState).skip(1),
+            ],
+          ),
+          ...occasionsBlock(pageCtx, setFormState),
+          const SizedBox(height: HubSpacing.md),
+          photosSection(pageCtx, setFormState),
+        ],
+      ),
     );
   }
 
@@ -997,6 +1101,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
                   ),
                 ),
           appBar: AppBar(
+            leading: hubDetailLeading(context),
             title: Text(article.category),
             actions: [
               IconButton(

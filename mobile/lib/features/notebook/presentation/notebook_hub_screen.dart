@@ -1441,14 +1441,9 @@ class _LoansModuleViewState extends State<_LoansModuleView> {
     final dueLoans = loans.where((l) => !l.isSettled && l.monthlyPayment > 0).toList()
       ..sort((a, b) => a.dueDay.compareTo(b.dueDay));
     void closeDetail() => setState(() => _selectedLoanId = null);
-    void open(LoanRecord loan) {
-      if (!showPanel) {
-        _showLoanDetailSheet(context, state, loan);
-        return;
-      }
-      setState(() => _selectedLoanId = loan.id);
-      _loanPanelFocus.requestFocus();
-    }
+    // Chi tiết luôn mở thành hộp giữa màn (cùng kiểu với các mục khác).
+    // Khung phải hẹp (320-360px) không đủ chỗ cho số tiền dài.
+    void open(LoanRecord loan) => _showLoanDetailSheet(context, state, loan);
 
     Widget row(LoanRecord loan) {
       final orig = loan.originalAmount > 0 ? loan.originalAmount : loan.remainingAmount;

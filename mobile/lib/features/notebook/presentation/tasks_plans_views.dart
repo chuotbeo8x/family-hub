@@ -1074,8 +1074,9 @@ void _openPlanDetail(BuildContext context, FamilyHubState state, FamilyPlan plan
 /// Opens a plan's page (from Hôm nay, Lịch…).
 void openPlanDetail(BuildContext context, FamilyHubState state, String planId) {
   HubHaptics.selection();
-  Navigator.of(context).push(
-    HubPageRoute<void>(builder: (_) => _PlanDetailPage(state: state, planId: planId)),
+  openHubItemDetail<void>(
+    context,
+    (_) => _PlanDetailPage(state: state, planId: planId),
   );
 }
 
@@ -1555,6 +1556,7 @@ class _PlanDetailPageState extends State<_PlanDetailPage> {
 
         return Scaffold(
           appBar: AppBar(
+            leading: hubDetailLeading(context),
             title: const Text('Kế hoạch'),
             actions: [
               if (canEdit && plan.steps.length > 1)

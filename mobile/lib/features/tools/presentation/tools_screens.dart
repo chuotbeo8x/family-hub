@@ -523,10 +523,12 @@ class WheelScreen extends StatefulWidget {
 }
 
 class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStateMixin {
+  static const _maxOptions = 16;
   late final AnimationController _spin =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 3200));
   final _rnd = math.Random();
-  final _ctrl = TextEditingController();
+  // Mỗi lựa chọn một ô riêng (dễ thấy, dễ sửa hơn một ô gõ dấu phẩy).
+  final List<TextEditingController> _fields = [];
   double _from = 0;
   double _to = 0;
   String? _result;
@@ -539,25 +541,56 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
     if (!_loaded) {
       _loaded = true;
       _options = FamilyHubScope.of(context).wheelOptions;
-      _ctrl.text = _options.join(', ');
+      _resetFields(_options);
+    }
+  }
+
+  void _resetFields(List<String> values) {
+    for (final c in _fields) {
+      c.dispose();
+    }
+    _fields
+      ..clear()
+      ..addAll(values.map((v) => TextEditingController(text: v)));
+    // Luôn có ít nhất 2 ô trống để gõ, không điền sẵn.
+    while (_fields.length < 2) {
+      _fields.add(TextEditingController());
     }
   }
 
   @override
   void dispose() {
     _spin.dispose();
-    _ctrl.dispose();
+    for (final c in _fields) {
+      c.dispose();
+    }
     super.dispose();
   }
 
   double get _angle => _from + (_to - _from) * Curves.easeOutCubic.transform(_spin.value);
 
-  void _setText(String text) {
+  void _sync() {
     setState(() {
-      _options = parseNames(text).take(16).toList();
+      _options = _fields
+          .map((c) => c.text.trim())
+          .where((t) => t.isNotEmpty)
+          .take(_maxOptions)
+          .toList();
       _result = null;
     });
     FamilyHubScope.of(context).setWheelOptions(_options);
+  }
+
+  void _addField() {
+    if (_fields.length >= _maxOptions) return;
+    setState(() => _fields.add(TextEditingController()));
+  }
+
+  void _removeField(int i) {
+    final c = _fields.removeAt(i);
+    c.dispose();
+    if (_fields.length < 2) _fields.add(TextEditingController());
+    _sync();
   }
 
   void _go() {
@@ -582,89 +615,223 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
     });
   }
 
+  Widget _wheel(BuildContext context, bool ready) {
+    return AspectRatio(
+      aspectRatio: 1,
+      child: Stack(
+        alignment: Alignment.topCenter,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: HubClickable(
+              borderRadius: HubRadius.pillAll,
+              onTap: _go,
+              child: AnimatedBuilder(
+                animation: _spin,
+                builder: (ctx, _) => CustomPaint(
+                  size: Size.infinite,
+                  painter: _WheelPainter(
+                    options: ready ? _options : const [],
+                    angle: _angle,
+                    textColor: Colors.white,
+                    empty: AppTheme.surfaceSecondary(context),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Icon(Icons.arrow_drop_down_rounded, size: 48, color: AppTheme.ink(context)),
+        ],
+      ),
+    );
+  }
+
+  Widget _resultAndButton(BuildContext context, bool ready) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Text(
+            !ready
+                ? 'Nhập ít nhất 2 lựa chọn'
+                : (_result == null ? 'Chạm vòng quay hoặc bấm Quay' : 'Kết quả: $_result'),
+            style: _result == null ? HubText.bodySmall(context) : HubText.display(context),
+            textAlign: TextAlign.center,
+          ),
+        ),
+        HubGap.md,
+        FilledButton.icon(
+          style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 52)),
+          icon: const Icon(Icons.refresh_rounded),
+          label: const Text('Quay'),
+          onPressed: ready ? _go : null,
+        ),
+      ],
+    );
+  }
+
+  Widget _optionsCard(BuildContext context, List<String> dishes) {
+    // Chấm màu của ô thứ i khớp với màu lát thứ i trên vòng quay (chỉ tính
+    // các ô đã có chữ).
+    var filled = 0;
+    final n = _options.length;
+    return SoftSurfaceCard(
+      padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.sm, HubSpacing.xs, HubSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: HubSpacing.sm),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Các lựa chọn',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: HubText.title(context).copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                Text('${_options.length}/$_maxOptions', style: HubText.caption(context)),
+              ],
+            ),
+          ),
+          HubGap.xs,
+          for (var i = 0; i < _fields.length; i++)
+            Builder(builder: (_) {
+              final hasText = _fields[i].text.trim().isNotEmpty;
+              final colorIndex = hasText ? filled++ : -1;
+              final dot = colorIndex < 0 || colorIndex >= n
+                  ? AppTheme.divider(context)
+                  : _WheelPainter.colorAt(colorIndex, n);
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: HubSpacing.sm),
+                    Expanded(
+                      child: TextField(
+                        key: ValueKey('wheel_option_$i'),
+                        controller: _fields[i],
+                        textCapitalization: TextCapitalization.sentences,
+                        textInputAction: TextInputAction.next,
+                        onChanged: (_) => _sync(),
+                        onSubmitted: (_) {
+                          if (i == _fields.length - 1) _addField();
+                        },
+                        decoration: InputDecoration(
+                          hintText: 'Lựa chọn ${i + 1}',
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Bỏ lựa chọn này',
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                      color: AppTheme.muted(context),
+                      onPressed: () => _removeField(i),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          HubGap.xs,
+          Padding(
+            padding: const EdgeInsets.only(right: HubSpacing.sm),
+            child: Wrap(
+              spacing: HubSpacing.xs,
+              runSpacing: HubSpacing.xs,
+              children: [
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.add_rounded, size: 20),
+                  label: const Text('Thêm lựa chọn'),
+                  onPressed: _fields.length >= _maxOptions ? null : _addField,
+                ),
+                if (dishes.length >= 2)
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.restaurant_rounded, size: 18),
+                    label: const Text('Hôm nay ăn gì'),
+                    onPressed: () {
+                      final pick = ([...dishes]..shuffle()).take(8).toList();
+                      setState(() => _resetFields(pick));
+                      _sync();
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final dishes = state.dishes.map((d) => d.name).toList();
     final ready = _options.length >= 2;
+    final wide = context.hubUsesSplitView;
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
       appBar: AppBar(title: const Text('Vòng quay')),
-      body: ListView(
-        physics: AppTheme.scrollPhysics,
-        padding: hubPagePadding(context, top: 8, bottom: HubSpacing.xl),
-        children: [
-          TextField(
-            controller: _ctrl,
-            minLines: 1,
-            maxLines: 3,
-            textCapitalization: TextCapitalization.sentences,
-            onChanged: _setText,
-            decoration: const InputDecoration(labelText: 'Các lựa chọn, cách nhau bằng dấu phẩy'),
-          ),
-          if (dishes.length >= 2) ...[
-            HubGap.xs,
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ActionChip(
-                avatar: const Icon(Icons.restaurant_rounded, size: 18),
-                label: const Text('Hôm nay ăn gì'),
-                onPressed: () {
-                  final pick = ([...dishes]..shuffle()).take(8).join(', ');
-                  _ctrl.text = pick;
-                  _setText(pick);
-                },
-              ),
-            ),
-          ],
-          HubGap.md,
-          AspectRatio(
-            aspectRatio: 1,
-            child: Stack(
-              alignment: Alignment.topCenter,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 14),
-                  child: HubClickable(
-                    borderRadius: HubRadius.pillAll,
-                    onTap: _go,
-                    child: AnimatedBuilder(
-                      animation: _spin,
-                      builder: (ctx, _) => CustomPaint(
-                        size: Size.infinite,
-                        painter: _WheelPainter(
-                          options: ready ? _options : const [],
-                          angle: _angle,
-                          textColor: Colors.white,
-                          empty: AppTheme.surfaceSecondary(context),
+      body: wide
+          // Màn rộng: vòng quay bên trái, danh sách lựa chọn bên phải.
+          ? Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1120),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        physics: AppTheme.scrollPhysics,
+                        padding: const EdgeInsets.fromLTRB(
+                            HubSpacing.lg, HubSpacing.sm, HubSpacing.lg, HubSpacing.xl),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 520),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _wheel(context, ready),
+                                HubGap.md,
+                                _resultAndButton(context, ready),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                    SizedBox(
+                      width: 400,
+                      child: SingleChildScrollView(
+                        physics: AppTheme.scrollPhysics,
+                        padding: const EdgeInsets.fromLTRB(
+                            0, HubSpacing.sm, HubSpacing.lg, HubSpacing.xl),
+                        child: _optionsCard(context, dishes),
+                      ),
+                    ),
+                  ],
                 ),
-                Icon(Icons.arrow_drop_down_rounded, size: 48, color: AppTheme.ink(context)),
+              ),
+            )
+          : ListView(
+              physics: AppTheme.scrollPhysics,
+              padding: hubPagePadding(context, top: 8, bottom: HubSpacing.xl),
+              children: [
+                _wheel(context, ready),
+                HubGap.md,
+                _resultAndButton(context, ready),
+                HubGap.lg,
+                _optionsCard(context, dishes),
               ],
             ),
-          ),
-          HubGap.md,
-          Center(
-            child: Text(
-              !ready
-                  ? 'Nhập ít nhất 2 lựa chọn'
-                  : (_result == null ? 'Chạm vòng quay hoặc bấm Quay' : 'Kết quả: $_result'),
-              style: _result == null ? HubText.bodySmall(context) : HubText.display(context),
-              textAlign: TextAlign.center,
-            ),
-          ),
-          HubGap.md,
-          FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 52)),
-            icon: const Icon(Icons.refresh_rounded),
-            label: const Text('Quay'),
-            onPressed: ready ? _go : null,
-          ),
-        ],
-      ),
     );
   }
 }
@@ -685,6 +852,12 @@ class _WheelPainter extends CustomPainter {
     Color(0xFF0D9488),
   ];
 
+  /// Màu lát thứ [i] khi vòng có [n] lát (giống hệt lúc vẽ).
+  static Color colorAt(int i, int n) {
+    if (i == n - 1 && n > 1 && i % _colors.length == 0) return _colors[1];
+    return _colors[i % _colors.length];
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final r = math.min(size.width, size.height) / 2;
@@ -700,9 +873,8 @@ class _WheelPainter extends CustomPainter {
     for (var i = 0; i < n; i++) {
       // Segment i starts at the top (−π/2) and goes clockwise.
       final start = -math.pi / 2 + angle + i * seg;
-      paint.color = _colors[i % _colors.length];
       // Last slice must not share a colour with the first one.
-      if (i == n - 1 && n > 1 && i % _colors.length == 0) paint.color = _colors[1];
+      paint.color = colorAt(i, n);
       canvas.drawArc(Rect.fromCircle(center: c, radius: r), start, seg, true, paint);
       final mid = start + seg / 2;
       canvas.save();

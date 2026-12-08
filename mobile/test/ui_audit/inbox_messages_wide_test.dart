@@ -185,16 +185,18 @@ void main() {
     setViewport(t, const Size(1440, 900));
     await pumpInbox(t, state, initialTab: 2);
 
-    expect(find.byType(HubListDetail), findsOneWidget);
-    final divX = t.getRect(find.byType(VerticalDivider)).left;
-    expect(divX, closeTo(500, 2));
-
+    // Hai cột ngang hàng, cùng mép trên.
     final leftRect = t.getRect(find.textContaining('Duyệt nhận hồ sơ thành viên'));
     final rightRect = t.getRect(find.text('Lời mời (2)'));
-    expect(leftRect.right, lessThan(divX));
-    expect(rightRect.left, greaterThan(divX));
-    expect(leftRect.left, lessThan(rightRect.left));
-    expect(t.getRect(find.text('Lễ Giỗ Tổ Đại Tộc')).left, greaterThan(divX));
+    expect(leftRect.right, lessThan(rightRect.left));
+    expect(leftRect.top, closeTo(rightRect.top, 2));
+    expect(t.getRect(find.text('Lễ Giỗ Tổ Đại Tộc')).left, greaterThan(leftRect.right));
+
+    // Bấm lời mời: mở hộp chi tiết giữa màn, không đẩy sang trang mới.
+    await t.tap(find.text('Lễ Giỗ Tổ Đại Tộc'));
+    await t.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('390x844 tab Tin nhan: giu 1 cot don va bam de push ConversationScreen', (t) async {

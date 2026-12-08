@@ -71,6 +71,60 @@ class HubPageRoute<T> extends PageRouteBuilder<T> {
         );
 }
 
+/// Đánh dấu một trang chi tiết đang nằm trong hộp giữa màn (máy tính),
+/// để AppBar của nó dùng nút đóng (X) thay cho mũi tên quay lại.
+class HubDetailDialogScope extends InheritedWidget {
+  const HubDetailDialogScope({super.key, required super.child});
+
+  static bool isIn(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<HubDetailDialogScope>() !=
+      null;
+
+  @override
+  bool updateShouldNotify(HubDetailDialogScope oldWidget) => false;
+}
+
+/// Nút đầu AppBar của trang chi tiết: X khi ở trong hộp, mặc định khi là
+/// trang riêng.
+Widget? hubDetailLeading(BuildContext context) =>
+    HubDetailDialogScope.isIn(context) ? const CloseButton() : null;
+
+/// Mở chi tiết một mục (thiết bị, xe, bài viết, kế hoạch...).
+/// Máy tính (từ 840px): hộp lớn giữa màn, vẫn thấy thanh bên phía sau,
+/// giống mọi hộp chi tiết khác. Màn hẹp hơn: trang riêng như cũ.
+Future<T?> openHubItemDetail<T>(
+  BuildContext context,
+  WidgetBuilder builder, {
+  double maxWidth = 760,
+}) {
+  if (context.hubUsesDialogOverlay) {
+    final height = math.min(MediaQuery.sizeOf(context).height * 0.9, 960.0);
+    return showHubAdaptiveSheet<T>(
+      context: context,
+      dialogMaxWidth: maxWidth,
+      dialogMaxHeight: height,
+      builder: (dialogCtx) => HubDetailDialogScope(
+        child: SizedBox(
+          height: height,
+          // Lề trang tính theo bề rộng của hộp, không theo cả cửa sổ.
+          child: LayoutBuilder(
+            builder: (layoutCtx, constraints) => HubLayoutScope(
+              availableWidth: constraints.maxWidth,
+              child: MediaQuery(
+                data: MediaQuery.of(layoutCtx).copyWith(
+                  size: Size(constraints.maxWidth, height),
+                ),
+                child: Builder(builder: builder),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+  return Navigator.of(context).push(HubPageRoute<T>(builder: builder));
+}
+
 /// Standardized floating SnackBar with optional icon and one action button:
 /// "Hoàn tác" via [onUndo], or any other action (e.g. "Thử lại") via
 /// [actionLabel] + [onAction].
@@ -1209,8 +1263,14 @@ class HubFormSection extends StatelessWidget {
   }
 }
 
+/// Bố cục trình soạn thảo trên màn rộng: [main] là cột viết (được cao hết
+/// màn, có thể chứa `Expanded`), [side] là cột thông tin bên phải (cuộn).
+typedef HubFormWideLayout = ({List<Widget> main, List<Widget> side});
+
 /// Opens a full-screen, keyboard-friendly Material 3 form page instead of a cramped AlertDialog.
 /// [onSave] returns true to close the form page, or false to keep it open on validation error.
+/// [wideBuilder]: từ 840px, mở trang soạn thảo toàn màn hai cột thay cho hộp
+/// thoại (dùng cho bài viết dài). Màn hẹp vẫn dùng [builder].
 Future<void> openFullScreenForm({
   required BuildContext context,
   required String title,
@@ -1226,8 +1286,28 @@ Future<void> openFullScreenForm({
   required List<Widget> Function(
           BuildContext pageContext, StateSetter setFormState)
       builder,
+  HubFormWideLayout Function(BuildContext pageContext, StateSetter setFormState)?
+      wideBuilder,
 }) {
   final width = MediaQuery.sizeOf(context).width;
+  if (width >= HubBreakpoints.expanded && wideBuilder != null) {
+    return Navigator.of(context).push(
+      HubPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (routeCtx) => _FullScreenFormScaffold(
+          title: title,
+          saveLabel: saveLabel,
+          accentColor: accentColor,
+          deleteLabel: deleteLabel,
+          onDelete: onDelete,
+          extraBottomActions: extraBottomActions,
+          onSave: onSave,
+          builder: builder,
+          wideBuilder: wideBuilder,
+        ),
+      ),
+    );
+  }
   if (width >= HubBreakpoints.expanded) {
     return showDialog<void>(
       context: context,
@@ -1294,6 +1374,9 @@ class _FullScreenFormScaffold extends StatefulWidget {
   final List<Widget> Function(
           BuildContext pageContext, StateSetter setFormState)
       builder;
+  final HubFormWideLayout Function(
+          BuildContext pageContext, StateSetter setFormState)?
+      wideBuilder;
   final bool asDialog;
 
   const _FullScreenFormScaffold({
@@ -1305,6 +1388,7 @@ class _FullScreenFormScaffold extends StatefulWidget {
     this.extraBottomActions,
     required this.onSave,
     required this.builder,
+    this.wideBuilder,
     this.asDialog = false,
   });
 
@@ -1403,6 +1487,131 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
     }
   }
 
+  Widget _deleteButton(BuildContext context) => OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppTheme.loveRoseDark,
+          side: BorderSide(
+            color: AppTheme.loveRose.withValues(alpha: 0.45),
+          ),
+          minimumSize: const Size(double.infinity, 48),
+        ),
+        icon: const Icon(Icons.delete_outline_rounded, size: 20),
+        label: Text(widget.deleteLabel ?? 'Xoá mục này'),
+        onPressed: () {
+          final navigator = Navigator.of(context);
+          deleteWithUndo(
+            context,
+            state: FamilyHubScope.of(context),
+            message: 'Đã xoá.',
+            delete: () => widget.onDelete!(),
+          );
+          navigator.pop();
+        },
+      );
+
+  /// Trang soạn thảo hai cột cho màn rộng: viết bên trái (cao hết màn),
+  /// thông tin bên phải; nút Lưu luôn ở góc trên.
+  Widget _buildWide(BuildContext context, List<Widget> extras) {
+    final layout = widget.wideBuilder!(context, _formSetState);
+    final color = AppTheme.readableOnWhiteText(
+      Theme.of(context).colorScheme.primary,
+    );
+    final width = MediaQuery.sizeOf(context).width;
+    final sideWidth = width >= HubBreakpoints.large ? 380.0 : 320.0;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave();
+      },
+      child: HubEscShortcut(
+        enabled: true,
+        onEscape: _confirmLeave,
+        child: Scaffold(
+          appBar: AppBar(
+            leading: CloseButton(onPressed: _confirmLeave),
+            title: Text(widget.title),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: HubSpacing.md),
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: color,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(120, 44),
+                  ),
+                  onPressed: _saving ? null : _handleSave,
+                  icon: _saving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.check_rounded, size: 20),
+                  label: Text(widget.saveLabel),
+                ),
+              ),
+            ],
+          ),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1360),
+              child: Row(
+                key: _bodyKey,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        HubSpacing.lg,
+                        HubSpacing.sm,
+                        HubSpacing.lg,
+                        HubSpacing.lg,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: layout.main,
+                      ),
+                    ),
+                  ),
+                  VerticalDivider(width: 1, color: AppTheme.divider(context)),
+                  SizedBox(
+                    width: sideWidth,
+                    child: SingleChildScrollView(
+                      physics: AppTheme.scrollPhysics,
+                      padding: const EdgeInsets.fromLTRB(
+                        HubSpacing.md,
+                        HubSpacing.sm,
+                        HubSpacing.md,
+                        HubSpacing.lg,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ...layout.side,
+                          if (extras.isNotEmpty) ...[
+                            HubGap.lg,
+                            ...extras,
+                          ],
+                          if (widget.onDelete != null) ...[
+                            HubGap.xl,
+                            _deleteButton(context),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // The save button is the screen's primary action: same theme colour on
@@ -1411,6 +1620,7 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
       Theme.of(context).colorScheme.primary,
     );
     final extras = widget.extraBottomActions?.call(context, _formSetState) ?? const [];
+    if (widget.wideBuilder != null) return _buildWide(context, extras);
     final isMedium = !widget.asDialog &&
         MediaQuery.sizeOf(context).width >= HubBreakpoints.medium;
 
@@ -1425,27 +1635,7 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
         ],
         if (widget.onDelete != null) ...[
           HubGap.xl,
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppTheme.loveRoseDark,
-              side: BorderSide(
-                color: AppTheme.loveRose.withValues(alpha: 0.45),
-              ),
-              minimumSize: const Size(double.infinity, 48),
-            ),
-            icon: const Icon(Icons.delete_outline_rounded, size: 20),
-            label: Text(widget.deleteLabel ?? 'Xoá mục này'),
-            onPressed: () {
-              final navigator = Navigator.of(context);
-              deleteWithUndo(
-                context,
-                state: FamilyHubScope.of(context),
-                message: 'Đã xoá.',
-                delete: () => widget.onDelete!(),
-              );
-              navigator.pop();
-            },
-          ),
+          _deleteButton(context),
         ],
       ],
     );

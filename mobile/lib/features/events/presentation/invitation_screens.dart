@@ -17,10 +17,9 @@ import '../../../core/utils/hub_clock.dart';
 // who has not answered, nudges them, then locks the numbers.
 
 Future<void> openInvitation(BuildContext context, String invitationId) {
-  return Navigator.of(context).push(
-    HubPageRoute<void>(
-      builder: (_) => InvitationScreen(invitationId: invitationId),
-    ),
+  return openHubItemDetail<void>(
+    context,
+    (_) => InvitationScreen(invitationId: invitationId),
   );
 }
 
@@ -85,7 +84,10 @@ class InvitationScreen extends StatelessWidget {
     final inv = state.invitationById(invitationId);
     if (inv == null || inv.cancelled) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Lời mời')),
+        appBar: AppBar(
+        leading: hubDetailLeading(context),
+        title: const Text('Lời mời'),
+      ),
         body: const HubEmptyState(
           icon: Icons.event_busy_rounded,
           title: 'Lời mời đã huỷ',
@@ -107,7 +109,10 @@ class InvitationScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
-      appBar: AppBar(title: const Text('Lời mời')),
+      appBar: AppBar(
+        leading: hubDetailLeading(context),
+        title: const Text('Lời mời'),
+      ),
       body: ListView(
         physics: AppTheme.scrollPhysics,
         padding: const EdgeInsets.fromLTRB(

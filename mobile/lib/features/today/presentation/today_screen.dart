@@ -182,7 +182,10 @@ class _TodayScreenState extends State<TodayScreen> {
     FamilyHubState state,
     CareSuggestion suggestion,
   ) {
-    final msgCtrl = TextEditingController(text: suggestion.suggestedMessage);
+    // Để trống cho người gửi tự viết; câu gợi ý theo ngữ cảnh nằm dưới ô,
+    // bấm vào mới điền (không điền sẵn hộ).
+    final msgCtrl = TextEditingController();
+    final hint = suggestion.suggestedMessage.trim();
     final displayPhone = state.maskPhone(suggestion.phone);
     openFullScreenForm(
       context: context,
@@ -284,10 +287,53 @@ class _TodayScreenState extends State<TodayScreen> {
               minLines: 6,
               maxLines: 12,
               autofocus: true,
+              textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
                 alignLabelWithHint: true,
+                hintText: 'Viết vài lời hỏi thăm...',
               ),
             ),
+            if (hint.isNotEmpty) ...[
+              const SizedBox(height: HubSpacing.sm),
+              Text('Gợi ý, bấm để dùng', style: HubText.caption(pageCtx)),
+              const SizedBox(height: HubSpacing.xxs),
+              HubClickable(
+                borderRadius: HubRadius.mdAll,
+                onTap: () {
+                  msgCtrl.value = TextEditingValue(
+                    text: hint,
+                    selection: TextSelection.collapsed(offset: hint.length),
+                  );
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(HubSpacing.sm),
+                  decoration: BoxDecoration(
+                    color: AppTheme.loveRose.withValues(alpha: 0.08),
+                    borderRadius: HubRadius.mdAll,
+                    border: Border.all(
+                      color: AppTheme.loveRose.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.format_quote_rounded,
+                        size: 20,
+                        color: AppTheme.loveRoseDark,
+                      ),
+                      const SizedBox(width: HubSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          hint,
+                          style: const TextStyle(fontSize: HubFontSize.body),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ],

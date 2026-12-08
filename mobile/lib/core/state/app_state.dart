@@ -9788,7 +9788,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         if (weather.isExtremeCold) {
           reasons.add('Ở $place hôm nay rét đậm ${weather.tempC.round()}°C');
           customMsg =
-              '${pron.targetCall} ơi, ở $place đang rét đậm ${weather.tempC.round()}°C, ${pron.targetCall.toLowerCase()} nhớ giữ ấm và tắm sớm nhé ạ!';
+              '${pron.targetCall} ơi, ở $place đang rét đậm ${weather.tempC.round()}°C, ${_kinWord(pron.targetCall)} nhớ giữ ấm và tắm sớm nhé ạ!';
         } else if (weather.isExtremeHeat) {
           reasons.add('Ở $place hôm nay nắng nóng ${weather.tempC.round()}°C');
           customMsg =
@@ -9809,7 +9809,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             ? 'Hôm nay là sinh nhật ${p.name}'
             : 'Còn $bdayIn ngày nữa là sinh nhật ${p.name}');
         customMsg ??=
-            'Chúc mừng sinh nhật ${pron.targetCall}! Chúc ${pron.targetCall.toLowerCase()} luôn mạnh khỏe, bình an và nhiều niềm vui ạ!';
+            'Chúc mừng sinh nhật ${pron.targetCall}! Chúc ${_kinWord(pron.targetCall)} luôn mạnh khỏe, bình an và nhiều niềm vui ạ!';
       }
 
       // 3. Upcoming Clan Anniversary within 0-5 days (for Clan head / elders)
@@ -9875,7 +9875,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         reasons.add(
             'Còn ${pendingMedsForPerson.length} cữ thuốc hôm nay chưa đánh dấu uống');
         customMsg ??=
-            '${pron.targetCall} ơi nhớ uống ${pendingMedsForPerson.first.title} đúng giờ nhé ạ!';
+            '${pron.targetCall} ơi, ${_kinWord(pron.targetCall)} nhớ uống thuốc đúng giờ nhé. ${_capitalizeFirst(pron.selfPronoun)} mong ${_kinWord(pron.targetCall)} luôn khỏe.';
       }
 
       // 7. Cadence Overdue + Distance awareness (General Rule!)
@@ -9914,8 +9914,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         phone: p.phone,
         province: provObj?.name ?? p.province,
         reason: '${reasons.join(' • ')}.',
+        // Lời gửi vào Hộp thư: hỏi thăm ngắn, không hứa gọi điện.
         suggestedMessage: customMsg ??
-            '${pron.targetCall} ơi dạo này sức khỏe thế nào ạ? Tối rảnh ${pron.selfPronoun} gọi điện hỏi thăm ${pron.targetCall.toLowerCase()} nhé!',
+            '${pron.targetCall} ơi, dạo này ${_kinWord(pron.targetCall)} có khỏe không ạ? ${_capitalizeFirst(pron.selfPronoun)} nhớ ${_kinWord(pron.targetCall)} lắm.',
         contextTag: contactedToday ? 'Đã hỏi thăm' : tag,
         priorityScore: score,
         distanceKm: distKm,
@@ -17776,4 +17777,14 @@ class FamilyHubScope extends InheritedNotifier<FamilyHubState> {
         .dependOnInheritedWidgetOfExactType<FamilyHubScope>()
         ?.notifier;
   }
+}
+
+String _capitalizeFirst(String s) =>
+    s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+/// "Mẹ Lan" -> "mẹ": chỉ lấy từ xưng hô, không viết thường tên người.
+String _kinWord(String call) {
+  const kin = {'mẹ', 'bố', 'ông', 'bà', 'bác', 'chú', 'cô', 'em', 'anh', 'con'};
+  final first = call.trim().split(RegExp(r'\s+')).first.toLowerCase();
+  return kin.contains(first) ? first : call;
 }

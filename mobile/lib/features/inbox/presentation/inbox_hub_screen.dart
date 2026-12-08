@@ -1482,24 +1482,37 @@ class _InboxHubScreenState extends State<InboxHubScreen> {
       );
     }
 
-    return HubListDetail(
-      expandedListWidth: 420,
-      largeListWidth: 500,
-      listBuilder: (_, __) => ListView(
-        physics: AppTheme.scrollPhysics,
-        padding: const EdgeInsets.fromLTRB(
-          HubSpacing.md,
-          4,
-          HubSpacing.md,
-          28,
-        ),
-        children: approvalWidgets,
+    // Màn rộng: hai cột ngang hàng (Cần duyệt | Lời mời) trong khung giữa.
+    // Bấm một mục thì mở hộp chi tiết giữa màn như mọi nơi khác.
+    return SingleChildScrollView(
+      physics: AppTheme.scrollPhysics,
+      padding: const EdgeInsets.fromLTRB(
+        HubSpacing.lg,
+        HubSpacing.xs,
+        HubSpacing.lg,
+        28,
       ),
-      detailPane: Builder(
-        builder: (detailCtx) => ListView(
-          physics: AppTheme.scrollPhysics,
-          padding: hubPagePadding(detailCtx, top: 4, bottom: 28),
-          children: inviteWidgets,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1120),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: approvalWidgets,
+                ),
+              ),
+              const SizedBox(width: HubSpacing.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: inviteWidgets,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

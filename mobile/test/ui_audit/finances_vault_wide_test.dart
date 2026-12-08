@@ -238,10 +238,13 @@ void main() {
     final loan = state.loansForSpace().first;
     await t.tap(find.text(loan.title).first);
     await t.pumpAndSettle();
-    expect(find.descendant(of: panel, matching: find.text('Chi tiết khoản vay')), findsOneWidget);
-    expect(find.descendant(of: panel, matching: find.byTooltip('Đóng')), findsOneWidget);
+    // Chi tiết khoản vay mở thành hộp giữa màn (panel hẹp làm chữ bị ép),
+    // panel bên phải vẫn giữ Tổng quan.
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.descendant(of: find.byType(Dialog), matching: find.text(loan.title)), findsOneWidget);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
     expect(find.descendant(of: panel, matching: find.text('Tổng quan vay nợ')), findsOneWidget);
     expect(find.byType(VerticalDivider), findsOneWidget);
   });
