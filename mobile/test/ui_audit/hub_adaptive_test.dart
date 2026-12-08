@@ -1539,7 +1539,7 @@ void main() {
         expect(
           insideLeftRegion(
             t,
-            find.text('GIỮ NẾP NHÀ · NỐI DÒNG HỌ'),
+            find.bySemanticsLabel('Gia Ký, giữ nếp nhà, nối dòng họ'),
             scenario.sidebarWidth,
           ),
           findsOneWidget,
