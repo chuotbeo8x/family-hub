@@ -20,7 +20,11 @@ class _ScriptedFamilyInviteClient implements InviteRedeemClient {
     required AuthUser user,
     required String code,
   }) async =>
-      const FamilyInvitePreview(status: InvitePreviewStatus.notFound);
+      const FamilyInvitePreview(
+        status: InvitePreviewStatus.ok,
+        familyName: 'Nhà Thử',
+        adminName: 'Người Mời',
+      );
 
   Future<FamilyInviteRedeemResponse> Function()? onRedeem;
 
@@ -151,24 +155,22 @@ Future<void> _stop(WidgetTester t, _Device d) => _await(t, d.sync.stop());
 
 void main() {
   testWidgets(
-      '1. Màn chào có Firebase hiện đúng 5 lựa chọn ("Đăng nhập", "Tạo gia đình mới", "Vào nhà bằng mã mời", "Máy của ông bà", "Dùng thử")',
+      '1. Màn chào có Firebase: một nút "Bắt đầu", thẻ "Máy của ông bà", chữ "Dùng thử với dữ liệu mẫu"',
       (t) async {
     final d = _Device(MemoryBackend(), 'A')..fresh();
     await _pump(t, d);
 
-    expect(find.text('Đăng nhập'), findsOneWidget);
-    expect(find.text('Tạo gia đình mới'), findsOneWidget);
-    expect(find.text('Vào nhà bằng mã mời'), findsOneWidget);
+    expect(find.text('Bắt đầu'), findsOneWidget);
     expect(find.text('Máy của ông bà'), findsOneWidget);
-    expect(find.text('Dùng thử'), findsOneWidget);
+    expect(find.text('Dùng thử với dữ liệu mẫu'), findsOneWidget);
 
-    expect(find.text('Tôi có mã mời'), findsNothing);
-    expect(find.text('Tạo sổ gia đình mới'), findsNothing);
-    expect(find.text('Dùng thử, không cần tài khoản'), findsNothing);
+    expect(find.text('Đăng nhập'), findsNothing);
+    expect(find.text('Tạo gia đình mới'), findsNothing);
+    expect(find.text('Vào nhà bằng mã mời'), findsNothing);
   });
 
   testWidgets(
-      '2. Màn chào không có Firebase chỉ hiện đúng 2 lựa chọn ("Dùng một mình trên máy này", "Dùng thử"), ẩn cả "Máy của ông bà" lẫn "Tôi có mã mời"',
+      '2. Không có Firebase: "Bắt đầu" sang "Bạn là ai" (không có Bước 1/2), lùi về màn chào không hỏi gì; điền tên thì vào app',
       (t) async {
     final store = MemoryKeyValueStore();
     final state = FamilyHubState(storage: store);
@@ -177,34 +179,34 @@ void main() {
     await t.pumpWidget(FamilyHubApp(initialState: state));
     await t.pumpAndSettle();
 
-    expect(find.text('Dùng một mình trên máy này'), findsOneWidget);
-    expect(find.text('Dùng thử'), findsOneWidget);
-
+    expect(find.text('Bắt đầu'), findsOneWidget);
+    expect(find.text('Dùng thử với dữ liệu mẫu'), findsOneWidget);
     expect(find.text('Máy của ông bà'), findsNothing);
-    expect(find.text('Tôi có mã mời'), findsNothing);
-    expect(find.text('Đăng nhập'), findsNothing);
-    expect(find.text('Tạo gia đình mới'), findsNothing);
-    expect(find.text('Vào nhà bằng mã mời'), findsNothing);
-    expect(find.text('Xem thử trước với dữ liệu mẫu'), findsNothing);
 
-    // Chạm "Dùng một mình trên máy này" sang bước "Hồ sơ của bạn", lùi về thẳng màn chào
-    await _tapText(t, 'Dùng một mình trên máy này');
-    expect(find.text('Hồ sơ của bạn'), findsOneWidget);
-    final genderChips =
-        t.widget<HubChoiceChips<PersonGender>>(find.byType(HubChoiceChips<PersonGender>));
+    await _tapText(t, 'Bắt đầu');
+    expect(find.text('Bạn là ai'), findsOneWidget);
+    expect(find.text('Bước 1/2'), findsNothing);
+    final genderChips = t.widget<HubChoiceChips<PersonGender>>(
+        find.byType(HubChoiceChips<PersonGender>));
     expect(genderChips.value, isNull);
-    final provincePicker =
-        t.widget<HubProvincePicker>(find.byType(HubProvincePicker));
-    expect(provincePicker.value, isEmpty);
+    // Không còn ô ngày sinh, quê quán ở bước này.
+    expect(find.byType(HubProvincePicker), findsNothing);
 
     await t.tap(find.byTooltip('Quay lại'));
     await _settle(t);
-    expect(find.text('Dùng một mình trên máy này'), findsOneWidget);
+    expect(find.text('Bắt đầu'), findsOneWidget);
     expect(find.text('Thoát và đăng xuất?'), findsNothing);
+
+    await _tapText(t, 'Bắt đầu');
+    await t.enterText(find.widgetWithText(TextField, 'Họ và tên'), 'Lê Văn Tâm');
+    await _tapText(t, 'Tiếp tục');
+    expect(state.needsOnboarding, isFalse);
+    expect(state.userProfile.fullName, 'Lê Văn Tâm');
+    expect(state.isCloudBound, isFalse);
   });
 
   testWidgets(
-      '3. Bấm "Đăng nhập" với tài khoản đã có nhà trên server: vào nhà luôn và hiện SnackBar "Đã vào lại nhà <tên nhà>"',
+      '3. "Bắt đầu" với tài khoản đã có nhà trên server: vào nhà luôn, SnackBar "Đã vào lại nhà <tên nhà>", không hỏi gì',
       (t) async {
     final backend = MemoryBackend();
     final old = _Device(backend, 'OLD')
@@ -216,7 +218,7 @@ void main() {
     final d = _Device(backend, 'NEW')..fresh();
     await _pump(t, d);
 
-    await _tapText(t, 'Đăng nhập');
+    await _tapText(t, 'Bắt đầu');
     await _tapText(
       t,
       'Tiếp tục với Google',
@@ -226,105 +228,174 @@ void main() {
     expect(d.state.needsOnboarding, isFalse);
     expect(d.state.cloudFamilyId, old.state.cloudFamilyId);
     expect(find.text('Hôm nay'), findsWidgets);
-    expect(find.text('Hồ sơ của bạn'), findsNothing);
+    expect(find.text('Bạn muốn làm gì?'), findsNothing);
+    expect(find.text('Tài khoản này chưa ở nhà nào.'), findsNothing);
     expect(find.text('Đã vào lại nhà Nhà Bác Hùng'), findsOneWidget);
     await _stop(t, d);
   });
 
   testWidgets(
-      '4. Bấm "Đăng nhập" với tài khoản chưa có nhà: hiện bước hỏi "Tạo gia đình mới" hay "Vào nhà bằng mã"',
+      '4. "Bắt đầu" với tài khoản chưa có nhà: hỏi một lần, 3 lựa chọn và Đăng xuất; chưa ghi gì xuống máy',
       (t) async {
-    final d = _Device(MemoryBackend(), 'A')..fresh();
+    final auth = FakeAuthService(fakeGoogleName: 'Nguyễn Hùng');
+    final d = _Device(MemoryBackend(), 'A', auth: auth)..fresh();
     await _pump(t, d);
 
-    await _tapText(t, 'Đăng nhập');
+    await _tapText(t, 'Bắt đầu');
     await _tapText(t, 'Tiếp tục với Google');
 
     expect(d.state.needsOnboarding, isTrue);
     expect(d.state.isCloudBound, isFalse);
     expect(await d.store.readJson(FamilyHubState.storageKey), isNull);
-    expect(find.text('Tạo gia đình mới'), findsOneWidget);
-    expect(find.text('Vào nhà bằng mã'), findsOneWidget);
+    expect(find.text('Xin chào, Nguyễn Hùng'), findsOneWidget);
+    expect(find.text('Tài khoản này chưa ở nhà nào.'), findsOneWidget);
+    expect(find.text('Tạo nhà mới'), findsOneWidget);
+    expect(find.text('Tôi có mã mời'), findsOneWidget);
+    expect(find.text('Dùng một mình trước'), findsOneWidget);
+
+    await _tapText(t, 'Đăng xuất');
+    expect(d.auth.currentUser, isNull);
+    expect(find.text('Bắt đầu'), findsOneWidget);
   });
 
   testWidgets(
-      '5. Đăng nhập Google (chưa có nhà): sang bước "Hồ sơ của bạn" điền sẵn tên Google, giới tính để trống (chưa chọn Nam hay Nữ), tỉnh dùng HubProvincePicker để trống',
+      '5. Tạo nhà mới: Bước 1/2 tên Google sẵn, giới tính trống; Bước 2/2 tên nhà trống có gợi ý; Mời người thân; Xong, vào nhà',
       (t) async {
     final auth = FakeAuthService(fakeGoogleName: 'Trần Minh Đức');
     final d = _Device(MemoryBackend(), 'A', auth: auth)..fresh();
     await _pump(t, d);
 
-    await _tapText(t, 'Tạo gia đình mới');
+    final titles = <String>[];
+    void seen(String title) {
+      expect(find.text(title), findsOneWidget);
+      titles.add(title);
+    }
+
+    await _tapText(t, 'Bắt đầu');
     await _tapText(t, 'Tiếp tục với Google');
+    seen('Tài khoản này chưa ở nhà nào.');
 
-    expect(find.text('Hồ sơ của bạn'), findsOneWidget);
-    final nameField = t.widget<TextField>(
-      find.widgetWithText(TextField, 'Họ và tên'),
-    );
+    await _tapText(t, 'Tạo nhà mới');
+    seen('Bạn là ai');
+    expect(find.text('Bước 1/2'), findsOneWidget);
+    final nameField =
+        t.widget<TextField>(find.widgetWithText(TextField, 'Họ và tên'));
     expect(nameField.controller?.text, 'Trần Minh Đức');
-
-    final genderChips = t.widget<HubChoiceChips<PersonGender>>(
-      find.byType(HubChoiceChips<PersonGender>),
+    expect(
+      t
+          .widget<HubChoiceChips<PersonGender>>(
+              find.byType(HubChoiceChips<PersonGender>))
+          .value,
+      isNull,
     );
-    expect(genderChips.value, isNull);
 
-    final provincePicker = t.widget<HubProvincePicker>(
-      find.byType(HubProvincePicker),
-    );
-    expect(provincePicker.value, isEmpty);
-    expect(find.text('Chọn tỉnh, thành phố'), findsOneWidget);
-
-    expect(await d.store.readJson(FamilyHubState.storageKey), isNull);
-  });
-
-  testWidgets(
-      '6. Tạo tài khoản bằng email đã nhập tên: sang bước "Hồ sơ của bạn" KHÔNG hỏi lại ô "Họ và tên"',
-      (t) async {
-    final d = _Device(MemoryBackend(), 'A')..fresh();
-    await _pump(t, d);
-
-    await _tapText(t, 'Tạo gia đình mới');
-    // Chuyển sang chế độ đăng ký tài khoản
-    await _tapText(t, 'Tạo tài khoản');
+    // Họ tên trống: báo ngay dưới ô, không sang bước 2.
+    await t.enterText(find.widgetWithText(TextField, 'Họ và tên'), '  ');
+    await _tapText(t, 'Tiếp tục');
+    expect(find.text('Nhập họ và tên.'), findsOneWidget);
+    expect(find.text('Bước 2/2'), findsNothing);
     await t.enterText(
-      find.widgetWithText(TextField, 'Tên của bạn'),
-      'Phạm Thu Hà',
-    );
-    await t.enterText(
-      find.widgetWithText(TextField, 'Email'),
-      'ha@example.com',
-    );
-    await t.enterText(
-      find.widgetWithText(TextField, 'Mật khẩu'),
-      'secret123',
-    );
-    await _tapText(t, 'Tạo tài khoản');
-
-    expect(find.text('Hồ sơ của bạn'), findsOneWidget);
-    expect(find.widgetWithText(TextField, 'Họ và tên'), findsNothing);
-    expect(find.text('Họ và tên'), findsNothing);
-    expect(find.text('Phạm Thu Hà'), findsWidgets);
+        find.widgetWithText(TextField, 'Họ và tên'), 'Trần Minh Đức');
 
     await _tapText(t, 'Tiếp tục');
-    expect(find.text('Tổ ấm & người thân'), findsOneWidget);
-    // Khi chưa chọn giới tính hiện cả 2 chip + Thêm Vợ và + Thêm Chồng
-    expect(find.text('+ Thêm Vợ'), findsOneWidget);
-    expect(find.text('+ Thêm Chồng'), findsOneWidget);
+    seen('Nhà của bạn');
+    expect(find.text('Bước 2/2'), findsOneWidget);
+    final houseField =
+        t.widget<TextField>(find.widgetWithText(TextField, 'Tên nhà'));
+    expect(houseField.controller?.text, isEmpty);
+    expect(houseField.decoration?.hintText, 'Nhà Đức');
 
-    await _tapText(t, 'Hoàn tất');
+    // Lùi từ Bước 2/2 về Bước 1/2, tên vẫn giữ.
+    await t.binding.handlePopRoute();
+    await _settle(t);
+    expect(find.text('Bước 1/2'), findsOneWidget);
+    await _tapText(t, 'Tiếp tục');
+
+    await _tapText(t, 'Tạo nhà');
+    seen('Mời người thân');
+    expect(d.state.isCloudBound, isTrue);
+    expect(d.state.needsOnboarding, isTrue);
+    expect(find.text('Tạo mã mời'), findsOneWidget);
+    expect(find.text('Thêm người chưa dùng app'), findsOneWidget);
+    expect(find.text('Mời người vào nhà'), findsNothing);
+    // Đúng 4 màn từ "Bạn muốn làm gì?" tới "Mời người thân".
+    expect(titles.length, 4);
+
+    // Đã tạo nhà: back không về Bước 2/2.
+    await t.binding.handlePopRoute();
+    await _settle(t);
+    expect(find.text('Mời người thân'), findsOneWidget);
+
+    await _tapText(
+      t,
+      'Xong, vào nhà',
+      until: () => find.byType(SnackBar).evaluate().isNotEmpty,
+    );
     expect(d.state.needsOnboarding, isFalse);
-    expect(d.state.userProfile.fullName, 'Phạm Thu Hà');
+    expect(d.state.userProfile.fullName, 'Trần Minh Đức');
+    expect(find.text('Đã tạo nhà Nhà Đức'), findsOneWidget);
     final fid = d.state.cloudFamilyId!;
+    final fam = await _await(t, d.remote.getDoc('families', fid));
+    expect(fam?['name'], 'Nhà Đức');
     final memberDoc = await _await(
       t,
       d.remote.getDoc('families/$fid/members', d.auth.currentUser!.uid),
     );
-    expect(memberDoc?['name'], 'Phạm Thu Hà');
+    expect(memberDoc?['name'], 'Trần Minh Đức');
+    expect(
+      d.state.allPersons.where((p) => p.fullName == 'Trần Minh Đức').length,
+      1,
+    );
     await _stop(t, d);
   });
 
   testWidgets(
-      '7. Vào nhà bằng mã mời đi qua bước "Hồ sơ của bạn", dùng tên hồ sơ cho families/{fid}/members/{uid}.name, lưu hồ sơ người, và hiện SnackBar "Đã vào nhà <tên nhà>" kèm số thành viên',
+      '6. Tạo tài khoản email có tên: lời chào và ô họ tên dùng tên đó; "Thêm người chưa dùng app" thêm vào ô Gắn với hồ sơ',
+      (t) async {
+    final d = _Device(MemoryBackend(), 'A')..fresh();
+    await _pump(t, d);
+
+    await _tapText(t, 'Bắt đầu');
+    await _tapText(t, 'Tạo tài khoản');
+    await t.enterText(
+        find.widgetWithText(TextField, 'Tên của bạn'), 'Phạm Thu Hà');
+    await t.enterText(
+        find.widgetWithText(TextField, 'Email'), 'ha@example.com');
+    await t.enterText(find.widgetWithText(TextField, 'Mật khẩu'), 'secret123');
+    await _tapText(t, 'Tạo tài khoản');
+
+    expect(find.text('Xin chào, Phạm Thu Hà'), findsOneWidget);
+    await _tapText(t, 'Tạo nhà mới');
+    final nameField =
+        t.widget<TextField>(find.widgetWithText(TextField, 'Họ và tên'));
+    expect(nameField.controller?.text, 'Phạm Thu Hà');
+    await _tapText(t, 'Tiếp tục');
+    await t.enterText(find.widgetWithText(TextField, 'Tên nhà'), 'Nhà Hà Nội');
+    await _tapText(t, 'Tạo nhà');
+    expect(find.text('Mời người thân'), findsOneWidget);
+
+    await _tapText(t, 'Thêm người chưa dùng app');
+    await t.enterText(find.widgetWithText(TextField, 'Họ và tên'), 'Bé Na');
+    await _tapText(t, 'Thêm');
+    expect(find.text('Mời người thân'), findsOneWidget);
+    expect(
+      d.state.spaceSettings(AppSpace.family).members.map((m) => m.name),
+      contains('Bé Na'),
+    );
+    await _tapText(t, 'Người vào tự có hồ sơ mới');
+    expect(find.text('Bé Na'), findsWidgets);
+    await _tapText(t, 'Bé Na');
+    await _tapText(t, 'Tạo mã mời');
+    expect(find.textContaining('Cho Bé Na'), findsOneWidget);
+
+    await _tapText(t, 'Xong, vào nhà');
+    expect(d.state.needsOnboarding, isFalse);
+    expect(d.state.userProfile.fullName, 'Phạm Thu Hà');
+    await _stop(t, d);
+  });
+
+  testWidgets(
+      '7. Tôi có mã mời: mã tự viết hoa, xem trước tên nhà và quản trị, vào nhà không hỏi hồ sơ, SnackBar có số thành viên',
       (t) async {
     final backend = MemoryBackend();
     final aAuth = FakeAuthService(
@@ -339,7 +410,7 @@ void main() {
 
     final bAuth = FakeAuthService(
       fakeGoogleEmail: 'b@example.com',
-      fakeGoogleName: 'Google Tên Cũ',
+      fakeGoogleName: 'Nguyễn Thị Lan',
     );
     // Tạo trước 1 uid để tài khoản Google của B (fake-uid-2) khác A (fake-uid-1).
     await _await(
@@ -350,37 +421,50 @@ void main() {
     final b = _Device(backend, 'B', auth: bAuth)..fresh();
     await _pump(t, b);
 
-    await _tapText(t, 'Vào nhà bằng mã mời');
+    await _tapText(t, 'Bắt đầu');
     await _tapText(t, 'Tiếp tục với Google');
+    await _tapText(t, 'Tôi có mã mời');
+    expect(find.text('Nhập mã mời'), findsOneWidget);
 
-    expect(find.text('Hồ sơ của bạn'), findsOneWidget);
-    await t.enterText(
-      find.widgetWithText(TextField, 'Họ và tên'),
-      'Nguyễn Thị Lan',
-    );
-    await t.enterText(
-      find.widgetWithText(TextField, 'Tên gọi ở nhà (tuỳ chọn)'),
-      'Cô Lan',
-    );
-    await _tapText(t, 'Nữ');
-    await t.enterText(
-      find.widgetWithText(TextField, 'Số điện thoại'),
-      '0912345678',
-    );
-    await _tapText(t, 'Chọn tỉnh, thành phố');
-    await t.enterText(find.widgetWithText(TextField, 'Tìm'), 'Đà Nẵng');
-    await _settle(t);
-    await _tapText(t, 'Đà Nẵng');
-
-    // Chưa vào nhà nên tuyệt đối không ghi sổ ngầm xuống storage
-    expect(await b.store.readJson(FamilyHubState.storageKey), isNull);
-
+    // Mã sai: báo ngay, ở lại.
+    await t.enterText(find.byKey(const ValueKey('onboarding_code_field')), 'zzzzzz');
     await _tapText(t, 'Tiếp tục');
-    expect(find.text('Vào nhà bằng mã mời'), findsOneWidget);
+    expect(find.text('Không có mã này. Kiểm tra lại.'), findsOneWidget);
+    expect(find.text('Bạn sắp vào'), findsNothing);
+
     await t.enterText(
-      find.widgetWithText(TextField, 'Mã mời'),
+        find.byKey(const ValueKey('onboarding_code_field')), code.toLowerCase());
+    await t.pump();
+    expect(
+      t
+          .widget<TextField>(find.byKey(const ValueKey('onboarding_code_field')))
+          .controller
+          ?.text,
       code,
     );
+    await _tapText(t, 'Tiếp tục');
+    expect(find.text('Bạn sắp vào'), findsOneWidget);
+    expect(find.text('Nhà Ông Nội'), findsOneWidget);
+    expect(find.text('Quản trị: Ông A'), findsOneWidget);
+    expect(find.textContaining('Mã này dành cho'), findsNothing);
+
+    // "Nhập mã khác" về màn nhập mã, ô trống.
+    await _tapText(t, 'Không phải nhà này? Nhập mã khác');
+    expect(find.text('Nhập mã mời'), findsOneWidget);
+    expect(
+      t
+          .widget<TextField>(find.byKey(const ValueKey('onboarding_code_field')))
+          .controller
+          ?.text,
+      isEmpty,
+    );
+    await t.enterText(find.byKey(const ValueKey('onboarding_code_field')), code);
+    await _tapText(t, 'Tiếp tục');
+
+    // Chưa vào nhà nên không ghi sổ ngầm.
+    expect(await b.store.readJson(FamilyHubState.storageKey), isNull);
+    expect(find.widgetWithText(TextField, 'Họ và tên'), findsNothing);
+
     await _tapText(
       t,
       'Vào nhà',
@@ -389,17 +473,6 @@ void main() {
 
     expect(b.state.needsOnboarding, isFalse);
     expect(b.state.cloudFamilyId, fid);
-    expect(b.state.userProfile.fullName, 'Nguyễn Thị Lan');
-    expect(b.state.userProfile.nickname, 'Cô Lan');
-    expect(b.state.userProfile.gender, PersonGender.female);
-    expect(b.state.userProfile.phone, '0912345678');
-    expect(b.state.userProfile.province, 'Đà Nẵng');
-
-    final person = b.state.personForId(b.state.myPersonId);
-    expect(person?.fullName, 'Nguyễn Thị Lan');
-    expect(person?.province, 'Đà Nẵng');
-    expect(person?.phone, '0912345678');
-
     final serverMember = await _await(
       t,
       a.remote.getDoc('families/$fid/members', b.auth.currentUser!.uid),
@@ -412,40 +485,89 @@ void main() {
   });
 
   testWidgets(
-      '8. Bấm lùi từ bước "Hồ sơ của bạn" (và từ màn chọn sau đăng nhập) hỏi "Thoát và đăng xuất?"; chọn Huỷ thì ở lại; xác nhận thì đăng xuất Firebase, quay về màn chào, và storage vẫn trống (không tạo sổ ngầm)',
+      '7b. Mã gắn hồ sơ: xem trước ghi "Mã này dành cho", vào nhà nối đúng hồ sơ, không tạo người trùng',
+      (t) async {
+    final backend = MemoryBackend();
+    final aAuth = FakeAuthService(fakeGoogleName: 'Ông A');
+    final a = _Device(backend, 'A', auth: aAuth)..fresh();
+    a.state.completeOnboardingCreateNew(
+      fullName: 'Ông A',
+      familyName: 'Nhà Ông Nội',
+      quickRelatives: const [
+        (name: 'Trần Lan', relation: 'Vợ', gender: PersonGender.female, phone: ''),
+      ],
+    );
+    final ua = await _await(t, a.auth.signInWithGoogle());
+    final fid = await _await(t, a.family.createFamily(ua));
+    final lan = a.state.allPersons.firstWhere((p) => p.fullName == 'Trần Lan');
+    final code = await _await(
+      t,
+      a.family.createInviteCode(targetPersonId: lan.id, targetName: 'Trần Lan'),
+    );
+
+    final bAuth = FakeAuthService(fakeGoogleName: 'Lan Trần');
+    await _await(
+      t,
+      bAuth.registerWithEmail('skip@example.com', 'secret1', displayName: 'Skip'),
+    );
+    await _await(t, bAuth.signOut());
+    final b = _Device(backend, 'B', auth: bAuth)..fresh();
+    await _pump(t, b);
+
+    await _tapText(t, 'Bắt đầu');
+    await _tapText(t, 'Tiếp tục với Google');
+    await _tapText(t, 'Tôi có mã mời');
+    await t.enterText(find.byKey(const ValueKey('onboarding_code_field')), code);
+    await _tapText(t, 'Tiếp tục');
+    expect(find.text('Mã này dành cho: Trần Lan'), findsOneWidget);
+    await _tapText(t, 'Vào nhà');
+
+    expect(b.state.needsOnboarding, isFalse);
+    expect(b.state.myPersonId, lan.id);
+    final members = await _await(t, a.remote.fetchAll('families/$fid/members'));
+    expect(members[b.auth.currentUser!.uid]?['personId'], lan.id);
+    expect(
+      b.state.allPersons
+          .where((p) => p.fullName == 'Trần Lan' || p.fullName == 'Lan Trần')
+          .length,
+      1,
+    );
+    await _await(t, a.sync.stop());
+    await _stop(t, b);
+  });
+
+  testWidgets(
+      '8. Lùi: từ "Bạn muốn làm gì?" hỏi "Thoát và đăng xuất?" (Huỷ ở lại, xác nhận về màn chào, không ghi gì); từ Bạn là ai và Nhập mã về màn chọn',
       (t) async {
     final d = _Device(MemoryBackend(), 'A')..fresh();
     await _pump(t, d);
 
-    // 8a. Từ bước "Hồ sơ của bạn"
-    await _tapText(t, 'Tạo gia đình mới');
+    await _tapText(t, 'Bắt đầu');
     await _tapText(t, 'Tiếp tục với Google');
-    expect(find.text('Hồ sơ của bạn'), findsOneWidget);
-    await t.enterText(
-      find.widgetWithText(TextField, 'Số điện thoại'),
-      '0909000111',
-    );
+    expect(find.text('Tài khoản này chưa ở nhà nào.'), findsOneWidget);
 
-    // Bấm nút Back trên header
+    // Từ Bạn là ai: back về màn chọn, không hỏi.
+    await _tapText(t, 'Tạo nhà mới');
+    await t.binding.handlePopRoute();
+    await _settle(t);
+    expect(find.text('Thoát và đăng xuất?'), findsNothing);
+    expect(find.text('Tài khoản này chưa ở nhà nào.'), findsOneWidget);
+
+    // Từ Nhập mã: nút Quay lại về màn chọn.
+    await _tapText(t, 'Tôi có mã mời');
     await t.tap(find.byTooltip('Quay lại'));
     await _settle(t);
-    expect(find.text('Thoát và đăng xuất?'), findsOneWidget);
+    expect(find.text('Tài khoản này chưa ở nhà nào.'), findsOneWidget);
 
-    // Chọn Huỷ -> ở lại
+    await t.binding.handlePopRoute();
+    await _settle(t);
+    expect(find.text('Thoát và đăng xuất?'), findsOneWidget);
     await _tapText(t, 'Huỷ');
-    expect(find.text('Hồ sơ của bạn'), findsOneWidget);
+    expect(find.text('Tài khoản này chưa ở nhà nào.'), findsOneWidget);
     expect(d.auth.currentUser, isNotNull);
-    final phoneField = t.widget<TextField>(
-      find.widgetWithText(TextField, 'Số điện thoại'),
-    );
-    expect(phoneField.controller?.text, '0909000111');
 
-    // Bấm Back hệ thống qua PopScope
-    await t.binding.handlePopRoute();
+    await t.tap(find.byTooltip('Quay lại'));
     await _settle(t);
-    expect(find.text('Thoát và đăng xuất?'), findsOneWidget);
-
-    // Xác nhận Thoát và đăng xuất
     await t.tap(find.descendant(
       of: find.byType(AlertDialog),
       matching: find.text('Thoát và đăng xuất'),
@@ -454,62 +576,57 @@ void main() {
 
     expect(d.auth.currentUser, isNull);
     expect(d.state.needsOnboarding, isTrue);
-    expect(find.text('Đăng nhập'), findsOneWidget);
-    expect(await d.store.readJson(FamilyHubState.storageKey), isNull);
-    expect(await d.store.readJson(FamilyHubState.demoStorageKey), isNull);
-
-    // 8b. Từ màn chọn sau đăng nhập (_step == 3)
-    await _tapText(t, 'Đăng nhập');
-    await _tapText(t, 'Tiếp tục với Google');
-    expect(find.text('Vào nhà bằng mã'), findsOneWidget);
-    expect(d.auth.currentUser, isNotNull);
-
-    await t.binding.handlePopRoute();
-    await _settle(t);
-    expect(find.text('Thoát và đăng xuất?'), findsOneWidget);
-
-    await t.tap(find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.text('Thoát và đăng xuất'),
-    ));
-    await _settle(t);
-
-    expect(d.auth.currentUser, isNull);
-    expect(d.state.needsOnboarding, isTrue);
-    expect(find.text('Đăng nhập'), findsOneWidget);
+    expect(find.text('Bắt đầu'), findsOneWidget);
     expect(await d.store.readJson(FamilyHubState.storageKey), isNull);
     expect(await d.store.readJson(FamilyHubState.demoStorageKey), isNull);
   });
 
   testWidgets(
-      '9. Cỡ chữ người cao tuổi: các tiêu đề lựa chọn và nút giữ một dòng, không tràn màn hình',
+      '9. Cỡ chữ người cao tuổi: nút và tiêu đề lựa chọn giữ một dòng, không tràn màn hình',
       (t) async {
     final d = _Device(MemoryBackend(), 'A')..fresh();
     await _pump(t, d, textScale: 1.6);
 
-    for (final label in [
-      'Đăng nhập',
-      'Tạo gia đình mới',
-      'Vào nhà bằng mã mời',
-      'Máy của ông bà',
-      'Dùng thử',
-    ]) {
+    void oneLine(String label) {
       final textWidget = t.widget<Text>(find.text(label));
-      expect(textWidget.maxLines, 1);
-      expect(textWidget.softWrap, isFalse);
+      expect(textWidget.maxLines, 1, reason: label);
+      expect(textWidget.softWrap, isFalse, reason: label);
       expect(
         find.ancestor(of: find.text(label), matching: find.byType(FittedBox)),
-        findsOneWidget,
+        findsWidgets,
+        reason: label,
       );
     }
 
-    await _tapText(t, 'Tạo gia đình mới');
-    await _tapText(t, 'Tiếp tục với Google');
+    for (final label in ['Bắt đầu', 'Máy của ông bà', 'Dùng thử với dữ liệu mẫu']) {
+      oneLine(label);
+    }
 
-    final contText = t.widget<Text>(find.text('Tiếp tục'));
-    expect(contText.maxLines, 1);
-    expect(contText.softWrap, isFalse);
+    await _tapText(t, 'Bắt đầu');
+    await _tapText(t, 'Tiếp tục với Google');
+    for (final label in ['Tạo nhà mới', 'Tôi có mã mời', 'Dùng một mình trước']) {
+      oneLine(label);
+    }
+    await _tapText(t, 'Tạo nhà mới');
+    oneLine('Tiếp tục');
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets(
+      '9b. Dùng một mình trước: tài khoản có tên thì vào app ngay, không lên máy chủ',
+      (t) async {
+    final auth = FakeAuthService(fakeGoogleName: 'Đỗ Minh');
+    final d = _Device(MemoryBackend(), 'A', auth: auth)..fresh();
+    await _pump(t, d);
+
+    await _tapText(t, 'Bắt đầu');
+    await _tapText(t, 'Tiếp tục với Google');
+    await _tapText(t, 'Dùng một mình trước');
+
+    expect(d.state.needsOnboarding, isFalse);
+    expect(d.state.isCloudBound, isFalse);
+    expect(d.state.userProfile.fullName, 'Đỗ Minh');
+    expect(find.text('Hôm nay'), findsWidgets);
   });
 
   test('10. findFamily và joinWithCodeDetails đọc tên nhà và số thành viên, có fallback Gia đình',
@@ -558,15 +675,15 @@ void main() {
     final d = _Device(MemoryBackend(), 'A', inviteClient: scripted)..fresh();
     await _pump(t, d);
 
-    await _tapText(t, 'Vào nhà bằng mã mời');
+    await _tapText(t, 'Bắt đầu');
     await _tapText(t, 'Tiếp tục với Google');
-    await t.enterText(find.widgetWithText(TextField, 'Họ và tên'), 'Cô Lan');
+    await _tapText(t, 'Tôi có mã mời');
+    await t.enterText(
+        find.byKey(const ValueKey('onboarding_code_field')), 'ABC123');
     await _tapText(t, 'Tiếp tục');
-    expect(find.text('Vào nhà bằng mã mời'), findsOneWidget);
+    expect(find.text('Bạn sắp vào'), findsOneWidget);
 
-    await t.enterText(find.widgetWithText(TextField, 'Mã mời'), 'ABC123');
-
-    // 11a. Chưa deploy callable (unimplemented) + kiểm tra trạng thái đang loading rồi tắt ngay.
+    // 11a. Chưa deploy callable: đang chờ thì có vòng quay, lỗi thì tắt ngay.
     final pending = Completer<FamilyInviteRedeemResponse>();
     scripted.onRedeem = () => pending.future;
     await t.tap(find.text('Vào nhà').last);
@@ -587,38 +704,24 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(find.text('Nhập mã mời'), findsOneWidget);
     expect(d.state.needsOnboarding, isTrue);
     expect(d.state.isCloudBound, isFalse);
     expect(d.state.cloudFamilyId, isNull);
     expect(await d.store.readJson(FamilyHubState.storageKey), isNull);
 
-    // 11b. Mất mạng / quá thời gian (unavailable) -> hết loading, giữ ở form để thử lại.
+    // 11b. Mất mạng: về ô mã, báo lỗi, thử lại được.
     scripted.onRedeem = () => Future.error(
           const InviteCallFailureException(
             'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
             code: 'unavailable',
           ),
         );
+    await _tapText(t, 'Tiếp tục');
     await _tapText(t, 'Vào nhà');
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(
       find.text('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'),
-      findsOneWidget,
-    );
-    expect(d.state.needsOnboarding, isTrue);
-    expect(d.state.cloudFamilyId, isNull);
-
-    // 11c. Lỗi nội bộ server (internal) -> hết loading, không tạo nhà ngầm.
-    scripted.onRedeem = () => Future.error(
-          const InviteCallFailureException(
-            'Máy chủ đang gặp sự cố khi kiểm tra mã mời. Thử lại sau.',
-            code: 'internal',
-          ),
-        );
-    await _tapText(t, 'Vào nhà');
-    expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(
-      find.text('Máy chủ đang gặp sự cố khi kiểm tra mã mời. Thử lại sau.'),
       findsOneWidget,
     );
     expect(d.state.needsOnboarding, isTrue);

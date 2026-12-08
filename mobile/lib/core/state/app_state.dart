@@ -326,9 +326,14 @@ class MedicineDose {
     DateTime? p(String s) {
       final parts = s.split('/');
       if (parts.length != 3) return null;
-      final dd = int.tryParse(parts[0]), mm = int.tryParse(parts[1]), yy = int.tryParse(parts[2]);
-      return dd == null || mm == null || yy == null ? null : DateTime(yy, mm, dd);
+      final dd = int.tryParse(parts[0]),
+          mm = int.tryParse(parts[1]),
+          yy = int.tryParse(parts[2]);
+      return dd == null || mm == null || yy == null
+          ? null
+          : DateTime(yy, mm, dd);
     }
+
     final st = p(startDate), en = p(endDate);
     if (st != null && d.isBefore(st)) return false;
     if (en != null && d.isAfter(en)) return false;
@@ -354,7 +359,15 @@ class MedicineDose {
 
   String get repeatLabel {
     if (repeatDays.isEmpty || repeatDays.length == 7) return 'Hằng ngày';
-    const names = {1: 'T2', 2: 'T3', 3: 'T4', 4: 'T5', 5: 'T6', 6: 'T7', 7: 'CN'};
+    const names = {
+      1: 'T2',
+      2: 'T3',
+      3: 'T4',
+      4: 'T5',
+      5: 'T6',
+      6: 'T7',
+      7: 'CN'
+    };
     final sorted = List<int>.from(repeatDays)..sort();
     return sorted.map((d) => names[d] ?? 'T$d').join(', ');
   }
@@ -391,7 +404,8 @@ class MedicineDose {
         startDate: startDate ?? this.startDate,
         endDate: endDate ?? this.endDate,
         pillsPerDose: pillsPerDose ?? this.pillsPerDose,
-        takenOn: takenOn ?? (taken == null ? _storedTakenOn : (taken ? dayKey(hubNow()) : '')),
+        takenOn: takenOn ??
+            (taken == null ? _storedTakenOn : (taken ? dayKey(hubNow()) : '')),
         takenBy: takenBy ?? this.takenBy,
         alarmId: alarmId,
         title: title ?? this.title,
@@ -673,9 +687,11 @@ class RecurringBill {
     this.spaceOwner = AppSpace.family,
   }) : _seedPaid = paidThisMonth;
 
-  static String monthKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}';
+  static String monthKey(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}';
 
-  bool paidIn(DateTime d) => paidMonth.isNotEmpty ? paidMonth == monthKey(d) : _seedPaid;
+  bool paidIn(DateTime d) =>
+      paidMonth.isNotEmpty ? paidMonth == monthKey(d) : _seedPaid;
   bool get paidThisMonth => paidIn(hubNow());
   String get _storedPaidMonth =>
       paidMonth.isNotEmpty ? paidMonth : (_seedPaid ? monthKey(hubNow()) : '');
@@ -782,11 +798,13 @@ class LoanRecord {
   bool paidIn(DateTime d) =>
       paidMonth.isNotEmpty ? paidMonth == RecurringBill.monthKey(d) : _seedPaid;
   bool get paidThisMonth => paidIn(hubNow());
-  String get _storedPaidMonth =>
-      paidMonth.isNotEmpty ? paidMonth : (_seedPaid ? RecurringBill.monthKey(hubNow()) : '');
+  String get _storedPaidMonth => paidMonth.isNotEmpty
+      ? paidMonth
+      : (_seedPaid ? RecurringBill.monthKey(hubNow()) : '');
 
   /// Installments left at the monthly amount.
-  int get monthsLeft => monthlyPayment <= 0 ? 0 : (remainingAmount / monthlyPayment).ceil();
+  int get monthsLeft =>
+      monthlyPayment <= 0 ? 0 : (remainingAmount / monthlyPayment).ceil();
 
   /// Interest of one month on what is left.
   int get monthInterest => (remainingAmount * interestRate / 100 / 12).round();
@@ -942,7 +960,8 @@ class VaultDocument {
         updatedAt: updatedAt ?? this.updatedAt,
         spaceOwner: spaceOwner ?? this.spaceOwner,
         note: note ?? this.note,
-        encryptedFilePath: clearPhotos ? null : (encryptedFilePath ?? this.encryptedFilePath),
+        encryptedFilePath:
+            clearPhotos ? null : (encryptedFilePath ?? this.encryptedFilePath),
         ivBase64: clearPhotos ? null : (ivBase64 ?? this.ivBase64),
         expiryDate: expiryDate ?? this.expiryDate,
         updatedAtIso: updatedAtIso ?? this.updatedAtIso,
@@ -979,8 +998,12 @@ class VaultDocument {
         expiryDate: j['expiryDate'] as String? ?? '',
         ownerName: j['ownerName'] as String? ?? '',
         docNumber: j['docNumber'] as String? ?? '',
-        pagePaths: (j['pagePaths'] as List<dynamic>? ?? const []).map((e) => '$e').toList(),
-        pageIvs: (j['pageIvs'] as List<dynamic>? ?? const []).map((e) => '$e').toList(),
+        pagePaths: (j['pagePaths'] as List<dynamic>? ?? const [])
+            .map((e) => '$e')
+            .toList(),
+        pageIvs: (j['pageIvs'] as List<dynamic>? ?? const [])
+            .map((e) => '$e')
+            .toList(),
         updatedAtIso: j['updatedAtIso'] as String? ?? '',
       );
 }
@@ -1349,7 +1372,8 @@ class ExamSchedule {
 
 /// QR text a phone camera reads to join a Wi-Fi network.
 String wifiQrPayload(String ssid, String password, {String security = 'WPA'}) {
-  String esc(String v) => v.replaceAllMapped(RegExp(r'([\\;,:"])'), (m) => '\\${m[1]}');
+  String esc(String v) =>
+      v.replaceAllMapped(RegExp(r'([\\;,:"])'), (m) => '\\${m[1]}');
   final t = security == 'nopass' ? 'nopass' : security;
   return 'WIFI:T:$t;S:${esc(ssid)};${t == 'nopass' ? '' : 'P:${esc(password)};'};';
 }
@@ -1449,7 +1473,9 @@ String? wifiPasswordProblem(String password, String security) {
   final n = password.length;
   if (n == 0) return 'Nhập mật khẩu Wi-Fi, hoặc chọn "Không mật khẩu".';
   if (security == 'WEP') {
-    return const {5, 10, 13, 26}.contains(n) ? null : 'Mật khẩu WEP có 5 hoặc 13 ký tự.';
+    return const {5, 10, 13, 26}.contains(n)
+        ? null
+        : 'Mật khẩu WEP có 5 hoặc 13 ký tự.';
   }
   if (n < 8 || n > 63) return 'Mật khẩu Wi-Fi (WPA) có từ 8 đến 63 ký tự.';
   return null;
@@ -1534,7 +1560,11 @@ class CustomCalendarEvent {
     if (repeatYearlySolar && !isLunarYearly) {
       if (d.isBefore(start)) return false;
       // 29/02 falls on 28/02 in other years.
-      final day = solarDate.month == 2 && solarDate.day == 29 && DateTime(d.year, 3, 0).day == 28 ? 28 : solarDate.day;
+      final day = solarDate.month == 2 &&
+              solarDate.day == 29 &&
+              DateTime(d.year, 3, 0).day == 28
+          ? 28
+          : solarDate.day;
       return d.month == solarDate.month && d.day == day;
     }
     if (!isLunarYearly) {
@@ -1627,7 +1657,8 @@ class CustomCalendarEvent {
         if (startTime.isNotEmpty) 'startTime': startTime,
         if (endTime.isNotEmpty) 'endTime': endTime,
         if (place.isNotEmpty) 'place': place,
-        if (endDate != null) 'endDate': '${endDate!.day}/${endDate!.month}/${endDate!.year}',
+        if (endDate != null)
+          'endDate': '${endDate!.day}/${endDate!.month}/${endDate!.year}',
         if (remindBefore != null) 'remindBefore': remindBefore,
         if (attendeeIds.isNotEmpty) 'attendeeIds': attendeeIds,
         if (attendeeNames.isNotEmpty) 'attendeeNames': attendeeNames,
@@ -1662,11 +1693,18 @@ class CustomCalendarEvent {
       endDate: () {
         final parts = (j['endDate'] as String? ?? '').split('/');
         if (parts.length != 3) return null;
-        return SolarDate(day: int.parse(parts[0]), month: int.parse(parts[1]), year: int.parse(parts[2]));
+        return SolarDate(
+            day: int.parse(parts[0]),
+            month: int.parse(parts[1]),
+            year: int.parse(parts[2]));
       }(),
       remindBefore: (j['remindBefore'] as num?)?.toInt(),
-      attendeeIds: (j['attendeeIds'] as List<dynamic>? ?? const []).map((e) => '$e').toList(),
-      attendeeNames: (j['attendeeNames'] as List<dynamic>? ?? const []).map((e) => '$e').toList(),
+      attendeeIds: (j['attendeeIds'] as List<dynamic>? ?? const [])
+          .map((e) => '$e')
+          .toList(),
+      attendeeNames: (j['attendeeNames'] as List<dynamic>? ?? const [])
+          .map((e) => '$e')
+          .toList(),
     );
   }
 }
@@ -1794,7 +1832,8 @@ class SeniorContact {
     this.callCount = 0,
   });
 
-  SeniorContact copyWith({String? name, String? relation, String? phone, int? callCount}) =>
+  SeniorContact copyWith(
+          {String? name, String? relation, String? phone, int? callCount}) =>
       SeniorContact(
         id: id,
         name: name ?? this.name,
@@ -1972,7 +2011,8 @@ class FamilyHubState extends ChangeNotifier {
           dueDate: _todayDdMmYyyy(),
           recurrence: 'Hằng tháng',
           category: 'Việc nhà',
-          note: 'Mua bộ lõi Karofi chính hãng, nhớ xả nước 15 phút sau khi thay.',
+          note:
+              'Mua bộ lõi Karofi chính hãng, nhớ xả nước 15 phút sau khi thay.',
           spaceOwner: AppSpace.family,
         ),
         HouseholdTask(
@@ -2033,7 +2073,8 @@ class FamilyHubState extends ChangeNotifier {
           leaderId: 'fm2',
           budgetVnd: 22000000,
           spentVnd: 6500000,
-          note: 'Ưu tiên khách sạn gần biển Mỹ Khê có hồ bơi cho Bé Bắp và ông bà nghỉ thoải mái.',
+          note:
+              'Ưu tiên khách sạn gần biển Mỹ Khê có hồ bơi cho Bé Bắp và ông bà nghỉ thoải mái.',
           spaceOwner: AppSpace.family,
           steps: [
             PlanStep(
@@ -2065,7 +2106,8 @@ class FamilyHubState extends ChangeNotifier {
           leaderId: 'cm1',
           budgetVnd: 18000000,
           spentVnd: 5000000,
-          note: 'Dự kiến 12 mâm cỗ tại Nhà thờ Tổ Đông Sơn, mời đủ 3 chi về họp mặt và trao Quỹ Khuyến học.',
+          note:
+              'Dự kiến 12 mâm cỗ tại Nhà thờ Tổ Đông Sơn, mời đủ 3 chi về họp mặt và trao Quỹ Khuyến học.',
           spaceOwner: AppSpace.clan,
           steps: [
             PlanStep(
@@ -2082,7 +2124,8 @@ class FamilyHubState extends ChangeNotifier {
                 done: false),
             PlanStep(
                 id: 'ps_c3',
-                title: 'In danh sách Sổ Vàng & chuẩn bị phong bì Quỹ Khuyến học',
+                title:
+                    'In danh sách Sổ Vàng & chuẩn bị phong bì Quỹ Khuyến học',
                 assignee: 'Nguyễn Minh Tuấn',
                 assigneeId: 'cm2',
                 done: false),
@@ -2097,14 +2140,40 @@ class FamilyHubState extends ChangeNotifier {
           leaderId: 'cm1',
           budgetVnd: 120000000,
           spentVnd: 0,
-          note: 'Mái ngói dột hai gian bên, sân lát gạch bị lún. Làm xong trước Thanh minh.',
+          note:
+              'Mái ngói dột hai gian bên, sân lát gạch bị lún. Làm xong trước Thanh minh.',
           spaceOwner: AppSpace.clan,
           steps: [
-            PlanStep(id: 'ps_t1', title: 'Khảo sát hiện trạng, chụp ảnh', assignee: 'Nguyễn Minh Tuấn', assigneeId: 'cm2', done: true),
-            PlanStep(id: 'ps_t2', title: 'Xin báo giá ít nhất 2 nơi', assignee: 'Nguyễn Minh Tuấn', assigneeId: 'cm2', done: false),
-            PlanStep(id: 'ps_t3', title: 'Họp họ thống nhất hạng mục và mở đợt quỹ', assignee: 'Nguyễn Khắc Cường', assigneeId: 'cm1', done: false),
-            PlanStep(id: 'ps_t4', title: 'Xem ngày khởi công, làm lễ xin phép tổ tiên', assignee: 'Nguyễn Khắc Cường', assigneeId: 'cm1', done: false),
-            PlanStep(id: 'ps_t5', title: 'Nghiệm thu, báo cáo chi phí', assignee: 'Nguyễn Hùng', assigneeId: 'cm3', done: false),
+            PlanStep(
+                id: 'ps_t1',
+                title: 'Khảo sát hiện trạng, chụp ảnh',
+                assignee: 'Nguyễn Minh Tuấn',
+                assigneeId: 'cm2',
+                done: true),
+            PlanStep(
+                id: 'ps_t2',
+                title: 'Xin báo giá ít nhất 2 nơi',
+                assignee: 'Nguyễn Minh Tuấn',
+                assigneeId: 'cm2',
+                done: false),
+            PlanStep(
+                id: 'ps_t3',
+                title: 'Họp họ thống nhất hạng mục và mở đợt quỹ',
+                assignee: 'Nguyễn Khắc Cường',
+                assigneeId: 'cm1',
+                done: false),
+            PlanStep(
+                id: 'ps_t4',
+                title: 'Xem ngày khởi công, làm lễ xin phép tổ tiên',
+                assignee: 'Nguyễn Khắc Cường',
+                assigneeId: 'cm1',
+                done: false),
+            PlanStep(
+                id: 'ps_t5',
+                title: 'Nghiệm thu, báo cáo chi phí',
+                assignee: 'Nguyễn Hùng',
+                assigneeId: 'cm3',
+                done: false),
           ],
         ),
         FamilyPlan(
@@ -2116,7 +2185,8 @@ class FamilyHubState extends ChangeNotifier {
           leaderId: 'self',
           budgetVnd: 6000000,
           spentVnd: 2000000,
-          note: 'Mỗi tuần dành 4 buổi tối ôn tập, trích 2 triệu/tháng vào quỹ học tập.',
+          note:
+              'Mỗi tuần dành 4 buổi tối ôn tập, trích 2 triệu/tháng vào quỹ học tập.',
           spaceOwner: AppSpace.personal,
           steps: [
             PlanStep(
@@ -2198,7 +2268,8 @@ Nam mô A Di Đà Phật! (3 lần)''',
           updatedAt: '10/11/2026',
           pinned: false,
           spaceOwner: AppSpace.clan,
-          content: '''Ngôi Nhà thờ Tổ tại xã Đông Sơn được các cụ xây dựng từ những năm đầu thế kỷ XX với ba gian gỗ xoan ngâm bùn bền chắc qua nhiều mùa bão lũ.
+          content:
+              '''Ngôi Nhà thờ Tổ tại xã Đông Sơn được các cụ xây dựng từ những năm đầu thế kỷ XX với ba gian gỗ xoan ngâm bùn bền chắc qua nhiều mùa bão lũ.
 
 Năm 1998, con cháu cả hai chi cùng nhau góp công, góp của lợp lại toàn bộ mái ngói mũi hài và lát sân gạch Bát Tràng đỏ như ngày nay. Bức hoành phi "Đức Lưu Quang" treo chính giữa gian thờ được Cụ Khởi Tổ thỉnh về với mong ước con cháu đời sau luôn sống ngay thẳng, đức độ.
 
@@ -2238,7 +2309,8 @@ Nam mô A Di Đà Phật! (3 lần)''',
           updatedAt: '08/11/2026',
           pinned: false,
           spaceOwner: AppSpace.family,
-          content: '''Thực đơn chuẩn 5 mâm (mỗi mâm 6 người) dễ làm, ai cũng thích:
+          content:
+              '''Thực đơn chuẩn 5 mâm (mỗi mâm 6 người) dễ làm, ai cũng thích:
 1. Gà ta luộc lá chanh: 3 con (~2kg/con), chia đĩa đều 5 mâm + 1 đĩa cúng riêng.
 2. Nem rán truyền thống: 70–75 chiếc (cuốn sẵn từ tối hôm trước, chiên sơ 1 lần, gần ăn chiên giòn lại).
 3. Bò sốt vang hoặc thịt đông/giò lụa: 1,5 kg bắp bò hầm sẵn từ tối hôm trước càng mềm thơm.
@@ -2280,7 +2352,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           priority: NotificationPriority.p2Reminder,
           category: NotificationCategory.anniversary,
           title: 'Trưởng họ thông báo họp trù bị Giỗ Tổ Đại Tộc',
-          body: 'Bác Cả Nguyễn Khắc Cường đã ghim lịch họp & mở đăng ký số lượng mâm cỗ.',
+          body:
+              'Bác Cả Nguyễn Khắc Cường đã ghim lịch họp & mở đăng ký số lượng mâm cỗ.',
           createdAtIso: '2026-11-26T08:00:00.000',
           timeLabel: 'Hôm nay, 08:00',
           actionType: NotificationActionType.openRsvp,
@@ -2311,7 +2384,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           senderPersonId: 'm6',
           senderName: 'Trần Thị Mai',
           recipientName: 'Cả nhà',
-          content: 'Anh ơi chiều nay tan làm nhớ mua sữa cho Bắp 420k quỹ gia đình nhé!',
+          content:
+              'Anh ơi chiều nay tan làm nhớ mua sữa cho Bắp 420k quỹ gia đình nhé!',
           createdAtIso: '2026-11-26T09:15:00.000',
           timeLabel: 'Hôm nay, 09:15',
           isPinned: true,
@@ -2328,7 +2402,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           senderPersonId: 'm5',
           senderName: 'Nguyễn Hùng',
           recipientName: 'Cả nhà',
-          content: 'Cuối tuần này mình mời Ông Bà sang ăn lẩu gà lá é lúc 11h30 nhé cả nhà.',
+          content:
+              'Cuối tuần này mình mời Ông Bà sang ăn lẩu gà lá é lúc 11h30 nhé cả nhà.',
           createdAtIso: '2026-11-26T07:40:00.000',
           timeLabel: 'Hôm nay, 07:40',
           readByPersonIds: ['m5', 'm6'],
@@ -2360,7 +2435,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           senderPersonId: 'm5',
           senderName: 'Nguyễn Hùng',
           recipientName: 'Ông Bà Nội',
-          content: 'Bố mẹ nhớ uống thuốc huyết áp sau bữa sáng nhé, cuối tuần con đưa Bé Bắp sang chơi ạ!',
+          content:
+              'Bố mẹ nhớ uống thuốc huyết áp sau bữa sáng nhé, cuối tuần con đưa Bé Bắp sang chơi ạ!',
           createdAtIso: '2026-11-26T07:15:00.000',
           timeLabel: 'Hôm nay, 07:15',
           readByPersonIds: ['m5'],
@@ -2533,18 +2609,54 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _dishes
       ..clear()
       ..addAll(const [
-        KitchenDish(id: 'd_cakho', name: 'Cá kho tộ', ingredients: ['Cá basa', 'Nước màu', 'Hành khô', 'Ớt']),
-        KitchenDish(id: 'd_raumuong', name: 'Rau muống luộc', ingredients: ['Rau muống', 'Chanh']),
-        KitchenDish(id: 'd_canhchua', name: 'Canh chua', ingredients: ['Cá', 'Cà chua', 'Dứa', 'Dọc mùng', 'Me']),
-        KitchenDish(id: 'd_garang', name: 'Gà rang gừng', ingredients: ['Thịt gà', 'Gừng', 'Hành khô']),
-        KitchenDish(id: 'd_dauphu', name: 'Đậu phụ sốt cà chua', ingredients: ['Đậu phụ', 'Cà chua', 'Hành lá']),
-        KitchenDish(id: 'd_suon', name: 'Sườn xào chua ngọt', ingredients: ['Sườn non', 'Cà chua', 'Dứa']),
-        KitchenDish(id: 'd_canhbi', name: 'Canh bí xanh tôm', ingredients: ['Bí xanh', 'Tôm']),
-        KitchenDish(id: 'd_bo', name: 'Thịt bò xào ớt chuông', ingredients: ['Thịt bò', 'Ớt chuông', 'Tỏi']),
-        KitchenDish(id: 'd_canhcua', name: 'Canh cua mồng tơi', ingredients: ['Cua đồng xay', 'Rau mồng tơi']),
-        KitchenDish(id: 'd_tomrim', name: 'Tôm rim thịt', ingredients: ['Tôm', 'Thịt ba chỉ']),
-        KitchenDish(id: 'd_caichip', name: 'Cải chíp xào nấm', ingredients: ['Cải chíp', 'Nấm hương']),
-        KitchenDish(id: 'd_lauga', name: 'Lẩu gà lá é', ingredients: ['Gà ta', 'Lá é', 'Bún', 'Nấm']),
+        KitchenDish(
+            id: 'd_cakho',
+            name: 'Cá kho tộ',
+            ingredients: ['Cá basa', 'Nước màu', 'Hành khô', 'Ớt']),
+        KitchenDish(
+            id: 'd_raumuong',
+            name: 'Rau muống luộc',
+            ingredients: ['Rau muống', 'Chanh']),
+        KitchenDish(
+            id: 'd_canhchua',
+            name: 'Canh chua',
+            ingredients: ['Cá', 'Cà chua', 'Dứa', 'Dọc mùng', 'Me']),
+        KitchenDish(
+            id: 'd_garang',
+            name: 'Gà rang gừng',
+            ingredients: ['Thịt gà', 'Gừng', 'Hành khô']),
+        KitchenDish(
+            id: 'd_dauphu',
+            name: 'Đậu phụ sốt cà chua',
+            ingredients: ['Đậu phụ', 'Cà chua', 'Hành lá']),
+        KitchenDish(
+            id: 'd_suon',
+            name: 'Sườn xào chua ngọt',
+            ingredients: ['Sườn non', 'Cà chua', 'Dứa']),
+        KitchenDish(
+            id: 'd_canhbi',
+            name: 'Canh bí xanh tôm',
+            ingredients: ['Bí xanh', 'Tôm']),
+        KitchenDish(
+            id: 'd_bo',
+            name: 'Thịt bò xào ớt chuông',
+            ingredients: ['Thịt bò', 'Ớt chuông', 'Tỏi']),
+        KitchenDish(
+            id: 'd_canhcua',
+            name: 'Canh cua mồng tơi',
+            ingredients: ['Cua đồng xay', 'Rau mồng tơi']),
+        KitchenDish(
+            id: 'd_tomrim',
+            name: 'Tôm rim thịt',
+            ingredients: ['Tôm', 'Thịt ba chỉ']),
+        KitchenDish(
+            id: 'd_caichip',
+            name: 'Cải chíp xào nấm',
+            ingredients: ['Cải chíp', 'Nấm hương']),
+        KitchenDish(
+            id: 'd_lauga',
+            name: 'Lẩu gà lá é',
+            ingredients: ['Gà ta', 'Lá é', 'Bún', 'Nấm']),
       ]);
 
     final monday = weekStartOf(hubNow());
@@ -2562,7 +2674,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       ..addAll({
         for (var i = 0; i < 7; i++)
           if (week[i].isNotEmpty)
-            menuDayKey(monday.add(Duration(days: i))): {'toi': [...week[i]]},
+            menuDayKey(monday.add(Duration(days: i))): {
+              'toi': [...week[i]]
+            },
       });
     _mealSlots
       ..clear()
@@ -2769,7 +2883,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           remainingAmount: 640000000,
           monthlyPayment: 8500000,
           dueDate: '05/12/2026',
-          note: 'Lãi suất ưu đãi 7.8%/năm, tự động trích nợ ngày 05 hàng tháng.',
+          note:
+              'Lãi suất ưu đãi 7.8%/năm, tự động trích nợ ngày 05 hàng tháng.',
           spaceOwner: AppSpace.family,
         ),
         LoanRecord(
@@ -2831,11 +2946,44 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _vitals
       ..clear()
       ..addAll(const [
-        VitalReading(id: 'vt_1', personId: 'fm5', personName: 'Bà Nguyễn Thị Hoa', kind: 'bp', value: 132, value2: 84, atIso: '2026-11-22T07:00:00.000'),
-        VitalReading(id: 'vt_2', personId: 'fm5', personName: 'Bà Nguyễn Thị Hoa', kind: 'bp', value: 128, value2: 80, atIso: '2026-11-25T07:00:00.000'),
-        VitalReading(id: 'vt_3', personId: 'fm5', personName: 'Bà Nguyễn Thị Hoa', kind: 'bp', value: 146, value2: 92, atIso: '2026-11-28T07:00:00.000'),
-        VitalReading(id: 'vt_4', personId: 'fm5', personName: 'Bà Nguyễn Thị Hoa', kind: 'sugar', value: 6.1, atIso: '2026-11-27T06:30:00.000'),
-        VitalReading(id: 'vt_5', personId: 'fm5', personName: 'Bà Nguyễn Thị Hoa', kind: 'weight', value: 52, atIso: '2026-11-20T06:30:00.000'),
+        VitalReading(
+            id: 'vt_1',
+            personId: 'fm5',
+            personName: 'Bà Nguyễn Thị Hoa',
+            kind: 'bp',
+            value: 132,
+            value2: 84,
+            atIso: '2026-11-22T07:00:00.000'),
+        VitalReading(
+            id: 'vt_2',
+            personId: 'fm5',
+            personName: 'Bà Nguyễn Thị Hoa',
+            kind: 'bp',
+            value: 128,
+            value2: 80,
+            atIso: '2026-11-25T07:00:00.000'),
+        VitalReading(
+            id: 'vt_3',
+            personId: 'fm5',
+            personName: 'Bà Nguyễn Thị Hoa',
+            kind: 'bp',
+            value: 146,
+            value2: 92,
+            atIso: '2026-11-28T07:00:00.000'),
+        VitalReading(
+            id: 'vt_4',
+            personId: 'fm5',
+            personName: 'Bà Nguyễn Thị Hoa',
+            kind: 'sugar',
+            value: 6.1,
+            atIso: '2026-11-27T06:30:00.000'),
+        VitalReading(
+            id: 'vt_5',
+            personId: 'fm5',
+            personName: 'Bà Nguyễn Thị Hoa',
+            kind: 'weight',
+            value: 52,
+            atIso: '2026-11-20T06:30:00.000'),
       ]);
 
     _dietTags
@@ -2876,8 +3024,23 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _maintenanceLogs
       ..clear()
       ..addAll(const [
-        MaintenanceLog(id: 'mt_1', vehicleId: 'veh_1', kind: 'Thay dầu', km: 31500, nextKm: 34500, date: '20/08/2026', cost: 1200000, note: 'Mazda Giải Phóng'),
-        MaintenanceLog(id: 'mt_2', vehicleId: 'veh_2', kind: 'Thay dầu', km: 18500, nextKm: 21500, date: '02/11/2026', cost: 150000),
+        MaintenanceLog(
+            id: 'mt_1',
+            vehicleId: 'veh_1',
+            kind: 'Thay dầu',
+            km: 31500,
+            nextKm: 34500,
+            date: '20/08/2026',
+            cost: 1200000,
+            note: 'Mazda Giải Phóng'),
+        MaintenanceLog(
+            id: 'mt_2',
+            vehicleId: 'veh_2',
+            kind: 'Thay dầu',
+            km: 18500,
+            nextKm: 21500,
+            date: '02/11/2026',
+            cost: 150000),
       ]);
 
     _appliances
@@ -3117,7 +3280,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           encryptedSize: '850 KB · đã khoá',
           updatedAt: '19/11/2026',
           spaceOwner: 'FAMILY',
-          note: 'Hồ sơ khám tim mạch BV Bạch Mai • Có ủy quyền khẩn cấp cho người thân',
+          note:
+              'Hồ sơ khám tim mạch BV Bạch Mai • Có ủy quyền khẩn cấp cho người thân',
         ),
         VaultDocument(
           id: 'v5',
@@ -3202,7 +3366,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           odometerKm: 34200,
           inspectionDue: '16/12/2026',
           insuranceDue: '01/03/2027',
-          maintenanceNote: 'Thay dầu định kỳ mốc 35,000 km tại Mazda Giải Phóng.',
+          maintenanceNote:
+              'Thay dầu định kỳ mốc 35,000 km tại Mazda Giải Phóng.',
           spaceOwner: AppSpace.family,
         ),
         VehicleRecord(
@@ -3812,8 +3977,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     bool preserveLocalSelfAvatar = false,
   }) {
     final now = toJson();
-    final hasVirtualGenealogy =
-        partial.keys.any(clanVirtualRoutes.containsKey);
+    final hasVirtualGenealogy = partial.keys.any(clanVirtualRoutes.containsKey);
     final hasRealKeys =
         partial.keys.any((k) => !clanVirtualRoutes.containsKey(k));
     final hasMessageChange = partial.containsKey('familyMessages') ||
@@ -3828,18 +3992,18 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (hasVirtualGenealogy && now.containsKey('genealogy'))
         'genealogy': now['genealogy'],
     })) as Map<String, dynamic>;
-    final genealogyBefore = (hasVirtualGenealogy || partial.containsKey('genealogy'))
-        ? genealogy.takeSnapshot()
-        : null;
+    final genealogyBefore =
+        (hasVirtualGenealogy || partial.containsKey('genealogy'))
+            ? genealogy.takeSnapshot()
+            : null;
     final alarmsBefore = _alarmSnapshot(partial.keys);
     final hasPersons = partial.containsKey('persons');
     final personsBefore = hasPersons
         ? Map<String, PersonRecord>.from(_persons)
         : const <String, PersonRecord>{};
     final selfIdBefore = myPersonId;
-    final selfBefore = (hasPersons && selfIdBefore.isNotEmpty)
-        ? _persons[selfIdBefore]
-        : null;
+    final selfBefore =
+        (hasPersons && selfIdBefore.isNotEmpty) ? _persons[selfIdBefore] : null;
     try {
       if (hasRealKeys) {
         _applyJson(
@@ -4162,7 +4326,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final k = keys.toSet();
     return {
       if (k.contains('medicineDoses'))
-        for (final d in _medicineDoses) 'd:${d.alarmId}': jsonEncode(d.toJson()),
+        for (final d in _medicineDoses)
+          'd:${d.alarmId}': jsonEncode(d.toJson()),
       if (k.contains('tasks'))
         for (final t in _tasks) 't:${t.id}': jsonEncode(t.toJson()),
       if (k.contains('customEvents'))
@@ -4404,10 +4569,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final trimmedPid =
         (personId != null && personId.isNotEmpty) ? personId : null;
     final trimmedMemberName = memberName?.trim() ?? '';
-    final nextAuthDisplay = _authAccount.displayName.trim().isEmpty &&
-            trimmedMemberName.isNotEmpty
-        ? trimmedMemberName
-        : null;
+    final nextAuthDisplay =
+        _authAccount.displayName.trim().isEmpty && trimmedMemberName.isNotEmpty
+            ? trimmedMemberName
+            : null;
     _authAccount = _authAccount.copyWith(
       cloudUid: uid,
       cloudClanId: clanId,
@@ -4618,7 +4783,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (!stillValid()) return null;
     final bytes = await RemoteImageFetcher.fetch(url);
     if (bytes == null || bytes.isEmpty || !stillValid()) return null;
-    return updateMyAvatarFromBytes(bytes, media: media, shouldCommit: stillValid);
+    return updateMyAvatarFromBytes(bytes,
+        media: media, shouldCommit: stillValid);
   }
 
   /// Lần đầu đăng nhập Google mà chưa có ảnh: lấy ảnh Google về, một lần.
@@ -4824,9 +4990,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           hasMismatch = true;
           break;
         }
-        final hasSpaceMismatch = _spaceInstances.any((inst) => inst
-                .settings.members
-                .any((m) => m.effectivePersonId == pid && m.name.trim() != n)) ||
+        final hasSpaceMismatch = _spaceInstances.any((inst) =>
+                inst.settings.members.any(
+                    (m) => m.effectivePersonId == pid && m.name.trim() != n)) ||
             _spaceSettings.values.any((s) => s.members
                 .any((m) => m.effectivePersonId == pid && m.name.trim() != n));
         if (hasSpaceMismatch) {
@@ -4865,8 +5031,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     String? avatarPath, {
     AppSpace space = AppSpace.family,
   }) {
-    final normalized =
-        avatarPath != null && avatarPath.trim().isNotEmpty ? avatarPath.trim() : null;
+    final normalized = avatarPath != null && avatarPath.trim().isNotEmpty
+        ? avatarPath.trim()
+        : null;
     if (space == AppSpace.family) {
       if (_isClanStorageRef(normalized)) return;
       final famPid = myPersonId;
@@ -4910,7 +5077,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       changed = true;
     }
     if (clanPid.isNotEmpty) {
-      if (_setClanAvatarLocal(clanPid, normalized, updatePersonIfNoFamily: !isCloudBound)) {
+      if (_setClanAvatarLocal(clanPid, normalized,
+          updatePersonIfNoFamily: !isCloudBound)) {
         changed = true;
       }
     }
@@ -4939,7 +5107,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (inst.type != AppSpace.clan) continue;
       var instChanged = false;
       final updatedMembers = inst.settings.members.map((m) {
-        if (m.effectivePersonId != clanPersonId || m.avatarPath == clanAvatarRef) {
+        if (m.effectivePersonId != clanPersonId ||
+            m.avatarPath == clanAvatarRef) {
           return m;
         }
         instChanged = true;
@@ -4961,7 +5130,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (clanCfg != null) {
       var cfgChanged = false;
       final updatedMembers = clanCfg.members.map((m) {
-        if (m.effectivePersonId != clanPersonId || m.avatarPath == clanAvatarRef) {
+        if (m.effectivePersonId != clanPersonId ||
+            m.avatarPath == clanAvatarRef) {
           return m;
         }
         cfgChanged = true;
@@ -4971,7 +5141,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         );
       }).toList();
       if (cfgChanged) {
-        _spaceSettings[AppSpace.clan] = clanCfg.copyWith(members: updatedMembers);
+        _spaceSettings[AppSpace.clan] =
+            clanCfg.copyWith(members: updatedMembers);
         changed = true;
       }
     }
@@ -5015,7 +5186,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (cm.personId.isEmpty) continue;
       final level = displayLevelOfCloud(cm.level);
       final role = level.shortLabelFor(AppSpace.family);
-      final safeAvatar = _isClanStorageRef(cm.avatarPath) ? null : cm.avatarPath;
+      final safeAvatar =
+          _isClanStorageRef(cm.avatarPath) ? null : cm.avatarPath;
       final i = next.indexWhere((m) => m.effectivePersonId == cm.personId);
       if (i == -1) {
         next.add(SpaceMember(
@@ -5040,7 +5212,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           itemChanged = true;
         }
         if (cm.hasAvatarPath && m.avatarPath != safeAvatar) {
-          m = m.copyWith(avatarPath: safeAvatar, clearAvatar: safeAvatar == null);
+          m = m.copyWith(
+              avatarPath: safeAvatar, clearAvatar: safeAvatar == null);
           itemChanged = true;
         }
         if (itemChanged) {
@@ -5060,7 +5233,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         avatarUpdates.add((personId: cm.personId, avatarPath: safeAvatar));
       }
     }
-    if (!changed && seniorPersonRenames.isEmpty && avatarUpdates.isEmpty) return;
+    if (!changed && seniorPersonRenames.isEmpty && avatarUpdates.isEmpty)
+      return;
     if (changed) {
       _spaceSettings[AppSpace.family] = current.copyWith(members: next);
     }
@@ -5185,7 +5359,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           (m) => !m.id.startsWith('cm_') && m.effectivePersonId == cm.personId,
         );
       }
-      final safeAvatar = _isFamilyStorageRef(cm.avatarPath) ? null : cm.avatarPath;
+      final safeAvatar =
+          _isFamilyStorageRef(cm.avatarPath) ? null : cm.avatarPath;
       if (idx == -1) {
         next.add(SpaceMember(
           id: cmId,
@@ -5225,7 +5400,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           itemChanged = true;
         }
         if (cm.hasAvatarPath && m.avatarPath != safeAvatar) {
-          m = m.copyWith(avatarPath: safeAvatar, clearAvatar: safeAvatar == null);
+          m = m.copyWith(
+              avatarPath: safeAvatar, clearAvatar: safeAvatar == null);
           itemChanged = true;
         }
         if (itemChanged) {
@@ -5241,8 +5417,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         if (!_canCloudMemberDirectWriteTreeName(cm, personBranch)) {
           final gm = genealogy.findMember(cm.personId);
           final curPersonName = _persons[cm.personId]?.fullName;
-          if (curPersonName != cm.name ||
-              (gm != null && gm.name != cm.name)) {
+          if (curPersonName != cm.name || (gm != null && gm.name != cm.name)) {
             treeRenames.add((personId: cm.personId, name: cm.name));
           }
         }
@@ -5898,7 +6073,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     );
     final newSettings = defaults.copyWith(
       name: name.trim(),
-      subtitle: subtitle.trim().isNotEmpty ? subtitle.trim() : defaults.subtitle,
+      subtitle:
+          subtitle.trim().isNotEmpty ? subtitle.trim() : defaults.subtitle,
       accentColorValue: accentColorValue ?? type.defaultColor.toARGB32(),
       clanBranch: clanBranch.trim(),
       // The clan head is a traditional title, set later by the clan.
@@ -6090,8 +6266,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         parsedBirthYear = int.tryParse(lastPart);
       }
     }
-    final next = (prev ?? PersonRecord(id: personId, fullName: fullName ?? ''))
-        .copyWith(
+    final next =
+        (prev ?? PersonRecord(id: personId, fullName: fullName ?? '')).copyWith(
       fullName: fullName,
       nickname: nickname,
       phone: phone,
@@ -6132,8 +6308,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
               (inst.type == AppSpace.family
                   ? (!_isClanStorageRef(avatarPath) || !isCloudBound)
                   : (syncGenealogy &&
-                      (!_isFamilyStorageRef(avatarPath) ||
-                          !isClanCloudBound)));
+                      (!_isFamilyStorageRef(avatarPath) || !isClanCloudBound)));
         }
         return m.copyWith(
           personId: personId,
@@ -6187,8 +6362,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         province: nextGmProvince,
         birthDate: clearBirthDate ? null : (next.birthDate ?? gm.birthDate),
         clearBirthDate: clearBirthDate,
-        birthYear:
-            clearBirthDate ? null : (parsedBirthYear ?? next.birthYear ?? gm.birthYear),
+        birthYear: clearBirthDate
+            ? null
+            : (parsedBirthYear ?? next.birthYear ?? gm.birthYear),
         clearBirthYear: clearBirthDate,
         portraitPath: allowPortrait ? avatarPath : null,
         clearPortrait: allowPortrait && clearAvatar,
@@ -6306,16 +6482,16 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final consent = json['locationConsent'];
     _appSettings = _appSettings.copyWith(
       themePreference: theme ?? _appSettings.themePreference,
-      textScale: (json['textScale'] as num?)?.toDouble() ??
-          _appSettings.textScale,
+      textScale:
+          (json['textScale'] as num?)?.toDouble() ?? _appSettings.textScale,
       autoSeasonalTheme:
           json['autoSeasonalTheme'] as bool? ?? _appSettings.autoSeasonalTheme,
       seasonalThemeOverride: json['seasonalThemeOverride'] as String? ??
           _appSettings.seasonalThemeOverride,
-      locationConsent: consent is String &&
-              const {'ask', 'on', 'off'}.contains(consent)
-          ? consent
-          : _appSettings.locationConsent,
+      locationConsent:
+          consent is String && const {'ask', 'on', 'off'}.contains(consent)
+              ? consent
+              : _appSettings.locationConsent,
       permissionPrimerSeen: json['permissionPrimerSeen'] == true ||
           _appSettings.permissionPrimerSeen,
     );
@@ -6399,6 +6575,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     String clanName = '',
     List<({String name, String relation, PersonGender gender, String phone})>
         quickRelatives = const [],
+    bool finishOnboarding = true,
   }) {
     final cleanName = fullName.trim();
     final cleanNick = nickname.trim().isNotEmpty
@@ -6546,7 +6723,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         personId: pid,
         name: rel.name.trim(),
         relation: rel.relation,
-        role: isSpouse ? 'Quản trị' : (isParent ? 'Cần chăm sóc' : 'Thành viên'),
+        role:
+            isSpouse ? 'Quản trị' : (isParent ? 'Cần chăm sóc' : 'Thành viên'),
         accessLevel: isSpouse
             ? SpaceAccessLevel.admin
             : (isParent ? SpaceAccessLevel.viewer : SpaceAccessLevel.member),
@@ -6631,7 +6809,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           ? ''
           : _authAccount.email,
       claimedPersonId: selfPersonId,
-      onboardingCompleted: true,
+      // Luồng bắt đầu mới còn bước Mời và xin quyền sau khi tạo sổ (L-006):
+      // khi đó màn chào tự đóng bằng [completeOnboardingCloud].
+      onboardingCompleted: finishOnboarding || _authAccount.onboardingCompleted,
       isExploreMode: false,
       lastLoginAtIso: hubNow().toIso8601String(),
     );
@@ -6697,7 +6877,6 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _commit();
   }
 
-
   // ==================== INVITES, SENIOR QR PAIRING, CLAIM & MERGE ====================
   String _generateInviteCode(String prefix) {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -6722,9 +6901,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     int? maxUses,
   }) {
     final now = hubNow();
-    final prefix = isSeniorPairing
-        ? 'SR'
-        : (space == AppSpace.clan ? 'CL' : 'FH');
+    final prefix =
+        isSeniorPairing ? 'SR' : (space == AppSpace.clan ? 'CL' : 'FH');
     final code = _generateInviteCode(prefix);
     final invite = SpaceInvite(
       id: _newUniqueId('inv', _spaceInvites.map((i) => i.id)),
@@ -6851,7 +7029,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       );
       _userProfile = baseProfile.copyWith(
         fullName: target.fullName,
-        nickname: target.nickname.isNotEmpty ? target.nickname : target.fullName,
+        nickname:
+            target.nickname.isNotEmpty ? target.nickname : target.fullName,
         phone: target.phone,
         linkedGenealogyMemberId: pid,
       );
@@ -7136,11 +7315,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       province: primary.province.isNotEmpty ? primary.province : dup.province,
       birthDate: primary.birthDate ?? dup.birthDate,
       birthYear: primary.birthYear ?? dup.birthYear,
-      gender: primary.gender != PersonGender.other ? primary.gender : dup.gender,
-      lifecycleStatus: primary.lifecycleStatus == PersonLifecycleStatus.claimed ||
-              dup.lifecycleStatus == PersonLifecycleStatus.claimed
-          ? PersonLifecycleStatus.claimed
-          : primary.lifecycleStatus,
+      gender:
+          primary.gender != PersonGender.other ? primary.gender : dup.gender,
+      lifecycleStatus:
+          primary.lifecycleStatus == PersonLifecycleStatus.claimed ||
+                  dup.lifecycleStatus == PersonLifecycleStatus.claimed
+              ? PersonLifecycleStatus.claimed
+              : primary.lifecycleStatus,
       claimedByAccountId: primary.claimedByAccountId ?? dup.claimedByAccountId,
     );
     _persons[primaryPersonId] = merged;
@@ -7179,11 +7360,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final combinedChildren = <String>{
         ...gmPrimary.childrenIds,
         ...gmDup.childrenIds,
-      }..remove(primaryPersonId)
+      }
+        ..remove(primaryPersonId)
         ..remove(duplicatePersonId);
-      final rewrittenMembers = genealogy.members
-          .where((m) => m.id != duplicatePersonId)
-          .map((m) {
+      final rewrittenMembers =
+          genealogy.members.where((m) => m.id != duplicatePersonId).map((m) {
         if (m.id == primaryPersonId) {
           return m.copyWith(
             phone: m.phone.isNotEmpty ? m.phone : gmDup.phone,
@@ -7199,12 +7380,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           );
         }
         return m.copyWith(
-          parentId: m.parentId == duplicatePersonId
-              ? primaryPersonId
-              : m.parentId,
-          spouseId: m.spouseId == duplicatePersonId
-              ? primaryPersonId
-              : m.spouseId,
+          parentId:
+              m.parentId == duplicatePersonId ? primaryPersonId : m.parentId,
+          spouseId:
+              m.spouseId == duplicatePersonId ? primaryPersonId : m.spouseId,
           childrenIds: m.childrenIds
               .map((c) => c == duplicatePersonId ? primaryPersonId : c)
               .toSet()
@@ -7215,8 +7394,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final seenEdgeKeys = <String>{};
       final rewrittenEdges = <RelationEdge>[];
       for (final e in genealogy.edges) {
-        final from =
-            e.from == duplicatePersonId ? primaryPersonId : e.from;
+        final from = e.from == duplicatePersonId ? primaryPersonId : e.from;
         final to = e.to == duplicatePersonId ? primaryPersonId : e.to;
         if (from == to) continue;
         final key = '$from|$to|${e.type}';
@@ -7355,7 +7533,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       _authAccount = _authAccount.copyWith(googlePhotoImported: true);
     }
     if (effectiveUpdated.linkedGenealogyMemberId.isNotEmpty &&
-        genealogy.members.any((m) => m.id == effectiveUpdated.linkedGenealogyMemberId)) {
+        genealogy.members
+            .any((m) => m.id == effectiveUpdated.linkedGenealogyMemberId)) {
       _suppressGenealogyListener = true;
       genealogy.setEgoMember(effectiveUpdated.linkedGenealogyMemberId);
       _suppressGenealogyListener = false;
@@ -7370,10 +7549,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         personId: pid,
         fullName: effectiveUpdated.fullName,
         nickname: effectiveUpdated.nickname,
-        gender: effectiveUpdated.gender ?? _persons[pid]?.gender ?? PersonGender.other,
+        gender: effectiveUpdated.gender ??
+            _persons[pid]?.gender ??
+            PersonGender.other,
         phone: effectiveUpdated.phone,
         province: effectiveUpdated.province,
-        birthDate: effectiveUpdated.birthDate.isEmpty ? null : effectiveUpdated.birthDate,
+        birthDate: effectiveUpdated.birthDate.isEmpty
+            ? null
+            : effectiveUpdated.birthDate,
         clearBirthDate: effectiveUpdated.birthDate.isEmpty,
         allowEmptyProvince: true,
         lifecycleStatus: PersonLifecycleStatus.claimed,
@@ -7392,12 +7575,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
     if (effectiveUpdated.linkedGenealogyMemberId.isNotEmpty &&
         effectiveUpdated.linkedGenealogyMemberId != pid) {
-      final linkedGm = genealogy.findMember(effectiveUpdated.linkedGenealogyMemberId);
+      final linkedGm =
+          genealogy.findMember(effectiveUpdated.linkedGenealogyMemberId);
       if (linkedGm != null) {
         final clearBday = effectiveUpdated.birthDate.isEmpty;
         int? parsedYear;
         if (!clearBday) {
-          final lastPart = effectiveUpdated.birthDate.trim().split('/').last.trim();
+          final lastPart =
+              effectiveUpdated.birthDate.trim().split('/').last.trim();
           if (RegExp(r'^\d{4}$').hasMatch(lastPart)) {
             parsedYear = int.tryParse(lastPart);
           }
@@ -7423,7 +7608,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         genealogy.updateMember(linkedGm.copyWith(
           name: effectiveUpdated.fullName,
           gender: nextGender,
-          phone: effectiveUpdated.sharePhoneWithClan ? effectiveUpdated.phone : linkedGm.phone,
+          phone: effectiveUpdated.sharePhoneWithClan
+              ? effectiveUpdated.phone
+              : linkedGm.phone,
           province: nextLinkedProvince,
           birthDate: clearBday ? null : effectiveUpdated.birthDate,
           clearBirthDate: clearBday,
@@ -7443,7 +7630,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         clanPid.isNotEmpty &&
         !clanRole.isViewer) {
       if (nextAvatar == null) {
-        _setClanAvatarLocal(clanPid, null, updatePersonIfNoFamily: !isCloudBound);
+        _setClanAvatarLocal(clanPid, null,
+            updatePersonIfNoFamily: !isCloudBound);
       } else if (_isClanStorageRef(nextAvatar)) {
         _setClanAvatarLocal(
           clanPid,
@@ -7505,7 +7693,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     bool Function()? shouldCommit,
   }) async {
     if (!canEditMyAvatar) return null;
-    final bytes = rawBytes is Uint8List ? rawBytes : Uint8List.fromList(rawBytes);
+    final bytes =
+        rawBytes is Uint8List ? rawBytes : Uint8List.fromList(rawBytes);
     if (bytes.isEmpty) return null;
     final resolved = media ?? ensureMediaService();
     mediaService ??= resolved;
@@ -7560,7 +7749,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Chỉ nối tài khoản với một thành viên trên cây gia phả (không chép tên,
   /// SĐT, ngày sinh hay tỉnh của hồ sơ sang người đó).
   void linkMyGenealogyMember(String targetMemberId) {
-    if (targetMemberId.isEmpty || genealogy.findMember(targetMemberId) == null) {
+    if (targetMemberId.isEmpty ||
+        genealogy.findMember(targetMemberId) == null) {
       return;
     }
     final oldIds = <String>{
@@ -7573,7 +7763,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (oldId.isEmpty || oldId == targetMemberId) continue;
       if (isAnyCloudBound && oldId == primaryCloudId) continue;
       final prev = _persons[oldId];
-      if (prev != null && prev.lifecycleStatus == PersonLifecycleStatus.claimed) {
+      if (prev != null &&
+          prev.lifecycleStatus == PersonLifecycleStatus.claimed) {
         _persons[oldId] = prev.copyWith(
           lifecycleStatus: prev.isAlive
               ? PersonLifecycleStatus.managed
@@ -7582,7 +7773,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         );
       }
     }
-    _userProfile = _userProfile.copyWith(linkedGenealogyMemberId: targetMemberId);
+    _userProfile =
+        _userProfile.copyWith(linkedGenealogyMemberId: targetMemberId);
     if (!isAnyCloudBound) {
       _authAccount = _authAccount.copyWith(claimedPersonId: targetMemberId);
     }
@@ -7659,11 +7851,20 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (!canChangeMemberAccessLevel(space, updated.id, updated.accessLevel)) {
       return false;
     }
-    final before = spaceSettings(space).members.where((m) => m.id == updated.id).firstOrNull;
+    final before = spaceSettings(space)
+        .members
+        .where((m) => m.id == updated.id)
+        .firstOrNull;
     final rolesChanged = before != null &&
         (before.accessLevel != updated.accessLevel ||
-            before.duties.toSet().difference(updated.duties.toSet()).isNotEmpty ||
-            updated.duties.toSet().difference(before.duties.toSet()).isNotEmpty);
+            before.duties
+                .toSet()
+                .difference(updated.duties.toSet())
+                .isNotEmpty ||
+            updated.duties
+                .toSet()
+                .difference(before.duties.toSet())
+                .isNotEmpty);
     if (rolesChanged && !canAssignRoles(space)) return false;
     if (space == AppSpace.clan &&
         isClanCloudBound &&
@@ -7672,16 +7873,16 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             (before != null && before.personId != updated.personId))) {
       return false;
     }
-    final avatarChanged = before != null && before.avatarPath != updated.avatarPath;
+    final avatarChanged =
+        before != null && before.avatarPath != updated.avatarPath;
     if (avatarChanged &&
         isSeniorAccount &&
         updated.effectivePersonId == myPersonId) {
       return false;
     }
     final current = spaceSettings(space);
-    final next = current.members
-        .map((m) => m.id == updated.id ? updated : m)
-        .toList();
+    final next =
+        current.members.map((m) => m.id == updated.id ? updated : m).toList();
     _spaceSettings[space] = current.copyWith(members: next);
     if (space == AppSpace.clan) {
       syncPersonFields(
@@ -7859,7 +8060,24 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (_actingMemberId == null) return _userProfile.nickname;
     final parts = actingDisplayName.trim().split(RegExp(r'\s+'));
     if (parts.length <= 1) return actingDisplayName;
-    const titles = {'ông', 'bà', 'bố', 'mẹ', 'bé', 'cô', 'chú', 'bác', 'anh', 'chị', 'em', 'cụ', 'dì', 'cậu', 'thím', 'mợ'};
+    const titles = {
+      'ông',
+      'bà',
+      'bố',
+      'mẹ',
+      'bé',
+      'cô',
+      'chú',
+      'bác',
+      'anh',
+      'chị',
+      'em',
+      'cụ',
+      'dì',
+      'cậu',
+      'thím',
+      'mợ'
+    };
     return titles.contains(parts.first.toLowerCase())
         ? '${parts.first} ${parts.last}'
         : parts.last;
@@ -7894,7 +8112,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   bool canAssignRoles([AppSpace? space]) =>
       currentAccessLevel(space) == SpaceAccessLevel.admin;
 
-  bool get _isClanAdmin => currentAccessLevel(AppSpace.clan) == SpaceAccessLevel.admin;
+  bool get _isClanAdmin =>
+      currentAccessLevel(AppSpace.clan) == SpaceAccessLevel.admin;
 
   /// The clan duty is the acting person's (admins hold every duty).
   bool hasClanDuty(ClanDuty d) {
@@ -7915,7 +8134,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Give or take a clan duty (admins only).
   bool setClanDuty(String memberId, ClanDuty d, bool on) {
     if (!canAssignRoles(AppSpace.clan)) return false;
-    final m = spaceSettings(AppSpace.clan).members.where((x) => x.id == memberId).firstOrNull;
+    final m = spaceSettings(AppSpace.clan)
+        .members
+        .where((x) => x.id == memberId)
+        .firstOrNull;
     if (m == null || m.hasDuty(d) == on) return false;
     final next = [...m.duties.where((x) => x != d.name), if (on) d.name];
     return updateSpaceMember(AppSpace.clan, m.copyWith(duties: next));
@@ -7950,13 +8172,17 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// people of their own branch.
   bool canEditTreePerson(String personId) {
     if (hasClanDuty(ClanDuty.secretary)) return true;
-    if (currentAccessLevel(AppSpace.clan) != SpaceAccessLevel.manager) return false;
+    if (currentAccessLevel(AppSpace.clan) != SpaceAccessLevel.manager)
+      return false;
     final mine = myClanBranch;
     final theirs = clanBranchOf(personId);
-    return mine.isNotEmpty && theirs.isNotEmpty && _normBranch(mine) == _normBranch(theirs);
+    return mine.isNotEmpty &&
+        theirs.isNotEmpty &&
+        _normBranch(mine) == _normBranch(theirs);
   }
 
-  bool canReviewTreeChange(TreeChangeRequest r) => canEditTreePerson(r.personId);
+  bool canReviewTreeChange(TreeChangeRequest r) =>
+      canEditTreePerson(r.personId);
 
   /// Claims of a family profile go to the family admins; clan ones to
   /// whoever edits that person's branch.
@@ -7970,7 +8196,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   bool canEditFinance([AppSpace? space]) {
-    if ((space ?? _activeSpace) == AppSpace.clan) return hasClanDuty(ClanDuty.treasurer);
+    if ((space ?? _activeSpace) == AppSpace.clan)
+      return hasClanDuty(ClanDuty.treasurer);
     final lvl = currentAccessLevel(space);
     return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
   }
@@ -8066,7 +8293,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (mapped == null) return null;
     final added = mapped.values.where((v) => v.startsWith('mg_')).length;
     final merged = mapped.length - added;
-    final summary = 'Ghép nhánh ${plan.package.clanName.isEmpty ? plan.package.senderName : plan.package.clanName}: '
+    final summary =
+        'Ghép nhánh ${plan.package.clanName.isEmpty ? plan.package.senderName : plan.package.clanName}: '
         'thêm $added, gộp $merged';
     final now = hubNow();
     _mergeSnapshots.insert(0, {
@@ -8168,13 +8396,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (approve && req.kind == 'remove') {
       genealogy.removeMember(req.personId);
     }
-    _treeChanges[idx] =
-        req.copyWith(status: approve ? 'approved' : 'rejected');
+    _treeChanges[idx] = req.copyWith(status: approve ? 'approved' : 'rejected');
     _commit();
   }
 
   bool canEditHeritage([AppSpace? space]) {
-    if ((space ?? _activeSpace) == AppSpace.clan) return hasClanDuty(ClanDuty.rites);
+    if ((space ?? _activeSpace) == AppSpace.clan)
+      return hasClanDuty(ClanDuty.rites);
     final lvl = currentAccessLevel(space);
     return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
   }
@@ -8290,7 +8518,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (_actingMemberId == null && task.assigneeIds.contains('self')) {
         return true;
       }
-      if (_actingMemberId != null && task.assigneeIds.contains(_actingMemberId)) {
+      if (_actingMemberId != null &&
+          task.assigneeIds.contains(_actingMemberId)) {
         return true;
       }
       if (currentSpaceMember != null &&
@@ -8311,8 +8540,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   int _currentTabIndex = 0;
   String _backendUrl = 'http://10.0.2.2:3000';
 
-  AppSpace get activeSpace =>
-      _activeSpace == AppSpace.clan && !_clanEnabled ? AppSpace.family : _activeSpace;
+  AppSpace get activeSpace => _activeSpace == AppSpace.clan && !_clanEnabled
+      ? AppSpace.family
+      : _activeSpace;
   bool get isSeniorMode => _isSeniorMode;
   int get currentTabIndex => _currentTabIndex;
   String get backendUrl => _backendUrl;
@@ -8515,12 +8745,22 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   /// Title and subtitle of a module as worded for [space].
-  static ({String title, String subtitle}) moduleWording(ModuleMeta m, AppSpace space) {
+  static ({String title, String subtitle}) moduleWording(
+      ModuleMeta m, AppSpace space) {
     if (m.id == OptionalModule.tasks) {
       return switch (space) {
-        AppSpace.personal => (title: 'Việc cần làm', subtitle: 'Việc của riêng mình, lặp định kỳ hoặc trong ngày'),
-        AppSpace.family => (title: 'Việc nhà', subtitle: 'Phân công việc nhà lặp định kỳ và đầu việc trong ngày'),
-        AppSpace.clan => (title: 'Việc họ', subtitle: 'Phân công việc chung của dòng họ: dọn từ đường, sắm lễ…'),
+        AppSpace.personal => (
+            title: 'Việc cần làm',
+            subtitle: 'Việc của riêng mình, lặp định kỳ hoặc trong ngày'
+          ),
+        AppSpace.family => (
+            title: 'Việc nhà',
+            subtitle: 'Phân công việc nhà lặp định kỳ và đầu việc trong ngày'
+          ),
+        AppSpace.clan => (
+            title: 'Việc họ',
+            subtitle: 'Phân công việc chung của dòng họ: dọn từ đường, sắm lễ…'
+          ),
       };
     }
     return (title: m.title, subtitle: m.subtitle);
@@ -8573,7 +8813,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (spaceFilter != null && t.spaceOwner != spaceFilter) return false;
       return t.isOverdueAt(t0, parseDdMmYyyy(t.dueDate));
     }).toList()
-      ..sort((a, b) => parseDdMmYyyy(a.dueDate)!.compareTo(parseDdMmYyyy(b.dueDate)!));
+      ..sort((a, b) =>
+          parseDdMmYyyy(a.dueDate)!.compareTo(parseDdMmYyyy(b.dueDate)!));
     return out;
   }
 
@@ -8582,7 +8823,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Tasks split into Quá hạn / Hôm nay / Sắp tới / Không có hạn / Đã xong,
   /// each sorted by its next day and time.
-  Map<TaskGroup, List<HouseholdTask>> groupTasks(Iterable<HouseholdTask> list, [DateTime? now]) {
+  Map<TaskGroup, List<HouseholdTask>> groupTasks(Iterable<HouseholdTask> list,
+      [DateTime? now]) {
     final t0 = now ?? hubNow();
     final out = {for (final g in TaskGroup.values) g: <HouseholdTask>[]};
     for (final t in list) {
@@ -8594,6 +8836,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final c = key(a).compareTo(key(b));
       return c != 0 ? c : (a.dueTime ?? '99').compareTo(b.dueTime ?? '99');
     }
+
     for (final g in out.values) {
       g.sort(cmp);
     }
@@ -8613,11 +8856,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Clan members may tick off tasks given to them.
   bool canCompleteTask(HouseholdTask t) =>
       canEditTask(t) ||
-      (currentAccessLevel(t.spaceOwner) != SpaceAccessLevel.viewer && isTaskAssignedToActingMember(t));
+      (currentAccessLevel(t.spaceOwner) != SpaceAccessLevel.viewer &&
+          isTaskAssignedToActingMember(t));
 
   bool canAddTaskIn(AppSpace space) {
     final lvl = currentAccessLevel(space);
-    if (space == AppSpace.clan) return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
+    if (space == AppSpace.clan)
+      return lvl == SpaceAccessLevel.admin || lvl == SpaceAccessLevel.manager;
     return lvl != SpaceAccessLevel.viewer;
   }
 
@@ -8649,7 +8894,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (idx != -1) {
       final before = _tasks[idx];
       _tasks[idx] = updated;
-      _notifyAssigned(updated, updated.assigneeIds.where((id) => !before.assigneeIds.contains(id)).toList());
+      _notifyAssigned(
+          updated,
+          updated.assigneeIds
+              .where((id) => !before.assigneeIds.contains(id))
+              .toList());
       if (!isExploreMode && taskReminderTime(updated) != null) {
         unawaited(requestNotificationPermissionIfNeeded());
       }
@@ -8662,7 +8911,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// (not for giving it to yourself).
   void _notifyAssigned(HouseholdTask t, List<String> newIds) {
     final me = actorPersonIdFor(t.spaceOwner);
-    final ids = newIds.where((id) => id != me && id != (actingMemberForSpace(t.spaceOwner)?.id ?? '')).toList();
+    final ids = newIds
+        .where((id) =>
+            id != me && id != (actingMemberForSpace(t.spaceOwner)?.id ?? ''))
+        .toList();
     if (ids.isEmpty) return;
     final names = resolveMemberNames(ids, '');
     final now = hubNow();
@@ -8677,7 +8929,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         title: '$actingDisplayName giao việc cho $names',
         body: '${t.title}$due',
         createdAtIso: now.toIso8601String(),
-        timeLabel: 'Hôm nay, ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
+        timeLabel:
+            'Hôm nay, ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}',
         actionType: NotificationActionType.completeTask,
         actionTargetId: t.id,
         actionLabel: 'Hoàn thành',
@@ -8685,13 +8938,16 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     );
   }
 
-  static int _taskAlarmId(String taskId) => 700000000 + (taskId.hashCode & 0x0FFFFFFF);
+  static int _taskAlarmId(String taskId) =>
+      700000000 + (taskId.hashCode & 0x0FFFFFFF);
 
   /// When the next reminder of [t] fires, or null (no time, no reminder,
   /// done for this round).
   DateTime? taskReminderTime(HouseholdTask t, [DateTime? now]) {
     final t0 = now ?? hubNow();
-    if (t.remindBefore == null || t.dueTime == null || t.recurrence == 'Theo giờ') return null;
+    if (t.remindBefore == null ||
+        t.dueTime == null ||
+        t.recurrence == 'Theo giờ') return null;
     final parts = t.dueTime!.split(':');
     final h = int.tryParse(parts.first);
     final m = parts.length > 1 ? int.tryParse(parts[1]) : 0;
@@ -8701,7 +8957,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     for (var i = 0; i < 3; i++) {
       final day = t.nextOccurrence(from, due);
       if (day == null) return null;
-      final at = DateTime(day.year, day.month, day.day, h, m).subtract(Duration(minutes: t.remindBefore!));
+      final at = DateTime(day.year, day.month, day.day, h, m)
+          .subtract(Duration(minutes: t.remindBefore!));
       final doneThisRound = _isSameDay(day, t0) && t.isCompletedAt(t0);
       if (at.isAfter(t0) && !doneThisRound) return at;
       if (t.recurrence == 'Một lần') return null;
@@ -8739,7 +8996,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final now = hubNow();
       final history = nowDone
           ? [
-              TaskDone(byId: actorPersonIdFor(t.spaceOwner), byName: actingDisplayName, atIso: now.toIso8601String()),
+              TaskDone(
+                  byId: actorPersonIdFor(t.spaceOwner),
+                  byName: actingDisplayName,
+                  atIso: now.toIso8601String()),
               ...t.history,
             ].take(20).toList()
           : (t.history.isNotEmpty ? t.history.sublist(1) : t.history);
@@ -8785,7 +9045,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// the next giỗ in my scope when there is one.
   /// Due day of step [i]: from the template's "days before" when given,
   /// else spread evenly from start to the day of the event.
-  static DateTime _templateStepDue(PlanTemplate t, int i, DateTime start, DateTime end) {
+  static DateTime _templateStepDue(
+      PlanTemplate t, int i, DateTime start, DateTime end) {
     if (t.daysBefore.length == t.steps.length) {
       final d = end.subtract(Duration(days: t.daysBefore[i]));
       return d.isBefore(start) ? start : d;
@@ -8828,7 +9089,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             dueDate: fmt(_templateStepDue(t, i, start, end)),
           ),
       ],
-      spaceOwner: _activeSpace == AppSpace.personal ? AppSpace.family : _activeSpace,
+      spaceOwner:
+          _activeSpace == AppSpace.personal ? AppSpace.family : _activeSpace,
     );
     addPlan(plan);
     return plan;
@@ -8848,18 +9110,21 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   /// Plan steps due today or overdue, not done, of plans still running.
-  List<(FamilyPlan, PlanStep)> planStepsDue({AppSpace? spaceFilter, DateTime? now}) {
+  List<(FamilyPlan, PlanStep)> planStepsDue(
+      {AppSpace? spaceFilter, DateTime? now}) {
     final t0 = now ?? hubNow();
     final today = DateTime(t0.year, t0.month, t0.day);
     final out = <(FamilyPlan, PlanStep)>[];
     for (final p in _plans) {
-      if (p.closed || (spaceFilter != null && p.spaceOwner != spaceFilter)) continue;
+      if (p.closed || (spaceFilter != null && p.spaceOwner != spaceFilter))
+        continue;
       for (final st in p.steps) {
         final d = parseDdMmYyyy(st.dueDate);
         if (!st.done && d != null && !d.isAfter(today)) out.add((p, st));
       }
     }
-    out.sort((a, b) => parseDdMmYyyy(a.$2.dueDate)!.compareTo(parseDdMmYyyy(b.$2.dueDate)!));
+    out.sort((a, b) =>
+        parseDdMmYyyy(a.$2.dueDate)!.compareTo(parseDdMmYyyy(b.$2.dueDate)!));
     return out;
   }
 
@@ -8888,7 +9153,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final idx = _plans.indexWhere((p) => p.id == planId);
     if (idx == -1) return;
     final plan = _plans[idx];
-    _plans[idx] = plan.copyWith(steps: [for (final s in plan.steps) s.id == step.id ? step : s]);
+    _plans[idx] = plan.copyWith(
+        steps: [for (final s in plan.steps) s.id == step.id ? step : s]);
     _commit();
   }
 
@@ -8909,14 +9175,17 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Spends money for a plan: written to Thu chi (family/personal) or to
   /// a Quỹ họ round (clan, treasurer only), and added to "Đã chi".
-  bool recordPlanExpense(String planId, {required int amount, required String title, String? campaignId}) {
+  bool recordPlanExpense(String planId,
+      {required int amount, required String title, String? campaignId}) {
     final idx = _plans.indexWhere((p) => p.id == planId);
     if (idx == -1 || amount <= 0) return false;
     final plan = _plans[idx];
-    final label = title.trim().isEmpty ? plan.title : '${title.trim()} (${plan.title})';
+    final label =
+        title.trim().isEmpty ? plan.title : '${title.trim()} (${plan.title})';
     if (plan.spaceOwner == AppSpace.clan) {
       if (campaignId == null) return false;
-      final e = recordFundExpense(campaignId: campaignId, title: label, amount: amount);
+      final e = recordFundExpense(
+          campaignId: campaignId, title: label, amount: amount);
       if (e == null) return false;
     } else {
       final now = hubNow();
@@ -8926,7 +9195,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         amount: amount,
         category: 'Kế hoạch',
         isShared: plan.spaceOwner == AppSpace.family,
-        date: '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}',
+        date:
+            '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}',
         spaceOwner: plan.spaceOwner,
       ));
     }
@@ -8973,7 +9243,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   List<HeritageArticle> heritageArticlesForSpace([AppSpace? space]) {
     final target = space ?? _activeSpace;
-    final list = _heritageArticles.where((a) => a.spaceOwner == target).toList();
+    final list =
+        _heritageArticles.where((a) => a.spaceOwner == target).toList();
     list.sort((a, b) {
       if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
       return b.id.compareTo(a.id);
@@ -9018,11 +9289,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// then one assigned to its kind of occasion.
   /// Clan giỗ and rites in the next [days] days, with who looks after
   /// them (Ban lễ nghi) and the văn khấn assigned.
-  List<({UnifiedCalendarItem item, String keepers, HeritageArticle? prayer})> clanOccasions({int days = 120}) {
-    final keepers = clanDutyHolders(ClanDuty.rites).map((m) => m.name).join(', ');
+  List<({UnifiedCalendarItem item, String keepers, HeritageArticle? prayer})>
+      clanOccasions({int days = 120}) {
+    final keepers =
+        clanDutyHolders(ClanDuty.rites).map((m) => m.name).join(', ');
     return [
-      for (final it in upcomingUnifiedItems(days: days, spaceFilter: AppSpace.clan))
-        if (it.sourceType == CalendarSourceType.anniversary && it.space == AppSpace.clan)
+      for (final it
+          in upcomingUnifiedItems(days: days, spaceFilter: AppSpace.clan))
+        if (it.sourceType == CalendarSourceType.anniversary &&
+            it.space == AppSpace.clan)
           (item: it, keepers: keepers, prayer: prayerForCalendarItem(it)),
     ];
   }
@@ -9045,10 +9320,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final a = _heritageArticles[i];
       final has = a.occasions.contains(occasionKey);
       if (a.id == articleId && !has) {
-        _heritageArticles[i] = a.copyWith(occasions: [...a.occasions, occasionKey]);
-      } else if (a.id != articleId && has) {
         _heritageArticles[i] =
-            a.copyWith(occasions: a.occasions.where((o) => o != occasionKey).toList());
+            a.copyWith(occasions: [...a.occasions, occasionKey]);
+      } else if (a.id != articleId && has) {
+        _heritageArticles[i] = a.copyWith(
+            occasions: a.occasions.where((o) => o != occasionKey).toList());
       }
     }
     _commit();
@@ -9058,8 +9334,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final i = _heritageArticles.indexWhere((a) => a.id == articleId);
     if (i == -1) return;
     final a = _heritageArticles[i];
-    _heritageArticles[i] =
-        a.copyWith(occasions: a.occasions.where((o) => o != occasionKey).toList());
+    _heritageArticles[i] = a.copyWith(
+        occasions: a.occasions.where((o) => o != occasionKey).toList());
     _commit();
   }
 
@@ -9230,7 +9506,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final targetProvinces = <String>{};
     for (final sp in [AppSpace.family, AppSpace.clan]) {
       for (final m in spaceSettings(sp).members) {
-        if (m.province.trim().isNotEmpty) targetProvinces.add(m.province.trim());
+        if (m.province.trim().isNotEmpty)
+          targetProvinces.add(m.province.trim());
       }
     }
     for (final gm in genealogy.members) {
@@ -9243,8 +9520,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     for (final provName in targetProvinces) {
       final prov = VietnamLocationCatalog.findByText(provName);
       if (prov == null) continue;
-      final snap =
-          await LocationWeatherService.fetchWeatherForCoords(prov.lat, prov.lng);
+      final snap = await LocationWeatherService.fetchWeatherForCoords(
+          prov.lat, prov.lng);
       if (snap != null) {
         _provinceWeather[prov.name] = snap;
         changed = true;
@@ -9460,7 +9737,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           lastDt.year == today.year &&
           lastDt.month == today.month &&
           lastDt.day == today.day;
-      final daysSince = lastDt != null ? today.difference(DateTime(lastDt.year, lastDt.month, lastDt.day)).inDays : null;
+      final daysSince = lastDt != null
+          ? today
+              .difference(DateTime(lastDt.year, lastDt.month, lastDt.day))
+              .inDays
+          : null;
 
       // Resolve location & distance
       final provObj = VietnamLocationCatalog.findByText(
@@ -9505,13 +9786,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         tag = 'Thời tiết';
         final place = provObj?.name ?? p.province;
         if (weather.isExtremeCold) {
-          reasons.add(
-              'Ở $place hôm nay rét đậm ${weather.tempC.round()}°C');
+          reasons.add('Ở $place hôm nay rét đậm ${weather.tempC.round()}°C');
           customMsg =
               '${pron.targetCall} ơi, ở $place đang rét đậm ${weather.tempC.round()}°C, ${pron.targetCall.toLowerCase()} nhớ giữ ấm và tắm sớm nhé ạ!';
         } else if (weather.isExtremeHeat) {
-          reasons.add(
-              'Ở $place hôm nay nắng nóng ${weather.tempC.round()}°C');
+          reasons.add('Ở $place hôm nay nắng nóng ${weather.tempC.round()}°C');
           customMsg =
               '${pron.targetCall} ơi, ở $place đang nắng nóng ${weather.tempC.round()}°C, nhớ uống đủ nước và hạn chế ra ngoài trưa nay nhé ạ!';
         } else {
@@ -9540,10 +9819,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           isElder) {
         score += 42;
         if (tag == 'Hỏi thăm') tag = 'Giỗ chạp';
-        reasons.add(
-            nextAnniv.daysUntil == 0
-                ? 'Hôm nay giỗ ${nextAnniv.member.relation}'
-                : 'Còn ${nextAnniv.daysUntil} ngày tới giỗ ${nextAnniv.member.relation}');
+        reasons.add(nextAnniv.daysUntil == 0
+            ? 'Hôm nay giỗ ${nextAnniv.member.relation}'
+            : 'Còn ${nextAnniv.daysUntil} ngày tới giỗ ${nextAnniv.member.relation}');
         customMsg ??=
             '${pron.selfPronoun[0].toUpperCase()}${pron.selfPronoun.substring(1)} chào ${pron.targetCall} ạ, sắp tới lễ Giỗ ${nextAnniv.member.relation} (${nextAnniv.solarDate.formatted}), gia đình cần chuẩn bị gì để ${pron.selfPronoun} phụ giúp ạ!';
       }
@@ -9588,7 +9866,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
       // 6. Pending Medicine Doses for this member
       final pendingMedsForPerson = _medicineDoses
-          .where((d) => !d.taken && matchesVietnameseQuery(d.memberName, p.name))
+          .where(
+              (d) => !d.taken && matchesVietnameseQuery(d.memberName, p.name))
           .toList();
       if (pendingMedsForPerson.isNotEmpty) {
         score += 32;
@@ -9606,11 +9885,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         score += 24 + (overdue.clamp(0, 14) * 2) + (isFar ? 8 : 0);
         if (tag == 'Hỏi thăm' && isFar) tag = 'Ở xa';
         if (daysSince != null) {
-          reasons.add(
-              'Đã $daysSince ngày chưa hỏi thăm');
+          reasons.add('Đã $daysSince ngày chưa hỏi thăm');
         } else {
-          reasons.add(
-              'Đến lúc hỏi thăm');
+          reasons.add('Đến lúc hỏi thăm');
         }
       } else if (isNearRemoteHome) {
         score += 28;
@@ -9673,7 +9950,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   List<LoveMessage> get loveMessages => List.unmodifiable(_loveMessages);
 
   String _extractPersonId(String idOrPersonId) =>
-      idOrPersonId.startsWith('care_') ? idOrPersonId.substring(5) : idOrPersonId;
+      idOrPersonId.startsWith('care_')
+          ? idOrPersonId.substring(5)
+          : idOrPersonId;
 
   void markCareContacted(String idOrPersonId) {
     final key = _extractPersonId(idOrPersonId);
@@ -9859,7 +10138,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       }
 
       // 1. P0 Emergency: Active Break-Glass 48h Vault Unlock Alert
-      if (PlatformCapabilities.canAccessVault && _emergencyGrant.isValidAt(now)) {
+      if (PlatformCapabilities.canAccessVault &&
+          _emergencyGrant.isValidAt(now)) {
         final canManageBreakGlass = canManageVaultBreakGlass(AppSpace.family);
         addItem(HubNotification(
           id: 'live_break_glass',
@@ -9910,7 +10190,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             title: late
                 ? '${dose.memberName} chưa uống ${dose.title} (${dose.timeLabel})'
                 : 'Nhắc uống thuốc: ${dose.title} (${dose.timeLabel})',
-            body: late ? 'Quá giờ uống. Gọi hỏi hoặc nhắc giúp.' : '${dose.memberName} • ${dose.dosage}',
+            body: late
+                ? 'Quá giờ uống. Gọi hỏi hoặc nhắc giúp.'
+                : '${dose.memberName} • ${dose.dosage}',
             createdAtIso: nowIso,
             timeLabel: 'Hôm nay, ${dose.timeLabel}',
             actionType: NotificationActionType.markMedicineTaken,
@@ -9923,7 +10205,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       // 4. P2 Upcoming Clan Death Anniversary (respects AppSettings.notifyAnniversary)
       if (_appSettings.notifyAnniversary) {
         final nextAnniv = getNextAnniversary(now);
-        final remindBefore = spaceSettings(AppSpace.clan).anniversaryRemindDaysBefore;
+        final remindBefore =
+            spaceSettings(AppSpace.clan).anniversaryRemindDaysBefore;
         if (nextAnniv != null && nextAnniv.daysUntil <= (remindBefore + 14)) {
           final annivInvite = invitationForEventKey(
               'u_anniv_${nextAnniv.member.id}_${nextAnniv.solarDate.year}');
@@ -9937,7 +10220,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
                 ? NotificationPriority.p1Action
                 : NotificationPriority.p2Reminder,
             category: NotificationCategory.anniversary,
-            title: '$daysText giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})',
+            title:
+                '$daysText giỗ ${nextAnniv.member.relation} (${nextAnniv.member.name})',
             body:
                 '${nextAnniv.member.deathAnniversaryLunar} • Dương lịch ${nextAnniv.solarDate.formatted}',
             createdAtIso: nowIso,
@@ -9957,18 +10241,23 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         // Only bills due within 3 days or late, not every unpaid one.
         for (final due in billsDue(now: now)) {
           final bill = due.bill;
-          final amt = bill.lastPaidAmount > 0 ? bill.lastPaidAmount : bill.estimatedAmount;
+          final amt = bill.lastPaidAmount > 0
+              ? bill.lastPaidAmount
+              : bill.estimatedAmount;
           addItem(HubNotification(
             id: 'live_bill_${bill.id}',
             space: bill.spaceOwner,
             priority: NotificationPriority.p2Reminder,
             category: NotificationCategory.finance,
             title: 'Hóa đơn chưa thanh toán: ${bill.title}',
-            body: 'Khoảng ${formatKm(amt)} đ · ngày ${bill.dueDayOfMonth} hằng tháng',
+            body:
+                'Khoảng ${formatKm(amt)} đ · ngày ${bill.dueDayOfMonth} hằng tháng',
             createdAtIso: nowIso,
             timeLabel: due.daysLeft < 0
                 ? 'Quá hạn ${-due.daysLeft} ngày'
-                : (due.daysLeft == 0 ? 'Hạn hôm nay' : 'Còn ${due.daysLeft} ngày'),
+                : (due.daysLeft == 0
+                    ? 'Hạn hôm nay'
+                    : 'Còn ${due.daysLeft} ngày'),
             actionType: NotificationActionType.markBillPaid,
             actionTargetId: bill.id,
             actionLabel: 'Đã đóng',
@@ -9986,7 +10275,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
                 : (due.daysLeft < 0
                     ? 'Quá hạn đóng kỳ ${l.title}'
                     : 'Còn ${due.daysLeft} ngày đóng kỳ ${l.title}'),
-            body: '${formatKm(l.monthlyPayment)} đ · ngày ${l.dueDay} · còn ${formatKm(l.remainingAmount)} đ',
+            body:
+                '${formatKm(l.monthlyPayment)} đ · ngày ${l.dueDay} · còn ${formatKm(l.remainingAmount)} đ',
             createdAtIso: nowIso,
             timeLabel: 'Ngày ${l.dueDay}',
           ));
@@ -10002,8 +10292,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           space: task.spaceOwner,
           priority: NotificationPriority.p2Reminder,
           category: NotificationCategory.task,
-          title: late ? 'Quá hạn ${task.dueDate}: ${task.title}' : 'Việc cần làm: ${task.title}',
-          body: '${resolveMemberNames(task.assigneeIds, task.assignee)} • ${task.scheduleSummary}',
+          title: late
+              ? 'Quá hạn ${task.dueDate}: ${task.title}'
+              : 'Việc cần làm: ${task.title}',
+          body:
+              '${resolveMemberNames(task.assigneeIds, task.assignee)} • ${task.scheduleSummary}',
           createdAtIso: nowIso,
           timeLabel: task.scheduleSummary,
           actionType: NotificationActionType.completeTask,
@@ -10012,14 +10305,18 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         ));
       }
       for (final (plan, step) in planStepsDue(now: now)) {
-        final late = parseDdMmYyyy(step.dueDate)!.isBefore(DateTime(now.year, now.month, now.day));
+        final late = parseDdMmYyyy(step.dueDate)!
+            .isBefore(DateTime(now.year, now.month, now.day));
         addItem(HubNotification(
           id: 'live_pstep_${step.id}',
           space: plan.spaceOwner,
           priority: NotificationPriority.p2Reminder,
           category: NotificationCategory.task,
-          title: late ? 'Quá hạn ${step.dueDate}: ${step.title}' : 'Việc của kế hoạch: ${step.title}',
-          body: '${plan.title}${step.assignee.isNotEmpty ? ' · ${resolveMemberName(step.assigneeId, step.assignee)}' : ''}',
+          title: late
+              ? 'Quá hạn ${step.dueDate}: ${step.title}'
+              : 'Việc của kế hoạch: ${step.title}',
+          body:
+              '${plan.title}${step.assignee.isNotEmpty ? ' · ${resolveMemberName(step.assigneeId, step.assignee)}' : ''}',
           createdAtIso: nowIso,
           timeLabel: step.dueDate,
         ));
@@ -10028,14 +10325,19 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       // 5b. Events with a reminder.
       for (final r in eventsToRemind(now)) {
         final ev = r.event;
-        final when = _isSameDay(r.day, now) ? 'Hôm nay' : '${r.day.day}/${r.day.month}';
+        final when =
+            _isSameDay(r.day, now) ? 'Hôm nay' : '${r.day.day}/${r.day.month}';
         addItem(HubNotification(
           id: 'live_event_${ev.id}',
           space: ev.spaceOwner,
           priority: NotificationPriority.p2Reminder,
           category: NotificationCategory.task,
           title: 'Sắp tới: ${ev.title}',
-          body: [when, if (ev.timeLabel.isNotEmpty) ev.timeLabel, if (ev.place.isNotEmpty) ev.place].join(' · '),
+          body: [
+            when,
+            if (ev.timeLabel.isNotEmpty) ev.timeLabel,
+            if (ev.place.isNotEmpty) ev.place
+          ].join(' · '),
           createdAtIso: nowIso,
           timeLabel: when,
         ));
@@ -10081,7 +10383,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           priority: NotificationPriority.p1Action,
           category: NotificationCategory.care,
           title: '${a.warning}: ${a.reading.personName}',
-          body: '${vitalKindLabels[a.reading.kind]} ${a.reading.display}. Gọi hỏi thăm.',
+          body:
+              '${vitalKindLabels[a.reading.kind]} ${a.reading.display}. Gọi hỏi thăm.',
           createdAtIso: a.reading.atIso,
           timeLabel: '${a.reading.at.day}/${a.reading.at.month}',
         ));
@@ -10124,8 +10427,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           addItem(HubNotification(
             id: 'live_asset_${d.assetId}_${d.what}_${formatDdMmYyyy(d.date)}',
             space: d.space,
-            priority: d.daysLeft < 0 ? NotificationPriority.p1Action : NotificationPriority.p2Reminder,
-            category: d.isVehicle ? NotificationCategory.task : NotificationCategory.security,
+            priority: d.daysLeft < 0
+                ? NotificationPriority.p1Action
+                : NotificationPriority.p2Reminder,
+            category: d.isVehicle
+                ? NotificationCategory.task
+                : NotificationCategory.security,
             title: '${d.what}: ${d.assetName}',
             body: deadlineText(d),
             createdAtIso: nowIso,
@@ -10170,8 +10477,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       // Scholarship round closing within a week.
       final round = openScholarshipRound;
       final due = round == null ? null : parseDdMmYyyy(round.deadline);
-      if (round != null && due != null && isModuleEnabled(OptionalModule.scholarship, AppSpace.clan)) {
-        final left = due.difference(DateTime(now.year, now.month, now.day)).inDays;
+      if (round != null &&
+          due != null &&
+          isModuleEnabled(OptionalModule.scholarship, AppSpace.clan)) {
+        final left =
+            due.difference(DateTime(now.year, now.month, now.day)).inDays;
         if (left >= 0 && left <= 7) {
           addItem(HubNotification(
             id: 'live_scholar_round_${round.id}',
@@ -10195,7 +10505,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
       // Late things first within the same priority.
       bool late(HubNotification n) =>
-          n.timeLabel.startsWith('Quá hạn') || n.title.startsWith('Quá hạn') || n.title.contains('chưa uống');
+          n.timeLabel.startsWith('Quá hạn') ||
+          n.title.startsWith('Quá hạn') ||
+          n.title.contains('chưa uống');
       list.sort((a, b) {
         final byPrio = a.priority.sortWeight.compareTo(b.priority.sortWeight);
         if (byPrio != 0) return byPrio;
@@ -10257,7 +10569,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _commit();
 
     final now = nowOverride ?? hubNow();
-    final isEmergency = notification.priority == NotificationPriority.p0Emergency;
+    final isEmergency =
+        notification.priority == NotificationPriority.p0Emergency;
     final inQuiet = _appSettings.quietHoursEnabled &&
         isWithinQuietHours(now, _appSettings.quietStart, _appSettings.quietEnd);
     if (inQuiet && !isEmergency) {
@@ -10297,7 +10610,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _readNotificationIds.add(id);
     final idx = _savedNotifications.indexWhere((n) => n.id == id);
     if (idx != -1) {
-      _savedNotifications[idx] = _savedNotifications[idx].copyWith(isRead: true);
+      _savedNotifications[idx] =
+          _savedNotifications[idx].copyWith(isRead: true);
     }
     _commit();
   }
@@ -10339,8 +10653,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   void snoozeNotification(String id, Duration duration) {
-    _snoozedNotificationUntilIso[id] =
-        hubNow().add(duration).toIso8601String();
+    _snoozedNotificationUntilIso[id] = hubNow().add(duration).toIso8601String();
     _commit();
   }
 
@@ -10359,7 +10672,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final next = switch (c) {
       NotificationCategory.medicine => s0.copyWith(notifyMedicine: !mute),
       NotificationCategory.anniversary => s0.copyWith(notifyAnniversary: !mute),
-      NotificationCategory.finance => s0.copyWith(notifyBillsAndVehicles: !mute),
+      NotificationCategory.finance =>
+        s0.copyWith(notifyBillsAndVehicles: !mute),
       NotificationCategory.care => s0.copyWith(notifyCareCircle: !mute),
       _ => s0,
     };
@@ -10373,7 +10687,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final roots = {for (final r in threadRoots(key)) r.id};
     final list = _familyMessages
         .where((m) =>
-            (m.conversationKey == key || (m.threadRootId != null && roots.contains(m.threadRootId))) &&
+            (m.conversationKey == key ||
+                (m.threadRootId != null && roots.contains(m.threadRootId))) &&
             _visibleToActor(m) &&
             matchesVietnameseQuery('${m.content} ${m.senderName}', q))
         .toList()
@@ -10479,8 +10794,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   /// Ids first; the stored name only when the item has no ids.
-  bool _itemIsFor(List<String> ids, String name, String personId,
-      Set<String> names) {
+  bool _itemIsFor(
+      List<String> ids, String name, String personId, Set<String> names) {
     if (ids.isNotEmpty) return ids.any((id) => _idRefersToPerson(id, personId));
     return _storedNameIsPerson(name, names);
   }
@@ -10779,10 +11094,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     } else if (rootId != null) {
       rootId = messageById(rootId)?.threadRootId ?? rootId;
     }
-    final participants = channel == MessageChannelType.direct &&
-            directPeerId != null
-        ? ([actorId, directPeerId]..sort())
-        : const <String>[];
+    final participants =
+        channel == MessageChannelType.direct && directPeerId != null
+            ? ([actorId, directPeerId]..sort())
+            : const <String>[];
     if (channel == MessageChannelType.direct &&
         (participants.isEmpty || directPeerId == actorId)) {
       return null;
@@ -10925,7 +11240,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Your own messages; on the clan board the admins may also remove any.
   bool canDeleteMessage(FamilyMessage m) =>
       m.senderPersonId == actorPersonIdFor(m.channel.space) ||
-      (m.channel == MessageChannelType.clanBroadcast && canManageMembers(AppSpace.clan));
+      (m.channel == MessageChannelType.clanBroadcast &&
+          canManageMembers(AppSpace.clan));
 
   /// "Hôm nay, 09:15", "Hôm qua, 20:30", "03/12, 08:00", "03/12/2025":
   /// worked out from when it was sent, so yesterday's message does not
@@ -10934,7 +11250,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final at = DateTime.tryParse(m.createdAtIso);
     if (at == null) return m.timeLabel;
     final t = now ?? hubNow();
-    final days = DateTime(t.year, t.month, t.day).difference(DateTime(at.year, at.month, at.day)).inDays;
+    final days = DateTime(t.year, t.month, t.day)
+        .difference(DateTime(at.year, at.month, at.day))
+        .inDays;
     String two(int x) => x.toString().padLeft(2, '0');
     final hm = '${two(at.hour)}:${two(at.minute)}';
     if (days == 0) return 'Hôm nay, $hm';
@@ -10948,7 +11266,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   bool deleteFamilyMessage(String messageId) {
     final m = messageById(messageId);
     if (m != null && !canDeleteMessage(m)) return false;
-    _familyMessages.removeWhere((x) => x.id == messageId || x.threadRootId == messageId);
+    _familyMessages
+        .removeWhere((x) => x.id == messageId || x.threadRootId == messageId);
     _loveMessages.removeWhere((x) => x.id == messageId);
     _commit();
     return true;
@@ -11097,7 +11416,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   static const _weekdayNames = [
-    'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'
+    'Thứ Hai',
+    'Thứ Ba',
+    'Thứ Tư',
+    'Thứ Năm',
+    'Thứ Sáu',
+    'Thứ Bảy',
+    'Chủ Nhật'
   ];
 
   /// "Thứ Năm 03/12/2026 · 25/10 âm"
@@ -11148,8 +11473,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final channel = space == AppSpace.clan
         ? MessageChannelType.clanBroadcast
         : MessageChannelType.familyChat;
-    final text = StringBuffer('Mời ${space == AppSpace.clan ? 'bà con' : 'cả nhà'} '
-        'dự ${inv.title}, $dateLabel.');
+    final text =
+        StringBuffer('Mời ${space == AppSpace.clan ? 'bà con' : 'cả nhà'} '
+            'dự ${inv.title}, $dateLabel.');
     if (inv.note.isNotEmpty) text.write(' ${inv.note}');
     if (inv.deadlineLabel.isNotEmpty) {
       text.write(' Trả lời giúp trước ngày ${inv.deadlineLabel}.');
@@ -11208,13 +11534,17 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final text = 'Huỷ lời mời: ${inv.title}, ${inv.dateLabel}.$why';
     if (inv.messageId != null && messageById(inv.messageId!) != null) {
       sendFamilyMessage(
-        channel: inv.space == AppSpace.clan ? MessageChannelType.clanBroadcast : MessageChannelType.familyChat,
+        channel: inv.space == AppSpace.clan
+            ? MessageChannelType.clanBroadcast
+            : MessageChannelType.familyChat,
         content: text,
         threadRootId: inv.messageId,
       );
     } else {
       sendFamilyMessage(
-        channel: inv.space == AppSpace.clan ? MessageChannelType.clanBroadcast : MessageChannelType.familyChat,
+        channel: inv.space == AppSpace.clan
+            ? MessageChannelType.clanBroadcast
+            : MessageChannelType.familyChat,
         content: text,
       );
     }
@@ -11226,15 +11556,21 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   void updateInvitationWithNotice(EventInvitation updated) {
     final old = invitationById(updated.id);
     updateInvitation(updated);
-    if (old == null || old.messageId == null || messageById(old.messageId!) == null) return;
+    if (old == null ||
+        old.messageId == null ||
+        messageById(old.messageId!) == null) return;
     final changes = <String>[
       if (old.deadlineLabel != updated.deadlineLabel)
-        updated.deadlineLabel.isEmpty ? 'bỏ hạn trả lời' : 'hạn trả lời mới ${updated.deadlineLabel}',
+        updated.deadlineLabel.isEmpty
+            ? 'bỏ hạn trả lời'
+            : 'hạn trả lời mới ${updated.deadlineLabel}',
       if (old.note != updated.note && updated.note.isNotEmpty) updated.note,
     ];
     if (changes.isEmpty) return;
     sendFamilyMessage(
-      channel: old.space == AppSpace.clan ? MessageChannelType.clanBroadcast : MessageChannelType.familyChat,
+      channel: old.space == AppSpace.clan
+          ? MessageChannelType.clanBroadcast
+          : MessageChannelType.familyChat,
       content: 'Cập nhật lời mời ${updated.title}: ${changes.join('; ')}.',
       threadRootId: old.messageId,
     );
@@ -11267,8 +11603,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   EventRsvp? myRsvpForEvent(String eventId, {AppSpace? space}) {
-    final targetSpace =
-        space ?? invitationById(eventId)?.space ?? _activeSpace;
+    final targetSpace = space ?? invitationById(eventId)?.space ?? _activeSpace;
     final actor = actorPersonIdFor(targetSpace);
     for (final r in _eventRsvps) {
       if (r.eventId == eventId && r.personId == actor) return r;
@@ -11305,9 +11640,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       status: status,
       // "Đi" counts at least the person answering.
       adultsCount: status == RsvpStatus.going
-          ? (adultsCount < 0 ? 0 : adultsCount) + ((adultsCount <= 0 && childrenCount <= 0) ? 1 : 0)
+          ? (adultsCount < 0 ? 0 : adultsCount) +
+              ((adultsCount <= 0 && childrenCount <= 0) ? 1 : 0)
           : 0,
-      childrenCount: status == RsvpStatus.going ? (childrenCount < 0 ? 0 : childrenCount) : 0,
+      childrenCount: status == RsvpStatus.going
+          ? (childrenCount < 0 ? 0 : childrenCount)
+          : 0,
       note: note.trim(),
       updatedAtIso: nowIso,
     );
@@ -11333,7 +11671,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final parts = label.split(':');
     final h = int.tryParse(parts[0]) ?? 8;
     final m = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
-    return DateTime(now.year, now.month, now.day, h.clamp(0, 23), m.clamp(0, 59));
+    return DateTime(
+        now.year, now.month, now.day, h.clamp(0, 23), m.clamp(0, 59));
   }
 
   Future<void> _scheduleInitialAlarms() async {
@@ -11363,7 +11702,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final t = now ?? hubNow();
     final minute = t.hour * 60 + t.minute;
     return dosesOn(t, space: space)
-        .where((d) => !d.takenOnDay(t) && minute >= d.minuteOfDay + medMissedAfterMinutes)
+        .where((d) =>
+            !d.takenOnDay(t) && minute >= d.minuteOfDay + medMissedAfterMinutes)
         .toList();
   }
 
@@ -11371,13 +11711,16 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   List<MedTake> medLogFor(String groupKey, {int days = 7, DateTime? now}) {
     final t = now ?? hubNow();
     final from = MedicineDose.dayKey(t.subtract(Duration(days: days - 1)));
-    return _medTakes.where((m) => m.groupKey == groupKey && m.day.compareTo(from) >= 0).toList()
+    return _medTakes
+        .where((m) => m.groupKey == groupKey && m.day.compareTo(from) >= 0)
+        .toList()
       ..sort((a, b) => b.atIso.compareTo(a.atIso));
   }
 
   /// Doses of a medicine due over the last [days] days, and how many were
   /// ticked ("6/7 lần").
-  ({int due, int taken}) medAdherence(String groupKey, {int days = 7, DateTime? now}) {
+  ({int due, int taken}) medAdherence(String groupKey,
+      {int days = 7, DateTime? now}) {
     final t = now ?? hubNow();
     final doses = _medicineDoses.where((d) => d.groupKey == groupKey).toList();
     var due = 0, taken = 0;
@@ -11386,9 +11729,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final key = MedicineDose.dayKey(day);
       for (final d in doses) {
         if (!d.activeOn(day)) continue;
-        if (i == 0 && t.hour * 60 + t.minute < d.minuteOfDay) continue; // not yet
+        if (i == 0 && t.hour * 60 + t.minute < d.minuteOfDay)
+          continue; // not yet
         due++;
-        if (_medTakes.any((m) => m.alarmId == d.alarmId && m.day == key)) taken++;
+        if (_medTakes.any((m) => m.alarmId == d.alarmId && m.day == key))
+          taken++;
       }
     }
     return (due: due, taken: taken);
@@ -11403,44 +11748,72 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       map.putIfAbsent(d.groupKey, () => []).add(d);
     }
     return [
-      for (final g in map.values) g..sort((a, b) => a.minuteOfDay.compareTo(b.minuteOfDay)),
+      for (final g in map.values)
+        g..sort((a, b) => a.minuteOfDay.compareTo(b.minuteOfDay)),
     ];
   }
 
   /// What the person using the phone has today, by time: events (theirs
   /// or the family's), visits, shots, tasks given to them. Medicines are
   /// shown on their own.
-  List<({String time, String title, String detail, IconData icon})> seniorAgendaToday([DateTime? now]) {
+  List<({String time, String title, String detail, IconData icon})>
+      seniorAgendaToday([DateTime? now]) {
     final t = now ?? hubNow();
     final day = SolarDate.fromDateTime(t);
     final me = actingDisplayName.toLowerCase();
     final out = <({String time, String title, String detail, IconData icon})>[];
-    bool mine(List<String> names) => names.isEmpty || names.any((n) => n.toLowerCase() == me || n == 'Cả nhà');
+    bool mine(List<String> names) =>
+        names.isEmpty ||
+        names.any((n) => n.toLowerCase() == me || n == 'Cả nhà');
     for (final ev in _customEvents) {
-      if (ev.spaceOwner == AppSpace.clan || !ev.occursOn(day) || !mine(ev.attendeeNames)) continue;
+      if (ev.spaceOwner == AppSpace.clan ||
+          !ev.occursOn(day) ||
+          !mine(ev.attendeeNames)) continue;
       out.add((
         time: ev.startTime,
         title: ev.title,
-        detail: [if (ev.place.isNotEmpty) ev.place, if (ev.note.isNotEmpty) ev.note].join(' · '),
+        detail: [
+          if (ev.place.isNotEmpty) ev.place,
+          if (ev.note.isNotEmpty) ev.note
+        ].join(' · '),
         icon: Icons.event_rounded,
       ));
     }
     final key = formatDdMmYyyy(t);
     for (final v in _medicalVisits) {
       if (v.nextVisit == key && v.personName.toLowerCase() == me) {
-        out.add((time: '', title: 'Đi tái khám', detail: v.place, icon: Icons.local_hospital_outlined));
+        out.add((
+          time: '',
+          title: 'Đi tái khám',
+          detail: v.place,
+          icon: Icons.local_hospital_outlined
+        ));
       }
     }
     for (final v in _vaccines) {
-      if (!v.completed && v.scheduledDate == key && v.memberName.toLowerCase() == me) {
-        out.add((time: '', title: 'Tiêm ${v.name}', detail: v.clinicNote, icon: Icons.vaccines_outlined));
+      if (!v.completed &&
+          v.scheduledDate == key &&
+          v.memberName.toLowerCase() == me) {
+        out.add((
+          time: '',
+          title: 'Tiêm ${v.name}',
+          detail: v.clinicNote,
+          icon: Icons.vaccines_outlined
+        ));
       }
     }
     for (final task in todayTasks(now: t)) {
-      if (task.isCompletedAt(t) || !isTaskAssignedToActingMember(task)) continue;
-      out.add((time: task.dueTime ?? '', title: task.title, detail: task.note, icon: Icons.task_alt_rounded));
+      if (task.isCompletedAt(t) || !isTaskAssignedToActingMember(task))
+        continue;
+      out.add((
+        time: task.dueTime ?? '',
+        title: task.title,
+        detail: task.note,
+        icon: Icons.task_alt_rounded
+      ));
     }
-    out.sort((a, b) => (a.time.isEmpty ? '99' : a.time).compareTo(b.time.isEmpty ? '99' : b.time));
+    out.sort((a, b) => (a.time.isEmpty ? '99' : a.time)
+        .compareTo(b.time.isEmpty ? '99' : b.time));
     return out;
   }
 
@@ -11550,9 +11923,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         ? <MedicineDose>[]
         : _medicineDoses.where((d) => d.groupKey == groupKey).toList();
     final gid = old.isNotEmpty
-        ? (old.first.groupId.isNotEmpty ? old.first.groupId : 'mg_${old.first.alarmId}')
+        ? (old.first.groupId.isNotEmpty
+            ? old.first.groupId
+            : 'mg_${old.first.alarmId}')
         : 'mg_${hubNow().microsecondsSinceEpoch}';
-    final uniqueTimes = {for (final t in times) t.trim()}.where((t) => t.isNotEmpty).toList()..sort();
+    final uniqueTimes = {for (final t in times) t.trim()}
+        .where((t) => t.isNotEmpty)
+        .toList()
+      ..sort();
     final kept = <MedicineDose>[];
     for (final t in uniqueTimes) {
       final prev = old.where((d) => d.timeLabel == t).firstOrNull;
@@ -11607,7 +11985,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         if (st != null) {
           _medicineStocks.removeWhere((x) => x.alarmId == st.alarmId);
           _medicineStocks.add(MedicineStock(
-              alarmId: kept.first.alarmId, pillsLeft: st.pillsLeft, perDay: st.perDay, countedAtIso: st.countedAtIso));
+              alarmId: kept.first.alarmId,
+              pillsLeft: st.pillsLeft,
+              perDay: st.perDay,
+              countedAtIso: st.countedAtIso));
           break;
         }
       }
@@ -11617,7 +11998,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   Future<void> removeMedicine(String groupKey) async {
-    final ids = _medicineDoses.where((d) => d.groupKey == groupKey).map((d) => d.alarmId).toSet();
+    final ids = _medicineDoses
+        .where((d) => d.groupKey == groupKey)
+        .map((d) => d.alarmId)
+        .toSet();
     // Xoá hết trong một lần (đồng bộ) rồi mới huỷ nhắc: hoàn tác chụp ảnh
     // ngay sau lệnh xoá, nên mọi liều phải biến mất trước lần await đầu tiên.
     _medicineDoses.removeWhere((d) => ids.contains(d.alarmId));
@@ -11693,7 +12077,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         pills: current.pillsPerDose,
       ));
       // Keep about two months of log.
-      final cutoff = MedicineDose.dayKey(now.subtract(const Duration(days: 60)));
+      final cutoff =
+          MedicineDose.dayKey(now.subtract(const Duration(days: 60)));
       _medTakes.removeWhere((m) => m.day.compareTo(cutoff) < 0);
     } else {
       _medTakes.removeWhere((m) => m.alarmId == alarmId && m.day == today);
@@ -11784,7 +12169,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final clean = <String>[];
     for (final n in names) {
       final t = n.trim();
-      if (t.isNotEmpty && !clean.any((c) => sameShoppingName(c, t))) clean.add(t);
+      if (t.isNotEmpty && !clean.any((c) => sameShoppingName(c, t)))
+        clean.add(t);
     }
     final dayMap = _menu.putIfAbsent(key, () => {});
     if (clean.isEmpty) {
@@ -11796,7 +12182,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     // A new dish joins the family dishes so its ingredients can be added.
     for (final n in clean) {
       if (dishByName(n) == null) {
-        _dishes.add(KitchenDish(id: 'd_${hubNow().microsecondsSinceEpoch}_${_dishes.length}', name: n));
+        _dishes.add(KitchenDish(
+            id: 'd_${hubNow().microsecondsSinceEpoch}_${_dishes.length}',
+            name: n));
       }
     }
     _commit();
@@ -11811,7 +12199,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final from = _menu[menuDayKey(day.subtract(const Duration(days: 7)))];
       final key = menuDayKey(day);
       if (from == null || (_menu[key]?.isNotEmpty ?? false)) continue;
-      _menu[key] = {for (final e in from.entries) e.key: [...e.value]};
+      _menu[key] = {
+        for (final e in from.entries) e.key: [...e.value]
+      };
       filled++;
     }
     if (filled > 0) _commit();
@@ -11832,8 +12222,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         ...?dishByName(n)?.ingredients,
       ],
     ];
-    List<String> tokens(String x) =>
-        x.toLowerCase().split(RegExp(r'[\s,;|()/.\-]+')).where((t) => t.isNotEmpty).toList();
+    List<String> tokens(String x) => x
+        .toLowerCase()
+        .split(RegExp(r'[\s,;|()/.\-]+'))
+        .where((t) => t.isNotEmpty)
+        .toList();
     final exact = tokens(words.join(' | '));
     final plain = [for (final t in exact) normalizeVietnamese(t)];
     bool has(List<String> hay, List<String> needle) {
@@ -11846,10 +12239,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       }
       return false;
     }
+
     final out = <String>[];
     for (final e in _dietTags.entries) {
       for (final tag in e.value) {
-        final m = RegExp(r'^(?:dị ứng|di ung|kiêng|kieng)\s+(.+)$', caseSensitive: false)
+        final m = RegExp(r'^(?:dị ứng|di ung|kiêng|kieng)\s+(.+)$',
+                caseSensitive: false)
             .firstMatch(tag.trim());
         if (m == null) continue;
         final want = tokens(m.group(1)!);
@@ -11875,7 +12270,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final out = <({String category, List<ShoppingItem> items})>[];
     for (final c in order) {
       final items = pendingShopping
-          .where((s) => (s.category.isEmpty ? shoppingCategoryFor(s.name) : s.category) == c)
+          .where((s) =>
+              (s.category.isEmpty ? shoppingCategoryFor(s.name) : s.category) ==
+              c)
           .toList();
       if (items.isNotEmpty) out.add((category: c, items: items));
     }
@@ -11901,7 +12298,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   bool _addShopping(String name, {String quantity = '', String note = ''}) {
     final n = name.trim();
     if (n.isEmpty) return false;
-    final i = _shoppingList.indexWhere((s) => !s.bought && sameShoppingName(s.name, n));
+    final i = _shoppingList
+        .indexWhere((s) => !s.bought && sameShoppingName(s.name, n));
     if (i != -1) {
       final old = _shoppingList[i];
       final q = quantity.trim();
@@ -11973,7 +12371,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             continue;
           }
           // Still to buy, or bought and not yet checked out (in hand).
-          final pending = _shoppingList.any((s) => sameShoppingName(s.name, ing));
+          final pending =
+              _shoppingList.any((s) => sameShoppingName(s.name, ing));
           (pending ? onList : toBuy).add(ing);
         }
       }
@@ -12005,11 +12404,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final title = names.length <= 3
         ? 'Đi chợ: ${names.join(', ')}'
         : 'Đi chợ: ${names.take(3).join(', ')} và ${names.length - 3} món khác';
-    final buyers = bought
-        .map((b) => b.boughtBy)
-        .whereType<String>()
-        .toSet()
-        .join(', ');
+    final buyers =
+        bought.map((b) => b.boughtBy).whereType<String>().toSet().join(', ');
     final now = hubNow();
     final record = ExpenseRecord(
       id: _newUniqueId('exp_shop', _expenses.map((e) => e.id)),
@@ -12017,7 +12413,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       amount: total,
       category: 'Sinh hoạt',
       isShared: true,
-      date: '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}',
+      date:
+          '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}',
       note: [
         names.join(', '),
         if (buyers.isNotEmpty) 'Người mua: $buyers',
@@ -12096,7 +12493,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   /// Family book: spent / put in per person this month.
-  Map<String, ({int spent, int income})> monthByPerson(int year, int month, {AppSpace space = AppSpace.family}) {
+  Map<String, ({int spent, int income})> monthByPerson(int year, int month,
+      {AppSpace space = AppSpace.family}) {
     final out = <String, ({int spent, int income})>{};
     for (final e in expensesInMonth(year, month, space: space)) {
       if (e.paidBy.isEmpty) continue;
@@ -12110,9 +12508,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Twelve months of [year]: income and spending per month, spending per
   /// category for the year.
-  ({List<({int income, int spent})> months, Map<String, int> byCategory, int income, int spent}) yearReport(
-      int year,
-      {AppSpace? space}) {
+  ({
+    List<({int income, int spent})> months,
+    Map<String, int> byCategory,
+    int income,
+    int spent
+  }) yearReport(int year, {AppSpace? space}) {
     final months = <({int income, int spent})>[];
     final byCat = <String, int>{};
     var inc = 0, sp = 0;
@@ -12130,15 +12531,27 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   String expensesCsv(int year, {AppSpace? space}) {
     String cell(Object? v) {
       final t = '${v ?? ''}';
-      return t.contains(',') || t.contains('"') ? '"${t.replaceAll('"', '""')}"' : t;
+      return t.contains(',') || t.contains('"')
+          ? '"${t.replaceAll('"', '""')}"'
+          : t;
     }
+
     final rows = <List<Object?>>[
-      ['Ngày', 'Loại', 'Nội dung', 'Danh mục', 'Số tiền', 'Người chi', 'Ghi chú'],
+      [
+        'Ngày',
+        'Loại',
+        'Nội dung',
+        'Danh mục',
+        'Số tiền',
+        'Người chi',
+        'Ghi chú'
+      ],
     ];
     final list = expensesForSpace(space)
         .where((e) => parseExpenseDate(e.date).year == year)
         .toList()
-      ..sort((a, b) => parseExpenseDate(a.date).compareTo(parseExpenseDate(b.date)));
+      ..sort((a, b) =>
+          parseExpenseDate(a.date).compareTo(parseExpenseDate(b.date)));
     for (final e in list) {
       final d = parseExpenseDate(e.date);
       rows.add([
@@ -12174,8 +12587,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Per-category monthly budgets, by space (DEC-011).
   final Map<String, Map<String, int>> _categoryBudgets = {};
 
-  Map<String, int> categoryBudgetsFor([AppSpace? space]) =>
-      Map.unmodifiable(_categoryBudgets[(space ?? _activeSpace).name] ?? const {});
+  Map<String, int> categoryBudgetsFor([AppSpace? space]) => Map.unmodifiable(
+      _categoryBudgets[(space ?? _activeSpace).name] ?? const {});
 
   /// Sets one category's budget; 0 removes it.
   void setCategoryBudget(String category, int amount, {AppSpace? space}) {
@@ -12269,7 +12682,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       _recurringBills[idx] = bill.copyWith(paidMonth: '');
       _expenses.removeWhere((e) => e.id == expenseId);
     } else {
-      final pay = amount ?? (bill.lastPaidAmount > 0 ? bill.lastPaidAmount : bill.estimatedAmount);
+      final pay = amount ??
+          (bill.lastPaidAmount > 0
+              ? bill.lastPaidAmount
+              : bill.estimatedAmount);
       _recurringBills[idx] = bill.copyWith(paidMonth: key, lastPaidAmount: pay);
       _expenses.removeWhere((e) => e.id == expenseId);
       _expenses.insert(
@@ -12291,7 +12707,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   /// Bills not paid this month whose due day is within [days] or passed.
-  List<({RecurringBill bill, int daysLeft})> billsDue({DateTime? now, int days = 3}) {
+  List<({RecurringBill bill, int daysLeft})> billsDue(
+      {DateTime? now, int days = 3}) {
     final t = now ?? hubNow();
     final today = DateTime(t.year, t.month, t.day);
     final out = <({RecurringBill bill, int daysLeft})>[];
@@ -12348,7 +12765,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final isFamily = familyRegex.hasMatch(trimmed);
     // "hôm qua" / "hôm kia" date the spending back.
     final low = trimmed.toLowerCase();
-    final daysAgo = low.contains('hôm kia') ? 2 : (low.contains('hôm qua') ? 1 : 0);
+    final daysAgo =
+        low.contains('hôm kia') ? 2 : (low.contains('hôm qua') ? 1 : 0);
 
     var description = trimmed
         .replaceFirst(match.group(0)!, '')
@@ -12407,7 +12825,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         'loan_exp_${current.id}_${at.year}${at.month.toString().padLeft(2, '0')}';
     if (!current.paidIn(at)) {
       final want = amount ?? current.monthlyPayment;
-      final pay = want < current.remainingAmount ? want : current.remainingAmount;
+      final pay =
+          want < current.remainingAmount ? want : current.remainingAmount;
       _loans[idx] = current.copyWith(
         paidMonth: key,
         remainingAmount: current.remainingAmount - pay,
@@ -12418,7 +12837,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         0,
         ExpenseRecord(
           id: expenseId,
-          title: current.isLend ? 'Thu nợ: ${current.title}' : 'Trả kỳ: ${current.title}',
+          title: current.isLend
+              ? 'Thu nợ: ${current.title}'
+              : 'Trả kỳ: ${current.title}',
           amount: pay,
           category: current.isLend ? 'Thu khác' : 'Trả nợ',
           isShared: current.spaceOwner == AppSpace.family,
@@ -12432,7 +12853,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       );
     } else {
       final logged = _expenses.where((e) => e.id == expenseId).toList();
-      final back = logged.isEmpty ? current.monthlyPayment : logged.first.amount;
+      final back =
+          logged.isEmpty ? current.monthlyPayment : logged.first.amount;
       _loans[idx] = current.copyWith(
         paidMonth: '',
         remainingAmount: current.remainingAmount + back,
@@ -12443,7 +12865,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   /// Installments not done this month with a due day within [days] or past.
-  List<({LoanRecord loan, int daysLeft})> loansDue({DateTime? now, int days = 3}) {
+  List<({LoanRecord loan, int daysLeft})> loansDue(
+      {DateTime? now, int days = 3}) {
     final t = now ?? hubNow();
     final today = DateTime(t.year, t.month, t.day);
     final out = <({LoanRecord loan, int daysLeft})>[];
@@ -12483,12 +12906,20 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   // --- Sổ khám bệnh
   /// Vaccines due within 3 days or late (not given), follow-up visits
   /// within 3 days.
-  List<({String id, AppSpace space, String title, String body, String date})> upcomingHealth(
-      {DateTime? now, int days = 3}) {
+  List<({String id, AppSpace space, String title, String body, String date})>
+      upcomingHealth({DateTime? now, int days = 3}) {
     final t = now ?? hubNow();
     final today = DateTime(t.year, t.month, t.day);
-    final out = <({String id, AppSpace space, String title, String body, String date})>[];
-    String when(int left) => left < 0 ? 'đã quá ${-left} ngày' : (left == 0 ? 'hôm nay' : 'còn $left ngày');
+    final out = <({
+      String id,
+      AppSpace space,
+      String title,
+      String body,
+      String date
+    })>[];
+    String when(int left) => left < 0
+        ? 'đã quá ${-left} ngày'
+        : (left == 0 ? 'hôm nay' : 'còn $left ngày');
     for (final v in _vaccines) {
       final d = parseDdMmYyyy(v.scheduledDate);
       if (v.completed || d == null) continue;
@@ -12498,7 +12929,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         id: 'vac_${v.id}',
         space: v.spaceOwner,
         title: 'Tiêm ${v.name} cho ${v.memberName} (${when(left)})',
-        body: [v.scheduledDate, if (v.clinicNote.isNotEmpty) v.clinicNote].join(' · '),
+        body: [v.scheduledDate, if (v.clinicNote.isNotEmpty) v.clinicNote]
+            .join(' · '),
         date: v.scheduledDate,
       ));
     }
@@ -12511,7 +12943,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         id: 'revisit_${v.id}',
         space: AppSpace.family,
         title: 'Tái khám cho ${v.personName} (${when(left)})',
-        body: [v.nextVisit, if (v.place.isNotEmpty) v.place, if (v.diagnosis.isNotEmpty) v.diagnosis].join(' · '),
+        body: [
+          v.nextVisit,
+          if (v.place.isNotEmpty) v.place,
+          if (v.diagnosis.isNotEmpty) v.diagnosis
+        ].join(' · '),
         date: v.nextVisit,
       ));
     }
@@ -12531,7 +12967,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Saves a visit; [toFinance] writes its cost to Thu chi ("Y tế") once.
   void saveMedicalVisit(MedicalVisit v, {bool toFinance = false}) {
     final i = _medicalVisits.indexWhere((x) => x.id == v.id);
-    final costAdded = v.cost > 0 && (i == -1 || _medicalVisits[i].cost != v.cost);
+    final costAdded =
+        v.cost > 0 && (i == -1 || _medicalVisits[i].cost != v.cost);
     if (i == -1) {
       _medicalVisits.add(v);
     } else {
@@ -12540,7 +12977,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (toFinance && costAdded) {
       addExpense(ExpenseRecord(
         id: _newUniqueId('exp_visit_${v.id}', _expenses.map((e) => e.id)),
-        title: 'Khám bệnh: ${v.personName}${v.diagnosis.isNotEmpty ? ' (${v.diagnosis})' : ''}',
+        title:
+            'Khám bệnh: ${v.personName}${v.diagnosis.isNotEmpty ? ' (${v.diagnosis})' : ''}',
         amount: v.cost,
         category: 'Y tế',
         isShared: true,
@@ -12552,16 +12990,20 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   /// "Đưa … đi tái khám" as a task on the follow-up day.
-  HouseholdTask? addRevisitTask(MedicalVisit v, {List<String> assigneeIds = const [], String assignee = ''}) {
+  HouseholdTask? addRevisitTask(MedicalVisit v,
+      {List<String> assigneeIds = const [], String assignee = ''}) {
     if (parseDdMmYyyy(v.nextVisit) == null) return null;
     final t = HouseholdTask(
       id: _newUniqueId('task_revisit_${v.id}', _tasks.map((t) => t.id)),
-      title: 'Đưa ${v.personName} đi tái khám${v.place.isNotEmpty ? ' ở ${v.place}' : ''}',
+      title:
+          'Đưa ${v.personName} đi tái khám${v.place.isNotEmpty ? ' ở ${v.place}' : ''}',
       assignee: assignee.isEmpty ? 'Chưa giao' : assignee,
       assigneeIds: assigneeIds,
       dueDate: v.nextVisit,
       category: 'Việc nhà',
-      note: v.diagnosis.isEmpty ? 'Mang sổ khám và đơn thuốc cũ.' : 'Khám lại: ${v.diagnosis}. Mang sổ khám và đơn thuốc cũ.',
+      note: v.diagnosis.isEmpty
+          ? 'Mang sổ khám và đơn thuốc cũ.'
+          : 'Khám lại: ${v.diagnosis}. Mang sổ khám và đơn thuốc cũ.',
       spaceOwner: AppSpace.family,
     );
     addTask(t);
@@ -12585,14 +13027,16 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final d = clampedMonthDay(birth.year + (birth.month - 1 + v.months) ~/ 12,
           (birth.month - 1 + v.months) % 12 + 1, birth.day);
       final exists = _vaccines.any((x) =>
-          x.name == v.name && (x.memberIds.any(memberIds.contains) || x.memberName == memberName));
+          x.name == v.name &&
+          (x.memberIds.any(memberIds.contains) || x.memberName == memberName));
       if (exists) continue;
       _vaccines.add(VaccineShot(
         id: 'vac_${stamp}_$n',
         memberName: memberName,
         memberIds: memberIds,
         name: v.name,
-        scheduledDate: '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}',
+        scheduledDate:
+            '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}',
         completed: pastGiven && d.isBefore(today),
         spaceOwner: AppSpace.family,
       ));
@@ -12619,7 +13063,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   MedicineStock? medicineStockForGroup(String groupKey) {
-    final ids = _medicineDoses.where((d) => d.groupKey == groupKey).map((d) => d.alarmId).toSet();
+    final ids = _medicineDoses
+        .where((d) => d.groupKey == groupKey)
+        .map((d) => d.alarmId)
+        .toSet();
     return _medicineStocks.where((st) => ids.contains(st.alarmId)).firstOrNull;
   }
 
@@ -12627,7 +13074,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   double medPerDay(String groupKey) {
     var sum = 0.0;
     for (final d in _medicineDoses.where((d) => d.groupKey == groupKey)) {
-      sum += d.pillsPerDose * (d.repeatDays.isEmpty ? 1 : d.repeatDays.length / 7);
+      sum +=
+          d.pillsPerDose * (d.repeatDays.isEmpty ? 1 : d.repeatDays.length / 7);
     }
     return sum;
   }
@@ -12640,7 +13088,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final t = now ?? hubNow();
     final planned = st.pillsLeft - st.pillsNow(t);
     final ticked = _medTakes
-        .where((m) => m.groupKey == groupKey && m.atIso.compareTo(st.countedAtIso) >= 0)
+        .where((m) =>
+            m.groupKey == groupKey && m.atIso.compareTo(st.countedAtIso) >= 0)
         .fold<double>(0, (a, m) => a + m.pills);
     final used = ticked > planned ? ticked.round() : planned;
     final left = st.pillsLeft - used;
@@ -12662,7 +13111,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final group = dose?.groupKey;
     final ids = group == null
         ? {alarmId}
-        : _medicineDoses.where((d) => d.groupKey == group).map((d) => d.alarmId).toSet();
+        : _medicineDoses
+            .where((d) => d.groupKey == group)
+            .map((d) => d.alarmId)
+            .toSet();
     _medicineStocks.removeWhere((x) => ids.contains(x.alarmId));
     final per = perDay > 0 ? perDay : (group == null ? 0.0 : medPerDay(group));
     if (pills > 0 && per > 0) {
@@ -12692,7 +13144,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   // --- Chỉ số sức khoẻ
   List<VitalReading> vitalsFor(String personId, {String? kind}) {
     final list = _vitals
-        .where((v) => v.personId == personId && (kind == null || v.kind == kind))
+        .where(
+            (v) => v.personId == personId && (kind == null || v.kind == kind))
         .toList()
       ..sort((a, b) => b.atIso.compareTo(a.atIso));
     return list;
@@ -12703,7 +13156,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final seen = <String>{};
     final out = <({String personId, String personName})>[];
     for (final v in [..._vitals]..sort((a, b) => b.atIso.compareTo(a.atIso))) {
-      if (seen.add(v.personId)) out.add((personId: v.personId, personName: v.personName));
+      if (seen.add(v.personId))
+        out.add((personId: v.personId, personName: v.personName));
     }
     return out;
   }
@@ -12761,7 +13215,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           id: 'fmsg_vital_${r.id}',
           senderPersonId: actorPersonIdFor(AppSpace.family),
           senderName: actingDisplayName,
-          content: '$w: $personName đo ${vitalKindLabels[kind]!.toLowerCase()} ${r.display}. Mọi người gọi hỏi thăm nhé.',
+          content:
+              '$w: $personName đo ${vitalKindLabels[kind]!.toLowerCase()} ${r.display}. Mọi người gọi hỏi thăm nhé.',
           createdAtIso: r.atIso,
           timeLabel: 'Vừa xong',
           channel: MessageChannelType.familyChat,
@@ -12783,7 +13238,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       };
 
   void setDietTags(String personId, List<String> tags) {
-    final clean = [for (final t in tags) if (t.trim().isNotEmpty) t.trim()];
+    final clean = [
+      for (final t in tags)
+        if (t.trim().isNotEmpty) t.trim()
+    ];
     if (clean.isEmpty) {
       _dietTags.remove(personId);
     } else {
@@ -12809,7 +13267,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   static String deadlineText(AssetDeadline d) {
-    if (d.daysLeft < 0) return 'Đã quá hạn ${-d.daysLeft} ngày (${formatDdMmYyyy(d.date)})';
+    if (d.daysLeft < 0)
+      return 'Đã quá hạn ${-d.daysLeft} ngày (${formatDdMmYyyy(d.date)})';
     if (d.daysLeft == 0) return 'Hôm nay (${formatDdMmYyyy(d.date)})';
     return 'Còn ${d.daysLeft} ngày (${formatDdMmYyyy(d.date)})';
   }
@@ -12865,12 +13324,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final used = <String>{
       for (final p in _studentProfiles) p.personId,
       for (final c in _classSchedules) c.personId,
-      for (final e in _examSchedules.where((e) => e.spaceOwner == AppSpace.family)) ...e.memberIds,
+      for (final e
+          in _examSchedules.where((e) => e.spaceOwner == AppSpace.family))
+        ...e.memberIds,
     };
     return members
         .where((m) =>
             used.contains(m.id) ||
-            RegExp(r'^(con|cháu|bé)', caseSensitive: false).hasMatch(m.relation.trim()))
+            RegExp(r'^(con|cháu|bé)', caseSensitive: false)
+                .hasMatch(m.relation.trim()))
         .toList();
   }
 
@@ -12892,7 +13354,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// school year (edit that one instead).
   bool saveTermResult(TermResult r) {
     if (_termResults.any((x) =>
-        x.id != r.id && x.personId == r.personId && x.schoolYear == r.schoolYear && x.term == r.term)) {
+        x.id != r.id &&
+        x.personId == r.personId &&
+        x.schoolYear == r.schoolYear &&
+        x.term == r.term)) {
       return false;
     }
     final i = _termResults.indexWhere((x) => x.id == r.id);
@@ -12912,7 +13377,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Unpaid first, soonest due first.
   List<SchoolFee> schoolFeesFor([String? personId]) {
-    final list = _schoolFees.where((f) => personId == null || f.personId == personId).toList()
+    final list = _schoolFees
+        .where((f) => personId == null || f.personId == personId)
+        .toList()
       ..sort((a, b) {
         if (a.paid != b.paid) return a.paid ? 1 : -1;
         return (parseDdMmYyyy(a.dueDate) ?? DateTime(2100))
@@ -12946,11 +13413,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     var expenseId = '';
     if (toFinance && f.amount > 0) {
       final who = spaceMemberNameById(f.personId);
-      expenseId = _assetExpense('${f.title}${who.isEmpty ? '' : ' ($who)'}', f.amount, AppSpace.family, 'Học tập').id;
+      expenseId = _assetExpense('${f.title}${who.isEmpty ? '' : ' ($who)'}',
+              f.amount, AppSpace.family, 'Học tập')
+          .id;
     }
     final due = parseDdMmYyyy(f.dueDate) ?? hubNow();
     final paidFee = f.copyWith(
-        prevDueDate: f.dueDate, lastExpenseId: expenseId, lastPaidOn: formatDdMmYyyy(hubNow()));
+        prevDueDate: f.dueDate,
+        lastExpenseId: expenseId,
+        lastPaidOn: formatDdMmYyyy(hubNow()));
     _schoolFees[i] = switch (f.repeat) {
       'monthly' => paidFee.copyWith(dueDate: formatDdMmYyyy(addMonths(due, 1))),
       'term' => paidFee.copyWith(dueDate: formatDdMmYyyy(addMonths(due, 5))),
@@ -12964,9 +13435,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final i = _schoolFees.indexWhere((f) => f.id == id);
     if (i == -1 || _schoolFees[i].prevDueDate.isEmpty) return false;
     final f = _schoolFees[i];
-    if (f.lastExpenseId.isNotEmpty) _expenses.removeWhere((e) => e.id == f.lastExpenseId);
+    if (f.lastExpenseId.isNotEmpty)
+      _expenses.removeWhere((e) => e.id == f.lastExpenseId);
     _schoolFees[i] = f.copyWith(
-        dueDate: f.prevDueDate, paid: false, prevDueDate: '', lastExpenseId: '', lastPaidOn: '');
+        dueDate: f.prevDueDate,
+        paid: false,
+        prevDueDate: '',
+        lastExpenseId: '',
+        lastPaidOn: '');
     _commit();
     return true;
   }
@@ -12976,9 +13452,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final t = now ?? hubNow();
     final today = DateTime(t.year, t.month, t.day);
     return _customEvents
-        .where((e) => e.branch == schoolEventBranch && !e.solarDate.toDateTime().isBefore(today))
+        .where((e) =>
+            e.branch == schoolEventBranch &&
+            !e.solarDate.toDateTime().isBefore(today))
         .toList()
-      ..sort((a, b) => a.solarDate.toDateTime().compareTo(b.solarDate.toDateTime()));
+      ..sort((a, b) =>
+          a.solarDate.toDateTime().compareTo(b.solarDate.toDateTime()));
   }
 
   void saveExamResult(String examId, String result) {
@@ -12990,25 +13469,33 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Study reminders: exams within 3 days, school events within 2, fees
   /// due within 5 (or late), and today's pick-ups for whoever drives.
-  List<({String id, String title, String body, String when})> studyReminders([DateTime? now]) {
+  List<({String id, String title, String body, String when})> studyReminders(
+      [DateTime? now]) {
     final t = now ?? hubNow();
     final today = DateTime(t.year, t.month, t.day);
     final out = <({String id, String title, String body, String when})>[];
     String name(String id) => spaceMemberNameById(id);
-    for (final e in _examSchedules.where((e) => e.spaceOwner == AppSpace.family && e.result.isEmpty)) {
+    for (final e in _examSchedules
+        .where((e) => e.spaceOwner == AppSpace.family && e.result.isEmpty)) {
       final d = parseDdMmYyyy(e.examDate);
       if (d == null) continue;
       final left = _calendarDayDiff(today, d);
       if (left < 0 || left > 3) continue;
       out.add((
         id: 'exam_${e.id}',
-        title: '${left == 0 ? 'Hôm nay' : left == 1 ? 'Mai' : 'Còn $left ngày'} ${e.studentName} thi: ${e.title}',
-        body: [if (e.subject.isNotEmpty) e.subject, if (e.time.isNotEmpty) 'lúc ${e.time}', e.examDate].join(' · '),
+        title:
+            '${left == 0 ? 'Hôm nay' : left == 1 ? 'Mai' : 'Còn $left ngày'} ${e.studentName} thi: ${e.title}',
+        body: [
+          if (e.subject.isNotEmpty) e.subject,
+          if (e.time.isNotEmpty) 'lúc ${e.time}',
+          e.examDate
+        ].join(' · '),
         when: e.examDate,
       ));
     }
     // Exams just taken (last 7 days) with no mark yet.
-    for (final e in _examSchedules.where((e) => e.spaceOwner == AppSpace.family && e.result.isEmpty)) {
+    for (final e in _examSchedules
+        .where((e) => e.spaceOwner == AppSpace.family && e.result.isEmpty)) {
       final d = parseDdMmYyyy(e.examDate);
       if (d == null) continue;
       final ago = _calendarDayDiff(d, today);
@@ -13016,7 +13503,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       out.add((
         id: 'exam_result_${e.id}',
         title: 'Ghi điểm thi của ${e.studentName}: ${e.title}',
-        body: 'Thi ngày ${e.examDate}. Có điểm thì ghi lại để theo dõi tiến bộ.',
+        body:
+            'Thi ngày ${e.examDate}. Có điểm thì ghi lại để theo dõi tiến bộ.',
         when: e.examDate,
       ));
     }
@@ -13025,7 +13513,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (left > 2) continue;
       out.add((
         id: 'school_${ev.id}',
-        title: '${left == 0 ? 'Hôm nay' : left == 1 ? 'Mai' : 'Còn $left ngày'}: ${ev.title}',
+        title:
+            '${left == 0 ? 'Hôm nay' : left == 1 ? 'Mai' : 'Còn $left ngày'}: ${ev.title}',
         body: ev.note.isEmpty ? ev.solarDate.formatted : ev.note,
         when: ev.solarDate.formatted,
       ));
@@ -13037,8 +13526,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       if (left > 5) continue;
       out.add((
         id: 'fee_${f.id}',
-        title: left < 0 ? 'Quá hạn đóng: ${f.title}' : 'Sắp đến hạn đóng: ${f.title}',
-        body: '${name(f.personId)} · ${formatKm(f.amount)} đ · hạn ${f.dueDate}',
+        title: left < 0
+            ? 'Quá hạn đóng: ${f.title}'
+            : 'Sắp đến hạn đóng: ${f.title}',
+        body:
+            '${name(f.personId)} · ${formatKm(f.amount)} đ · hạn ${f.dueDate}',
         when: f.dueDate,
       ));
     }
@@ -13048,7 +13540,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       out.add((
         id: 'pickup_${c.id}_${today.month}_${today.day}',
         title: 'Hôm nay bạn đưa đón ${c.personName}',
-        body: '${c.subject}${c.time.isEmpty ? '' : ' lúc ${c.time}'}${c.place.isEmpty ? '' : ' · ${c.place}'}',
+        body:
+            '${c.subject}${c.time.isEmpty ? '' : ' lúc ${c.time}'}${c.place.isEmpty ? '' : ' · ${c.place}'}',
         when: 'Hôm nay',
       ));
     }
@@ -13060,28 +13553,50 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// Things already late, for the "Cần làm ngay" box on Hôm nay:
   /// forgotten doses, overdue tasks, plan steps, bills, installments,
   /// expired papers. [space] null = every space.
-  List<({String kind, String id, String title, String detail})> urgentNow({AppSpace? space, DateTime? now}) {
+  List<({String kind, String id, String title, String detail})> urgentNow(
+      {AppSpace? space, DateTime? now}) {
     final t = now ?? hubNow();
     bool inSpace(AppSpace s) => space == null || s == space;
     final out = <({String kind, String id, String title, String detail})>[];
     for (final d in missedDoses(now: t)) {
       if (!inSpace(d.spaceOwner)) continue;
-      out.add((kind: 'dose', id: '${d.alarmId}', title: '${d.memberName} chưa uống ${d.title}', detail: 'Quá giờ ${d.timeLabel}'));
+      out.add((
+        kind: 'dose',
+        id: '${d.alarmId}',
+        title: '${d.memberName} chưa uống ${d.title}',
+        detail: 'Quá giờ ${d.timeLabel}'
+      ));
     }
     for (final task in overdueTasks(now: t)) {
       if (!inSpace(task.spaceOwner)) continue;
-      out.add((kind: 'task', id: task.id, title: task.title, detail: 'Quá hạn ${task.dueDate.length >= 5 ? task.dueDate.substring(0, 5) : task.dueDate} · ${resolveMemberNames(task.assigneeIds, task.assignee)}'));
+      out.add((
+        kind: 'task',
+        id: task.id,
+        title: task.title,
+        detail:
+            'Quá hạn ${task.dueDate.length >= 5 ? task.dueDate.substring(0, 5) : task.dueDate} · ${resolveMemberNames(task.assigneeIds, task.assignee)}'
+      ));
     }
     final today = DateTime(t.year, t.month, t.day);
     for (final (plan, step) in planStepsDue(now: t)) {
       if (!inSpace(plan.spaceOwner)) continue;
       final d = parseDdMmYyyy(step.dueDate)!;
       if (!d.isBefore(today)) continue;
-      out.add((kind: 'pstep', id: plan.id, title: step.title, detail: 'Quá hạn ${step.dueDate.substring(0, 5)} · ${plan.title}'));
+      out.add((
+        kind: 'pstep',
+        id: plan.id,
+        title: step.title,
+        detail: 'Quá hạn ${step.dueDate.substring(0, 5)} · ${plan.title}'
+      ));
     }
     for (final b in billsDue(now: t, days: -1)) {
       if (!inSpace(b.bill.spaceOwner)) continue;
-      out.add((kind: 'bill', id: b.bill.id, title: 'Chưa đóng ${b.bill.title}', detail: 'Quá hạn ${-b.daysLeft} ngày'));
+      out.add((
+        kind: 'bill',
+        id: b.bill.id,
+        title: 'Chưa đóng ${b.bill.title}',
+        detail: 'Quá hạn ${-b.daysLeft} ngày'
+      ));
     }
     if (inSpace(AppSpace.family)) {
       for (final f in _schoolFees.where((f) => !f.paid)) {
@@ -13091,23 +13606,41 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           kind: 'fee',
           id: f.id,
           title: 'Chưa đóng ${f.title}',
-          detail: 'Quá hạn ${today.difference(d).inDays} ngày · ${spaceMemberNameById(f.personId)}',
+          detail:
+              'Quá hạn ${today.difference(d).inDays} ngày · ${spaceMemberNameById(f.personId)}',
         ));
       }
     }
     for (final l in loansDue(now: t, days: -1)) {
       if (!inSpace(l.loan.spaceOwner)) continue;
-      out.add((kind: 'loan', id: l.loan.id, title: l.loan.isLend ? '${l.loan.lender} chưa trả kỳ này' : 'Chưa đóng kỳ ${l.loan.title}', detail: 'Quá hạn ${-l.daysLeft} ngày'));
+      out.add((
+        kind: 'loan',
+        id: l.loan.id,
+        title: l.loan.isLend
+            ? '${l.loan.lender} chưa trả kỳ này'
+            : 'Chưa đóng kỳ ${l.loan.title}',
+        detail: 'Quá hạn ${-l.daysLeft} ngày'
+      ));
     }
     // Driving with an expired inspection or insurance gets fined.
     for (final d in vehicleDeadlines(now: t)) {
       if (d.daysLeft >= 0 || !inSpace(d.space)) continue;
-      out.add((kind: 'asset', id: d.assetId, title: '${d.what}: ${d.assetName}', detail: 'Quá hạn ${-d.daysLeft} ngày (${formatDdMmYyyy(d.date)})'));
+      out.add((
+        kind: 'asset',
+        id: d.assetId,
+        title: '${d.what}: ${d.assetName}',
+        detail: 'Quá hạn ${-d.daysLeft} ngày (${formatDdMmYyyy(d.date)})'
+      ));
     }
     if (PlatformCapabilities.canAccessVault) {
       for (final e in expiringDocs(t)) {
         if (e.daysLeft >= 0) continue;
-        out.add((kind: 'doc', id: e.doc.id, title: '${e.doc.title} đã hết hạn', detail: 'Hết hạn ${e.doc.expiryDate}'));
+        out.add((
+          kind: 'doc',
+          id: e.doc.id,
+          title: '${e.doc.title} đã hết hạn',
+          detail: 'Hết hạn ${e.doc.expiryDate}'
+        ));
       }
     }
     return out;
@@ -13128,24 +13661,27 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   // --- Bảo dưỡng xe
-  VehicleRecord? vehicleById(String id) => _vehicles.where((v) => v.id == id).firstOrNull;
+  VehicleRecord? vehicleById(String id) =>
+      _vehicles.where((v) => v.id == id).firstOrNull;
 
   /// Newest first (by date, then km).
   List<MaintenanceLog> maintenanceFor(String vehicleId) {
-    final list = _maintenanceLogs.where((m) => m.vehicleId == vehicleId).toList()
-      ..sort((a, b) {
-        final da = parseDdMmYyyy(a.date) ?? DateTime(2000);
-        final db = parseDdMmYyyy(b.date) ?? DateTime(2000);
-        final c = db.compareTo(da);
-        return c != 0 ? c : b.km.compareTo(a.km);
-      });
+    final list =
+        _maintenanceLogs.where((m) => m.vehicleId == vehicleId).toList()
+          ..sort((a, b) {
+            final da = parseDdMmYyyy(a.date) ?? DateTime(2000);
+            final db = parseDdMmYyyy(b.date) ?? DateTime(2000);
+            final c = db.compareTo(da);
+            return c != 0 ? c : b.km.compareTo(a.km);
+          });
     return list;
   }
 
   /// Next service of each kind for a vehicle (latest log of that kind): due
   /// at a km reading or a date, whichever comes first. [kmLeft] is huge when
   /// the service has no km mark; [daysLeft] is null when it has no date.
-  List<({MaintenanceLog log, int kmLeft, int? daysLeft})> nextServices(String vehicleId,
+  List<({MaintenanceLog log, int kmLeft, int? daysLeft})> nextServices(
+      String vehicleId,
       {DateTime? now}) {
     final v = vehicleById(vehicleId);
     if (v == null) return const [];
@@ -13162,21 +13698,31 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         daysLeft: nd?.difference(today).inDays,
       ));
     }
-    int urgency(({MaintenanceLog log, int kmLeft, int? daysLeft}) n) =>
-        [n.kmLeft ~/ 30, n.daysLeft ?? (1 << 30)].reduce((a, b) => a < b ? a : b);
+    int urgency(({MaintenanceLog log, int kmLeft, int? daysLeft}) n) => [
+          n.kmLeft ~/ 30,
+          n.daysLeft ?? (1 << 30)
+        ].reduce((a, b) => a < b ? a : b);
     out.sort((a, b) => urgency(a).compareTo(urgency(b)));
     return out;
   }
 
   bool _serviceSoon(({MaintenanceLog log, int kmLeft, int? daysLeft}) n) =>
-      n.kmLeft <= maintenanceSoonKm || (n.daysLeft != null && n.daysLeft! <= maintenanceSoonDays);
+      n.kmLeft <= maintenanceSoonKm ||
+      (n.daysLeft != null && n.daysLeft! <= maintenanceSoonDays);
 
-  List<({VehicleRecord vehicle, MaintenanceLog log, int kmLeft, int? daysLeft})> get servicesDue {
-    final out = <({VehicleRecord vehicle, MaintenanceLog log, int kmLeft, int? daysLeft})>[];
+  List<({VehicleRecord vehicle, MaintenanceLog log, int kmLeft, int? daysLeft})>
+      get servicesDue {
+    final out = <({
+      VehicleRecord vehicle,
+      MaintenanceLog log,
+      int kmLeft,
+      int? daysLeft
+    })>[];
     for (final v in _vehicles) {
       for (final n in nextServices(v.id)) {
         if (_serviceSoon(n)) {
-          out.add((vehicle: v, log: n.log, kmLeft: n.kmLeft, daysLeft: n.daysLeft));
+          out.add(
+              (vehicle: v, log: n.log, kmLeft: n.kmLeft, daysLeft: n.daysLeft));
         }
       }
     }
@@ -13209,12 +13755,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Dates coming up for vehicles: inspection, insurance, road fee, battery
   /// warranty (owned) and battery rent. [withinDays] ahead, plus overdue.
-  List<AssetDeadline> vehicleDeadlines({DateTime? now, int withinDays = 30, AppSpace? space}) {
+  List<AssetDeadline> vehicleDeadlines(
+      {DateTime? now, int withinDays = 30, AppSpace? space}) {
     final today = _dateOnly(now ?? hubNow());
     final out = <AssetDeadline>[];
     for (final v in _vehicles) {
       if (space != null && v.spaceOwner != space) continue;
-      void add(String what, DateTime? d, {int window = 30, bool keepPast = true}) {
+      void add(String what, DateTime? d,
+          {int window = 30, bool keepPast = true}) {
         if (d == null) return;
         final left = _calendarDayDiff(today, d);
         if (left > window || (!keepPast && left < 0)) return;
@@ -13245,7 +13793,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return out;
   }
 
-  ExpenseRecord _assetExpense(String title, int cost, AppSpace space, String category) {
+  ExpenseRecord _assetExpense(
+      String title, int cost, AppSpace space, String category) {
     final e = ExpenseRecord(
       id: _newUniqueId('exp', _expenses.map((e) => e.id)),
       title: title,
@@ -13279,16 +13828,24 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final v = vehicleById(vehicleId);
     final day = at ?? hubNow();
     final exp = (toFinance && cost > 0 && v != null)
-        ? _assetExpense('$kind: ${v.name}', cost, v.spaceOwner, vehicleExpenseCategory)
+        ? _assetExpense(
+            '$kind: ${v.name}', cost, v.spaceOwner, vehicleExpenseCategory)
         : null;
-    final gap = v?.kindInfo.services[kind] ?? (maintenanceKinds[kind] == null ? null : (km: maintenanceKinds[kind]!, months: 0));
+    final gap = v?.kindInfo.services[kind] ??
+        (maintenanceKinds[kind] == null
+            ? null
+            : (km: maintenanceKinds[kind]!, months: 0));
     final log = MaintenanceLog(
       id: 'mt_${hubNow().microsecondsSinceEpoch}',
       vehicleId: vehicleId,
       kind: kind,
       km: km,
-      nextKm: nextKm ?? ((gap == null || gap.km == 0 || km <= 0) ? 0 : km + gap.km),
-      nextDate: nextDate ?? ((gap == null || gap.months == 0) ? '' : formatDdMmYyyy(addMonths(day, gap.months))),
+      nextKm:
+          nextKm ?? ((gap == null || gap.km == 0 || km <= 0) ? 0 : km + gap.km),
+      nextDate: nextDate ??
+          ((gap == null || gap.months == 0)
+              ? ''
+              : formatDdMmYyyy(addMonths(day, gap.months))),
       date: formatDdMmYyyy(day),
       cost: cost,
       note: note,
@@ -13306,7 +13863,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Logs an inspection (đăng kiểm) and sets the next due date.
   void recordInspection(String vehicleId,
-      {required DateTime nextDue, int cost = 0, bool toFinance = false, DateTime? at}) {
+      {required DateTime nextDue,
+      int cost = 0,
+      bool toFinance = false,
+      DateTime? at}) {
     final v = vehicleById(vehicleId);
     if (v == null) return;
     addMaintenance(
@@ -13329,7 +13889,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Marks the battery rent paid for the month it is due (this month, or
   /// next month once this one is paid); returns that month as "m/yyyy".
-  String? payBatteryRent(String vehicleId, {bool toFinance = true, DateTime? now}) {
+  String? payBatteryRent(String vehicleId,
+      {bool toFinance = true, DateTime? now}) {
     final v = vehicleById(vehicleId);
     if (v == null || !v.rentsBattery) return null;
     final due = batteryRentDue(v, now: now)!;
@@ -13347,7 +13908,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     );
     final i = _vehicles.indexWhere((x) => x.id == vehicleId);
     _vehicles[i] = _vehicles[i].copyWith(
-        batteryRentPaidMonth: '${due.year}-${due.month.toString().padLeft(2, '0')}');
+        batteryRentPaidMonth:
+            '${due.year}-${due.month.toString().padLeft(2, '0')}');
     _commit();
     return '${due.month}/${due.year}';
   }
@@ -13357,7 +13919,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   int vehicleCostThisYear(String vehicleId, {DateTime? now}) {
     final y = (now ?? hubNow()).year;
     return _maintenanceLogs
-        .where((m) => m.vehicleId == vehicleId && parseDdMmYyyy(m.date)?.year == y)
+        .where(
+            (m) => m.vehicleId == vehicleId && parseDdMmYyyy(m.date)?.year == y)
         .fold(0, (a, m) => a + m.cost);
   }
 
@@ -13366,23 +13929,27 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   void removeMaintenance(String id) {
     final m = _maintenanceLogs.where((x) => x.id == id).firstOrNull;
     if (m == null) return;
-    final latestOfKind = maintenanceFor(m.vehicleId).where((x) => x.kind == m.kind).firstOrNull;
+    final latestOfKind =
+        maintenanceFor(m.vehicleId).where((x) => x.kind == m.kind).firstOrNull;
     _maintenanceLogs.remove(m);
     if (m.expenseId != null) _expenses.removeWhere((e) => e.id == m.expenseId);
     final i = _vehicles.indexWhere((v) => v.id == m.vehicleId);
     if (i != -1 && latestOfKind?.id == m.id && m.prevValue.isNotEmpty) {
       if (m.kind == 'Đăng kiểm') {
-        _vehicles[i] = _vehicles[i].copyWith(inspectionDue: m.prevValue == '-' ? '' : m.prevValue);
+        _vehicles[i] = _vehicles[i]
+            .copyWith(inspectionDue: m.prevValue == '-' ? '' : m.prevValue);
       } else if (m.kind == 'Thuê pin') {
-        _vehicles[i] = _vehicles[i].copyWith(batteryRentPaidMonth: m.prevValue == '-' ? '' : m.prevValue);
+        _vehicles[i] = _vehicles[i].copyWith(
+            batteryRentPaidMonth: m.prevValue == '-' ? '' : m.prevValue);
       }
     }
     _commit();
   }
 
   /// Highest km written in the vehicle's log (0 when none).
-  int maxLoggedKm(String vehicleId) =>
-      _maintenanceLogs.where((m) => m.vehicleId == vehicleId).fold(0, (a, m) => m.km > a ? m.km : a);
+  int maxLoggedKm(String vehicleId) => _maintenanceLogs
+      .where((m) => m.vehicleId == vehicleId)
+      .fold(0, (a, m) => m.km > a ? m.km : a);
 
   /// A reason to double-check a km reading before saving it, or null:
   /// lower than one already logged, or far above the dashboard ODO
@@ -13413,13 +13980,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final i = _vehicles.indexWhere((v) => v.id == vehicleId);
     if (i == -1) return;
     _vehicles[i] = _vehicles[i].copyWith(
-        batteryHealth: percent.clamp(0, 100), batteryCheckedDate: formatDdMmYyyy(at ?? hubNow()));
+        batteryHealth: percent.clamp(0, 100),
+        batteryCheckedDate: formatDdMmYyyy(at ?? hubNow()));
     _commit();
   }
 
   // --- Gia dụng & thợ
   List<HomeAppliance> get appliances => List.unmodifiable(_appliances);
-  HomeAppliance? applianceById(String id) => _appliances.where((a) => a.id == id).firstOrNull;
+  HomeAppliance? applianceById(String id) =>
+      _appliances.where((a) => a.id == id).firstOrNull;
 
   void saveAppliance(HomeAppliance a) {
     final i = _appliances.indexWhere((x) => x.id == a.id);
@@ -13457,7 +14026,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }) {
     final a = applianceById(applianceId);
     final exp = (toFinance && cost > 0 && a != null)
-        ? _assetExpense('${isCare ? issue : 'Sửa $issue'}: ${a.name}', cost, AppSpace.family, 'Hóa đơn')
+        ? _assetExpense('${isCare ? issue : 'Sửa $issue'}: ${a.name}', cost,
+            AppSpace.family, 'Hóa đơn')
         : null;
     final r = ApplianceRepair(
       id: 'rp_${hubNow().microsecondsSinceEpoch}',
@@ -13496,7 +14066,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (r.isCare && i != -1 && _appliances[i].lastCareDate == r.date) {
       DateTime? best = parseDdMmYyyy(r.prevValue);
       var bestText = r.prevValue;
-      for (final o in _applianceRepairs.where((x) => x.applianceId == r.applianceId && x.isCare)) {
+      for (final o in _applianceRepairs
+          .where((x) => x.applianceId == r.applianceId && x.isCare)) {
         final d = parseDdMmYyyy(o.date);
         if (d != null && (best == null || d.isAfter(best))) {
           best = d;
@@ -13530,8 +14101,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         final left = _calendarDayDiff(today, w);
         if (left >= 0 && left <= withinDays) {
           out.add(AssetDeadline(
-              assetId: a.id, assetName: a.name, space: AppSpace.family,
-              what: 'Hết bảo hành', date: w, daysLeft: left, isVehicle: false));
+              assetId: a.id,
+              assetName: a.name,
+              space: AppSpace.family,
+              what: 'Hết bảo hành',
+              date: w,
+              daysLeft: left,
+              isVehicle: false));
         }
       }
       final c = nextCareDate(a);
@@ -13539,8 +14115,12 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         final left = _calendarDayDiff(today, c);
         if (left <= 7) {
           out.add(AssetDeadline(
-              assetId: a.id, assetName: a.name, space: AppSpace.family,
-              what: a.careTask.isEmpty ? 'Bảo dưỡng' : a.careTask, date: c, daysLeft: left,
+              assetId: a.id,
+              assetName: a.name,
+              space: AppSpace.family,
+              what: a.careTask.isEmpty ? 'Bảo dưỡng' : a.careTask,
+              date: c,
+              daysLeft: left,
               isVehicle: false));
         }
       }
@@ -13553,8 +14133,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   final List<ScholarshipRound> _scholarshipRounds = [];
 
   /// Newest school year first.
-  List<ScholarshipRound> get scholarshipRounds =>
-      [..._scholarshipRounds]..sort((a, b) => b.schoolYear.compareTo(a.schoolYear));
+  List<ScholarshipRound> get scholarshipRounds => [..._scholarshipRounds]
+    ..sort((a, b) => b.schoolYear.compareTo(a.schoolYear));
 
   ScholarshipRound? get openScholarshipRound =>
       scholarshipRounds.where((r) => !r.closed).firstOrNull;
@@ -13568,7 +14148,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       _scholarshipRounds.where((r) => r.schoolYear == a.schoolYear).firstOrNull;
 
   List<ScholarshipAward> awardsInRound(String roundId) => _scholarshipAwards
-      .where((a) => a.spaceOwner == AppSpace.clan && roundOfAward(a)?.id == roundId)
+      .where((a) =>
+          a.spaceOwner == AppSpace.clan && roundOfAward(a)?.id == roundId)
       .toList();
 
   /// Awards matching no round (school years without one).
@@ -13648,10 +14229,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final year = round?.schoolYear ?? schoolYearOf(d);
     final same = _scholarshipSubmissions.any((x) =>
         x.status != 'rejected' &&
-        (personId.isNotEmpty ? x.personId == personId : x.studentName == studentName.trim()) &&
+        (personId.isNotEmpty
+            ? x.personId == personId
+            : x.studentName == studentName.trim()) &&
         x.category == category &&
         (round != null ? x.roundId == round.id : x.schoolYear == year));
-    if (same) return '${studentName.trim()} đã được nộp thành tích này trong đợt rồi.';
+    if (same)
+      return '${studentName.trim()} đã được nộp thành tích này trong đợt rồi.';
     return null;
   }
 
@@ -13671,7 +14255,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     String category = '',
     String? photoPath,
   }) {
-    if (scholarshipBlockReason(studentName: studentName, personId: personId, category: category) != null) {
+    if (scholarshipBlockReason(
+            studentName: studentName, personId: personId, category: category) !=
+        null) {
       return null;
     }
     final round = openScholarshipRound;
@@ -13697,11 +14283,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// A returned submission, fixed and sent again by whoever sent it.
   bool resubmitScholarship(String id,
-      {required String achievement, required String category, String? photoPath}) {
+      {required String achievement,
+      required String category,
+      String? photoPath}) {
     final i = _scholarshipSubmissions.indexWhere((x) => x.id == id);
     if (i == -1) return false;
     final sub = _scholarshipSubmissions[i];
-    if (sub.status != 'rejected' || !myScholarshipSubmissions.any((x) => x.id == id)) {
+    if (sub.status != 'rejected' ||
+        !myScholarshipSubmissions.any((x) => x.id == id)) {
       return false;
     }
     // The round has been closed: too late to send again.
@@ -13735,8 +14324,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final includeClan = onlySpace == null || onlySpace == AppSpace.clan;
     bool matchesCollection(String name) =>
         onlyCollection == null || onlyCollection == name;
-    bool matchesRecord(String id) =>
-        onlyRecordId == null || onlyRecordId == id;
+    bool matchesRecord(String id) => onlyRecordId == null || onlyRecordId == id;
 
     final isClanGenealogyRef = !isStorageRef(newRef) ||
         extractStoragePath(newRef).contains('/media/genealogy/');
@@ -14313,7 +14901,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           }
         }
       }
-      for (final s in List<ScholarshipSubmission>.from(_scholarshipSubmissions)) {
+      for (final s
+          in List<ScholarshipSubmission>.from(_scholarshipSubmissions)) {
         final pth = s.photoPath;
         if (pth == null || !isLocalCacheRef(pth)) continue;
         final allowed = canReviewScholarship ||
@@ -14393,12 +14982,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Approve puts the student on the golden board with [reward];
   /// reject keeps the reason. Either way the sender is told.
-  bool reviewScholarship(String id, {required bool approve, int reward = 0, String note = ''}) {
+  bool reviewScholarship(String id,
+      {required bool approve, int reward = 0, String note = ''}) {
     if (!canReviewScholarship) return false;
     final i = _scholarshipSubmissions.indexWhere((x) => x.id == id);
     if (i == -1 || _scholarshipSubmissions[i].status != 'pending') return false;
     final sub = _scholarshipSubmissions[i];
-    _scholarshipSubmissions[i] = sub.withStatus(approve ? 'approved' : 'rejected', note.trim());
+    _scholarshipSubmissions[i] =
+        sub.withStatus(approve ? 'approved' : 'rejected', note.trim());
     final awardId = 'aw_${sub.id}';
     if (approve) {
       _scholarshipAwards.insert(
@@ -14443,14 +15034,18 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       HubNotification(
         id: 'notif_sch_${sub.id}_${now.microsecondsSinceEpoch}',
         space: AppSpace.clan,
-        priority: approve ? NotificationPriority.p3Social : NotificationPriority.p2Reminder,
+        priority: approve
+            ? NotificationPriority.p3Social
+            : NotificationPriority.p2Reminder,
         category: NotificationCategory.approval,
         title: approve
             ? '${sub.studentName} đã lên Bảng vàng'
             : 'Hồ sơ khuyến học của ${sub.studentName} được trả lại',
         body: approve
             ? '${sub.title}${reward > 0 ? ' · thưởng ${formatKm(reward)} đ' : ''}'
-            : (note.trim().isEmpty ? 'Mở để sửa và nộp lại.' : 'Lý do: ${note.trim()}. Mở để sửa và nộp lại.'),
+            : (note.trim().isEmpty
+                ? 'Mở để sửa và nộp lại.'
+                : 'Lý do: ${note.trim()}. Mở để sửa và nộp lại.'),
         createdAtIso: now.toIso8601String(),
         timeLabel: 'Hôm nay, $hh:$mm',
       ),
@@ -14488,7 +15083,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   /// The sender takes back a submission not yet reviewed.
   bool withdrawScholarship(String id) {
     final sub = _scholarshipSubmissions.where((x) => x.id == id).firstOrNull;
-    if (sub == null || sub.status != 'pending' || !myScholarshipSubmissions.any((x) => x.id == id)) {
+    if (sub == null ||
+        sub.status != 'pending' ||
+        !myScholarshipSubmissions.any((x) => x.id == id)) {
       return false;
     }
     _scholarshipSubmissions.removeWhere((x) => x.id == id);
@@ -14500,7 +15097,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   String? awardBlockReason(ScholarshipAward a) {
     final campaign = fundCampaignById(roundOfAward(a)?.fundCampaignId ?? '');
     if (campaign == null || a.rewardAmount <= 0) return null;
-    if (campaign.closed) return 'Đợt quỹ ${campaign.title} đã đóng sổ. Mở lại đợt hoặc đổi quỹ của đợt khuyến học.';
+    if (campaign.closed)
+      return 'Đợt quỹ ${campaign.title} đã đóng sổ. Mở lại đợt hoặc đổi quỹ của đợt khuyến học.';
     return null;
   }
 
@@ -14518,7 +15116,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final mine = awardsInRound(r.id).where((a) {
         if (a.claimed) return false;
         if (a.memberIds.contains(me)) return true;
-        final sub = _scholarshipSubmissions.where((x) => 'aw_${x.id}' == a.id).firstOrNull;
+        final sub = _scholarshipSubmissions
+            .where((x) => 'aw_${x.id}' == a.id)
+            .firstOrNull;
         return sub != null && sub.submittedById == me;
       }).toList();
       if (mine.isEmpty) continue;
@@ -14528,7 +15128,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         priority: NotificationPriority.p2Reminder,
         category: NotificationCategory.task,
         title: 'Lễ trao khuyến học ${left == 0 ? 'hôm nay' : 'còn $left ngày'}',
-        body: '${mine.map((a) => a.studentName).toSet().join(', ')} được nhận thưởng ngày ${r.awardDate}.',
+        body:
+            '${mine.map((a) => a.studentName).toSet().join(', ')} được nhận thưởng ngày ${r.awardDate}.',
         createdAtIso: now.toIso8601String(),
         timeLabel: r.awardDate,
       ));
@@ -14546,7 +15147,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (awardBlockReason(a) != null) return false;
     final campaign = roundOfAward(a)?.fundCampaignId ?? '';
     var entryId = '';
-    if (campaign.isNotEmpty && a.rewardAmount > 0 && fundCampaignById(campaign) != null) {
+    if (campaign.isNotEmpty &&
+        a.rewardAmount > 0 &&
+        fundCampaignById(campaign) != null) {
       entryId = recordFundExpense(
             campaignId: campaign,
             title: 'Khuyến học: ${a.studentName} – ${a.title}',
@@ -14567,7 +15170,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (i == -1 || !_scholarshipAwards[i].claimed) return false;
     final a = _scholarshipAwards[i];
     if (a.fundEntryId.isNotEmpty) {
-      voidFundEntry(a.fundEntryId, reason: 'Huỷ trao khuyến học ${a.studentName}');
+      voidFundEntry(a.fundEntryId,
+          reason: 'Huỷ trao khuyến học ${a.studentName}');
     }
     _scholarshipAwards[i] = a.copyWith(claimed: false, fundEntryId: '');
     _commit();
@@ -14608,14 +15212,17 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _commit();
   }
 
-  void setSplitAdvanced(String id, int index, int amount) => _updateSplit(id, (r) {
+  void setSplitAdvanced(String id, int index, int amount) =>
+      _updateSplit(id, (r) {
         if (index < 0 || index >= r.shares.length) return r;
         final shares = [...r.shares];
-        shares[index] = shares[index].copyWith(advanced: amount < 0 ? 0 : amount);
+        shares[index] =
+            shares[index].copyWith(advanced: amount < 0 ? 0 : amount);
         return r.copyWith(shares: shares);
       });
 
-  void setSplitWeight(String id, int index, double weight) => _updateSplit(id, (r) {
+  void setSplitWeight(String id, int index, double weight) =>
+      _updateSplit(id, (r) {
         if (index < 0 || index >= r.shares.length || weight <= 0) return r;
         final shares = [...r.shares];
         shares[index] = shares[index].copyWith(weight: weight);
@@ -14635,7 +15242,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   void setWheelOptions(List<String> options) {
     _wheelOptions
       ..clear()
-      ..addAll([for (final o in options) if (o.trim().isNotEmpty) o.trim()]);
+      ..addAll([
+        for (final o in options)
+          if (o.trim().isNotEmpty) o.trim()
+      ]);
     _commit();
   }
 
@@ -14725,8 +15335,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     return e.personId != null && e.personId == actorPersonIdFor(AppSpace.clan);
   }
 
-  String fundTransferMessage(FundCampaign c, String name) =>
-      '$name ${c.title}';
+  String fundTransferMessage(FundCampaign c, String name) => '$name ${c.title}';
 
   static final math.Random _fundIdRandom = math.Random.secure();
   static const _fundIdChars = '0123456789abcdefghijklmnopqrstuvwxyz';
@@ -14813,7 +15422,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     DateTime? at,
   }) {
     final c = fundCampaignById(campaignId);
-    if (c == null || c.closed || amount <= 0 || personName.trim().isEmpty) return null;
+    if (c == null || c.closed || amount <= 0 || personName.trim().isEmpty)
+      return null;
     final confirmed = canManageFund && !byTransfer;
     final e = FundEntry(
       id: _newFundId('fe'),
@@ -14901,7 +15511,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   bool rejectFundEntry(String id, {required String reason}) {
     final e = fundEntryById(id);
     if (e == null || !e.isIn || e.confirmed) return false;
-    return voidFundEntry(id, reason: reason.trim().isEmpty ? 'Chưa nhận được tiền' : reason) != null;
+    return voidFundEntry(id,
+            reason: reason.trim().isEmpty ? 'Chưa nhận được tiền' : reason) !=
+        null;
   }
 
   /// What the campaign should collect: per đinh × living đinh in the tree.
@@ -14923,15 +15535,23 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }
 
   /// Did [personId] give to this campaign (counted or waiting)?
-  bool hasGivenToFund(String campaignId, String personId) => _fundEntries.any((e) =>
-      e.campaignId == campaignId && e.isIn && e.personId == personId && !isFundEntryVoided(e.id));
+  bool hasGivenToFund(String campaignId, String personId) => _fundEntries.any(
+      (e) =>
+          e.campaignId == campaignId &&
+          e.isIn &&
+          e.personId == personId &&
+          !isFundEntryVoided(e.id));
 
   /// Moves what is left of [fromId] into [toId]: an expense on one side,
   /// a counted contribution on the other, both in the ledgers.
   bool carryFundBalance(String fromId, String toId) {
     final from = fundCampaignById(fromId);
     final to = fundCampaignById(toId);
-    if (!canManageFund || from == null || to == null || fromId == toId || to.closed) return false;
+    if (!canManageFund ||
+        from == null ||
+        to == null ||
+        fromId == toId ||
+        to.closed) return false;
     final left = fundTotals(fromId).balance;
     if (left <= 0) return false;
     final now = hubNow();
@@ -14968,7 +15588,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final me = actorPersonIdFor(AppSpace.clan);
     final today = DateTime(now.year, now.month, now.day);
     for (final e in _fundEntries) {
-      if (!e.isIn || e.personId != me || e.recordedBy != actingDisplayName) continue;
+      if (!e.isIn || e.personId != me || e.recordedBy != actingDisplayName)
+        continue;
       final c = fundCampaignById(e.campaignId);
       if (c == null) continue;
       final v = voidOfFundEntry(e.id);
@@ -14984,7 +15605,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           createdAtIso: v.atIso,
           timeLabel: 'Kiểm tra lại',
         ));
-      } else if (e.confirmed && e.confirmedBy.isNotEmpty && e.confirmedBy != e.recordedBy) {
+      } else if (e.confirmed &&
+          e.confirmedBy.isNotEmpty &&
+          e.confirmedBy != e.recordedBy) {
         if (now.difference(e.at).inDays > 14) continue;
         out.add(HubNotification(
           id: 'live_fund_ok_${e.id}',
@@ -15041,7 +15664,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   List<VaultDocument> get visibleVaultDocs => vaultDocsForSpace(_activeSpace);
 
-  List<VaultAuditEntry> get vaultAuditLogs => List.unmodifiable(_vaultAuditLogs);
+  List<VaultAuditEntry> get vaultAuditLogs =>
+      List.unmodifiable(_vaultAuditLogs);
   EmergencyBreakGlassGrant get emergencyGrant => _emergencyGrant;
 
   void logVaultAudit(String action) {
@@ -15367,10 +15991,13 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Another vehicle already has this plate (spaces and dots ignored).
   VehicleRecord? vehicleWithPlate(String plate, {String? exceptId}) {
-    String norm(String x) => x.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+    String norm(String x) =>
+        x.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
     final p = norm(plate);
     if (p.isEmpty) return null;
-    return _vehicles.where((v) => v.id != exceptId && norm(v.plate) == p).firstOrNull;
+    return _vehicles
+        .where((v) => v.id != exceptId && norm(v.plate) == p)
+        .firstOrNull;
   }
 
   void addVehicle(VehicleRecord v) {
@@ -15434,7 +16061,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     String wifiPassword = '',
     String wifiSecurity = 'WPA',
   }) {
-    if (title.trim().isEmpty || (content.trim().isEmpty && wifiSsid.trim().isEmpty)) return;
+    if (title.trim().isEmpty ||
+        (content.trim().isEmpty && wifiSsid.trim().isEmpty)) return;
     _sharedNotes.insert(
       0,
       SharedNote(
@@ -15458,7 +16086,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final idx = _sharedNotes.indexWhere((n) => n.id == updated.id);
     if (idx != -1) {
       _sharedNotes[idx] = updated.copyWith(
-          updatedBy: actingDisplayName, updatedAtIso: hubNow().toIso8601String());
+          updatedBy: actingDisplayName,
+          updatedAtIso: hubNow().toIso8601String());
       _commit();
     }
   }
@@ -15565,7 +16194,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   void noteSeniorCall(String contactId) {
     final i = _seniorContacts.indexWhere((c) => c.id == contactId);
     if (i == -1) return;
-    _seniorContacts[i] = _seniorContacts[i].copyWith(callCount: _seniorContacts[i].callCount + 1);
+    _seniorContacts[i] = _seniorContacts[i]
+        .copyWith(callCount: _seniorContacts[i].callCount + 1);
     _commit();
   }
 
@@ -15588,7 +16218,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final d = sosDialable(phone).replaceFirst('+', '');
     if (d.isEmpty) return null;
     if (const {'112', '113', '114', '115'}.contains(d)) return null;
-    if (d.length < 9 || d.length > 13) return 'Số "${phone.trim()}" chưa đủ số, kiểm tra lại.';
+    if (d.length < 9 || d.length > 13)
+      return 'Số "${phone.trim()}" chưa đủ số, kiểm tra lại.';
     return null;
   }
 
@@ -15611,7 +16242,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final quick = _seniorContacts.where((c) => c.phone.trim().isNotEmpty);
     return quick.isEmpty
         ? const []
-        : [SosContact(name: quick.first.name, phone: sosDialable(quick.first.phone))];
+        : [
+            SosContact(
+                name: quick.first.name, phone: sosDialable(quick.first.phone))
+          ];
   }
 
   /// Whom the countdown calls: the first family contact (default) or 115.
@@ -15641,7 +16275,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final year = y ?? birthYear;
     if (year == null) return null;
     var age = now.year - year;
-    if (d != null && m != null && (now.month < m || (now.month == m && now.day < d))) age--;
+    if (d != null &&
+        m != null &&
+        (now.month < m || (now.month == m && now.day < d))) age--;
     return age < 0 ? null : age;
   }
 
@@ -15652,12 +16288,14 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (parts.length < 2) return null;
     final d = int.tryParse(parts[0]);
     final m = int.tryParse(parts[1]);
-    if (d == null || m == null || m < 1 || m > 12 || d < 1 || d > 31) return null;
+    if (d == null || m == null || m < 1 || m > 12 || d < 1 || d > 31)
+      return null;
     final today = DateTime(now.year, now.month, now.day);
     DateTime on(int y) {
       final last = DateTime(y, m + 1, 0).day;
       return DateTime(y, m, d > last ? last : d);
     }
+
     var next = on(now.year);
     if (next.isBefore(today)) next = on(now.year + 1);
     return _calendarDayDiff(today, next);
@@ -15803,7 +16441,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     for (var i = 0; i < 3; i++) {
       final day = nextEventDay(ev, from);
       if (day == null) return null;
-      final at = DateTime(day.year, day.month, day.day, h, m).subtract(Duration(minutes: ev.remindBefore!));
+      final at = DateTime(day.year, day.month, day.day, h, m)
+          .subtract(Duration(minutes: ev.remindBefore!));
       if (at.isAfter(t)) return at;
       from = day.add(const Duration(days: 1));
     }
@@ -15837,7 +16476,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
   /// Events with a reminder whose reminder time has come and that have not
   /// started yet (shown in Hộp thư).
-  List<({CustomCalendarEvent event, DateTime day})> eventsToRemind([DateTime? now]) {
+  List<({CustomCalendarEvent event, DateTime day})> eventsToRemind(
+      [DateTime? now]) {
     final t = now ?? hubNow();
     final out = <({CustomCalendarEvent event, DateTime day})>[];
     for (final ev in _customEvents) {
@@ -15845,10 +16485,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final day = nextEventDay(ev, t);
       if (day == null) continue;
       final parts = (ev.startTime.isEmpty ? '08:00' : ev.startTime).split(':');
-      final startAt = DateTime(day.year, day.month, day.day, int.tryParse(parts.first) ?? 8,
+      final startAt = DateTime(
+          day.year,
+          day.month,
+          day.day,
+          int.tryParse(parts.first) ?? 8,
           parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0);
       final remindAt = startAt.subtract(Duration(minutes: ev.remindBefore!));
-      if (!t.isBefore(remindAt) && t.isBefore(startAt)) out.add((event: ev, day: day));
+      if (!t.isBefore(remindAt) && t.isBefore(startAt))
+        out.add((event: ev, day: day));
     }
     return out;
   }
@@ -16016,7 +16661,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             sourceType: type,
             space: ev.spaceOwner,
             date: date,
-            title: ev.timeLabel.isEmpty ? ev.title : '${ev.startTime} ${ev.title}',
+            title:
+                ev.timeLabel.isEmpty ? ev.title : '${ev.startTime} ${ev.title}',
             subtitle: _eventSubtitle(ev),
             lunarLabel: ev.lunarLabelOn(solar),
             familySide: ev.isClanAnniversary && ev.spaceOwner == AppSpace.clan
@@ -16102,7 +16748,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           space: AppSpace.family,
           date: date,
           title: 'Tái khám: ${v.personName}',
-          subtitle: [if (v.place.isNotEmpty) v.place, if (v.diagnosis.isNotEmpty) v.diagnosis].join(' • '),
+          subtitle: [
+            if (v.place.isNotEmpty) v.place,
+            if (v.diagnosis.isNotEmpty) v.diagnosis
+          ].join(' • '),
         ));
       }
     }
@@ -16189,8 +16838,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     for (final task in _tasks) {
       final dt = parseDdMmYyyy(task.dueDate);
       final matchesRecurrence = task.occursOnDate(date, dt);
-      if (matchesRecurrence && matches(task.spaceOwner, CalendarSourceType.task)) {
-        final assigneeLabel = resolveMemberNames(task.assigneeIds, task.assignee);
+      if (matchesRecurrence &&
+          matches(task.spaceOwner, CalendarSourceType.task)) {
+        final assigneeLabel =
+            resolveMemberNames(task.assigneeIds, task.assignee);
         items.add(UnifiedCalendarItem(
           id: 'u_task_${task.id}_${date.year}_${date.month}_${date.day}',
           sourceId: task.id,
@@ -16206,7 +16857,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
     // 10a. Plan steps on their due day.
     for (final plan in _plans) {
-      if (plan.closed || !matches(plan.spaceOwner, CalendarSourceType.plan)) continue;
+      if (plan.closed || !matches(plan.spaceOwner, CalendarSourceType.plan))
+        continue;
       for (final st in plan.steps) {
         final d = parseDdMmYyyy(st.dueDate);
         if (d == null || !_isSameDay(d, date)) continue;
@@ -16217,7 +16869,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           space: plan.spaceOwner,
           date: date,
           title: st.title,
-          subtitle: '${plan.title}${st.assignee.isNotEmpty ? ' • ${resolveMemberName(st.assigneeId, st.assignee)}' : ''}',
+          subtitle:
+              '${plan.title}${st.assignee.isNotEmpty ? ' • ${resolveMemberName(st.assigneeId, st.assignee)}' : ''}',
           isCompleted: st.done,
         ));
       }
@@ -16238,7 +16891,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             title: 'Bắt đầu kế hoạch: ${plan.title}',
             subtitle:
                 'Phụ trách: ${plan.leader} • ${plan.completedSteps}/${plan.steps.length} bước xong',
-            isCompleted: plan.steps.isNotEmpty && plan.completedSteps == plan.steps.length,
+            isCompleted: plan.steps.isNotEmpty &&
+                plan.completedSteps == plan.steps.length,
           ));
         } else if (end != null && _isSameDay(end, date)) {
           items.add(UnifiedCalendarItem(
@@ -16250,7 +16904,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             title: 'Mốc hoàn thành: ${plan.title}',
             subtitle:
                 'Phụ trách: ${plan.leader} • ${plan.completedSteps}/${plan.steps.length} bước xong',
-            isCompleted: plan.steps.isNotEmpty && plan.completedSteps == plan.steps.length,
+            isCompleted: plan.steps.isNotEmpty &&
+                plan.completedSteps == plan.steps.length,
           ));
         }
       }
@@ -16289,7 +16944,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           sourceType: CalendarSourceType.education,
           space: AppSpace.family,
           date: date,
-          title: '${c.time.isEmpty ? '' : '${c.time} '}${c.subject}: ${c.personName}',
+          title:
+              '${c.time.isEmpty ? '' : '${c.time} '}${c.subject}: ${c.personName}',
           subtitle: [
             if (c.place.isNotEmpty) c.place,
             if (c.driver.isNotEmpty) 'Đưa đón: ${c.driver}',
@@ -16331,8 +16987,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     AppSpace? spaceFilter,
   }) {
     final now = hubNow();
-    final tomorrow = DateTime(now.year, now.month, now.day)
-        .add(const Duration(days: 1));
+    final tomorrow =
+        DateTime(now.year, now.month, now.day).add(const Duration(days: 1));
     return unifiedEventsInRange(
       tomorrow,
       tomorrow.add(Duration(days: days - 1)),
@@ -16590,7 +17246,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     } catch (_) {
       return false;
     }
-    if (!decoded.containsKey('spaceSettings') && !decoded.containsKey('authAccount')) {
+    if (!decoded.containsKey('spaceSettings') &&
+        !decoded.containsKey('authAccount')) {
       return false;
     }
     final before = toJson();
@@ -16684,7 +17341,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       'maintenanceLogs': _maintenanceLogs.map((e) => e.toJson()).toList(),
       'appliances': _appliances.map((e) => e.toJson()).toList(),
       'applianceRepairs': _applianceRepairs.map((e) => e.toJson()).toList(),
-      'scholarshipSubmissions': _scholarshipSubmissions.map((e) => e.toJson()).toList(),
+      'scholarshipSubmissions':
+          _scholarshipSubmissions.map((e) => e.toJson()).toList(),
       'scholarshipRounds': _scholarshipRounds.map((e) => e.toJson()).toList(),
       'vaultDocs': _vaultDocs.map((e) => e.toJson()).toList(),
       'vaultAuditLogs': _vaultAuditLogs.map((e) => e.toJson()).toList(),
@@ -16826,7 +17484,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     }
     loadList('spaceInvites', _spaceInvites, SpaceInvite.fromJson);
     loadList('claimRequests', _claimRequests, ProfileClaimRequest.fromJson);
-    loadList('savedNotifications', _savedNotifications, HubNotification.fromJson);
+    loadList(
+        'savedNotifications', _savedNotifications, HubNotification.fromJson);
     if (j['readNotificationIds'] is List<dynamic>) {
       _readNotificationIds
         ..clear()
@@ -16961,7 +17620,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     } else if (j['weeklyMeals'] is Map) {
       // Older saves: 7 lines "Thứ 2…Chủ Nhật" become this week's dinners.
       final monday = weekStartOf(hubNow());
-      const order = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ Nhật'];
+      const order = [
+        'Thứ 2',
+        'Thứ 3',
+        'Thứ 4',
+        'Thứ 5',
+        'Thứ 6',
+        'Thứ 7',
+        'Chủ Nhật'
+      ];
       final old = j['weeklyMeals'] as Map;
       _menu.clear();
       for (var i = 0; i < 7; i++) {
@@ -16997,13 +17664,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     loadList('maintenanceLogs', _maintenanceLogs, MaintenanceLog.fromJson);
     loadList('appliances', _appliances, HomeAppliance.fromJson);
     loadList('applianceRepairs', _applianceRepairs, ApplianceRepair.fromJson);
-    loadList('scholarshipSubmissions', _scholarshipSubmissions, ScholarshipSubmission.fromJson);
-    loadList('scholarshipRounds', _scholarshipRounds, ScholarshipRound.fromJson);
+    loadList('scholarshipSubmissions', _scholarshipSubmissions,
+        ScholarshipSubmission.fromJson);
+    loadList(
+        'scholarshipRounds', _scholarshipRounds, ScholarshipRound.fromJson);
     if (j['dietTags'] is Map) {
       _dietTags
         ..clear()
-        ..addAll((j['dietTags'] as Map).map((k, v) => MapEntry(
-            k.toString(), [for (final t in v as List) t.toString()])));
+        ..addAll((j['dietTags'] as Map).map((k, v) =>
+            MapEntry(k.toString(), [for (final t in v as List) t.toString()])));
     }
     if (protectFundEntries) {
       if (j.containsKey('fundEntries') && j['fundEntries'] != null) {
@@ -17011,7 +17680,9 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         final incoming = [
           for (final e in raw)
             FundEntry.fromJson(
-              e is Map<String, dynamic> ? e : Map<String, dynamic>.from(e as Map),
+              e is Map<String, dynamic>
+                  ? e
+                  : Map<String, dynamic>.from(e as Map),
             ),
         ];
         _mergeRemoteFundEntries(incoming);
@@ -17028,8 +17699,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         ..clear()
         ..addAll((j['categoryBudgets'] as Map).map((k, v) => MapEntry(
             k.toString(),
-            (v as Map).map((c, a) =>
-                MapEntry(c.toString(), (a as num).toInt())))));
+            (v as Map)
+                .map((c, a) => MapEntry(c.toString(), (a as num).toInt())))));
     }
     loadList('vaultDocs', _vaultDocs, VaultDocument.fromJson);
     loadList('vaultAuditLogs', _vaultAuditLogs, VaultAuditEntry.fromJson);
@@ -17041,7 +17712,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     loadList('vehicles', _vehicles, VehicleRecord.fromJson);
     loadList('sharedNotes', _sharedNotes, SharedNote.fromJson);
     loadList('examSchedules', _examSchedules, ExamSchedule.fromJson);
-    loadList('scholarshipAwards', _scholarshipAwards, ScholarshipAward.fromJson);
+    loadList(
+        'scholarshipAwards', _scholarshipAwards, ScholarshipAward.fromJson);
     loadList('seniorContacts', _seniorContacts, SeniorContact.fromJson);
     loadList('sosLog', _sosLog, SosLogEntry.fromJson);
     loadList('customEvents', _customEvents, CustomCalendarEvent.fromJson);
@@ -17100,6 +17772,8 @@ class FamilyHubScope extends InheritedNotifier<FamilyHubState> {
   }
 
   static FamilyHubState? maybeOf(BuildContext context) {
-    return context.dependOnInheritedWidgetOfExactType<FamilyHubScope>()?.notifier;
+    return context
+        .dependOnInheritedWidgetOfExactType<FamilyHubScope>()
+        ?.notifier;
   }
 }
