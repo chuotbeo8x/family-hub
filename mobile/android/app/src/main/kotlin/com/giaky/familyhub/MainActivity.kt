@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.BatteryManager
+import android.os.Bundle
+import android.telecom.TelecomManager
 import android.content.Context
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -93,7 +95,11 @@ class MainActivity : FlutterFragmentActivity() {
         val uri = Uri.parse("tel:$cleaned")
         return try {
             if (hasCallPermission()) {
-                startActivity(Intent(Intent.ACTION_CALL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                // Gọi qua bộ phận gọi điện của hệ thống (SIM). Không dùng
+                // Intent.ACTION_CALL vì Zalo, Messenger... cũng nhận intent đó
+                // nên Android hiện bảng hỏi "gọi bằng app nào".
+                val telecom = getSystemService(Context.TELECOM_SERVICE) as TelecomManager
+                telecom.placeCall(uri, Bundle())
                 "called"
             } else {
                 startActivity(Intent(Intent.ACTION_DIAL, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
