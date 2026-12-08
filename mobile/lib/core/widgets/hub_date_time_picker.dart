@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/hub_clock.dart';
 import '../theme/app_theme.dart';
 import 'hub_components.dart';
 import 'hub_select.dart';
@@ -58,7 +59,7 @@ class HubDatePickerField extends StatelessWidget {
       final d = int.tryParse(short.group(1)!);
       final m = int.tryParse(short.group(2)!);
       if (d != null && m != null && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
-        return DateTime(DateTime.now().year, m, d);
+        return DateTime(hubNow().year, m, d);
       }
     }
     return null;
@@ -70,7 +71,7 @@ class HubDatePickerField extends StatelessWidget {
       await _pickDayMonth(context);
       return;
     }
-    final now = DateTime.now();
+    final now = hubNow();
     final minDate = firstDate ?? DateTime(1920, 1, 1);
     final maxDate = lastDate ?? DateTime(now.year + 25, 12, 31);
     var initial = parseDate(value) ?? now;
@@ -215,7 +216,7 @@ class HubDatePickerField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasValue = value.trim().isNotEmpty;
-    final now = DateTime.now();
+    final now = hubNow();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

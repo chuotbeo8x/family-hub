@@ -1823,6 +1823,10 @@ class SeniorContact {
 class FamilyHubState extends ChangeNotifier {
   static const String storageKey = 'family_hub_state_v1';
   static const String demoStorageKey = 'family_hub_demo';
+
+  /// Cài đặt riêng của máy (giao diện, cỡ chữ, mùa lễ, quyền vị trí): giữ lại
+  /// khi đăng xuất để máy không hỏi lại những gì đã chọn (L-002).
+  static const String devicePrefsKey = 'family_hub_device_prefs_v1';
   static const String migrationCleanSampleV1Key =
       'family_hub_migration_clean_sample_v1';
   static const String migrationProvinces34V1Key =
@@ -3504,6 +3508,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           onboardingCompleted: false,
           isExploreMode: false,
         );
+      }
+      if (saved == null) {
+        final devicePrefs = await storage.readJson(devicePrefsKey);
+        if (devicePrefs != null) applyDevicePrefsJson(devicePrefs);
       }
 
       if (!migrationDone) {
@@ -6186,11 +6194,45 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     if (fb != null && !identical(fb, mediaService)) {
       await fb.clearAll().catchError((Object _) {});
     }
+    final devicePrefs = devicePrefsJson();
     _clearToEmptyState();
+    applyDevicePrefsJson(devicePrefs);
     await storage.deleteKey(storageKey).catchError((Object _) {});
     await storage.deleteKey(demoStorageKey).catchError((Object _) {});
+    await storage
+        .writeJson(devicePrefsKey, devicePrefs)
+        .catchError((Object _) {});
     _invalidateComputedCaches();
     notifyListeners();
+  }
+
+  /// Phần cài đặt thuộc về máy chứ không thuộc tài khoản.
+  Map<String, dynamic> devicePrefsJson() => {
+        'themePreference': _appSettings.themePreference.name,
+        'textScale': _appSettings.textScale,
+        'autoSeasonalTheme': _appSettings.autoSeasonalTheme,
+        'seasonalThemeOverride': _appSettings.seasonalThemeOverride,
+        'locationConsent': _appSettings.locationConsent,
+      };
+
+  void applyDevicePrefsJson(Map<String, dynamic> json) {
+    final theme = AppThemePreference.values
+        .where((e) => e.name == json['themePreference'])
+        .firstOrNull;
+    final consent = json['locationConsent'];
+    _appSettings = _appSettings.copyWith(
+      themePreference: theme ?? _appSettings.themePreference,
+      textScale: (json['textScale'] as num?)?.toDouble() ??
+          _appSettings.textScale,
+      autoSeasonalTheme:
+          json['autoSeasonalTheme'] as bool? ?? _appSettings.autoSeasonalTheme,
+      seasonalThemeOverride: json['seasonalThemeOverride'] as String? ??
+          _appSettings.seasonalThemeOverride,
+      locationConsent: consent is String &&
+              const {'ask', 'on', 'off'}.contains(consent)
+          ? consent
+          : _appSettings.locationConsent,
+    );
   }
 
   /// Xong màn chào nhờ vào (lại) một nhà trên server: dữ liệu Gia đình đã

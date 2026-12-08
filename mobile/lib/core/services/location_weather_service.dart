@@ -65,6 +65,18 @@ class LocationWeatherService {
   static DeviceLocationResult? get lastKnownMemoryLocation =>
       _lastMemoryLocation;
 
+  /// Máy đã cho phép vị trí chưa (không hỏi gì thêm).
+  static Future<bool> hasLocationPermission() async {
+    if (!isMobileNative) return false;
+    try {
+      final p = await Geolocator.checkPermission();
+      return p == LocationPermission.always ||
+          p == LocationPermission.whileInUse;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Requests permission if needed and gets current GPS position with a short timeout,
   /// falling back to OS last-known position so SOS & forms never freeze.
   static Future<DeviceLocationResult?> getCurrentPositionSafe({

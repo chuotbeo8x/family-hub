@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../../core/services/location_weather_service.dart';
 import '../../hub/presentation/clan_start.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/platform/platform_runtime.dart';
@@ -44,6 +45,12 @@ class _TodayScreenState extends State<TodayScreen> {
     if (!isMobileNative) return;
     _locationSheetShown = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      // Máy đã cho phép vị trí từ trước: ghi nhận luôn, không hỏi lại (L-002).
+      if (await LocationWeatherService.hasLocationPermission()) {
+        if (mounted) await state.setLocationConsent(true);
+        return;
+      }
       if (!mounted) return;
       final allow = await showHubAdaptiveSheet<bool>(
         context: context,
