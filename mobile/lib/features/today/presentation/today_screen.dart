@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import '../../../core/services/location_weather_service.dart';
+import '../today_summary.dart';
 import '../../hub/presentation/clan_start.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/platform/platform_runtime.dart';
@@ -971,7 +972,9 @@ class _TodayScreenState extends State<TodayScreen> {
     final takenMeds = filteredMeds.where((d) => d.taken).length;
     final pendingCare = filteredCare.where((c) => !c.contacted).length;
     final pendingCount =
-        (totalMeds - takenMeds) + pendingCare + todayAll.length;
+        (totalMeds - takenMeds) +
+            pendingCare +
+            todayAll.where(isActionableCalendarItem).length;
 
     final careCards = filteredCare.take(5).toList();
     if (_carePageIdx >= careCards.length && careCards.isNotEmpty) {
@@ -1889,9 +1892,7 @@ class _TodayScreenState extends State<TodayScreen> {
                     const SizedBox(width: HubSpacing.sm),
                     Expanded(
                       child: Text(
-                        upcomingSchedule.isNotEmpty
-                            ? 'Hôm nay trống lịch. Tuần này còn ${upcomingSchedule.length} việc.'
-                            : 'Hôm nay trống lịch.',
+                        emptyTodayMessage(upcomingSchedule),
                         style: TextStyle(
                           fontSize: HubFontSize.small,
                           color: AppTheme.muted(context),
