@@ -33,7 +33,7 @@ Get-ChildItem -LiteralPath $SourceDir -Force | Copy-Item -Destination $TargetDir
 Write-Host '[3/3] Dang deploy Firebase Hosting len du an gia-ky...'
 Push-Location $FirebaseDir
 try {
-    & npx firebase deploy --only hosting --project gia-ky
+    & npx firebase deploy --only hosting:gia-ky --project gia-ky
     if ($LASTEXITCODE -ne 0) {
         throw "npx firebase deploy that bai voi ma loi $LASTEXITCODE."
     }

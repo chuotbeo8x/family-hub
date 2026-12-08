@@ -1,7 +1,8 @@
 name: Deploy web (Firebase Hosting)
 
 # Mỗi lần code vào main (phần app hoặc cấu hình hosting) thì tự build bản web
-# và đưa lên https://gia-ky.web.app. Cũng bấm tay được ở tab Actions.
+# và đưa lên https://gia-ky.web.app, kèm trang quản trị hệ thống ở
+# https://gia-ky-admin.web.app. Cũng bấm tay được ở tab Actions.
 on:
   push:
     branches: [main]
@@ -52,11 +53,23 @@ jobs:
             ${APPCHECK_RECAPTCHA_KEY:+--dart-define=APPCHECK_RECAPTCHA_KEY=$APPCHECK_RECAPTCHA_KEY}
           test -f build/web/index.html
 
+      - name: Build trang quản trị hệ thống
+        working-directory: mobile
+        run: |
+          flutter build web --release -t lib/main_admin.dart -o build/web_admin
+          test -f build/web_admin/index.html
+          # Tiêu đề tab riêng; bỏ trang chính sách và manifest của app chính.
+          sed -i 's#<title>[^<]*</title>#<title>Gia Ký - Quản trị hệ thống</title>#' build/web_admin/index.html
+          rm -f build/web_admin/chinh-sach.html build/web_admin/xoa-tai-khoan.html
+
       - name: Chép bản build sang thư mục hosting
         run: |
           rm -rf firebase/web-build
           mkdir -p firebase/web-build
           cp -R mobile/build/web/. firebase/web-build/
+          rm -rf firebase/admin-build
+          mkdir -p firebase/admin-build
+          cp -R mobile/build/web_admin/. firebase/admin-build/
 
       - name: Deploy lên Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
@@ -66,3 +79,35 @@ jobs:
           projectId: gia-ky
           channelId: live
           entryPoint: firebase
+          target: gia-ky
+
+      # Site quản trị: nếu chưa có thì thử tự tạo. Tạo không được (ví dụ tên đã
+      # bị người khác lấy) thì bỏ qua, bản web chính vẫn lên bình thường.
+      - name: Kiểm tra site quản trị
+        id: admin_site
+        working-directory: firebase
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GIA_KY }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          fb="npx --yes firebase-tools@latest"
+          if $fb hosting:sites:get gia-ky-admin --project gia-ky >/dev/null 2>&1 \
+            || $fb hosting:sites:create gia-ky-admin --project gia-ky --non-interactive; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Chưa có site gia-ky-admin. Xem docs/quan-tri-he-thong.md"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+          rm -f "$RUNNER_TEMP/sa.json"
+
+      - name: Deploy trang quản trị hệ thống
+        if: steps.admin_site.outputs.ready == 'true'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GIA_KY }}
+          projectId: gia-ky
+          channelId: live
+          entryPoint: firebase
+          target: gia-ky-admin

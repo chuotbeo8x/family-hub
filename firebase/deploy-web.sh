@@ -19,6 +19,6 @@ echo "[2/3] Dang sao chep ban build sang firebase/web-build..."
 rm -rf "$TARGET_DIR" && mkdir -p "$TARGET_DIR" && cp -R "$SOURCE_DIR"/. "$TARGET_DIR"/
 
 echo "[3/3] Dang deploy Firebase Hosting len du an gia-ky..."
-(cd "$FIREBASE_DIR" && npx firebase deploy --only hosting --project gia-ky)
+(cd "$FIREBASE_DIR" && npx firebase deploy --only hosting:gia-ky --project gia-ky)
 
 echo "Hoan tat deploy ban Web len Firebase Hosting (du an gia-ky)."

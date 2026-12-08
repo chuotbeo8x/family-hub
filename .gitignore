@@ -31,5 +31,6 @@ firebase/functions/node_modules/
 firebase/functions/lib/
 firebase/.firebase/
 firebase/web-build/
+firebase/admin-build/
 firebase/*-debug.log
 firebase/*-debug.*.log
