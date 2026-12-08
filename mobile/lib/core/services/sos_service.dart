@@ -7,6 +7,10 @@ import 'native_actions_service.dart';
 /// Result of [SosService.call].
 enum SosCallResult { called, dialer, failed }
 
+/// Quyền gọi thẳng khi bấm SOS. [blocked]: máy đã chặn, không hiện hộp hỏi
+/// nữa, phải bật trong Cài đặt Android.
+enum CallPermissionState { granted, denied, blocked }
+
 /// Native helpers for SOS (DEC-029). On Android the call is placed directly
 /// once CALL_PHONE was granted at setup; elsewhere (and without the
 /// permission) the dialer opens with the number filled in.
@@ -18,6 +22,11 @@ class SosService {
   static Future<SosCallResult> Function(String number)? debugCallOverride;
   static int? debugBatteryOverride;
 
+  /// Test hook cho trạng thái quyền gọi (thay kênh native).
+  static CallPermissionState? debugPermissionOverride;
+  static CallPermissionState Function()? debugRequestOverride;
+  static int debugOpenSettingsCount = 0;
+
   static bool get _android => !_isTest && isAndroidNative;
   static bool get _isTest => debugCallOverride != null;
 
@@ -28,7 +37,8 @@ class SosService {
     }
     if (isAndroidNative) {
       try {
-        final r = await _channel.invokeMethod<String>('call', {'number': number});
+        final r =
+            await _channel.invokeMethod<String>('call', {'number': number});
         return switch (r) {
           'called' => SosCallResult.called,
           'dialer' => SosCallResult.dialer,
@@ -43,7 +53,14 @@ class SosService {
         : SosCallResult.failed;
   }
 
+  /// Máy này có thể gọi thẳng (Android) — mới cần hỏi quyền.
+  static bool get supportsDirectCall =>
+      debugPermissionOverride != null || _android;
+
   static Future<bool> hasCallPermission() async {
+    if (debugPermissionOverride != null) {
+      return debugPermissionOverride == CallPermissionState.granted;
+    }
     if (!_android) return false;
     try {
       return await _channel.invokeMethod<bool>('hasCallPermission') ?? false;
@@ -53,10 +70,37 @@ class SosService {
   }
 
   /// Ask while family sets up the phone — never during an emergency.
-  static Future<bool> requestCallPermission() async {
+  static Future<bool> requestCallPermission() async =>
+      await requestCallPermissionState() == CallPermissionState.granted;
+
+  static Future<CallPermissionState> requestCallPermissionState() async {
+    if (debugRequestOverride != null) {
+      final r = debugRequestOverride!();
+      debugPermissionOverride = r;
+      return r;
+    }
+    if (!_android) return CallPermissionState.denied;
+    try {
+      final r = await _channel.invokeMethod<Object>('requestCallPermission');
+      return switch (r) {
+        'granted' || true => CallPermissionState.granted,
+        'blocked' => CallPermissionState.blocked,
+        _ => CallPermissionState.denied,
+      };
+    } catch (_) {
+      return CallPermissionState.denied;
+    }
+  }
+
+  /// Mở trang quyền của app trong Cài đặt Android.
+  static Future<bool> openAppSettings() async {
+    if (debugPermissionOverride != null) {
+      debugOpenSettingsCount++;
+      return true;
+    }
     if (!_android) return false;
     try {
-      return await _channel.invokeMethod<bool>('requestCallPermission') ?? false;
+      return await _channel.invokeMethod<bool>('openAppSettings') ?? false;
     } catch (_) {
       return false;
     }

@@ -26,6 +26,7 @@ import '../../hub/presentation/clan_start.dart';
 import '../../members/presentation/member_profile_screen.dart';
 import '../../onboarding/presentation/account_identity_sheets.dart';
 import '../../onboarding/presentation/sign_in_screen.dart';
+import '../../senior/presentation/sos_auto_call_tile.dart';
 import '../../senior/presentation/sos_screen.dart';
 import 'account_sync_section.dart';
 import 'clan_cloud_section.dart';
@@ -2844,6 +2845,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
               onChanged: (v) => setFormState(() => callFirst = v),
             ),
+            const SosAutoCallTile(),
             const SizedBox(height: HubSpacing.sm),
             TextField(
               controller: homeCtrl,

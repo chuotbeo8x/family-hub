@@ -36,9 +36,11 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(placeCall(number))
                     }
                     "hasCallPermission" -> result.success(hasCallPermission())
+                    // Trả "granted", "denied" hoặc "blocked" (đã chọn không hỏi
+                    // lại: chỉ bật được trong Cài đặt Android).
                     "requestCallPermission" -> {
                         if (hasCallPermission()) {
-                            result.success(true)
+                            result.success("granted")
                         } else {
                             pendingPermissionResult = result
                             ActivityCompat.requestPermissions(
@@ -46,6 +48,19 @@ class MainActivity : FlutterFragmentActivity() {
                                 arrayOf(Manifest.permission.CALL_PHONE),
                                 callPermissionRequest,
                             )
+                        }
+                    }
+                    "openAppSettings" -> {
+                        try {
+                            startActivity(
+                                Intent(
+                                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", packageName, null),
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
                         }
                     }
                     // Keep the screen on while reading a prayer (DEC-015).
@@ -98,7 +113,16 @@ class MainActivity : FlutterFragmentActivity() {
         if (requestCode == callPermissionRequest) {
             val granted = grantResults.isNotEmpty() &&
                 grantResults[0] == PackageManager.PERMISSION_GRANTED
-            pendingPermissionResult?.success(granted)
+            val blocked = !granted && !ActivityCompat.shouldShowRequestPermissionRationale(
+                this, Manifest.permission.CALL_PHONE,
+            )
+            pendingPermissionResult?.success(
+                when {
+                    granted -> "granted"
+                    blocked -> "blocked"
+                    else -> "denied"
+                }
+            )
             pendingPermissionResult = null
         }
     }
