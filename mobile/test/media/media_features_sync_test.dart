@@ -26,6 +26,7 @@ import 'package:family_hub/features/scholarship/presentation/scholarship_screens
 import 'package:family_hub/features/settings/presentation/settings_screen.dart';
 import 'package:family_hub/main.dart';
 import 'package:flutter/material.dart';
+import 'package:family_hub/core/widgets/avatar_source_sheet.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
@@ -272,7 +273,10 @@ void main() {
         // Mở form Sửa hồ sơ cá nhân, chọn ảnh đại diện và lưu.
         await t.tap(find.byTooltip('Sửa hồ sơ'));
         await _settle(t);
-        await t.tap(find.text('Chọn ảnh'));
+        await t.tap(find.byWidgetPredicate(
+            (w) => w is EditableAvatar && w.onTap != null).first);
+        await _settle(t);
+        await t.tap(find.text('Chọn từ thư viện'));
         await _settle(t);
         await t.tap(find.text('Lưu hồ sơ'));
         await _settle(t);
@@ -359,6 +363,9 @@ void main() {
           ),
         );
         await _settle(t);
+        await t.tap(find.byWidgetPredicate(
+            (w) => w is EditableAvatar && w.onTap != null));
+        await _settle(t);
         expect(find.text('Xoá ảnh'), findsOneWidget);
         await t.tap(find.text('Xoá ảnh'));
         await _settle(t);
@@ -407,9 +414,10 @@ void main() {
         await _settle(t);
         await t.tap(find.byTooltip('Sửa hồ sơ'));
         await _settle(t);
-        expect(find.text('Chọn ảnh'), findsNothing);
-        expect(find.text('Chụp ảnh'), findsNothing);
-        expect(find.text('Đổi ảnh'), findsNothing);
+        expect(
+            find.byWidgetPredicate(
+                (w) => w is EditableAvatar && w.onTap != null),
+            findsNothing);
 
         // Trên MemberProfileScreen, senior không thấy nút Đổi ảnh/Chọn ảnh.
         await t.pumpWidget(
@@ -419,8 +427,10 @@ void main() {
           ),
         );
         await _settle(t);
-        expect(find.text('Chọn ảnh'), findsNothing);
-        expect(find.text('Đổi ảnh'), findsNothing);
+        expect(
+            find.byWidgetPredicate(
+                (w) => w is EditableAvatar && w.onTap != null),
+            findsNothing);
       },
     );
 
@@ -1917,7 +1927,10 @@ void main() {
 
         await t.tap(find.byTooltip('Sửa hồ sơ'));
         await _settle(t);
-        await t.tap(find.text('Chọn ảnh'));
+        await t.tap(find.byWidgetPredicate(
+            (w) => w is EditableAvatar && w.onTap != null).first);
+        await _settle(t);
+        await t.tap(find.text('Chọn từ thư viện'));
         await _settle(t);
         await t.tap(find.text('Lưu hồ sơ'));
         await _settle(t);

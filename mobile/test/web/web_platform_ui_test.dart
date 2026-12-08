@@ -55,6 +55,9 @@ class _FakeFbUserInfo extends Fake implements fb.UserInfo {
 
   @override
   String get providerId => _providerId;
+
+  @override
+  String? get photoURL => null;
 }
 
 class _FakeFbUser extends Fake implements fb.User {
@@ -72,6 +75,9 @@ class _FakeFbUser extends Fake implements fb.User {
 
   @override
   final String? displayName;
+
+  @override
+  String? get photoURL => null;
 
   final List<String> providers = const ['google.com'];
 

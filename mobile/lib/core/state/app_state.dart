@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../auth/auth_service.dart' show AuthUser;
 import '../media/cloud_media_service.dart';
+import '../media/remote_image_fetcher.dart';
 import '../media/media_compress_service.dart';
 import '../media/media_local_cache.dart';
 import '../media/media_refs.dart';
@@ -3665,6 +3666,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     _provinceWeather.clear();
 
     _authAccount = const AuthAccount();
+    _accountPhotoUrl = null;
     _cloudSessionExpired = false;
     _appSettings = const AppSettings();
     _userProfile = const UserProfileSettings();
@@ -4584,6 +4586,59 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     notifyListeners();
   }
 
+  String? _accountPhotoUrl;
+
+  /// Ảnh của tài khoản Google đang đăng nhập (không lưu xuống máy).
+  String? get accountPhotoUrl => _accountPhotoUrl;
+  bool get canUseAccountPhoto =>
+      canEditMyAvatar && (_accountPhotoUrl?.isNotEmpty ?? false);
+  Future<void>? _accountPhotoImport;
+
+  /// Tải ảnh tài khoản Google về làm ảnh đại diện (nén, lưu như ảnh tự chọn).
+  /// [onlyIfEmpty]: chỉ đặt khi người dùng chưa có ảnh, để không bao giờ ghi
+  /// đè ảnh người dùng tự đặt.
+  Future<String?> importAccountPhoto({
+    bool onlyIfEmpty = false,
+    CloudMediaService? media,
+  }) async {
+    final url = _accountPhotoUrl;
+    if (url == null || url.isEmpty || !canEditMyAvatar) return null;
+    bool hasOwnPhoto() => _userProfile.avatarPath?.isNotEmpty ?? false;
+    if (onlyIfEmpty && hasOwnPhoto()) return null;
+    final bytes = await RemoteImageFetcher.fetch(url);
+    if (bytes == null || bytes.isEmpty) return null;
+    if (onlyIfEmpty && hasOwnPhoto()) return null;
+    return updateMyAvatarFromBytes(bytes, media: media);
+  }
+
+  /// Lần đầu đăng nhập Google mà chưa có ảnh: lấy ảnh Google về, một lần.
+  void _maybeImportAccountPhotoOnce() {
+    if (_accountPhotoImport != null ||
+        isExploreMode ||
+        _authAccount.googlePhotoImported ||
+        _authAccount.provider != AuthProviderType.google ||
+        !canUseAccountPhoto ||
+        (_userProfile.avatarPath?.isNotEmpty ?? false)) {
+      return;
+    }
+    _accountPhotoImport = () async {
+      try {
+        final ref = await importAccountPhoto(onlyIfEmpty: true);
+        if (ref != null) {
+          _authAccount = _authAccount.copyWith(googlePhotoImported: true);
+          _changedWithoutSync();
+        }
+      } catch (_) {
+      } finally {
+        _accountPhotoImport = null;
+      }
+    }();
+  }
+
+  /// Chờ lần tự lấy ảnh Google đang chạy (dùng trong test).
+  @visibleForTesting
+  Future<void> waitAccountPhotoImport() async => _accountPhotoImport;
+
   void syncFromFirebaseUser(AuthUser? user) {
     if (user == null) return;
     if (isAnyCloudBound &&
@@ -4592,6 +4647,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         _authAccount.cloudUid != user.uid) {
       return;
     }
+    _accountPhotoUrl = user.photoUrl;
     final provider = user.providers.contains('google.com')
         ? AuthProviderType.google
         : ((_authAccount.cloudLevel == 'senior' ||
@@ -4614,7 +4670,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         _authAccount.isVerified != verified;
     final profileChanged = _userProfile.email != email;
 
-    if (!authChanged && !profileChanged) return;
+    if (!authChanged && !profileChanged) {
+      _maybeImportAccountPhotoOnce();
+      return;
+    }
 
     if (authChanged) {
       _authAccount = _authAccount.copyWith(
@@ -4637,6 +4696,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     } else {
       _changedWithoutSync();
     }
+    _maybeImportAccountPhotoOnce();
   }
 
   void unbindCloudIdentity() {

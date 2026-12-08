@@ -111,6 +111,9 @@ class AuthAccount {
   final bool isExploreMode;
   final String? lastLoginAtIso;
 
+  /// Đã lấy ảnh Google làm ảnh đại diện một lần (không tự lấy lại nữa).
+  final bool googlePhotoImported;
+
   /// Nhà trên server mà tài khoản này đang ở (null: chưa vào nhà nào).
   /// Chỉ lưu trên máy, không đồng bộ.
   final String? cloudUid;
@@ -149,6 +152,7 @@ class AuthAccount {
     this.onboardingCompleted = false,
     this.isExploreMode = false,
     this.lastLoginAtIso,
+    this.googlePhotoImported = false,
     this.cloudUid,
     this.cloudFamilyId,
     this.cloudPersonId,
@@ -171,6 +175,7 @@ class AuthAccount {
     this.onboardingCompleted = true,
     this.isExploreMode = false,
     this.lastLoginAtIso,
+    this.googlePhotoImported = false,
     this.cloudUid,
     this.cloudFamilyId,
     this.cloudPersonId,
@@ -206,6 +211,7 @@ class AuthAccount {
     bool? onboardingCompleted,
     bool? isExploreMode,
     String? lastLoginAtIso,
+    bool? googlePhotoImported,
     String? cloudUid,
     String? cloudFamilyId,
     String? cloudPersonId,
@@ -243,6 +249,7 @@ class AuthAccount {
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
       isExploreMode: isExploreMode ?? this.isExploreMode,
       lastLoginAtIso: lastLoginAtIso ?? this.lastLoginAtIso,
+      googlePhotoImported: googlePhotoImported ?? this.googlePhotoImported,
       cloudUid: nextUid,
       cloudFamilyId: nextFamilyId,
       cloudPersonId: clearFam ? null : (cloudPersonId ?? this.cloudPersonId),
@@ -273,6 +280,7 @@ class AuthAccount {
         'onboardingCompleted': onboardingCompleted,
         'isExploreMode': isExploreMode,
         'lastLoginAtIso': lastLoginAtIso,
+        'googlePhotoImported': googlePhotoImported,
         'cloudUid': cloudUid,
         'cloudFamilyId': cloudFamilyId,
         'cloudPersonId': cloudPersonId,
@@ -298,6 +306,7 @@ class AuthAccount {
         onboardingCompleted: json['onboardingCompleted'] as bool? ?? true,
         isExploreMode: json['isExploreMode'] as bool? ?? false,
         lastLoginAtIso: json['lastLoginAtIso'] as String?,
+        googlePhotoImported: json['googlePhotoImported'] as bool? ?? false,
         cloudUid: json['cloudUid'] as String?,
         cloudFamilyId: json['cloudFamilyId'] as String?,
         cloudPersonId: json['cloudPersonId'] as String?,

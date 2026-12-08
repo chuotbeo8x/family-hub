@@ -8,11 +8,15 @@ class AuthUser {
     this.displayName,
     this.providers = const [],
     this.emailVerified = false,
+    this.photoUrl,
   });
 
   final String uid;
   final String? email;
   final String? displayName;
+
+  /// Ảnh của tài khoản Google (nếu có).
+  final String? photoUrl;
 
   /// Firebase provider ids: 'password', 'google.com'.
   final List<String> providers;

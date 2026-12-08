@@ -56,6 +56,12 @@ class FirebaseAuthService implements AuthService {
       displayName: u.displayName,
       providers: u.providerData.map((p) => p.providerId).toList(),
       emailVerified: u.emailVerified,
+      photoUrl: u.photoURL ??
+          u.providerData
+              .where((p) => p.providerId == 'google.com')
+              .map((p) => p.photoURL)
+              .whereType<String>()
+              .firstOrNull,
     );
   }
 

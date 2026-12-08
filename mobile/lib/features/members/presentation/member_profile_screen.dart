@@ -10,6 +10,7 @@ import '../../../core/platform/platform_capabilities.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/avatar_source_sheet.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../inbox/presentation/conversation_screens.dart';
 import '../../notebook/presentation/item_detail_sheets.dart';
@@ -72,20 +73,37 @@ class MemberProfileBody extends StatelessWidget {
     required AppSpace? memberSpace,
     required SpaceMember? member,
     required bool isSelf,
+    required bool hasAvatar,
   }) async {
-    final src = await showHubActionSheet<ImageSource>(
-      context: context,
-      title: 'Ảnh đại diện',
-      actions: const [
-        HubSheetAction(ImageSource.camera, 'Chụp ảnh', Icons.photo_camera_outlined),
-        HubSheetAction(
-          ImageSource.gallery,
-          'Chọn từ thư viện',
-          Icons.photo_library_outlined,
-        ),
-      ],
+    final choice = await pickAvatarSource(
+      context,
+      hasAvatar: hasAvatar,
+      canUseAccountPhoto: isSelf && state.canUseAccountPhoto,
     );
-    if (src == null || !context.mounted) return;
+    if (choice == null || !context.mounted) return;
+    if (choice == AvatarSourceChoice.remove) {
+      _removeAvatar(
+        state,
+        personId: personId,
+        memberSpace: memberSpace,
+        member: member,
+        isSelf: isSelf,
+      );
+      return;
+    }
+    if (choice == AvatarSourceChoice.accountPhoto) {
+      final ref = await state.importAccountPhoto(
+        media: MediaPickHelper.resolveMedia(context, state),
+      );
+      if (ref == null && context.mounted) {
+        showHubSnackBar(context, 'Chưa tải được ảnh Google. Thử lại sau.');
+      }
+      return;
+    }
+    final src = choice == AvatarSourceChoice.camera
+        ? ImageSource.camera
+        : ImageSource.gallery;
+
     if (isSelf) {
       final bytes = await MediaPickHelper.pickSingleBytes(src);
       if (bytes == null || bytes.isEmpty || !context.mounted) return;
@@ -248,48 +266,24 @@ class MemberProfileBody extends StatelessWidget {
             padding: const EdgeInsets.all(HubSpacing.md),
             child: Column(
               children: [
-                PersonMonogramAvatar(
+                EditableAvatar(
                   name: name,
                   avatarPath: avatarPath,
                   size: 72,
                   startColor: accent,
                   endColor: accent.withValues(alpha: 0.72),
-                ),
-                if (canEditAvatar) ...[
-                  HubGap.xs,
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: HubSpacing.xs,
-                    children: [
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        icon: const Icon(Icons.photo_camera_outlined, size: 16),
-                        label: hubButtonLabel(hasAvatar ? 'Đổi ảnh' : 'Chọn ảnh'),
-                        onPressed: () => _pickAvatar(
-                          context,
-                          state,
-                          personId: pid,
-                          memberSpace: memberSpace,
-                          member: member,
-                          isSelf: isSelf,
-                        ),
-                      ),
-                      if (hasAvatar)
-                        TextButton(
-                          onPressed: () => _removeAvatar(
+                  onTap: canEditAvatar
+                      ? () => _pickAvatar(
+                            context,
                             state,
                             personId: pid,
                             memberSpace: memberSpace,
                             member: member,
                             isSelf: isSelf,
-                          ),
-                          child: hubButtonLabel('Xoá ảnh'),
-                        ),
-                    ],
-                  ),
-                ],
+                            hasAvatar: hasAvatar,
+                          )
+                      : null,
+                ),
                 HubGap.sm,
                 Text(
                   name,

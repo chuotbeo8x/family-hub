@@ -82,6 +82,56 @@ class MediaPickHelper {
     final media = resolveMedia(context, state);
     final rawBytes = await pickSingleBytes(source);
     if (rawBytes == null || rawBytes.isEmpty) return null;
+    return _stage(
+      media,
+      state: state,
+      rawBytes: rawBytes,
+      spaceScope: spaceScope,
+      spaceId: spaceId,
+      category: category,
+      recordId: recordId,
+      fieldName: fieldName,
+      maxLongEdge: maxLongEdge,
+    );
+  }
+
+  /// Nén và lưu ảnh đã có sẵn bytes (ví dụ ảnh tài khoản Google).
+  static Future<String?> stageBytes(
+    BuildContext context, {
+    FamilyHubState? state,
+    required Uint8List rawBytes,
+    required String spaceScope,
+    String? spaceId,
+    required String category,
+    required String recordId,
+    required String fieldName,
+    int maxLongEdge = MediaCompressService.defaultMaxLongEdge,
+  }) {
+    if (rawBytes.isEmpty) return Future.value(null);
+    return _stage(
+      resolveMedia(context, state),
+      state: state,
+      rawBytes: rawBytes,
+      spaceScope: spaceScope,
+      spaceId: spaceId,
+      category: category,
+      recordId: recordId,
+      fieldName: fieldName,
+      maxLongEdge: maxLongEdge,
+    );
+  }
+
+  static Future<String?> _stage(
+    CloudMediaService media, {
+    FamilyHubState? state,
+    required Uint8List rawBytes,
+    required String spaceScope,
+    String? spaceId,
+    required String category,
+    required String recordId,
+    required String fieldName,
+    required int maxLongEdge,
+  }) {
     return media.stageImage(
       rawBytes: rawBytes,
       spaceScope: spaceScope,

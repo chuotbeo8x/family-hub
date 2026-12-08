@@ -9,6 +9,8 @@ import '../../../core/api/api_client.dart';
 import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/media/media_compress_service.dart';
 import '../../../core/media/media_pick_helper.dart';
+import '../../../core/media/remote_image_fetcher.dart';
+import '../../../core/widgets/avatar_source_sheet.dart';
 import '../../../core/platform/platform_capabilities.dart';
 import '../../dev/presentation/design_gallery_screen.dart';
 import '../../../core/services/native_actions_service.dart';
@@ -2397,6 +2399,65 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return true;
   }
 
+  /// Đổi ảnh đại diện của mình trong form hồ sơ: một sheet chung (L-003).
+  Future<void> _changeMyAvatarInForm(
+    BuildContext pageCtx,
+    FamilyHubState state, {
+    required bool hasAvatar,
+    required ValueChanged<String?> onChanged,
+  }) async {
+    final choice = await pickAvatarSource(
+      pageCtx,
+      hasAvatar: hasAvatar,
+      canUseAccountPhoto: state.canUseAccountPhoto,
+    );
+    if (choice == null || !pageCtx.mounted) return;
+    if (choice == AvatarSourceChoice.remove) {
+      onChanged(null);
+      return;
+    }
+    Uint8List? bytes;
+    if (choice == AvatarSourceChoice.accountPhoto) {
+      final url = state.accountPhotoUrl;
+      bytes = url == null ? null : await RemoteImageFetcher.fetch(url);
+      if (bytes == null) {
+        if (pageCtx.mounted) {
+          showHubSnackBar(pageCtx, 'Chưa tải được ảnh Google. Thử lại sau.');
+        }
+        return;
+      }
+    } else {
+      bytes = await MediaPickHelper.pickSingleBytes(
+        choice == AvatarSourceChoice.camera
+            ? ImageSource.camera
+            : ImageSource.gallery,
+      );
+    }
+    if (bytes == null || bytes.isEmpty || !pageCtx.mounted) return;
+    final useFamilyCloud =
+        state.isCloudBound && (state.cloudFamilyId?.isNotEmpty ?? false);
+    final useClanCloud = !useFamilyCloud &&
+        state.isClanCloudBound &&
+        (state.cloudClanId?.isNotEmpty ?? false) &&
+        state.myClanPersonId.isNotEmpty;
+    final ref = await MediaPickHelper.stageBytes(
+      pageCtx,
+      state: state,
+      rawBytes: bytes,
+      spaceScope: useClanCloud ? 'clan' : 'family',
+      spaceId: useFamilyCloud
+          ? state.cloudFamilyId
+          : (useClanCloud ? state.cloudClanId : null),
+      category: useClanCloud ? 'genealogy' : 'avatars',
+      recordId: useClanCloud
+          ? state.myClanPersonId
+          : (state.myPersonId.isNotEmpty ? state.myPersonId : 'self'),
+      fieldName: useClanCloud ? 'portraitPath' : 'avatarPath',
+      maxLongEdge: MediaCompressService.avatarMaxLongEdge,
+    );
+    if (ref != null) onChanged(ref);
+  }
+
   void _showEditProfileDialog(BuildContext context, FamilyHubState state) {
     final p = state.userProfile;
     final selfPerson = state.personForId(state.myPersonId);
@@ -2448,7 +2509,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             Row(
               children: [
-                PersonMonogramAvatar(
+                EditableAvatar(
                   name: nameCtrl.text.trim().isNotEmpty
                       ? nameCtrl.text.trim()
                       : p.fullName,
@@ -2456,81 +2517,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   size: 64,
                   startColor: AppTheme.accentIndigo,
                   endColor: AppTheme.royalIndigo,
+                  onTap: canEditAvatar
+                      ? () => _changeMyAvatarInForm(
+                            pageCtx,
+                            state,
+                            hasAvatar: avatarPath != null,
+                            onChanged: (ref) =>
+                                setFormState(() => avatarPath = ref),
+                          )
+                      : null,
                 ),
                 const SizedBox(width: HubSpacing.md),
                 Expanded(
-                  child: canEditAvatar
-                      ? Wrap(
-                          spacing: HubSpacing.xs,
-                          runSpacing: HubSpacing.xs,
-                          children: [
-                            OutlinedButton.icon(
-                              icon: const Icon(Icons.photo_camera_outlined, size: 18),
-                              label: hubButtonLabel('Chụp ảnh'),
-                              onPressed: () async {
-                                final useFamilyCloud = state.isCloudBound &&
-                                    (state.cloudFamilyId?.isNotEmpty ?? false);
-                                final useClanCloud = !useFamilyCloud &&
-                                    state.isClanCloudBound &&
-                                    (state.cloudClanId?.isNotEmpty ?? false) &&
-                                    state.myClanPersonId.isNotEmpty;
-                                final ref = await MediaPickHelper.pickAndStageImage(
-                                  pageCtx,
-                                  state: state,
-                                  source: ImageSource.camera,
-                                  spaceScope: useClanCloud ? 'clan' : 'family',
-                                  spaceId: useFamilyCloud
-                                      ? state.cloudFamilyId
-                                      : (useClanCloud ? state.cloudClanId : null),
-                                  category: useClanCloud ? 'genealogy' : 'avatars',
-                                  recordId: useClanCloud
-                                      ? state.myClanPersonId
-                                      : (state.myPersonId.isNotEmpty ? state.myPersonId : 'self'),
-                                  fieldName: useClanCloud ? 'portraitPath' : 'avatarPath',
-                                  maxLongEdge: MediaCompressService.avatarMaxLongEdge,
-                                );
-                                if (ref != null) setFormState(() => avatarPath = ref);
-                              },
-                            ),
-                            OutlinedButton.icon(
-                              icon: const Icon(Icons.photo_library_outlined, size: 18),
-                              label: hubButtonLabel(avatarPath == null ? 'Chọn ảnh' : 'Đổi ảnh'),
-                              onPressed: () async {
-                                final useFamilyCloud = state.isCloudBound &&
-                                    (state.cloudFamilyId?.isNotEmpty ?? false);
-                                final useClanCloud = !useFamilyCloud &&
-                                    state.isClanCloudBound &&
-                                    (state.cloudClanId?.isNotEmpty ?? false) &&
-                                    state.myClanPersonId.isNotEmpty;
-                                final ref = await MediaPickHelper.pickAndStageImage(
-                                  pageCtx,
-                                  state: state,
-                                  source: ImageSource.gallery,
-                                  spaceScope: useClanCloud ? 'clan' : 'family',
-                                  spaceId: useFamilyCloud
-                                      ? state.cloudFamilyId
-                                      : (useClanCloud ? state.cloudClanId : null),
-                                  category: useClanCloud ? 'genealogy' : 'avatars',
-                                  recordId: useClanCloud
-                                      ? state.myClanPersonId
-                                      : (state.myPersonId.isNotEmpty ? state.myPersonId : 'self'),
-                                  fieldName: useClanCloud ? 'portraitPath' : 'avatarPath',
-                                  maxLongEdge: MediaCompressService.avatarMaxLongEdge,
-                                );
-                                if (ref != null) setFormState(() => avatarPath = ref);
-                              },
-                            ),
-                            if (avatarPath != null)
-                              TextButton(
-                                onPressed: () => setFormState(() => avatarPath = null),
-                                child: hubButtonLabel('Xoá ảnh'),
-                              ),
-                          ],
-                        )
-                      : Text(
-                          'Chỉ xem ảnh đại diện trên tài khoản này.',
-                          style: HubText.caption(pageCtx),
-                        ),
+                  child: Text(
+                    canEditAvatar
+                        ? 'Bấm vào ảnh để chụp, chọn ảnh khác hoặc xoá.'
+                        : 'Chỉ xem ảnh đại diện trên tài khoản này.',
+                    style: HubText.caption(pageCtx),
+                  ),
                 ),
               ],
             ),
@@ -3377,7 +3381,7 @@ void showSpaceMemberEditor(
             if (canEditAvatar) ...[
               Row(
                 children: [
-                  PersonMonogramAvatar(
+                  EditableAvatar(
                     name: nameCtrl.text.trim().isNotEmpty
                         ? nameCtrl.text.trim()
                         : 'TV',
@@ -3385,63 +3389,41 @@ void showSpaceMemberEditor(
                     size: 52,
                     startColor: accessLevel.color,
                     endColor: accessLevel.color.withValues(alpha: 0.78),
+                    onTap: () async {
+                      final choice = await pickAvatarSource(
+                        pageCtx,
+                        hasAvatar: avatarPath != null,
+                      );
+                      if (choice == null || !pageCtx.mounted) return;
+                      if (choice == AvatarSourceChoice.remove) {
+                        setFormState(() => avatarPath = null);
+                        return;
+                      }
+                      final isClan = space == AppSpace.clan;
+                      final targetId = existing?.effectivePersonId ??
+                          linkedPersonId ??
+                          newMemberId;
+                      final ref = await MediaPickHelper.pickAndStageImage(
+                        pageCtx,
+                        state: state,
+                        source: choice == AvatarSourceChoice.camera
+                            ? ImageSource.camera
+                            : ImageSource.gallery,
+                        spaceScope: isClan ? 'clan' : 'family',
+                        spaceId: isClan ? state.cloudClanId : state.cloudFamilyId,
+                        category: isClan ? 'genealogy' : 'avatars',
+                        recordId: targetId,
+                        fieldName: isClan ? 'portraitPath' : 'avatarPath',
+                        maxLongEdge: MediaCompressService.avatarMaxLongEdge,
+                      );
+                      if (ref != null) setFormState(() => avatarPath = ref);
+                    },
                   ),
                   const SizedBox(width: HubSpacing.sm),
                   Expanded(
-                    child: Wrap(
-                      spacing: HubSpacing.xs,
-                      runSpacing: HubSpacing.xs,
-                      children: [
-                        OutlinedButton.icon(
-                          icon: const Icon(Icons.photo_camera_outlined, size: 16),
-                          label: hubButtonLabel('Chụp'),
-                          onPressed: () async {
-                            final isClan = space == AppSpace.clan;
-                            final targetId = existing?.effectivePersonId ??
-                                linkedPersonId ??
-                                newMemberId;
-                            final ref = await MediaPickHelper.pickAndStageImage(
-                              pageCtx,
-                              state: state,
-                              source: ImageSource.camera,
-                              spaceScope: isClan ? 'clan' : 'family',
-                              spaceId: isClan ? state.cloudClanId : state.cloudFamilyId,
-                              category: isClan ? 'genealogy' : 'avatars',
-                              recordId: targetId,
-                              fieldName: isClan ? 'portraitPath' : 'avatarPath',
-                              maxLongEdge: MediaCompressService.avatarMaxLongEdge,
-                            );
-                            if (ref != null) setFormState(() => avatarPath = ref);
-                          },
-                        ),
-                        OutlinedButton.icon(
-                          icon: const Icon(Icons.photo_library_outlined, size: 16),
-                          label: hubButtonLabel(avatarPath == null ? 'Chọn ảnh' : 'Đổi ảnh'),
-                          onPressed: () async {
-                            final isClan = space == AppSpace.clan;
-                            final targetId = existing?.effectivePersonId ??
-                                linkedPersonId ??
-                                newMemberId;
-                            final ref = await MediaPickHelper.pickAndStageImage(
-                              pageCtx,
-                              state: state,
-                              source: ImageSource.gallery,
-                              spaceScope: isClan ? 'clan' : 'family',
-                              spaceId: isClan ? state.cloudClanId : state.cloudFamilyId,
-                              category: isClan ? 'genealogy' : 'avatars',
-                              recordId: targetId,
-                              fieldName: isClan ? 'portraitPath' : 'avatarPath',
-                              maxLongEdge: MediaCompressService.avatarMaxLongEdge,
-                            );
-                            if (ref != null) setFormState(() => avatarPath = ref);
-                          },
-                        ),
-                        if (avatarPath != null)
-                          TextButton(
-                            onPressed: () => setFormState(() => avatarPath = null),
-                            child: hubButtonLabel('Xoá ảnh'),
-                          ),
-                      ],
+                    child: Text(
+                      'Bấm vào ảnh để chụp, chọn ảnh khác hoặc xoá.',
+                      style: HubText.caption(pageCtx),
                     ),
                   ),
                 ],
