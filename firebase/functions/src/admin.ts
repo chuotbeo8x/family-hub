@@ -8,7 +8,13 @@
 //   nội dung bên trong nhà/họ (việc, thu chi, tin nhắn, Két, gia phả).
 import { ensureDefaultApp } from './firebase_app';
 import { getAuth } from 'firebase-admin/auth';
-import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+import {
+  FieldPath,
+  getFirestore,
+  type DocumentSnapshot,
+  type Firestore,
+  type Query,
+} from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
 import {
@@ -20,10 +26,24 @@ import {
   createDefaultStoragePrefixDeleter,
   type StoragePrefixDeleter,
 } from './membership';
+import {
+  SPACES,
+  USERS,
+  indexSpace,
+  indexUser,
+  queryKey,
+  rebuildStep,
+  type RebuildStage,
+} from './admin_index';
+
+export { fold } from './admin_index';
 
 export const PLANS = ['free', 'plus'] as const;
 export type Plan = (typeof PLANS)[number];
 type SpaceKind = 'families' | 'clans';
+
+/** Số dòng mỗi trang. */
+export const PAGE = 25;
 
 /** Phần Firebase Auth trang quản trị cần. Tách ra để test thay được. */
 export interface AdminAuthApi {
@@ -99,16 +119,6 @@ function summarize(u: AuthRecord): UserSummary {
   };
 }
 
-/** Chữ thường, bỏ dấu, đ thành d: "Nhà Lan" khớp "nha lan". */
-export function fold(s: string): string {
-  return s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .trim();
-}
-
 function otherKind(kind: SpaceKind): SpaceKind {
   return kind === 'families' ? 'clans' : 'families';
 }
@@ -142,42 +152,99 @@ async function audit(
   });
 }
 
-async function allUsers(auth: AdminAuthApi, cap = 20000): Promise<AuthRecord[]> {
-  const out: AuthRecord[] = [];
-  let token: string | undefined;
-  do {
-    const page = await auth.listUsers(1000, token);
-    out.push(...page.users);
-    token = page.pageToken;
-  } while (token && out.length < cap);
-  return out;
-}
-
 async function planOf(db: Firestore, kind: SpaceKind, id: string) {
   const d = (await db.doc(`spacePlans/${kind}_${id}`).get()).data() ?? {};
   const plan = PLANS.includes(d.plan) ? (d.plan as Plan) : 'free';
   return { plan, planUntil: str(d.until) };
 }
 
-async function membersOf(db: Firestore, kind: SpaceKind, id: string) {
-  const snap = await db.collection(`${kind}/${id}/members`).get();
-  return snap.docs.map((m) => ({
-    uid: m.id,
-    name: str(m.data().name),
-    level: str(m.data().level) || 'member',
-  }));
+type Cursor = [string | number, string];
+
+function decodeCursor(raw: unknown): Cursor | null {
+  const s = str(raw);
+  if (!s) return null;
+  try {
+    const v = JSON.parse(s);
+    if (
+      Array.isArray(v) &&
+      v.length === 2 &&
+      (typeof v[0] === 'string' || typeof v[0] === 'number') &&
+      typeof v[1] === 'string'
+    ) {
+      return v as Cursor;
+    }
+  } catch {
+    // rơi xuống báo lỗi
+  }
+  throw new HttpsError('invalid-argument', 'Con trỏ trang không hợp lệ.');
 }
 
-async function spaceSummary(db: Firestore, kind: SpaceKind, id: string, name: string) {
-  const members = await membersOf(db, kind, id);
+/**
+ * Một trang của truy vấn: sắp theo `field` rồi theo mã, đọc thừa một dòng để
+ * biết còn trang sau. Tổng số dùng phép đếm, không đọc từng dòng.
+ */
+async function pageOf(
+  q: Query,
+  field: string,
+  dir: 'asc' | 'desc',
+  cursor: Cursor | null,
+  limit: number,
+): Promise<{ docs: DocumentSnapshot[]; total: number; next: string | null }> {
+  let ordered = q.orderBy(field, dir).orderBy(FieldPath.documentId(), dir);
+  if (cursor) ordered = ordered.startAfter(cursor[0], cursor[1]);
+  const [snap, total] = await Promise.all([ordered.limit(limit + 1).get(), q.count().get()]);
+  const docs = snap.docs.slice(0, limit);
+  const last = docs[docs.length - 1];
   return {
-    id,
-    name,
-    memberCount: members.length,
-    admins: members.filter((m) => m.level === 'admin'),
-    ...(await planOf(db, kind, id)),
+    docs,
+    total: total.data().count,
+    next: snap.size > limit && last ? JSON.stringify([last.get(field), last.id]) : null,
   };
 }
+
+async function userItems(db: Firestore, docs: DocumentSnapshot[]) {
+  const keys = new Set<string>();
+  for (const d of docs) {
+    const u = d.data() ?? {};
+    if (str(u.familyId)) keys.add(`families_${str(u.familyId)}`);
+    if (str(u.clanId)) keys.add(`clans_${str(u.clanId)}`);
+  }
+  const spaces = keys.size ? await db.getAll(...[...keys].map((k) => db.doc(`${SPACES}/${k}`))) : [];
+  const names = new Map(spaces.filter((s) => s.exists).map((s) => [s.id, str(s.data()?.name)]));
+  return docs.map((d) => {
+    const u = d.data() ?? {};
+    const fam = `families_${str(u.familyId)}`;
+    const clan = `clans_${str(u.clanId)}`;
+    const ms = Number(u.lastActiveMs) || 0;
+    return {
+      uid: d.id,
+      name: str(u.name),
+      email: str(u.email),
+      disabled: u.disabled === true,
+      lastActiveAt: ms ? new Date(ms).toISOString() : '',
+      familyId: names.has(fam) ? str(u.familyId) : '',
+      familyName: names.get(fam) ?? '',
+      clanId: names.has(clan) ? str(u.clanId) : '',
+      clanName: names.get(clan) ?? '',
+    };
+  });
+}
+
+function spaceItem(d: DocumentSnapshot) {
+  const s = d.data() ?? {};
+  return {
+    kind: str(s.kind),
+    id: str(s.id),
+    name: str(s.name),
+    memberCount: Number(s.memberCount) || 0,
+    adminCount: Number(s.adminCount) || 0,
+    plan: s.plan === 'plus' ? 'plus' : 'free',
+    planUntil: str(s.planUntil),
+  };
+}
+
+/** Giới hạn khi tính nhà/họ liên quan của một họ rất lớn. */
+const RELATED_CAP = 5000;
 
 /** Một lệnh quản trị. `callerUid` đã đăng nhập; kiểm quyền ở đây. */
 export async function handleSystemAdmin(
@@ -198,26 +265,38 @@ export async function handleSystemAdmin(
 
   switch (action) {
     case 'overview': {
-      const users = await allUsers(deps.auth);
+      // Chỉ dùng phép đếm trên bảng chỉ mục.
       const now = deps.nowMs ?? Date.now();
       const weekAgo = now - 7 * 24 * 3600 * 1000;
-      const active = users.filter((u) => {
-        const t = Date.parse(u.metadata.lastRefreshTime || u.metadata.lastSignInTime || '');
-        return Number.isFinite(t) && t >= weekAgo;
-      }).length;
-      const [families, clans, cfg] = await Promise.all([
-        db.collection('families').count().get(),
-        db.collection('clans').count().get(),
-        db.doc('appConfig/web').get(),
-      ]);
+      const U = db.collection(USERS);
+      const S = db.collection(SPACES);
+      const n = (q: Query) => q.count().get().then((r) => r.data().count);
+      const [users, active, disabled, families, clans, noAdmin, realFamilies, realClans] =
+        await Promise.all([
+          n(U),
+          n(U.where('lastActiveMs', '>=', weekAgo)),
+          n(U.where('disabled', '==', true)),
+          n(S.where('kind', '==', 'families')),
+          n(S.where('kind', '==', 'clans')),
+          n(S.where('adminCount', '==', 0)),
+          n(db.collection('families')),
+          n(db.collection('clans')),
+        ]);
       return {
-        users: users.length,
+        users,
         activeUsers7d: active,
-        disabledUsers: users.filter((u) => u.disabled).length,
-        families: families.data().count,
-        clans: clans.data().count,
-        qrLoginOnly: cfg.data()?.qrLoginOnly !== false,
+        disabledUsers: disabled,
+        families,
+        clans,
+        spacesWithoutAdmin: noAdmin,
+        // Chỉ mục trống hoặc lệch số nhà/họ thật: nhắc dựng lại.
+        indexStale: users === 0 || families !== realFamilies || clans !== realClans,
       };
+    }
+
+    case 'getConfig': {
+      const cfg = await db.doc('appConfig/web').get();
+      return { qrLoginOnly: cfg.data()?.qrLoginOnly !== false };
     }
 
     case 'setConfig': {
@@ -232,96 +311,43 @@ export async function handleSystemAdmin(
     }
 
     case 'search': {
-      // Một ô tìm cho cả người, nhà, họ. Trống thì trả người mới hoạt động
-      // và các nhà/họ đầu danh sách.
-      const raw = str(data.query);
-      const q = fold(raw);
-      const users = await allUsers(deps.auth);
-      let hitUsers = users.filter(
-        (u) =>
-          !q ||
-          u.uid === raw ||
-          fold(u.displayName ?? '').includes(q) ||
-          fold(u.email ?? '').includes(q),
-      );
-      hitUsers.sort(
-        (a, b) =>
-          Date.parse(summarize(b).lastActiveAt || '0') -
-          Date.parse(summarize(a).lastActiveAt || '0'),
-      );
-      const userTotal = hitUsers.length;
-      hitUsers = hitUsers.slice(0, 20);
-
-      const [famSnap, clanSnap] = await Promise.all([
-        db.collection('families').limit(500).get(),
-        db.collection('clans').limit(500).get(),
-      ]);
-      const names: Record<SpaceKind, Map<string, string>> = {
-        families: new Map(famSnap.docs.map((d) => [d.id, str(d.data().name)])),
-        clans: new Map(clanSnap.docs.map((d) => [d.id, str(d.data().name)])),
+      // Tìm trên bảng chỉ mục theo khoá đã bỏ dấu, từng trang.
+      // type: all (5 dòng mỗi loại) | users | families | clans | disabled | noAdmin
+      const q = queryKey(str(data.query));
+      const type = str(data.type) || 'all';
+      const cursor = decodeCursor(data.cursor);
+      const withKey = (base: Query) => (q ? base.where('keys', 'array-contains', q) : base);
+      const users = async (base: Query, limit: number) => {
+        const p = await pageOf(withKey(base), 'lastActiveMs', 'desc', cursor, limit);
+        return { items: await userItems(db, p.docs), total: p.total, next: p.next };
       };
-      const pickSpaces = async (kind: SpaceKind) => {
-        const hit = [...names[kind].entries()]
-          .filter(([id, name]) => !q || id === raw || fold(name).includes(q))
-          .sort((a, b) => a[1].localeCompare(b[1], 'vi'));
-        return {
-          total: hit.length,
-          list: await Promise.all(
-            hit.slice(0, 20).map(async ([id, name]) => ({
-              id,
-              name,
-              memberCount: (await db.collection(`${kind}/${id}/members`).count().get()).data()
-                .count,
-            })),
-          ),
-        };
+      const spaces = async (base: Query, limit: number) => {
+        const p = await pageOf(withKey(base), 'nameFold', 'asc', cursor, limit);
+        return { items: p.docs.map(spaceItem), total: p.total, next: p.next };
       };
-      const ptrs = hitUsers.length
-        ? await db.getAll(...hitUsers.map((u) => db.doc(`users/${u.uid}`)))
-        : [];
-      const [fams, clans] = await Promise.all([pickSpaces('families'), pickSpaces('clans')]);
-      return {
-        users: hitUsers.map((u, i) => {
-          const p = ptrs[i]?.data() ?? {};
-          return {
-            ...summarize(u),
-            familyId: names.families.has(str(p.familyId)) ? str(p.familyId) : '',
-            familyName: names.families.get(str(p.familyId)) ?? '',
-            clanId: names.clans.has(str(p.clanId)) ? str(p.clanId) : '',
-            clanName: names.clans.get(str(p.clanId)) ?? '',
-          };
-        }),
-        userTotal,
-        families: fams.list,
-        familyTotal: fams.total,
-        clans: clans.list,
-        clanTotal: clans.total,
-      };
-    }
-
-    case 'searchUsers': {
-      const q = str(data.query).toLowerCase();
-      if (q.includes('@')) {
-        try {
-          return { users: [summarize(await deps.auth.getUserByEmail(q))] };
-        } catch (err) {
-          if (isNotFound(err)) return { users: [] };
-          throw err;
+      const U = db.collection(USERS);
+      const ofKind = (k: SpaceKind) => db.collection(SPACES).where('kind', '==', k);
+      switch (type) {
+        case 'all': {
+          const [u, f, c] = await Promise.all([
+            users(U, 5),
+            spaces(ofKind('families'), 5),
+            spaces(ofKind('clans'), 5),
+          ]);
+          return { users: u, families: f, clans: c };
         }
+        case 'users':
+          return users(U, PAGE);
+        case 'families':
+        case 'clans':
+          return spaces(ofKind(type), PAGE);
+        case 'disabled':
+          return users(U.where('disabled', '==', true), PAGE);
+        case 'noAdmin':
+          return spaces(db.collection(SPACES).where('adminCount', '==', 0), PAGE);
+        default:
+          throw new HttpsError('invalid-argument', 'Loại tìm không hợp lệ.');
       }
-      const users = await allUsers(deps.auth);
-      const hit = users
-        .filter(
-          (u) =>
-            !q ||
-            u.uid.toLowerCase() === q ||
-            (u.displayName ?? '').toLowerCase().includes(q) ||
-            (u.email ?? '').toLowerCase().includes(q),
-        )
-        .map(summarize);
-      // Mới hoạt động gần đây lên trước.
-      hit.sort((a, b) => Date.parse(b.lastActiveAt || '0') - Date.parse(a.lastActiveAt || '0'));
-      return { users: hit.slice(0, 50), total: hit.length };
     }
 
     case 'getUser': {
@@ -361,6 +387,7 @@ export async function handleSystemAdmin(
       }
       await deps.auth.updateUser(uid, { disabled: data.disabled });
       if (data.disabled) await deps.auth.revokeRefreshTokens(uid);
+      await indexUser(db, deps.auth, uid);
       await audit(deps, callerUid, data.disabled ? 'disableUser' : 'enableUser', uid);
       return { ok: true };
     }
@@ -377,24 +404,18 @@ export async function handleSystemAdmin(
       if (uid === callerUid) {
         throw new HttpsError('failed-precondition', 'Không tự xoá tài khoản quản trị ở đây.');
       }
+      const ptr = (await db.doc(`users/${uid}`).get()).data() ?? {};
       await handleDeleteMyAccount({
         db,
         storageDeleter: deps.storageDeleter,
         authDeleter: deps.authDeleter,
         uid,
       });
+      await db.doc(`${USERS}/${uid}`).delete();
+      if (str(ptr.familyId)) await indexSpace(db, 'families', str(ptr.familyId));
+      if (str(ptr.clanId)) await indexSpace(db, 'clans', str(ptr.clanId));
       await audit(deps, callerUid, 'deleteUser', uid);
       return { ok: true };
-    }
-
-    case 'listSpaces': {
-      const kind = kindOf(data.kind);
-      const snap = await db.collection(kind).limit(500).get();
-      const spaces = await Promise.all(
-        snap.docs.map((d) => spaceSummary(db, kind, d.id, str(d.data().name))),
-      );
-      spaces.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-      return { spaces };
     }
 
     case 'getSpace': {
@@ -402,41 +423,72 @@ export async function handleSystemAdmin(
       const id = docId(data.id);
       const space = await db.doc(`${kind}/${id}`).get();
       if (!space.exists) throw new HttpsError('not-found', 'Không có nhà/họ này.');
-      const members = await membersOf(db, kind, id);
-      // Email từng người, và nhà/họ kia mà các thành viên đang ở: nối
-      // nhà với họ qua người, vì hai bên không trỏ thẳng vào nhau.
+      // Nhà/họ kia mà thành viên đang ở: nối qua người, vì hai bên không trỏ
+      // thẳng vào nhau. Truy vấn chỉ mục, chỉ lấy một trường, có giới hạn.
       const other = otherKind(kind);
-      const [ptrs, emails] = await Promise.all([
-        members.length ? db.getAll(...members.map((m) => db.doc(`users/${m.uid}`))) : [],
-        Promise.all(
-          members.map((m) =>
-            deps.auth.getUser(m.uid).then(
-              (u) => u.email ?? '',
-              () => '',
-            ),
-          ),
-        ),
+      const members = db.collection(`${kind}/${id}/members`);
+      const [all, admins, ptrs, plan] = await Promise.all([
+        members.count().get(),
+        members.where('level', '==', 'admin').count().get(),
+        db
+          .collection(USERS)
+          .where(ptrField(kind), '==', id)
+          .select(ptrField(other))
+          .limit(RELATED_CAP)
+          .get(),
+        planOf(db, kind, id),
       ]);
       const counts = new Map<string, number>();
-      for (const p of ptrs) {
-        const oid = str(p.data()?.[ptrField(other)]);
+      for (const p of ptrs.docs) {
+        const oid = str(p.get(ptrField(other)));
         if (oid) counts.set(oid, (counts.get(oid) ?? 0) + 1);
       }
-      const related = await Promise.all(
-        [...counts.entries()].map(async ([oid, count]) => {
-          const d = await db.doc(`${other}/${oid}`).get();
-          return d.exists ? { kind: other, id: oid, name: str(d.data()?.name), count } : null;
-        }),
-      );
+      const rows = counts.size
+        ? await db.getAll(...[...counts.keys()].map((oid) => db.doc(`${SPACES}/${other}_${oid}`)))
+        : [];
+      const related = rows
+        .filter((r) => r.exists)
+        .map((r) => ({
+          kind: other,
+          id: str(r.data()?.id),
+          name: str(r.data()?.name),
+          count: counts.get(str(r.data()?.id)) ?? 0,
+        }))
+        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'vi'));
       return {
         id,
         kind,
         name: str(space.data()?.name),
-        members: members.map((m, i) => ({ ...m, email: emails[i] })),
-        related: related
-          .filter((r) => r !== null)
-          .sort((a, b) => b!.count - a!.count || a!.name.localeCompare(b!.name, 'vi')),
-        ...(await planOf(db, kind, id)),
+        memberCount: all.data().count,
+        adminCount: admins.data().count,
+        related,
+        relatedCapped: ptrs.size >= RELATED_CAP,
+        ...plan,
+      };
+    }
+
+    case 'spaceMembers': {
+      const kind = kindOf(data.kind);
+      const id = docId(data.id);
+      const cursor = decodeCursor(data.cursor);
+      const base = db.collection(`${kind}/${id}/members`);
+      let q = base.orderBy(FieldPath.documentId());
+      if (cursor) q = q.startAfter(cursor[1]);
+      const [snap, total] = await Promise.all([q.limit(PAGE + 1).get(), base.count().get()]);
+      const docs = snap.docs.slice(0, PAGE);
+      const idx = docs.length
+        ? await db.getAll(...docs.map((m) => db.doc(`${USERS}/${m.id}`)))
+        : [];
+      const last = docs[docs.length - 1];
+      return {
+        items: docs.map((m, i) => ({
+          uid: m.id,
+          name: str(m.data().name),
+          level: str(m.data().level) || 'member',
+          email: str(idx[i]?.data()?.email),
+        })),
+        total: total.data().count,
+        next: snap.size > PAGE && last ? JSON.stringify(['', last.id]) : null,
       };
     }
 
@@ -450,6 +502,7 @@ export async function handleSystemAdmin(
         throw new HttpsError('not-found', 'Người này không ở trong nhà/họ đó.');
       }
       await ref.update({ level: 'admin', _by: 'system_admin', _at: new Date(deps.nowMs ?? Date.now()).toISOString() });
+      await indexSpace(db, kind, id);
       await audit(deps, callerUid, 'setSpaceAdmin', `${kind}/${id}`, { uid });
       return { ok: true };
     }
@@ -476,17 +529,35 @@ export async function handleSystemAdmin(
         updatedAtMs: deps.nowMs ?? Date.now(),
         updatedBy: callerUid,
       });
+      await indexSpace(db, kind, id);
       await audit(deps, callerUid, 'setSpacePlan', `${kind}/${id}`, { plan, until });
       return { ok: true };
     }
 
     case 'auditLog': {
-      const snap = await db
-        .collection('adminAudit')
-        .orderBy('atMs', 'desc')
-        .limit(100)
-        .get();
-      return { entries: snap.docs.map((d) => ({ id: d.id, ...d.data() })) };
+      const p = await pageOf(
+        db.collection('adminAudit'),
+        'atMs',
+        'desc',
+        decodeCursor(data.cursor),
+        PAGE,
+      );
+      return {
+        items: p.docs.map((d) => ({ id: d.id, ...d.data() })),
+        total: p.total,
+        next: p.next,
+      };
+    }
+
+    case 'rebuildIndex': {
+      // Mỗi lần gọi làm một đợt; giao diện gọi tiếp tới khi `done`.
+      const stage = (str(data.stage) || 'users') as RebuildStage;
+      if (!['users', 'families', 'clans'].includes(stage)) {
+        throw new HttpsError('invalid-argument', 'Bước không hợp lệ.');
+      }
+      const r = await rebuildStep(db, deps.auth, stage, str(data.cursor));
+      if (r.done) await audit(deps, callerUid, 'rebuildIndex', 'adminIndex');
+      return r;
     }
 
     default:

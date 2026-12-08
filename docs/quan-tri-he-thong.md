@@ -6,20 +6,43 @@ Người khác đăng nhập vào chỉ thấy câu "không có quyền".
 
 ## Làm được gì
 
-- **Tổng quan:** số tài khoản, số người hoạt động 7 ngày, số tài khoản đang khoá, số nhà, số dòng họ.
-  Có công tắc "Web chỉ đăng nhập bằng QR".
-- **Tài khoản:**
-  - tìm theo tên hoặc email, xem đang ở nhà hay họ nào;
-  - khoá hoặc mở khoá;
-  - đăng xuất mọi máy;
+Khung trang và chỗ cho các chức năng sau này: xem `docs/quan-tri-he-thong-quy-hoach.md`.
+
+- **Ô tìm ở trên cùng:** tìm người, nhà, dòng họ theo tên, email hoặc mã. Không dấu cũng được.
+- **Tổng quan:**
+  - số tài khoản, số người hoạt động 7 ngày, số đang khoá, số nhà, số họ;
+  - khung "Cần xử lý": nhà hoặc họ chưa có quản trị, tài khoản đang khoá, dữ liệu tìm kiếm bị lệch.
+- **Tìm:** lọc Tất cả, Người, Nhà, Dòng họ, Đang khoá, Chưa có quản trị. Mỗi trang 25 dòng, bấm "Tải thêm" để xem tiếp.
+- **Trang một người:**
+  - nhà và họ đang ở, bấm sang được;
+  - khoá hoặc mở khoá, đăng xuất mọi máy;
   - xoá tài khoản. Không xoá được người đang là quản trị duy nhất của một nhà, và không tự xoá mình.
-- **Nhà và dòng họ:**
-  - danh sách, số thành viên, ai là quản trị;
-  - trao quyền quản trị cho một thành viên;
-  - đổi gói "Miễn phí" hoặc "Mở rộng", có ngày hết hạn.
-- **Nhật ký:** mọi thao tác ở trang này đều được ghi lại: ai làm, lúc nào, làm gì.
+- **Trang một nhà hoặc họ:**
+  - thành viên, tải theo trang;
+  - trao quyền quản trị qua nút ⋮;
+  - đổi gói "Miễn phí" hoặc "Mở rộng", có ngày hết hạn;
+  - "Dòng họ liên quan" (ở trang nhà) hoặc "Các nhà trong họ" (ở trang họ).
+- **Cấu hình > Đăng nhập:** công tắc "Web chỉ đăng nhập bằng QR".
+- **Hệ thống > Dữ liệu tìm kiếm:** dựng lại bảng chỉ mục.
+- **Hệ thống > Nhật ký:** mọi thao tác ở trang này đều được ghi lại: ai làm, lúc nào, làm gì.
 
 Trang chỉ xem thông tin chung: tên, email, số người, quyền. Nó không đọc nội dung bên trong như sổ tay, thu chi, tin nhắn hay két.
+
+## Dữ liệu tìm kiếm (chỉ mục)
+
+Trang quản trị không đọc hết tài khoản mỗi lần tìm. Nó dùng hai bảng riêng, chỉ máy chủ đọc được:
+
+- `adminUsers`: mỗi tài khoản một dòng;
+- `adminSpaces`: mỗi nhà hoặc họ một dòng.
+
+Hai bảng tự cập nhật khi:
+
+- người đổi nhà hay họ, hoặc mở app;
+- thành viên vào, ra hay đổi vai trò;
+- nhà hay họ đổi tên;
+- khoá, xoá hay đổi gói ở trang quản trị.
+
+**Lần đầu sau khi deploy**, và mỗi khi Tổng quan báo "chưa dựng hoặc bị lệch", vào **Hệ thống > Dữ liệu tìm kiếm** và bấm **Dựng lại từ đầu**. Việc này chạy từng đợt, mất kết nối giữa chừng thì bấm **Chạy tiếp**.
 
 ## Cài đặt lần đầu (làm một lần)
 
@@ -28,10 +51,10 @@ Trang chỉ xem thông tin chung: tên, email, số người, quyền. Nó khôn
 Trong thư mục `firebase`:
 
 ```bash
-npx firebase deploy --only functions,firestore:rules --project gia-ky
+npx firebase deploy --only functions,firestore:rules,firestore:indexes --project gia-ky
 ```
 
-Lệnh này cũng đưa lên đăng nhập web bằng QR. Cần làm trước khi gộp vào main.
+Lệnh này đưa lên cả đăng nhập web bằng QR và các chỉ mục tìm kiếm. Firestore cần vài phút để tạo xong chỉ mục; trong lúc đó trang Tìm có thể báo lỗi.
 
 ### 2. Thêm mình vào danh sách quản trị hệ thống
 
@@ -80,5 +103,6 @@ Hiện app chưa giới hạn gì theo gói. Đây là chỗ để sau này gắ
 
 - Giao diện: Flutter web, chạy từ `mobile/lib/main_admin.dart`, code nằm trong `mobile/lib/admin/`.
 - Máy chủ: một hàm `systemAdmin` trong `firebase/functions/src/admin.ts`. Mỗi lần gọi, hàm kiểm tra người gọi có trong `sysAdmins` hay không.
-- Firestore chặn mọi đọc và ghi trực tiếp vào `sysAdmins`, `spacePlans` và `adminAudit`. Chỉ hàm máy chủ chạm vào được.
+- Chỉ mục và các trigger tự cập nhật: `firebase/functions/src/admin_index.ts`. Chỉ mục truy vấn khai báo trong `firebase/firestore.indexes.json`.
+- Firestore chặn mọi đọc và ghi trực tiếp vào `sysAdmins`, `spacePlans`, `adminAudit`, `adminUsers` và `adminSpaces`. Chỉ hàm máy chủ chạm vào được.
 - Site quản trị gửi kèm header `X-Robots-Tag: noindex` để không bị Google đưa vào kết quả tìm kiếm.

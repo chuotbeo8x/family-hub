@@ -69,11 +69,38 @@ class OverviewPlace extends AdminPlace {
   String get label => 'Tổng quan';
 }
 
+/// Bộ lọc của trang Tìm.
+const Map<String, String> searchTypes = {
+  'all': 'Tất cả',
+  'users': 'Người',
+  'families': 'Nhà',
+  'clans': 'Dòng họ',
+  'disabled': 'Đang khoá',
+  'noAdmin': 'Chưa có quản trị',
+};
+
 class SearchPlace extends AdminPlace {
-  const SearchPlace(this.query);
+  const SearchPlace(this.query, [this.type = 'all']);
   final String query;
+  final String type;
   @override
-  String get label => query.isEmpty ? 'Tìm' : 'Tìm "$query"';
+  String get label => query.isNotEmpty
+      ? 'Tìm "$query"'
+      : type == 'all'
+          ? 'Tìm'
+          : searchTypes[type] ?? 'Tìm';
+}
+
+class LoginConfigPlace extends AdminPlace {
+  const LoginConfigPlace();
+  @override
+  String get label => 'Đăng nhập';
+}
+
+class IndexPlace extends AdminPlace {
+  const IndexPlace();
+  @override
+  String get label => 'Dữ liệu tìm kiếm';
 }
 
 class AuditPlace extends AdminPlace {
@@ -98,6 +125,31 @@ class SpacePlace extends AdminPlace {
   @override
   String get label => name.isEmpty ? _kindText(kind) : name;
 }
+
+/// Một mục ở thanh bên. Thêm chức năng mới: thêm một dòng vào
+/// [adminSections] (và một trang), không sửa khung.
+class AdminSection {
+  const AdminSection(this.group, this.label, this.icon, this.root);
+
+  /// Tên nhóm; null là nhóm đầu không tiêu đề.
+  final String? group;
+  final String label;
+  final IconData icon;
+  final AdminPlace root;
+}
+
+/// Khung trang quản trị, xem docs/quan-tri-he-thong-quy-hoach.md.
+/// Mục chưa làm thì chưa thêm vào đây.
+const adminSections = [
+  AdminSection(
+      null, 'Tổng quan', Icons.space_dashboard_outlined, OverviewPlace()),
+  AdminSection(null, 'Tìm', Icons.search_rounded, SearchPlace('')),
+  AdminSection(
+      'Cấu hình', 'Đăng nhập', Icons.login_rounded, LoginConfigPlace()),
+  AdminSection('Hệ thống', 'Dữ liệu tìm kiếm', Icons.manage_search_rounded,
+      IndexPlace()),
+  AdminSection('Hệ thống', 'Nhật ký', Icons.history_rounded, AuditPlace()),
+];
 
 typedef AdminOpen = void Function(AdminPlace place);
 
@@ -283,6 +335,11 @@ class _AdminShellState extends State<AdminShell> {
         _gen++;
       });
 
+  void _replace(AdminPlace p) => setState(() {
+        _stack = [..._stack.sublist(0, _stack.length - 1), p];
+        _gen++;
+      });
+
   void _back(int depth) => setState(() {
         _stack = _stack.sublist(0, depth + 1);
         _gen++;
@@ -292,9 +349,16 @@ class _AdminShellState extends State<AdminShell> {
 
   Widget _page(AdminPlace p) => switch (p) {
         OverviewPlace() => OverviewPage(api: widget.api, open: _open),
-        SearchPlace(:final query) =>
-          SearchPage(api: widget.api, query: query, open: _open),
+        SearchPlace(:final query, :final type) => SearchPage(
+            api: widget.api,
+            query: query,
+            type: type,
+            open: _open,
+            replace: _replace,
+          ),
         AuditPlace() => AuditPage(api: widget.api),
+        LoginConfigPlace() => LoginConfigPage(api: widget.api),
+        IndexPlace() => IndexPage(api: widget.api),
         UserPlace(:final uid) => UserDetailPage(
             api: widget.api,
             uid: uid,
@@ -339,12 +403,24 @@ class _AdminShellState extends State<AdminShell> {
               ),
             ]),
           ),
-          item(Icons.space_dashboard_outlined, 'Tổng quan',
-              const OverviewPlace(), root is OverviewPlace),
-          item(Icons.search_rounded, 'Tìm', const SearchPlace(''),
-              root is SearchPlace),
-          item(Icons.history_rounded, 'Nhật ký', const AuditPlace(),
-              root is AuditPlace),
+          for (var i = 0; i < adminSections.length; i++) ...[
+            if (adminSections[i].group != null &&
+                (i == 0 ||
+                    adminSections[i - 1].group != adminSections[i].group))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 18, 16, 6),
+                child: Text(adminSections[i].group!,
+                    style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF98A2B3))),
+              ),
+            item(
+                adminSections[i].icon,
+                adminSections[i].label,
+                adminSections[i].root,
+                root.runtimeType == adminSections[i].root.runtimeType),
+          ],
           const Spacer(),
           const Divider(color: Color(0x33FFFFFF)),
           Padding(
@@ -504,12 +580,18 @@ class _NavItem extends StatelessWidget {
                     size: 18,
                     color: selected ? Colors.white : AdminColors.sidebarText),
                 const SizedBox(width: 10),
-                Text(label,
-                    style: TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected ? Colors.white : AdminColors.sidebarText,
-                    )),
+                Expanded(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w500,
+                        color:
+                            selected ? Colors.white : AdminColors.sidebarText,
+                      )),
+                ),
               ]),
             ),
           ),
@@ -534,10 +616,13 @@ class _Loader extends StatefulWidget {
 
 class _LoaderState extends State<_Loader> {
   late Future<Map<String, dynamic>> _future = widget.load();
+  int _gen = 0;
 
+  // Tải lại: các bảng con (tải theo trang) cũng làm mới theo.
   void _reload() {
     setState(() {
       _future = widget.load();
+      _gen++;
     });
   }
 
@@ -565,7 +650,10 @@ class _LoaderState extends State<_Loader> {
               ]),
             );
           }
-          return widget.builder(context, snap.data!, _reload);
+          return KeyedSubtree(
+            key: ValueKey(_gen),
+            child: widget.builder(context, snap.data!, _reload),
+          );
         },
       );
 }
@@ -701,12 +789,36 @@ class OverviewPage extends StatelessWidget {
   Widget build(BuildContext context) => _Loader(
         load: () => api.run('overview'),
         builder: (context, d, reload) {
+          int n(String k) => (d[k] as num?)?.toInt() ?? 0;
           final stats = [
-            ('Tài khoản', d['users']),
-            ('Hoạt động 7 ngày', d['activeUsers7d']),
-            ('Đang khoá', d['disabledUsers']),
-            ('Nhà', d['families']),
-            ('Dòng họ', d['clans']),
+            ('Tài khoản', n('users')),
+            ('Hoạt động 7 ngày', n('activeUsers7d')),
+            ('Đang khoá', n('disabledUsers')),
+            ('Nhà', n('families')),
+            ('Dòng họ', n('clans')),
+          ];
+          final todo = [
+            if (d['indexStale'] == true)
+              (
+                'Dữ liệu tìm kiếm chưa dựng hoặc bị lệch. Ô tìm và các con số có thể thiếu.',
+                'Dựng lại',
+                const IndexPlace() as AdminPlace,
+                AdminTone.warn,
+              ),
+            if (n('spacesWithoutAdmin') > 0)
+              (
+                '${n('spacesWithoutAdmin')} nhà hoặc họ chưa có quản trị.',
+                'Xem',
+                const SearchPlace('', 'noAdmin'),
+                AdminTone.danger,
+              ),
+            if (n('disabledUsers') > 0)
+              (
+                '${n('disabledUsers')} tài khoản đang khoá.',
+                'Xem',
+                const SearchPlace('', 'disabled'),
+                AdminTone.neutral,
+              ),
           ];
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -737,10 +849,10 @@ class OverviewPage extends StatelessWidget {
                             Text(stats[i].$1,
                                 style: Theme.of(context).textTheme.bodySmall),
                             const SizedBox(height: 6),
-                            Text('${stats[i].$2 ?? 0}',
+                            Text(_count(stats[i].$2),
                                 style: const TextStyle(
                                   fontSize: 26,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w700,
                                   fontFeatures: [FontFeature.tabularFigures()],
                                 )),
                           ],
@@ -751,58 +863,241 @@ class OverviewPage extends StatelessWidget {
               ),
               _gap,
               AdminPanel(
-                title: 'Cấu hình',
-                padded: true,
-                child: Row(children: [
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Web chỉ đăng nhập bằng QR',
-                            style: TextStyle(fontWeight: FontWeight.w500)),
-                        SizedBox(height: 2),
-                        Text(
-                          'Bật: trang web chỉ hiện mã QR, quét bằng app để vào. Tắt: web có đăng nhập Google, email như thường.',
-                          style:
-                              TextStyle(fontSize: 13, color: AdminColors.muted),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Switch(
-                    key: const ValueKey('admin_qr_switch'),
-                    value: d['qrLoginOnly'] == true,
-                    onChanged: (v) async {
-                      final ok = await _act(
-                        context,
-                        () => api.run('setConfig', {'qrLoginOnly': v}),
-                        v
-                            ? 'Đã bật chỉ đăng nhập bằng QR.'
-                            : 'Đã tắt chỉ đăng nhập bằng QR.',
-                      );
-                      if (ok) reload();
-                    },
-                  ),
-                ]),
-              ),
-              _gap,
-              AdminPanel(
-                title: 'Người mới hoạt động',
-                trailing: AdminLink('Xem tất cả',
-                    onTap: () => open(const SearchPlace(''))),
-                child: _Loader(
-                  load: () => api.run('search', {'query': ''}),
-                  builder: (context, s, _) => _UsersTable(
-                      users: asMapList(s['users']).take(8).toList(),
-                      open: open),
-                ),
+                title: 'Cần xử lý',
+                child: todo.isEmpty
+                    ? const Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Text('Không có việc gì cần xử lý.',
+                            style: TextStyle(color: AdminColors.muted)),
+                      )
+                    : Column(children: [
+                        for (var i = 0; i < todo.length; i++) ...[
+                          if (i > 0) const Divider(),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 12),
+                            child: Row(children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: switch (todo[i].$4) {
+                                    AdminTone.danger => AdminColors.dangerFg,
+                                    AdminTone.warn => AdminColors.warnFg,
+                                    _ => AdminColors.muted,
+                                  },
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(child: Text(todo[i].$1)),
+                              const SizedBox(width: 12),
+                              AdminLink(todo[i].$2,
+                                  onTap: () => open(todo[i].$3)),
+                            ]),
+                          ),
+                        ],
+                      ]),
               ),
             ],
           );
         },
       );
 }
+
+/// 1240 -> "1.240".
+String _count(int n) {
+  final s = n.toString();
+  final b = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write('.');
+    b.write(s[i]);
+  }
+  return b.toString();
+}
+
+// ---------------------------------------------------------------------------
+
+/// Bảng tải theo trang: trang đầu, rồi "Tải thêm" theo con trỏ máy chủ trả.
+/// Máy chủ trả `{items, total, next}`.
+class AdminPagedTable extends StatefulWidget {
+  const AdminPagedTable({
+    super.key,
+    required this.load,
+    required this.columns,
+    required this.row,
+    this.onTap,
+    this.trailing,
+    this.empty = 'Không có kết quả.',
+  });
+  final Future<Map<String, dynamic>> Function(String? cursor) load;
+  final List<AdminColumn> columns;
+  final List<Widget> Function(Map<String, dynamic> item) row;
+  final void Function(Map<String, dynamic> item)? onTap;
+  final Widget? Function(Map<String, dynamic> item)? trailing;
+  final String empty;
+
+  @override
+  State<AdminPagedTable> createState() => _AdminPagedTableState();
+}
+
+class _AdminPagedTableState extends State<AdminPagedTable> {
+  final List<Map<String, dynamic>> _items = [];
+  String? _next;
+  int _total = 0;
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _more(first: true);
+  }
+
+  Future<void> _more({bool first = false}) async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final r = await widget.load(first ? null : _next);
+      if (!mounted) return;
+      setState(() {
+        _items.addAll(asMapList(r['items']));
+        _total = (r['total'] as num?)?.toInt() ?? _items.length;
+        _next = r['next'] as String?;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e is AdminFailure
+            ? e.messageVi
+            : 'Không tải được. Kiểm tra mạng rồi thử lại.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_items.isEmpty && _loading) {
+      return const Padding(
+        padding: EdgeInsets.all(24),
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      AdminTable(
+        columns: widget.columns,
+        empty: widget.empty,
+        rows: [for (final it in _items) widget.row(it)],
+        onTap: widget.onTap == null ? null : (i) => widget.onTap!(_items[i]),
+        trailing:
+            widget.trailing == null ? null : (i) => widget.trailing!(_items[i]),
+      ),
+      if (_items.isNotEmpty || _error != null) ...[
+        const Divider(),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+          child: Row(children: [
+            Expanded(
+              child: Text(
+                _error ??
+                    'Đang xem ${_count(_items.length)} trên ${_count(_total)}',
+                style: TextStyle(
+                    fontSize: 13,
+                    color: _error == null
+                        ? AdminColors.muted
+                        : AdminColors.dangerFg),
+              ),
+            ),
+            if (_next != null || _error != null)
+              OutlinedButton(
+                onPressed: _loading ? null : () => _more(first: _items.isEmpty),
+                child: Text(_loading
+                    ? 'Đang tải'
+                    : _error != null
+                        ? 'Thử lại'
+                        : 'Tải thêm'),
+              ),
+          ]),
+        ),
+      ],
+    ]);
+  }
+}
+
+// Cột và dòng dùng chung cho bảng người, bảng nhà/họ.
+
+const _userColumns = [
+  AdminColumn('Tên', flex: 3),
+  AdminColumn('Email', flex: 4, minWidth: 620),
+  AdminColumn('Nhà', flex: 3, minWidth: 480),
+  AdminColumn('Dòng họ', flex: 3, minWidth: 760),
+  AdminColumn('Hoạt động', flex: 3, minWidth: 860),
+];
+
+List<Widget> _userRow(Map<String, dynamic> u, AdminOpen open) {
+  Widget space(String kind) {
+    final id = _s(u[kind == 'families' ? 'familyId' : 'clanId']);
+    final name = _s(u[kind == 'families' ? 'familyName' : 'clanName']);
+    if (id.isEmpty) return _muted('Chưa vào');
+    return AdminLink(name.isEmpty ? id : name,
+        onTap: () => open(SpacePlace(kind, id, name)));
+  }
+
+  return [
+    Row(children: [
+      Flexible(
+          child: Text(_nameOr(u, 'email').ifEmpty(_s(u['uid'])),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w500))),
+      if (u['disabled'] == true) ...[
+        const SizedBox(width: 8),
+        const AdminBadge('Đang khoá', tone: AdminTone.danger),
+      ],
+    ]),
+    _muted(_s(u['email'])),
+    space('families'),
+    space('clans'),
+    _muted(formatAdminTime(_s(u['lastActiveAt']))),
+  ];
+}
+
+void Function(Map<String, dynamic>) _openUser(AdminOpen open) =>
+    (u) => open(UserPlace(_s(u['uid']), _s(u['name'])));
+
+const _spaceColumns = [
+  AdminColumn('Tên', flex: 4),
+  AdminColumn('Loại', flex: 2, minWidth: 520),
+  AdminColumn('Số người', flex: 2),
+  AdminColumn('Gói', flex: 3, minWidth: 640),
+];
+
+List<Widget> _spaceRow(Map<String, dynamic> s) => [
+      Row(children: [
+        Flexible(
+            child: Text(_nameOr(s, 'id'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w500))),
+        if (s['adminCount'] == 0) ...[
+          const SizedBox(width: 8),
+          const AdminBadge('Chưa có quản trị', tone: AdminTone.danger),
+        ],
+      ]),
+      _muted(_kindText(_s(s['kind']))),
+      _muted('${s['memberCount'] ?? 0}'),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: _planBadge(_s(s['plan']).ifEmpty('free'), _s(s['planUntil'])),
+      ),
+    ];
+
+void Function(Map<String, dynamic>) _openSpace(AdminOpen open) =>
+    (s) => open(SpacePlace(_s(s['kind']), _s(s['id']), _s(s['name'])));
 
 // ---------------------------------------------------------------------------
 
@@ -811,123 +1106,138 @@ class SearchPage extends StatelessWidget {
     super.key,
     required this.api,
     required this.query,
+    required this.type,
     required this.open,
+    required this.replace,
   });
   final AdminApi api;
   final String query;
+  final String type;
   final AdminOpen open;
 
-  @override
-  Widget build(BuildContext context) => _Loader(
-        load: () => api.run('search', {'query': query}),
-        builder: (context, d, _) {
-          final users = asMapList(d['users']);
-          final fams = asMapList(d['families']);
-          final clans = asMapList(d['clans']);
-          String count(String label, int shown, Object? total) {
-            final t = total is int ? total : shown;
-            return t > shown ? '$label ($shown trên $t)' : '$label ($t)';
-          }
+  /// Đổi bộ lọc: thay trang hiện tại, không chồng thêm.
+  final AdminOpen replace;
 
-          Widget spaces(String kind, List<Map<String, dynamic>> list) =>
-              AdminTable(
-                columns: const [
-                  AdminColumn('Tên', flex: 3),
-                  AdminColumn('Số người', flex: 1),
-                  AdminColumn('Mã', flex: 2, minWidth: 560),
-                ],
-                empty: 'Không có kết quả.',
-                rows: [
-                  for (final s in list)
-                    [
-                      _cell(_nameOr(s, 'id')),
-                      _muted('${s['memberCount'] ?? 0}'),
-                      Text(_s(s['id']),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: adminMonoStyle),
-                    ],
-                ],
-                onTap: (i) => open(
-                    SpacePlace(kind, _s(list[i]['id']), _s(list[i]['name']))),
-              );
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _PageHeader(
-                title: query.isEmpty ? 'Tìm' : 'Kết quả cho "$query"',
-                subtitle: Text(
-                  query.isEmpty
-                      ? 'Gõ vào ô tìm ở trên. Không dấu cũng được.'
-                      : 'Tìm theo tên, email hoặc mã, không cần dấu.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-              AdminPanel(
-                title: count('Người', users.length, d['userTotal']),
-                child: _UsersTable(users: users, open: open),
-              ),
-              _gap,
-              AdminPanel(
-                title: count('Nhà', fams.length, d['familyTotal']),
-                child: spaces('families', fams),
-              ),
-              _gap,
-              AdminPanel(
-                title: count('Dòng họ', clans.length, d['clanTotal']),
-                child: spaces('clans', clans),
-              ),
-            ],
-          );
-        },
+  Widget _filters() => Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final e in searchTypes.entries)
+            _FilterChip(
+              label: e.value,
+              selected: e.key == type,
+              onTap: () => replace(SearchPlace(query, e.key)),
+            ),
+        ]),
       );
-}
-
-/// Bảng người: tên, email, nhà, họ (bấm sang được), lần hoạt động cuối.
-class _UsersTable extends StatelessWidget {
-  const _UsersTable({required this.users, required this.open});
-  final List<Map<String, dynamic>> users;
-  final AdminOpen open;
 
   @override
   Widget build(BuildContext context) {
-    Widget space(String kind, Map<String, dynamic> u) {
-      final id = _s(u[kind == 'families' ? 'familyId' : 'clanId']);
-      final name = _s(u[kind == 'families' ? 'familyName' : 'clanName']);
-      if (id.isEmpty) return _muted('Chưa vào');
-      return AdminLink(name.isEmpty ? id : name,
-          onTap: () => open(SpacePlace(kind, id, name)));
+    final header = _PageHeader(
+      title: query.isEmpty ? 'Tìm' : 'Kết quả cho "$query"',
+      subtitle: Text(
+        query.isEmpty
+            ? 'Gõ vào ô tìm ở trên: tên, email hoặc mã. Không dấu cũng được.'
+            : 'Tìm theo tên, email hoặc mã, không cần dấu.',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+    );
+    if (type != 'all') {
+      final users = type == 'users' || type == 'disabled';
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          header,
+          _filters(),
+          AdminPanel(
+            child: AdminPagedTable(
+              load: (cursor) => api.run('search', {
+                'query': query,
+                'type': type,
+                if (cursor != null) 'cursor': cursor,
+              }),
+              columns: users ? _userColumns : _spaceColumns,
+              row: users ? (u) => _userRow(u, open) : _spaceRow,
+              onTap: users ? _openUser(open) : _openSpace(open),
+            ),
+          ),
+        ],
+      );
     }
-
-    return AdminTable(
-      columns: const [
-        AdminColumn('Tên', flex: 3),
-        AdminColumn('Email', flex: 4, minWidth: 620),
-        AdminColumn('Nhà', flex: 3, minWidth: 480),
-        AdminColumn('Dòng họ', flex: 3, minWidth: 760),
-        AdminColumn('Hoạt động', flex: 3, minWidth: 860),
-      ],
-      empty: 'Không có kết quả.',
-      rows: [
-        for (final u in users)
-          [
-            Row(children: [
-              Flexible(child: _cell(_nameOr(u, 'email').ifEmpty(_s(u['uid'])))),
-              if (u['disabled'] == true) ...[
-                const SizedBox(width: 8),
-                const AdminBadge('Đang khoá', tone: AdminTone.danger),
+    return _Loader(
+      load: () => api.run('search', {'query': query, 'type': 'all'}),
+      builder: (context, d, _) {
+        Widget section(String key, String label, bool users) {
+          final page = asMap(d[key]);
+          final items = asMapList(page['items']);
+          final total = (page['total'] as num?)?.toInt() ?? items.length;
+          return AdminPanel(
+            title: '$label (${_count(total)})',
+            trailing: total > items.length
+                ? AdminLink('Xem tất cả',
+                    onTap: () => replace(SearchPlace(query, key)))
+                : null,
+            child: AdminTable(
+              columns: users ? _userColumns : _spaceColumns,
+              empty: 'Không có kết quả.',
+              rows: [
+                for (final it in items)
+                  users ? _userRow(it, open) : _spaceRow(it),
               ],
-            ]),
-            _muted(_s(u['email'])),
-            space('families', u),
-            space('clans', u),
-            _muted(formatAdminTime(_s(u['lastActiveAt']))),
+              onTap: (i) =>
+                  (users ? _openUser(open) : _openSpace(open))(items[i]),
+            ),
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            header,
+            _filters(),
+            section('users', 'Người', true),
+            _gap,
+            section('families', 'Nhà', false),
+            _gap,
+            section('clans', 'Dòng họ', false),
           ],
-      ],
-      onTap: (i) => open(UserPlace(_s(users[i]['uid']), _s(users[i]['name']))),
+        );
+      },
     );
   }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: selected ? AdminColors.ink : AdminColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(6),
+          side: BorderSide(
+              color: selected ? AdminColors.ink : AdminColors.border),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            child: Text(label,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w500,
+                  color: selected ? Colors.white : AdminColors.ink,
+                )),
+          ),
+        ),
+      );
 }
 
 extension on String {
@@ -1190,10 +1500,10 @@ class SpaceDetailPage extends StatelessWidget {
   Widget build(BuildContext context) => _Loader(
         load: () => api.run('getSpace', {'kind': kind, 'id': id}),
         builder: (context, d, reload) {
-          final members = asMapList(d['members']);
+          final memberCount = (d['memberCount'] as num?)?.toInt() ?? 0;
+          final admins = (d['adminCount'] as num?)?.toInt() ?? 0;
           final related = asMapList(d['related']);
           final otherKind = kind == 'families' ? 'clans' : 'families';
-          final admins = members.where((m) => m['level'] == 'admin').length;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1219,27 +1529,29 @@ class SpaceDetailPage extends StatelessWidget {
                 ],
               ),
               AdminPanel(
-                title: 'Thành viên (${members.length})',
-                child: AdminTable(
+                title: 'Thành viên (${_count(memberCount)})',
+                child: AdminPagedTable(
+                  load: (cursor) => api.run('spaceMembers', {
+                    'kind': kind,
+                    'id': id,
+                    if (cursor != null) 'cursor': cursor,
+                  }),
                   columns: const [
                     AdminColumn('Tên', flex: 3),
                     AdminColumn('Email', flex: 4, minWidth: 600),
                     AdminColumn('Vai trò', flex: 2),
                   ],
                   empty: 'Chưa có thành viên.',
-                  rows: [
-                    for (final m in members)
-                      [
-                        AdminLink(_nameOr(m, 'uid'),
-                            onTap: () =>
-                                open(UserPlace(_s(m['uid']), _s(m['name'])))),
-                        _muted(_s(m['email'])),
-                        m['level'] == 'admin'
-                            ? const AdminBadge('Quản trị', tone: AdminTone.ok)
-                            : _muted(_levelText(_s(m['level']))),
-                      ],
+                  row: (m) => [
+                    AdminLink(_nameOr(m, 'uid'),
+                        onTap: () =>
+                            open(UserPlace(_s(m['uid']), _s(m['name'])))),
+                    _muted(_s(m['email'])),
+                    m['level'] == 'admin'
+                        ? const AdminBadge('Quản trị', tone: AdminTone.ok)
+                        : _muted(_levelText(_s(m['level']))),
                   ],
-                  trailing: (i) => members[i]['level'] == 'admin'
+                  trailing: (m) => m['level'] == 'admin'
                       ? null
                       : PopupMenuButton<String>(
                           tooltip: 'Thêm',
@@ -1251,8 +1563,7 @@ class SpaceDetailPage extends StatelessWidget {
                           ),
                           icon: const Icon(Icons.more_vert_rounded,
                               size: 18, color: AdminColors.muted),
-                          onSelected: (_) =>
-                              _grantAdmin(context, members[i], reload),
+                          onSelected: (_) => _grantAdmin(context, m, reload),
                           itemBuilder: (_) => const [
                             PopupMenuItem(
                                 value: 'admin',
@@ -1278,6 +1589,9 @@ class SpaceDetailPage extends StatelessWidget {
                   empty: kind == 'families'
                       ? 'Chưa ai trong nhà này vào dòng họ nào.'
                       : 'Chưa ai trong họ này vào nhà nào.',
+                  footer: d['relatedCapped'] == true
+                      ? 'Tính trên 5.000 người đầu.'
+                      : null,
                   rows: [
                     for (final r in related)
                       [
@@ -1309,55 +1623,212 @@ class AuditPage extends StatelessWidget {
         'deleteUser' => 'Xoá tài khoản',
         'setSpaceAdmin' => 'Trao quyền quản trị',
         'setSpacePlan' => 'Đổi gói',
+        'rebuildIndex' => 'Dựng lại dữ liệu tìm kiếm',
         _ => a,
       };
 
   @override
-  Widget build(BuildContext context) => _Loader(
-        load: () => api.run('auditLog'),
-        builder: (context, d, _) {
-          final entries = asMapList(d['entries']);
-          String detail(Map<String, dynamic> e) {
-            final m = asMap(e['detail']);
-            return m.entries.map((x) => '${x.key}: ${x.value}').join(', ');
-          }
+  Widget build(BuildContext context) {
+    String detail(Map<String, dynamic> e) {
+      final m = asMap(e['detail']);
+      return m.entries.map((x) => '${x.key}: ${x.value}').join(', ');
+    }
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _PageHeader(
-                title: 'Nhật ký',
-                subtitle: Text('Mọi thao tác ở trang này, mới nhất ở trên.',
-                    style: Theme.of(context).textTheme.bodySmall),
-              ),
-              AdminPanel(
-                child: AdminTable(
-                  columns: const [
-                    AdminColumn('Lúc', flex: 2),
-                    AdminColumn('Thao tác', flex: 2),
-                    AdminColumn('Đối tượng', flex: 3, minWidth: 520),
-                    AdminColumn('Chi tiết', flex: 3, minWidth: 760),
-                  ],
-                  empty: 'Chưa có thao tác nào.',
-                  rows: [
-                    for (final e in entries)
-                      [
-                        _muted(formatAdminTime(
-                            DateTime.fromMillisecondsSinceEpoch(
-                                    (e['atMs'] as num?)?.toInt() ?? 0)
-                                .toIso8601String())),
-                        _cell(actionText(_s(e['action']))),
-                        Text(_s(e['target']),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: adminMonoStyle),
-                        _muted(detail(e)),
-                      ],
-                  ],
-                ),
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _PageHeader(
+          title: 'Nhật ký',
+          subtitle: Text('Mọi thao tác ở trang này, mới nhất ở trên.',
+              style: Theme.of(context).textTheme.bodySmall),
+        ),
+        AdminPanel(
+          child: AdminPagedTable(
+            load: (cursor) => api.run('auditLog', {
+              if (cursor != null) 'cursor': cursor,
+            }),
+            columns: const [
+              AdminColumn('Lúc', flex: 2),
+              AdminColumn('Thao tác', flex: 2),
+              AdminColumn('Đối tượng', flex: 3, minWidth: 520),
+              AdminColumn('Chi tiết', flex: 3, minWidth: 760),
             ],
-          );
-        },
+            empty: 'Chưa có thao tác nào.',
+            row: (e) => [
+              _muted(formatAdminTime(DateTime.fromMillisecondsSinceEpoch(
+                      (e['atMs'] as num?)?.toInt() ?? 0)
+                  .toIso8601String())),
+              _cell(actionText(_s(e['action']))),
+              Text(_s(e['target']),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: adminMonoStyle),
+              _muted(detail(e)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+class LoginConfigPage extends StatelessWidget {
+  const LoginConfigPage({super.key, required this.api});
+  final AdminApi api;
+
+  @override
+  Widget build(BuildContext context) => _Loader(
+        load: () => api.run('getConfig'),
+        builder: (context, d, reload) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const _PageHeader(title: 'Đăng nhập'),
+            AdminPanel(
+              title: 'Trang web',
+              padded: true,
+              child: Row(children: [
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Web chỉ đăng nhập bằng QR',
+                          style: TextStyle(fontWeight: FontWeight.w600)),
+                      SizedBox(height: 2),
+                      Text(
+                        'Bật: trang web chỉ hiện mã QR, quét bằng app để vào. Tắt: web có đăng nhập Google, email như thường.',
+                        style:
+                            TextStyle(fontSize: 13, color: AdminColors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Switch(
+                  key: const ValueKey('admin_qr_switch'),
+                  value: d['qrLoginOnly'] == true,
+                  onChanged: (v) async {
+                    final ok = await _act(
+                      context,
+                      () => api.run('setConfig', {'qrLoginOnly': v}),
+                      v
+                          ? 'Đã bật chỉ đăng nhập bằng QR.'
+                          : 'Đã tắt chỉ đăng nhập bằng QR.',
+                    );
+                    if (ok) reload();
+                  },
+                ),
+              ]),
+            ),
+          ],
+        ),
       );
+}
+
+// ---------------------------------------------------------------------------
+
+/// Dựng lại bảng chỉ mục từng đợt (500 người, 100 nhà/họ mỗi đợt).
+/// Dừng giữa chừng thì bấm "Chạy tiếp" để làm tiếp từ đợt đang dở.
+class IndexPage extends StatefulWidget {
+  const IndexPage({super.key, required this.api});
+  final AdminApi api;
+
+  @override
+  State<IndexPage> createState() => _IndexPageState();
+}
+
+class _IndexPageState extends State<IndexPage> {
+  String _stage = 'users';
+  String _cursor = '';
+  final Map<String, int> _done = {'users': 0, 'families': 0, 'clans': 0};
+  bool _running = false;
+  bool _finished = false;
+  String? _error;
+
+  Future<void> _run({bool restart = false}) async {
+    if (restart) {
+      _stage = 'users';
+      _cursor = '';
+      _done.updateAll((_, __) => 0);
+      _finished = false;
+    }
+    setState(() {
+      _running = true;
+      _error = null;
+    });
+    try {
+      while (mounted) {
+        final r = await widget.api
+            .run('rebuildIndex', {'stage': _stage, 'cursor': _cursor});
+        final n = (r['processed'] as num?)?.toInt() ?? 0;
+        if (!mounted) return;
+        setState(() {
+          _done[_stage] = (_done[_stage] ?? 0) + n;
+          _stage = r['stage'] as String? ?? _stage;
+          _cursor = r['cursor'] as String? ?? '';
+          _finished = r['done'] == true;
+        });
+        if (_finished) break;
+      }
+    } on AdminFailure catch (e) {
+      if (mounted) setState(() => _error = e.messageVi);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Mất kết nối giữa chừng. Bấm Chạy tiếp.');
+      }
+    } finally {
+      if (mounted) setState(() => _running = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final started = _done.values.any((v) => v > 0) || _running;
+    final paused = started && !_running && !_finished;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _PageHeader(
+          title: 'Dữ liệu tìm kiếm',
+          subtitle: Text(
+            'Bảng riêng để tìm và đếm nhanh. Tự cập nhật khi có thay đổi. Dựng lại khi mới cài, hoặc khi Tổng quan báo lệch.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          actions: [
+            if (paused)
+              FilledButton(onPressed: _run, child: const Text('Chạy tiếp')),
+            OutlinedButton(
+              onPressed: _running ? null : () => _run(restart: true),
+              child: const Text('Dựng lại từ đầu'),
+            ),
+          ],
+        ),
+        AdminPanel(
+          title: _running
+              ? 'Đang dựng'
+              : _finished
+                  ? 'Đã xong'
+                  : started
+                      ? 'Đang dừng'
+                      : 'Chưa chạy lần nào trong phiên này',
+          padded: true,
+          child: Column(children: [
+            AdminField('Người', Text(_count(_done['users']!))),
+            AdminField('Nhà', Text(_count(_done['families']!))),
+            AdminField('Dòng họ', Text(_count(_done['clans']!))),
+            if (_running) ...[
+              const SizedBox(height: 8),
+              const LinearProgressIndicator(minHeight: 3),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(_error!,
+                  style: const TextStyle(color: AdminColors.dangerFg)),
+            ],
+          ]),
+        ),
+      ],
+    );
+  }
 }

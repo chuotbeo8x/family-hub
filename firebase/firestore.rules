@@ -741,6 +741,13 @@ service cloud.firestore {
     match /adminAudit/{id} {
       allow read, write: if false;
     }
+    // Bảng chỉ mục tìm kiếm của trang quản trị.
+    match /adminUsers/{uid} {
+      allow read, write: if false;
+    }
+    match /adminSpaces/{id} {
+      allow read, write: if false;
+    }
 
     // Phiên đăng nhập web bằng QR: chỉ Cloud Functions đọc, ghi.
     match /webLogins/{id} {

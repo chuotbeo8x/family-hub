@@ -12,3 +12,11 @@ export * from './membership';
 export * from './account';
 export * from './web_login';
 export * from './admin';
+export {
+  adminIndexClan,
+  adminIndexClanMember,
+  adminIndexFamily,
+  adminIndexFamilyMember,
+  adminIndexUserDevice,
+  adminIndexUserPointer,
+} from './admin_index';

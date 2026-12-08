@@ -287,6 +287,7 @@ class AdminTable extends StatelessWidget {
     this.onTap,
     this.trailing,
     this.empty = 'Không có gì.',
+    this.footer,
   });
   final List<AdminColumn> columns;
   final List<List<Widget>> rows;
@@ -295,6 +296,9 @@ class AdminTable extends StatelessWidget {
   /// Ô cuối mỗi dòng (ví dụ nút ⋮).
   final Widget? Function(int index)? trailing;
   final String empty;
+
+  /// Dòng ghi chú nhỏ dưới bảng.
+  final String? footer;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
@@ -350,6 +354,14 @@ class AdminTable extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: line(rows[r], end: trailing?.call(r)),
                   ),
+                ),
+              ],
+              if (footer != null) ...[
+                const Divider(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: Text(footer!,
+                      style: Theme.of(context).textTheme.bodySmall),
                 ),
               ],
             ]);

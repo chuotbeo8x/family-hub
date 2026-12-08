@@ -14,6 +14,42 @@ class FakeAdminApi implements AdminApi {
   final List<String> calls = [];
   final List<Map<String, dynamic>> args = [];
 
+  Map<String, dynamic> get _minh => {
+        'uid': 'minh',
+        'email': 'minh@example.com',
+        'name': 'Minh',
+        'disabled': minhDisabled,
+        'lastActiveAt': '2026-12-07T10:00:00Z',
+        'familyId': 'F1',
+        'familyName': 'Nhà Lan',
+        'clanId': '',
+        'clanName': '',
+      };
+
+  Map<String, dynamic> get _f1 => {
+        'kind': 'families',
+        'id': 'F1',
+        'name': 'Nhà Lan',
+        'memberCount': 2,
+        'adminCount': 1,
+        'plan': plan,
+        'planUntil': '',
+      };
+
+  static const _c1 = {
+    'kind': 'clans',
+    'id': 'C1',
+    'name': 'Họ Nguyễn',
+    'memberCount': 5,
+    'adminCount': 0,
+    'plan': 'free',
+    'planUntil': '',
+  };
+
+  Map<String, dynamic> _page(List<Map<String, dynamic>> items,
+          {int? total, String? next}) =>
+      {'items': items, 'total': total ?? items.length, 'next': next};
+
   @override
   Future<Map<String, dynamic>> run(String action,
       [Map<String, dynamic> a = const {}]) async {
@@ -24,41 +60,43 @@ class FakeAdminApi implements AdminApi {
     switch (action) {
       case 'overview':
         return {
-          'users': 12,
+          'users': 1240,
           'activeUsers7d': 5,
           'disabledUsers': 1,
           'families': 3,
           'clans': 1,
-          'qrLoginOnly': qrOnly,
+          'spacesWithoutAdmin': 1,
+          'indexStale': false,
         };
+      case 'getConfig':
+        return {'qrLoginOnly': qrOnly};
       case 'setConfig':
         qrOnly = a['qrLoginOnly'] as bool;
         return {'ok': true};
       case 'search':
-        return {
-          'users': [
-            {
-              'uid': 'minh',
-              'email': 'minh@example.com',
-              'name': 'Minh',
-              'disabled': minhDisabled,
-              'lastActiveAt': '2026-12-07T10:00:00Z',
-              'familyId': 'F1',
-              'familyName': 'Nhà Lan',
-              'clanId': '',
-              'clanName': '',
-            }
-          ],
-          'userTotal': 1,
-          'families': [
-            {'id': 'F1', 'name': 'Nhà Lan', 'memberCount': 2}
-          ],
-          'familyTotal': 1,
-          'clans': [
-            {'id': 'C1', 'name': 'Họ Nguyễn', 'memberCount': 5}
-          ],
-          'clanTotal': 1,
-        };
+        switch (a['type']) {
+          case 'all':
+            return {
+              'users': _page([_minh]),
+              'families': _page([_f1]),
+              'clans': _page([_c1], total: 7),
+            };
+          case 'users':
+            // 30 người: trang đầu 25, trang sau 5.
+            final second = a['cursor'] == 'c1';
+            return _page([
+              for (var i = second ? 25 : 0; i < (second ? 30 : 25); i++)
+                {'uid': 'u$i', 'name': 'Người $i', 'email': 'u$i@x.vn'}
+            ], total: 30, next: second ? null : 'c1');
+          case 'families':
+            return _page([_f1]);
+          case 'clans':
+          case 'noAdmin':
+            return _page([_c1]);
+          case 'disabled':
+            return _page([if (minhDisabled) _minh]);
+        }
+        throw AdminFailure('Loại lạ ${a['type']}');
       case 'getUser':
         return {
           'user': {
@@ -85,12 +123,12 @@ class FakeAdminApi implements AdminApi {
             'name': 'Họ Nguyễn',
             'plan': 'free',
             'planUntil': '',
-            'members': [
-              {'uid': 'lan', 'name': 'Lan', 'level': 'admin', 'email': ''},
-            ],
+            'memberCount': 1,
+            'adminCount': 1,
             'related': [
               {'kind': 'families', 'id': 'F1', 'name': 'Nhà Lan', 'count': 1}
             ],
+            'relatedCapped': false,
           };
         }
         return {
@@ -99,24 +137,33 @@ class FakeAdminApi implements AdminApi {
           'name': 'Nhà Lan',
           'plan': plan,
           'planUntil': '',
-          'members': [
-            {
-              'uid': 'lan',
-              'name': 'Lan',
-              'level': 'admin',
-              'email': 'lan@example.com'
-            },
-            {
-              'uid': 'minh',
-              'name': 'Minh',
-              'level': 'member',
-              'email': 'minh@example.com'
-            },
-          ],
+          'memberCount': 2,
+          'adminCount': 1,
           'related': [
             {'kind': 'clans', 'id': 'C1', 'name': 'Họ Nguyễn', 'count': 1}
           ],
+          'relatedCapped': false,
         };
+      case 'spaceMembers':
+        if (a['kind'] == 'clans') {
+          return _page([
+            {'uid': 'lan', 'name': 'Lan', 'level': 'admin', 'email': ''},
+          ]);
+        }
+        return _page([
+          {
+            'uid': 'lan',
+            'name': 'Lan',
+            'level': 'admin',
+            'email': 'lan@example.com'
+          },
+          {
+            'uid': 'minh',
+            'name': 'Minh',
+            'level': 'member',
+            'email': 'minh@example.com'
+          },
+        ]);
       case 'setSpaceAdmin':
       case 'revokeSessions':
         return {'ok': true};
@@ -124,15 +171,36 @@ class FakeAdminApi implements AdminApi {
         plan = a['plan'] as String;
         return {'ok': true};
       case 'auditLog':
-        return {
-          'entries': [
-            {
-              'action': 'setConfig',
-              'target': 'appConfig/web',
-              'detail': {'qrLoginOnly': false},
-              'atMs': 0,
-            }
-          ]
+        return _page([
+          {
+            'action': 'setConfig',
+            'target': 'appConfig/web',
+            'detail': {'qrLoginOnly': false},
+            'atMs': 0,
+          }
+        ]);
+      case 'rebuildIndex':
+        return switch (a['stage']) {
+          'users' => a['cursor'] == ''
+              ? {
+                  'stage': 'users',
+                  'cursor': 'p2',
+                  'done': false,
+                  'processed': 500
+                }
+              : {
+                  'stage': 'families',
+                  'cursor': '',
+                  'done': false,
+                  'processed': 20
+                },
+          'families' => {
+              'stage': 'clans',
+              'cursor': '',
+              'done': false,
+              'processed': 3
+            },
+          _ => {'stage': 'clans', 'cursor': '', 'done': true, 'processed': 1},
         };
     }
     throw AdminFailure('Lệnh lạ $action');
@@ -180,11 +248,25 @@ void main() {
     expect(api.calls, ['whoAmI']);
   });
 
-  testWidgets('tổng quan: số liệu và công tắc QR', (t) async {
+  testWidgets('tổng quan: số liệu và việc cần xử lý', (t) async {
     final api = FakeAdminApi();
     await _pump(t, await _signedIn(), api);
-    expect(find.text('12'), findsOneWidget);
+    expect(find.text('1.240'), findsOneWidget);
     expect(find.text('Hoạt động 7 ngày'), findsOneWidget);
+    expect(find.text('1 nhà hoặc họ chưa có quản trị.'), findsOneWidget);
+    expect(find.textContaining('Dữ liệu tìm kiếm chưa dựng'), findsNothing);
+    await t.tap(find.text('Xem').first);
+    await _settle(t);
+    final i = api.calls.lastIndexOf('search');
+    expect(api.args[i]['type'], 'noAdmin');
+    expect(find.text('Họ Nguyễn'), findsOneWidget);
+  });
+
+  testWidgets('cấu hình đăng nhập: công tắc QR', (t) async {
+    final api = FakeAdminApi();
+    await _pump(t, await _signedIn(), api);
+    await t.tap(find.text('Đăng nhập'));
+    await _settle(t);
     final sw = find.byKey(const ValueKey('admin_qr_switch'));
     expect(t.widget<Switch>(sw).value, isTrue);
     await t.tap(sw);
@@ -199,16 +281,39 @@ void main() {
     await _settle(t);
   }
 
-  testWidgets('một ô tìm: ra cả người, nhà, họ', (t) async {
+  testWidgets('một ô tìm: ra cả người, nhà, họ; lọc theo loại', (t) async {
     final api = FakeAdminApi();
     await _pump(t, await _signedIn(), api);
     await search(t, 'nguyen');
     final i = api.calls.lastIndexOf('search');
-    expect(api.args[i], {'query': 'nguyen'});
+    expect(api.args[i], {'query': 'nguyen', 'type': 'all'});
     expect(find.text('Người (1)'), findsOneWidget);
     expect(find.text('Nhà (1)'), findsOneWidget);
-    expect(find.text('Dòng họ (1)'), findsOneWidget);
-    expect(find.text('Họ Nguyễn'), findsOneWidget);
+    expect(find.text('Dòng họ (7)'), findsOneWidget);
+
+    // Dòng họ có 7 mà chỉ hiện 1: có link Xem tất cả sang bộ lọc Dòng họ.
+    await t.tap(find.text('Xem tất cả'));
+    await _settle(t);
+    final j = api.calls.lastIndexOf('search');
+    expect(api.args[j], {'query': 'nguyen', 'type': 'clans'});
+    expect(find.text('Đang xem 1 trên 1'), findsOneWidget);
+  });
+
+  testWidgets('phân trang: 25 dòng, Tải thêm lấy trang sau', (t) async {
+    final api = FakeAdminApi();
+    await _pump(t, await _signedIn(), api);
+    await search(t, 'nguoi');
+    await t.tap(find.text('Người').first);
+    await _settle(t);
+    expect(find.text('Đang xem 25 trên 30'), findsOneWidget);
+    await t.ensureVisible(find.text('Tải thêm'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Tải thêm'));
+    await _settle(t);
+    final i = api.calls.lastIndexOf('search');
+    expect(api.args[i]['cursor'], 'c1');
+    expect(find.text('Đang xem 30 trên 30'), findsOneWidget);
+    expect(find.text('Tải thêm'), findsNothing);
   });
 
   testWidgets('người -> nhà -> dòng họ liên quan -> các nhà trong họ',
@@ -277,6 +382,18 @@ void main() {
     await _settle(t);
     final i = api.calls.lastIndexOf('setSpaceAdmin');
     expect(api.args[i], {'kind': 'families', 'id': 'F1', 'uid': 'minh'});
+  });
+
+  testWidgets('dựng lại dữ liệu tìm kiếm: chạy hết các đợt', (t) async {
+    final api = FakeAdminApi();
+    await _pump(t, await _signedIn(), api);
+    await t.tap(find.text('Dữ liệu tìm kiếm'));
+    await _settle(t);
+    await t.tap(find.text('Dựng lại từ đầu'));
+    await _settle(t);
+    expect(api.calls.where((c) => c == 'rebuildIndex').length, 4);
+    expect(find.text('Đã xong'), findsOneWidget);
+    expect(find.text('520'), findsOneWidget);
   });
 
   testWidgets('nhật ký', (t) async {

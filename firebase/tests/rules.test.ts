@@ -144,7 +144,13 @@ describe('Cấu hình chung và phiên đăng nhập web', () => {
   });
 
   it('dữ liệu quản trị hệ thống: app không đọc, không ghi', async () => {
-    for (const path of ['sysAdmins/admin', 'spacePlans/families_F1', 'adminAudit/a1']) {
+    for (const path of [
+      'sysAdmins/admin',
+      'spacePlans/families_F1',
+      'adminAudit/a1',
+      'adminUsers/admin',
+      'adminSpaces/families_F1',
+    ]) {
       await assertFails(getDoc(doc(db('admin'), path)));
       await assertFails(setDoc(doc(db('admin'), path), { x: 1 }));
       await assertFails(getDoc(doc(anon(), path)));
