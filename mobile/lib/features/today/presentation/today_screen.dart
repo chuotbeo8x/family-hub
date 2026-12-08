@@ -8,6 +8,7 @@ import '../../../core/platform/platform_runtime.dart';
 import '../../../core/services/native_actions_service.dart';
 import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/seasonal_theme.dart';
 import '../../../core/utils/hub_clock.dart';
 import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/widgets/hub_components.dart';
@@ -35,6 +36,21 @@ bool heroIsFestive({
   required int hour,
 }) =>
     (isAnniversaryToday || markers.isNotEmpty) && hour < heroFestiveUntilHour;
+
+/// Hiệu ứng động trên khung chào: mùa lễ nếu đang có; không thì ngày giỗ
+/// trong nhà lấy khói hương (của theme Giỗ Tổ). Người dùng tắt hiệu ứng
+/// mùa lễ trong Cài đặt thì không hiện.
+HubSeasonalTheme? heroAmbientTheme({
+  required HubSeasonalTheme season,
+  required bool isAnniversaryToday,
+  required bool effectsEnabled,
+}) {
+  if (season.isActive) return season;
+  if (isAnniversaryToday && effectsEnabled) {
+    return SeasonalThemeResolver.ancestralHeritage;
+  }
+  return null;
+}
 
 class TodayScreen extends StatefulWidget {
   final ScrollController? scrollController;
@@ -1058,6 +1074,12 @@ class _TodayScreenState extends State<TodayScreen> {
     );
     final isSevereWeather = userWeather != null && userWeather.isSevere;
     final season = state.activeSeasonalTheme;
+    final heroAmbient = heroAmbientTheme(
+      season: season,
+      isAnniversaryToday: isAnnivToday,
+      effectsEnabled: state.appSettings.autoSeasonalTheme &&
+          state.appSettings.seasonalThemeOverride == 'auto',
+    );
     final List<Color> heroGradient = season.isActive
         ? season.heroGradient
         : (isFestive
@@ -1136,9 +1158,9 @@ class _TodayScreenState extends State<TodayScreen> {
                       ),
                     ),
                   ),
-                  if (season.isActive)
+                  if (heroAmbient != null)
                     Positioned.fill(
-                      child: SeasonalAmbientLayer(theme: season),
+                      child: SeasonalAmbientLayer(theme: heroAmbient),
                     ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
