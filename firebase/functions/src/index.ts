@@ -11,3 +11,4 @@ export * from './media_cleanup';
 export * from './membership';
 export * from './account';
 export * from './web_login';
+export * from './admin';

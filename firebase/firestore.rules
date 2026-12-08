@@ -730,6 +730,18 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Quản trị hệ thống: danh sách quản trị (tạo trong Firebase Console),
+    // gói của nhà/họ và nhật ký quản trị. App không đọc, không ghi.
+    match /sysAdmins/{uid} {
+      allow read, write: if false;
+    }
+    match /spacePlans/{id} {
+      allow read, write: if false;
+    }
+    match /adminAudit/{id} {
+      allow read, write: if false;
+    }
+
     // Phiên đăng nhập web bằng QR: chỉ Cloud Functions đọc, ghi.
     match /webLogins/{id} {
       allow read, write: if false;
