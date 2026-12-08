@@ -30,6 +30,8 @@ import '../../senior/presentation/sos_screen.dart';
 import 'account_sync_section.dart';
 import 'clan_cloud_section.dart';
 import 'clan_roles.dart';
+import 'family_invite_section.dart';
+import 'space_leave_page.dart';
 import '../../senior/presentation/emergency_card.dart';
 import '../../../core/services/sos_service.dart';
 import '../../../core/utils/hub_clock.dart';
@@ -447,10 +449,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return ListView(
       padding: hubPagePadding(context, top: 8, bottom: 32),
       children: [
-        if (CloudScope.maybeOf(context) != null) ...[
-          const AccountSyncSection(),
-          const SizedBox(height: HubSpacing.md),
-        ],
         const SectionHeader(title: 'Hiển thị & Trợ năng'),
         const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
@@ -1505,6 +1503,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // =========================================================================
   // TAB 2: PER-SPACE SETTINGS (Personal / Family / Clan)
   // =========================================================================
+  /// "Rời hoặc xoá nhà / dòng họ": dòng chữ nhỏ ở cuối trang Không gian,
+  /// chỉ khi đã vào nhà / họ trên máy chủ và phiên còn hạn (L-001).
+  List<Widget> _spaceLeaveLink(BuildContext context, FamilyHubState state) {
+    final cloud = CloudScope.maybeOf(context);
+    if (cloud == null || state.cloudSessionExpired) return const [];
+    if (cloud.auth.currentUser == null) return const [];
+    if (_editingSpace == AppSpace.family && state.isCloudBound) {
+      return [
+        const SizedBox(height: HubSpacing.lg),
+        SpaceLeaveLink(
+          space: AppSpace.family,
+          onTap: () => openFamilyLeavePage(context, cloud, state),
+        ),
+      ];
+    }
+    if (_editingSpace == AppSpace.clan &&
+        state.isClanCloudBound &&
+        cloud.clan != null) {
+      return [
+        const SizedBox(height: HubSpacing.lg),
+        SpaceLeaveLink(
+          space: AppSpace.clan,
+          onTap: () => openClanLeavePage(context, cloud, state),
+        ),
+      ];
+    }
+    return const [];
+  }
+
   Widget _buildSpaceSettingsTab(BuildContext context, FamilyHubState state) {
     final cfg = state.spaceSettings(_editingSpace);
     final canManageSpace = state.canManageSpace(_editingSpace);
@@ -1526,6 +1553,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const ClanCloudSection(),
           const SizedBox(height: HubSpacing.md),
         ],
+        if (_editingSpace == AppSpace.family &&
+            CloudScope.maybeOf(context) != null)
+          const FamilyInviteSection(),
 
         if (!canManageSpace) ...[
           SoftSurfaceCard(
@@ -2042,6 +2072,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
         ),
         ],
+        ..._spaceLeaveLink(context, state),
       ],
     );
     if (context.hubUsesSplitView) {

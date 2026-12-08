@@ -1,27 +1,57 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/auth/auth_service.dart';
 import '../../../core/cloud/cloud_family_service.dart';
 import '../../../core/cloud/cloud_scope.dart';
 import '../../../core/state/app_state.dart';
-import '../../../core/sync/cloud_member_info.dart';
 import '../../../core/sync/sync_engine.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
-import '../../../core/widgets/hub_select.dart';
 import '../../onboarding/presentation/account_identity_sheets.dart'
     show requestNotificationPermissionAfterCloudJoin;
 import '../../onboarding/presentation/sign_in_screen.dart';
 import 'space_leave_dialogs.dart';
+import 'space_leave_page.dart';
 
 const signOutWarning =
-    'Mọi dữ liệu của tài khoản trên máy này sẽ bị xoá, gồm sổ gia đình, '
-    'hồ sơ, cây gia phả, mục Cá nhân và Két giấy tờ. Dữ liệu gia đình '
-    'vẫn còn trên máy chủ.\n\nNên sao lưu Két giấy tờ trước khi đăng xuất.';
+    'Đăng xuất chỉ thoát tài khoản trên máy này, không phải rời nhà. '
+    'Bạn vẫn là thành viên của nhà, đăng nhập lại là thấy đủ dữ liệu.\n\n'
+    'Dữ liệu trên máy này sẽ được dọn đi, dữ liệu của nhà vẫn còn trên '
+    'máy chủ. Nên sao lưu Két giấy tờ trước khi đăng xuất.';
+
+/// Mở trang "Rời hoặc xoá nhà" (L-001: giấu sâu, chỉ mở từ Không gian >
+/// Gia đình).
+Future<void> openFamilyLeavePage(
+  BuildContext context,
+  CloudServices cloud,
+  FamilyHubState state,
+) {
+  final rawName = state.spaceSettings(AppSpace.family).name.trim();
+  return Navigator.of(context).push<void>(
+    HubPageRoute<void>(
+      builder: (_) => SpaceLeavePage(
+        space: AppSpace.family,
+        spaceName: rawName.isNotEmpty ? rawName : 'Nhà của bạn',
+        members: cloud.sync.membersListenable,
+        myUid: state.authAccount.cloudUid,
+        runFlow: (ctx) => runLeaveSpaceFlow(
+          context: ctx,
+          space: AppSpace.family,
+          state: state,
+          fetchServerMembers: cloud.family.fetchServerMembers,
+          fetchServerSpaceName: ({bool requireOnline = false}) =>
+              cloud.family.fetchServerSpaceName(requireOnline: requireOnline),
+          onLeave: ({String? successorUid}) =>
+              cloud.family.leaveFamily(successorUid: successorUid),
+          onDelete: ({required String confirmName}) =>
+              cloud.family.deleteFamily(confirmName: confirmName),
+        ),
+      ),
+    ),
+  );
+}
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -127,26 +157,6 @@ class AccountSyncSection extends StatefulWidget {
 class _AccountSyncSectionState extends State<AccountSyncSection> {
   CloudServices? _cloud;
   Stream<AuthUser?>? _userChanges;
-  String _invitePresetLevel = 'member';
-  String? _seniorTargetPersonId;
-  bool _inviteBusy = false;
-  bool _leaveBusy = false;
-  int _leaveRemotePending = 0;
-
-  bool get _leaveWaiting => _leaveRemotePending > 0;
-
-  Future<T> _trackLeaveRemote<T>(Future<T> Function() action) async {
-    if (mounted) {
-      setState(() => _leaveRemotePending++);
-    }
-    try {
-      return await action();
-    } finally {
-      if (mounted) {
-        setState(() => _leaveRemotePending--);
-      }
-    }
-  }
 
   @override
   void didChangeDependencies() {
@@ -211,7 +221,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     }
     final choice = await showHubSheet<_Connect>(
       context: context,
-      title: 'Đồng bộ sổ này',
+      title: 'Dùng chung với cả nhà',
       builder: (ctx) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -224,7 +234,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
           ),
           const SizedBox(height: HubSpacing.xs),
           HubButton(
-            label: 'Vào nhà bằng mã mời',
+            label: 'Vào nhà bằng mã',
             icon: Icons.vpn_key_outlined,
             kind: HubButtonKind.secondary,
             expand: true,
@@ -284,154 +294,12 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     if (mounted) setState(() {});
   }
 
-  List<HubSelectOption<String>> _seniorCandidateOptions(FamilyHubState state) {
-    final myPid = state.myPersonId;
-    final members = state.spaceSettings(AppSpace.family).members;
-    final options = <HubSelectOption<String>>[];
-    final seen = <String>{};
-    for (final m in members) {
-      final pid = m.effectivePersonId;
-      if (pid.isEmpty || pid == myPid || !seen.add(pid)) continue;
-      final person = state.personForId(pid);
-      if (person != null && !person.isAlive) continue;
-      final displayName =
-          (person != null && person.fullName.trim().isNotEmpty)
-              ? person.fullName.trim()
-              : m.name.trim();
-      if (displayName.isEmpty) continue;
-      final rel = state.relativeRelationFor(pid, fallback: m.relation).trim();
-      options.add(
-        HubSelectOption<String>(
-          value: pid,
-          label: displayName,
-          subtitle: rel.isNotEmpty ? rel : null,
-          icon: Icons.person_rounded,
-        ),
-      );
-    }
-    return options;
-  }
-
-  Future<void> _createInvite(CloudServices cloud, FamilyHubState state) async {
-    if (_inviteBusy) return;
-    setState(() => _inviteBusy = true);
-    try {
-      if (_invitePresetLevel == 'senior') {
-        final options = _seniorCandidateOptions(state);
-        final validTargetId =
-            options.any((o) => o.value == _seniorTargetPersonId)
-                ? _seniorTargetPersonId
-                : null;
-        String? targetName;
-        if (validTargetId != null) {
-          for (final o in options) {
-            if (o.value == validTargetId) {
-              targetName = o.label;
-              break;
-            }
-          }
-        }
-        await cloud.family.createInviteCode(
-          ttl: const Duration(minutes: 30),
-          maxUses: 1,
-          presetLevel: 'senior',
-          targetPersonId: validTargetId,
-          targetName: targetName,
-        );
-      } else {
-        await cloud.family.createInviteCode(
-          ttl: const Duration(days: 7),
-          presetLevel: 'member',
-        );
-      }
-    } catch (e) {
-      _snack(cloudErrorMessage(e));
-    } finally {
-      if (mounted) setState(() => _inviteBusy = false);
-    }
-  }
-
-  String _expiryText(DateTime d) {
-    return 'Hạn dùng đến ${_two(d.day)}/${_two(d.month)}/${d.year}';
-  }
-
-  Future<void> _copyInvite(ActiveInviteCode invite) async {
-    await Clipboard.setData(ClipboardData(text: invite.code));
-    HubHaptics.selection();
-    _snack('Đã sao chép mã ${invite.code}');
-  }
-
-  Future<void> _shareInvite(ActiveInviteCode invite) async {
-    final text = invite.presetLevel == 'senior'
-        ? 'Mã ghép máy Gia Ký${invite.targetName != null ? ' cho ${invite.targetName}' : ''}: ${invite.code}. Mở Gia Ký, chọn "Máy của ông bà" rồi nhập mã (dùng trong 30 phút).'
-        : 'Mã vào nhà trên Gia Ký: ${invite.code}. ${_expiryText(invite.expiresAt)}.';
-    await SharePlus.instance.share(ShareParams(
-      text: text,
-      subject: invite.presetLevel == 'senior'
-          ? 'Mã ghép máy Ông/Bà'
-          : 'Mã mời vào nhà',
-    ));
-  }
-
-  Future<void> _leaveFamily(CloudServices cloud, FamilyHubState state) async {
-    if (_leaveBusy) return;
-    setState(() => _leaveBusy = true);
-    try {
-      await runLeaveSpaceFlow(
-        context: context,
-        space: AppSpace.family,
-        state: state,
-        fetchServerMembers: () =>
-            _trackLeaveRemote(cloud.family.fetchServerMembers),
-        fetchServerSpaceName: ({bool requireOnline = false}) =>
-            _trackLeaveRemote(
-          () => cloud.family.fetchServerSpaceName(requireOnline: requireOnline),
-        ),
-        onLeave: ({String? successorUid}) => _trackLeaveRemote(
-          () => cloud.family.leaveFamily(successorUid: successorUid),
-        ),
-        onDelete: ({required String confirmName}) => _trackLeaveRemote(
-          () => cloud.family.deleteFamily(confirmName: confirmName),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _leaveBusy = false);
-    }
-  }
-
-  Future<void> _deleteFamily(CloudServices cloud, FamilyHubState state) async {
-    if (_leaveBusy) return;
-    setState(() => _leaveBusy = true);
-    try {
-      await runDeleteSpaceFlow(
-        context: context,
-        space: AppSpace.family,
-        state: state,
-        fetchServerMembers: () =>
-            _trackLeaveRemote(cloud.family.fetchServerMembers),
-        fetchServerSpaceName: ({bool requireOnline = false}) =>
-            _trackLeaveRemote(
-          () => cloud.family.fetchServerSpaceName(requireOnline: requireOnline),
-        ),
-        onLeave: ({String? successorUid}) => _trackLeaveRemote(
-          () => cloud.family.leaveFamily(successorUid: successorUid),
-        ),
-        onDelete: ({required String confirmName}) => _trackLeaveRemote(
-          () => cloud.family.deleteFamily(confirmName: confirmName),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _leaveBusy = false);
-    }
-  }
-
   Future<void> _signOut(CloudServices cloud, FamilyHubState state) async {
     final ok = await showHubDialog(
       context: context,
       title: 'Đăng xuất?',
       message: signOutWarning,
       confirmLabel: 'Đăng xuất',
-      danger: true,
     );
     if (!ok || !mounted) return;
     final navigator = Navigator.of(context);
@@ -464,7 +332,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeader(title: 'Tài khoản & đồng bộ'),
+        const SectionHeader(title: 'Tài khoản'),
         const SizedBox(height: HubSpacing.xs),
         StreamBuilder<AuthUser?>(
           stream: _userChanges,
@@ -541,9 +409,10 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
         context,
         icon: Icons.cloud_off_rounded,
         color: AppTheme.accentIndigo,
-        title: user == null ? 'Đăng nhập để đồng bộ' : 'Đồng bộ sổ này',
-        subtitle:
-            user?.email ?? 'Cả nhà dùng chung sổ, đổi máy không mất dữ liệu.',
+        title: user == null ? 'Đăng nhập' : 'Chưa vào nhà nào',
+        subtitle: user == null
+            ? 'Cả nhà dùng chung sổ, đổi máy không mất dữ liệu.'
+            : (user.email ?? 'Bấm để tạo nhà hoặc vào nhà bằng mã.'),
         trailing:
             Icon(Icons.chevron_right_rounded, color: AppTheme.muted(context)),
       ),
@@ -555,9 +424,8 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
         row,
         const SizedBox(height: HubSpacing.sm),
         OutlinedButton.icon(
-          style: hubDangerOutlinedStyle(context).copyWith(
-            minimumSize:
-                const WidgetStatePropertyAll(Size(double.infinity, 48)),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(double.infinity, 48),
           ),
           icon: const Icon(Icons.logout_rounded, size: 18),
           label: hubButtonLabel('Đăng xuất'),
@@ -575,12 +443,9 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     final profileName = state.userProfile.fullName.trim();
     final name = profileName.isNotEmpty
         ? profileName
-        : (fbName.isNotEmpty
-            ? fbName
-            : state.authAccount.displayName.trim());
+        : (fbName.isNotEmpty ? fbName : state.authAccount.displayName.trim());
     final fbEmail = user?.email?.trim() ?? '';
-    final email =
-        fbEmail.isNotEmpty ? fbEmail : state.authAccount.email.trim();
+    final email = fbEmail.isNotEmpty ? fbEmail : state.authAccount.email.trim();
     return (
       title: name.isNotEmpty ? name : (email.isNotEmpty ? email : 'Tài khoản'),
       subtitle: name.isNotEmpty ? email : '',
@@ -638,8 +503,8 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     FamilyHubState state,
   ) {
     return OutlinedButton.icon(
-      style: hubDangerOutlinedStyle(context).copyWith(
-        minimumSize: const WidgetStatePropertyAll(Size(double.infinity, 48)),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(double.infinity, 48),
       ),
       icon: const Icon(Icons.logout_rounded, size: 18),
       label: hubButtonLabel('Đăng xuất'),
@@ -662,9 +527,8 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
       children: [
         _accountRow(
           context,
-          icon: expired
-              ? Icons.lock_clock_rounded
-              : Icons.verified_user_rounded,
+          icon:
+              expired ? Icons.lock_clock_rounded : Icons.verified_user_rounded,
           color: expired ? AppTheme.primaryAmber : AppTheme.primaryEmerald,
           title: id.title,
           subtitle: id.subtitle,
@@ -700,7 +564,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
               minimumSize: const Size(double.infinity, 48),
             ),
             icon: const Icon(Icons.home_outlined, size: 18),
-            label: hubButtonLabel('Đồng bộ sổ gia đình'),
+            label: hubButtonLabel('Vào nhà gia đình'),
             onPressed: () => _connect(cloud, state),
           ),
         ],
@@ -715,22 +579,14 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     final expired = state.cloudSessionExpired || user == null;
     final id = _accountIdentity(state, user);
     final usesGoogle = user?.providers.contains('google.com') ?? false;
-    final isAdmin = state.authAccount.cloudLevel == 'admin';
     final isSenior = state.authAccount.cloudLevel == 'senior';
-    final seniorOptions =
-        (!expired && isAdmin) ? _seniorCandidateOptions(state) : const <HubSelectOption<String>>[];
-    final validSeniorTargetId =
-        seniorOptions.any((o) => o.value == _seniorTargetPersonId)
-            ? _seniorTargetPersonId
-            : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _accountRow(
           context,
-          icon: expired
-              ? Icons.lock_clock_rounded
-              : Icons.verified_user_rounded,
+          icon:
+              expired ? Icons.lock_clock_rounded : Icons.verified_user_rounded,
           color: expired ? AppTheme.primaryAmber : AppTheme.primaryEmerald,
           title: id.title,
           subtitle: id.subtitle,
@@ -792,175 +648,16 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
             onPressed: () => _linkGoogle(cloud),
           ),
         ],
-        if (!expired && isAdmin) ...[
-          const SizedBox(height: HubSpacing.sm),
-          HubChoiceChips<String>(
-            label: 'Loại mã mời',
-            value: _invitePresetLevel,
-            options: const [
-              HubSelectOption(
-                value: 'member',
-                label: 'Thành viên',
-                icon: Icons.group_add_rounded,
-              ),
-              HubSelectOption(
-                value: 'senior',
-                label: 'Máy của ông bà',
-                icon: Icons.elderly_rounded,
-              ),
-            ],
-            onChanged: (v) => setState(() => _invitePresetLevel = v),
-          ),
-          if (_invitePresetLevel == 'senior' && seniorOptions.isNotEmpty) ...[
-            const SizedBox(height: HubSpacing.sm),
-            HubSelectField<String>(
-              label: 'Hồ sơ ông bà (tuỳ chọn)',
-              placeholder: 'Tự tạo hồ sơ mới khi ghép',
-              value: validSeniorTargetId,
-              allowClear: true,
-              clearLabel: 'Không gắn sẵn hồ sơ',
-              leadingIcon: Icons.elderly_rounded,
-              options: seniorOptions,
-              onChanged: (v) => setState(() => _seniorTargetPersonId = v),
-            ),
-          ],
-          const SizedBox(height: HubSpacing.sm),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppTheme.accentText(
-                context,
-                Theme.of(context).colorScheme.primary,
-              ),
-              minimumSize: const Size(double.infinity, 48),
-            ),
-            icon: _inviteBusy
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.person_add_alt_1_rounded, size: 18),
-            label: hubButtonLabel('Tạo mã mời'),
-            onPressed: _inviteBusy ? null : () => _createInvite(cloud, state),
-          ),
-          ValueListenableBuilder<ActiveInviteCode?>(
-            valueListenable: cloud.family.activeInviteListenable,
-            builder: (context, _, __) {
-              final active = cloud.family.activeInvite;
-              if (active == null) return const SizedBox.shrink();
-              return Padding(
-                padding: const EdgeInsets.only(top: HubSpacing.sm),
-                child: _inviteBox(context, active),
-              );
-            },
-          ),
-        ],
-        if (!expired) ...[
-          const SizedBox(height: HubSpacing.sm),
-          ValueListenableBuilder<List<CloudMemberInfo>?>(
-            valueListenable: cloud.sync.membersListenable,
-            builder: (context, members, _) {
-              final soloAdmin = isSoloAdminMemberList(
-                members,
-                uid: state.authAccount.cloudUid,
-              );
-              return OutlinedButton.icon(
-                style: hubDangerOutlinedStyle(context).copyWith(
-                  minimumSize:
-                      const WidgetStatePropertyAll(Size(double.infinity, 48)),
-                ),
-                icon: _leaveWaiting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(
-                        soloAdmin
-                            ? Icons.delete_forever_rounded
-                            : Icons.exit_to_app_rounded,
-                        size: 18,
-                      ),
-                label: hubButtonLabel(soloAdmin ? 'Xoá nhà' : 'Rời nhà'),
-                onPressed: _leaveBusy
-                    ? null
-                    : () => soloAdmin
-                        ? _deleteFamily(cloud, state)
-                        : _leaveFamily(cloud, state),
-              );
-            },
-          ),
-        ],
         const SizedBox(height: HubSpacing.sm),
         OutlinedButton.icon(
-          style: hubDangerOutlinedStyle(context).copyWith(
-            minimumSize:
-                const WidgetStatePropertyAll(Size(double.infinity, 48)),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(double.infinity, 48),
           ),
           icon: const Icon(Icons.logout_rounded, size: 18),
           label: hubButtonLabel('Đăng xuất'),
           onPressed: () => _signOut(cloud, state),
         ),
       ],
-    );
-  }
-
-  Widget _inviteBox(BuildContext context, ActiveInviteCode invite) {
-    final isSenior = invite.presetLevel == 'senior';
-    final meta = isSenior
-        ? 'Máy của ông bà${invite.targetName != null ? ' · ${invite.targetName}' : ''} · Dùng trong 30 phút'
-        : _expiryText(invite.expiresAt);
-    return Container(
-      padding: const EdgeInsets.all(HubSpacing.sm),
-      decoration: BoxDecoration(
-        color: AppTheme.tintSurface(context, AppTheme.primaryEmerald),
-        borderRadius: HubRadius.smAll,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    invite.code,
-                    key: const ValueKey('invite_code'),
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: HubFontSize.display,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 4,
-                      color: AppTheme.ink(context),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: HubSpacing.xxs),
-                _oneLine(
-                  meta,
-                  TextStyle(
-                    fontSize: HubFontSize.caption,
-                    color: AppTheme.muted(context),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          IconButton.filledTonal(
-            tooltip: 'Sao chép mã',
-            icon: const Icon(Icons.copy_rounded, size: 20),
-            onPressed: () => _copyInvite(invite),
-          ),
-          const SizedBox(width: HubSpacing.xxs),
-          IconButton.filledTonal(
-            tooltip: 'Chia sẻ mã',
-            icon: const Icon(Icons.share_rounded, size: 20),
-            onPressed: () => _shareInvite(invite),
-          ),
-        ],
-      ),
     );
   }
 }
