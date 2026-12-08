@@ -1,5 +1,6 @@
 // L-003: lần đầu đăng nhập Google mà chưa có ảnh thì lấy ảnh Google về, một
 // lần; không bao giờ ghi đè ảnh người dùng tự đặt.
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:family_hub/core/auth/auth_service.dart';
@@ -89,6 +90,45 @@ void main() {
     await s.waitAccountPhotoImport();
     expect(s.userProfile.avatarPath, isNull);
     expect(s.authAccount.googlePhotoImported, isFalse);
+    s.dispose();
+  });
+  test('đăng xuất lúc ảnh đang tải: tài khoản sau không nhận ảnh cũ',
+      () async {
+    final gate = Completer<Uint8List?>();
+    RemoteImageFetcher.testOverride = (_) => gate.future;
+    final s = _newState();
+    s.syncFromFirebaseUser(_google);
+    await s.clearAllAccountData();
+    gate.complete(_png());
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(s.userProfile.avatarPath, isNull);
+    expect(s.authAccount.googlePhotoImported, isFalse);
+    s.dispose();
+  });
+
+  test('người dùng tự chọn ảnh lúc ảnh Google đang tải: giữ ảnh tự chọn',
+      () async {
+    final gate = Completer<Uint8List?>();
+    RemoteImageFetcher.testOverride = (_) => gate.future;
+    final s = _newState();
+    s.syncFromFirebaseUser(_google);
+    s.updateUserProfile(s.userProfile.copyWith(avatarPath: 'local://mine'));
+    gate.complete(_png());
+    await s.waitAccountPhotoImport();
+    expect(s.userProfile.avatarPath, 'local://mine');
+    s.dispose();
+  });
+
+  test('có ảnh tự đặt rồi xoá: mở lại app không tự lấy ảnh Google', () async {
+    final s = _newState();
+    s.updateUserProfile(s.userProfile.copyWith(avatarPath: 'local://mine'));
+    s.syncFromFirebaseUser(_google);
+    await s.waitAccountPhotoImport();
+    s.clearMyAvatar();
+    s.syncFromFirebaseUser(_google); // lần mở app sau
+    await s.waitAccountPhotoImport();
+    expect(s.userProfile.avatarPath, isNull);
+    expect(fetches, 0);
     s.dispose();
   });
 }

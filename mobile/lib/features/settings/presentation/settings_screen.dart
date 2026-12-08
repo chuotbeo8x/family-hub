@@ -2486,7 +2486,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       fieldName: useClanCloud ? 'portraitPath' : 'avatarPath',
       maxLongEdge: MediaCompressService.avatarMaxLongEdge,
     );
-    if (ref != null) onChanged(ref);
+    if (ref != null) {
+      onChanged(ref);
+    } else if (pageCtx.mounted) {
+      showHubSnackBar(pageCtx, 'Chưa lưu được ảnh. Thử lại sau.');
+    }
   }
 
   void _showEditProfileDialog(BuildContext context, FamilyHubState state) {

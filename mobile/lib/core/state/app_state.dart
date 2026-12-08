@@ -3667,6 +3667,8 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
 
     _authAccount = const AuthAccount();
     _accountPhotoUrl = null;
+    _accountEpoch++;
+    _accountPhotoImport = null;
     _cloudSessionExpired = false;
     _appSettings = const AppSettings();
     _userProfile = const UserProfileSettings();
@@ -4594,6 +4596,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       canEditMyAvatar && (_accountPhotoUrl?.isNotEmpty ?? false);
   Future<void>? _accountPhotoImport;
 
+  /// Tăng mỗi khi dọn sạch tài khoản trên máy (đăng xuất); việc tải ảnh
+  /// đang dở của tài khoản trước sẽ bị bỏ.
+  int _accountEpoch = 0;
+
   /// Tải ảnh tài khoản Google về làm ảnh đại diện (nén, lưu như ảnh tự chọn).
   /// [onlyIfEmpty]: chỉ đặt khi người dùng chưa có ảnh, để không bao giờ ghi
   /// đè ảnh người dùng tự đặt.
@@ -4603,36 +4609,53 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   }) async {
     final url = _accountPhotoUrl;
     if (url == null || url.isEmpty || !canEditMyAvatar) return null;
+    final epoch = _accountEpoch;
     bool hasOwnPhoto() => _userProfile.avatarPath?.isNotEmpty ?? false;
-    if (onlyIfEmpty && hasOwnPhoto()) return null;
+    bool stillValid() =>
+        epoch == _accountEpoch &&
+        _accountPhotoUrl == url &&
+        (!onlyIfEmpty || (!hasOwnPhoto() && !isAnyCloudBound));
+    if (!stillValid()) return null;
     final bytes = await RemoteImageFetcher.fetch(url);
-    if (bytes == null || bytes.isEmpty) return null;
-    if (onlyIfEmpty && hasOwnPhoto()) return null;
-    return updateMyAvatarFromBytes(bytes, media: media);
+    if (bytes == null || bytes.isEmpty || !stillValid()) return null;
+    return updateMyAvatarFromBytes(bytes, media: media, shouldCommit: stillValid);
   }
 
   /// Lần đầu đăng nhập Google mà chưa có ảnh: lấy ảnh Google về, một lần.
+  /// Chỉ chạy khi máy chưa gắn nhà/họ trên máy chủ: khi đã gắn, ảnh trên
+  /// máy chủ (có thể người dùng tự đặt ở máy khác) là ảnh thật, không đè.
   void _maybeImportAccountPhotoOnce() {
     if (_accountPhotoImport != null ||
         isExploreMode ||
+        isAnyCloudBound ||
         _authAccount.googlePhotoImported ||
         _authAccount.provider != AuthProviderType.google ||
-        !canUseAccountPhoto ||
-        (_userProfile.avatarPath?.isNotEmpty ?? false)) {
+        !canUseAccountPhoto) {
       return;
     }
+    if (_userProfile.avatarPath?.isNotEmpty ?? false) {
+      // Đã có ảnh tự đặt: coi như đã quyết, không bao giờ tự lấy nữa.
+      _markAccountPhotoDecided();
+      return;
+    }
+    final epoch = _accountEpoch;
     _accountPhotoImport = () async {
       try {
         final ref = await importAccountPhoto(onlyIfEmpty: true);
-        if (ref != null) {
-          _authAccount = _authAccount.copyWith(googlePhotoImported: true);
-          _changedWithoutSync();
+        if (ref != null && epoch == _accountEpoch) {
+          _markAccountPhotoDecided();
         }
       } catch (_) {
       } finally {
         _accountPhotoImport = null;
       }
     }();
+  }
+
+  void _markAccountPhotoDecided() {
+    if (_authAccount.googlePhotoImported) return;
+    _authAccount = _authAccount.copyWith(googlePhotoImported: true);
+    _changedWithoutSync();
   }
 
   /// Chờ lần tự lấy ảnh Google đang chạy (dùng trong test).
@@ -7324,6 +7347,10 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final nextAvatar = effectiveUpdated.avatarPath;
     final avatarChanged = nextAvatar != prevAvatar;
     _userProfile = effectiveUpdated;
+    if (avatarChanged && !_authAccount.googlePhotoImported) {
+      // Người dùng đã tự chọn hoặc xoá ảnh: không tự lấy ảnh Google nữa.
+      _authAccount = _authAccount.copyWith(googlePhotoImported: true);
+    }
     if (effectiveUpdated.linkedGenealogyMemberId.isNotEmpty &&
         genealogy.members.any((m) => m.id == effectiveUpdated.linkedGenealogyMemberId)) {
       _suppressGenealogyListener = true;
@@ -7472,6 +7499,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
   Future<String?> updateMyAvatarFromBytes(
     List<int> rawBytes, {
     CloudMediaService? media,
+    bool Function()? shouldCommit,
   }) async {
     if (!canEditMyAvatar) return null;
     final bytes = rawBytes is Uint8List ? rawBytes : Uint8List.fromList(rawBytes);
@@ -7516,6 +7544,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         isExploreMode: isExploreMode,
       );
     }
+    if (shouldCommit != null && !shouldCommit()) return null;
     updateUserProfile(_userProfile.copyWith(avatarPath: ref));
     return ref;
   }
