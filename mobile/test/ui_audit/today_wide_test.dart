@@ -336,13 +336,12 @@ void main() {
         expect(state.activeSpace, AppSpace.family);
         expect(find.textContaining('Giỗ '), findsOneWidget);
 
-        // Bam "Ca nhan" o "Khong gian dang mo" ben thanh trai -> doi state.activeSpace.
-        final personalSidebarBtn = insideLeftSidebar(
-          t,
-          find.text('Cá nhân'),
-          220.0,
-        ).first;
-        await t.tap(personalSidebarBtn);
+        // Chon "Ca nhan" qua o "Khong gian dang mo" ben thanh trai -> doi state.activeSpace.
+        await t.tap(
+          insideLeftSidebar(t, find.text(state.spaceTitle), 220.0).first,
+        );
+        await t.pumpAndSettle();
+        await t.tap(find.byIcon(AppSpace.personal.icon).last);
         await t.pumpAndSettle();
         expect(state.activeSpace, AppSpace.personal);
         expect(state.spaceHubNavLabel, 'Cá nhân');
@@ -591,17 +590,15 @@ void main() {
           SystemMouseCursors.click,
         );
 
-        final dosePill = find.text('Đã uống').first;
-        final doseMouseRegion = find
+        // Nut "Da uong" dung nut chung HubRowAction (FilledButton tonal),
+        // con tro chuot do Material lo.
+        final doseBtn = find
             .ancestor(
-              of: dosePill,
-              matching: find.byType(MouseRegion),
+              of: find.text('Đã uống').first,
+              matching: find.byType(HubRowAction),
             )
             .first;
-        expect(
-          t.widget<MouseRegion>(doseMouseRegion).cursor,
-          SystemMouseCursors.click,
-        );
+        expect(t.widget<HubRowAction>(doseBtn).onPressed, isNotNull);
       },
     );
 
@@ -808,7 +805,7 @@ void main() {
     );
 
     testWidgets(
-      '390x844 va 1440x900: nut Da uong cua _MedicineRow dung mau primaryEmerald chu trang, bam xong doi sang Xong nen tintEmerald',
+      '390x844 va 1440x900: nut Da uong cua _MedicineRow cung kieu nut viec can lam, bam xong doi sang Hoan tac vien',
       (t) async {
         for (final size in [const Size(390, 844), const Size(1440, 900)]) {
           setViewport(t, size);
@@ -835,48 +832,38 @@ void main() {
 
           final medCard = find
               .ancestor(
-                of: find.text('Đã uống').first,
-                matching: find.byType(SoftSurfaceCard),
+                of: find.text('Nhắc uống thuốc hôm nay'),
+                matching: find.byType(Column),
               )
               .first;
           final medBtn = find
-              .descendant(
-                of: medCard,
-                matching: find.byType(AnimatedContainer),
-              )
+              .descendant(of: medCard, matching: find.byType(HubRowAction))
               .first;
           await t.ensureVisible(medBtn);
           await t.pumpAndSettle();
 
-          final beforeLabel = find.descendant(
-            of: medBtn,
-            matching: find.byType(Text),
-          );
-          expect(t.widget<Text>(beforeLabel).data, 'Đã uống', reason: '$size');
-          expect(
-            t.widget<Text>(beforeLabel).style?.color,
-            Colors.white,
-            reason: '$size',
-          );
-          expect(
-            (t.widget<AnimatedContainer>(medBtn).decoration! as BoxDecoration)
-                .color,
-            AppTheme.primaryEmerald,
-            reason: '$size',
-          );
+          final before = t.widget<HubRowAction>(medBtn);
+          expect(before.label, 'Đã uống', reason: '$size');
+          expect(before.outlined, isFalse, reason: '$size');
+          final takenBefore =
+              state.dosesToday().where((d) => d.taken).length;
 
           await t.tap(medBtn);
           await t.pumpAndSettle();
 
-          final afterLabel = find.descendant(
-            of: medBtn,
-            matching: find.byType(Text),
-          );
-          expect(t.widget<Text>(afterLabel).data, 'Xong', reason: '$size');
           expect(
-            (t.widget<AnimatedContainer>(medBtn).decoration! as BoxDecoration)
-                .color,
-            AppTheme.tintEmerald(t.element(medBtn)),
+            state.dosesToday().where((d) => d.taken).length,
+            takenBefore + 1,
+            reason: '$size',
+          );
+          expect(
+            find.descendant(
+              of: medCard,
+              matching: find.byWidgetPredicate(
+                (w) => w is HubRowAction && w.label == 'Hoàn tác' && w.outlined,
+              ),
+            ),
+            findsWidgets,
             reason: '$size',
           );
           expect(t.takeException(), isNull, reason: '$size');

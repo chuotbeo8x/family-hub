@@ -1548,13 +1548,16 @@ void main() {
           insideLeftRegion(t, find.text(state.spaceTitle), scenario.sidebarWidth),
           findsOneWidget,
         );
-        for (final spaceLabel in ['Cá nhân', 'Gia đình', 'Dòng họ']) {
-          expect(
-            insideLeftRegion(t, find.text(spaceLabel), scenario.sidebarWidth),
-            findsWidgets,
-            reason: '$spaceLabel at ${scenario.size}',
-          );
-        }
+        // Ô không gian ghi loại không gian dưới tên (không còn 3 nút riêng).
+        expect(
+          insideLeftRegion(
+            t,
+            find.text(state.activeSpace.shortLabel),
+            scenario.sidebarWidth,
+          ),
+          findsWidgets,
+          reason: '${scenario.size}',
+        );
         for (final navLabel in [
           'Hôm nay',
           'Lịch',
@@ -1666,14 +1669,19 @@ void main() {
       await t.pumpAndSettle();
       expect(state.currentTabIndex, 0);
 
-      // Chuyen khong gian Ca nhan -> Dong ho khi da co Dong ho.
-      await t.tap(insideLeftRegion(t, find.text('Cá nhân'), 220.0).first);
-      await t.pumpAndSettle();
+      // Chuyen khong gian Ca nhan -> Dong ho qua o chon khong gian.
+      Future<void> pickSpace(AppSpace sp) async {
+        await t.tap(insideLeftRegion(t, find.text(state.spaceTitle), 220.0).first);
+        await t.pumpAndSettle();
+        await t.tap(find.byIcon(sp.icon).last);
+        await t.pumpAndSettle();
+      }
+
+      await pickSpace(AppSpace.personal);
       expect(state.activeSpace, AppSpace.personal);
       expect(state.spaceHubNavLabel, 'Cá nhân');
 
-      await t.tap(insideLeftRegion(t, find.text('Dòng họ'), 220.0).first);
-      await t.pumpAndSettle();
+      await pickSpace(AppSpace.clan);
       expect(state.activeSpace, AppSpace.clan);
       expect(state.spaceHubNavLabel, 'Dòng họ');
 
@@ -1694,7 +1702,7 @@ void main() {
     });
 
     testWidgets(
-        '1180x820: khi chua tham gia Dong ho (!hasClan), bam Dong ho tren sidebar mo SpacePicker thay vi bo qua guard',
+        '1180x820: khi chua tham gia Dong ho (!hasClan), o chon khong gian co loi vao Dong ho',
         (t) async {
       setViewport(t, const Size(1180, 820));
       final noClanState = FamilyHubState(
@@ -1710,7 +1718,8 @@ void main() {
       await t.pumpWidget(FamilyHubApp(initialState: noClanState));
       await t.pumpAndSettle();
 
-      await t.tap(insideLeftRegion(t, find.text('Dòng họ'), 220.0));
+      await t.tap(
+          insideLeftRegion(t, find.text(noClanState.spaceTitle), 220.0).first);
       await t.pumpAndSettle();
       expect(noClanState.activeSpace, AppSpace.family);
       expect(find.text('Chuyển không gian'), findsOneWidget);

@@ -1222,24 +1222,6 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
     );
   }
 
-  void _selectSpaceFromSidebar(
-    BuildContext context,
-    FamilyHubState state,
-    AppSpace space,
-  ) {
-    HubHaptics.selection();
-    final instances = state.spacesOfType(space);
-    if (instances.isEmpty || (space == AppSpace.clan && !state.hasClan)) {
-      _showSpacePicker(context, state);
-      return;
-    }
-    if (instances.length > 1 && state.activeSpace == space) {
-      _showSpacePicker(context, state);
-      return;
-    }
-    state.setSpace(space);
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
@@ -1777,8 +1759,6 @@ class _FamilyHubShellState extends State<_FamilyHubShell> {
               currentIndex: state.currentTabIndex,
               onTabSelected: (idx) => _handleTabSelected(state, idx),
               onOpenSpacePicker: () => _showSpacePicker(context, state),
-              onSpaceSelected: (sp) =>
-                  _selectSpaceFromSidebar(context, state, sp),
               onOpenInbox: () => _openInbox(context),
               onOpenSettings: () => _openSettings(context, 0),
               onTogglePrivacy: () => _togglePrivacyMode(context, state),
@@ -1839,7 +1819,6 @@ class _WideNavigationSidebar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTabSelected;
   final VoidCallback onOpenSpacePicker;
-  final ValueChanged<AppSpace> onSpaceSelected;
   final VoidCallback onOpenInbox;
   final VoidCallback onOpenSettings;
   final VoidCallback onTogglePrivacy;
@@ -1852,7 +1831,6 @@ class _WideNavigationSidebar extends StatelessWidget {
     required this.currentIndex,
     required this.onTabSelected,
     required this.onOpenSpacePicker,
-    required this.onSpaceSelected,
     required this.onOpenInbox,
     required this.onOpenSettings,
     required this.onTogglePrivacy,
@@ -1986,42 +1964,42 @@ class _WideNavigationSidebar extends StatelessWidget {
                                 ),
                                 const SizedBox(width: HubSpacing.xs),
                                 Expanded(
-                                  child: Text(
-                                    state.spaceTitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: HubFontSize.small,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppTheme.ink(context),
-                                      letterSpacing: -0.2,
-                                    ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        state.spaceTitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: HubFontSize.small,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppTheme.ink(context),
+                                          letterSpacing: -0.2,
+                                        ),
+                                      ),
+                                      Text(
+                                        state.activeSpace.shortLabel,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: HubFontSize.caption,
+                                          fontWeight: FontWeight.w600,
+                                          color: activeFg,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                                 Icon(
-                                  Icons.keyboard_arrow_down_rounded,
+                                  Icons.unfold_more_rounded,
                                   size: 18,
                                   color: AppTheme.muted(context),
                                 ),
                               ],
                             ),
-                          ),
-                        ),
-                        const SizedBox(height: HubSpacing.xs),
-                        Container(
-                          padding: const EdgeInsets.all(2),
-                          decoration: BoxDecoration(
-                            color: AppTheme.cardColor(context),
-                            borderRadius: HubRadius.xsAll,
-                            border: Border.all(color: AppTheme.border(context)),
-                          ),
-                          child: Row(
-                            children: [
-                              for (final sp in AppSpace.values)
-                                Expanded(
-                                  child: _buildSpaceButton(context, sp, dark),
-                                ),
-                            ],
                           ),
                         ),
                       ],
@@ -2233,45 +2211,6 @@ class _WideNavigationSidebar extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSpaceButton(BuildContext context, AppSpace sp, bool dark) {
-    final selected = state.activeSpace == sp;
-    final lockedClan = sp == AppSpace.clan && !state.hasClan;
-    final baseColor = sp.defaultColor;
-    final fg = _readableAccent(dark, baseColor);
-    return HubClickable(
-      borderRadius: BorderRadius.circular(6),
-      onTap: () => onSpaceSelected(sp),
-      child: AnimatedContainer(
-        duration: HubMotion.fast,
-        curve: HubMotion.curve,
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
-        decoration: BoxDecoration(
-          color: selected
-              ? baseColor.withValues(alpha: dark ? 0.24 : 0.14)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        alignment: Alignment.center,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            sp.shortLabel,
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: HubFontSize.caption,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-              color: selected
-                  ? fg
-                  : (lockedClan
-                      ? AppTheme.muted(context).withValues(alpha: 0.7)
-                      : AppTheme.muted(context)),
-            ),
-          ),
         ),
       ),
     );

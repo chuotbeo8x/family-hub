@@ -2671,37 +2671,12 @@ class _MedicineRow extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: HubSpacing.xs),
-                      Semantics(
-                        container: true,
-                        button: true,
-                        child: MouseRegion(
-                          cursor: SystemMouseCursors.click,
-                          child: GestureDetector(
-                            onTap: onToggle,
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 220),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: HubSpacing.sm,
-                                  vertical: HubSpacing.xs),
-                              decoration: BoxDecoration(
-                                color: dose.taken
-                                    ? AppTheme.tintEmerald(context)
-                                    : AppTheme.primaryEmerald,
-                                borderRadius: HubRadius.pillAll,
-                              ),
-                              child: Text(
-                                dose.taken ? 'Xong' : 'Đã uống',
-                                style: TextStyle(
-                                  fontSize: HubFontSize.caption,
-                                  fontWeight: FontWeight.w700,
-                                  color: dose.taken
-                                      ? AppTheme.onTintEmerald(context)
-                                      : Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+                      // Cùng kiểu nút với việc cần làm: chưa uống thì nút
+                      // nhạt "Đã uống"; uống rồi thì nút viền để hoàn tác.
+                      HubRowAction(
+                        label: dose.taken ? 'Hoàn tác' : 'Đã uống',
+                        outlined: dose.taken,
+                        onPressed: onToggle,
                       ),
                     ],
                   ),
