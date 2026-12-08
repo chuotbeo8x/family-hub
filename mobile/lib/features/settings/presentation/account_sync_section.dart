@@ -13,6 +13,7 @@ import '../../../core/widgets/hub_components.dart';
 import '../../onboarding/presentation/account_identity_sheets.dart'
     show requestNotificationPermissionAfterCloudJoin;
 import '../../onboarding/presentation/sign_in_screen.dart';
+import '../../onboarding/presentation/web_qr_login.dart';
 import 'space_leave_dialogs.dart';
 import 'space_leave_page.dart';
 
@@ -93,9 +94,7 @@ Future<void> reSignInExpiredSession(
     await cloud.auth.signOut().catchError((Object _) {});
   }
   if (!context.mounted) return;
-  final outcome = await Navigator.of(context).push<SignInOutcome>(
-    HubPageRoute<SignInOutcome>(builder: (_) => SignInScreen(auth: cloud.auth)),
-  );
+  final outcome = await pushSignInScreen(context, cloud.auth);
   final user = outcome?.user;
   if (user == null || !context.mounted) return;
   final expectedUid = state.authAccount.cloudUid;
@@ -396,16 +395,21 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     final choice = await showHubActionSheet<String>(
       context: context,
       title: 'Tài khoản',
-      actions: const [
-        HubSheetAction(
+      actions: [
+        if (!isWebBuild && cloud.webLogin != null)
+          const HubSheetAction('webLogin', 'Đăng nhập máy tính',
+              Icons.qr_code_scanner_rounded),
+        const HubSheetAction(
             'privacy', 'Chính sách riêng tư', Icons.privacy_tip_outlined),
-        HubSheetAction(
+        const HubSheetAction(
             'delete', 'Xoá tài khoản', Icons.person_remove_outlined,
             danger: true),
       ],
     );
     if (!mounted) return;
     switch (choice) {
+      case 'webLogin':
+        await approveWebLoginFromPhone(context, cloud.webLogin!);
       case 'privacy':
         await launchUrl(
           Uri.parse('https://gia-ky.web.app/chinh-sach'),

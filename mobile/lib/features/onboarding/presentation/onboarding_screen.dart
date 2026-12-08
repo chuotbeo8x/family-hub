@@ -18,6 +18,7 @@ import '../../settings/presentation/family_invite_section.dart';
 import 'account_identity_sheets.dart';
 import 'permission_primer_screen.dart';
 import 'sign_in_screen.dart';
+import 'web_qr_login.dart';
 
 /// Các bước của luồng bắt đầu (L-006, `docs/features/bat-dau-onboarding.md`).
 enum OnboardingStep {
@@ -83,9 +84,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _busySpinner = false;
   bool _confirmingBack = false;
 
+  /// Bản web: công tắc "chỉ đăng nhập bằng QR" (null: đang đọc).
+  bool? _webQrOnly;
+
   @override
   void initState() {
     super.initState();
+    if (isWebBuild) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        final v = await webQrLoginOnly(CloudScope.maybeOf(context));
+        if (mounted) setState(() => _webQrOnly = v);
+      });
+    }
     // App bị tắt giữa chừng sau khi đã tạo/vào nhà (đang ở bước Mời hoặc xin
     // quyền): mở lại thì vào thẳng nhà, không bắt làm lại.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -155,75 +166,89 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Future<void> _startCloudSignIn(CloudServices cloud, FamilyHubState state) =>
       _once(() async {
         HubHaptics.selection();
-        final navigator = Navigator.of(context);
         final outcome = await signInForCloudOutcome(context, cloud.auth);
         if (outcome == null || !mounted) return;
-
-        final FamilyMembership? found;
-        try {
-          found = await cloud.family.findFamily(outcome.user);
-        } catch (e) {
-          if (mounted) showHubSnackBar(context, cloudErrorMessage(e));
-          return;
-        }
-        if (!mounted) return;
-
-        if (found != null) {
-          try {
-            await cloud.family.enterFamily(outcome.user, found);
-          } catch (e) {
-            if (mounted) showHubSnackBar(context, cloudErrorMessage(e));
-            return;
-          }
-          var clanResumeFailed = false;
-          try {
-            await cloud.clan?.resumeClan(outcome.user);
-          } catch (_) {
-            clanResumeFailed = true;
-          }
-          if (!mounted) return;
-          state.completeOnboardingCloud();
-          // Máy mới của người đã có nhà: đăng ký nhận thông báo như cũ.
-          unawaited(requestNotificationPermissionAfterCloudJoin(cloud, state));
-          if (navigator.mounted) {
-            showHubSnackBar(
-              navigator.context,
-              clanResumeFailed
-                  ? 'Đã vào gia đình, nhưng chưa tải được dòng họ lúc này.'
-                  : 'Đã vào lại nhà ${found.familyName}',
-            );
-          }
-          return;
-        }
-
-        final bool hasClan;
-        try {
-          hasClan = await cloud.clan?.resumeClan(outcome.user) ?? false;
-        } catch (e) {
-          if (mounted) showHubSnackBar(context, cloudErrorMessage(e));
-          return;
-        }
-        if (!mounted) return;
-        if (hasClan) {
-          state.completeOnboardingCloud();
-          unawaited(requestNotificationPermissionAfterCloudJoin(cloud, state));
-          if (navigator.mounted) {
-            final clanName = state.spaceSettings(AppSpace.clan).name.trim();
-            showHubSnackBar(
-              navigator.context,
-              clanName.isNotEmpty
-                  ? 'Đã vào lại dòng họ $clanName'
-                  : 'Đã vào lại dòng họ',
-            );
-          }
-          return;
-        }
-
-        setState(() {
-          _cloudUser = outcome.user;
-          _step = OnboardingStep.choose;
-        });
+        await _continueAfterSignIn(cloud, state, outcome);
       });
+
+  /// Web đăng nhập xong bằng QR: đi tiếp như "Bắt đầu".
+  Future<void> _afterWebQr(
+          CloudServices cloud, FamilyHubState state, AuthUser user) =>
+      _once(() => _continueAfterSignIn(cloud, state, SignInOutcome(user)));
+
+  /// Đã đăng nhập: có nhà thì vào lại nhà, có họ thì vào lại họ, chưa có gì
+  /// thì sang bước chọn.
+  Future<void> _continueAfterSignIn(
+    CloudServices cloud,
+    FamilyHubState state,
+    SignInOutcome outcome,
+  ) async {
+    final navigator = Navigator.of(context);
+    final FamilyMembership? found;
+    try {
+      found = await cloud.family.findFamily(outcome.user);
+    } catch (e) {
+      if (mounted) showHubSnackBar(context, cloudErrorMessage(e));
+      return;
+    }
+    if (!mounted) return;
+
+    if (found != null) {
+      try {
+        await cloud.family.enterFamily(outcome.user, found);
+      } catch (e) {
+        if (mounted) showHubSnackBar(context, cloudErrorMessage(e));
+        return;
+      }
+      var clanResumeFailed = false;
+      try {
+        await cloud.clan?.resumeClan(outcome.user);
+      } catch (_) {
+        clanResumeFailed = true;
+      }
+      if (!mounted) return;
+      state.completeOnboardingCloud();
+      // Máy mới của người đã có nhà: đăng ký nhận thông báo như cũ.
+      unawaited(requestNotificationPermissionAfterCloudJoin(cloud, state));
+      if (navigator.mounted) {
+        showHubSnackBar(
+          navigator.context,
+          clanResumeFailed
+              ? 'Đã vào gia đình, nhưng chưa tải được dòng họ lúc này.'
+              : 'Đã vào lại nhà ${found.familyName}',
+        );
+      }
+      return;
+    }
+
+    final bool hasClan;
+    try {
+      hasClan = await cloud.clan?.resumeClan(outcome.user) ?? false;
+    } catch (e) {
+      if (mounted) showHubSnackBar(context, cloudErrorMessage(e));
+      return;
+    }
+    if (!mounted) return;
+    if (hasClan) {
+      state.completeOnboardingCloud();
+      unawaited(requestNotificationPermissionAfterCloudJoin(cloud, state));
+      if (navigator.mounted) {
+        final clanName = state.spaceSettings(AppSpace.clan).name.trim();
+        showHubSnackBar(
+          navigator.context,
+          clanName.isNotEmpty
+              ? 'Đã vào lại dòng họ $clanName'
+              : 'Đã vào lại dòng họ',
+        );
+      }
+      return;
+    }
+
+    setState(() {
+      _cloudUser = outcome.user;
+      _step = OnboardingStep.choose;
+    });
+  }
 
   Future<void> _startCloudSenior(CloudServices cloud, FamilyHubState state) =>
       _once(() async {
@@ -789,33 +814,70 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ),
         const SizedBox(height: HubSpacing.lg),
-        _primaryButton(
-          'Bắt đầu',
-          cloud != null
-              ? () => _startCloudSignIn(cloud, state)
-              : () => _openAboutYou(_AboutYouPurpose.solo),
-        ),
-        if (cloud != null) ...[
-          const SizedBox(height: HubSpacing.sm),
-          _OnboardingChoiceCard(
-            icon: Icons.elderly_rounded,
-            color: AppTheme.primaryEmerald,
-            title: 'Máy của ông bà',
-            subtitle:
-                'Nhập mã con cháu gửi. Chữ to, dễ bấm. Không cần mật khẩu.',
-            onTap: () => _startCloudSenior(cloud, state),
-          ),
-        ],
-        const SizedBox(height: HubSpacing.md),
-        Center(
-          child: TextButton.icon(
-            icon: const Icon(Icons.explore_outlined, size: 19),
-            label: hubButtonLabel('Dùng thử với dữ liệu mẫu'),
-            onPressed: () => _explore(state),
-          ),
-        ),
+        if (isWebBuild && cloud != null && _webQrOnly == null)
+          const Center(child: CircularProgressIndicator())
+        else if (isWebBuild &&
+            cloud != null &&
+            cloud.webLogin != null &&
+            _webQrOnly == true)
+          WebQrLoginPanel(
+            client: cloud.webLogin!,
+            auth: cloud.auth,
+            onSignedIn: (user) => _afterWebQr(cloud, state, user),
+          )
+        else
+          ..._welcomeActions(cloud, state),
       ],
     );
+  }
+
+  List<Widget> _welcomeActions(CloudServices? cloud, FamilyHubState state) {
+    final webQr = isWebBuild ? cloud?.webLogin : null;
+    return [
+      _primaryButton(
+        'Bắt đầu',
+        cloud != null
+            ? () => _startCloudSignIn(cloud, state)
+            : () => _openAboutYou(_AboutYouPurpose.solo),
+      ),
+      if (cloud != null) ...[
+        const SizedBox(height: HubSpacing.sm),
+        _OnboardingChoiceCard(
+          icon: Icons.elderly_rounded,
+          color: AppTheme.primaryEmerald,
+          title: 'Máy của ông bà',
+          subtitle: 'Nhập mã con cháu gửi. Chữ to, dễ bấm. Không cần mật khẩu.',
+          onTap: () => _startCloudSenior(cloud, state),
+        ),
+        if (webQr != null) ...[
+          const SizedBox(height: HubSpacing.sm),
+          _OnboardingChoiceCard(
+            icon: Icons.qr_code_2_rounded,
+            color: AppTheme.primaryEmerald,
+            title: 'Đăng nhập bằng điện thoại',
+            subtitle: 'Quét mã QR bằng app Gia Ký, không cần mật khẩu.',
+            onTap: () => _once(() async {
+              final outcome = await Navigator.of(context).push<SignInOutcome>(
+                HubPageRoute<SignInOutcome>(
+                  builder: (_) =>
+                      WebQrLoginScreen(client: webQr, auth: cloud.auth),
+                ),
+              );
+              if (outcome == null || !mounted) return;
+              await _continueAfterSignIn(cloud, state, outcome);
+            }, spinner: false),
+          ),
+        ],
+      ],
+      const SizedBox(height: HubSpacing.md),
+      Center(
+        child: TextButton.icon(
+          icon: const Icon(Icons.explore_outlined, size: 19),
+          label: hubButtonLabel('Dùng thử với dữ liệu mẫu'),
+          onPressed: () => _explore(state),
+        ),
+      ),
+    ];
   }
 
   Widget _buildChoose(BuildContext context, FamilyHubState state) {

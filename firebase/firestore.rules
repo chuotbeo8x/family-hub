@@ -723,6 +723,18 @@ service cloud.firestore {
       }
     }
 
+    // Cấu hình chung (vd. web chỉ đăng nhập bằng QR). Ai cũng đọc được,
+    // kể cả trước khi đăng nhập; chỉ sửa trong Firebase Console.
+    match /appConfig/{doc} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Phiên đăng nhập web bằng QR: chỉ Cloud Functions đọc, ghi.
+    match /webLogins/{id} {
+      allow read, write: if false;
+    }
+
     match /invites/{code} {
       allow read: if false;
 

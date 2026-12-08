@@ -132,6 +132,24 @@ describe('Người ngoài', () => {
   });
 });
 
+describe('Cấu hình chung và phiên đăng nhập web', () => {
+  it('ai cũng đọc được appConfig, kể cả chưa đăng nhập', async () => {
+    await assertSucceeds(getDoc(doc(anon(), 'appConfig/web')));
+    await assertSucceeds(getDoc(doc(db('stranger'), 'appConfig/web')));
+  });
+
+  it('không ai sửa được appConfig từ app', async () => {
+    await assertFails(setDoc(doc(db('admin'), 'appConfig/web'), { qrLoginOnly: false }));
+    await assertFails(setDoc(doc(anon(), 'appConfig/web'), { qrLoginOnly: false }));
+  });
+
+  it('phiên đăng nhập web chỉ máy chủ đụng vào', async () => {
+    await assertFails(getDoc(doc(anon(), 'webLogins/abc')));
+    await assertFails(getDoc(doc(db('admin'), 'webLogins/abc')));
+    await assertFails(setDoc(doc(db('admin'), 'webLogins/abc'), { status: 'approved', uid: 'admin' }));
+  });
+});
+
 describe('Thành viên', () => {
   it('đọc và ghi được tasks', async () => {
     const f = db('member');

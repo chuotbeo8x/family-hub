@@ -20,6 +20,7 @@ import 'cloud_vault_sync_service.dart';
 import 'invite_redeem_client.dart';
 import 'sos_alert_service.dart';
 import 'space_membership_client.dart';
+import 'web_login_client.dart';
 
 class CloudServices {
   const CloudServices({
@@ -34,6 +35,7 @@ class CloudServices {
     this.sosAlerts,
     this.media,
     this.vaultSync,
+    this.webLogin,
   });
 
   final AuthService auth;
@@ -47,6 +49,9 @@ class CloudServices {
   final SosAlertService? sosAlerts;
   final CloudMediaService? media;
   final CloudVaultSyncService? vaultSync;
+
+  /// Đăng nhập bản web bằng QR quét từ app.
+  final WebLoginClient? webLogin;
 
   Future<void> signOutAndClear() async {
     final uid = family.currentUidOrNull ?? auth.currentUser?.uid;

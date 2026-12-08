@@ -10,6 +10,7 @@ import '../../../core/cloud/space_membership_client.dart';
 import '../../../core/sync/remote_store.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/hub_components.dart';
+import 'web_qr_login.dart' show pushSignInScreen;
 
 /// Câu báo cho từng kết quả vào nhà bằng mã.
 String joinResultMessage(JoinResult result) => switch (result) {
@@ -61,12 +62,7 @@ Future<SignInOutcome?> signInForCloudOutcome(
 }) {
   final current = auth.currentUser;
   if (current != null) return Future.value(SignInOutcome(current));
-  return Navigator.of(context).push<SignInOutcome>(
-    HubPageRoute<SignInOutcome>(
-      builder: (_) =>
-          SignInScreen(auth: auth, initialRegister: initialRegister),
-    ),
-  );
+  return pushSignInScreen(context, auth, initialRegister: initialRegister);
 }
 
 /// Mở màn đăng nhập và trả tài khoản khi thành công.

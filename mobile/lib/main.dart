@@ -12,6 +12,7 @@ import 'core/cloud/cloud_scope.dart';
 import 'core/cloud/cloud_vault_sync_service.dart';
 import 'core/cloud/firebase_bootstrap.dart';
 import 'core/cloud/firebase_guard.dart';
+import 'core/cloud/web_login_client.dart';
 import 'core/cloud/invite_redeem_client.dart';
 import 'core/cloud/sos_alert_service.dart';
 import 'core/cloud/space_membership_client.dart';
@@ -120,6 +121,7 @@ Future<CloudServices> buildCloudServicesWith({
   StorageBackend? storageBackend,
   MediaLocalCache? mediaCache,
   CloudVaultSyncService? vaultSync,
+  WebLoginClient? webLogin,
   int vaultPbkdf2Iterations = VaultCryptoV2.defaultPbkdf2Iterations,
 }) async {
   await migrateSyncKeys(
@@ -245,6 +247,7 @@ Future<CloudServices> buildCloudServicesWith({
     sosAlerts: resolvedSosAlerts,
     media: resolvedMedia,
     vaultSync: resolvedVaultSync,
+    webLogin: webLogin,
   );
 }
 
@@ -263,6 +266,7 @@ Future<CloudServices?> _buildCloudServices(
     auth: FirebaseAuthService(),
     inviteClient: CloudFunctionsInviteClient(),
     membershipClient: CloudFunctionsMembershipClient(),
+    webLogin: CloudFunctionsWebLoginClient(),
     pushAdapter: FirebasePushMessagingAdapter(),
     storageBackend: FirebaseStorageBackend(),
     mediaCache: createPlatformMediaLocalCache(),
