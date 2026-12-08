@@ -9720,7 +9720,18 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     final userLat = lastUserLat ?? 21.0285;
     final userLng = lastUserLng ?? 105.8542;
 
-    // Gather deduplicated living people (excluding self & infants)
+    // Gather deduplicated living people (excluding self & infants).
+    // Quan hệ lấy theo thứ tự: tính từ cây gia phả (mình gọi người đó là
+    // gì), rồi quan hệ ghi tay. Người có tài khoản đồng bộ về thường không
+    // có quan hệ ghi tay, nên trước đây ông bà, bố mẹ có tài khoản không
+    // bao giờ được gợi ý hỏi thăm.
+    String treeRelation(String? personId) {
+      if (personId == null || personId.isEmpty) return '';
+      if (genealogy.findMember(personId) == null) return '';
+      final r = relativeRelationFor(personId, fallback: '');
+      return (r == 'Bản thân' || r == 'Họ hàng') ? '' : r;
+    }
+
     final people = <({
       String id,
       String name,
@@ -9731,39 +9742,86 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       AppSpace space,
       String note,
     })>[];
-    final seen = <String>{normalizeVietnamese(_userProfile.fullName)};
+    final indexByName = <String, int>{};
+    final selfNorm = normalizeVietnamese(_userProfile.fullName);
+    final selfIds = <String>{myPersonId, myClanPersonId}..remove('');
+
+    void addPerson({
+      required String id,
+      required String name,
+      required String relation,
+      required String phone,
+      required String province,
+      required String? birthDate,
+      required AppSpace space,
+      required String note,
+    }) {
+      final norm = normalizeVietnamese(name);
+      if (norm.isEmpty || norm == selfNorm) return;
+      final at = indexByName[norm];
+      if (at == null) {
+        indexByName[norm] = people.length;
+        people.add((
+          id: id,
+          name: name,
+          relation: relation,
+          phone: phone,
+          province: province,
+          birthDate: birthDate,
+          space: space,
+          note: note,
+        ));
+        return;
+      }
+      // Cùng một người ở nhiều nơi: bù chỗ còn trống thay vì bỏ qua.
+      final cur = people[at];
+      people[at] = (
+        id: cur.id,
+        name: cur.name,
+        relation: cur.relation.trim().isNotEmpty ? cur.relation : relation,
+        phone: cur.phone.trim().isNotEmpty ? cur.phone : phone,
+        province: cur.province.trim().isNotEmpty ? cur.province : province,
+        birthDate: (cur.birthDate ?? '').trim().isNotEmpty
+            ? cur.birthDate
+            : birthDate,
+        space: cur.space,
+        note: cur.note.trim().isNotEmpty ? cur.note : note,
+      );
+    }
 
     for (final sp in [AppSpace.family, AppSpace.clan]) {
       for (final m in spaceSettings(sp).members) {
-        final norm = normalizeVietnamese(m.name);
-        if (norm.isEmpty || !seen.add(norm)) continue;
         if (m.note.toLowerCase().contains('tháng tuổi')) continue;
-        people.add((
+        final pid = m.effectivePersonId;
+        if (selfIds.contains(pid)) continue;
+        final fromTree = treeRelation(pid);
+        addPerson(
           id: m.id,
           name: m.name,
-          relation: m.relation,
+          relation: fromTree.isNotEmpty ? fromTree : m.relation,
           phone: m.phone,
           province: m.province,
           birthDate: m.birthDate,
           space: sp,
           note: m.note,
-        ));
+        );
       }
     }
     for (final gm in genealogy.members) {
-      if (!gm.isAlive || gm.side == 'SELF') continue;
-      final norm = normalizeVietnamese(gm.name);
-      if (norm.isEmpty || !seen.add(norm)) continue;
-      people.add((
+      if (!gm.isAlive || gm.side == 'SELF' || selfIds.contains(gm.id)) {
+        continue;
+      }
+      final fromTree = treeRelation(gm.id);
+      addPerson(
         id: 'gen_${gm.id}',
         name: gm.name,
-        relation: gm.relation,
+        relation: fromTree.isNotEmpty ? fromTree : gm.relation,
         phone: gm.phone,
         province: gm.province,
         birthDate: gm.birthDate,
         space: AppSpace.clan,
         note: gm.branch,
-      ));
+      );
     }
 
     final results = <CareSuggestion>[];
