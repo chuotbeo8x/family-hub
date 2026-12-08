@@ -123,6 +123,86 @@ export interface RedeemSeniorInviteResult {
   memberName?: string;
 }
 
+export interface PreviewFamilyInviteInput {
+  code?: unknown;
+}
+
+export interface PreviewFamilyInviteResult {
+  status: 'ok' | 'notFound' | 'expired' | 'used' | 'senior' | 'alreadyMember';
+  familyName?: string;
+  adminName?: string;
+  targetName?: string;
+}
+
+/**
+ * Xem trước mã mời gia đình trước khi vào nhà (L-006). Chỉ đọc, không ghi gì.
+ * Chỉ trả tên nhà, tên người tạo mã và tên hồ sơ đã gắn; không bao giờ trả
+ * danh sách người trong nhà. Mã không dùng được thì chỉ trả trạng thái.
+ */
+export const previewFamilyInvite = onCall<
+  PreviewFamilyInviteInput,
+  Promise<PreviewFamilyInviteResult>
+>({ region: 'asia-southeast1' }, async (request) => {
+  ensureApp();
+  const uid = request.auth?.uid;
+  if (!uid) {
+    throw new HttpsError(
+      'unauthenticated',
+      'Cần đăng nhập trước khi dùng mã mời.',
+    );
+  }
+
+  const code = normalizeCode(request.data?.code);
+  if (!isValidDocId(code)) {
+    return { status: 'notFound' };
+  }
+  const db = getFirestore();
+  const inviteSnap = await db.doc(`invites/${code}`).get();
+  if (!inviteSnap.exists) {
+    return { status: 'notFound' };
+  }
+  const invite = inviteSnap.data() ?? {};
+  const familyId = cleanString(invite.familyId);
+  if (!isValidDocId(familyId)) {
+    return { status: 'notFound' };
+  }
+  const createdBy = cleanString(invite.createdBy);
+  const [familySnap, memberSnap, adminSnap] = await Promise.all([
+    db.doc(`families/${familyId}`).get(),
+    db.doc(`families/${familyId}/members/${uid}`).get(),
+    isValidDocId(createdBy)
+      ? db.doc(`families/${familyId}/members/${createdBy}`).get()
+      : Promise.resolve(null),
+  ]);
+  if (!familySnap.exists) {
+    return { status: 'notFound' };
+  }
+  const rawFamilyName = cleanString(familySnap.data()?.name);
+  const familyName = rawFamilyName.length > 0 ? rawFamilyName : 'Gia đình';
+
+  if (memberSnap.exists) {
+    return { status: 'alreadyMember', familyName };
+  }
+  if (invite.presetLevel === 'senior') {
+    return { status: 'senior' };
+  }
+  if (isInviteExpired(invite, Date.now())) {
+    return { status: 'expired' };
+  }
+  const uses = typeof invite.uses === 'number' ? invite.uses : -1;
+  const maxUses = typeof invite.maxUses === 'number' ? invite.maxUses : 0;
+  if (uses < 0 || maxUses <= 0 || uses >= maxUses) {
+    return { status: 'used' };
+  }
+
+  const result: PreviewFamilyInviteResult = { status: 'ok', familyName };
+  const adminName = cleanString(adminSnap?.data()?.name);
+  if (adminName.length > 0) result.adminName = adminName;
+  const targetName = cleanString(invite.targetName);
+  if (targetName.length > 0) result.targetName = targetName;
+  return result;
+});
+
 export const redeemFamilyInvite = onCall<
   RedeemFamilyInviteInput,
   Promise<RedeemFamilyInviteResult>
@@ -240,11 +320,19 @@ export const redeemFamilyInvite = onCall<
     }
 
     const targetPersonId = cleanString(invite.targetPersonId);
-    const resolvedPersonId = isValidDocId(targetPersonId)
-      ? targetPersonId
-      : fallbackPersonId.length > 0
-        ? fallbackPersonId
-        : `p_self_${nowMs}`;
+    // Hồ sơ gắn sẵn đã có tài khoản khác nối vào thì không nối thêm (L-006):
+    // tạo người mới thay vì để hai tài khoản dùng chung một hồ sơ.
+    const targetTaken =
+      isValidDocId(targetPersonId) &&
+      membersSnap.docs.some(
+        (d) => d.id !== uid && cleanString(d.data()?.personId) === targetPersonId,
+      );
+    const resolvedPersonId =
+      isValidDocId(targetPersonId) && !targetTaken
+        ? targetPersonId
+        : fallbackPersonId.length > 0
+          ? fallbackPersonId
+          : `p_self_${nowMs}`;
     const level = 'member';
 
     tx.update(inviteRef, {

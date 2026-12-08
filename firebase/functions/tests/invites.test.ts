@@ -4,6 +4,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import functionsTest from 'firebase-functions-test';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import {
+  previewFamilyInvite,
   redeemClanInvite,
   redeemFamilyInvite,
   redeemSeniorInvite,
@@ -22,6 +23,7 @@ const db = getFirestore();
 const callRedeemFamily = fft.wrap(redeemFamilyInvite);
 const callRedeemClan = fft.wrap(redeemClanInvite);
 const callRedeemSenior = fft.wrap(redeemSeniorInvite);
+const callPreviewFamily = fft.wrap(previewFamilyInvite);
 
 function makeRequest<T>(data: T, uid?: string, displayName = 'Người Thử') {
   return {
@@ -472,5 +474,121 @@ describe('Cloud Functions invites.ts', () => {
 
     expect((await db.doc('invites/SENONLY').get()).data()?.uses).toBe(0);
     expect((await db.doc('families/F1/members/u_joiner').get()).exists).toBe(false);
+  });
+  async function seedPreviewFamily(now: number): Promise<void> {
+    await db.doc('families/F1').set({ name: 'Nhà Thử', createdBy: 'u_admin' });
+    await db.doc('families/F1/members/u_admin').set({
+      personId: 'p_admin',
+      name: 'Nguyễn Hùng',
+      level: 'admin',
+      joinedAt: new Date(now).toISOString(),
+    });
+    await db.doc('families/F1/members/u_mem').set({
+      personId: 'p_mem',
+      name: 'Bí mật',
+      level: 'member',
+      joinedAt: new Date(now).toISOString(),
+    });
+    const base = {
+      familyId: 'F1',
+      createdBy: 'u_admin',
+      expiresAt: new Date(now + DAY).toISOString(),
+      expiresAtMs: now + DAY,
+      maxUses: 5,
+      uses: 0,
+      presetLevel: 'member',
+    };
+    await db.doc('invites/GOOD11').set(base);
+    await db.doc('invites/LAN111').set({
+      ...base,
+      maxUses: 1,
+      targetPersonId: 'p_lan',
+      targetName: 'Lan',
+    });
+    await db.doc('invites/OLD111').set({
+      ...base,
+      expiresAt: new Date(now - 1000).toISOString(),
+      expiresAtMs: now - 1000,
+    });
+    await db.doc('invites/FULL11').set({ ...base, maxUses: 1, uses: 1 });
+    await db.doc('invites/SEN111').set({ ...base, presetLevel: 'senior' });
+  }
+
+  test('previewFamilyInvite cần đăng nhập', async () => {
+    await expect(callPreviewFamily(makeRequest({ code: 'GOOD11' }))).rejects.toMatchObject({
+      code: 'unauthenticated',
+    });
+  });
+
+  test('previewFamilyInvite mã hợp lệ trả tên nhà, tên quản trị, không ghi gì', async () => {
+    await seedPreviewFamily(Date.now());
+    const res = await callPreviewFamily(makeRequest({ code: ' good11 ' }, 'u_new'));
+    expect(res).toEqual({ status: 'ok', familyName: 'Nhà Thử', adminName: 'Nguyễn Hùng' });
+    expect(JSON.stringify(res)).not.toContain('Bí mật');
+    expect((await db.doc('invites/GOOD11').get()).data()?.uses).toBe(0);
+    expect((await db.doc('families/F1/members/u_new').get()).exists).toBe(false);
+    expect((await db.doc('users/u_new').get()).exists).toBe(false);
+  });
+
+  test('previewFamilyInvite mã gắn hồ sơ trả targetName', async () => {
+    await seedPreviewFamily(Date.now());
+    expect(await callPreviewFamily(makeRequest({ code: 'LAN111' }, 'u_new'))).toEqual({
+      status: 'ok',
+      familyName: 'Nhà Thử',
+      adminName: 'Nguyễn Hùng',
+      targetName: 'Lan',
+    });
+  });
+
+  test('previewFamilyInvite mã sai, hết hạn, hết lượt, senior chỉ trả trạng thái', async () => {
+    await seedPreviewFamily(Date.now());
+    expect(await callPreviewFamily(makeRequest({ code: 'NOPE99' }, 'u_new'))).toEqual({
+      status: 'notFound',
+    });
+    expect(await callPreviewFamily(makeRequest({ code: 'A/B' }, 'u_new'))).toEqual({
+      status: 'notFound',
+    });
+    expect(await callPreviewFamily(makeRequest({ code: 'OLD111' }, 'u_new'))).toEqual({
+      status: 'expired',
+    });
+    expect(await callPreviewFamily(makeRequest({ code: 'FULL11' }, 'u_new'))).toEqual({
+      status: 'used',
+    });
+    expect(await callPreviewFamily(makeRequest({ code: 'SEN111' }, 'u_new'))).toEqual({
+      status: 'senior',
+    });
+  });
+
+  test('previewFamilyInvite người đã ở nhà đó trả alreadyMember kèm tên nhà', async () => {
+    await seedPreviewFamily(Date.now());
+    expect(await callPreviewFamily(makeRequest({ code: 'FULL11' }, 'u_mem'))).toEqual({
+      status: 'alreadyMember',
+      familyName: 'Nhà Thử',
+    });
+  });
+
+  test('redeemFamilyInvite mã gắn hồ sơ chưa ai nối thì nối vào đúng hồ sơ', async () => {
+    await seedPreviewFamily(Date.now());
+    const res = await callRedeemFamily(
+      makeRequest({ code: 'LAN111', personId: 'p_fb', displayName: 'Lan' }, 'u_lan'),
+    );
+    expect(res).toMatchObject({ status: 'joined', personId: 'p_lan' });
+  });
+
+  test('redeemFamilyInvite không nối tài khoản thứ hai vào hồ sơ đã có người nối', async () => {
+    const now = Date.now();
+    await seedPreviewFamily(now);
+    await db.doc('families/F1/members/u_lan_old').set({
+      personId: 'p_lan',
+      name: 'Lan',
+      level: 'member',
+      joinedAt: new Date(now).toISOString(),
+    });
+    const res = await callRedeemFamily(
+      makeRequest({ code: 'LAN111', personId: 'p_fb', displayName: 'Người khác' }, 'u_other'),
+    );
+    expect(res).toMatchObject({ status: 'joined', personId: 'p_fb' });
+    const member = await db.doc('families/F1/members/u_other').get();
+    expect(member.data()?.personId).toBe('p_fb');
   });
 });
