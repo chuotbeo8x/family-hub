@@ -24,6 +24,18 @@ import '../../notebook/presentation/tasks_plans_views.dart'
 import '../../vehicles/presentation/vehicle_screens.dart' show openVehicle;
 
 /// Tab 1: Hôm Nay — Xem tổng hợp tất cả không gian trong ngày (có bộ lọc nhanh).
+/// Ngày có giỗ, lễ, mùng 1, rằm hay tiết khí: khung chào chỉ đổi màu lễ
+/// tới giờ này (lúc thắp hương buổi sáng), sau đó về màu theo buổi.
+const heroFestiveUntilHour = 10;
+
+/// Khung chào trên Hôm nay có dùng màu ngày lễ không.
+bool heroIsFestive({
+  required List<VietnameseCalendarMarker> markers,
+  required bool isAnniversaryToday,
+  required int hour,
+}) =>
+    (isAnniversaryToday || markers.isNotEmpty) && hour < heroFestiveUntilHour;
+
 class TodayScreen extends StatefulWidget {
   final ScrollController? scrollController;
   const TodayScreen({super.key, this.scrollController});
@@ -85,8 +97,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 HubGap.xs,
                 Text(
                   'Cho phép vị trí để xem thời tiết đúng chỗ và khoảng cách tới người thân.',
-                  style: HubText.body(ctx)
-                      .copyWith(color: AppTheme.muted(ctx)),
+                  style: HubText.body(ctx).copyWith(color: AppTheme.muted(ctx)),
                 ),
                 HubGap.lg,
                 FilledButton(
@@ -106,6 +117,7 @@ class _TodayScreenState extends State<TodayScreen> {
       await state.setLocationConsent(allow ?? false);
     });
   }
+
   // Rebuilt when the width changes so the current card lines up with the
   // page margins and both neighbours peek in (see _carePager).
   PageController _carePageCtrl = PageController(viewportFraction: 0.96);
@@ -193,7 +205,8 @@ class _TodayScreenState extends State<TodayScreen> {
       saveLabel: 'Gửi hộp thư',
       accentColor: AppTheme.loveRose,
       extraBottomActions: (pageCtx, setFormState) => [
-        if (suggestion.phone.isNotEmpty && PlatformCapabilities.canCallPhoneDirect)
+        if (suggestion.phone.isNotEmpty &&
+            PlatformCapabilities.canCallPhoneDirect)
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(double.infinity, 48),
@@ -209,7 +222,8 @@ class _TodayScreenState extends State<TodayScreen> {
                 suggestionId: suggestion.id,
               );
               Navigator.of(pageCtx).pop();
-              await NativeActionsService.sendSms(suggestion.phone, msgCtrl.text);
+              await NativeActionsService.sendSms(
+                  suggestion.phone, msgCtrl.text);
             },
           ),
       ],
@@ -355,7 +369,8 @@ class _TodayScreenState extends State<TodayScreen> {
               child: TextButton.icon(
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: HubSpacing.xs),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: HubSpacing.xs),
                 ),
                 icon: const Icon(Icons.restore_rounded, size: 16),
                 label: const Text('Hiện lại người đã ẩn'),
@@ -481,7 +496,8 @@ class _TodayScreenState extends State<TodayScreen> {
                             if (c.phone.isNotEmpty) ...[
                               Expanded(
                                 child: OutlinedButton.icon(
-                                  icon: const Icon(Icons.call_rounded, size: 16),
+                                  icon:
+                                      const Icon(Icons.call_rounded, size: 16),
                                   label: hubButtonLabel('Gọi'),
                                   onPressed: () {
                                     state.markCareContacted(c.personId);
@@ -519,7 +535,8 @@ class _TodayScreenState extends State<TodayScreen> {
                               },
                             ),
                             ActionChip(
-                              avatar: const Icon(Icons.snooze_rounded, size: 15),
+                              avatar:
+                                  const Icon(Icons.snooze_rounded, size: 15),
                               label: const Text('Nhắc sau 3 ngày',
                                   style:
                                       TextStyle(fontSize: HubFontSize.caption)),
@@ -778,7 +795,8 @@ class _TodayScreenState extends State<TodayScreen> {
                   else
                     for (final d in liveDoses) ...[
                       SoftSurfaceCard(
-                        padding: const EdgeInsets.fromLTRB(HubSpacing.sm, HubSpacing.sm, HubSpacing.xs, HubSpacing.sm),
+                        padding: const EdgeInsets.fromLTRB(HubSpacing.sm,
+                            HubSpacing.sm, HubSpacing.xs, HubSpacing.sm),
                         onTap: () {
                           Navigator.pop(ctx);
                           showMedicineDetail(context, state, d);
@@ -883,7 +901,8 @@ class _TodayScreenState extends State<TodayScreen> {
         );
       },
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: HubSpacing.md, vertical: HubSpacing.sm),
+        padding: const EdgeInsets.symmetric(
+            horizontal: HubSpacing.md, vertical: HubSpacing.sm),
         child: Row(
           children: [
             SoftIconBadge(
@@ -979,7 +998,8 @@ class _TodayScreenState extends State<TodayScreen> {
     final canChi = VietnameseLunarCalendar.getCanChiYear(todayLunar.year);
     final auspicious = VietnameseLunarCalendar.getAuspiciousHours(todaySolar);
     final solarTerm = VietnameseLunarCalendar.getSolarTerm(todaySolar);
-    final culturalMarkers = VietnameseLunarCalendar.getCulturalMarkersForDate(now);
+    final culturalMarkers =
+        VietnameseLunarCalendar.getCulturalMarkersForDate(now);
     final primaryMarker =
         culturalMarkers.isNotEmpty ? culturalMarkers.first : null;
     final matchingHeritage = primaryMarker?.heritageKeyword != null
@@ -993,9 +1013,8 @@ class _TodayScreenState extends State<TodayScreen> {
     final todayAll = state.todayUnifiedItems(spaceFilter: _spaceFilter);
     // Tasks have their own "Việc hôm nay" section, so the schedule list
     // shows everything else (events, bills, anniversaries, health…).
-    final todaySchedule = todayAll
-        .where((i) => i.sourceType != CalendarSourceType.task)
-        .toList();
+    final todaySchedule =
+        todayAll.where((i) => i.sourceType != CalendarSourceType.task).toList();
     // Overdue one-time tasks first, then by time.
     final rawTodayTasks = state.todayTasks(spaceFilter: _spaceFilter)
       ..sort((a, b) {
@@ -1012,16 +1031,16 @@ class _TodayScreenState extends State<TodayScreen> {
     final upcomingSchedule =
         state.upcomingUnifiedItems(days: 7, spaceFilter: _spaceFilter);
 
-    final nextAnniversary = (_spaceFilter == null || _spaceFilter == AppSpace.clan)
-        ? state.getNextAnniversary(now)
-        : null;
+    final nextAnniversary =
+        (_spaceFilter == null || _spaceFilter == AppSpace.clan)
+            ? state.getNextAnniversary(now)
+            : null;
     final totalMeds = filteredMeds.length;
     final takenMeds = filteredMeds.where((d) => d.taken).length;
     final pendingCare = filteredCare.where((c) => !c.contacted).length;
-    final pendingCount =
-        (totalMeds - takenMeds) +
-            pendingCare +
-            todayAll.where(isActionableCalendarItem).length;
+    final pendingCount = (totalMeds - takenMeds) +
+        pendingCare +
+        todayAll.where(isActionableCalendarItem).length;
 
     final careCards = filteredCare.take(5).toList();
     if (_carePageIdx >= careCards.length && careCards.isNotEmpty) {
@@ -1030,21 +1049,46 @@ class _TodayScreenState extends State<TodayScreen> {
 
     // Dynamic Hero Theme (Event / Weather / Time of Day)
     final userWeather = state.currentUserWeather;
-    final isAnnivToday = nextAnniversary != null && nextAnniversary.daysUntil == 0;
-    final isFestive = primaryMarker != null || isAnnivToday;
+    final isAnnivToday =
+        nextAnniversary != null && nextAnniversary.daysUntil == 0;
+    final isFestive = heroIsFestive(
+      markers: culturalMarkers,
+      isAnniversaryToday: isAnnivToday,
+      hour: now.hour,
+    );
     final isSevereWeather = userWeather != null && userWeather.isSevere;
     final season = state.activeSeasonalTheme;
     final List<Color> heroGradient = season.isActive
         ? season.heroGradient
         : (isFestive
-            ? const [Color(0xFF7C2D12), AppTheme.primaryAmberDark, Color(0xFF9F1239)]
+            ? const [
+                Color(0xFF7C2D12),
+                AppTheme.primaryAmberDark,
+                Color(0xFF9F1239)
+              ]
             : (isSevereWeather
-                ? const [AppTheme.primaryDeepPine, Color(0xFF1E3A5F), AppTheme.inkBody]
+                ? const [
+                    AppTheme.primaryDeepPine,
+                    Color(0xFF1E3A5F),
+                    AppTheme.inkBody
+                  ]
                 : (now.hour >= 5 && now.hour < 12
-                    ? const [Color(0xFF064E3B), AppTheme.primaryEmeraldDark, AppTheme.accentSky]
+                    ? const [
+                        Color(0xFF064E3B),
+                        AppTheme.primaryEmeraldDark,
+                        AppTheme.accentSky
+                      ]
                     : (now.hour >= 12 && now.hour < 18
-                        ? const [AppTheme.primaryDeepPine, AppTheme.royalIndigo, AppTheme.accentSky]
-                        : const [AppTheme.primaryDeepPine, AppTheme.inkPrimary, Color(0xFF0F5E59)]))));
+                        ? const [
+                            AppTheme.primaryDeepPine,
+                            AppTheme.royalIndigo,
+                            AppTheme.accentSky
+                          ]
+                        : const [
+                            AppTheme.primaryDeepPine,
+                            AppTheme.inkPrimary,
+                            Color(0xFF0F5E59)
+                          ]))));
     final timeGreeting = now.hour < 11
         ? 'Chào buổi sáng'
         : (now.hour < 14
@@ -1062,10 +1106,10 @@ class _TodayScreenState extends State<TodayScreen> {
         )
         .toList();
     final pendingInvitations = state.pendingInvitationsForMe();
-    final showKitchen =
-        (_spaceFilter == null || _spaceFilter == AppSpace.family) &&
-            (state.isModuleEnabled(OptionalModule.mealPlan, AppSpace.family) ||
-                state.isModuleEnabled(OptionalModule.shopping, AppSpace.family));
+    final showKitchen = (_spaceFilter == null ||
+            _spaceFilter == AppSpace.family) &&
+        (state.isModuleEnabled(OptionalModule.mealPlan, AppSpace.family) ||
+            state.isModuleEnabled(OptionalModule.shopping, AppSpace.family));
 
     Widget buildHeroBanner() => RepaintBoundary(
           child: AnimatedContainer(
@@ -1590,7 +1634,8 @@ class _TodayScreenState extends State<TodayScreen> {
                     onTap: () {
                       HubHaptics.selection();
                       if (nextAnniversary == null) {
-                        state.openCalendarWithIntent(spaceFilter: AppSpace.clan);
+                        state.openCalendarWithIntent(
+                            spaceFilter: AppSpace.clan);
                         return;
                       }
                       final dt = nextAnniversary.solarDate.toDateTime();
@@ -2032,9 +2077,7 @@ class _TodayScreenState extends State<TodayScreen> {
               padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
               child: Column(
                 children: [
-                  for (var i = 0;
-                      i < upcomingSchedule.take(4).length;
-                      i++) ...[
+                  for (var i = 0; i < upcomingSchedule.take(4).length; i++) ...[
                     if (i > 0)
                       Divider(
                         height: 1,
@@ -2363,7 +2406,8 @@ class _TodayScreenState extends State<TodayScreen> {
                           alignment: Alignment.centerLeft,
                           child: _buildWideSpaceFilter(context, state),
                         ),
-                        if (_spaceFilter == AppSpace.clan && !state.hasClan) ...[
+                        if (_spaceFilter == AppSpace.clan &&
+                            !state.hasClan) ...[
                           const SizedBox(height: HubSpacing.sm),
                           const ClanStartPanel(),
                         ],
