@@ -1,7 +1,7 @@
 # Đặc tả: Luồng bắt đầu mới (L-006)
 
 - **Ngày:** 08/12/2026.
-- **Trạng thái:** Bản nháp, chờ người dùng duyệt.
+- **Trạng thái:** Đã duyệt 08/12/2026 (đồng ý cả 4 đề xuất ở mục 6). Kế hoạch làm: `docs/superpowers/plans/2026-12-08-luong-bat-dau.md`.
 - **Liên quan:** L-006 (sổ lỗi), L-002 (xin quyền), L-003 (ảnh Google), DEC-001/003 (dòng họ, vào họ bằng mã).
 
 ## 1. Vì sao làm lại
@@ -232,7 +232,7 @@ Hiện sau lần đầu vào nhà, hoặc sau "Dùng một mình trước". Ch�
 5. Màn xin quyền chỉ hiện quyền chưa trả lời; "Để sau" không làm hỏng gì.
 6. Toàn bộ test qua; ảnh 390px của các màn ngoài luồng bắt đầu không đổi.
 
-## 6. Cần bạn chốt
+## 6. Đã chốt (08/12/2026: đồng ý cả 4 đề xuất)
 
 1. **Mời người thân ngay sau khi tạo nhà:** để một màn riêng như mục 3.4 (đề xuất), hay bỏ hẳn, mời sau trong Cài đặt?
 2. **Người được mời tự chọn "Bạn là ai trong nhà này":** đồng ý cách an toàn ở mục 3.5 là người mời gắn sẵn hồ sơ (đề xuất), hay vẫn muốn người vào tự chọn và chấp nhận lộ danh sách người trong nhà cho người cầm mã?
