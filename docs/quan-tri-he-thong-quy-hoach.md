@@ -87,7 +87,44 @@ Mỗi trang chi tiết chia thành các khung. Chức năng mới thêm thành k
 
 **Quyền:** khi có nhiều quản trị viên, mỗi lệnh khai báo vai trò tối thiểu: toàn quyền, hỗ trợ hoặc chỉ xem.
 
-## 5. Việc làm ngay nếu duyệt khung này
+## 5. Tải dữ liệu và phân trang
+
+Không bao giờ tải cả cục. Mỗi lần chỉ đọc đúng một trang.
+
+### Vấn đề của bản đầu
+
+- Tìm và Tổng quan đọc **toàn bộ** tài khoản đăng nhập (Firebase Auth không tìm theo tên được), rồi lọc trong bộ nhớ.
+- Tìm nhà và họ đọc tối đa 500 nhà, 500 họ, rồi đếm thành viên từng cái.
+- Có 10.000 người thì mỗi lần gõ tìm mất nhiều giây và tốn lượt đọc.
+
+### Cách làm: bảng chỉ mục riêng cho trang quản trị
+
+- **Hai bảng mới, chỉ máy chủ đọc và ghi được:**
+  - `adminUsers/{uid}`: tên, email, trạng thái khoá, cách đăng nhập, ngày tạo, lần hoạt động cuối, mã nhà, mã họ.
+  - `adminSpaces/{loại}_{mã}`: loại (nhà hay họ), tên, số thành viên, số quản trị, gói, ngày hết hạn.
+- **Mỗi dòng có sẵn khoá tìm** là các tiền tố của từng chữ, đã bỏ dấu. Ví dụ "Nhà Lan" có các khoá: n, nh, nha, l, la, lan. Tìm là truy vấn thẳng trên khoá, không lọc trong bộ nhớ.
+- **Tự cập nhật:**
+  - đổi nhà hay họ, mở app: cập nhật dòng người;
+  - thêm, bớt, đổi vai trò thành viên, đổi tên nhà: cập nhật dòng nhà hoặc họ;
+  - khoá, xoá, đổi gói ở trang quản trị: cập nhật ngay.
+- **Dựng lại chỉ mục:** nút ở Hệ thống > Dữ liệu tìm kiếm. Dùng lần đầu, hoặc khi nghi bị lệch. Chạy từng đợt 500 người, có thanh tiến độ, dừng giữa chừng thì chạy tiếp được.
+
+### Quy tắc phân trang
+
+- **Mỗi trang 25 dòng.** Cuối bảng có nút "Tải thêm" và dòng "Đang xem 25 trên 1.240".
+- **Phân trang bằng con trỏ** (dòng cuối của trang trước), không dùng số trang, nên trang sau vẫn nhanh dù dữ liệu lớn.
+- **Tổng số dùng phép đếm của Firestore**, không đọc từng dòng.
+- **Áp dụng cho:**
+  - kết quả tìm (từng loại);
+  - danh sách lọc: Đang khoá, Chưa có quản trị;
+  - thành viên của một nhà hoặc họ;
+  - Nhật ký.
+- **Tab "Tất cả" ở trang Tìm:** mỗi loại chỉ lấy 5 dòng đầu và tổng số, kèm link "Xem tất cả" sang tab của loại đó.
+- **Tổng quan:** chỉ dùng phép đếm.
+- **Mục "liên quan"** (dòng họ của một nhà, các nhà trong một họ): truy vấn bảng chỉ mục theo mã nhà hoặc mã họ, chỉ lấy trường cần. Có giới hạn trên. Họ quá lớn thì ghi rõ "tính trên 5.000 người đầu".
+- **Mọi truy vấn sắp theo một trường cố định** (lần hoạt động cuối, hoặc tên đã bỏ dấu) và có chỉ mục Firestore khai báo trong `firestore.indexes.json`.
+
+## 6. Việc làm ngay nếu duyệt khung này
 
 1. Thanh bên chia nhóm theo bảng trên. Chỉ hiện mục đã có: Tổng quan, Tìm, Cấu hình > Đăng nhập, Hệ thống > Nhật ký.
 2. Chuyển công tắc QR từ Tổng quan sang Cấu hình > Đăng nhập.
@@ -95,3 +132,6 @@ Mỗi trang chi tiết chia thành các khung. Chức năng mới thêm thành k
 4. Trang Tìm có lọc: Tất cả, Người, Nhà, Dòng họ, Đang khoá.
 5. Tổng quan thêm khung "Cần xử lý" với thứ đã có dữ liệu: nhà hoặc họ không còn quản trị, tài khoản đang khoá.
 6. Mục bên trái khai báo theo danh sách để sau này chỉ thêm dòng.
+7. Bảng chỉ mục, tự cập nhật, nút dựng lại, phân trang như mục 5.
+
+Địa chỉ riêng cho từng trang (việc 3) làm ở đợt sau, vì cần đổi cách điều hướng của cả trang.
