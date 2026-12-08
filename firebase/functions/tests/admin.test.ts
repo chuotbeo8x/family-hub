@@ -102,6 +102,37 @@ describe('systemAdmin: trang quản trị hệ thống', () => {
     await db.doc('clans/C1').set({ name: 'Họ Nguyễn' });
   });
 
+  test('một ô tìm: người, nhà, họ; không dấu vẫn khớp; nhà và họ nối qua người', async () => {
+    await db.doc('clans/C1/members/lan').set({ name: 'Lan', level: 'member' });
+    await db.doc('users/lan').set({ familyId: 'F1', clanId: 'C1' });
+
+    const r = await call('boss', { action: 'search', query: 'nha lan' });
+    expect((r.families as Array<{ id: string }>).map((f) => f.id)).toEqual(['F1']);
+    expect((r.families as Array<{ memberCount: number }>)[0].memberCount).toBe(2);
+    expect(r.users).toEqual([]);
+
+    const byClan = await call('boss', { action: 'search', query: 'nguyen' });
+    expect((byClan.clans as Array<{ id: string }>).map((c) => c.id)).toEqual(['C1']);
+
+    const person = await call('boss', { action: 'search', query: 'lan@example.com' });
+    expect(person.users).toEqual([
+      expect.objectContaining({ uid: 'lan', familyId: 'F1', familyName: 'Nhà Lan', clanId: 'C1', clanName: 'Họ Nguyễn' }),
+    ]);
+
+    const all = await call('boss', { action: 'search', query: '' });
+    expect(all.userTotal).toBe(3);
+    expect(all.familyTotal).toBe(1);
+    expect(all.clanTotal).toBe(1);
+
+    const fam = await call('boss', { action: 'getSpace', kind: 'families', id: 'F1' });
+    expect(fam.related).toEqual([{ kind: 'clans', id: 'C1', name: 'Họ Nguyễn', count: 1 }]);
+    expect(fam.members).toEqual(
+      expect.arrayContaining([expect.objectContaining({ uid: 'lan', email: 'lan@example.com' })]),
+    );
+    const clan = await call('boss', { action: 'getSpace', kind: 'clans', id: 'C1' });
+    expect(clan.related).toEqual([{ kind: 'families', id: 'F1', name: 'Nhà Lan', count: 1 }]);
+  });
+
   test('người thường không làm được gì, chỉ hỏi được mình có quyền không', async () => {
     expect(await call('lan', { action: 'whoAmI' })).toEqual({ isAdmin: false });
     expect(await call('boss', { action: 'whoAmI' })).toEqual({ isAdmin: true });

@@ -49,6 +49,7 @@ flutter:
   assets:
     - assets/brand/
     - assets/fonts/google_sans_flex/OFL.txt
+    - assets/fonts/ibm_plex/OFL.txt
   # Google Sans Flex (SIL OFL 1.1, see assets/fonts/google_sans_flex/OFL.txt).
   # Static weights cut from the variable font, Latin + Vietnamese only.
   fonts:
@@ -62,3 +63,18 @@ flutter:
           weight: 600
         - asset: assets/fonts/google_sans_flex/GoogleSansFlex-Bold.ttf
           weight: 700
+    # IBM Plex (SIL OFL 1.1): chỉ trang quản trị dùng. Cắt còn Latin + tiếng Việt.
+    - family: IBMPlexSans
+      fonts:
+        - asset: assets/fonts/ibm_plex/IBMPlexSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/ibm_plex/IBMPlexSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/ibm_plex/IBMPlexSans-SemiBold.ttf
+          weight: 600
+    - family: IBMPlexMono
+      fonts:
+        - asset: assets/fonts/ibm_plex/IBMPlexMono-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/ibm_plex/IBMPlexMono-Medium.ttf
+          weight: 500

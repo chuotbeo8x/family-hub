@@ -34,7 +34,7 @@ class FakeAdminApi implements AdminApi {
       case 'setConfig':
         qrOnly = a['qrLoginOnly'] as bool;
         return {'ok': true};
-      case 'searchUsers':
+      case 'search':
         return {
           'users': [
             {
@@ -43,9 +43,21 @@ class FakeAdminApi implements AdminApi {
               'name': 'Minh',
               'disabled': minhDisabled,
               'lastActiveAt': '2026-12-07T10:00:00Z',
+              'familyId': 'F1',
+              'familyName': 'Nhà Lan',
+              'clanId': '',
+              'clanName': '',
             }
           ],
-          'total': 1,
+          'userTotal': 1,
+          'families': [
+            {'id': 'F1', 'name': 'Nhà Lan', 'memberCount': 2}
+          ],
+          'familyTotal': 1,
+          'clans': [
+            {'id': 'C1', 'name': 'Họ Nguyễn', 'memberCount': 5}
+          ],
+          'clanTotal': 1,
         };
       case 'getUser':
         return {
@@ -65,30 +77,44 @@ class FakeAdminApi implements AdminApi {
       case 'setUserDisabled':
         minhDisabled = a['disabled'] as bool;
         return {'ok': true};
-      case 'listSpaces':
-        return {
-          'spaces': [
-            {
-              'id': 'F1',
-              'name': 'Nhà Lan',
-              'memberCount': 2,
-              'admins': [
-                {'uid': 'lan', 'name': 'Lan', 'level': 'admin'}
-              ],
-              'plan': plan,
-              'planUntil': '',
-            }
-          ]
-        };
       case 'getSpace':
+        if (a['kind'] == 'clans') {
+          return {
+            'id': 'C1',
+            'kind': 'clans',
+            'name': 'Họ Nguyễn',
+            'plan': 'free',
+            'planUntil': '',
+            'members': [
+              {'uid': 'lan', 'name': 'Lan', 'level': 'admin', 'email': ''},
+            ],
+            'related': [
+              {'kind': 'families', 'id': 'F1', 'name': 'Nhà Lan', 'count': 1}
+            ],
+          };
+        }
         return {
           'id': 'F1',
+          'kind': 'families',
           'name': 'Nhà Lan',
           'plan': plan,
           'planUntil': '',
           'members': [
-            {'uid': 'lan', 'name': 'Lan', 'level': 'admin'},
-            {'uid': 'minh', 'name': 'Minh', 'level': 'member'},
+            {
+              'uid': 'lan',
+              'name': 'Lan',
+              'level': 'admin',
+              'email': 'lan@example.com'
+            },
+            {
+              'uid': 'minh',
+              'name': 'Minh',
+              'level': 'member',
+              'email': 'minh@example.com'
+            },
+          ],
+          'related': [
+            {'kind': 'clans', 'id': 'C1', 'name': 'Họ Nguyễn', 'count': 1}
           ],
         };
       case 'setSpaceAdmin':
@@ -160,23 +186,62 @@ void main() {
     expect(find.text('12'), findsOneWidget);
     expect(find.text('Hoạt động 7 ngày'), findsOneWidget);
     final sw = find.byKey(const ValueKey('admin_qr_switch'));
-    expect(t.widget<SwitchListTile>(sw).value, isTrue);
+    expect(t.widget<Switch>(sw).value, isTrue);
     await t.tap(sw);
     await _settle(t);
     expect(api.qrOnly, isFalse);
-    expect(t.widget<SwitchListTile>(sw).value, isFalse);
+    expect(t.widget<Switch>(sw).value, isFalse);
   });
 
-  testWidgets('tài khoản: tìm, xem, khoá có hỏi lại', (t) async {
+  Future<void> search(WidgetTester t, String q) async {
+    await t.enterText(find.byKey(const ValueKey('admin_search')), q);
+    await t.testTextInput.receiveAction(TextInputAction.search);
+    await _settle(t);
+  }
+
+  testWidgets('một ô tìm: ra cả người, nhà, họ', (t) async {
     final api = FakeAdminApi();
     await _pump(t, await _signedIn(), api);
-    await t.tap(find.text('Tài khoản').first);
-    await _settle(t);
+    await search(t, 'nguyen');
+    final i = api.calls.lastIndexOf('search');
+    expect(api.args[i], {'query': 'nguyen'});
+    expect(find.text('Người (1)'), findsOneWidget);
+    expect(find.text('Nhà (1)'), findsOneWidget);
+    expect(find.text('Dòng họ (1)'), findsOneWidget);
+    expect(find.text('Họ Nguyễn'), findsOneWidget);
+  });
+
+  testWidgets('người -> nhà -> dòng họ liên quan -> các nhà trong họ',
+      (t) async {
+    final api = FakeAdminApi();
+    await _pump(t, await _signedIn(), api);
+    await search(t, 'minh');
     await t.tap(find.text('Minh'));
     await _settle(t);
     expect(find.text('Google, Email'), findsOneWidget);
-    expect(find.text('Nhà Lan · Thành viên'), findsOneWidget);
+    expect(find.text('Thành viên'), findsOneWidget); // vai trò trong nhà
 
+    await t.tap(find.text('Nhà Lan'));
+    await _settle(t);
+    expect(find.text('Thành viên (2)'), findsOneWidget);
+    expect(find.text('Dòng họ liên quan (1)'), findsOneWidget);
+
+    await t.tap(find.text('Họ Nguyễn'));
+    await _settle(t);
+    expect(find.text('Các nhà trong họ (1)'), findsOneWidget);
+
+    // Vệt đường dẫn: bấm về trang người.
+    await t.tap(find.text('Minh'));
+    await _settle(t);
+    expect(find.text('Google, Email'), findsOneWidget);
+  });
+
+  testWidgets('tài khoản: khoá có hỏi lại', (t) async {
+    final api = FakeAdminApi();
+    await _pump(t, await _signedIn(), api);
+    await search(t, 'minh');
+    await t.tap(find.text('Minh'));
+    await _settle(t);
     await t.tap(find.text('Khoá tài khoản'));
     await _settle(t);
     expect(find.text('Khoá tài khoản này?'), findsOneWidget);
@@ -184,16 +249,16 @@ void main() {
     await _settle(t);
     expect(api.minhDisabled, isTrue);
     expect(find.text('Mở khoá'), findsOneWidget);
+    expect(find.text('Đang khoá'), findsOneWidget);
   });
 
   testWidgets('nhà: đổi gói và trao quyền quản trị', (t) async {
     final api = FakeAdminApi();
     await _pump(t, await _signedIn(), api);
-    await t.tap(find.text('Nhà').first);
+    await search(t, 'lan');
+    await t.tap(find.text('Nhà Lan').last);
     await _settle(t);
-    expect(find.textContaining('Gói: Miễn phí'), findsOneWidget);
-    await t.tap(find.text('Nhà Lan'));
-    await _settle(t);
+    expect(find.text('Miễn phí'), findsOneWidget);
 
     await t.tap(find.text('Đổi gói'));
     await _settle(t);

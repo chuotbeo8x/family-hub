@@ -99,6 +99,24 @@ function summarize(u: AuthRecord): UserSummary {
   };
 }
 
+/** Chữ thường, bỏ dấu, đ thành d: "Nhà Lan" khớp "nha lan". */
+export function fold(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .trim();
+}
+
+function otherKind(kind: SpaceKind): SpaceKind {
+  return kind === 'families' ? 'clans' : 'families';
+}
+
+function ptrField(kind: SpaceKind): 'familyId' | 'clanId' {
+  return kind === 'families' ? 'familyId' : 'clanId';
+}
+
 function isNotFound(err: unknown): boolean {
   return (err as { code?: unknown })?.code === 'auth/user-not-found';
 }
@@ -213,6 +231,74 @@ export async function handleSystemAdmin(
       return { ok: true };
     }
 
+    case 'search': {
+      // Một ô tìm cho cả người, nhà, họ. Trống thì trả người mới hoạt động
+      // và các nhà/họ đầu danh sách.
+      const raw = str(data.query);
+      const q = fold(raw);
+      const users = await allUsers(deps.auth);
+      let hitUsers = users.filter(
+        (u) =>
+          !q ||
+          u.uid === raw ||
+          fold(u.displayName ?? '').includes(q) ||
+          fold(u.email ?? '').includes(q),
+      );
+      hitUsers.sort(
+        (a, b) =>
+          Date.parse(summarize(b).lastActiveAt || '0') -
+          Date.parse(summarize(a).lastActiveAt || '0'),
+      );
+      const userTotal = hitUsers.length;
+      hitUsers = hitUsers.slice(0, 20);
+
+      const [famSnap, clanSnap] = await Promise.all([
+        db.collection('families').limit(500).get(),
+        db.collection('clans').limit(500).get(),
+      ]);
+      const names: Record<SpaceKind, Map<string, string>> = {
+        families: new Map(famSnap.docs.map((d) => [d.id, str(d.data().name)])),
+        clans: new Map(clanSnap.docs.map((d) => [d.id, str(d.data().name)])),
+      };
+      const pickSpaces = async (kind: SpaceKind) => {
+        const hit = [...names[kind].entries()]
+          .filter(([id, name]) => !q || id === raw || fold(name).includes(q))
+          .sort((a, b) => a[1].localeCompare(b[1], 'vi'));
+        return {
+          total: hit.length,
+          list: await Promise.all(
+            hit.slice(0, 20).map(async ([id, name]) => ({
+              id,
+              name,
+              memberCount: (await db.collection(`${kind}/${id}/members`).count().get()).data()
+                .count,
+            })),
+          ),
+        };
+      };
+      const ptrs = hitUsers.length
+        ? await db.getAll(...hitUsers.map((u) => db.doc(`users/${u.uid}`)))
+        : [];
+      const [fams, clans] = await Promise.all([pickSpaces('families'), pickSpaces('clans')]);
+      return {
+        users: hitUsers.map((u, i) => {
+          const p = ptrs[i]?.data() ?? {};
+          return {
+            ...summarize(u),
+            familyId: names.families.has(str(p.familyId)) ? str(p.familyId) : '',
+            familyName: names.families.get(str(p.familyId)) ?? '',
+            clanId: names.clans.has(str(p.clanId)) ? str(p.clanId) : '',
+            clanName: names.clans.get(str(p.clanId)) ?? '',
+          };
+        }),
+        userTotal,
+        families: fams.list,
+        familyTotal: fams.total,
+        clans: clans.list,
+        clanTotal: clans.total,
+      };
+    }
+
     case 'searchUsers': {
       const q = str(data.query).toLowerCase();
       if (q.includes('@')) {
@@ -316,10 +402,40 @@ export async function handleSystemAdmin(
       const id = docId(data.id);
       const space = await db.doc(`${kind}/${id}`).get();
       if (!space.exists) throw new HttpsError('not-found', 'Không có nhà/họ này.');
+      const members = await membersOf(db, kind, id);
+      // Email từng người, và nhà/họ kia mà các thành viên đang ở: nối
+      // nhà với họ qua người, vì hai bên không trỏ thẳng vào nhau.
+      const other = otherKind(kind);
+      const [ptrs, emails] = await Promise.all([
+        members.length ? db.getAll(...members.map((m) => db.doc(`users/${m.uid}`))) : [],
+        Promise.all(
+          members.map((m) =>
+            deps.auth.getUser(m.uid).then(
+              (u) => u.email ?? '',
+              () => '',
+            ),
+          ),
+        ),
+      ]);
+      const counts = new Map<string, number>();
+      for (const p of ptrs) {
+        const oid = str(p.data()?.[ptrField(other)]);
+        if (oid) counts.set(oid, (counts.get(oid) ?? 0) + 1);
+      }
+      const related = await Promise.all(
+        [...counts.entries()].map(async ([oid, count]) => {
+          const d = await db.doc(`${other}/${oid}`).get();
+          return d.exists ? { kind: other, id: oid, name: str(d.data()?.name), count } : null;
+        }),
+      );
       return {
         id,
+        kind,
         name: str(space.data()?.name),
-        members: await membersOf(db, kind, id),
+        members: members.map((m, i) => ({ ...m, email: emails[i] })),
+        related: related
+          .filter((r) => r !== null)
+          .sort((a, b) => b!.count - a!.count || a!.name.localeCompare(b!.name, 'vi')),
         ...(await planOf(db, kind, id)),
       };
     }
