@@ -15,6 +15,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _ScriptedFamilyInviteClient implements InviteRedeemClient {
+  @override
+  Future<FamilyInvitePreview> previewFamilyInvite({
+    required AuthUser user,
+    required String code,
+  }) async =>
+      const FamilyInvitePreview(status: InvitePreviewStatus.notFound);
+
   Future<FamilyInviteRedeemResponse> Function()? onRedeem;
 
   @override

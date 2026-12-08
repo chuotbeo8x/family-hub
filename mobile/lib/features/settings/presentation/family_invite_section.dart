@@ -16,7 +16,11 @@ String _two(int n) => n.toString().padLeft(2, '0');
 /// Không gian > Gia đình: mời người vào nhà (chỉ quản trị, khi nhà đã lên
 /// máy chủ và phiên còn hạn). Tách khỏi thẻ tài khoản (L-001).
 class FamilyInviteSection extends StatefulWidget {
-  const FamilyInviteSection({super.key});
+  const FamilyInviteSection({super.key, this.embedded = false});
+
+  /// Nằm trong màn khác đã có tiêu đề riêng (bước Mời của luồng bắt đầu):
+  /// bỏ tiêu đề "Mời người vào nhà" và khoảng trống cuối.
+  final bool embedded;
 
   @override
   State<FamilyInviteSection> createState() => _FamilyInviteSectionState();
@@ -24,7 +28,7 @@ class FamilyInviteSection extends StatefulWidget {
 
 class _FamilyInviteSectionState extends State<FamilyInviteSection> {
   String _invitePresetLevel = 'member';
-  String? _seniorTargetPersonId;
+  String? _targetPersonId;
   bool _inviteBusy = false;
 
   Widget _oneLine(String text, TextStyle style) => Text(
@@ -39,7 +43,12 @@ class _FamilyInviteSectionState extends State<FamilyInviteSection> {
     if (mounted) showHubSnackBar(context, message);
   }
 
-  List<HubSelectOption<String>> _seniorCandidateOptions(FamilyHubState state) {
+  /// Hồ sơ có thể gắn sẵn vào mã. Mã Thành viên bỏ người đã có tài khoản
+  /// nối vào, để không ai vào trùng hồ sơ của người khác (L-006).
+  List<HubSelectOption<String>> _targetCandidateOptions(
+    FamilyHubState state, {
+    required bool forMember,
+  }) {
     final myPid = state.myPersonId;
     final members = state.spaceSettings(AppSpace.family).members;
     final options = <HubSelectOption<String>>[];
@@ -49,6 +58,11 @@ class _FamilyInviteSectionState extends State<FamilyInviteSection> {
       if (pid.isEmpty || pid == myPid || !seen.add(pid)) continue;
       final person = state.personForId(pid);
       if (person != null && !person.isAlive) continue;
+      if (forMember &&
+          person != null &&
+          person.lifecycleStatus == PersonLifecycleStatus.claimed) {
+        continue;
+      }
       final displayName = (person != null && person.fullName.trim().isNotEmpty)
           ? person.fullName.trim()
           : m.name.trim();
@@ -70,21 +84,21 @@ class _FamilyInviteSectionState extends State<FamilyInviteSection> {
     if (_inviteBusy) return;
     setState(() => _inviteBusy = true);
     try {
-      if (_invitePresetLevel == 'senior') {
-        final options = _seniorCandidateOptions(state);
-        final validTargetId =
-            options.any((o) => o.value == _seniorTargetPersonId)
-                ? _seniorTargetPersonId
-                : null;
-        String? targetName;
-        if (validTargetId != null) {
-          for (final o in options) {
-            if (o.value == validTargetId) {
-              targetName = o.label;
-              break;
-            }
+      final isSenior = _invitePresetLevel == 'senior';
+      final options = _targetCandidateOptions(state, forMember: !isSenior);
+      final validTargetId = options.any((o) => o.value == _targetPersonId)
+          ? _targetPersonId
+          : null;
+      String? targetName;
+      if (validTargetId != null) {
+        for (final o in options) {
+          if (o.value == validTargetId) {
+            targetName = o.label;
+            break;
           }
         }
+      }
+      if (isSenior) {
         await cloud.family.createInviteCode(
           ttl: const Duration(minutes: 30),
           maxUses: 1,
@@ -96,6 +110,8 @@ class _FamilyInviteSectionState extends State<FamilyInviteSection> {
         await cloud.family.createInviteCode(
           ttl: const Duration(days: 7),
           presetLevel: 'member',
+          targetPersonId: validTargetId,
+          targetName: targetName,
         );
       }
     } catch (e) {
@@ -118,7 +134,7 @@ class _FamilyInviteSectionState extends State<FamilyInviteSection> {
   Future<void> _shareInvite(ActiveInviteCode invite) async {
     final text = invite.presetLevel == 'senior'
         ? 'Mã ghép máy Gia Ký${invite.targetName != null ? ' cho ${invite.targetName}' : ''}: ${invite.code}. Mở Gia Ký, chọn "Máy của ông bà" rồi nhập mã (dùng trong 30 phút).'
-        : 'Mã vào nhà trên Gia Ký: ${invite.code}. ${_expiryText(invite.expiresAt)}.';
+        : 'Mã vào nhà trên Gia Ký${invite.targetName != null ? ' cho ${invite.targetName}' : ''}: ${invite.code}. Mở Gia Ký, bấm "Bắt đầu", chọn "Tôi có mã mời". ${_expiryText(invite.expiresAt)}.';
     await SharePlus.instance.share(ShareParams(
       text: text,
       subject: invite.presetLevel == 'senior'
@@ -138,16 +154,18 @@ class _FamilyInviteSectionState extends State<FamilyInviteSection> {
     if (cloud == null || !state.isCloudBound || expired || !isAdmin) {
       return const SizedBox.shrink();
     }
-    final seniorOptions = _seniorCandidateOptions(state);
-    final validSeniorTargetId =
-        seniorOptions.any((o) => o.value == _seniorTargetPersonId)
-            ? _seniorTargetPersonId
-            : null;
+    final isSenior = _invitePresetLevel == 'senior';
+    final targetOptions = _targetCandidateOptions(state, forMember: !isSenior);
+    final validTargetId = targetOptions.any((o) => o.value == _targetPersonId)
+        ? _targetPersonId
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeader(title: 'Mời người vào nhà'),
-        const SizedBox(height: HubSpacing.xs),
+        if (!widget.embedded) ...[
+          const SectionHeader(title: 'Mời người vào nhà'),
+          const SizedBox(height: HubSpacing.xs),
+        ],
         SoftSurfaceCard(
           padding: const EdgeInsets.all(HubSpacing.md),
           child: Column(
@@ -168,20 +186,27 @@ class _FamilyInviteSectionState extends State<FamilyInviteSection> {
                     icon: Icons.elderly_rounded,
                   ),
                 ],
-                onChanged: (v) => setState(() => _invitePresetLevel = v),
+                onChanged: (v) => setState(() {
+                  _invitePresetLevel = v;
+                  _targetPersonId = null;
+                }),
               ),
-              if (_invitePresetLevel == 'senior' &&
-                  seniorOptions.isNotEmpty) ...[
+              if (targetOptions.isNotEmpty) ...[
                 const SizedBox(height: HubSpacing.sm),
                 HubSelectField<String>(
-                  label: 'Hồ sơ ông bà (tuỳ chọn)',
-                  placeholder: 'Tự tạo hồ sơ mới khi ghép',
-                  value: validSeniorTargetId,
+                  label: isSenior
+                      ? 'Hồ sơ ông bà (tuỳ chọn)'
+                      : 'Gắn với hồ sơ (tuỳ chọn)',
+                  placeholder: isSenior
+                      ? 'Tự tạo hồ sơ mới khi ghép'
+                      : 'Người vào tự có hồ sơ mới',
+                  value: validTargetId,
                   allowClear: true,
                   clearLabel: 'Không gắn sẵn hồ sơ',
-                  leadingIcon: Icons.elderly_rounded,
-                  options: seniorOptions,
-                  onChanged: (v) => setState(() => _seniorTargetPersonId = v),
+                  leadingIcon:
+                      isSenior ? Icons.elderly_rounded : Icons.person_rounded,
+                  options: targetOptions,
+                  onChanged: (v) => setState(() => _targetPersonId = v),
                 ),
               ],
               const SizedBox(height: HubSpacing.sm),
@@ -218,7 +243,7 @@ class _FamilyInviteSectionState extends State<FamilyInviteSection> {
             ],
           ),
         ),
-        const SizedBox(height: HubSpacing.md),
+        if (!widget.embedded) const SizedBox(height: HubSpacing.md),
       ],
     );
   }
@@ -227,7 +252,7 @@ class _FamilyInviteSectionState extends State<FamilyInviteSection> {
     final isSenior = invite.presetLevel == 'senior';
     final meta = isSenior
         ? 'Máy của ông bà${invite.targetName != null ? ' · ${invite.targetName}' : ''} · Dùng trong 30 phút'
-        : _expiryText(invite.expiresAt);
+        : '${invite.targetName != null ? 'Cho ${invite.targetName} · ' : ''}${_expiryText(invite.expiresAt)}';
     return Container(
       padding: const EdgeInsets.all(HubSpacing.sm),
       decoration: BoxDecoration(

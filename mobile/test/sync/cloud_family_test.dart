@@ -155,7 +155,8 @@ class _InviteRulesRemote implements RemoteStore {
       if (op is UpsertOp && op.path == 'invites') {
         final existing = await _inner.getDoc('invites', op.id);
         if (existing != null) {
-          throw const RemotePermissionException('invites: allow update: if false');
+          throw const RemotePermissionException(
+              'invites: allow update: if false');
         }
       }
     }
@@ -189,6 +190,13 @@ class _InviteRulesRemote implements RemoteStore {
 }
 
 class _SpyInviteClient implements InviteRedeemClient {
+  @override
+  Future<FamilyInvitePreview> previewFamilyInvite({
+    required AuthUser user,
+    required String code,
+  }) async =>
+      const FamilyInvitePreview(status: InvitePreviewStatus.notFound);
+
   String? lastFamilyCode;
   String? lastDisplayName;
   String? lastFallbackPersonId;
@@ -324,13 +332,16 @@ void main() {
       expect(a.engine.status.value, SyncStatus.synced);
     });
 
-    test('Không có tên hồ sơ hay tên hiển thị thì dùng email; có tên hồ sơ thì ưu tiên tên hồ sơ', () async {
+    test(
+        'Không có tên hồ sơ hay tên hiển thị thì dùng email; có tên hồ sơ thì ưu tiên tên hồ sơ',
+        () async {
       const u = AuthUser(uid: 'uid_mail', email: 'a@nha.vn');
       final fid = await a.cloud.createFamily(u);
       final member = await a.remote.getDoc('families/$fid/members', 'uid_mail');
       expect(member!['name'], 'Người A');
 
-      final emptyDev = _Device('EMPTY', backend, clock)..state = FamilyHubState();
+      final emptyDev = _Device('EMPTY', backend, clock)
+        ..state = FamilyHubState();
       emptyDev._wire();
       final fid2 = await emptyDev.cloud.createFamily(u);
       final member2 =
@@ -490,7 +501,8 @@ void main() {
       await expectLater(b.cloud.createInviteCode(), throwsStateError);
     });
 
-    test('Mã trùng với mã đã có thì tạo mã khác mà không gọi getDoc trên invites',
+    test(
+        'Mã trùng với mã đã có thì tạo mã khác mà không gọi getDoc trên invites',
         () async {
       final fid = await a.cloud.createFamily(a.user);
       final guardedRemote = _InviteRulesRemote(a.remote);
@@ -513,7 +525,8 @@ void main() {
       expect((await a.remote.getDoc('invites', 'AAAAAA'))!['familyId'], fid);
     });
 
-    test('joinWithCodeDetails gọi qua InviteRedeemClient và CloudFunctionsInviteClient ánh xạ lỗi callable tiếng Việt',
+    test(
+        'joinWithCodeDetails gọi qua InviteRedeemClient và CloudFunctionsInviteClient ánh xạ lỗi callable tiếng Việt',
         () async {
       final spy = _SpyInviteClient();
       final clientDev = _Device('SPY', backend, clock)..createFresh();
@@ -817,7 +830,8 @@ void main() {
       await _settle();
       expect(b.state.shoppingList, isNotEmpty);
 
-      b.state.addTask(_task('t_b_pers', 'Việc riêng B', space: AppSpace.personal));
+      b.state
+          .addTask(_task('t_b_pers', 'Việc riêng B', space: AppSpace.personal));
       b.state.addExpense(_expense('e_b_me', 'Ăn sáng', family: false));
       b.state.addSharedNote('Ghi chú B', 'Riêng tư', spaceOwner: 'PERSONAL');
       b.state.addVaultDocument(VaultDocument(
@@ -866,9 +880,11 @@ void main() {
         'không còn bất kỳ dữ liệu nào của A kể cả khi mở lại app', () async {
       final fidA = await a.cloud.createFamily(a.user);
       a.state.addTask(_task('t_a_fam', 'Việc nhà A'));
-      a.state.addTask(_task('t_a_pers', 'Việc riêng A', space: AppSpace.personal));
+      a.state
+          .addTask(_task('t_a_pers', 'Việc riêng A', space: AppSpace.personal));
       a.state.addExpense(_expense('e_a_me', 'Chi riêng A', family: false));
-      a.state.addSharedNote('Bí mật của A', 'Chỉ A biết', spaceOwner: 'PERSONAL');
+      a.state
+          .addSharedNote('Bí mật của A', 'Chỉ A biết', spaceOwner: 'PERSONAL');
       a.state.addVaultDocument(const VaultDocument(
         id: 'va_1',
         title: 'Sổ đỏ của A',
@@ -950,15 +966,13 @@ void main() {
           contains('Cà chua'));
     });
 
-    test('findFamily chỉ tra, không đổi gì; enterFamily mới vào nhà',
-        () async {
+    test('findFamily chỉ tra, không đổi gì; enterFamily mới vào nhà', () async {
       final fid = await a.cloud.createFamily(a.user);
       await a.engine.flush();
       final phone2 = _Device('A2', backend, clock, uid: 'uid_A')..createFresh();
       expect(phone2.cloud.hasLocalFamilyData, isFalse,
           reason: 'sổ mới trống chưa có bản ghi Gia đình');
-      phone2.state.setCategoryBudget('Ăn uống', 1000,
-          space: AppSpace.personal);
+      phone2.state.setCategoryBudget('Ăn uống', 1000, space: AppSpace.personal);
       expect(phone2.cloud.hasLocalFamilyData, isFalse,
           reason: 'ngân sách Cá nhân không tính');
       phone2.state.setCategoryBudget('Ăn uống', 1000, space: AppSpace.family);
@@ -1173,4 +1187,129 @@ void main() {
           AuthAccount.fromJson(const AuthAccount().toJson()).cloudUid, isNull);
     });
   });
+
+  group('Xem trước mã và mã gắn hồ sơ (L-006)', () {
+    String spouseOf(_Device d) =>
+        d.state.allPersons.firstWhere((p) => p.fullName == 'Vợ ${d.id}').id;
+
+    test('previewInvite: mã đúng trả tên nhà, tên quản trị; mã lạ notFound',
+        () async {
+      await a.cloud.createFamily(a.user);
+      final code = await a.cloud.createInviteCode();
+      final p = await b.cloud.previewInvite(b.user, ' ${code.toLowerCase()} ');
+      expect(p.status, InvitePreviewStatus.ok);
+      expect(p.familyName, 'Nhà A');
+      expect(p.adminName, 'Người A');
+      expect(p.targetName, isNull);
+      // Xem trước không ghi gì.
+      expect((await a.remote.getDoc('invites', code))!['uses'], 0);
+      expect(b.state.isCloudBound, isFalse);
+
+      expect((await b.cloud.previewInvite(b.user, 'ZZZZZZ')).status,
+          InvitePreviewStatus.notFound);
+    });
+
+    test('previewInvite: mã có "/" trả notFound mà không gọi máy chủ',
+        () async {
+      final spy = _PreviewSpyClient();
+      b._wire(inviteClient: spy);
+      final p = await b.cloud.previewInvite(b.user, 'A/B');
+      expect(p.status, InvitePreviewStatus.notFound);
+      expect(spy.calls, isEmpty);
+      await b.cloud.previewInvite(b.user, ' k7q2md ');
+      expect(spy.calls, ['K7Q2MD']);
+    });
+
+    test('previewInvite: hết hạn, hết lượt, đã ở nhà', () async {
+      await a.cloud.createFamily(a.user);
+      final once = await a.cloud.createInviteCode(maxUses: 1);
+      final short =
+          await a.cloud.createInviteCode(ttl: const Duration(days: 1));
+      expect((await a.cloud.previewInvite(a.user, once)).status,
+          InvitePreviewStatus.alreadyMember);
+      expect(await b.cloud.joinWithCode(b.user, once), JoinResult.joined);
+      final c = _Device('C', backend, clock)..createFresh();
+      expect((await c.cloud.previewInvite(c.user, once)).status,
+          InvitePreviewStatus.used);
+      clock.now = clock.now.add(const Duration(days: 2));
+      expect((await c.cloud.previewInvite(c.user, short)).status,
+          InvitePreviewStatus.expired);
+      await c.engine.stop();
+    });
+
+    test(
+        'Mã Thành viên gắn hồ sơ: dùng 1 lần, người vào nối đúng hồ sơ, không tạo người trùng',
+        () async {
+      a.createFresh(withSpouse: true);
+      await a.cloud.createFamily(a.user);
+      final wife = spouseOf(a);
+      final code = await a.cloud.createInviteCode(
+        targetPersonId: wife,
+        targetName: 'Vợ A',
+      );
+      final invite = await a.remote.getDoc('invites', code);
+      expect(invite!['maxUses'], 1);
+      expect(invite['targetPersonId'], wife);
+
+      final p = await b.cloud.previewInvite(b.user, code);
+      expect(p.targetName, 'Vợ A');
+
+      expect(await b.cloud.joinWithCode(b.user, code), JoinResult.joined);
+      await _settle();
+      expect(b.state.currentActorPersonId, wife);
+      final fid = a.state.cloudFamilyId!;
+      final members = await a.remote.fetchAll('families/$fid/members');
+      expect(members['uid_B']!['personId'], wife);
+      expect(
+        b.state.allPersons.where((x) => x.fullName == 'Vợ A').length,
+        1,
+      );
+    });
+
+    test('Mã không gắn hồ sơ vẫn dùng được 10 lần', () async {
+      await a.cloud.createFamily(a.user);
+      final code = await a.cloud.createInviteCode();
+      expect((await a.remote.getDoc('invites', code))!['maxUses'], 10);
+    });
+
+    test('Hồ sơ gắn sẵn đã có tài khoản khác nối: người vào sau có hồ sơ mới',
+        () async {
+      a.createFresh(withSpouse: true);
+      await a.cloud.createFamily(a.user);
+      final wife = spouseOf(a);
+      final fid = a.state.cloudFamilyId!;
+      // Có người đã nối vào hồ sơ vợ từ trước (vd. vào bằng mã khác).
+      await a.remote.apply([
+        UpsertOp('families/$fid/members', 'uid_X', {
+          'personId': wife,
+          'name': 'Vợ A',
+          'level': 'member',
+        }),
+      ], deviceId: 'test');
+      final code = await a.cloud.createInviteCode(
+        targetPersonId: wife,
+        targetName: 'Vợ A',
+      );
+      final bPerson = b.state.currentActorPersonId;
+      expect(await b.cloud.joinWithCode(b.user, code), JoinResult.joined);
+      final members = await a.remote.fetchAll('families/$fid/members');
+      expect(members['uid_B']!['personId'], bPerson);
+      expect(members['uid_B']!['personId'], isNot(wife));
+    });
+  });
+}
+
+class _PreviewSpyClient extends MemoryInviteRedeemClient {
+  _PreviewSpyClient()
+      : super(remote: MemoryRemoteStore.client(MemoryBackend(), 'spy'));
+  final calls = <String>[];
+
+  @override
+  Future<FamilyInvitePreview> previewFamilyInvite({
+    required AuthUser user,
+    required String code,
+  }) async {
+    calls.add(code);
+    return const FamilyInvitePreview(status: InvitePreviewStatus.notFound);
+  }
 }

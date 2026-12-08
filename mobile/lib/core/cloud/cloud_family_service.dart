@@ -290,7 +290,9 @@ class CloudFamilyService {
       'createdBy': uid,
       'expiresAt': expiresAt.toIso8601String(),
       'expiresAtMs': expiresAt.millisecondsSinceEpoch,
-      'maxUses': maxUses,
+      // Mã Thành viên gắn sẵn hồ sơ chỉ dành cho một người (L-006).
+      'maxUses':
+          presetLevel == 'member' && cleanTargetId.isNotEmpty ? 1 : maxUses,
       'uses': 0,
       'presetLevel': presetLevel,
       if (cleanTargetId.isNotEmpty) 'targetPersonId': cleanTargetId,
@@ -326,6 +328,15 @@ class CloudFamilyService {
   /// [JoinResult.alreadyMember].
   ///
   /// Mất mạng thì ném [RemoteOfflineException] và máy giữ nguyên.
+  /// Xem trước mã mời gia đình trước khi vào (L-006). Không ghi gì.
+  Future<FamilyInvitePreview> previewInvite(AuthUser user, String code) async {
+    final c = code.trim().toUpperCase();
+    if (c.isEmpty || c.contains('/')) {
+      return const FamilyInvitePreview(status: InvitePreviewStatus.notFound);
+    }
+    return _inviteClient.previewFamilyInvite(user: user, code: c);
+  }
+
   Future<JoinResult> joinWithCode(
     AuthUser user,
     String code, {

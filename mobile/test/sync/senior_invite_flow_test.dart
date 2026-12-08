@@ -30,6 +30,13 @@ class _SpyAuthService extends FakeAuthService {
 }
 
 class _ScriptedSeniorInviteClient implements InviteRedeemClient {
+  @override
+  Future<FamilyInvitePreview> previewFamilyInvite({
+    required AuthUser user,
+    required String code,
+  }) async =>
+      const FamilyInvitePreview(status: InvitePreviewStatus.notFound);
+
   Future<SeniorInviteRedeemResponse> Function(String code)? onRedeemSenior;
 
   @override
@@ -103,8 +110,8 @@ class _Device {
       remote: remote,
       state: state,
       sync: sync,
-      inviteClient:
-          _inviteClient ?? MemoryInviteRedeemClient(remote: remote, deviceId: id),
+      inviteClient: _inviteClient ??
+          MemoryInviteRedeemClient(remote: remote, deviceId: id),
     );
   }
 
@@ -217,9 +224,8 @@ void main() {
       );
     final adminUser = await _await(t, a.auth.signInWithGoogle());
     final fid = await _await(t, a.family.createFamily(adminUser));
-    final ongPersonId = a.state.allPersons
-        .firstWhere((p) => p.fullName == 'Ông Nội')
-        .id;
+    final ongPersonId =
+        a.state.allPersons.firstWhere((p) => p.fullName == 'Ông Nội').id;
 
     // 1. Kiểm tra SettingsScreen -> Không gian: nút Ghép máy Ông/Bà chỉ hiện ở Gia đình, ẩn ở Dòng họ; tạo mã cloud không tạo SR-XXXX.
     await t.pumpWidget(
@@ -298,7 +304,8 @@ void main() {
     await _tapText(t, 'Ông Nội');
     await _tapText(t, 'Tạo mã mời');
 
-    final code = t.widget<Text>(find.byKey(const ValueKey('invite_code'))).data!;
+    final code =
+        t.widget<Text>(find.byKey(const ValueKey('invite_code'))).data!;
     expect(code.length, 6);
     expect(code.startsWith('SR-'), isFalse);
     expect(a.state.spaceInvites, isEmpty);
@@ -371,7 +378,8 @@ void main() {
       );
     final ua = await _await(t, a.auth.signInWithGoogle());
     final fid = await _await(t, a.family.createFamily(ua));
-    final baPid = a.state.allPersons.firstWhere((p) => p.fullName == 'Bà Nội').id;
+    final baPid =
+        a.state.allPersons.firstWhere((p) => p.fullName == 'Bà Nội').id;
 
     await _await(
       t,
@@ -382,7 +390,8 @@ void main() {
         memberName: 'Bà Nội',
       ),
     );
-    final dose = a.state.medicineDoses.firstWhere((d) => d.title == 'Thuốc huyết áp');
+    final dose =
+        a.state.medicineDoses.firstWhere((d) => d.title == 'Thuốc huyết áp');
     a.state.sendFamilyMessage(
       channel: MessageChannelType.familyChat,
       content: 'Con chúc bà buổi sáng khoẻ mạnh',
@@ -481,7 +490,8 @@ void main() {
     await _settle(t);
 
     await _tapText(t, 'Máy của ông bà');
-    await t.enterText(find.widgetWithText(TextField, 'Mã ghép máy'), memberCode);
+    await t.enterText(
+        find.widgetWithText(TextField, 'Mã ghép máy'), memberCode);
     await _tapText(t, 'Ghép máy ngay');
 
     expect(find.byType(CircularProgressIndicator), findsNothing);
@@ -551,7 +561,8 @@ void main() {
       (SeniorInviteStatus.expired, 'Mã đã hết hạn. Xin người mời mã mới.'),
       (SeniorInviteStatus.used, 'Mã đã dùng hết lượt.'),
     ]) {
-      scripted.onRedeemSenior = (_) async => SeniorInviteRedeemResponse(status: status);
+      scripted.onRedeemSenior =
+          (_) async => SeniorInviteRedeemResponse(status: status);
       await _tapText(t, 'Ghép máy ngay');
       expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(find.text(expectedMsg), findsOneWidget);
@@ -838,9 +849,8 @@ void main() {
       );
     final uAdm = await _await(t, adm.auth.signInWithGoogle());
     await _await(t, adm.family.createFamily(uAdm));
-    final maiPid = adm.state.allPersons
-        .firstWhere((p) => p.fullName == 'Trần Thị Mai')
-        .id;
+    final maiPid =
+        adm.state.allPersons.firstWhere((p) => p.fullName == 'Trần Thị Mai').id;
     final maiMember = adm.state
         .spaceSettings(AppSpace.family)
         .members
@@ -900,7 +910,8 @@ void main() {
     expect(pickedDoc?['maxUses'], 1);
     expect(pickedDoc?['presetLevel'], 'member');
     expect(pickedDoc?['targetPersonId'], maiPid);
-    expect(find.text('Mời đích danh: Trần Thị Mai · Dùng 1 lần'), findsOneWidget);
+    expect(
+        find.text('Mời đích danh: Trần Thị Mai · Dùng 1 lần'), findsOneWidget);
     Navigator.of(t.element(find.text('Tạo mã mời'))).pop();
     await _settle(t);
 
@@ -917,5 +928,69 @@ void main() {
 
     await _await(t, adm.sync.stop());
     adm.state.dispose();
+  });
+
+  testWidgets(
+      'FamilyInviteSection: mã Thành viên gắn được hồ sơ, dùng 1 lần (L-006)',
+      (t) async {
+    await t.binding.setSurfaceSize(const Size(800, 1600));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final backend = MemoryBackend();
+    final a = _Device(backend, 'ADMIN')
+      ..withFamilyBook(
+        fullName: 'Nguyễn Hùng',
+        familyName: 'Nhà Hùng',
+        quickRelatives: const [
+          (
+            name: 'Trần Lan',
+            relation: 'Vợ',
+            gender: PersonGender.female,
+            phone: '',
+          ),
+        ],
+      );
+    final adminUser = await _await(t, a.auth.signInWithGoogle());
+    await _await(t, a.family.createFamily(adminUser));
+    final lanPid =
+        a.state.allPersons.firstWhere((p) => p.fullName == 'Trần Lan').id;
+
+    await t.pumpWidget(
+      CloudScope(
+        services: a.services,
+        child: FamilyHubScope(
+          state: a.state,
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const Scaffold(
+              body: SingleChildScrollView(
+                child: FamilyInviteSection(embedded: true),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(t);
+
+    // embedded: không có tiêu đề riêng.
+    expect(find.text('Mời người vào nhà'), findsNothing);
+    expect(find.text('Gắn với hồ sơ (tuỳ chọn)'), findsOneWidget);
+    await _tapText(t, 'Người vào tự có hồ sơ mới');
+    // Chính mình không nằm trong danh sách.
+    expect(find.text('Nguyễn Hùng'), findsNothing);
+    await _tapText(t, 'Trần Lan');
+    await _tapText(t, 'Tạo mã mời');
+
+    final code =
+        t.widget<Text>(find.byKey(const ValueKey('invite_code'))).data!;
+    final doc = await _await(t, a.remote.getDoc('invites', code));
+    expect(doc?['presetLevel'], 'member');
+    expect(doc?['targetPersonId'], lanPid);
+    expect(doc?['targetName'], 'Trần Lan');
+    expect(doc?['maxUses'], 1);
+    expect(find.textContaining('Cho Trần Lan'), findsOneWidget);
+
+    await _await(t, a.sync.stop());
+    a.state.dispose();
   });
 }

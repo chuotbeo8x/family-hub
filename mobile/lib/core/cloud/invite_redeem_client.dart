@@ -23,6 +23,24 @@ class InviteCallFailureException implements Exception {
   String toString() => 'InviteCallFailureException($code: $messageVi)';
 }
 
+enum InvitePreviewStatus { ok, notFound, expired, used, senior, alreadyMember }
+
+/// Thông tin xem trước mã mời gia đình (L-006). Chỉ có tên nhà, tên người tạo
+/// mã và tên hồ sơ đã gắn; không bao giờ có danh sách người trong nhà.
+class FamilyInvitePreview {
+  const FamilyInvitePreview({
+    required this.status,
+    this.familyName,
+    this.adminName,
+    this.targetName,
+  });
+
+  final InvitePreviewStatus status;
+  final String? familyName;
+  final String? adminName;
+  final String? targetName;
+}
+
 class FamilyInviteRedeemResponse {
   const FamilyInviteRedeemResponse({
     required this.result,
@@ -103,6 +121,12 @@ abstract class InviteRedeemClient {
   });
 
   Future<SeniorInviteRedeemResponse> redeemSeniorInvite({
+    required String code,
+  });
+
+  /// Xem trước mã mời gia đình, không ghi gì (L-006).
+  Future<FamilyInvitePreview> previewFamilyInvite({
+    required AuthUser user,
     required String code,
   });
 }
@@ -249,6 +273,29 @@ class CloudFunctionsInviteClient implements InviteRedeemClient {
     return trimmed.isEmpty ? null : trimmed;
   }
 
+  static InvitePreviewStatus _parsePreviewStatus(Object? raw) => switch (raw) {
+        'ok' => InvitePreviewStatus.ok,
+        'expired' => InvitePreviewStatus.expired,
+        'used' => InvitePreviewStatus.used,
+        'senior' => InvitePreviewStatus.senior,
+        'alreadyMember' => InvitePreviewStatus.alreadyMember,
+        _ => InvitePreviewStatus.notFound,
+      };
+
+  @override
+  Future<FamilyInvitePreview> previewFamilyInvite({
+    required AuthUser user,
+    required String code,
+  }) async {
+    final data = await _call('previewFamilyInvite', {'code': code});
+    return FamilyInvitePreview(
+      status: _parsePreviewStatus(data['status']),
+      familyName: _nonEmptyString(data['familyName']),
+      adminName: _nonEmptyString(data['adminName']),
+      targetName: _nonEmptyString(data['targetName']),
+    );
+  }
+
   @override
   Future<FamilyInviteRedeemResponse> redeemFamilyInvite({
     required AuthUser user,
@@ -387,6 +434,62 @@ class MemoryInviteRedeemClient implements InviteRedeemClient {
   }
 
   @override
+  Future<FamilyInvitePreview> previewFamilyInvite({
+    required AuthUser user,
+    required String code,
+  }) async {
+    final c = _normalizeCode(code);
+    if (!_isValidId(c)) {
+      return const FamilyInvitePreview(status: InvitePreviewStatus.notFound);
+    }
+    final invite = await _remote.getDoc('invites', c);
+    final fid = invite?['familyId'];
+    if (invite == null || fid is! String || !_isValidId(fid)) {
+      return const FamilyInvitePreview(status: InvitePreviewStatus.notFound);
+    }
+    final fam = await _remote.getDoc('families', fid);
+    if (fam == null) {
+      return const FamilyInvitePreview(status: InvitePreviewStatus.notFound);
+    }
+    final rawName = fam['name'];
+    final familyName = rawName is String && rawName.trim().isNotEmpty
+        ? rawName.trim()
+        : 'Gia đình';
+    if (await _remote.getDoc('families/$fid/members', user.uid) != null) {
+      return FamilyInvitePreview(
+        status: InvitePreviewStatus.alreadyMember,
+        familyName: familyName,
+      );
+    }
+    if (invite['presetLevel'] == 'senior') {
+      return const FamilyInvitePreview(status: InvitePreviewStatus.senior);
+    }
+    final expiresAt = _parseExpiry(invite);
+    if (expiresAt == null || !expiresAt.isAfter(_now())) {
+      return const FamilyInvitePreview(status: InvitePreviewStatus.expired);
+    }
+    final uses = invite['uses'];
+    final maxUses = invite['maxUses'];
+    if (uses is! num || maxUses is! num || uses >= maxUses) {
+      return const FamilyInvitePreview(status: InvitePreviewStatus.used);
+    }
+    String? adminName;
+    final createdBy = invite['createdBy'];
+    if (createdBy is String && _isValidId(createdBy)) {
+      final admin = await _remote.getDoc('families/$fid/members', createdBy);
+      final n = admin?['name'];
+      if (n is String && n.trim().isNotEmpty) adminName = n.trim();
+    }
+    final t = invite['targetName'];
+    return FamilyInvitePreview(
+      status: InvitePreviewStatus.ok,
+      familyName: familyName,
+      adminName: adminName,
+      targetName: t is String && t.trim().isNotEmpty ? t.trim() : null,
+    );
+  }
+
+  @override
   Future<FamilyInviteRedeemResponse> redeemFamilyInvite({
     required AuthUser user,
     required String code,
@@ -456,8 +559,17 @@ class MemoryInviteRedeemClient implements InviteRedeemClient {
     }
 
     final rawTarget = invite['targetPersonId'];
-    final resolvedPersonId =
-        rawTarget is String && _isValidId(rawTarget) ? rawTarget : fallbackPersonId;
+    var resolvedPersonId = rawTarget is String && _isValidId(rawTarget)
+        ? rawTarget
+        : fallbackPersonId;
+    if (resolvedPersonId != fallbackPersonId) {
+      // Hồ sơ gắn sẵn đã có tài khoản khác nối vào: tạo người mới (L-006).
+      final members = await _remote.fetchAll('families/$fid/members');
+      final taken = members.entries.any(
+        (m) => m.key != user.uid && m.value['personId'] == resolvedPersonId,
+      );
+      if (taken) resolvedPersonId = fallbackPersonId;
+    }
     final cleanName = displayName.trim().isNotEmpty
         ? displayName.trim()
         : (user.displayName?.trim().isNotEmpty == true
@@ -533,18 +645,18 @@ class MemoryInviteRedeemClient implements InviteRedeemClient {
         personId: existingPid is String && existingPid.isNotEmpty
             ? existingPid
             : fallbackPersonId,
-        level: rawLevel == 'admin' || rawLevel == 'manager' || rawLevel == 'viewer'
-            ? rawLevel as String
-            : 'member',
+        level:
+            rawLevel == 'admin' || rawLevel == 'manager' || rawLevel == 'viewer'
+                ? rawLevel as String
+                : 'member',
         duties: rawDuties is List
             ? [
                 for (final d in rawDuties)
                   if (d != null && '$d'.isNotEmpty) '$d',
               ]
             : const [],
-        branchKey: member['branchKey'] is String
-            ? member['branchKey'] as String
-            : '',
+        branchKey:
+            member['branchKey'] is String ? member['branchKey'] as String : '',
         memberName: member['name'] as String?,
       );
     }
@@ -610,12 +722,14 @@ class MemoryInviteRedeemClient implements InviteRedeemClient {
   }) async {
     final c = _normalizeCode(code);
     if (!_isValidId(c)) {
-      return const SeniorInviteRedeemResponse(status: SeniorInviteStatus.notFound);
+      return const SeniorInviteRedeemResponse(
+          status: SeniorInviteStatus.notFound);
     }
     final invite = await _remote.getDoc('invites', c);
     final fid = invite?['familyId'];
     if (invite == null || fid is! String || !_isValidId(fid)) {
-      return const SeniorInviteRedeemResponse(status: SeniorInviteStatus.notFound);
+      return const SeniorInviteRedeemResponse(
+          status: SeniorInviteStatus.notFound);
     }
     if (invite['presetLevel'] != 'senior') {
       return const SeniorInviteRedeemResponse(
@@ -624,7 +738,8 @@ class MemoryInviteRedeemClient implements InviteRedeemClient {
     }
     final expiresAt = _parseExpiry(invite);
     if (expiresAt == null || !expiresAt.isAfter(_now())) {
-      return const SeniorInviteRedeemResponse(status: SeniorInviteStatus.expired);
+      return const SeniorInviteRedeemResponse(
+          status: SeniorInviteStatus.expired);
     }
     final uses = invite['uses'];
     final maxUses = invite['maxUses'];
@@ -636,7 +751,8 @@ class MemoryInviteRedeemClient implements InviteRedeemClient {
     final hasTarget = rawTarget is String && _isValidId(rawTarget);
     final suffix = '${_now().microsecondsSinceEpoch}_${++_seniorCounter}';
     final personId = hasTarget ? rawTarget : 'p_senior_$suffix';
-    final seniorUid = hasTarget ? 'senior_${fid}_$personId' : 'senior_${fid}_$suffix';
+    final seniorUid =
+        hasTarget ? 'senior_${fid}_$personId' : 'senior_${fid}_$suffix';
     final rawTargetName = invite['targetName'];
     final memberName =
         rawTargetName is String && rawTargetName.trim().isNotEmpty

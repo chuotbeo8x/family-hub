@@ -33,6 +33,13 @@ class _Clock {
 }
 
 class _ScriptedClanInviteClient implements InviteRedeemClient {
+  @override
+  Future<FamilyInvitePreview> previewFamilyInvite({
+    required AuthUser user,
+    required String code,
+  }) async =>
+      const FamilyInvitePreview(status: InvitePreviewStatus.notFound);
+
   Future<ClanInviteRedeemResponse> Function()? onRedeemClan;
 
   @override

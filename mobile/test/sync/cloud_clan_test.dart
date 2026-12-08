@@ -195,6 +195,13 @@ class _ClanInviteRulesRemote implements RemoteStore {
 }
 
 class _SpyClanInviteClient implements InviteRedeemClient {
+  @override
+  Future<FamilyInvitePreview> previewFamilyInvite({
+    required AuthUser user,
+    required String code,
+  }) async =>
+      const FamilyInvitePreview(status: InvitePreviewStatus.notFound);
+
   String? lastCode;
   String? lastDisplayName;
 
