@@ -1,0 +1,68 @@
+name: Deploy web (Firebase Hosting)
+
+# Mỗi lần code vào main (phần app hoặc cấu hình hosting) thì tự build bản web
+# và đưa lên https://gia-ky.web.app. Cũng bấm tay được ở tab Actions.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - 'firebase/firebase.json'
+      - '.github/workflows/deploy-web.yml'
+  workflow_dispatch:
+
+# Hai lần push sát nhau thì chỉ giữ lần mới nhất.
+concurrency:
+  group: deploy-web
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Build web và deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kiểm tra khoá deploy
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GIA_KY }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "::error::Chưa có secret FIREBASE_SERVICE_ACCOUNT_GIA_KY. Xem hướng dẫn ở docs/deploy-web-tu-dong.md"
+            exit 1
+          fi
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.1'
+          cache: true
+
+      - name: Lấy thư viện
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Build web
+        working-directory: mobile
+        env:
+          APPCHECK_RECAPTCHA_KEY: ${{ vars.APPCHECK_RECAPTCHA_KEY }}
+        run: |
+          flutter build web --release \
+            ${APPCHECK_RECAPTCHA_KEY:+--dart-define=APPCHECK_RECAPTCHA_KEY=$APPCHECK_RECAPTCHA_KEY}
+          test -f build/web/index.html
+
+      - name: Chép bản build sang thư mục hosting
+        run: |
+          rm -rf firebase/web-build
+          mkdir -p firebase/web-build
+          cp -R mobile/build/web/. firebase/web-build/
+
+      - name: Deploy lên Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GIA_KY }}
+          projectId: gia-ky
+          channelId: live
+          entryPoint: firebase
