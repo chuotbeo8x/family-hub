@@ -17,7 +17,7 @@ Mức độ:
 - **Ngày:** 07/12/2026.
 - **Bản:** APK v8 (b8adc41), điện thoại. Màn: Cài đặt, tab Ứng dụng, thẻ "Tài khoản & đồng bộ".
 - **Mức độ:** Vừa.
-- **Trạng thái:** Đã ghi, chưa giao.
+- **Trạng thái:** Đã sửa (lượt 2, nhánh claude/wonderful-sagan-es6zcz). Thẻ chỉ còn tài khoản; mời người chuyển sang Không gian > Gia đình; rời/xoá nhà và dòng họ là dòng chữ xám ở cuối trang Không gian, mở trang riêng. Phần tự vào nhà sau khi đăng nhập ở màn chào để cùng L-006.
 
 **Người dùng thấy:**
 - Bấm "Đăng xuất" thì cảm giác như rời nhà: máy bị xoá sạch, không còn thấy nhà nữa.
@@ -66,7 +66,7 @@ Mức độ:
 - **Ngày:** 07/12/2026.
 - **Bản:** APK v8 (b8adc41), điện thoại. Màn: Hôm nay, ngay sau khi đăng nhập lại.
 - **Mức độ:** Vừa. Không hỏng gì, nhưng phiền và làm người dùng mất tin tưởng ("sao xin suốt ngày").
-- **Trạng thái:** Đã ghi, chưa giao.
+- **Trạng thái:** Đã sửa (lượt 2). Cài đặt của máy lưu riêng, đăng xuất không xoá; máy đã cho phép vị trí thì không hỏi lại. Quyền thông báo vốn đã kiểm tra trước khi hỏi.
 
 **Người dùng thấy:** lần nào thoát ra rồi vào lại tài khoản, màn Hôm nay cũng hiện lại sheet "Thời tiết nơi bạn đang ở" để xin quyền vị trí. Máy đã cho phép từ trước rồi mà vẫn hỏi.
 
@@ -98,7 +98,7 @@ Mức độ:
 - **Ngày:** 07/12/2026.
 - **Bản:** APK v8 (b8adc41), điện thoại. Màn: Cài đặt, tab Cá nhân, sửa hồ sơ, phần "Ảnh đại diện".
 - **Mức độ:** Nhẹ, nhưng là chỗ người dùng thấy ngay khi vào hồ sơ.
-- **Trạng thái:** Đã ghi, chưa giao.
+- **Trạng thái:** Đã sửa (lượt 2). Lấy ảnh Google một lần khi chưa có ảnh; bấm vào ảnh để mở sheet chọn nguồn, dùng chung ở 3 chỗ.
 
 **Người dùng thấy:**
 - Đã đăng nhập bằng Google nhưng hồ sơ vẫn hiện chữ cái đầu tên, không có ảnh Google.
@@ -138,7 +138,7 @@ Mức độ:
 - **Ngày:** 07/12/2026.
 - **Bản:** APK v8 (b8adc41), điện thoại. Màn: Cài đặt.
 - **Mức độ:** Nhẹ. Rối mắt, và người dùng không biết nên sửa ở chỗ nào.
-- **Trạng thái:** Đã ghi, chưa giao.
+- **Trạng thái:** Đã sửa (lượt 2). Chỉ còn ở tab Cá nhân.
 
 **Người dùng thấy:** tab Ứng dụng và tab Cá nhân đều có nguyên khối "Tài khoản & đồng bộ" giống hệt nhau, kèm cả mã mời, Xoá nhà, Đăng xuất.
 
@@ -159,7 +159,7 @@ Mức độ:
 - **Ngày:** 07/12/2026.
 - **Bản:** APK v8 (b8adc41), điện thoại. Màn: Hôm nay, thẻ "Lịch hôm nay" và "7 ngày tới".
 - **Mức độ:** Nhẹ. Gây hiểu sai, người dùng tưởng mình còn việc phải làm.
-- **Trạng thái:** Đã ghi, chưa giao.
+- **Trạng thái:** Đã sửa (lượt 2). Không đếm ngày lễ; gọi đúng tên việc, sự kiện, ngày giỗ; "7 ngày tới". Thông báo đẩy hằng ngày và Hộp thư không dùng cách đếm này nên không phải sửa.
 
 **Người dùng thấy:**
 - Hôm nay không có gì, nhưng thẻ báo "Hôm nay trống lịch. Tuần này còn 2 việc."
@@ -255,7 +255,7 @@ Vấn đề:
 - **Ngày:** 07/12/2026.
 - **Bản:** nhánh `claude/bo-cuc-man-rong` (0841367), đợt 3b, cỡ 1440x900. Ảnh: `docs/ui-audit/2026-12-06-man-rong/12-thu-chi-1440x900.png` sau khi chụp lại.
 - **Mức độ:** Vừa. Thu chi là màn dùng nhiều nhất trên máy tính, vì ngồi máy tính là để nhập liền một loạt khoản.
-- **Trạng thái:** Đã ghi. Giao Neon sửa lại đợt 3b.
+- **Trạng thái:** Đã sửa (Neon, đã gộp main b2bc8ef).
 
 **Người dùng thấy:**
 1. Thanh "Ghi nhanh khoản chi" vẫn là ô tròn kiểu điện thoại, chỉ nhét vào góc trên cột trái:
@@ -303,7 +303,7 @@ Vấn đề:
 - **Ngày:** 07/12/2026.
 - **Bản:** nhánh `claude/bo-cuc-man-rong` (c4c034a), cỡ 1440x900.
 - **Mức độ:** Nhẹ.
-- **Trạng thái:** Đã ghi. Gửi Neon cùng L-007 trước đợt 6.
+- **Trạng thái:** Đã sửa (Neon, đã gộp main b2bc8ef). Lệch ảnh 390px ở form Thu chi do ô chọn ngày dùng giờ thật, đã sửa ở lượt 2.
 
 **Kết quả review đợt 4:**
 - 1096 test qua hết, không có lỗi code mới.
