@@ -96,6 +96,20 @@ Future<T> _await<T>(WidgetTester t, Future<T> future) async {
   return value;
 }
 
+/// Cài đặt > tab Không gian, chọn [space] ở thanh chọn không gian phía dưới.
+Future<void> _openSpaceSettings(WidgetTester t, AppSpace space) async {
+  await t.tap(find.descendant(
+    of: find.byKey(const ValueKey('settings_tier_tab_bar')),
+    matching: find.text('Không gian'),
+  ));
+  await _settle(t);
+  await t.tap(find.descendant(
+    of: find.byKey(const ValueKey('settings_space_bottom_bar')),
+    matching: find.text(space.shortLabel),
+  ));
+  await _settle(t);
+}
+
 void main() {
   group('1. syncFromFirebaseUser đồng bộ AuthAccount & giữ tên hồ sơ', () {
     test(
@@ -373,12 +387,14 @@ void main() {
       await _settle(t);
       await _tapText(t, 'Cá nhân');
 
-      expect(find.text('Tài khoản & đồng bộ'), findsOneWidget);
-      expect(find.text('Đăng nhập để đồng bộ'), findsOneWidget);
+      expect(find.text('Tài khoản'), findsOneWidget);
+      expect(find.text('Tài khoản & đồng bộ'), findsNothing);
+      expect(find.text('Đăng nhập'), findsOneWidget);
+      expect(find.text('Đăng nhập để đồng bộ'), findsNothing);
       expect(find.text('Bắt đầu lại'), findsNothing);
 
       // Bấm mở đăng nhập -> mở SignInScreen thật, không còn OTP 686868 / Số điện thoại
-      await _tapText(t, 'Đăng nhập để đồng bộ');
+      await _tapText(t, 'Đăng nhập');
       expect(find.byType(SignInScreen), findsOneWidget);
       expect(find.text('Tiếp tục với Google'), findsOneWidget);
       expect(find.text('686868'), findsNothing);
@@ -399,7 +415,8 @@ void main() {
 
       await _tapText(t, 'Đăng nhập');
       expect(find.byType(SettingsScreen), findsOneWidget);
-      expect(find.text('Tài khoản & đồng bộ'), findsOneWidget);
+      expect(find.text('Tài khoản'), findsOneWidget);
+      expect(find.text('Đăng nhập'), findsOneWidget);
 
       await t.pageBack();
       await _settle(t);
@@ -514,7 +531,7 @@ void main() {
     });
 
     testWidgets(
-        'T2-M1 (b): tạo mã mời ở tab Ứng dụng thì tab Cá nhân cũng hiển thị đúng mã mời đó',
+        'T2-M1 (b): mã mời tạo ở Không gian > Gia đình vẫn hiện sau khi đổi tab; tab Ứng dụng và Cá nhân không còn chỗ tạo mã mời',
         (t) async {
       final backend = MemoryBackend();
       final d = _Device(backend, 'INV')..withLocalBook(name: 'Quản Trị');
@@ -537,17 +554,31 @@ void main() {
       );
       await _settle(t);
 
-      await _tapText(t, 'Tạo mã mời');
-      final tab0Code =
-          t.widget<Text>(find.byKey(const ValueKey('invite_code'))).data;
-      expect(tab0Code, isNotNull);
-      expect(tab0Code, hasLength(6));
+      // Tab Ứng dụng: không còn thẻ tài khoản, không có mã mời.
+      expect(find.text('Tài khoản'), findsNothing);
+      expect(find.text('Đăng xuất'), findsNothing);
+      expect(find.text('Tạo mã mời'), findsNothing);
 
-      // Chuyển sang tab Cá nhân -> cùng mã mời hiện lên
-      await _tapText(t, 'Cá nhân');
-      final tab1Code =
+      // Không gian > Gia đình: tạo mã mời.
+      await _openSpaceSettings(t, AppSpace.family);
+      expect(find.text('Mời người vào nhà'), findsOneWidget);
+      await _tapText(t, 'Tạo mã mời');
+      final spaceCode =
           t.widget<Text>(find.byKey(const ValueKey('invite_code'))).data;
-      expect(tab1Code, tab0Code);
+      expect(spaceCode, isNotNull);
+      expect(spaceCode, hasLength(6));
+
+      // Tab Cá nhân: thẻ tài khoản không còn mời người.
+      await _tapText(t, 'Cá nhân');
+      expect(find.text('Tài khoản'), findsOneWidget);
+      expect(find.text('Tạo mã mời'), findsNothing);
+      expect(find.byKey(const ValueKey('invite_code')), findsNothing);
+
+      // Quay lại Không gian > Gia đình -> cùng mã mời hiện lên.
+      await _openSpaceSettings(t, AppSpace.family);
+      final againCode =
+          t.widget<Text>(find.byKey(const ValueKey('invite_code'))).data;
+      expect(againCode, spaceCode);
       await _await(t, d.sync.stop());
     });
   });

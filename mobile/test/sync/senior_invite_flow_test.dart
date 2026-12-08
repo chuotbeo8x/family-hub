@@ -11,6 +11,7 @@ import 'package:family_hub/core/sync/sync_engine.dart';
 import 'package:family_hub/core/theme/app_theme.dart';
 import 'package:family_hub/features/onboarding/presentation/account_identity_sheets.dart';
 import 'package:family_hub/features/settings/presentation/account_sync_section.dart';
+import 'package:family_hub/features/settings/presentation/family_invite_section.dart';
 import 'package:family_hub/features/settings/presentation/settings_screen.dart';
 import 'package:family_hub/main.dart';
 import 'package:flutter/material.dart';
@@ -273,17 +274,18 @@ void main() {
     Navigator.of(t.element(find.text('Ghép máy cho ông bà'))).pop();
     await _settle(t);
 
-    // 2. Kiểm tra AccountSyncSection chọn "Máy của ông bà" và chọn hồ sơ Ông Nội.
+    // 2. Kiểm tra FamilyInviteSection (Không gian > Gia đình) chọn "Máy của
+    // ông bà" và chọn hồ sơ Ông Nội.
     await t.pumpWidget(
       CloudScope(
         services: a.services,
         child: FamilyHubScope(
           state: a.state,
           child: MaterialApp(
-            key: const ValueKey('admin_account_sync'),
+            key: const ValueKey('admin_family_invite'),
             theme: AppTheme.lightTheme,
             home: const Scaffold(
-              body: SingleChildScrollView(child: AccountSyncSection()),
+              body: SingleChildScrollView(child: FamilyInviteSection()),
             ),
           ),
         ),
@@ -592,7 +594,8 @@ void main() {
     await _await(t, fresh.sync.stop());
     fresh.state.dispose();
 
-    // 2. AccountSyncSection & SettingsScreen ở AppTheme.seniorTheme textScale 1.6
+    // 2. FamilyInviteSection, AccountSyncSection & SettingsScreen ở
+    // AppTheme.seniorTheme textScale 1.6
     final admin = _Device(backend, 'UI_ADM')
       ..withFamilyBook(
         fullName: 'Quản Trị',
@@ -628,7 +631,7 @@ void main() {
               );
             },
             home: const Scaffold(
-              body: SingleChildScrollView(child: AccountSyncSection()),
+              body: SingleChildScrollView(child: FamilyInviteSection()),
             ),
           ),
         ),
@@ -640,6 +643,35 @@ void main() {
     expect(t.takeException(), isNull);
     await _tapText(t, 'Máy của ông bà');
     _expectSingleLineFittedText(t, 'Tạo mã mời');
+    expect(t.takeException(), isNull);
+
+    // Thẻ tài khoản không còn chỗ tạo mã mời; Đăng xuất vẫn 1 dòng.
+    await t.pumpWidget(
+      CloudScope(
+        services: admin.services,
+        child: FamilyHubScope(
+          state: admin.state,
+          child: MaterialApp(
+            key: const ValueKey('ui_account_senior'),
+            theme: AppTheme.seniorTheme,
+            builder: (context, child) {
+              final mq = MediaQuery.of(context);
+              return MediaQuery(
+                data: mq.copyWith(textScaler: const TextScaler.linear(1.6)),
+                child: child!,
+              );
+            },
+            home: const Scaffold(
+              body: SingleChildScrollView(child: AccountSyncSection()),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(t);
+    expect(find.text('Tạo mã mời'), findsNothing);
+    expect(find.text('Loại mã mời'), findsNothing);
+    _expectSingleLineFittedText(t, 'Đăng xuất');
     expect(t.takeException(), isNull);
 
     await t.pumpWidget(
@@ -667,6 +699,10 @@ void main() {
     );
     await _settle(t);
 
+    // Không gian > Gia đình có mục Mời người vào nhà.
+    expect(find.text('Mời người vào nhà'), findsOneWidget);
+    _expectSingleLineFittedText(t, 'Tạo mã mời');
+
     await t.scrollUntilVisible(
       find.text('Mời / QR'),
       200,
@@ -677,6 +713,24 @@ void main() {
     _expectSingleLineFittedText(t, 'Ghép máy Ông/Bà');
     _expectSingleLineFittedText(t, 'Duyệt & Gộp hồ sơ');
     expect(t.takeException(), isNull);
+
+    // Cuối Không gian > Gia đình: dòng "Rời hoặc xoá nhà" giữ 1 dòng.
+    await t.scrollUntilVisible(
+      find.text('Rời hoặc xoá nhà'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await _settle(t);
+    final leaveLink = t.widget<Text>(find.text('Rời hoặc xoá nhà'));
+    expect(leaveLink.maxLines, 1);
+    expect(leaveLink.softWrap, isFalse);
+    expect(t.takeException(), isNull);
+    await t.scrollUntilVisible(
+      find.text('Ghép máy Ông/Bà'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await _settle(t);
 
     await _tapText(t, 'Ghép máy Ông/Bà');
     _expectSingleLineFittedText(t, 'Tạo mã ghép máy');

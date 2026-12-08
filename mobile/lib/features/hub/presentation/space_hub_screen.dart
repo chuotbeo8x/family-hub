@@ -129,7 +129,7 @@ class _SpaceHubScreenState extends State<SpaceHubScreen> {
                           ? 'Tài khoản'
                           : 'Đăng nhập',
                     ),
-                    onPressed: () => _openSettings(context, 0),
+                    onPressed: () => _openSettings(context, 1),
                   ),
                 ),
               ],

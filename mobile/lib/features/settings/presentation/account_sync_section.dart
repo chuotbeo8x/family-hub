@@ -36,17 +36,21 @@ Future<void> openFamilyLeavePage(
         spaceName: rawName.isNotEmpty ? rawName : 'Nhà của bạn',
         members: cloud.sync.membersListenable,
         myUid: state.authAccount.cloudUid,
-        runFlow: (ctx) => runLeaveSpaceFlow(
+        runFlow: (ctx, track) => runLeaveSpaceFlow(
           context: ctx,
           space: AppSpace.family,
           state: state,
-          fetchServerMembers: cloud.family.fetchServerMembers,
-          fetchServerSpaceName: ({bool requireOnline = false}) =>
-              cloud.family.fetchServerSpaceName(requireOnline: requireOnline),
-          onLeave: ({String? successorUid}) =>
-              cloud.family.leaveFamily(successorUid: successorUid),
-          onDelete: ({required String confirmName}) =>
-              cloud.family.deleteFamily(confirmName: confirmName),
+          fetchServerMembers: () => track(cloud.family.fetchServerMembers),
+          fetchServerSpaceName: ({bool requireOnline = false}) => track(
+            () =>
+                cloud.family.fetchServerSpaceName(requireOnline: requireOnline),
+          ),
+          onLeave: ({String? successorUid}) => track(
+            () => cloud.family.leaveFamily(successorUid: successorUid),
+          ),
+          onDelete: ({required String confirmName}) => track(
+            () => cloud.family.deleteFamily(confirmName: confirmName),
+          ),
         ),
       ),
     ),

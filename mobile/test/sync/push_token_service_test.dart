@@ -1149,7 +1149,7 @@ void main() {
         ),
       );
       await _settle(t);
-      await _tapText(t, 'Đăng nhập để đồng bộ');
+      await _tapText(t, 'Đăng nhập');
       await _tapText(t, 'Tiếp tục với Google');
       await _tapText(t, 'Đưa sổ này lên máy chủ');
 
@@ -1208,9 +1208,9 @@ void main() {
         ),
       );
       await _settle(t);
-      await _tapText(t, 'Đăng nhập để đồng bộ');
+      await _tapText(t, 'Đăng nhập');
       await _tapText(t, 'Tiếp tục với Google');
-      await _tapText(t, 'Vào nhà bằng mã mời');
+      await _tapText(t, 'Vào nhà bằng mã');
       await t.enterText(
         find.widgetWithText(TextField, 'Mã mời'),
         famInviteCode,
@@ -1271,7 +1271,7 @@ void main() {
         ),
       );
       await _settle(t);
-      await _tapText(t, 'Đăng nhập để đồng bộ');
+      await _tapText(t, 'Đăng nhập');
       await _tapText(t, 'Tiếp tục với Google');
 
       expect(adapter1c.requestPermissionCalls, 1);

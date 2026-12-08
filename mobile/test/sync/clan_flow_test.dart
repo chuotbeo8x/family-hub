@@ -22,6 +22,7 @@ import 'package:family_hub/features/settings/presentation/account_sync_section.d
 import 'package:family_hub/features/settings/presentation/clan_cloud_section.dart';
 import 'package:family_hub/features/settings/presentation/clan_roles.dart';
 import 'package:family_hub/features/settings/presentation/settings_screen.dart';
+import 'package:family_hub/features/settings/presentation/space_leave_page.dart';
 import 'package:family_hub/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -245,6 +246,40 @@ Future<void> _openSettingsClanTabFromApp(WidgetTester t) async {
   await _tapText(t, 'Dòng họ');
 }
 
+/// Cuộn danh sách Cài đặt đang mở xuống tận cùng (ListView dựng lười).
+ScrollPosition _settingsScrollPosition(WidgetTester t) {
+  final scrollable = find
+      .descendant(of: find.byType(ListView), matching: find.byType(Scrollable))
+      .first;
+  return t.state<ScrollableState>(scrollable).position;
+}
+
+Future<void> _scrollSettingsToStart(WidgetTester t) async {
+  _settingsScrollPosition(t).jumpTo(0);
+  await t.pumpAndSettle();
+}
+
+Future<void> _scrollSettingsToEnd(WidgetTester t) async {
+  final position = _settingsScrollPosition(t);
+  for (var i = 0; i < 20; i++) {
+    position.jumpTo(position.maxScrollExtent);
+    await t.pumpAndSettle();
+    if (position.pixels >= position.maxScrollExtent) break;
+  }
+}
+
+/// Cuối Không gian > Dòng họ: dòng chữ "Rời hoặc xoá dòng họ" mở trang riêng.
+Future<void> _openClanLeavePageFromSettings(WidgetTester t) async {
+  await _scrollSettingsToEnd(t);
+  final link = find.text('Rời hoặc xoá dòng họ');
+  expect(link, findsOneWidget);
+  final linkText = t.widget<Text>(link);
+  expect(linkText.maxLines, 1);
+  expect(linkText.softWrap, isFalse);
+  await _tapText(t, 'Rời hoặc xoá dòng họ');
+  expect(find.byType(SpaceLeavePage), findsOneWidget);
+}
+
 void _expectSingleLineButton(WidgetTester t, String label) {
   final finder = find.text(label);
   expect(finder, findsOneWidget, reason: 'Missing button "$label"');
@@ -286,7 +321,10 @@ void main() {
     expect(find.text('Quản trị viên số'), findsWidgets);
     expect(find.textContaining('Đã đồng bộ'), findsOneWidget);
     expect(find.text('Tạo mã mời họ'), findsOneWidget);
-    expect(find.text('Xoá họ'), findsOneWidget);
+    // Nút Xoá họ không còn trong ClanCloudSection, chỉ ở trang riêng.
+    expect(find.text('Xoá họ'), findsNothing);
+    await _openClanLeavePageFromSettings(t);
+    expect(find.widgetWithText(OutlinedButton, 'Xoá họ'), findsOneWidget);
   });
 
   testWidgets(
@@ -405,7 +443,12 @@ void main() {
 
     // Thành viên không thấy nút tạo mã mời họ
     expect(find.text('Tạo mã mời họ'), findsNothing);
-    expect(find.text('Rời dòng họ'), findsOneWidget);
+    expect(find.text('Rời dòng họ'), findsNothing);
+    await _openClanLeavePageFromSettings(t);
+    expect(find.widgetWithText(OutlinedButton, 'Rời dòng họ'), findsOneWidget);
+    expect(find.text('Xoá họ'), findsNothing);
+    await t.pageBack();
+    await _settle(t);
 
     // Nếu vào lại bằng mã của họ khi chưa gắn máy (alreadyMember)
     await _await(t, b.clanSync.stop());
@@ -532,6 +575,7 @@ void main() {
     addTearDown(() => _stop(t, b));
 
     await _pumpSettingsClanTab(t, b);
+    await _openClanLeavePageFromSettings(t);
 
     final leaveFinder = find.widgetWithText(OutlinedButton, 'Rời dòng họ');
     expect(leaveFinder, findsOneWidget);
@@ -557,6 +601,9 @@ void main() {
     await _settle(t);
 
     expect(find.text('Đã rời dòng họ.'), findsOneWidget);
+    // Rời/xoá xong thì trang tự đóng, về lại Không gian.
+    expect(find.byType(SpaceLeavePage), findsNothing);
+    await _settle(t);
     expect(b.state.isClanCloudBound, isFalse);
     expect(b.state.hasClan, isFalse);
     expect(b.state.isCloudBound, isTrue);
@@ -564,6 +611,8 @@ void main() {
     expect(b.state.tasks.map((x) => x.id), ['t_fam_keep']);
     expect(b.state.sharedNotes.map((n) => n.title), ['Ghi chú cá nhân']);
     expect(find.text('Bạn chưa tham gia dòng họ nào.'), findsOneWidget);
+    await _scrollSettingsToEnd(t);
+    expect(find.text('Rời hoặc xoá dòng họ'), findsNothing);
     expect(await _await(t, b.remote.getDoc('clans/$cid/members', ub.uid)), isNull);
     final userDoc = await _await(t, b.remote.getDoc('users', ub.uid));
     expect(userDoc?['familyId'], fid);
@@ -585,7 +634,7 @@ void main() {
     expect(d.state.isClanCloudBound, isTrue);
     expect(d.state.isAnyCloudBound, isTrue);
 
-    // 6a. Còn phiên: AccountSyncSection hiện tên họ, nút "Đồng bộ sổ gia đình" và "Đăng xuất"
+    // 6a. Còn phiên: AccountSyncSection hiện tên họ, nút "Vào nhà gia đình" và "Đăng xuất"
     await t.binding.setSurfaceSize(const Size(800, 1600));
     addTearDown(() => t.binding.setSurfaceSize(null));
     await t.pumpWidget(
@@ -605,21 +654,26 @@ void main() {
     );
     await _settle(t);
     expect(find.textContaining('Họ Hoàng'), findsOneWidget);
-    expect(find.text('Đồng bộ sổ gia đình'), findsOneWidget);
+    expect(find.text('Vào nhà gia đình'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Đăng xuất'), findsOneWidget);
-    expect(find.text('Đăng nhập để đồng bộ'), findsNothing);
+    expect(find.text('Đăng nhập'), findsNothing);
+    // Thẻ tài khoản không còn nút rời / xoá họ hay mời người.
+    expect(find.text('Rời dòng họ'), findsNothing);
+    expect(find.text('Xoá họ'), findsNothing);
+    expect(find.text('Tạo mã mời'), findsNothing);
 
     // 6b. Hết phiên (user == null, kể cả khi cloudSessionExpired vẫn false):
-    // hiện "Đăng nhập lại" & "Đăng xuất", không hiện "Đăng nhập để đồng bộ"
+    // hiện "Đăng nhập lại" & "Đăng xuất", không hiện "Đăng nhập"
     await _await(t, d.auth.signOut());
     await _await(t, d.clanSync.stop());
     await _settle(t);
     expect(find.text('Phiên đăng nhập đã hết, đăng nhập lại'), findsOneWidget);
     expect(find.text('Đăng nhập lại'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Đăng xuất'), findsOneWidget);
-    expect(find.text('Đăng nhập để đồng bộ'), findsNothing);
+    expect(find.text('Đăng nhập'), findsNothing);
 
-    // Khi cloudSessionExpired = true trên ClanCloudSection: ẩn Tạo mã mời họ, Rời dòng họ, Thử lại
+    // Khi cloudSessionExpired = true trên Không gian > Dòng họ: ẩn Tạo mã mời
+    // họ, dòng Rời hoặc xoá dòng họ, Thử lại
     d.state.setCloudSessionExpired(true);
     await _pumpSettingsClanTab(t, d);
     expect(find.text('Phiên đăng nhập đã hết, đăng nhập lại'), findsOneWidget);
@@ -628,6 +682,9 @@ void main() {
     expect(find.text('Rời dòng họ'), findsNothing);
     expect(find.text('Xoá họ'), findsNothing);
     expect(find.text('Thử lại'), findsNothing);
+    await _scrollSettingsToEnd(t);
+    expect(find.text('Rời hoặc xoá dòng họ'), findsNothing);
+    await _scrollSettingsToStart(t);
 
     // Đăng nhập lại -> bật lại clanSync (và cả family sync nếu có nhà)
     await _tapText(t, 'Đăng nhập lại');
@@ -1093,7 +1150,7 @@ void main() {
   });
 
   testWidgets(
-      '11. Chế độ Người cao tuổi (textScale 1.6): mọi nút ở ClanCloudSection và AccountSyncSection giữ một dòng và không tràn',
+      '11. Chế độ Người cao tuổi (textScale 1.6): mọi nút ở ClanCloudSection, trang Rời hoặc xoá dòng họ và AccountSyncSection giữ một dòng và không tràn',
       (t) async {
     final clock = _Clock();
     final backend = MemoryBackend(clock: clock.call);
@@ -1120,8 +1177,12 @@ void main() {
     await _settle(t);
     _expectSingleLineButton(t, 'Thử lại');
     _expectSingleLineButton(t, 'Tạo mã mời họ');
+    expect(t.takeException(), isNull);
+    await _openClanLeavePageFromSettings(t);
     _expectSingleLineButton(t, 'Xoá họ');
     expect(t.takeException(), isNull);
+    await t.pageBack();
+    await _settle(t);
 
     // 11d. AccountSyncSection chỉ gắn họ (còn phiên + hết phiên)
     await t.pumpWidget(
@@ -1147,7 +1208,7 @@ void main() {
       ),
     );
     await _settle(t);
-    _expectSingleLineButton(t, 'Đồng bộ sổ gia đình');
+    _expectSingleLineButton(t, 'Vào nhà gia đình');
     _expectSingleLineButton(t, 'Đăng xuất');
     expect(t.takeException(), isNull);
 

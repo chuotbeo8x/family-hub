@@ -9,6 +9,7 @@ import 'package:family_hub/core/theme/app_theme.dart';
 import 'package:family_hub/core/widgets/hub_components.dart';
 import 'package:family_hub/features/onboarding/presentation/sign_in_screen.dart';
 import 'package:family_hub/features/settings/presentation/account_sync_section.dart';
+import 'package:family_hub/features/settings/presentation/space_leave_page.dart';
 import 'package:family_hub/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -105,6 +106,63 @@ Future<void> _tapText(WidgetTester t, String text) async {
 Future<void> _openSettings(WidgetTester t) async {
   await t.tap(find.byTooltip('Cài đặt'));
   await t.pumpAndSettle();
+}
+
+/// Bấm một tab trên thanh tab của Cài đặt: Ứng dụng / Cá nhân / Không gian.
+Future<void> _openSettingsTab(WidgetTester t, String label) async {
+  await t.tap(find.descendant(
+    of: find.byKey(const ValueKey('settings_tier_tab_bar')),
+    matching: find.text(label),
+  ));
+  await _settle(t);
+}
+
+/// Cài đặt đang mở -> tab Cá nhân, nơi có thẻ Tài khoản.
+Future<void> _openAccountTab(WidgetTester t) => _openSettingsTab(t, 'Cá nhân');
+
+/// Cài đặt đang mở -> Không gian > Gia đình.
+Future<void> _openFamilySpaceTab(WidgetTester t) async {
+  await _openSettingsTab(t, 'Không gian');
+  await t.tap(find.descendant(
+    of: find.byKey(const ValueKey('settings_space_bottom_bar')),
+    matching: find.text('Gia đình'),
+  ));
+  await _settle(t);
+}
+
+/// Cuộn danh sách Cài đặt đang mở xuống tận cùng (ListView dựng lười).
+Future<void> _scrollSettingsToEnd(WidgetTester t) async {
+  final scrollable = find
+      .descendant(of: find.byType(ListView), matching: find.byType(Scrollable))
+      .first;
+  final position = t.state<ScrollableState>(scrollable).position;
+  for (var i = 0; i < 20; i++) {
+    position.jumpTo(position.maxScrollExtent);
+    await t.pumpAndSettle();
+    if (position.pixels >= position.maxScrollExtent) break;
+  }
+}
+
+/// Không gian > Gia đình -> dòng chữ cuối trang "Rời hoặc xoá nhà" -> trang riêng.
+Future<void> _openFamilyLeavePageFromSettings(WidgetTester t) async {
+  await _openFamilySpaceTab(t);
+  await _scrollSettingsToEnd(t);
+  expect(find.text('Rời hoặc xoá nhà'), findsOneWidget);
+  await _tapText(t, 'Rời hoặc xoá nhà');
+  expect(find.byType(SpaceLeavePage), findsOneWidget);
+}
+
+/// Nút Đăng xuất là nút thường, không đỏ (L-001).
+void _expectNeutralSignOut(WidgetTester t) {
+  final signOutFinder = find.widgetWithText(OutlinedButton, 'Đăng xuất');
+  expect(signOutFinder, findsOneWidget);
+  final style = t.widget<OutlinedButton>(signOutFinder).style;
+  expect(style?.side?.resolve({})?.color,
+      isNot(AppTheme.loveRose.withValues(alpha: 0.45)));
+  expect(
+    style?.foregroundColor?.resolve({}),
+    isNot(AppTheme.accentText(t.element(signOutFinder), AppTheme.loveRose)),
+  );
 }
 
 /// Chờ [future] trong lúc cho đồng hồ giả và hàng đợi thật chạy.
@@ -311,7 +369,8 @@ void main() {
     expect(d.state.expenses.any((e) => e.id == 'exp_1'), isFalse);
 
     await _openSettings(t);
-    await _tapText(t, 'Đăng nhập để đồng bộ');
+    await _openAccountTab(t);
+    await _tapText(t, 'Đăng nhập');
     await _tapText(t, 'Tiếp tục với Google');
     await _tapText(t, 'Đưa sổ này lên máy chủ');
 
@@ -351,7 +410,7 @@ void main() {
     expect(d.sync.status.value, SyncStatus.off);
   });
 
-  group('Cài đặt, Tài khoản & đồng bộ', () {
+  group('Cài đặt, thẻ Tài khoản (tab Cá nhân) & Không gian > Gia đình', () {
     Future<_Device> boundEmail(WidgetTester t, {FakeAuthService? auth}) async {
       final d = _Device(MemoryBackend(), 'A', auth: auth)..withLocalBook();
       final u = await d.auth
@@ -365,7 +424,12 @@ void main() {
     testWidgets('Liên kết Google: tài khoản email thấy nút, bấm xong thì mất',
         (t) async {
       final d = await boundEmail(t);
-      expect(find.text('Tài khoản & đồng bộ'), findsOneWidget);
+      // Tab Ứng dụng không còn thẻ tài khoản.
+      expect(find.text('Tài khoản'), findsNothing);
+      expect(find.text('Liên kết Google'), findsNothing);
+      expect(find.text('Đăng xuất'), findsNothing);
+      await _openAccountTab(t);
+      expect(find.text('Tài khoản'), findsOneWidget);
       expect(find.text('an@example.com'), findsWidgets);
       expect(find.textContaining('Đã đồng bộ lúc'), findsOneWidget);
       expect(find.text('Liên kết Google'), findsOneWidget);
@@ -375,8 +439,18 @@ void main() {
       await _stop(t, d);
     });
 
-    testWidgets('Tạo mã mời: quản trị thấy mã 6 ký tự', (t) async {
+    testWidgets(
+        'Tạo mã mời ở Không gian > Gia đình: quản trị thấy mã 6 ký tự; thẻ tài khoản không còn nút mời, rời hay xoá nhà',
+        (t) async {
       final d = await boundEmail(t);
+      await _openAccountTab(t);
+      expect(find.byType(AccountSyncSection), findsOneWidget);
+      expect(find.text('Tạo mã mời'), findsNothing);
+      expect(find.text('Loại mã mời'), findsNothing);
+      expect(find.text('Rời nhà'), findsNothing);
+      expect(find.text('Xoá nhà'), findsNothing);
+      await _openFamilySpaceTab(t);
+      expect(find.text('Mời người vào nhà'), findsOneWidget);
       await _tapText(t, 'Tạo mã mời');
       final code = find.byKey(const ValueKey('invite_code'));
       expect(code, findsOneWidget);
@@ -386,17 +460,27 @@ void main() {
     });
 
     testWidgets(
-        'Đăng xuất: cảnh báo xoá dữ liệu & gợi ý sao lưu Két, xác nhận xoá sạch và về màn chào',
+        'Đăng xuất (nút thường, không đỏ): cảnh báo dọn dữ liệu máy & gợi ý sao lưu Két, nói rõ không phải rời nhà, xác nhận xoá sạch và về màn chào',
         (t) async {
       final d = await boundEmail(t);
       d.state.addVaultDocument(_myDoc());
       d.state.addSharedNote('Ghi chú riêng', 'Nội dung', spaceOwner: 'PERSONAL');
       d.state.updateAppPin('1357');
 
+      await _openAccountTab(t);
+      _expectNeutralSignOut(t);
       await _tapText(t, 'Đăng xuất');
       expect(find.text(signOutWarning), findsOneWidget);
       expect(find.textContaining('Nên sao lưu Két giấy tờ trước khi đăng xuất.'),
           findsOneWidget);
+      expect(find.textContaining('không phải rời nhà'), findsOneWidget);
+      // Hộp thoại xác nhận không còn kiểu nguy hiểm (đỏ).
+      final confirmBtn = t.widget<HubButton>(find.ancestor(
+        of: find.descendant(
+            of: find.byType(AlertDialog), matching: find.text('Đăng xuất')),
+        matching: find.byType(HubButton),
+      ));
+      expect(confirmBtn.kind, HubButtonKind.primary);
 
       await t.tap(find.descendant(
           of: find.byType(AlertDialog), matching: find.text('Đăng xuất')));
@@ -414,7 +498,7 @@ void main() {
     });
 
     testWidgets(
-        'Nút Xoá nhà viền đỏ: quản trị duy nhất xác nhận 2 bước gọi deleteFamily giữ Cá nhân/Két/phiên Firebase, hiện nút Đăng xuất viền đỏ ở _notConnected',
+        'Không gian > Gia đình > Rời hoặc xoá nhà: nút Xoá nhà viền đỏ, quản trị duy nhất xác nhận 2 bước gọi deleteFamily giữ Cá nhân/Két/phiên Firebase; sau đó thẻ tài khoản hiện Chưa vào nhà nào và nút Đăng xuất thường',
         (t) async {
       final d = await boundEmail(t);
       d.state.addVaultDocument(_myDoc());
@@ -436,6 +520,7 @@ void main() {
       ));
       await _settle(t);
 
+      await _openFamilyLeavePageFromSettings(t);
       final deleteFinder = find.widgetWithText(OutlinedButton, 'Xoá nhà');
       expect(deleteFinder, findsOneWidget);
       final deleteBtn = t.widget<OutlinedButton>(deleteFinder);
@@ -478,13 +563,18 @@ void main() {
       expect(d.state.tasks.map((x) => x.id), ['t_pers_keep']);
       expect(d.state.userProfile.fullName, 'Người A');
 
-      // Chưa vào nhà nhưng vẫn còn phiên Firebase: hiện "Đồng bộ sổ này" và nút "Đăng xuất" viền đỏ.
-      expect(find.text('Đồng bộ sổ này'), findsOneWidget);
-      final signOutFinder = find.widgetWithText(OutlinedButton, 'Đăng xuất');
-      expect(signOutFinder, findsOneWidget);
-      final signOutBtn = t.widget<OutlinedButton>(signOutFinder);
-      expect(signOutBtn.style?.side?.resolve({})?.color,
-          AppTheme.loveRose.withValues(alpha: 0.45));
+      // Quay lại Không gian > Gia đình: không còn dòng "Rời hoặc xoá nhà".
+      // Rời/xoá xong thì trang tự đóng, về lại Không gian.
+      expect(find.byType(SpaceLeavePage), findsNothing);
+      await _settle(t);
+      await _scrollSettingsToEnd(t);
+      expect(find.text('Rời hoặc xoá nhà'), findsNothing);
+
+      // Chưa vào nhà nhưng vẫn còn phiên Firebase: hiện "Chưa vào nhà nào" và
+      // nút "Đăng xuất" thường (không đỏ).
+      await _openAccountTab(t);
+      expect(find.text('Chưa vào nhà nào'), findsOneWidget);
+      _expectNeutralSignOut(t);
 
       await _tapText(t, 'Đăng xuất');
       await t.tap(find.descendant(
@@ -496,7 +586,7 @@ void main() {
     });
 
     testWidgets(
-        'Thành viên thường bấm Rời nhà không hiện lưu ý quản trị duy nhất; hết phiên thì ẩn nút Rời nhà',
+        'Thành viên thường bấm Rời nhà (Không gian > Gia đình > Rời hoặc xoá nhà) không hiện lưu ý quản trị duy nhất; hết phiên thì ẩn dòng Rời hoặc xoá nhà',
         (t) async {
       final backend = MemoryBackend();
       final aAuth = FakeAuthService(
@@ -518,15 +608,27 @@ void main() {
       await _pump(t, b);
       await _openSettings(t);
 
-      // Hết phiên -> ẩn nút Rời nhà
+      // Hết phiên -> ẩn dòng Rời hoặc xoá nhà, thẻ tài khoản vẫn có Đăng xuất
       b.state.setCloudSessionExpired(true);
       await t.pumpAndSettle();
+      await _openFamilySpaceTab(t);
+      await _scrollSettingsToEnd(t);
+      expect(find.text('Rời hoặc xoá nhà'), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Rời nhà'), findsNothing);
+      await _openAccountTab(t);
       expect(find.widgetWithText(OutlinedButton, 'Rời nhà'), findsNothing);
       expect(find.widgetWithText(OutlinedButton, 'Đăng xuất'), findsOneWidget);
 
-      // Có phiên lại -> hiện nút Rời nhà, không có lưu ý quản trị duy nhất
+      // Có phiên lại -> hiện dòng Rời hoặc xoá nhà; trang riêng có nút Rời nhà
+      // viền đỏ, không có lưu ý quản trị duy nhất
       b.state.setCloudSessionExpired(false);
       await t.pumpAndSettle();
+      await _openFamilyLeavePageFromSettings(t);
+      final leaveFinder = find.widgetWithText(OutlinedButton, 'Rời nhà');
+      expect(leaveFinder, findsOneWidget);
+      expect(t.widget<OutlinedButton>(leaveFinder).style?.side?.resolve({})?.color,
+          AppTheme.loveRose.withValues(alpha: 0.45));
+      expect(find.text('Xoá nhà'), findsNothing);
       await _tapText(t, 'Rời nhà');
       expect(find.text('Rời nhà?'), findsOneWidget);
       expect(find.textContaining('Bạn đang là quản trị duy nhất của nhà này.'),
@@ -545,6 +647,7 @@ void main() {
     testWidgets('Đăng xuất Firebase lỗi: máy đã dọn thì vẫn về màn chào',
         (t) async {
       final d = await boundEmail(t, auth: _SignOutFails());
+      await _openAccountTab(t);
       await _tapText(t, 'Đăng xuất');
       await t.tap(find.descendant(
           of: find.byType(AlertDialog), matching: find.text('Đăng xuất')));
@@ -596,7 +699,8 @@ void main() {
           id: 't_mine', title: 'Việc trên máy', assignee: '', dueDate: ''));
       await _pump(t, d);
       await _openSettings(t);
-      await _tapText(t, 'Đăng nhập để đồng bộ');
+      await _openAccountTab(t);
+      await _tapText(t, 'Đăng nhập');
       await _tapText(t, 'Tiếp tục với Google');
       return (old, d);
     }
@@ -611,7 +715,7 @@ void main() {
       expect(d.state.isCloudBound, isFalse);
       expect(d.state.tasks.map((x) => x.id), contains('t_mine'));
       expect(d.auth.currentUser, isNull);
-      expect(find.text('Đăng nhập để đồng bộ'), findsOneWidget);
+      expect(find.text('Đăng nhập'), findsOneWidget);
     });
 
     testWidgets('Máy có dữ liệu gia đình: đồng ý thì vào nhà', (t) async {
@@ -640,12 +744,16 @@ void main() {
     state.completeOnboardingCreateNew(fullName: 'An', familyName: 'Nhà An');
     await t.pumpAndSettle();
     await _openSettings(t);
-    expect(find.text('Tài khoản & đồng bộ'), findsNothing);
-    expect(find.text('Đăng nhập để đồng bộ'), findsNothing);
+    expect(find.text('Đăng nhập'), findsNothing);
+    expect(find.text('Đăng xuất'), findsNothing);
+    await _openAccountTab(t);
+    expect(find.byType(AccountSyncSection), findsNothing);
+    expect(find.text('Đăng nhập'), findsNothing);
+    expect(find.text('Đăng xuất'), findsNothing);
   });
 
   testWidgets(
-      'Dùng thử, mở Cài đặt -> "Đăng nhập để đồng bộ" -> "Thoát dùng thử": xoá family_hub_demo và mở lại app không bật ngược về mẫu',
+      'Dùng thử, mở Cài đặt -> tab Cá nhân -> "Đăng nhập" -> "Thoát dùng thử": xoá family_hub_demo và mở lại app không bật ngược về mẫu',
       (t) async {
     final d = _Device(MemoryBackend(), 'A')..fresh();
     await _pump(t, d);
@@ -654,7 +762,8 @@ void main() {
     expect(await d.store.readJson(FamilyHubState.demoStorageKey), isNotNull);
 
     await _openSettings(t);
-    await _tapText(t, 'Đăng nhập để đồng bộ');
+    await _openAccountTab(t);
+    await _tapText(t, 'Đăng nhập');
     expect(find.text('Thoát dùng thử?'), findsOneWidget);
     expect(find.text('Quay về sổ của bạn hoặc màn chào.'), findsOneWidget);
     await t.tap(find.descendant(
@@ -676,7 +785,7 @@ void main() {
   });
 
   testWidgets(
-      'Đã có sổ thật có Két, vào dùng thử, mở Cài đặt -> "Đăng nhập để đồng bộ" -> "Thoát dùng thử": xoá family_hub_demo, trả về sổ thật và giữ Két',
+      'Đã có sổ thật có Két, vào dùng thử, mở Cài đặt -> tab Cá nhân -> "Đăng nhập" -> "Thoát dùng thử": xoá family_hub_demo, trả về sổ thật và giữ Két',
       (t) async {
     final d = _Device(MemoryBackend(), 'A')..withLocalBook();
     await _await(t, d.state.loadFromStorage(enableFirstRunOnboarding: true));
@@ -685,7 +794,8 @@ void main() {
     await _pump(t, d);
 
     await _openSettings(t);
-    await _tapText(t, 'Đăng nhập để đồng bộ');
+    await _openAccountTab(t);
+    await _tapText(t, 'Đăng nhập');
     expect(find.text('Thoát dùng thử?'), findsOneWidget);
     await t.tap(find.descendant(
         of: find.byType(AlertDialog), matching: find.text('Thoát dùng thử')));
@@ -707,7 +817,7 @@ void main() {
   });
 
   testWidgets(
-      'Dùng thử, mở Cài đặt -> Cá nhân -> "Đăng nhập để đồng bộ" -> "Thoát dùng thử": không còn nút "Bắt đầu lại", xoá family_hub_demo và mở lại app không bật ngược về mẫu',
+      'Dùng thử, mở Cài đặt -> Cá nhân -> "Đăng nhập" -> "Thoát dùng thử": không còn nút "Bắt đầu lại", xoá family_hub_demo và mở lại app không bật ngược về mẫu',
       (t) async {
     final d = _Device(MemoryBackend(), 'A')..fresh();
     await _pump(t, d);
@@ -718,8 +828,8 @@ void main() {
     await _openSettings(t);
     await _tapText(t, 'Cá nhân');
     expect(find.text('Bắt đầu lại'), findsNothing);
-    expect(find.text('Tài khoản & đồng bộ'), findsOneWidget);
-    await _tapText(t, 'Đăng nhập để đồng bộ');
+    expect(find.text('Tài khoản'), findsOneWidget);
+    await _tapText(t, 'Đăng nhập');
     expect(find.text('Thoát dùng thử?'), findsOneWidget);
     await t.tap(find.descendant(
         of: find.byType(AlertDialog), matching: find.text('Thoát dùng thử')));
@@ -799,6 +909,7 @@ void main() {
 
     // 2. Đăng xuất tài khoản A
     await _openSettings(t);
+    await _openAccountTab(t);
     await _tapText(t, 'Đăng xuất');
     expect(find.text(signOutWarning), findsOneWidget);
     await t.tap(find.descendant(

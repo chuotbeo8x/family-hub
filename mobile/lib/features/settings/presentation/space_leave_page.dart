@@ -37,6 +37,9 @@ class SpaceLeaveLink extends StatelessWidget {
   }
 }
 
+/// Bọc một lần gọi máy chủ trong luồng rời/xoá (xem [SpaceLeavePage.runFlow]).
+typedef SpaceLeaveTracker = Future<T> Function<T>(Future<T> Function() action);
+
 /// Trang riêng để rời hoặc xoá nhà / dòng họ. Quản trị duy nhất thì nút là
 /// "Xoá ...", và phải gõ đúng tên mới xoá được (luồng [runLeaveSpaceFlow]).
 class SpaceLeavePage extends StatefulWidget {
@@ -54,8 +57,11 @@ class SpaceLeavePage extends StatefulWidget {
   final ValueListenable<List<CloudMemberInfo>?> members;
   final String? myUid;
 
-  /// Chạy luồng rời/xoá với context của trang này.
-  final Future<void> Function(BuildContext context) runFlow;
+  /// Chạy luồng rời/xoá với context của trang này. Bọc mỗi lần gọi máy chủ
+  /// bằng `track` để nút hiện vòng quay chỉ khi đang chờ máy chủ, không phải
+  /// lúc hộp thoại đang hỏi người dùng.
+  final Future<void> Function(BuildContext context, SpaceLeaveTracker track)
+      runFlow;
 
   @override
   State<SpaceLeavePage> createState() => _SpaceLeavePageState();
@@ -63,15 +69,33 @@ class SpaceLeavePage extends StatefulWidget {
 
 class _SpaceLeavePageState extends State<SpaceLeavePage> {
   bool _busy = false;
+  int _remotePending = 0;
+
+  Future<T> _track<T>(Future<T> Function() action) async {
+    if (mounted) setState(() => _remotePending++);
+    try {
+      return await action();
+    } finally {
+      if (mounted) setState(() => _remotePending--);
+    }
+  }
 
   Future<void> _run() async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await widget.runFlow(context);
+      await widget.runFlow(context, _track);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+    // Đã rời hoặc xoá xong: trang không còn việc gì, tự đóng.
+    if (!mounted) return;
+    final state = FamilyHubScope.maybeOf(context);
+    final stillBound = state == null ||
+        (widget.space == AppSpace.clan
+            ? state.isClanCloudBound
+            : state.isCloudBound);
+    if (!stillBound) Navigator.of(context).maybePop();
   }
 
   @override
@@ -118,7 +142,7 @@ class _SpaceLeavePageState extends State<SpaceLeavePage> {
                   minimumSize:
                       const WidgetStatePropertyAll(Size(double.infinity, 48)),
                 ),
-                icon: _busy
+                icon: _remotePending > 0
                     ? const SizedBox(
                         width: 18,
                         height: 18,

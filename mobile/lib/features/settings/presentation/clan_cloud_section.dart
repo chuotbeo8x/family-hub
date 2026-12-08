@@ -54,17 +54,18 @@ Future<void> openClanLeavePage(
         members: cloud.clanSync?.membersListenable ??
             ValueNotifier<List<CloudMemberInfo>?>(null),
         myUid: state.authAccount.cloudUid,
-        runFlow: (ctx) => runLeaveSpaceFlow(
+        runFlow: (ctx, track) => runLeaveSpaceFlow(
           context: ctx,
           space: AppSpace.clan,
           state: state,
-          fetchServerMembers: clan.fetchServerMembers,
-          fetchServerSpaceName: ({bool requireOnline = false}) =>
-              clan.fetchServerSpaceName(requireOnline: requireOnline),
+          fetchServerMembers: () => track(clan.fetchServerMembers),
+          fetchServerSpaceName: ({bool requireOnline = false}) => track(
+            () => clan.fetchServerSpaceName(requireOnline: requireOnline),
+          ),
           onLeave: ({String? successorUid}) =>
-              clan.leaveClan(successorUid: successorUid),
+              track(() => clan.leaveClan(successorUid: successorUid)),
           onDelete: ({required String confirmName}) =>
-              clan.deleteClan(confirmName: confirmName),
+              track(() => clan.deleteClan(confirmName: confirmName)),
         ),
       ),
     ),

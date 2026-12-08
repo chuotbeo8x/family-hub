@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -405,7 +406,8 @@ void main() {
     await _settle(t);
 
     expect(find.text('Trần Thuỳ Linh'), findsWidgets);
-    expect(find.text('Tài khoản & đồng bộ'), findsOneWidget);
+    expect(find.text('Tài khoản'), findsOneWidget);
+    expect(find.text('Tài khoản & đồng bộ'), findsNothing);
     expect(find.text('linh.tran@gmail.com'), findsOneWidget);
     expect(find.text('Tôi trên cây gia phả'), findsOneWidget);
     expect(t.takeException(), isNull);
@@ -423,6 +425,8 @@ void main() {
       -300,
       scrollable: find.byType(Scrollable).first,
     );
+    await t.ensureVisible(find.byTooltip('Sửa hồ sơ'));
+    await t.pumpAndSettle();
 
     // Kiểm tra thêm form Sửa hồ sơ có Giới tính + Tỉnh + Email chỉ đọc
     await t.tap(find.byTooltip('Sửa hồ sơ'));
@@ -437,7 +441,7 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('07. Thẻ AccountSyncSection đã kết nối', (t) async {
+  testWidgets('07. Thẻ AccountSyncSection đã kết nối (Đăng xuất nút thường) và trang Rời hoặc xoá nhà', (t) async {
     await _preparePhoneViewport(t);
     final backend = MemoryBackend();
     final auth = FakeAuthService();
@@ -497,23 +501,45 @@ void main() {
     );
     await _settle(t);
 
-    final leaveFinder = find.widgetWithText(OutlinedButton, 'Xoá nhà');
     final signOutFinder = find.widgetWithText(OutlinedButton, 'Đăng xuất');
-    expect(leaveFinder, findsOneWidget);
     expect(signOutFinder, findsOneWidget);
+    // L-001: Đăng xuất là nút thường, không đỏ (không phải rời nhà).
+    final signOutStyle = t.widget<OutlinedButton>(signOutFinder).style;
+    expect(
+      signOutStyle?.side?.resolve({})?.color,
+      isNot(AppTheme.loveRose.withValues(alpha: 0.45)),
+    );
+    expect(
+      signOutStyle?.foregroundColor?.resolve({}),
+      isNot(AppTheme.accentText(
+        t.element(signOutFinder),
+        AppTheme.loveRose,
+      )),
+    );
+    expect(find.text('Liên kết Google'), findsOneWidget);
+    // Mời người và Rời/Xoá nhà đã chuyển khỏi thẻ tài khoản.
+    expect(find.text('Tạo mã mời'), findsNothing);
+    expect(find.text('Xoá nhà'), findsNothing);
+    expect(find.text('Rời nhà'), findsNothing);
+    expect(t.takeException(), isNull);
+
+    await _capturePng(t, key, '07-account-connected.png');
+
+    // Trang "Rời hoặc xoá nhà": quản trị duy nhất thấy nút Xoá nhà viền đỏ.
+    unawaited(openFamilyLeavePage(
+      t.element(find.byType(AccountSyncSection)),
+      d.services,
+      d.state,
+    ));
+    await _settle(t);
+    expect(find.text('Rời hoặc xoá nhà'), findsOneWidget);
+    final leaveFinder = find.widgetWithText(OutlinedButton, 'Xoá nhà');
+    expect(leaveFinder, findsOneWidget);
     expect(
       t.widget<OutlinedButton>(leaveFinder).style?.side?.resolve({})?.color,
       AppTheme.loveRose.withValues(alpha: 0.45),
     );
-    expect(
-      t.widget<OutlinedButton>(signOutFinder).style?.side?.resolve({})?.color,
-      AppTheme.loveRose.withValues(alpha: 0.45),
-    );
-    expect(find.text('Liên kết Google'), findsOneWidget);
-    expect(find.text('Tạo mã mời'), findsOneWidget);
     expect(t.takeException(), isNull);
-
-    await _capturePng(t, key, '07-account-connected.png');
   });
 
   testWidgets('08. Thẻ AccountSyncSection trạng thái hết phiên', (t) async {

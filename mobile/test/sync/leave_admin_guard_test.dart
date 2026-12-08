@@ -20,6 +20,7 @@ import 'package:family_hub/features/onboarding/presentation/sign_in_screen.dart'
 import 'package:family_hub/features/settings/presentation/account_sync_section.dart';
 import 'package:family_hub/features/settings/presentation/clan_cloud_section.dart';
 import 'package:family_hub/features/settings/presentation/space_leave_dialogs.dart';
+import 'package:family_hub/features/settings/presentation/space_leave_page.dart';
 import 'package:family_hub/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1352,13 +1353,15 @@ void main() {
     });
   });
 
-  group('4. Giao diện Rời / Trao quyền / Xoá nhà & Xoá họ', () {
+  group('4. Giao diện Rời / Trao quyền / Xoá nhà & Xoá họ (trang Rời hoặc xoá nhà / dòng họ)', () {
     Future<Widget> hostSection(_Device d, Widget section, {bool senior = false}) async {
       return CloudScope(
         services: d.cloud,
         child: FamilyHubScope(
           state: d.state,
           child: MaterialApp(
+            // Mỗi lần dựng là một Navigator mới, không giữ trang cũ.
+            key: UniqueKey(),
             theme: senior ? AppTheme.seniorTheme : AppTheme.lightTheme,
             builder: senior
                 ? (context, child) {
@@ -1374,6 +1377,57 @@ void main() {
             ),
           ),
         ),
+      );
+    }
+
+    /// Rời / xoá nhà & họ giờ nằm ở trang riêng [SpaceLeavePage] (mở từ dòng
+    /// chữ cuối Không gian > Gia đình / Dòng họ). Dựng một màn rỗng rồi mở
+    /// trang đó bằng đúng hàm mở của app.
+    Future<void> pumpLeavePage(
+      WidgetTester t,
+      _Device d,
+      AppSpace space, {
+      bool senior = false,
+    }) async {
+      await t.pumpWidget(await hostSection(
+        d,
+        Builder(
+          builder: (ctx) => TextButton(
+            onPressed: () => space == AppSpace.clan
+                ? openClanLeavePage(ctx, d.cloud, d.state)
+                : openFamilyLeavePage(ctx, d.cloud, d.state),
+            child: const Text('mo_trang_roi'),
+          ),
+        ),
+        senior: senior,
+      ));
+      await _pumpSettle(t);
+      await t.tap(find.text('mo_trang_roi'));
+      await _pumpSettle(t);
+      expect(find.byType(SpaceLeavePage), findsOneWidget);
+      expect(
+        find.text(space == AppSpace.clan
+            ? 'Rời hoặc xoá dòng họ'
+            : 'Rời hoặc xoá nhà'),
+        findsOneWidget,
+      );
+      // Chữ to (Người cao tuổi) có thể đẩy nút xuống dưới: cuộn tới nút.
+      final position = t
+          .state<ScrollableState>(find
+              .descendant(
+                of: find.byType(SpaceLeavePage),
+                matching: find.byType(Scrollable),
+              )
+              .first)
+          .position;
+      position.jumpTo(position.maxScrollExtent);
+      await t.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(SpaceLeavePage),
+          matching: find.byType(OutlinedButton),
+        ),
+        findsOneWidget,
       );
     }
 
@@ -1432,8 +1486,7 @@ void main() {
       a.state.addVaultDocument(_vaultDoc());
 
       // --- GIA ĐÌNH ---
-      await t.pumpWidget(await hostSection(a, const AccountSyncSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.family);
 
       expect(find.widgetWithText(OutlinedButton, 'Rời nhà'), findsOneWidget);
       await _tapText(t, 'Rời nhà');
@@ -1480,8 +1533,7 @@ void main() {
       );
 
       // --- DÒNG HỌ ---
-      await t.pumpWidget(await hostSection(a, const ClanCloudSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.clan);
 
       expect(find.widgetWithText(OutlinedButton, 'Rời dòng họ'), findsOneWidget);
       await _tapText(t, 'Rời dòng họ');
@@ -1574,8 +1626,7 @@ void main() {
       );
 
       // --- XOÁ NHÀ ---
-      await t.pumpWidget(await hostSection(a, const AccountSyncSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.family);
 
       final delFamBtn = find.widgetWithText(OutlinedButton, 'Xoá nhà');
       expect(delFamBtn, findsOneWidget);
@@ -1624,8 +1675,7 @@ void main() {
       expect(storage.contains('clans/$cid/media/tree.jpg'), isTrue);
 
       // --- XOÁ HỌ ---
-      await t.pumpWidget(await hostSection(a, const ClanCloudSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.clan);
 
       final delClanBtn = find.widgetWithText(OutlinedButton, 'Xoá họ');
       expect(delClanBtn, findsOneWidget);
@@ -1716,19 +1766,31 @@ void main() {
       );
       await _pumpSettle(t);
 
-      await t.pumpWidget(await hostSection(a, const AccountSyncSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.family);
       await _tapText(t, 'Rời nhà');
       expect(find.text('Chọn người quản lý nhà thay bạn'), findsNothing);
       expect(find.text('Rời nhà?'), findsOneWidget);
+      // Hộp thoại đang hỏi người dùng: nút trên trang bị khoá nhưng không
+      // quay vòng (chỉ quay khi đang chờ máy chủ).
+      final pageLeaveBtn = find.descendant(
+        of: find.byType(SpaceLeavePage),
+        matching: find.byType(OutlinedButton),
+      );
+      expect(t.widget<OutlinedButton>(pageLeaveBtn).onPressed, isNull);
+      expect(
+        find.descendant(
+          of: pageLeaveBtn,
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsNothing,
+      );
       await t.tap(find.descendant(
         of: find.byType(AlertDialog),
         matching: find.text('Rời nhà'),
       ));
       await _pumpSettle(t, until: () => !a.state.isCloudBound);
 
-      await t.pumpWidget(await hostSection(a, const ClanCloudSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.clan);
       await _tapText(t, 'Rời dòng họ');
       expect(find.text('Chọn người quản lý họ thay bạn'), findsNothing);
       expect(find.text('Rời dòng họ?'), findsOneWidget);
@@ -1774,10 +1836,7 @@ void main() {
       a.state.updateAppSettings(a.state.appSettings.copyWith(textScale: 1.6));
       await _pumpSettle(t);
 
-      await t.pumpWidget(
-        await hostSection(a, const AccountSyncSection(), senior: true),
-      );
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.family, senior: true);
       _expectSingleLineFitted(t, 'Xoá nhà');
       _expectNoEmojiInTree(t);
       expect(t.takeException(), isNull);
@@ -1799,10 +1858,7 @@ void main() {
       expect(t.takeException(), isNull);
       await _tapText(t, 'Huỷ');
 
-      await t.pumpWidget(
-        await hostSection(a, const ClanCloudSection(), senior: true),
-      );
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.clan, senior: true);
       _expectSingleLineFitted(t, 'Xoá họ');
       _expectNoEmojiInTree(t);
       expect(t.takeException(), isNull);
@@ -1831,10 +1887,7 @@ void main() {
       await _await(t, b.cloud.clan!.joinClanWithCode(ub, clanCode));
       await _pumpSettle(t);
 
-      await t.pumpWidget(
-        await hostSection(a, const AccountSyncSection(), senior: true),
-      );
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.family, senior: true);
       _expectSingleLineFitted(t, 'Rời nhà');
       expect(t.takeException(), isNull);
 
@@ -1849,10 +1902,7 @@ void main() {
       expect(t.takeException(), isNull);
       await _tapText(t, 'Huỷ');
 
-      await t.pumpWidget(
-        await hostSection(a, const ClanCloudSection(), senior: true),
-      );
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.clan, senior: true);
       _expectSingleLineFitted(t, 'Rời dòng họ');
       expect(t.takeException(), isNull);
 
@@ -1888,10 +1938,7 @@ void main() {
       );
       await _pumpSettle(t);
 
-      await t.pumpWidget(
-        await hostSection(a, const AccountSyncSection(), senior: true),
-      );
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.family, senior: true);
       await _tapText(t, 'Rời nhà');
       expect(find.text('Rời nhà?'), findsOneWidget);
       _expectSingleLineFitted(t, 'Huỷ');
@@ -1901,10 +1948,7 @@ void main() {
       expect(t.takeException(), isNull);
       await _tapText(t, 'Huỷ');
 
-      await t.pumpWidget(
-        await hostSection(a, const ClanCloudSection(), senior: true),
-      );
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.clan, senior: true);
       await _tapText(t, 'Rời dòng họ');
       expect(find.text('Rời dòng họ?'), findsOneWidget);
       _expectSingleLineFitted(t, 'Huỷ');
@@ -1948,8 +1992,7 @@ void main() {
       await _pumpSettle(t);
 
       // 1. Theo dõi chuyển động từ Rời nhà -> Xoá nhà khi B rời qua watch.
-      await t.pumpWidget(await hostSection(a, const AccountSyncSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.family);
       expect(find.widgetWithText(OutlinedButton, 'Rời nhà'), findsOneWidget);
       expect(find.widgetWithText(OutlinedButton, 'Xoá nhà'), findsNothing);
 
@@ -1958,14 +2001,13 @@ void main() {
       expect(find.widgetWithText(OutlinedButton, 'Xoá nhà'), findsOneWidget);
       expect(find.widgetWithText(OutlinedButton, 'Rời nhà'), findsNothing);
 
-      // 2. Khi sync tạm dừng (membersListenable == null) ở ClanCloudSection:
+      // 2. Khi sync tạm dừng (membersListenable == null) ở trang Rời hoặc xoá dòng họ:
       // nút hiện Rời dòng họ, bấm vẫn tải tươi server và chuyển sang Xoá họ.
       await _await(t, b.cloud.clan!.leaveClan());
       await _await(t, a.cloud.clanSync!.stop());
       expect(a.cloud.clanSync!.cloudMembers, isNull);
 
-      await t.pumpWidget(await hostSection(a, const ClanCloudSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.clan);
       expect(find.widgetWithText(OutlinedButton, 'Rời dòng họ'), findsOneWidget);
 
       await _tapText(t, 'Rời dòng họ');
@@ -2028,8 +2070,7 @@ void main() {
       await _pumpSettle(t);
 
       expect(a.state.authAccount.cloudLevel, 'admin');
-      await t.pumpWidget(await hostSection(a, const AccountSyncSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.family);
       expect(find.widgetWithText(OutlinedButton, 'Rời nhà'), findsOneWidget);
       expect(find.widgetWithText(OutlinedButton, 'Xoá nhà'), findsNothing);
 
@@ -2055,8 +2096,7 @@ void main() {
       await _pumpSettle(t);
 
       expect(d.state.authAccount.cloudLevel, 'member');
-      await t.pumpWidget(await hostSection(d, const AccountSyncSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, d, AppSpace.family);
       expect(find.widgetWithText(OutlinedButton, 'Rời nhà'), findsOneWidget);
 
       await _await(
@@ -2122,15 +2162,13 @@ void main() {
 
       // 1. Mất mạng -> bấm Xoá nhà và Xoá họ đều báo lỗi ngay, không mở hộp thoại nào.
       a.setOffline(true);
-      await t.pumpWidget(await hostSection(a, const AccountSyncSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.family);
       await _tapText(t, 'Xoá nhà');
       expect(find.text('Chưa có mạng. Kết nối rồi thử lại.'), findsOneWidget);
       expect(find.text('Xoá nhà?'), findsNothing);
       expect(find.text('Xác nhận xoá nhà'), findsNothing);
 
-      await t.pumpWidget(await hostSection(a, const ClanCloudSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.clan);
       await _tapText(t, 'Xoá họ');
       expect(find.text('Chưa có mạng. Kết nối rồi thử lại.'), findsOneWidget);
       expect(find.text('Xoá họ?'), findsNothing);
@@ -2138,8 +2176,7 @@ void main() {
       a.setOffline(false);
 
       // 2. Có mạng: đổi tên nhà cục bộ trong cửa sổ < 800ms rồi bấm Xoá nhà ngay.
-      await t.pumpWidget(await hostSection(a, const AccountSyncSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.family);
 
       a.state.updateSpaceSettings(
         a.state.spaceSettings(AppSpace.family).copyWith(name: 'Nhà Sau 800ms'),
@@ -2180,8 +2217,7 @@ void main() {
       expect(await _await(t, a.remote.getDoc('families', fid)), isNull);
 
       // 3. Tương tự cho Dòng họ trong cửa sổ < 800ms.
-      await t.pumpWidget(await hostSection(a, const ClanCloudSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.clan);
 
       a.state.updateSpaceSettings(
         a.state.spaceSettings(AppSpace.clan).copyWith(name: 'Họ Sau 800ms'),
@@ -2246,8 +2282,7 @@ void main() {
       await _pumpSettle(t);
 
       // Gia đình: dán NFD -> mở khoá nút Xoá nhà -> xoá thành công.
-      await t.pumpWidget(await hostSection(a, const AccountSyncSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.family);
       await _tapText(t, 'Xoá nhà');
       await _tapText(t, 'Tiếp tục');
       final confirmFamFinder = find.descendant(
@@ -2268,8 +2303,7 @@ void main() {
       expect(await _await(t, a.remote.getDoc('families', fid)), isNull);
 
       // Dòng họ: dán NFD -> mở khoá nút Xoá họ -> xoá thành công.
-      await t.pumpWidget(await hostSection(a, const ClanCloudSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.clan);
       await _tapText(t, 'Xoá họ');
       await _tapText(t, 'Tiếp tục');
       final confirmClanFinder = find.descendant(
@@ -2330,8 +2364,7 @@ void main() {
       await _pumpSettle(t);
 
       // --- Gia đình ---
-      await t.pumpWidget(await hostSection(a, const AccountSyncSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.family);
       expect(find.widgetWithText(OutlinedButton, 'Xoá nhà'), findsOneWidget);
 
       await _tapText(t, 'Xoá nhà');
@@ -2347,8 +2380,7 @@ void main() {
       );
 
       // --- Dòng họ ---
-      await t.pumpWidget(await hostSection(a, const ClanCloudSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.clan);
       expect(find.widgetWithText(OutlinedButton, 'Xoá họ'), findsOneWidget);
 
       await _tapText(t, 'Xoá họ');
@@ -2368,7 +2400,7 @@ void main() {
     });
 
     testWidgets(
-        'Minor #6 (UI): nút Xoá nhà / Rời nhà / Xoá họ / Rời dòng họ hiện spinner 18x18 khi đang chờ tra máy chủ (_leaveBusy)',
+        'Minor #6 (UI): nút Xoá nhà / Rời nhà / Xoá họ / Rời dòng họ trên trang Rời hoặc xoá hiện spinner 18x18 khi đang chờ tra máy chủ',
         (t) async {
       await t.binding.setSurfaceSize(const Size(800, 1600));
       addTearDown(() => t.binding.setSurfaceSize(null));
@@ -2411,7 +2443,7 @@ void main() {
             matching: find.byType(CircularProgressIndicator),
           ),
           findsOneWidget,
-          reason: '"$label" phải hiện spinner khi _leaveBusy == true',
+          reason: '"$label" phải hiện spinner khi đang chờ máy chủ',
         );
         expect(t.widget<OutlinedButton>(btnFinder).onPressed, isNull);
         final spinnerBox = t.widget<SizedBox>(
@@ -2440,12 +2472,10 @@ void main() {
       }
 
       // 1. Solo admin: Xoá nhà & Xoá họ
-      await t.pumpWidget(await hostSection(a, const AccountSyncSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.family);
       await checkBusySpinner('Xoá nhà');
 
-      await t.pumpWidget(await hostSection(a, const ClanCloudSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.clan);
       await checkBusySpinner('Xoá họ');
 
       // 2. Có B: Rời nhà & Rời dòng họ
@@ -2455,12 +2485,10 @@ void main() {
       await _await(t, b.cloud.clan!.joinClanWithCode(ub, clanCode));
       await _pumpSettle(t);
 
-      await t.pumpWidget(await hostSection(a, const AccountSyncSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.family);
       await checkBusySpinner('Rời nhà');
 
-      await t.pumpWidget(await hostSection(a, const ClanCloudSection()));
-      await _pumpSettle(t);
+      await pumpLeavePage(t, a, AppSpace.clan);
       await checkBusySpinner('Rời dòng họ');
 
       await _await(t, a.dispose());
