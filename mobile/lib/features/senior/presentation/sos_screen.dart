@@ -10,6 +10,8 @@ import '../../../core/services/sos_service.dart';
 import '../../../core/state/app_state.dart';
 import 'emergency_card.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/hub_clock.dart';
+import '../../../core/widgets/hub_components.dart';
 
 /// Full-screen SOS (DEC-029).
 ///
@@ -153,7 +155,7 @@ class _SosScreenState extends State<SosScreen> {
     final state = _state ?? FamilyHubScope.of(context);
     final contacts = state.sosContacts;
     final msg = state.buildSosMessage(
-      at: DateTime.now(),
+      at: hubNow(),
       lat: _loc?.lat,
       lng: _loc?.lng,
       accuracyM: _loc?.accuracyM,
@@ -210,7 +212,14 @@ class _SosScreenState extends State<SosScreen> {
           title: const Text('Thẻ khẩn cấp'),
         ),
         body: ListView(
-          padding: const EdgeInsets.all(HubSpacing.md),
+          padding: context.hubUsesSplitView
+              ? hubPagePadding(
+                  context,
+                  maxWidth: 600,
+                  top: HubSpacing.md,
+                  bottom: HubSpacing.md,
+                )
+              : const EdgeInsets.all(HubSpacing.md),
           children: [
             Container(
               padding: const EdgeInsets.all(HubSpacing.md),
@@ -272,7 +281,7 @@ class _SosScreenState extends State<SosScreen> {
   Widget _countdown() {
     final state = _state ?? FamilyHubScope.of(context);
     final first = state.sosFirstCall;
-    return Padding(
+    final content = Padding(
       padding: const EdgeInsets.all(HubSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -369,6 +378,12 @@ class _SosScreenState extends State<SosScreen> {
         ],
       ),
     );
+    if (!context.hubUsesSplitView) return content;
+    return HubContentFrame(
+      maxWidth: 600,
+      alignment: Alignment.center,
+      child: content,
+    );
   }
 
   Widget _after() {
@@ -380,9 +395,7 @@ class _SosScreenState extends State<SosScreen> {
     final home = state.userProfile.homeAddress.trim();
     final hasContacts = state.sosContacts.isNotEmpty;
     // Built all at once (short list) so "Xong" is always reachable.
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(HubSpacing.md),
-      child: Column(
+    final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.isTest) _testBadge(onRed: false),
@@ -445,7 +458,16 @@ class _SosScreenState extends State<SosScreen> {
           ),
         ),
       ],
-      ),
+    );
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(HubSpacing.md),
+      child: context.hubUsesSplitView
+          ? HubContentFrame(
+              maxWidth: 600,
+              alignment: Alignment.center,
+              child: content,
+            )
+          : content,
     );
   }
 

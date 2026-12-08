@@ -17,6 +17,7 @@ import '../../../core/widgets/hub_remote_image.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../settings/presentation/clan_roles.dart';
+import '../../../core/utils/hub_clock.dart';
 
 // Khuyến học (DEC-016): one round per school year with a deadline, an
 // award day and the clan fund campaign that pays. Anyone sends an
@@ -30,16 +31,55 @@ String _vnd(FamilyHubState s, int v) => s.maskMoney('${formatVndDigits(v)} đ');
 
 void _showPhoto(BuildContext context, String path) => showDialog<void>(
       context: context,
-      builder: (_) => Dialog(
-        child: HubRemoteImage(
-          pathOrRef: path,
-          fit: BoxFit.contain,
-          fallback: const Padding(
-            padding: EdgeInsets.all(HubSpacing.lg),
-            child: Text('Không mở được ảnh.'),
+      builder: (dialogCtx) {
+        final maxHeight = MediaQuery.sizeOf(dialogCtx).height * 0.85;
+        return HubEscShortcut(
+          trapFocusScope: true,
+          onEscape: () => Navigator.of(dialogCtx).maybePop(),
+          child: Dialog(
+            clipBehavior: Clip.antiAlias,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 720,
+                maxHeight: maxHeight,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Align(
+                    alignment: Alignment.centerRight,
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        top: HubSpacing.xxs,
+                        right: HubSpacing.xxs,
+                      ),
+                      child: CloseButton(),
+                    ),
+                  ),
+                  Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        HubSpacing.md,
+                        0,
+                        HubSpacing.md,
+                        HubSpacing.md,
+                      ),
+                      child: HubRemoteImage(
+                        pathOrRef: path,
+                        fit: BoxFit.contain,
+                        fallback: const Padding(
+                          padding: EdgeInsets.all(HubSpacing.lg),
+                          child: Text('Không mở được ảnh.'),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
 
 Widget _photoField(
@@ -53,7 +93,8 @@ Widget _photoField(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (photo != null) ...[
-          GestureDetector(
+          HubClickable(
+            borderRadius: HubRadius.mdAll,
             onTap: () => _showPhoto(ctx, photo),
             child: HubRemoteImage(
               pathOrRef: photo,
@@ -137,117 +178,442 @@ Widget _categoryChips(String value, ValueChanged<String> onChanged, {Scholarship
 // MAIN VIEW
 // ===========================================================================
 
-class ScholarshipView extends StatelessWidget {
-  const ScholarshipView({super.key});
+class ScholarshipView extends StatefulWidget {
+  final bool embedded;
+  const ScholarshipView({super.key, this.embedded = false});
+
+  @override
+  State<ScholarshipView> createState() => _ScholarshipViewState();
+}
+
+class _ScholarshipViewState extends State<ScholarshipView> {
+  String? _selectedPastRoundId;
+  String? _selectedSubmissionId;
+  String? _selectedAwardId;
+
+  List<Widget> _buildSubmittedList(
+    BuildContext context,
+    FamilyHubState state,
+    List<ScholarshipSubmission> mine,
+  ) =>
+      [
+        HubGap.md,
+        const SectionHeader(title: 'Hồ sơ bạn đã nộp'),
+        HubGap.xs,
+        HubListGroup(children: [
+          for (final s in mine)
+            HubListRow(
+              icon: s.status == 'rejected'
+                  ? Icons.info_outline_rounded
+                  : Icons.hourglass_top_rounded,
+              iconColor: s.status == 'rejected'
+                  ? HubColors.danger(context).fg
+                  : HubColors.warning(context).fg,
+              title: '${s.studentName} · ${s.title}',
+              subtitle: s.status == 'rejected'
+                  ? 'Trả lại${s.reviewNote.isEmpty ? '' : ': ${s.reviewNote}'}'
+                  : 'Đang chờ duyệt',
+              trailing: s.status == 'rejected'
+                  ? HubRowAction(
+                      label: 'Sửa, nộp lại',
+                      onPressed: () =>
+                          showScholarshipSubmitForm(context, resubmit: s),
+                    )
+                  : HubRowAction(
+                      label: 'Rút lại',
+                      outlined: true,
+                      onPressed: () async {
+                        final ok = await confirmDeleteDialog(
+                          context,
+                          title: 'Rút hồ sơ của ${s.studentName}?',
+                          message:
+                              'Ban khuyến học sẽ không thấy hồ sơ này nữa. Bạn nộp lại được khi còn hạn.',
+                          confirmLabel: 'Rút lại',
+                        );
+                        if (ok) state.withdrawScholarship(s.id);
+                      },
+                    ),
+            ),
+        ]),
+      ];
 
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final board = state.canReviewScholarship;
     final round = state.openScholarshipRound;
-    final pending = board ? state.pendingScholarships : const <ScholarshipSubmission>[];
-    final mine = state.myScholarshipSubmissions.where((s) => s.status != 'approved').take(5).toList();
-    final current = round == null ? const <ScholarshipAward>[] : state.awardsInRound(round.id);
+    final pending =
+        board ? state.pendingScholarships : const <ScholarshipSubmission>[];
+    final mine = state.myScholarshipSubmissions
+        .where((s) => s.status != 'approved')
+        .take(5)
+        .toList();
+    final current =
+        round == null ? const <ScholarshipAward>[] : state.awardsInRound(round.id);
     final past = state.scholarshipRounds.where((r) => r.id != round?.id).toList();
 
-    return ListView(
-      padding: hubPagePadding(context, top: 12, bottom: 32),
-      children: [
-        ClanDutyHoldersLine(state: state, duty: ClanDuty.scholarship),
-        HubGap.sm,
-        if (round != null) _RoundCard(round: round) else _NoRoundCard(board: board),
-        HubGap.md,
-        FilledButton.icon(
-          style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
-          icon: const Icon(Icons.workspace_premium_outlined),
-          label: const Text('Nộp thành tích'),
-          onPressed: () => showScholarshipSubmitForm(context),
-        ),
-        if (board) ...[
-          HubGap.xs,
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 46)),
-            icon: const Icon(Icons.edit_note_rounded),
-            label: const Text('Ghi thẳng vào Bảng vàng'),
-            onPressed: () => showAwardForm(context),
-          ),
-        ],
-        if (pending.isNotEmpty) ...[
-          HubGap.md,
-          SectionHeader(title: 'Chờ ban khuyến học duyệt (${pending.length})'),
-          HubGap.xs,
-          HubListGroup(children: [for (final s in pending) ScholarshipReviewRow(submission: s)]),
-        ],
-        if (mine.isNotEmpty) ...[
-          HubGap.md,
-          const SectionHeader(title: 'Hồ sơ bạn đã nộp'),
-          HubGap.xs,
-          HubListGroup(children: [
-            for (final s in mine)
-              HubListRow(
-                icon: s.status == 'rejected' ? Icons.info_outline_rounded : Icons.hourglass_top_rounded,
-                iconColor: s.status == 'rejected' ? HubColors.danger(context).fg : HubColors.warning(context).fg,
-                title: '${s.studentName} · ${s.title}',
-                subtitle: s.status == 'rejected'
-                    ? 'Trả lại${s.reviewNote.isEmpty ? '' : ': ${s.reviewNote}'}'
-                    : 'Đang chờ duyệt',
-                trailing: s.status == 'rejected'
-                    ? HubRowAction(label: 'Sửa, nộp lại', onPressed: () => showScholarshipSubmitForm(context, resubmit: s))
-                    : HubRowAction(
-                        label: 'Rút lại',
-                        outlined: true,
-                        onPressed: () async {
-                          final ok = await confirmDeleteDialog(
-                            context,
-                            title: 'Rút hồ sơ của ${s.studentName}?',
-                            message: 'Ban khuyến học sẽ không thấy hồ sơ này nữa. Bạn nộp lại được khi còn hạn.',
-                            confirmLabel: 'Rút lại',
-                          );
-                          if (ok) state.withdrawScholarship(s.id);
-                        },
-                      ),
+    ScholarshipSubmission? selectedSubmission;
+    if (_selectedSubmissionId != null) {
+      for (final s in pending) {
+        if (s.id == _selectedSubmissionId) {
+          selectedSubmission = s;
+          break;
+        }
+      }
+    }
+    ScholarshipRound? selectedPastRound;
+    if (_selectedPastRoundId != null) {
+      for (final r in past) {
+        if (r.id == _selectedPastRoundId) {
+          selectedPastRound = r;
+          break;
+        }
+      }
+    }
+    final displayedAwards = selectedPastRound != null
+        ? state.awardsInRound(selectedPastRound.id)
+        : current;
+    ScholarshipAward? selectedAward;
+    if (selectedSubmission == null && _selectedAwardId != null) {
+      for (final a in displayedAwards) {
+        if (a.id == _selectedAwardId) {
+          selectedAward = a;
+          break;
+        }
+      }
+      selectedAward ??= state.scholarshipAwards
+          .where((a) => a.id == _selectedAwardId)
+          .firstOrNull;
+    }
+
+    return HubListDetail(
+      expandedListWidth: 380,
+      largeListWidth: 420,
+      forceSinglePane: widget.embedded,
+      onCloseDetail: (_selectedSubmissionId != null ||
+              _selectedAwardId != null ||
+              _selectedPastRoundId != null)
+          ? () => setState(() {
+                _selectedSubmissionId = null;
+                _selectedAwardId = null;
+                _selectedPastRoundId = null;
+              })
+          : null,
+      listBuilder: (listCtx, isSplit) {
+        if (!isSplit) {
+          return ListView(
+            padding: hubPagePadding(listCtx, top: 12, bottom: 32),
+            children: [
+              ClanDutyHoldersLine(state: state, duty: ClanDuty.scholarship),
+              HubGap.sm,
+              if (round != null)
+                _RoundCard(round: round)
+              else
+                _NoRoundCard(board: board),
+              HubGap.md,
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 50)),
+                icon: const Icon(Icons.workspace_premium_outlined),
+                label: const Text('Nộp thành tích'),
+                onPressed: () => showScholarshipSubmitForm(listCtx),
               ),
-          ]),
-        ],
-        HubGap.md,
-        SectionHeader(title: round == null ? 'Bảng vàng' : 'Bảng vàng ${round.schoolYear} (${current.length})'),
-        HubGap.xs,
-        if (current.isEmpty)
-          Text('Chưa có ai trong đợt này.', style: HubText.bodySmall(context))
-        else
-          _AwardList(awards: current),
-        if (past.isNotEmpty || state.awardsWithoutRound.isNotEmpty) ...[
-          HubGap.md,
-          const SectionHeader(title: 'Các đợt trước'),
-          HubGap.xs,
-          HubListGroup(children: [
-            for (final r in past)
-              Builder(builder: (_) {
-                final t = state.scholarshipTotals(r.id);
-                return HubListRow(
-                  icon: Icons.emoji_events_outlined,
-                  iconColor: AppTheme.primaryAmber,
-                  title: 'Đợt ${r.schoolYear}',
-                  subtitle: '${t.count} người · đã trao ${_vnd(state, t.awarded)}',
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.of(context).push(
-                      HubPageRoute<void>(builder: (_) => ScholarshipRoundScreen(roundId: r.id))),
-                );
-              }),
-          ]),
-        ],
-      ],
+              if (board) ...[
+                HubGap.xs,
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 46)),
+                  icon: const Icon(Icons.edit_note_rounded),
+                  label: const Text('Ghi thẳng vào Bảng vàng'),
+                  onPressed: () => showAwardForm(listCtx),
+                ),
+              ],
+              if (pending.isNotEmpty) ...[
+                HubGap.md,
+                SectionHeader(
+                    title: 'Chờ ban khuyến học duyệt (${pending.length})'),
+                HubGap.xs,
+                HubListGroup(children: [
+                  for (final s in pending) ScholarshipReviewRow(submission: s),
+                ]),
+              ],
+              if (mine.isNotEmpty) ..._buildSubmittedList(listCtx, state, mine),
+              HubGap.md,
+              SectionHeader(
+                  title: round == null
+                      ? 'Bảng vàng'
+                      : 'Bảng vàng ${round.schoolYear} (${current.length})'),
+              HubGap.xs,
+              if (current.isEmpty)
+                Text('Chưa có ai trong đợt này.',
+                    style: HubText.bodySmall(listCtx))
+              else
+                _AwardList(awards: current),
+              if (past.isNotEmpty || state.awardsWithoutRound.isNotEmpty) ...[
+                HubGap.md,
+                const SectionHeader(title: 'Các đợt trước'),
+                HubGap.xs,
+                HubListGroup(children: [
+                  for (final r in past)
+                    Builder(builder: (_) {
+                      final t = state.scholarshipTotals(r.id);
+                      return HubListRow(
+                        icon: Icons.emoji_events_outlined,
+                        iconColor: AppTheme.primaryAmber,
+                        title: 'Đợt ${r.schoolYear}',
+                        subtitle:
+                            '${t.count} người · đã trao ${_vnd(state, t.awarded)}',
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => Navigator.of(listCtx).push(
+                          HubPageRoute<void>(
+                            builder: (_) => ScholarshipRoundScreen(roundId: r.id),
+                          ),
+                        ),
+                      );
+                    }),
+                ]),
+              ],
+            ],
+          );
+        }
+
+        final backToCurrent = selectedPastRound != null
+            ? () => setState(() {
+                  _selectedPastRoundId = null;
+                  _selectedAwardId = null;
+                })
+            : null;
+
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(
+            HubSpacing.md,
+            12,
+            HubSpacing.md,
+            32,
+          ),
+          children: [
+            ClanDutyHoldersLine(state: state, duty: ClanDuty.scholarship),
+            HubGap.sm,
+            if (round != null)
+              _RoundCard(round: round, onTap: backToCurrent)
+            else
+              _NoRoundCard(board: board, onTap: backToCurrent),
+            if (selectedPastRound != null) ...[
+              HubGap.xs,
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                  label: const Text('Quay lại đợt hiện tại'),
+                  onPressed: backToCurrent,
+                ),
+              ),
+            ],
+            HubGap.md,
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 50)),
+              icon: const Icon(Icons.workspace_premium_outlined),
+              label: const Text('Nộp thành tích'),
+              onPressed: () => showScholarshipSubmitForm(listCtx),
+            ),
+            if (board) ...[
+              HubGap.xs,
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 46)),
+                icon: const Icon(Icons.edit_note_rounded),
+                label: const Text('Ghi thẳng vào Bảng vàng'),
+                onPressed: () => showAwardForm(listCtx),
+              ),
+            ],
+            if (pending.isNotEmpty) ...[
+              HubGap.md,
+              SectionHeader(
+                  title: 'Chờ ban khuyến học duyệt (${pending.length})'),
+              HubGap.xs,
+              HubListGroup(children: [
+                for (final s in pending)
+                  ScholarshipReviewRow(
+                    submission: s,
+                    selected: selectedSubmission?.id == s.id,
+                    onTap: () => setState(() {
+                      _selectedSubmissionId = s.id;
+                      _selectedAwardId = null;
+                    }),
+                  ),
+              ]),
+            ],
+            if (mine.isNotEmpty) ..._buildSubmittedList(listCtx, state, mine),
+            if (past.isNotEmpty) ...[
+              HubGap.md,
+              const SectionHeader(title: 'Các đợt trước'),
+              HubGap.xs,
+              HubListGroup(children: [
+                for (final r in past)
+                  Builder(builder: (_) {
+                    final t = state.scholarshipTotals(r.id);
+                    final isSelected = selectedPastRound?.id == r.id;
+                    return HubListRow(
+                      icon: Icons.emoji_events_outlined,
+                      iconColor: AppTheme.primaryAmber,
+                      title: 'Đợt ${r.schoolYear}',
+                      subtitle:
+                          '${t.count} người · đã trao ${_vnd(state, t.awarded)}',
+                      highlight: isSelected
+                          ? HubColors.accent(listCtx, AppTheme.primaryAmber)
+                          : null,
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => setState(() {
+                        _selectedPastRoundId = r.id;
+                        _selectedSubmissionId = null;
+                        _selectedAwardId = null;
+                      }),
+                    );
+                  }),
+              ]),
+            ],
+          ],
+        );
+      },
+      detailPane: Builder(
+        builder: (detailCtx) {
+          final pastTotals = selectedPastRound == null
+              ? null
+              : state.scholarshipTotals(selectedPastRound.id);
+          final initialReward = selectedSubmission == null
+              ? 0
+              : ((state.scholarshipRoundById(selectedSubmission.roundId) ??
+                          round)
+                      ?.rateFor(selectedSubmission.category) ??
+                  0);
+          return ListView(
+            padding: hubPagePadding(detailCtx, top: 12, bottom: 32),
+            children: [
+              if (selectedSubmission != null) ...[
+                _InlineSubmissionReviewCard(
+                  submission: selectedSubmission,
+                  initialReward: initialReward,
+                  onClose: () => setState(() => _selectedSubmissionId = null),
+                ),
+                HubGap.md,
+              ] else if (selectedAward != null) ...[
+                _InlineAwardDetailCard(
+                  award: selectedAward,
+                  onClose: () => setState(() => _selectedAwardId = null),
+                ),
+                HubGap.md,
+              ],
+              if (selectedPastRound != null && pastTotals != null) ...[
+                SoftSurfaceCard(
+                  padding: const EdgeInsets.all(HubSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Đợt ${selectedPastRound.schoolYear}',
+                              style: HubText.heading(detailCtx),
+                            ),
+                          ),
+                          TextButton.icon(
+                            icon:
+                                const Icon(Icons.arrow_back_rounded, size: 18),
+                            label: const Text('Về đợt hiện tại'),
+                            onPressed: () => setState(() {
+                              _selectedPastRoundId = null;
+                              _selectedAwardId = null;
+                            }),
+                          ),
+                        ],
+                      ),
+                      HubGap.xxs,
+                      Text(
+                        '${pastTotals.count} người · đã trao ${_vnd(state, pastTotals.awarded)}'
+                        '${pastTotals.waiting > 0 ? ' · chờ trao ${_vnd(state, pastTotals.waiting)}' : ''}',
+                        style: HubText.bodySmall(detailCtx),
+                      ),
+                      HubGap.sm,
+                      Wrap(
+                        spacing: HubSpacing.xs,
+                        runSpacing: HubSpacing.xs,
+                        children: [
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.picture_as_pdf_outlined,
+                                size: 18),
+                            label: const Text('In danh sách vinh danh'),
+                            onPressed: () => exportHonourListPdf(
+                                detailCtx, selectedPastRound!),
+                          ),
+                          if (board)
+                            OutlinedButton.icon(
+                              icon: const Icon(Icons.tune_rounded, size: 18),
+                              label: const Text('Cài đặt đợt'),
+                              onPressed: () => showRoundForm(detailCtx,
+                                  existing: selectedPastRound),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                HubGap.md,
+                SectionHeader(
+                  title:
+                      'Bảng vàng ${selectedPastRound.schoolYear} (${displayedAwards.length})',
+                ),
+                HubGap.xs,
+                if (displayedAwards.isEmpty)
+                  Text('Đợt này chưa có ai.',
+                      style: HubText.bodySmall(detailCtx))
+                else
+                  _AwardList(
+                    awards: displayedAwards,
+                    selectedAwardId: selectedAward?.id,
+                    onSelect: (a) => setState(() {
+                      _selectedAwardId = a.id;
+                      _selectedSubmissionId = null;
+                    }),
+                  ),
+              ] else ...[
+                SectionHeader(
+                  title: round == null
+                      ? 'Bảng vàng'
+                      : 'Bảng vàng ${round.schoolYear} (${current.length})',
+                ),
+                HubGap.xs,
+                if (current.isEmpty)
+                  Text('Chưa có ai trong đợt này.',
+                      style: HubText.bodySmall(detailCtx))
+                else
+                  _AwardList(
+                    awards: current,
+                    selectedAwardId: selectedAward?.id,
+                    onSelect: (a) => setState(() {
+                      _selectedAwardId = a.id;
+                      _selectedSubmissionId = null;
+                    }),
+                  ),
+              ],
+            ],
+          );
+        },
+      ),
     );
   }
 }
 
 class _NoRoundCard extends StatelessWidget {
   final bool board;
-  const _NoRoundCard({required this.board});
+  final VoidCallback? onTap;
+  const _NoRoundCard({required this.board, this.onTap});
 
   @override
   Widget build(BuildContext context) => SoftSurfaceCard(
         padding: const EdgeInsets.all(HubSpacing.md),
+        onTap: onTap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -270,7 +636,8 @@ class _NoRoundCard extends StatelessWidget {
 
 class _RoundCard extends StatelessWidget {
   final ScholarshipRound round;
-  const _RoundCard({required this.round});
+  final VoidCallback? onTap;
+  const _RoundCard({required this.round, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -281,6 +648,7 @@ class _RoundCard extends StatelessWidget {
     final balance = campaign == null ? null : state.fundTotals(campaign.id).balance;
     return SoftSurfaceCard(
       padding: const EdgeInsets.all(HubSpacing.md),
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -375,7 +743,13 @@ class _Stat extends StatelessWidget {
 
 class _AwardList extends StatelessWidget {
   final List<ScholarshipAward> awards;
-  const _AwardList({required this.awards});
+  final String? selectedAwardId;
+  final ValueChanged<ScholarshipAward>? onSelect;
+  const _AwardList({
+    required this.awards,
+    this.selectedAwardId,
+    this.onSelect,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -393,13 +767,18 @@ class _AwardList extends StatelessWidget {
               if (a.rewardAmount > 0) _vnd(state, a.rewardAmount),
               a.claimed ? 'Đã trao' : 'Chờ trao',
             ].join(' · '),
+            highlight: selectedAwardId == a.id
+                ? HubColors.accent(context, AppTheme.primaryAmber)
+                : null,
             trailing: state.canReviewScholarship && !a.claimed
                 ? HubRowAction(
                     label: 'Đã trao',
                     onPressed: () => _markAwarded(context, state, a),
                   )
                 : null,
-            onTap: () => showAwardDetail(context, a),
+            onTap: onSelect != null
+                ? () => onSelect!(a)
+                : () => showAwardDetail(context, a),
           ),
       ]),
     );
@@ -474,19 +853,355 @@ class ScholarshipRoundScreen extends StatelessWidget {
 // DETAIL
 // ===========================================================================
 
+void _congratulateAward(
+  BuildContext context,
+  FamilyHubState state,
+  ScholarshipAward a,
+) {
+  final round = state.roundOfAward(a);
+  state.sendFamilyMessage(
+    channel: MessageChannelType.clanBroadcast,
+    content:
+        'Chúc mừng ${a.studentName} đạt ${a.title.isEmpty ? 'thành tích học tập' : a.title}'
+        '${round == null ? '' : ', năm học ${round.schoolYear}'}. Cả họ tự hào về cháu!',
+  );
+  showHubSnackBar(
+    context,
+    'Đã đăng lời chúc mừng lên bảng tin dòng họ.',
+    icon: Icons.campaign_outlined,
+  );
+}
+
+class _InlineSubmissionReviewCard extends StatefulWidget {
+  final ScholarshipSubmission submission;
+  final int initialReward;
+  final VoidCallback onClose;
+
+  const _InlineSubmissionReviewCard({
+    required this.submission,
+    required this.initialReward,
+    required this.onClose,
+  });
+
+  @override
+  State<_InlineSubmissionReviewCard> createState() =>
+      _InlineSubmissionReviewCardState();
+}
+
+class _InlineSubmissionReviewCardState
+    extends State<_InlineSubmissionReviewCard> {
+  late final TextEditingController _rewardCtrl;
+  late final TextEditingController _noteCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _rewardCtrl = TextEditingController(
+      text: widget.initialReward > 0 ? '${widget.initialReward}' : '',
+    );
+    _noteCtrl = TextEditingController();
+  }
+
+  @override
+  void didUpdateWidget(covariant _InlineSubmissionReviewCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.submission.id != oldWidget.submission.id) {
+      _rewardCtrl.text =
+          widget.initialReward > 0 ? '${widget.initialReward}' : '';
+      _noteCtrl.text = '';
+    }
+  }
+
+  @override
+  void dispose() {
+    _rewardCtrl.dispose();
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = FamilyHubScope.of(context);
+    final s = widget.submission;
+    return SoftSurfaceCard(
+      padding: const EdgeInsets.all(HubSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const SoftIconBadge(
+                icon: Icons.workspace_premium_outlined,
+                color: AppTheme.primaryAmber,
+                size: 40,
+              ),
+              HubGap.sm,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Duyệt khuyến học', style: HubText.caption(context)),
+                    Text(s.studentName, style: HubText.heading(context)),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Đóng',
+                icon: const Icon(Icons.close_rounded),
+                onPressed: widget.onClose,
+              ),
+            ],
+          ),
+          HubGap.sm,
+          Text(s.title,
+              style:
+                  HubText.title(context).copyWith(fontWeight: FontWeight.w700)),
+          Text('${s.schoolYear} · ${s.submittedBy} gửi',
+              style: HubText.caption(context)),
+          if (s.photoPath != null) ...[
+            HubGap.sm,
+            HubClickable(
+              borderRadius: HubRadius.mdAll,
+              onTap: () => _showPhoto(context, s.photoPath!),
+              child: HubRemoteImage(
+                pathOrRef: s.photoPath,
+                height: 180,
+                fit: BoxFit.cover,
+                borderRadius: HubRadius.mdAll,
+                fallback: const SizedBox(height: 40),
+              ),
+            ),
+          ],
+          HubGap.sm,
+          TextField(
+            controller: _rewardCtrl,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: 'Phần thưởng',
+              suffixText: 'đ',
+              helperText: widget.initialReward > 0
+                  ? 'Theo mức của đợt cho "${scholarshipCategoryLabel(s.category)}"'
+                  : null,
+            ),
+          ),
+          HubGap.sm,
+          TextField(
+            controller: _noteCtrl,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: 'Lời nhắn, hoặc lý do trả lại',
+            ),
+          ),
+          HubGap.md,
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: HubColors.danger(context).fg,
+                    side: BorderSide(color: HubColors.danger(context).fg),
+                    minimumSize: const Size(0, 48),
+                  ),
+                  onPressed: () {
+                    if (_noteCtrl.text.trim().isEmpty) {
+                      showHubSnackBar(
+                          context, 'Ghi lý do để người nộp sửa lại.');
+                      return;
+                    }
+                    state.reviewScholarship(
+                      s.id,
+                      approve: false,
+                      note: _noteCtrl.text,
+                    );
+                    widget.onClose();
+                  },
+                  child: hubButtonLabel('Trả lại để sửa'),
+                ),
+              ),
+              HubGap.xs,
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                  ),
+                  onPressed: () {
+                    state.reviewScholarship(
+                      s.id,
+                      approve: true,
+                      reward: _digits(_rewardCtrl.text),
+                      note: _noteCtrl.text,
+                    );
+                    showHubSnackBar(
+                      context,
+                      '${s.studentName} đã lên Bảng vàng.',
+                      icon: Icons.emoji_events_rounded,
+                    );
+                    widget.onClose();
+                  },
+                  child: hubButtonLabel('Duyệt, lên Bảng vàng'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InlineAwardDetailCard extends StatelessWidget {
+  final ScholarshipAward award;
+  final VoidCallback onClose;
+
+  const _InlineAwardDetailCard({
+    required this.award,
+    required this.onClose,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final state = FamilyHubScope.of(context);
+    final board = state.canReviewScholarship;
+    final a = award;
+    final round = state.roundOfAward(a);
+    final photo = a.photoPath;
+
+    return SoftSurfaceCard(
+      padding: const EdgeInsets.all(HubSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SoftIconBadge(
+                icon: Icons.workspace_premium_rounded,
+                color: AppTheme.primaryAmber,
+                size: 44,
+              ),
+              HubGap.sm,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(a.studentName, style: HubText.heading(context)),
+                    if (a.title.isNotEmpty) ...[
+                      HubGap.xxs,
+                      Text(
+                        a.title,
+                        style: HubText.bodySmall(context)
+                            .copyWith(color: AppTheme.muted(context)),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Đóng',
+                icon: const Icon(Icons.close_rounded),
+                onPressed: onClose,
+              ),
+            ],
+          ),
+          HubGap.sm,
+          Align(
+            alignment: Alignment.centerLeft,
+            child: StatusPill(
+              label: a.claimed ? 'Đã trao' : 'Chờ trao',
+              backgroundColor:
+                  AppTheme.tintSurface(context, AppTheme.primaryAmber),
+              textColor: AppTheme.accentText(context, AppTheme.primaryAmber),
+            ),
+          ),
+          HubGap.sm,
+          if (round != null)
+            Text('Đợt: ${round.schoolYear}', style: HubText.bodySmall(context))
+          else if (a.schoolYear.isNotEmpty)
+            Text('Năm học: ${a.schoolYear}', style: HubText.bodySmall(context)),
+          if (a.rewardAmount > 0) ...[
+            HubGap.xxs,
+            Text('Phần thưởng: ${_vnd(state, a.rewardAmount)}',
+                style: HubText.bodySmall(context)),
+          ],
+          HubGap.md,
+          Wrap(
+            spacing: HubSpacing.xs,
+            runSpacing: HubSpacing.xs,
+            children: [
+              if (board && !a.claimed)
+                FilledButton.icon(
+                  icon: const Icon(Icons.emoji_events_rounded, size: 18),
+                  label: const Text('Đã trao'),
+                  onPressed: () => _markAwarded(context, state, a),
+                ),
+              if (board && a.claimed)
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.undo_rounded, size: 18),
+                  label: const Text('Huỷ trao'),
+                  onPressed: () {
+                    state.undoScholarshipAwarded(a.id);
+                    showHubSnackBar(
+                      context,
+                      'Đã huỷ trao, quỹ ghi bút toán điều chỉnh.',
+                      icon: Icons.undo_rounded,
+                    );
+                  },
+                ),
+              if (photo != null)
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.image_outlined, size: 18),
+                  label: const Text('Xem giấy khen'),
+                  onPressed: () => _showPhoto(context, photo),
+                ),
+              FilledButton.tonalIcon(
+                icon: const Icon(Icons.campaign_outlined, size: 18),
+                label: const Text('Chúc mừng trên bảng tin'),
+                onPressed: () => _congratulateAward(context, state, a),
+              ),
+            ],
+          ),
+          if (board) ...[
+            HubGap.sm,
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: hubButtonLabel('Sửa'),
+                    onPressed: () => showAwardForm(context, existing: a),
+                  ),
+                ),
+                HubGap.xs,
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: hubDangerOutlinedStyle(context),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                    label: hubButtonLabel('Xoá khỏi Bảng vàng'),
+                    onPressed: () {
+                      deleteWithUndo(
+                        context,
+                        state: state,
+                        message: 'Đã xoá khỏi Bảng vàng.',
+                        delete: () => state.removeScholarshipAward(a.id),
+                      );
+                      onClose();
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 void showAwardDetail(BuildContext context, ScholarshipAward a) {
   final state = FamilyHubScope.of(context);
   final board = state.canReviewScholarship;
   final round = state.roundOfAward(a);
   final photo = a.photoPath;
-  void congratulate() {
-    state.sendFamilyMessage(
-      channel: MessageChannelType.clanBroadcast,
-      content: 'Chúc mừng ${a.studentName} đạt ${a.title.isEmpty ? 'thành tích học tập' : a.title}'
-          '${round == null ? '' : ', năm học ${round.schoolYear}'}. Cả họ tự hào về cháu!',
-    );
-    showHubSnackBar(context, 'Đã đăng lời chúc mừng lên bảng tin dòng họ.', icon: Icons.campaign_outlined);
-  }
 
   showHubDetailSheet(
     context,
@@ -515,7 +1230,7 @@ void showAwardDetail(BuildContext context, ScholarshipAward a) {
       } else if (!board && photo != null) {
         _showPhoto(context, photo);
       } else {
-        congratulate();
+        _congratulateAward(context, state, a);
       }
     },
     secondaryLabel: board
@@ -531,7 +1246,7 @@ void showAwardDetail(BuildContext context, ScholarshipAward a) {
       } else if (board && photo != null) {
         _showPhoto(context, photo);
       } else {
-        congratulate();
+        _congratulateAward(context, state, a);
       }
     },
     onEdit: board ? () => showAwardForm(context, existing: a) : null,
@@ -675,7 +1390,15 @@ Future<void> showScholarshipSubmitForm(BuildContext context,
 
 class ScholarshipReviewRow extends StatelessWidget {
   final ScholarshipSubmission submission;
-  const ScholarshipReviewRow({super.key, required this.submission});
+  final VoidCallback? onTap;
+  final bool selected;
+
+  const ScholarshipReviewRow({
+    super.key,
+    required this.submission,
+    this.onTap,
+    this.selected = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -686,8 +1409,10 @@ class ScholarshipReviewRow extends StatelessWidget {
       title: '${s.studentName} · ${s.title}',
       subtitle: '${s.schoolYear} · ${s.submittedBy} gửi',
       meta: s.photoPath == null ? 'Chưa có ảnh giấy khen' : 'Có ảnh giấy khen',
+      highlight:
+          selected ? HubColors.accent(context, AppTheme.primaryAmber) : null,
       trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: () => showScholarshipReview(context, s),
+      onTap: onTap ?? () => showScholarshipReview(context, s),
     );
   }
 }
@@ -733,7 +1458,8 @@ Future<void> showScholarshipReview(BuildContext context, ScholarshipSubmission s
           Text('${s.schoolYear} · ${s.submittedBy} gửi', style: HubText.caption(ctx)),
           if (s.photoPath != null) ...[
             HubGap.sm,
-            GestureDetector(
+            HubClickable(
+              borderRadius: HubRadius.mdAll,
               onTap: () => _showPhoto(ctx, s.photoPath!),
               child: HubRemoteImage(
                 pathOrRef: s.photoPath,
@@ -821,7 +1547,7 @@ Future<void> showAwardForm(BuildContext context, {ScholarshipAward? existing}) {
                 id: awardId,
                 studentName: name,
                 achievement: '',
-                schoolYear: round?.schoolYear ?? schoolYearOf(DateTime.now()),
+                schoolYear: round?.schoolYear ?? schoolYearOf(hubNow()),
                 rewardAmount: 0,
                 claimed: false,
                 roundId: round?.id ?? '',
@@ -889,7 +1615,7 @@ Future<void> showAwardForm(BuildContext context, {ScholarshipAward? existing}) {
 /// Open or edit a round: school year, dates, the fund that pays, rates.
 Future<void> showRoundForm(BuildContext context, {ScholarshipRound? existing}) {
   final state = FamilyHubScope.of(context);
-  final thisYear = schoolYearOf(DateTime.now());
+  final thisYear = schoolYearOf(hubNow());
   final startY = int.parse(thisYear.substring(0, 4));
   final years = [for (var y = startY; y >= startY - 2; y--) '$y–${y + 1}'];
   var year = existing?.schoolYear ?? thisYear;

@@ -4,6 +4,7 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/widgets/hub_components.dart';
+import '../../../core/utils/hub_clock.dart';
 
 /// Opens the dedicated PDF export screen allowing users to choose between
 /// exporting the Genealogy Book (Sách Gia Phả) or the Annual Anniversary Calendar (Lịch Giỗ Chạp).
@@ -28,7 +29,7 @@ class ClanPdfExportPage extends StatefulWidget {
 
 class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
   _ClanPdfKind _selectedKind = _ClanPdfKind.genealogyBook;
-  int _selectedYear = DateTime.now().year;
+  int _selectedYear = hubNow().year;
   bool _includeHeritageAppendix = true;
   bool _exporting = false;
 
@@ -118,7 +119,7 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
     }).toList()
       ..sort((a, b) => a.solar.toDateTime().compareTo(b.solar.toDateTime()));
 
-    final currentYear = DateTime.now().year;
+    final currentYear = hubNow().year;
     final yearOptions = [currentYear, currentYear + 1, currentYear + 2];
 
     return Scaffold(
@@ -320,7 +321,8 @@ class _ClanPdfExportPageState extends State<ClanPdfExportPage> {
     required String subtitle,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
+    return HubClickable(
+      borderRadius: BorderRadius.circular(18),
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),

@@ -10,6 +10,7 @@ import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../inbox/presentation/conversation_screens.dart';
 import '../../members/presentation/member_profile_screen.dart';
+import '../../../core/utils/hub_clock.dart';
 
 // Invitations (mời dự / ăn cỗ): the host sends one from a calendar event,
 // invitees answer Đi / Chưa chắc / Không đi with head counts, the host sees
@@ -35,7 +36,7 @@ String invitationStatusLine(FamilyHubState state, EventInvitation inv) {
   }
   final mine = state.myRsvpForEvent(inv.id);
   if (mine != null) return 'Bạn: ${mine.status.label}';
-  if (inv.isPastDeadline(DateTime.now())) return 'Đã hết hạn trả lời';
+  if (inv.isPastDeadline(hubNow())) return 'Đã hết hạn trả lời';
   return inv.deadlineLabel.isEmpty
       ? 'Chưa trả lời'
       : 'Trả lời trước ${inv.deadlineLabel}';
@@ -182,7 +183,7 @@ class InvitationScreen extends StatelessWidget {
                         backgroundColor: HubColors.success(context).tint,
                         textColor: HubColors.success(context).onTint,
                       )
-                    else if (inv.isPastDeadline(DateTime.now()))
+                    else if (inv.isPastDeadline(hubNow()))
                       StatusPill(
                         label: 'Đã hết hạn trả lời',
                         backgroundColor: AppTheme.subtleBg(context),
@@ -332,7 +333,7 @@ class InvitationScreen extends StatelessWidget {
                       context,
                       eventKey: inv.eventKey,
                       title: inv.title,
-                      eventDate: inv.eventDate ?? DateTime.now(),
+                      eventDate: inv.eventDate ?? hubNow(),
                       space: inv.space,
                       existing: inv,
                     ),
@@ -921,7 +922,7 @@ Future<void> startInvitation(
 }) {
   final state = FamilyHubScope.of(context);
   final titleCtrl = TextEditingController(text: title);
-  var day = date ?? DateTime.now().add(const Duration(days: 7));
+  var day = date ?? hubNow().add(const Duration(days: 7));
   return openFullScreenForm(
     context: context,
     title: 'Mời dự',
@@ -961,7 +962,7 @@ Future<void> startInvitation(
             icon: const Icon(Icons.event_outlined),
             label: Text('Ngày: ${FamilyHubState.invitationDateLabel(day)}'),
             onPressed: () async {
-              final now = DateTime.now();
+              final now = hubNow();
               final d = await showDatePicker(
                 context: ctx,
                 firstDate: DateTime(now.year, now.month, now.day),

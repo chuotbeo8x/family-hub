@@ -1,4 +1,5 @@
 import 'genealogy_state.dart';
+import '../../../core/utils/hub_clock.dart';
 
 // Gia phả <-> bảng (Excel, Google Sheets). Export writes a CSV that Excel
 // opens; import reads cells copied from a sheet (tab-separated) or a CSV.
@@ -129,7 +130,7 @@ GenealogyImportResult importGenealogyTable(GenealogyState state, String text, {b
 
   String at(List<String> r, int i) => i >= 0 && i < r.length ? r[i] : '';
   final problems = <String>[];
-  final stamp = DateTime.now().microsecondsSinceEpoch;
+  final stamp = hubNow().microsecondsSinceEpoch;
   // Table code -> new id; rows waiting for their father.
   final codeToId = <String, String>{};
   final rows = <({int line, List<String> r, String id})>[];

@@ -9,6 +9,7 @@ import '../../../core/utils/money_format.dart';
 import '../../../core/widgets/hub_components.dart';
 import '../../../core/utils/lunar_calendar.dart';
 import '../../../core/utils/tu_vi.dart';
+import '../../../core/utils/hub_clock.dart';
 
 // Tiện ích on Today: a small grid of mini apps. Web ones open in an in-app
 // browser tab (Custom Tab), the rest are built in.
@@ -321,53 +322,72 @@ class SplitDetailScreen extends StatelessWidget {
 
   Future<void> _editWeight(BuildContext context, FamilyHubState state, SplitRecord r, int i) {
     var w = r.shares[i].weight;
-    return showModalBottomSheet<void>(
+    return showHubAdaptiveSheet<void>(
       context: context,
+      dialogMaxWidth: 420,
+      sheetMaxWidth: HubBreakpoints.maxFormWidth,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(HubSpacing.md),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const HubSheetHandle(),
-                HubGap.sm,
-                Text('${r.shares[i].name} đóng mấy phần', style: HubText.heading(ctx)),
-                Text('Ví dụ người lớn 1 phần, trẻ con nửa phần.', style: HubText.caption(ctx)),
-                HubGap.md,
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    IconButton.outlined(
-                      tooltip: 'Bớt nửa phần',
-                      onPressed: w > 0.5 ? () => setSheet(() => w -= 0.5) : null,
-                      icon: const Icon(Icons.remove_rounded),
+        builder: (ctx, setSheet) {
+          final isDialog = ctx.hubUsesDialogOverlay;
+          return SafeArea(
+            top: !isDialog,
+            child: Padding(
+              padding: const EdgeInsets.all(HubSpacing.md),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!isDialog) ...[
+                    const HubSheetHandle(),
+                    HubGap.sm,
+                    Text('${r.shares[i].name} đóng mấy phần', style: HubText.heading(ctx)),
+                  ] else
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${r.shares[i].name} đóng mấy phần',
+                            style: HubText.heading(ctx),
+                          ),
+                        ),
+                        const CloseButton(),
+                      ],
                     ),
-                    SizedBox(
-                      width: 90,
-                      child: Text('${_w(w)} phần', textAlign: TextAlign.center, style: HubText.heading(ctx)),
-                    ),
-                    IconButton.outlined(
-                      tooltip: 'Thêm nửa phần',
-                      onPressed: () => setSheet(() => w += 0.5),
-                      icon: const Icon(Icons.add_rounded),
-                    ),
-                  ],
-                ),
-                HubGap.md,
-                FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
-                  onPressed: () {
-                    state.setSplitWeight(r.id, i, w);
-                    Navigator.pop(ctx);
-                  },
-                  child: const Text('Lưu'),
-                ),
-              ],
+                  Text('Ví dụ người lớn 1 phần, trẻ con nửa phần.', style: HubText.caption(ctx)),
+                  HubGap.md,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton.outlined(
+                        tooltip: 'Bớt nửa phần',
+                        onPressed: w > 0.5 ? () => setSheet(() => w -= 0.5) : null,
+                        icon: const Icon(Icons.remove_rounded),
+                      ),
+                      SizedBox(
+                        width: 90,
+                        child: Text('${_w(w)} phần', textAlign: TextAlign.center, style: HubText.heading(ctx)),
+                      ),
+                      IconButton.outlined(
+                        tooltip: 'Thêm nửa phần',
+                        onPressed: () => setSheet(() => w += 0.5),
+                        icon: const Icon(Icons.add_rounded),
+                      ),
+                    ],
+                  ),
+                  HubGap.md,
+                  FilledButton(
+                    style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
+                    onPressed: () {
+                      state.setSplitWeight(r.id, i, w);
+                      Navigator.pop(ctx);
+                    },
+                    child: const Text('Lưu'),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -605,7 +625,8 @@ class _WheelScreenState extends State<WheelScreen> with SingleTickerProviderStat
               children: [
                 Padding(
                   padding: const EdgeInsets.only(top: 14),
-                  child: GestureDetector(
+                  child: HubClickable(
+                    borderRadius: HubRadius.pillAll,
                     onTap: _go,
                     child: AnimatedBuilder(
                       animation: _spin,
@@ -740,13 +761,13 @@ class TuViScreen extends StatefulWidget {
 
 class _TuViScreenState extends State<TuViScreen> {
   int _tab = 0;
-  DateTime _day = DateTime.now();
+  DateTime _day = hubNow();
   final List<TuViPerson> _extra = [];
   int? _a;
   int? _b;
 
   int get _lunarYear =>
-      VietnameseLunarCalendar.solarToLunar(SolarDate.fromDateTime(DateTime.now())).year;
+      VietnameseLunarCalendar.solarToLunar(SolarDate.fromDateTime(hubNow())).year;
 
   @override
   Widget build(BuildContext context) {
@@ -1000,7 +1021,7 @@ class _TuViScreenState extends State<TuViScreen> {
       saveLabel: 'Xem',
       onSave: (pageCtx, _) {
         final y = int.tryParse(yearCtrl.text.trim());
-        if (y == null || y < 1900 || y > DateTime.now().year) {
+        if (y == null || y < 1900 || y > hubNow().year) {
           showHubSnackBar(pageCtx, 'Nhập năm sinh âm lịch, ví dụ 1990.');
           return false;
         }

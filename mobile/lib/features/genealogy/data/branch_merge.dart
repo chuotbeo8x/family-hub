@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../../core/utils/vietnamese_utils.dart';
 import 'genealogy_state.dart';
+import '../../../core/utils/hub_clock.dart';
 
 // DEC-004: graft a branch from another tree onto ours through one shared
 // person (the anchor). Done on this device for now: the branch travels as
@@ -289,7 +290,7 @@ Map<String, String>? applyMerge(
     }
   }
   final mapped = <String, String>{plan.anchorIn: plan.anchorMine};
-  final stamp = DateTime.now().microsecondsSinceEpoch;
+  final stamp = hubNow().microsecondsSinceEpoch;
   var seq = 0;
   final spouseItems = <MergeItem>[];
   for (final item in plan.items) {

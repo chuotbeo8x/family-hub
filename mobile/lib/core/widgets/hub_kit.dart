@@ -360,22 +360,19 @@ Future<T?> showHubSheet<T>({
   String? primaryLabel,
   FutureOr<void> Function(BuildContext sheetContext)? onPrimary,
 }) {
-  return showModalBottomSheet<T>(
+  return showHubAdaptiveSheet<T>(
     context: context,
+    dialogMaxWidth: HubBreakpoints.maxFormWidth,
+    sheetMaxWidth: HubBreakpoints.maxFormWidth,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (sheetCtx) => Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(sheetCtx).bottom,
-      ),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.9,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+    builder: (sheetCtx) {
+      final isDialog = sheetCtx.hubUsesDialogOverlay;
+      final content = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!isDialog) ...[
             HubGap.sm,
             const HubSheetHandle(),
             Padding(
@@ -387,36 +384,64 @@ Future<T?> showHubSheet<T>({
               ),
               child: Text(title, style: HubText.heading(sheetCtx)),
             ),
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  HubSpacing.md,
-                  0,
-                  HubSpacing.md,
-                  HubSpacing.md,
-                ),
-                child: builder(sheetCtx),
+          ] else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                HubSpacing.md,
+                HubSpacing.sm,
+                HubSpacing.xs,
+                HubSpacing.xs,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(title, style: HubText.heading(sheetCtx)),
+                  ),
+                  CloseButton(onPressed: () => Navigator.of(sheetCtx).pop()),
+                ],
               ),
             ),
-            if (primaryLabel != null && onPrimary != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  HubSpacing.md,
-                  0,
-                  HubSpacing.md,
-                  HubSpacing.md,
-                ),
-                child: HubButton(
-                  label: primaryLabel,
-                  expand: true,
-                  size: HubButtonSize.lg,
-                  onPressed: () => onPrimary(sheetCtx),
-                ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                HubSpacing.md,
+                0,
+                HubSpacing.md,
+                HubSpacing.md,
               ),
-          ],
+              child: builder(sheetCtx),
+            ),
+          ),
+          if (primaryLabel != null && onPrimary != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                HubSpacing.md,
+                0,
+                HubSpacing.md,
+                HubSpacing.md,
+              ),
+              child: HubButton(
+                label: primaryLabel,
+                expand: true,
+                size: HubButtonSize.lg,
+                onPressed: () => onPrimary(sheetCtx),
+              ),
+            ),
+        ],
+      );
+      if (isDialog) return content;
+      return Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(sheetCtx).bottom,
         ),
-      ),
-    ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.9,
+          ),
+          child: content,
+        ),
+      );
+    },
   );
 }
 
@@ -702,57 +727,108 @@ Future<T?> showHubActionSheet<T>({
   String? title,
   required List<HubSheetAction<T>> actions,
 }) {
-  return showModalBottomSheet<T>(
+  Widget buildTile(BuildContext sheetCtx, HubSheetAction<T> a) => ListTile(
+        minTileHeight: 52,
+        leading: Icon(
+          a.icon,
+          color: a.danger
+              ? AppTheme.accentText(sheetCtx, AppTheme.loveRose)
+              : AppTheme.muted(sheetCtx),
+        ),
+        title: Text(
+          a.label,
+          style: TextStyle(
+            fontSize: HubFontSize.body,
+            fontWeight: FontWeight.w600,
+            color: a.danger
+                ? AppTheme.accentText(sheetCtx, AppTheme.loveRose)
+                : AppTheme.ink(sheetCtx),
+          ),
+        ),
+        onTap: () => Navigator.of(sheetCtx).pop(a.value),
+      );
+
+  return showHubAdaptiveSheet<T>(
     context: context,
+    dialogMaxWidth: 420,
+    sheetMaxWidth: HubBreakpoints.maxFormWidth,
     useSafeArea: true,
-    showDragHandle: false,
-    builder: (sheetCtx) => SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: HubSpacing.sm),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            HubGap.sm,
-            const HubSheetHandle(),
-            if (title != null)
+    builder: (sheetCtx) {
+      final isDialog = sheetCtx.hubUsesDialogOverlay;
+      if (isDialog) {
+        return Padding(
+          padding: const EdgeInsets.only(bottom: HubSpacing.sm),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(
-                    HubSpacing.md, HubSpacing.md, HubSpacing.md, HubSpacing.xs),
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: HubText.title(sheetCtx),
+                  HubSpacing.md,
+                  HubSpacing.sm,
+                  HubSpacing.xs,
+                  HubSpacing.xs,
                 ),
-              )
-            else
-              HubGap.xs,
-            for (final a in actions)
-              ListTile(
-                minTileHeight: 52,
-                leading: Icon(
-                  a.icon,
-                  color: a.danger
-                      ? AppTheme.accentText(sheetCtx, AppTheme.loveRose)
-                      : AppTheme.muted(sheetCtx),
+                child: Row(
+                  children: [
+                    if (title != null)
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: HubText.title(sheetCtx),
+                        ),
+                      )
+                    else
+                      const Spacer(),
+                    CloseButton(onPressed: () => Navigator.of(sheetCtx).pop()),
+                  ],
                 ),
-                title: Text(
-                  a.label,
-                  style: TextStyle(
-                    fontSize: HubFontSize.body,
-                    fontWeight: FontWeight.w600,
-                    color: a.danger
-                        ? AppTheme.accentText(sheetCtx, AppTheme.loveRose)
-                        : AppTheme.ink(sheetCtx),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final a in actions) buildTile(sheetCtx, a),
+                    ],
                   ),
                 ),
-                onTap: () => Navigator.of(sheetCtx).pop(a.value),
               ),
-          ],
+            ],
+          ),
+        );
+      }
+
+      return SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: HubSpacing.sm),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              HubGap.sm,
+              const HubSheetHandle(),
+              if (title != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                      HubSpacing.md, HubSpacing.md, HubSpacing.md, HubSpacing.xs),
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: HubText.title(sheetCtx),
+                  ),
+                )
+              else
+                HubGap.xs,
+              for (final a in actions) buildTile(sheetCtx, a),
+            ],
+          ),
         ),
-      ),
-    ),
+      );
+    },
   );
 }

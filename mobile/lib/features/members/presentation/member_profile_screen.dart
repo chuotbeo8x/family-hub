@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../scholarship/presentation/scholarship_screens.dart';
@@ -12,6 +14,7 @@ import '../../../core/widgets/hub_components.dart';
 import '../../inbox/presentation/conversation_screens.dart';
 import '../../notebook/presentation/item_detail_sheets.dart';
 import '../../settings/presentation/settings_screen.dart';
+import '../../../core/utils/hub_clock.dart';
 
 /// Opens the profile of a person (space member, family-tree person…).
 Future<void> openMemberProfile(BuildContext context, String personId) {
@@ -20,12 +23,47 @@ Future<void> openMemberProfile(BuildContext context, String personId) {
   );
 }
 
+bool _isSelfPerson(FamilyHubState state, String pid) =>
+    pid == state.currentActorPersonId ||
+    (state.myPersonId.isNotEmpty && pid == state.myPersonId) ||
+    (state.myClanPersonId.isNotEmpty && pid == state.myClanPersonId);
+
 /// One person in one place: who they are, how to reach them, and what is
 /// going on for them (medicine, vaccines, tasks, study). Everyone in the
 /// space can look; only admins see "Sửa".
 class MemberProfileScreen extends StatelessWidget {
   final String personId;
   const MemberProfileScreen({super.key, required this.personId});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = FamilyHubScope.of(context);
+    final isSelf = _isSelfPerson(state, personId);
+    final canEscPop = context.hubUsesSplitView && Navigator.of(context).canPop();
+    return HubEscShortcut(
+      enabled: canEscPop,
+      trapFocusScope: canEscPop,
+      onEscape: () => Navigator.of(context).maybePop(),
+      child: Scaffold(
+        backgroundColor: AppTheme.canvasColor(context),
+        appBar: AppBar(title: Text(isSelf ? 'Hồ sơ của bạn' : 'Hồ sơ')),
+        body: MemberProfileBody(personId: personId, embedded: false),
+      ),
+    );
+  }
+}
+
+class MemberProfileBody extends StatelessWidget {
+  final String personId;
+  final bool embedded;
+  final ScrollController? scrollController;
+
+  const MemberProfileBody({
+    super.key,
+    required this.personId,
+    this.embedded = false,
+    this.scrollController,
+  });
 
   Future<void> _pickAvatar(
     BuildContext context,
@@ -127,9 +165,7 @@ class MemberProfileScreen extends StatelessWidget {
       pid,
       fallback: member?.relation ?? treeMember?.relation ?? 'Thành viên',
     );
-    final isSelf = pid == state.currentActorPersonId ||
-        (state.myPersonId.isNotEmpty && pid == state.myPersonId) ||
-        (state.myClanPersonId.isNotEmpty && pid == state.myClanPersonId);
+    final isSelf = _isSelfPerson(state, pid);
     final avatarPath = isSelf
         ? (state.userProfile.avatarPath ??
             person?.avatarPath ??
@@ -161,7 +197,7 @@ class MemberProfileScreen extends StatelessWidget {
           _ => '',
         },
     };
-    final age = FamilyHubState.ageOn(birthDate, birthYear, DateTime.now());
+    final age = FamilyHubState.ageOn(birthDate, birthYear, hubNow());
     final isAlive = person?.isAlive ?? treeMember?.isAlive ?? true;
     final canEdit = member != null &&
         memberSpace != null &&
@@ -183,7 +219,7 @@ class MemberProfileScreen extends StatelessWidget {
     final tasks = state.openTasksForPerson(pid);
     final exams = state.examsForPerson(pid);
     final awards = state.scholarshipsForPerson(pid);
-    final nextBirthday = isAlive ? FamilyHubState.daysToBirthday(birthDate, DateTime.now()) : null;
+    final nextBirthday = isAlive ? FamilyHubState.daysToBirthday(birthDate, hubNow()) : null;
 
     void callMember() {
       if (!PlatformCapabilities.canCallPhoneDirect) {
@@ -197,14 +233,16 @@ class MemberProfileScreen extends StatelessWidget {
       NativeActionsService.dialPhone(phone);
     }
 
-    return Scaffold(
-      backgroundColor: AppTheme.canvasColor(context),
-      appBar: AppBar(title: Text(isSelf ? 'Hồ sơ của bạn' : 'Hồ sơ')),
-      body: ListView(
-        physics: AppTheme.scrollPhysics,
-        padding: const EdgeInsets.fromLTRB(
-            HubSpacing.md, HubSpacing.xs, HubSpacing.md, HubSpacing.xl),
-        children: [
+    return ListView(
+      controller: scrollController,
+      physics: AppTheme.scrollPhysics,
+      padding: hubPagePadding(
+        context,
+        top: embedded ? 8 : HubSpacing.xs,
+        bottom: HubSpacing.xl,
+        maxWidth: 760,
+      ),
+      children: [
           // ---- Header ----
           SoftSurfaceCard(
             padding: const EdgeInsets.all(HubSpacing.md),
@@ -307,33 +345,43 @@ class MemberProfileScreen extends StatelessWidget {
                 ],
                 if (isAlive && (phone.isNotEmpty || !isSelf || canEdit)) ...[
                   HubGap.md,
-                  Row(
-                    children: [
-                      if (phone.isNotEmpty && !isSelf)
-                        _ProfileAction(
-                          icon: Icons.call_rounded,
-                          label: 'Gọi',
-                          onTap: callMember,
-                        ),
-                      if (!isSelf)
-                        _ProfileAction(
-                          icon: Icons.chat_bubble_outline_rounded,
-                          label: 'Nhắn',
-                          onTap: () => openDirectConversation(context, pid),
-                        ),
-                      if (canEdit)
-                        _ProfileAction(
-                          icon: Icons.edit_outlined,
-                          label: 'Sửa',
-                          onTap: () => showSpaceMemberEditor(
-                            context,
-                            state,
-                            memberSpace,
-                            existing: member,
-                          ),
-                        ),
-                    ],
-                  ),
+                  Builder(builder: (_) {
+                    final actionCount = (phone.isNotEmpty && !isSelf ? 1 : 0) +
+                        (!isSelf ? 1 : 0) +
+                        (canEdit ? 1 : 0);
+                    return ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: math.min(420.0, actionCount * 180.0),
+                      ),
+                      child: Row(
+                        children: [
+                          if (phone.isNotEmpty && !isSelf)
+                            _ProfileAction(
+                              icon: Icons.call_rounded,
+                              label: 'Gọi',
+                              onTap: callMember,
+                            ),
+                          if (!isSelf)
+                            _ProfileAction(
+                              icon: Icons.chat_bubble_outline_rounded,
+                              label: 'Nhắn',
+                              onTap: () => openDirectConversation(context, pid),
+                            ),
+                          if (canEdit)
+                            _ProfileAction(
+                              icon: Icons.edit_outlined,
+                              label: 'Sửa',
+                              onTap: () => showSpaceMemberEditor(
+                                context,
+                                state,
+                                memberSpace,
+                                existing: member,
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  }),
                 ],
               ],
             ),
@@ -461,8 +509,7 @@ class MemberProfileScreen extends StatelessWidget {
                 ],
               ),
             ),
-        ],
-      ),
+      ],
     );
   }
 }

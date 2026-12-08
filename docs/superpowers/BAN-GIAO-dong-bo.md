@@ -1,4 +1,4 @@
-# Bàn giao: đồng bộ Firebase (cập nhật 2026-12-06)
+# Bàn giao: đồng bộ Firebase (cập nhật 2026-12-07)
 
 Tài liệu này dành cho phiên làm việc tiếp theo, để làm tiếp từ đúng chỗ dừng mà không cần lịch sử trò chuyện.
 
@@ -13,7 +13,8 @@ Tài liệu này dành cho phiên làm việc tiếp theo, để làm tiếp t�
 | Phần 3: Thông báo đẩy | `docs/superpowers/plans/2026-12-06-thong-bao-day.md` | **Xong** (842 test Flutter + 79 test luật Firestore + 35 test Cloud Functions; đã merge `main` tại `ed97ef5`) |
 | Phần 4: Ảnh, web, Két | `docs/superpowers/plans/2026-12-06-anh-web-ket.md` | **Xong** (950 test Flutter + 95 test luật Firestore & Storage + 38 test Cloud Functions + build Web thành công; đã merge `main` tại `352b54a`) |
 | Vá sau Phần 4: Chặn quản trị cuối rời & xoá nhà/họ | Nhánh `claude/roi-nha-quan-tri` | **Xong** (972 test Flutter + 60 test Cloud Functions + 95 test Firebase rules + build Web thành công; code tại `2c80dd1`, đã merge `main` tại `f731b8b`) |
-| Cập nhật 34 tỉnh/thành, bỏ cấp huyện & Hosting/Web thật | Nhánh `claude/tinh-thanh-34` | **Xong** (997 test Flutter + 60 test Cloud Functions + 95 test Firebase rules + build Web thành công; nhánh `claude/tinh-thanh-34`) |
+| Cập nhật 34 tỉnh/thành, bỏ cấp huyện & Hosting/Web thật | Nhánh `claude/tinh-thanh-34` | **Xong** (997 test Flutter + 60 test Cloud Functions + 95 test Firebase rules + build Web thành công; đã merge `main` tại `b8adc41`) |
+| Bố cục màn rộng (máy tính bảng & máy tính) | `docs/superpowers/plans/2026-12-06-bo-cuc-man-rong.md` | **Xong trên nhánh `claude/bo-cuc-man-rong`** (chưa tự gộp `main`, chờ người dùng duyệt; 1121 test Flutter, 0 cảnh báo analyze mới, 25/25 ảnh 390px lệch 0/329160 px, kèm 100 ảnh sau nâng cấp, đã sửa L-007 và L-008) |
 
 Các commit của phần 1.5 (nhánh `claude/wonderful-sagan-es6zcz`, đã merge vào `main`):
 
@@ -74,10 +75,40 @@ Kế hoạch Dòng họ đã viết theo đúng ba lựa chọn này. Phần s�
 - **Hosting & cấu hình Web thật (`firebase/firebase.json`, `mobile/lib/firebase_options.dart`, `firebase/deploy-web.sh`, `firebase/deploy-web.ps1`):** đổi `hosting.public` thành `"web-build"` (đã thêm `firebase/web-build/` vào `.gitignore`), điền sẵn cấu hình Web công khai thật của `gia-ky` vào `mobile/lib/firebase_options.dart` (`hasRealWebConfig == true`, vẫn hỗ trợ `--dart-define`), và thêm script deploy một lệnh `./firebase/deploy-web.sh` / `.\firebase\deploy-web.ps1`.
 - **Kiểm thử sau khi hoàn tất nhánh `claude/tinh-thanh-34`:** Flutter `997 tests passed` (`All tests passed!`), `flutter analyze lib` có `0` cảnh báo/lỗi mới (giữ 65 baseline info sẵn có), Cloud Functions `7 files, 60 tests passed`, Firebase rules `4 files, 95 tests passed`, và `flutter build web --release` thành công.
 
+### Kết quả Bố cục màn rộng — Máy tính bảng & Máy tính (nhánh claude/bo-cuc-man-rong)
+- **Giai đoạn 1 — Khảo sát & bộ ảnh gốc (`docs/ui-audit/2026-12-06-man-rong/DANH-GIA.md`):** chụp đủ 100 ảnh gốc (25 màn hình × 4 cỡ cửa sổ `390x844`, `820x1180`, `1180x820`, `1440x900`) qua `wide_layout_screenshots_test.dart`, chỉ rõ 6 điểm nghẽn hệ thống (vỏ điều hướng cứng 96px tách rời `AppBar`, lỗi `hubPagePadding` bóp lệch còn `624px`, thanh/nút kéo giãn `1408px`, đẩy route che danh sách, form/sheet tràn màn và thiếu tương tác chuột/bàn phím).
+- **Giai đoạn 2 — Hạ tầng thích ứng 4 mức Material 3 (Đợt 1, tách từ `main` tại `b8adc41`):**
+  - Thêm 4 mức `HubWindowClass` (`compact < 600`, `medium 600–839`, `expanded 840–1199`, `large >= 1200`) và bộ hằng số `HubBreakpoints` (`medium = 600`, `expanded = 840`, `large = 1200`, `maxFormWidth = 560`, `maxWideContentWidth = 1160`, `compactRailWidth = 96`, `expandedSidebarWidth = 220`, `largeSidebarWidth = 240`, cùng `HubSpacing.maxContentWidth = 720`).
+  - Xây `mobile/lib/core/widgets/hub_adaptive.dart` gồm `HubWindowContext`, `HubAdaptiveScaffold` (chỉ nhận slot khung và bọc `HubLayoutScope` cho phần thân), `HubLayoutScope` (`availableWidth`), `HubContentFrame`, `HubListDetail`, `showHubAdaptiveSheet`, `HubClickable` và `HubEscShortcut`; sửa `hubPagePadding` và `HubPage` đọc đúng bề rộng vùng chứa bên cạnh thanh điều hướng dọc (bỏ lỗi bóp lệch `624px`).
+  - Tách đồng hồ test dùng chung `hubNow()` / `hubNowOverride` (`mobile/lib/core/utils/hub_clock.dart`) để cố định giờ `07:30` khi chụp và đối chứng ảnh.
+- **Vỏ điều hướng 4 mức, Màn chào & Hôm nay (Đợt 1–2):**
+  - `_FamilyHubShell` (`main.dart`): giữ nguyên `_RefinedBottomDock` ở đáy tại `compact (< 600)`, giữ thanh dọc `96px` chữ `13px` + `AppBar` ở `medium (600–839)`, chuyển sang `_WideNavigationSidebar` (`220px` ở `expanded`, `240px` ở `large`, gom bộ chọn không gian, 4 tab chính, Hộp thư kèm badge, Cài đặt, nút `SOS` và Riêng tư) và ẩn `AppBar` rỗng kéo dài.
+  - `OnboardingScreen` & `SignInScreen`: căn giữa theo `HubBreakpoints.maxFormWidth` (`<= 560px`).
+  - `TodayScreen`: từ `>= 840px` chuyển sang lưới 2 cột (trái: thẻ chào, Cần làm ngay, Việc hôm nay, Nhịp cầu yêu thương dạng lưới 2 thẻ ngang; phải: Uống thuốc/Giỗ, Nhắc uống thuốc, Lời mời, Lịch hôm nay, Bếp nhà, Tiện ích), thêm nhãn `"Lọc hôm nay:"` cho bộ lọc chip để phân biệt rõ với không gian đang mở trên thanh bên trái, và thống nhất nút `'Đã uống'` sang màu chính xanh ngọc ở mọi cỡ màn.
+- **Nâng cấp 2 khung / 3 khung / khung phụ từ `>= 840px` (Đợt 3a–4):**
+  - **Sổ tay (7 mô-đun con và Gia dụng):** `NotebookHubScreen`, `TasksModuleView`, `PlansModuleView`, `HealthView`, `MealPlanView`/`ShoppingListView`, `VehiclesView`, `EducationView`, `HeritageModuleView` và `AppliancesView` dùng `HubListDetail` 2 khung song song (giữ đẩy trang khi `< 840px`).
+  - **Thu chi & Két:** `FinancesScreen` đưa thanh ghi nhanh vào cột trái thay cho `bottomNavigationBar` kéo giãn và chia 2 khung tóm tắt + danh sách & chi tiết; `VaultScreen` chia 2 khung danh sách giấy tờ + khung xem thông tin và ảnh đã giải mã trên bản cài đặt, **giữ nguyên ẩn Két trên bản Web** theo Lựa chọn A.
+  - **Hộp thư & Tin nhắn:** `InboxHubScreen` căn `HubSegmentedBar` đúng khung nội dung và chia 2 khung từ `>= 840px`; `ConversationListView` + `ConversationBody`/`ThreadBody` đặt danh sách kênh cạnh khung chat (thẻ tin và `MessageComposer` giới hạn `<= 780px`), và mở **3 khung** (`Danh sách | Cuộc trò chuyện | Chuỗi trả lời` `380px`) từ `>= 1200px` (`large`).
+  - **Gia đình, Hồ sơ thành viên, Quỹ họ & Khuyến học:** `SpaceHubScreen` ghép danh sách thành viên + thẻ Gia phả trái với `MemberProfileBody` phải (`MemberProfileScreen` độc lập giới hạn `<= 760px`); `ClanFundScreen` và `ScholarshipView` chuyển sang bố cục 2 khung từ `>= 840px`.
+  - **Lịch & Gia phả (khung phụ):** `CalendarScreen` đặt bảng tuần/tháng trái song song với danh sách Quá hạn + Lịch ngày + chi tiết mục chọn (`UnifiedCalendarItemDetailBody`) bên phải; `GenealogyDualView` (`PatrilinealTreeWidget`, `EgoNetworkGraphWidget`) thu gọn thanh chế độ (`<= 360px`) và ô tìm tên (`<= 320px`), thêm nút thu phóng/đặt giữa cho chuột và mở khung chi tiết người `360px` / `380px` bên phải từ `>= 840px`.
+- **Cài đặt, Form/Sheet 3 ngưỡng, Tương tác máy tính & Ràng buộc an toàn (Đợt 5):**
+  - `SettingsScreen`: từ `>= 840px` bỏ thanh tab kéo giãn ở `AppBar.bottom`, dùng 2 cột với danh mục trái `240px` (`Ứng dụng`, `Cá nhân`, `Không gian`) + nội dung phải `<= 720px`; ở `medium (600–839px)` căn giữa thanh tab khớp `720px`.
+  - Chuẩn hoá 3 ngưỡng Form/Sheet/Bộ chọn (`openFullScreenForm`, `showHubAdaptiveSheet`, `showHubSheet`, `showHubActionSheet`, `showHubDetailSheet`, `showHubSelectSheet`, bộ chọn ngày/âm lịch/thành viên): `< 600px` giữ đẩy trang toàn màn và bottom sheet có `HubSheetHandle`; `600–839px` giữ đẩy trang gói khung giữa `<= 560px` và bottom sheet `<= 560px` có `HubSheetHandle`; `>= 840px` chuyển sang `Dialog` bo góc nổi giữa màn (`<= 560px` cho form/`showHubSheet` giữ `CloseButton` + cảnh báo `"Bỏ thay đổi?"`, `<= 420px` cho menu `"⋮"`, `<= 480–520px` cho detail/select/picker, không dùng `AlertDialog`, bỏ `HubSheetHandle`).
+  - Tương tác máy tính: `_HubDesktopScrollBehavior` bật `Scrollbar` thanh mảnh và kéo chuột trên desktop/Web; `HubClickable` hỗ trợ con trỏ bàn tay và hover; `HubEscShortcut` đóng panel/dialog/sheet (nhường bộ gõ IME khi đang gõ dấu); `MessageComposer` bắt `Enter` gửi tin và `Shift+Enter` xuống dòng (chặn lặp sự kiện và an toàn IME tiếng Việt).
+  - Giữ nguyên **Chế độ Người cao tuổi (`SeniorDashboardScreen`) 1 cột duy nhất `<= 720px`** ở mọi cỡ màn với chữ nút giữ 1 dòng ở `textScale: 1.6`.
+- **Kiểm thử & bộ ảnh đối chứng (Đợt 6, tính đến commit `ace113f`):**
+  - Flutter: **`1110 tests passed`** (`All tests passed!`, đã gồm `phone_regression_390_test.dart` 4 test và bộ test màn rộng Đợt 1–6); `flutter analyze --no-fatal-infos lib` có **`0` cảnh báo/lỗi mới** (giữ nguyên `65` baseline info sẵn có).
+  - Đối chiếu điểm ảnh `COMPARE_390=true`: **25/25 màn `390x844` đạt `0/329160 px` (`0.0000%`)** (riêng nút `'Đã uống'` ở màn 02 đã cập nhật ảnh đối chứng theo yêu cầu giữ đổi màu xanh ngọc ở mọi cỡ).
+  - Lưu đủ **100 ảnh đối chứng sau nâng cấp** (25 màn × 4 cỡ) tại `docs/ui-audit/2026-12-06-man-rong/sau-nang-cap/`, giữ nguyên toàn bộ 100 ảnh gốc Giai đoạn 1. Cloud Functions (`7 files, 60 tests passed`) và Firebase rules (`4 files, 95 tests passed`) giữ nguyên từ `b8adc41`.
+- **Sửa sau duyệt L-007 và L-008:**
+  - L-007 (Thu chi & Vay nợ trên máy tính): thêm `HubLedgerLayout` (thanh trên cùng có tháng, số Thu/Chi/Còn lại và nút chính; cột giữa là danh sách; khung phải `360px`, hoặc `320px` khi vùng chứa hẹp hơn `1000px`, chỉ hiện khi vùng chứa từ `700px`). Ghi nhanh một hàng, Tab/Enter, ghi theo đúng sổ đích; khi cột giữa hẹp hơn `560px` (Thu chi trong Sổ tay 1440) ô Ngày và nút Ghi xuống dòng riêng để Danh mục, Ai chi không bị cắt chữ.
+  - L-008 (Lịch & Gia phả): thanh `Lọc lịch:` dùng chung `HubWideSpaceFilterBar` kiểu chip như `Lọc hôm nay:`; thẻ cây gia phả màn rộng `244px` (chữ to `272px`), thẻ vòng ngoài Mạng lưới 360 `176px` (chữ to `188px`), hiện tooltip tên đầy đủ khi rê chuột. Điện thoại giữ nguyên `192/216px` và `116px`.
+  - Kết quả cuối: **`1121` test Flutter** qua hết, `COMPARE_390=true` 25/25 lệch `0/329160 px`, `flutter analyze --no-fatal-infos lib` giữ `65` info, chụp lại đủ 100 ảnh sau nâng cấp.
+
 ## 2. Cách làm tiếp
 
 1. Kiểm tra và cài đặt môi trường theo Mục 3 (`flutter`, Android SDK, Node 22 và Java cho Firebase Emulator).
-2. **`claude/roi-nha-quan-tri` đã merge `main` (`f731b8b`) và nhánh `claude/tinh-thanh-34` đã hoàn tất kiểm chứng** (`997` test Flutter, `60` test Cloud Functions, `95` test Firebase rules, build Web thành công); `mobile/lib/firebase_options.dart` đã có sẵn cấu hình Web công khai thật và đã có script `./firebase/deploy-web.sh` / `.\firebase\deploy-web.ps1` (qua `firebase/web-build/`). Việc còn lại để đưa vào sử dụng là merge `claude/tinh-thanh-34` vào `main`, push `main`, build APK v8 mới (`mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`), triển khai đồng bộ lên dự án `gia-ky` theo Mục 6 (`storage, firestore:rules, firestore:indexes, functions` + `./firebase/deploy-web.sh` hoặc `.\firebase\deploy-web.ps1`) trước khi thử thực tế trên 2 điện thoại và 1 trình duyệt (`https://gia-ky.web.app`).
+2. **`claude/tinh-thanh-34` đã merge `main` (`b8adc41`), còn nhánh `claude/bo-cuc-man-rong` đã hoàn tất Giai đoạn 1 & 2 (Đợt 1–6)** (`1121` test Flutter, `0` cảnh báo analyze mới, giữ `65` baseline info, `25/25` ảnh `390x844` lệch `0/329160 px`, kèm 100 ảnh sau nâng cấp tại `docs/ui-audit/2026-12-06-man-rong/sau-nang-cap/` và giữ nguyên 100 ảnh gốc Giai đoạn 1, cùng `60` test Cloud Functions và `95` test Firebase rules giữ từ `b8adc41`). Nhánh `claude/bo-cuc-man-rong` **chưa tự gộp `main`** — việc kế tiếp là **người dùng kiểm tra nhánh và bộ ảnh `sau-nang-cap/` trước khi gộp vào `main`**, sau đó push `main`, build APK v8 mới (`mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`), triển khai đồng bộ lên dự án `gia-ky` theo Mục 6 (`storage, firestore:rules, firestore:indexes, functions` + `./firebase/deploy-web.sh` hoặc `.\firebase\deploy-web.ps1`) trước khi thử thực tế trên 2 điện thoại và 1 trình duyệt (`https://gia-ky.web.app`).
 3. Khi phát triển các phần tiếp theo: giữ đúng quy trình mỗi task 1 agent mới làm theo TDD -> 1 agent mới kiểm tra `git diff`; kiểm tra tổng cuối nhánh bằng model mạnh nhất, vá một lượt, cập nhật tài liệu, merge vào `main` và push.
 
 Chọn model:
@@ -105,7 +136,7 @@ Flutter và Android SDK của phiên trước nằm trong thư mục tạm, nên
   - tiếng Việt đơn giản, không emoji;
   - ở chế độ người cao tuổi, chữ không xuống dòng;
   - nút xoá có viền đỏ;
-  - menu "⋮" mở bottom sheet.
+  - menu "⋮" mở bottom sheet trên màn < 840px và hộp thoại gọn (Dialog) từ 840px trở lên.
 - Dữ liệu cá nhân, dòng họ, Két, dữ liệu dùng thử và demo không bao giờ lên `families/`.
 - Commit viết bằng tiếng Việt rõ ràng theo từng bước hoặc từng task; không thêm dòng `Claude-Session` giả.
 - Push: `git push -u origin <nhánh làm việc>`.

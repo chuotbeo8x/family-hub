@@ -120,7 +120,14 @@ Future<void> openEmergencyCard(BuildContext context) => Navigator.of(context).pu
             title: const Text('Thẻ khẩn cấp'),
           ),
           body: ListView(
-            padding: const EdgeInsets.all(HubSpacing.md),
+            padding: ctx.hubUsesSplitView
+                ? hubPagePadding(
+                    ctx,
+                    maxWidth: 600,
+                    top: HubSpacing.md,
+                    bottom: HubSpacing.md,
+                  )
+                : const EdgeInsets.all(HubSpacing.md),
             children: [
               if (!PlatformCapabilities.canCallPhoneDirect) ...[
                 Container(
@@ -206,15 +213,17 @@ class _SosHeaderButtonState extends State<SosHeaderButton>
     return Semantics(
       button: true,
       label: 'SOS khẩn cấp, giữ 1 giây',
-      child: GestureDetector(
-        onTapDown: (_) => _hold.forward(),
-        onTapUp: (_) => _release(),
-        onTapCancel: _release,
-        child: AnimatedBuilder(
-          animation: _hold,
-          builder: (ctx, _) => SizedBox(
-            width: 52,
-            height: 40,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTapDown: (_) => _hold.forward(),
+          onTapUp: (_) => _release(),
+          onTapCancel: _release,
+          child: AnimatedBuilder(
+            animation: _hold,
+            builder: (ctx, _) => SizedBox(
+              width: 52,
+              height: 40,
             child: Stack(
               alignment: Alignment.center,
               children: [
@@ -253,6 +262,7 @@ class _SosHeaderButtonState extends State<SosHeaderButton>
             ),
           ),
         ),
+      ),
       ),
     );
   }

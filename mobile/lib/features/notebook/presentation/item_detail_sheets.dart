@@ -10,6 +10,7 @@ import '../../members/presentation/member_profile_screen.dart';
 import 'health_study_forms.dart';
 import '../../events/presentation/invitation_screens.dart';
 import 'tasks_plans_views.dart';
+import '../../../core/utils/hub_clock.dart';
 
 // Tapping an item opens its detail first; Sửa / Xoá live inside.
 // Shared by Sổ tay, Hôm nay and the member profile.
@@ -102,7 +103,7 @@ void showTaskDetail(
   FamilyHubState state,
   HouseholdTask task,
 ) {
-  final now = DateTime.now();
+  final now = hubNow();
   final doneNow = task.isCompletedAt(now);
   final group = state.taskGroup(task, now);
   final assignees = state.resolveMemberNames(task.assigneeIds, task.assignee);

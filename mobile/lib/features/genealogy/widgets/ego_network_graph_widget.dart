@@ -8,15 +8,28 @@ import '../data/genealogy_state.dart';
 class EgoNetworkGraphWidget extends StatelessWidget {
   final List<ClanMember> members;
   final String? egoMemberId;
+  final String? selectedMemberId;
   final void Function(ClanMember member)? onSelectMember;
   final bool largeText;
+
+  /// Wide screens (>= 840px): wider satellites so names fit on one line,
+  /// a bigger orbit to keep them apart, and a full-name tooltip on hover.
+  final bool wideCards;
+
+  /// Satellite widths with headroom for real names ("Nguyễn Thị Phương Thảo"
+  /// fits on one line at both text sizes, selected border included);
+  /// phones keep 116px.
+  static const double wideSatelliteWidth = 176.0;
+  static const double wideSatelliteWidthLarge = 188.0;
 
   const EgoNetworkGraphWidget({
     super.key,
     this.members = const [],
     this.egoMemberId,
+    this.selectedMemberId,
     this.onSelectMember,
     this.largeText = false,
+    this.wideCards = false,
   });
 
   ClanMember? _findById(String? id) {
@@ -88,9 +101,15 @@ class EgoNetworkGraphWidget extends StatelessWidget {
       ));
     }
 
-    final canvasSize = largeText ? 540.0 : 480.0;
+    // Wide: orbit grows with the satellite width so neighbours keep the
+    // same gap, and the canvas keeps the same margin around the orbit.
+    final satWidth = wideCards
+        ? (largeText ? wideSatelliteWidthLarge : wideSatelliteWidth)
+        : 116.0;
+    // Phone (116px): orbit 158/176 and canvas 480/540 exactly as before.
+    final orbitRadius = (largeText ? 176.0 : 158.0) * satWidth / 116;
+    final canvasSize = 2 * (orbitRadius + satWidth / 2 + (largeText ? 36.0 : 24.0));
     final center = Offset(canvasSize / 2, canvasSize / 2);
-    final orbitRadius = largeText ? 176.0 : 158.0;
 
     return Padding(
       padding: const EdgeInsets.all(HubSpacing.md),
@@ -116,13 +135,17 @@ class EgoNetworkGraphWidget extends StatelessWidget {
 
                 for (final sat in satellites)
                   Positioned(
-                    left: center.dx + math.cos(sat.angle) * orbitRadius - 58,
+                    left: center.dx + math.cos(sat.angle) * orbitRadius - satWidth / 2,
                     top: center.dy + math.sin(sat.angle) * orbitRadius - 46,
                     child: _SatelliteChip(
                       member: sat.member,
                       badge: sat.badge,
                       color: sat.color,
                       largeText: largeText,
+                      width: satWidth,
+                      tooltip: wideCards,
+                      selected: selectedMemberId != null &&
+                          selectedMemberId == sat.member.id,
                       onTap: onSelectMember == null
                           ? null
                           : () => onSelectMember!(sat.member),
@@ -136,59 +159,73 @@ class EgoNetworkGraphWidget extends StatelessWidget {
                   child: Semantics(
                     button: ego != null && onSelectMember != null,
                     label: ego == null ? 'Giữa sơ đồ' : '${ego.name}, ở giữa sơ đồ',
-                    child: GestureDetector(
-                    onTap: (ego != null && onSelectMember != null)
-                        ? () => onSelectMember!(ego)
-                        : null,
-                    child: Container(
-                      width: 128,
-                      height: 128,
+                    child: DecoratedBox(
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: const LinearGradient(
-                          colors: [
-                            AppTheme.primaryEmerald,
-                            AppTheme.primaryDeepPine,
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        border: Border.all(
-                          color: const Color(0xFFFDE68A),
-                          width: 3,
-                        ),
                         boxShadow:
                             AppTheme.coloredShadow(AppTheme.primaryEmeraldDark),
                       ),
-                      padding: const EdgeInsets.all(HubSpacing.sm),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text(
-                            'TRUNG TÂM',
-                            style: TextStyle(
-                              fontSize: HubFontSize.caption,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.8,
-                              color: Color(0xFFFDE68A),
+                      child: HubClickable(
+                        borderRadius: HubRadius.pillAll,
+                        onTap: (ego != null && onSelectMember != null)
+                            ? () => onSelectMember!(ego)
+                            : null,
+                        child: Container(
+                          width: 128,
+                          height: 128,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: const LinearGradient(
+                              colors: [
+                                AppTheme.primaryEmerald,
+                                AppTheme.primaryDeepPine,
+                              ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            border: Border.all(
+                              color: (ego != null &&
+                                      selectedMemberId != null &&
+                                      selectedMemberId == ego.id)
+                                  ? Colors.white
+                                  : const Color(0xFFFDE68A),
+                              width: (ego != null &&
+                                      selectedMemberId != null &&
+                                      selectedMemberId == ego.id)
+                                  ? 4.2
+                                  : 3,
                             ),
                           ),
-                          const SizedBox(height: HubSpacing.xxs),
-                          Text(
-                            ego?.name ?? 'Chủ hộ',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: largeText ? 14 : 13,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                          padding: const EdgeInsets.all(HubSpacing.sm),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Text(
+                                'TRUNG TÂM',
+                                style: TextStyle(
+                                  fontSize: HubFontSize.caption,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.8,
+                                  color: Color(0xFFFDE68A),
+                                ),
+                              ),
+                              const SizedBox(height: HubSpacing.xxs),
+                              Text(
+                                ego?.name ?? 'Chủ hộ',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: largeText ? 14 : 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
                   ),
                 ),
               ],
@@ -205,6 +242,9 @@ class _SatelliteChip extends StatelessWidget {
   final String badge;
   final Color color;
   final bool largeText;
+  final double width;
+  final bool tooltip;
+  final bool selected;
   final VoidCallback? onTap;
 
   const _SatelliteChip({
@@ -212,30 +252,30 @@ class _SatelliteChip extends StatelessWidget {
     required this.badge,
     required this.color,
     required this.largeText,
+    this.width = 116,
+    this.tooltip = false,
+    this.selected = false,
     this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final dark = AppTheme.isDark(context);
-    return Semantics(
-      button: onTap != null,
-      label: '${member.name}, $badge${member.isAlive ? '' : ', đã mất'}',
-      hint: onTap == null ? null : 'Mở hồ sơ',
-      excludeSemantics: true,
-      child: GestureDetector(
+    final clickable = HubClickable(
+      borderRadius: BorderRadius.circular(18),
       onTap: onTap,
       child: Container(
-        width: 116,
+        width: width,
         padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.sm),
         decoration: BoxDecoration(
           color: AppTheme.cardColor(context),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: color.withValues(alpha: dark ? 0.55 : 0.35),
-            width: 1.4,
+            color: selected
+                ? color
+                : color.withValues(alpha: dark ? 0.55 : 0.35),
+            width: selected ? 2.4 : 1.4,
           ),
-          boxShadow: dark ? const [] : AppTheme.softShadow,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -274,6 +314,20 @@ class _SatelliteChip extends StatelessWidget {
           ],
         ),
       ),
+    );
+    return Semantics(
+      button: onTap != null,
+      label: '${member.name}, $badge${member.isAlive ? '' : ', đã mất'}',
+      hint: onTap == null ? null : 'Mở hồ sơ',
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: dark ? const [] : AppTheme.softShadow,
+        ),
+        child: tooltip
+            ? Tooltip(message: member.name, excludeFromSemantics: true, child: clickable)
+            : clickable,
       ),
     );
   }

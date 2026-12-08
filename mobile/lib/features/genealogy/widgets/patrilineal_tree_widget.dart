@@ -9,6 +9,7 @@ import 'spouse_palette.dart';
 class PatrilinealTreeWidget extends StatelessWidget {
   final List<ClanMember> members;
   final Set<String>? highlightedIds;
+  final String? selectedMemberId;
   final void Function(ClanMember member)? onSelectMember;
   final bool largeText;
 
@@ -26,10 +27,21 @@ class PatrilinealTreeWidget extends StatelessWidget {
   final Set<String> collapsedIds;
   final void Function(String id)? onToggleCollapse;
 
+  /// Wide screens (>= 840px): wider cards so names fit on one line, and a
+  /// tooltip with the full name on hover. Phones keep the 192px cards.
+  final bool wideCards;
+
+  /// Wide card widths with headroom for real names (a four-word name like
+  /// "Nguyễn Thị Phương Thảo" fits on one line at both text sizes, even
+  /// with the selected border).
+  static const double wideCardWidth = 244.0;
+  static const double wideCardWidthLarge = 272.0;
+
   const PatrilinealTreeWidget({
     super.key,
     this.members = const [],
     this.highlightedIds,
+    this.selectedMemberId,
     this.onSelectMember,
     this.largeText = false,
     this.marriagesOf,
@@ -37,6 +49,7 @@ class PatrilinealTreeWidget extends StatelessWidget {
     this.hideDivorced = false,
     this.collapsedIds = const {},
     this.onToggleCollapse,
+    this.wideCards = false,
   });
 
   /// Everyone below [id] in the tree.
@@ -121,7 +134,9 @@ class PatrilinealTreeWidget extends StatelessWidget {
   }) {
     if (!visited.add(node.id)) return const SizedBox.shrink();
     final children = GenealogyState.sortSiblings(all.where((m) => m.parentId == node.id).toList());
-    final cardWidth = largeText ? 216.0 : 192.0;
+    final cardWidth = wideCards
+        ? (largeText ? wideCardWidthLarge : wideCardWidth)
+        : (largeText ? 216.0 : 192.0);
     final folded = collapsedIds.contains(node.id);
     final lineColor = AppTheme.isDark(context) ? AppTheme.inkSecondary : AppTheme.darkInkMuted;
     // With two or more wives, each child is marked in its mother's colour.
@@ -246,6 +261,8 @@ class PatrilinealTreeWidget extends StatelessWidget {
     }
 
     final dark = AppTheme.isDark(context);
+    final isSelected =
+        selectedMemberId != null && selectedMemberId == member.id;
     return Opacity(
       opacity: isHighlighted ? 1.0 : 0.32,
       // Screen readers announce the person instead of reading every label
@@ -261,39 +278,48 @@ class PatrilinealTreeWidget extends StatelessWidget {
                 '${marriages.take(3).map((m) => m.person.name).join(', ')}',
         ].join(', '),
         hint: onSelectMember == null ? null : 'Mở hồ sơ',
-        child: GestureDetector(
-        onTap: onSelectMember == null ? null : () => onSelectMember!(member),
-        child: Container(
-          width: cardWidth,
-          padding: const EdgeInsets.all(HubSpacing.md),
+        child: DecoratedBox(
           decoration: BoxDecoration(
-            gradient: isRoot
-                ? const LinearGradient(
-                    colors: [AppTheme.primaryDeepPine, Color(0xFF1E3A5F)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  )
-                : null,
-            color: isRoot
-                ? null
-                : (isSelf
-                    ? AppTheme.tintEmerald(context)
-                    : AppTheme.cardColor(context)),
             borderRadius: HubRadius.mdAll,
-            border: Border.all(
-              color: isRoot
-                  ? AppTheme.inkBody
-                  : (isSelf
-                      ? AppTheme.primaryEmerald
-                      : (member.isAlive
-                          ? AppTheme.border(context)
-                          : const Color(0xFFF59E0B))),
-              width: isSelf ? 1.8 : 1.2,
-            ),
             boxShadow: isRoot
                 ? AppTheme.coloredShadow(AppTheme.primaryDeepPine)
                 : (dark ? const [] : AppTheme.softShadow),
           ),
+          child: _maybeTooltip(member.name, HubClickable(
+            borderRadius: HubRadius.mdAll,
+            onTap: onSelectMember == null ? null : () => onSelectMember!(member),
+            child: Container(
+              width: cardWidth,
+              padding: const EdgeInsets.all(HubSpacing.md),
+              decoration: BoxDecoration(
+                gradient: isRoot
+                    ? const LinearGradient(
+                        colors: [AppTheme.primaryDeepPine, Color(0xFF1E3A5F)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      )
+                    : null,
+                color: isRoot
+                    ? null
+                    : (isSelf
+                        ? AppTheme.tintEmerald(context)
+                        : AppTheme.cardColor(context)),
+                borderRadius: HubRadius.mdAll,
+                border: Border.all(
+                  color: isSelected
+                      ? (isRoot
+                          ? const Color(0xFFFDE68A)
+                          : AppTheme.primaryEmerald)
+                      : (isRoot
+                          ? AppTheme.inkBody
+                          : (isSelf
+                              ? AppTheme.primaryEmerald
+                              : (member.isAlive
+                                  ? AppTheme.border(context)
+                                  : const Color(0xFFF59E0B)))),
+                  width: isSelected ? 2.4 : (isSelf ? 1.8 : 1.2),
+                ),
+              ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -385,7 +411,8 @@ class PatrilinealTreeWidget extends StatelessWidget {
               ),
               for (final mar in marriages.take(3)) ...[
                 const SizedBox(height: HubSpacing.xs),
-                GestureDetector(
+                _maybeTooltip(mar.person.name, HubClickable(
+                  borderRadius: HubRadius.xsAll,
                   onTap: onSelectMember == null
                       ? null
                       : () => onSelectMember!(mar.person),
@@ -396,16 +423,25 @@ class PatrilinealTreeWidget extends StatelessWidget {
                         ? spouseOrdinal(mar.index, allMarriages.length, female: mar.person.isFemale)
                         : null,
                     colors: spouseColors(context, mar.index),
+                    selected: selectedMemberId != null &&
+                        selectedMemberId == mar.person.id,
                   ),
-                ),
+                )),
               ],
             ],
           ),
         ),
-      ),
+          )),
+        ),
       ),
     );
   }
+
+  /// Full name on hover, only on wide screens (the card already has its
+  /// own semantics label).
+  Widget _maybeTooltip(String name, Widget child) => wideCards
+      ? Tooltip(message: name, excludeFromSemantics: true, child: child)
+      : child;
 }
 
 /// One child's share of the connector: a piece of the horizontal bar
@@ -460,11 +496,13 @@ class _SpousePill extends StatelessWidget {
   /// "Vợ cả", "Vợ hai"… when there is more than one spouse.
   final String? label;
   final ({Color tint, Color onTint}) colors;
+  final bool selected;
   const _SpousePill({
     required this.name,
     required this.status,
     required this.colors,
     this.label,
+    this.selected = false,
   });
 
   @override
@@ -481,6 +519,14 @@ class _SpousePill extends StatelessWidget {
             ? Colors.transparent
             : (widowed ? AppTheme.subtleBg(context) : colors.tint),
         borderRadius: HubRadius.xsAll,
+        border: selected
+            ? Border.all(
+                color: divorced || widowed
+                    ? AppTheme.primaryEmerald
+                    : colors.onTint,
+                width: 1.8,
+              )
+            : null,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,

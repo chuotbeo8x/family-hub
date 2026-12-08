@@ -16,6 +16,7 @@ import '../../../core/widgets/hub_select.dart';
 import '../../settings/presentation/account_sync_section.dart';
 import '../../settings/presentation/clan_cloud_section.dart';
 import 'sign_in_screen.dart';
+import '../../../core/utils/hub_clock.dart';
 
 /// Xin quyền thông báo và đăng ký token FCM ngay sau khi vào/tạo nhà hoặc họ
 /// thành công (chạy không chặn UI, bỏ qua khi đang ở bản Dùng thử).
@@ -135,6 +136,107 @@ class VisualInviteQrBox extends StatelessWidget {
   }
 }
 
+Widget _buildAdaptiveSheetBody(
+  BuildContext ctx, {
+  required String title,
+  required String subtitle,
+  required List<Widget> children,
+}) {
+  if (!ctx.hubUsesDialogOverlay) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        12,
+        20,
+        MediaQuery.of(ctx).viewInsets.bottom + 24,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const HubSheetHandle(),
+            const SizedBox(height: HubSpacing.md),
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: HubFontSize.title,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.ink(ctx),
+              ),
+            ),
+            const SizedBox(height: HubSpacing.xxs),
+            Text(
+              subtitle,
+              style: TextStyle(
+                fontSize: HubFontSize.small,
+                height: 1.4,
+                color: AppTheme.muted(ctx),
+              ),
+            ),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: HubFontSize.title,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.ink(ctx),
+                    ),
+                  ),
+                  const SizedBox(height: HubSpacing.xxs),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: HubFontSize.small,
+                      height: 1.4,
+                      color: AppTheme.muted(ctx),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: HubSpacing.xs),
+            IconButton(
+              tooltip: 'Đóng',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.close_rounded),
+              onPressed: () => Navigator.of(ctx).pop(),
+            ),
+          ],
+        ),
+        Flexible(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 
 /// Generates & shares Direct 1-1 Invite, Group Invite, or Senior Companion QR Pairing (`SR-XXXX` offline, or 6-char cloud code when bound).
 Future<void> showCreateInviteSheet(
@@ -181,14 +283,10 @@ Future<void> showCreateInviteSheet(
       })
       .toList();
 
-  await showModalBottomSheet<void>(
+  await showHubAdaptiveSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
+    dialogMaxWidth: HubBreakpoints.maxFormWidth,
     backgroundColor: AppTheme.cardColor(context),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setSheetState) {
         final accent = useCloudFamily
@@ -199,7 +297,7 @@ Future<void> showCreateInviteSheet(
         final activeInvites = useCloudFamily
             ? const <SpaceInvite>[]
             : state.spaceInvites
-                .where((i) => i.spaceType == space && i.isValidAt(DateTime.now()))
+                .where((i) => i.spaceType == space && i.isValidAt(hubNow()))
                 .toList();
 
         String? resolveSelectedName(String? pid) {
@@ -286,44 +384,18 @@ Future<void> showCreateInviteSheet(
             useCloudFamily ? generatedTargetName : generated?.targetPersonName;
         final spaceTitle = state.spaceTitleFor(space);
 
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const HubSheetHandle(),
-                const SizedBox(height: HubSpacing.md),
-                Text(
-                  isSenior
-                      ? 'Ghép máy cho ông bà'
-                      : directMember != null
-                          ? 'Mời ${directMember.name} nhận hồ sơ'
-                          : 'Mời vào $spaceTitle',
-                  style: TextStyle(
-                    fontSize: HubFontSize.title,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.ink(ctx),
-                  ),
-                ),
-                const SizedBox(height: HubSpacing.xxs),
-                Text(
-                  isSenior
-                      ? 'Mã dùng trong 30 phút, không cần mật khẩu.'
-                      : 'Mời một người hoặc tạo mã cho cả nhóm.',
-                  style: TextStyle(
-                    fontSize: HubFontSize.small,
-                    height: 1.4,
-                    color: AppTheme.muted(ctx),
-                  ),
-                ),
-                const SizedBox(height: HubSpacing.sm),
+        return _buildAdaptiveSheetBody(
+          ctx,
+          title: isSenior
+              ? 'Ghép máy cho ông bà'
+              : directMember != null
+                  ? 'Mời ${directMember.name} nhận hồ sơ'
+                  : 'Mời vào $spaceTitle',
+          subtitle: isSenior
+              ? 'Mã dùng trong 30 phút, không cần mật khẩu.'
+              : 'Mời một người hoặc tạo mã cho cả nhóm.',
+          children: [
+            const SizedBox(height: HubSpacing.sm),
                 if (directMember == null) ...[
                   if (space != AppSpace.clan)
                     HubChoiceChips<bool>(
@@ -621,9 +693,7 @@ Future<void> showCreateInviteSheet(
                       ),
                     ),
                 ],
-              ],
-            ),
-          ),
+          ],
         );
       },
     ),
@@ -654,19 +724,15 @@ Future<bool> showRedeemInviteSheet(
 
   final activeLocalCodes = state.spaceInvites
       .where((i) =>
-          i.isValidAt(DateTime.now()) &&
+          i.isValidAt(hubNow()) &&
           (!seniorModeOnly || i.isSeniorPairing) &&
           (!clanOnly || i.spaceType == AppSpace.clan))
       .toList();
 
-  await showModalBottomSheet<void>(
+  await showHubAdaptiveSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
+    dialogMaxWidth: HubBreakpoints.maxFormWidth,
     backgroundColor: AppTheme.cardColor(context),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setSheetState) {
         final preview = state.findInviteByCode(codeCtrl.text);
@@ -676,44 +742,16 @@ Future<bool> showRedeemInviteSheet(
                 p.lifecycleStatus != PersonLifecycleStatus.claimed)
             .toList();
 
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const HubSheetHandle(),
-                const SizedBox(height: HubSpacing.md),
-                Text(
-                  seniorModeOnly
-                      ? 'Ghép máy cho ông bà'
-                      : 'Nhập mã mời',
-                  style: TextStyle(
-                    fontSize: HubFontSize.title,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.ink(ctx),
-                  ),
-                ),
-                const SizedBox(height: HubSpacing.xxs),
-                Text(
-                  seniorModeOnly
-                      ? 'Quét mã QR hoặc nhập mã con cháu gửi.'
-                      : clanOnly
-                          ? 'Quét mã QR hoặc nhập mã người trong họ gửi.'
-                          : 'Quét mã QR hoặc nhập mã người thân gửi.',
-                  style: TextStyle(
-                    fontSize: HubFontSize.small,
-                    height: 1.4,
-                    color: AppTheme.muted(ctx),
-                  ),
-                ),
-                const SizedBox(height: HubSpacing.sm),
+        return _buildAdaptiveSheetBody(
+          ctx,
+          title: seniorModeOnly ? 'Ghép máy cho ông bà' : 'Nhập mã mời',
+          subtitle: seniorModeOnly
+              ? 'Quét mã QR hoặc nhập mã con cháu gửi.'
+              : clanOnly
+                  ? 'Quét mã QR hoặc nhập mã người trong họ gửi.'
+                  : 'Quét mã QR hoặc nhập mã người thân gửi.',
+          children: [
+            const SizedBox(height: HubSpacing.sm),
                 TextField(
                   controller: codeCtrl,
                   textCapitalization: TextCapitalization.characters,
@@ -1097,9 +1135,7 @@ Future<bool> showRedeemInviteSheet(
                           );
                         },
                 ),
-              ],
-            ),
-          ),
+          ],
         );
       },
     ),
@@ -1117,14 +1153,10 @@ Future<void> showClaimAndMergeSheet(
   String? duplicatePersonId;
   String? transferToMemberId;
 
-  await showModalBottomSheet<void>(
+  await showHubAdaptiveSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
+    dialogMaxWidth: HubBreakpoints.maxFormWidth,
     backgroundColor: AppTheme.cardColor(context),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setSheetState) {
         final pendingClaims = state.reviewableClaimRequests;
@@ -1137,34 +1169,13 @@ Future<void> showClaimAndMergeSheet(
             .where((m) => m.accessLevel != SpaceAccessLevel.admin)
             .toList();
 
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const HubSheetHandle(),
-                const SizedBox(height: HubSpacing.md),
-                Text(
-                  'Duyệt và gộp hồ sơ',
-                  style: TextStyle(
-                    fontSize: HubFontSize.title,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.ink(ctx),
-                  ),
-                ),
-                const SizedBox(height: HubSpacing.xxs),
-                Text(
-                  'Duyệt người xin nhận hồ sơ, gộp hồ sơ trùng, chuyển quyền quản trị.',
-                  style: TextStyle(fontSize: HubFontSize.small, color: AppTheme.muted(ctx)),
-                ),
-                const SizedBox(height: HubSpacing.md),
+        return _buildAdaptiveSheetBody(
+          ctx,
+          title: 'Duyệt và gộp hồ sơ',
+          subtitle:
+              'Duyệt người xin nhận hồ sơ, gộp hồ sơ trùng, chuyển quyền quản trị.',
+          children: [
+            const SizedBox(height: HubSpacing.md),
 
                 // Section 1: Pending Claim Requests
                 Text(
@@ -1431,9 +1442,7 @@ Future<void> showClaimAndMergeSheet(
                           },
                   ),
                 ],
-              ],
-            ),
-          ),
+          ],
         );
       },
     ),
@@ -1538,7 +1547,8 @@ Future<void> showCreateSpaceSheet(
             spacing: 10,
             children: presets.map((c) {
               final active = c.toARGB32() == accentColor.toARGB32();
-              return GestureDetector(
+              return HubClickable(
+                borderRadius: HubRadius.pillAll,
                 onTap: () => setFormState(() => accentColor = c),
                 child: Container(
                   width: 36,

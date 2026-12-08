@@ -7,6 +7,7 @@ import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../care/presentation/care_screens.dart';
+import '../../../core/utils/hub_clock.dart';
 
 // Bếp nhà: menu by real date and meal, the family's dishes with their
 // ingredients, and the shared shopping list.
@@ -30,87 +31,138 @@ Future<void> openKitchenPage(BuildContext context, {bool shopping = false}) =>
 // =========================================================================
 
 class MealPlanView extends StatefulWidget {
-  const MealPlanView({super.key});
+  final bool embedded;
+  const MealPlanView({super.key, this.embedded = false});
 
   @override
   State<MealPlanView> createState() => _MealPlanViewState();
 }
 
 class _MealPlanViewState extends State<MealPlanView> {
-  DateTime _monday = weekStartOf(DateTime.now());
+  DateTime _monday = weekStartOf(hubNow());
+  String? _selectedDayKey;
 
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
-    final today = DateTime.now();
+    final today = hubNow();
     final days = [for (var i = 0; i < 7; i++) _monday.add(Duration(days: i))];
     final sunday = days.last;
+    final todayKey = menuDayKey(today);
     final isThisWeek = menuDayKey(_monday) == menuDayKey(weekStartOf(today));
     final weekEmpty = days.every((d) => state.dishesOfDay(d).isEmpty);
-    return ListView(
-      physics: AppTheme.scrollPhysics,
-      padding: hubPagePadding(context, top: 8, bottom: 28),
-      children: [
-        Row(
-          children: [
-            IconButton(
-              tooltip: 'Tuần trước',
-              icon: const Icon(Icons.chevron_left_rounded),
-              onPressed: () => setState(() => _monday = _monday.subtract(const Duration(days: 7))),
+    final selectedDay = (_selectedDayKey == null
+            ? null
+            : days.where((d) => menuDayKey(d) == _selectedDayKey).firstOrNull) ??
+        days.where((d) => menuDayKey(d) == todayKey).firstOrNull ??
+        days.first;
+    final selectedKey = menuDayKey(selectedDay);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : HubLayoutScope.availableWidthOf(context);
+        final isWide = availableWidth >= HubBreakpoints.expanded;
+        final isSplit = !widget.embedded && isWide;
+
+        return HubListDetail(
+          forceSinglePane: widget.embedded,
+          listBuilder: (listCtx, split) => ListView(
+            physics: AppTheme.scrollPhysics,
+            padding: hubPagePadding(
+              listCtx,
+              top: 8,
+              bottom: 28,
+              availableWidth: HubLayoutScope.availableWidthOf(listCtx),
             ),
-            Expanded(
-              child: Column(
+            children: [
+              Row(
                 children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(isThisWeek ? 'Tuần này' : 'Tuần ${_dm(_monday)} – ${_dm(sunday)}',
-                        style: HubText.heading(context)),
+                  IconButton(
+                    tooltip: 'Tuần trước',
+                    icon: const Icon(Icons.chevron_left_rounded),
+                    onPressed: () => setState(() {
+                      _monday = _monday.subtract(const Duration(days: 7));
+                      _selectedDayKey = null;
+                    }),
                   ),
-                  if (isThisWeek)
-                    Text('${_dm(_monday)} – ${_dm(sunday)}', style: HubText.caption(context)),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(isThisWeek ? 'Tuần này' : 'Tuần ${_dm(_monday)} – ${_dm(sunday)}',
+                              style: HubText.heading(listCtx)),
+                        ),
+                        if (isThisWeek)
+                          Text('${_dm(_monday)} – ${_dm(sunday)}', style: HubText.caption(listCtx)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Tuần sau',
+                    icon: const Icon(Icons.chevron_right_rounded),
+                    onPressed: () => setState(() {
+                      _monday = _monday.add(const Duration(days: 7));
+                      _selectedDayKey = null;
+                    }),
+                  ),
                 ],
               ),
-            ),
-            IconButton(
-              tooltip: 'Tuần sau',
-              icon: const Icon(Icons.chevron_right_rounded),
-              onPressed: () => setState(() => _monday = _monday.add(const Duration(days: 7))),
-            ),
-          ],
-        ),
-        HubGap.xs,
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton.icon(
-                icon: const Icon(Icons.shopping_cart_outlined, size: 18),
-                label: hubButtonLabel('Đi chợ cho tuần'),
-                onPressed: weekEmpty ? null : () => showShoppingFromMenu(context, days, title: 'Đi chợ cho tuần ${_dm(_monday)} – ${_dm(sunday)}'),
+              HubGap.xs,
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      icon: const Icon(Icons.shopping_cart_outlined, size: 18),
+                      label: hubButtonLabel('Đi chợ cho tuần'),
+                      onPressed: weekEmpty
+                          ? null
+                          : () => showShoppingFromMenu(listCtx, days,
+                              title: 'Đi chợ cho tuần ${_dm(_monday)} – ${_dm(sunday)}'),
+                    ),
+                  ),
+                  HubGap.xs,
+                  IconButton.outlined(
+                    tooltip: 'Thêm',
+                    icon: const Icon(Icons.more_horiz_rounded),
+                    onPressed: () => _menu(listCtx, state),
+                  ),
+                ],
               ),
-            ),
-            HubGap.xs,
-            IconButton.outlined(
-              tooltip: 'Thêm',
-              icon: const Icon(Icons.more_horiz_rounded),
-              onPressed: () => _menu(context, state),
-            ),
-          ],
-        ),
-        HubGap.sm,
-        SoftSurfaceCard(
-          padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
-          child: Column(
-            children: [
-              for (var i = 0; i < days.length; i++) ...[
-                if (i > 0) Divider(height: 1, indent: 68, endIndent: 16, color: AppTheme.divider(context)),
-                _DayRow(day: days[i], isToday: menuDayKey(days[i]) == menuDayKey(today)),
-              ],
+              HubGap.sm,
+              SoftSurfaceCard(
+                padding: const EdgeInsets.symmetric(vertical: HubSpacing.xxs),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < days.length; i++) ...[
+                      if (i > 0) Divider(height: 1, indent: 68, endIndent: 16, color: AppTheme.divider(listCtx)),
+                      _DayRow(
+                        day: days[i],
+                        isToday: menuDayKey(days[i]) == todayKey,
+                        selected: split && menuDayKey(days[i]) == selectedKey,
+                        onTapOverride: split
+                            ? () => setState(() => _selectedDayKey = menuDayKey(days[i]))
+                            : null,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              HubGap.md,
+              const DietTagsSection(),
             ],
           ),
-        ),
-        HubGap.md,
-        const DietTagsSection(),
-      ],
+          detailPane: isSplit
+              ? _DayMealDetailPane(
+                  key: ValueKey(selectedKey),
+                  day: selectedDay,
+                  isToday: selectedKey == todayKey,
+                )
+              : null,
+        );
+      },
     );
   }
 
@@ -138,10 +190,132 @@ class _MealPlanViewState extends State<MealPlanView> {
   }
 }
 
+class _DayMealDetailPane extends StatelessWidget {
+  final DateTime day;
+  final bool isToday;
+  const _DayMealDetailPane({super.key, required this.day, required this.isToday});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = FamilyHubScope.of(context);
+    final dishesOfDay = state.dishesOfDay(day);
+    final conflicts = state.dietConflictsForDishes(dishesOfDay);
+
+    return ListView(
+      padding: hubPagePadding(
+        context,
+        top: HubSpacing.lg,
+        bottom: HubSpacing.xl,
+        availableWidth: HubLayoutScope.availableWidthOf(context),
+      ),
+      children: [
+        SoftSurfaceCard(
+          padding: const EdgeInsets.all(HubSpacing.md),
+          child: Row(
+            children: [
+              SoftIconBadge(
+                icon: Icons.restaurant_menu_rounded,
+                color: isToday ? AppTheme.primaryEmerald : AppTheme.accentTeal,
+                size: 44,
+              ),
+              HubGap.sm,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${isToday ? 'Hôm nay · ' : ''}${weekdayNames[day.weekday]}, ${_dm(day)}/${day.year}',
+                      style: HubText.heading(context),
+                    ),
+                    HubGap.xxs,
+                    Text(
+                      dishesOfDay.isEmpty
+                          ? 'Chưa lên thực đơn cho ngày này'
+                          : '${dishesOfDay.length} món trong ngày',
+                      style: HubText.caption(context),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (conflicts.isNotEmpty) ...[
+          HubGap.sm,
+          SoftSurfaceCard(
+            role: HubColors.warning(context),
+            boxShadow: const [],
+            padding: const EdgeInsets.all(HubSpacing.sm),
+            child: Text(
+              'Lưu ý: ${conflicts.join('; ')}',
+              style: HubText.bodySmall(context).copyWith(color: HubColors.warning(context).onTint),
+            ),
+          ),
+        ],
+        for (final slot in state.mealSlots) ...[
+          HubGap.md,
+          SoftSurfaceCard(
+            padding: const EdgeInsets.all(HubSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(mealSlotLabels[slot]!, style: HubText.title(context).copyWith(fontWeight: FontWeight.w700)),
+                HubGap.xs,
+                Wrap(
+                  spacing: HubSpacing.xs,
+                  runSpacing: HubSpacing.xs,
+                  children: [
+                    for (final d in state.dishesFor(day, slot))
+                      InputChip(
+                        label: Text(d),
+                        onDeleted: () {
+                          state.setDishes(day, slot, [...state.dishesFor(day, slot)]..remove(d));
+                        },
+                      ),
+                    ActionChip(
+                      avatar: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('Thêm món'),
+                      onPressed: () async {
+                        final name = await pickDish(context);
+                        if (name == null) return;
+                        state.setDishes(day, slot, [...state.dishesFor(day, slot), name]);
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+        HubGap.lg,
+        FilledButton.icon(
+          style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 48)),
+          icon: const Icon(Icons.shopping_cart_outlined),
+          label: hubButtonLabel('Đi chợ cho ngày này'),
+          onPressed: dishesOfDay.isEmpty
+              ? null
+              : () => showShoppingFromMenu(
+                    context,
+                    [day],
+                    title: 'Đi chợ cho ${weekdayNames[day.weekday]!.toLowerCase()} ${_dm(day)}',
+                  ),
+        ),
+      ],
+    );
+  }
+}
+
 class _DayRow extends StatelessWidget {
   final DateTime day;
   final bool isToday;
-  const _DayRow({required this.day, required this.isToday});
+  final bool selected;
+  final VoidCallback? onTapOverride;
+  const _DayRow({
+    required this.day,
+    required this.isToday,
+    this.selected = false,
+    this.onTapOverride,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -155,7 +329,8 @@ class _DayRow extends StatelessWidget {
     final conflicts = state.dietConflictsForDishes(state.dishesOfDay(day));
     final accent = isToday ? AppTheme.primaryEmerald : AppTheme.accentTeal;
     return ListTile(
-      onTap: () => showDayMenuSheet(context, day),
+      tileColor: selected ? AppTheme.tintSurface(context, accent) : null,
+      onTap: onTapOverride ?? () => showDayMenuSheet(context, day),
       leading: CircleAvatar(
         backgroundColor: AppTheme.tintSurface(context, accent),
         child: Text(
@@ -179,7 +354,11 @@ class _DayRow extends StatelessWidget {
                 style: TextStyle(fontSize: HubFontSize.caption, color: HubColors.warning(context).fg)),
         ],
       ),
-      trailing: Icon(Icons.chevron_right_rounded, size: 20, color: AppTheme.muted(context)),
+      trailing: Icon(
+        Icons.chevron_right_rounded,
+        size: 20,
+        color: selected ? AppTheme.accentText(context, accent) : AppTheme.muted(context),
+      ),
     );
   }
 }
@@ -187,25 +366,44 @@ class _DayRow extends StatelessWidget {
 /// A day's menu: dishes by meal, add from the family's dishes or a new
 /// name, and send the day's ingredients to the shopping list.
 Future<void> showDayMenuSheet(BuildContext context, DateTime day) {
-  return showModalBottomSheet<void>(
+  final state = FamilyHubScope.of(context);
+  return showHubAdaptiveSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
-      final state = FamilyHubScope.of(context);
       final conflicts = state.dietConflictsForDishes(state.dishesOfDay(day));
+      final isDialog = ctx.hubUsesDialogOverlay;
       return ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.9),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.sm, HubSpacing.md, HubSpacing.lg),
+          padding: EdgeInsets.fromLTRB(
+            HubSpacing.md,
+            isDialog ? HubSpacing.md : HubSpacing.sm,
+            HubSpacing.md,
+            HubSpacing.lg,
+          ),
           child: SafeArea(
             top: false,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const HubSheetHandle(),
-                HubGap.sm,
-                Text('${weekdayNames[day.weekday]}, ${_dm(day)}/${day.year}', style: HubText.heading(ctx)),
+                if (!isDialog) ...[
+                  const HubSheetHandle(),
+                  HubGap.sm,
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('${weekdayNames[day.weekday]}, ${_dm(day)}/${day.year}',
+                          style: HubText.heading(ctx)),
+                    ),
+                    if (isDialog)
+                      IconButton(
+                        tooltip: 'Đóng',
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                  ],
+                ),
                 if (conflicts.isNotEmpty) ...[
                   HubGap.xs,
                   SoftSurfaceCard(
@@ -270,23 +468,23 @@ Future<void> showDayMenuSheet(BuildContext context, DateTime day) {
 Future<String?> pickDish(BuildContext context) async {
   final state = FamilyHubScope.of(context);
   final ctrl = TextEditingController();
-  return showModalBottomSheet<String>(
+  return showHubAdaptiveSheet<String>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
       final q = normalizeVietnamese(ctrl.text);
       final list = state.dishes.where((d) => q.isEmpty || normalizeVietnamese(d.name).contains(q)).toList();
       final exact = list.any((d) => sameShoppingName(d.name, ctrl.text));
+      final isDialog = ctx.hubUsesDialogOverlay;
       return Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+        padding: EdgeInsets.only(bottom: isDialog ? 0 : MediaQuery.viewInsetsOf(ctx).bottom),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Padding(padding: EdgeInsets.only(top: HubSpacing.sm), child: HubSheetHandle()),
+              if (!isDialog)
+                const Padding(padding: EdgeInsets.only(top: HubSpacing.sm), child: HubSheetHandle()),
               Padding(
                 padding: const EdgeInsets.all(HubSpacing.md),
                 child: TextField(
@@ -428,58 +626,198 @@ Future<void> showShoppingFromMenu(BuildContext context, List<DateTime> days, {re
 // DISHES
 // =========================================================================
 
-class DishLibraryScreen extends StatelessWidget {
+class DishLibraryScreen extends StatefulWidget {
   const DishLibraryScreen({super.key});
+
+  @override
+  State<DishLibraryScreen> createState() => _DishLibraryScreenState();
+}
+
+class _DishLibraryScreenState extends State<DishLibraryScreen> {
+  String? _selectedDishId;
+
+  Widget _buildDishDetailPane(BuildContext context, FamilyHubState state, KitchenDish? dish) {
+    if (dish == null) {
+      return HubEmptyState(
+        icon: Icons.menu_book_rounded,
+        color: AppTheme.accentTeal,
+        title: 'Chưa có món nào',
+        subtitle: 'Thêm những món nhà hay nấu để gợi ý nguyên liệu khi lên thực đơn.',
+        actionLabel: 'Thêm món',
+        onAction: () => showDishForm(context),
+      );
+    }
+    return ListView(
+      padding: hubPagePadding(
+        context,
+        top: HubSpacing.lg,
+        bottom: HubSpacing.xl,
+        availableWidth: HubLayoutScope.availableWidthOf(context),
+      ),
+      children: [
+        SoftSurfaceCard(
+          padding: const EdgeInsets.all(HubSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SoftIconBadge(icon: Icons.restaurant_rounded, color: AppTheme.accentTeal, size: 44),
+                  HubGap.sm,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(dish.name, style: HubText.heading(context)),
+                        HubGap.xxs,
+                        Text('${dish.ingredients.length} nguyên liệu', style: HubText.caption(context)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(height: 24),
+              if (dish.ingredients.isEmpty)
+                Text('Chưa ghi nguyên liệu.', style: HubText.bodySmall(context))
+              else
+                Wrap(
+                  spacing: HubSpacing.xs,
+                  runSpacing: HubSpacing.xs,
+                  children: [
+                    for (final ing in dish.ingredients)
+                      StatusPill(
+                        label: ing,
+                        backgroundColor: AppTheme.tintSurface(context, AppTheme.accentTeal),
+                        textColor: AppTheme.accentText(context, AppTheme.accentTeal),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+        HubGap.md,
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: hubButtonLabel('Sửa'),
+                onPressed: () => showDishForm(context, existing: dish),
+              ),
+            ),
+            HubGap.xs,
+            Expanded(
+              child: OutlinedButton.icon(
+                style: hubDangerOutlinedStyle(context),
+                icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                label: hubButtonLabel('Xoá món'),
+                onPressed: () => deleteWithUndo(
+                  context,
+                  state: state,
+                  message: 'Đã xoá món.',
+                  delete: () => state.removeDish(dish.id),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final list = state.dishes;
-    return Scaffold(
-      backgroundColor: AppTheme.canvasColor(context),
-      appBar: AppBar(title: const Text('Món của nhà')),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Thêm món'),
-        onPressed: () => showDishForm(context),
-      ),
-      body: ListView(
-        physics: AppTheme.scrollPhysics,
-        padding: hubPagePadding(context, top: 8, bottom: HubSpacing.fabSafe),
-        children: [
-          Text('Mỗi món ghi nguyên liệu một lần, khi lên thực đơn app tự gom thành danh sách đi chợ.',
-              style: HubText.caption(context)),
-          HubGap.sm,
-          if (list.isEmpty)
-            const HubEmptyState(
-              icon: Icons.menu_book_rounded,
-              title: 'Chưa có món nào',
-              subtitle: 'Thêm những món nhà hay nấu.',
-            )
-          else
-            HubListGroup(children: [
-              for (final d in list)
-                HubListRow(
-                  icon: Icons.restaurant_rounded,
-                  iconColor: AppTheme.accentTeal,
-                  title: d.name,
-                  subtitle: d.ingredients.isEmpty ? 'Chưa ghi nguyên liệu' : d.ingredients.join(', '),
-                  onTap: () => showHubDetailSheet(
-                    context,
-                    icon: Icons.restaurant_rounded,
-                    accent: AppTheme.accentTeal,
-                    title: d.name,
-                    subtitle: '${d.ingredients.length} nguyên liệu',
-                    note: d.ingredients.isEmpty ? 'Chưa ghi nguyên liệu.' : d.ingredients.join('\n'),
-                    onEdit: () => showDishForm(context, existing: d),
-                    deleteLabel: 'Xoá món',
-                    onDelete: () => deleteWithUndo(context,
-                        state: state, message: 'Đã xoá món.', delete: () => state.removeDish(d.id)),
+    final selectedDish =
+        list.where((d) => d.id == _selectedDishId).firstOrNull ?? list.firstOrNull;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : HubLayoutScope.availableWidthOf(context);
+        final isWide = availableWidth >= HubBreakpoints.expanded;
+        final showFab = !isWide;
+        final showInlineAdd = isWide;
+
+        return Scaffold(
+          backgroundColor: AppTheme.canvasColor(context),
+          appBar: AppBar(title: const Text('Món của nhà')),
+          floatingActionButton: showFab
+              ? FloatingActionButton.extended(
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Thêm món'),
+                  onPressed: () => showDishForm(context),
+                )
+              : null,
+          body: HubListDetail(
+            listBuilder: (listCtx, split) => ListView(
+              physics: AppTheme.scrollPhysics,
+              padding: hubPagePadding(
+                listCtx,
+                top: 8,
+                bottom: showFab ? HubSpacing.fabSafe : HubSpacing.xl,
+                availableWidth: HubLayoutScope.availableWidthOf(listCtx),
+              ),
+              children: [
+                if (showInlineAdd) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: hubButtonLabel('Thêm món'),
+                      onPressed: () => showDishForm(listCtx),
+                    ),
                   ),
-                ),
-            ]),
-        ],
-      ),
+                  HubGap.sm,
+                ],
+                Text('Mỗi món ghi nguyên liệu một lần, khi lên thực đơn app tự gom thành danh sách đi chợ.',
+                    style: HubText.caption(listCtx)),
+                HubGap.sm,
+                if (list.isEmpty)
+                  const HubEmptyState(
+                    icon: Icons.menu_book_rounded,
+                    title: 'Chưa có món nào',
+                    subtitle: 'Thêm những món nhà hay nấu.',
+                  )
+                else
+                  HubListGroup(children: [
+                    for (final d in list)
+                      HubListRow(
+                        icon: Icons.restaurant_rounded,
+                        iconColor: AppTheme.accentTeal,
+                        title: d.name,
+                        subtitle: d.ingredients.isEmpty ? 'Chưa ghi nguyên liệu' : d.ingredients.join(', '),
+                        highlight: split && selectedDish?.id == d.id
+                            ? HubColors.accent(listCtx, AppTheme.accentTeal)
+                            : null,
+                        trailing: split ? const Icon(Icons.chevron_right_rounded) : null,
+                        onTap: split
+                            ? () => setState(() => _selectedDishId = d.id)
+                            : () => showHubDetailSheet(
+                                  listCtx,
+                                  icon: Icons.restaurant_rounded,
+                                  accent: AppTheme.accentTeal,
+                                  title: d.name,
+                                  subtitle: '${d.ingredients.length} nguyên liệu',
+                                  note: d.ingredients.isEmpty ? 'Chưa ghi nguyên liệu.' : d.ingredients.join('\n'),
+                                  onEdit: () => showDishForm(listCtx, existing: d),
+                                  deleteLabel: 'Xoá món',
+                                  onDelete: () => deleteWithUndo(listCtx,
+                                      state: state, message: 'Đã xoá món.', delete: () => state.removeDish(d.id)),
+                                ),
+                      ),
+                  ]),
+              ],
+            ),
+            detailPane: isWide
+                ? Builder(builder: (detailCtx) => _buildDishDetailPane(detailCtx, state, selectedDish))
+                : null,
+          ),
+        );
+      },
     );
   }
 }
@@ -504,7 +842,7 @@ Future<void> showDishForm(BuildContext context, {KitchenDish? existing}) {
         for (final p in ingCtrl.text.split(RegExp(r'[,;\n]')))
           if (p.trim().isNotEmpty) p.trim()[0].toUpperCase() + p.trim().substring(1),
       ];
-      state.saveDish((existing ?? KitchenDish(id: 'd_${DateTime.now().microsecondsSinceEpoch}', name: ''))
+      state.saveDish((existing ?? KitchenDish(id: 'd_${hubNow().microsecondsSinceEpoch}', name: ''))
           .copyWith(name: nameCtrl.text.trim(), ingredients: ings));
       return true;
     },
@@ -539,7 +877,8 @@ Future<void> showDishForm(BuildContext context, {KitchenDish? existing}) {
 // =========================================================================
 
 class ShoppingListView extends StatefulWidget {
-  const ShoppingListView({super.key});
+  final bool embedded;
+  const ShoppingListView({super.key, this.embedded = false});
 
   @override
   State<ShoppingListView> createState() => _ShoppingListViewState();
@@ -571,10 +910,21 @@ class _ShoppingListViewState extends State<ShoppingListView> {
     final state = FamilyHubScope.of(context);
     final groups = state.shoppingByCategory;
     final bought = state.boughtShoppingItems;
-    return ListView(
-      physics: AppTheme.scrollPhysics,
-      padding: hubPagePadding(context, top: 8, bottom: 28),
-      children: [
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : HubLayoutScope.availableWidthOf(context);
+        return ListView(
+          physics: AppTheme.scrollPhysics,
+          padding: hubPagePadding(
+            context,
+            top: 8,
+            bottom: 28,
+            availableWidth: availableWidth,
+            maxWidth: HubSpacing.maxContentWidth,
+          ),
+          children: [
         SoftSurfaceCard(
           padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.xxs, HubSpacing.xs, HubSpacing.xxs),
           borderRadius: HubRadius.pillAll,
@@ -645,7 +995,9 @@ class _ShoppingListViewState extends State<ShoppingListView> {
             child: const Text('Chỉ dọn danh sách, không ghi tiền'),
           ),
         ],
-      ],
+          ],
+        );
+      },
     );
   }
 }
@@ -870,7 +1222,7 @@ class TodayKitchenCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
-    final today = DateTime.now();
+    final today = hubNow();
     final dinner = state.dishesFor(today, 'toi');
     final pending = state.pendingShopping;
     final bought = state.boughtShoppingItems;

@@ -12,6 +12,7 @@ import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/member_picker.dart';
 import '../../events/presentation/invitation_screens.dart';
 import '../../genealogy/presentation/genealogy_dual_view.dart';
+import '../../../core/utils/hub_clock.dart';
 
 /// Chế Độ Người Cao Tuổi — Real 115 & Speed-Dial calls, Emergency SMS, Love Inbox History, Contact CRUD.
 class SeniorDashboardScreen extends StatefulWidget {
@@ -70,59 +71,101 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
           : openEmergencyCard(context);
 
   void _showLoveHistorySheet(BuildContext context, FamilyHubState state) {
-    showModalBottomSheet(
+    showHubAdaptiveSheet<void>(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, HubSpacing.md, 20, HubSpacing.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Hộp thư yêu thương từ con cháu',
-                style: TextStyle(fontSize: HubFontSize.heading, fontWeight: FontWeight.w700),
+      dialogMaxWidth: 520,
+      sheetMaxWidth: HubBreakpoints.maxFormWidth,
+      builder: (ctx) {
+        final isDialog = ctx.hubUsesDialogOverlay;
+        return SafeArea(
+          top: !isDialog,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: isDialog
+                  ? double.infinity
+                  : MediaQuery.sizeOf(ctx).height * 0.85,
+            ),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                isDialog ? HubSpacing.md : HubSpacing.sm,
+                isDialog ? HubSpacing.sm : 20,
+                HubSpacing.lg,
               ),
-              const SizedBox(height: HubSpacing.sm),
-              Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: state.loveMessages.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: HubSpacing.xs),
-                  itemBuilder: (_, idx) {
-                    final m = state.loveMessages[idx];
-                    return SoftSurfaceCard(
-                      padding: const EdgeInsets.all(HubSpacing.md),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${m.sender} • ${m.timestampLabel}',
-                            style: const TextStyle(
-                              fontSize: HubFontSize.body,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.loveRoseDark,
-                            ),
-                          ),
-                          const SizedBox(height: HubSpacing.xs),
-                          Text(
-                            '"${m.message}"',
-                            style: const TextStyle(
-                              fontSize: HubFontSize.title,
-                              fontStyle: FontStyle.italic,
-                              height: 1.5,
-                            ),
-                          ),
-                        ],
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!isDialog) ...[
+                    const HubSheetHandle(),
+                    const SizedBox(height: HubSpacing.md),
+                    const Text(
+                      'Hộp thư yêu thương từ con cháu',
+                      style: TextStyle(
+                        fontSize: HubFontSize.heading,
+                        fontWeight: FontWeight.w700,
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  ] else
+                    const Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Hộp thư yêu thương từ con cháu',
+                            style: TextStyle(
+                              fontSize: HubFontSize.heading,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        CloseButton(),
+                      ],
+                    ),
+                  const SizedBox(height: HubSpacing.sm),
+                  Flexible(
+                    child: Padding(
+                      padding: EdgeInsets.only(right: isDialog ? HubSpacing.xs : 0),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: state.loveMessages.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: HubSpacing.xs),
+                        itemBuilder: (_, idx) {
+                          final m = state.loveMessages[idx];
+                          return SoftSurfaceCard(
+                            padding: const EdgeInsets.all(HubSpacing.md),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${m.sender} • ${m.timestampLabel}',
+                                  style: const TextStyle(
+                                    fontSize: HubFontSize.body,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.loveRoseDark,
+                                  ),
+                                ),
+                                const SizedBox(height: HubSpacing.xs),
+                                Text(
+                                  '"${m.message}"',
+                                  style: const TextStyle(
+                                    fontSize: HubFontSize.title,
+                                    fontStyle: FontStyle.italic,
+                                    height: 1.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -158,7 +201,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
             relation.trim().isEmpty ? 'Người thân' : relation.trim();
         if (existing == null) {
           state.addSeniorContact(SeniorContact(
-            id: 'sc_${DateTime.now().millisecondsSinceEpoch}',
+            id: 'sc_${hubNow().millisecondsSinceEpoch}',
             name: nameCtrl.text.trim(),
             relation: resolvedRel,
             phone: phoneCtrl.text.trim(),
@@ -285,7 +328,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
     return AnimatedBuilder(
       animation: state,
       builder: (context, _) {
-        final now = DateTime.now();
+        final now = hubNow();
         final todaySolar = SolarDate.fromDateTime(now);
         final todayLunar = VietnameseLunarCalendar.solarToLunar(todaySolar);
         final weekday = VietnameseLunarCalendar.getWeekdayVietnamese(now);
@@ -590,7 +633,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                 accentColor: AppTheme.loveRose,
                               );
                             },
-                            label: Text(reply),
+                            label: hubButtonLabel(reply),
                           ),
                       ],
                     ),
@@ -733,13 +776,18 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                                   : Icons.check_rounded,
                               size: 26,
                             ),
-                            label: Text(
-                              dose.taken
-                                  ? 'ĐÃ BÁO CHO CON: ĐÃ UỐNG THUỐC'
-                                  : 'XÁC NHẬN ĐÃ UỐNG THUỐC',
-                              style: const TextStyle(
-                                fontSize: HubFontSize.title,
-                                fontWeight: FontWeight.w700,
+                            label: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                dose.taken
+                                    ? 'ĐÃ BÁO CHO CON: ĐÃ UỐNG THUỐC'
+                                    : 'XÁC NHẬN ĐÃ UỐNG THUỐC',
+                                maxLines: 1,
+                                softWrap: false,
+                                style: const TextStyle(
+                                  fontSize: HubFontSize.title,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ),
@@ -768,7 +816,7 @@ class _SeniorDashboardScreenState extends State<SeniorDashboardScreen> {
                 const SizedBox(width: HubSpacing.xs),
                 TextButton.icon(
                   icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                  label: const Text('Thêm số'),
+                  label: hubButtonLabel('Thêm số'),
                   onPressed: () => _showContactEditorDialog(context, state),
                 ),
               ],
@@ -950,7 +998,7 @@ class _SeniorInvitations extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = FamilyHubScope.of(context);
     final pending = state.pendingInvitationsForMe();
-    final now = DateTime.now();
+    final now = hubNow();
     final today = DateTime(now.year, now.month, now.day);
     final answered = state.invitationsForMe().where((i) {
       final me = state.actorPersonIdFor(i.space);
@@ -1004,7 +1052,7 @@ class _SeniorInvitations extends StatelessWidget {
                 if (state.canAnswerInvitation(inv))
                   TextButton(
                     onPressed: () => openInvitation(context, inv.id),
-                    child: const Text('Đổi'),
+                    child: hubButtonLabel('Đổi'),
                   ),
               ],
             ),
@@ -1096,6 +1144,8 @@ class _PendingCard extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Text(
                   'CÓ, TÔI ĐI',
+                  maxLines: 1,
+                  softWrap: false,
                   style: TextStyle(
                       fontSize: HubFontSize.title, fontWeight: FontWeight.w800),
                 ),
@@ -1112,6 +1162,8 @@ class _PendingCard extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Text(
                   'KHÔNG ĐI ĐƯỢC',
+                  maxLines: 1,
+                  softWrap: false,
                   style: TextStyle(
                       fontSize: HubFontSize.title, fontWeight: FontWeight.w800),
                 ),
@@ -1125,7 +1177,8 @@ class _PendingCard extends StatelessWidget {
                 initial: RsvpStatus.going),
             child: const FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text('Đi cùng nhiều người? Bấm để ghi số'),
+              child: Text('Đi cùng nhiều người? Bấm để ghi số',
+                  maxLines: 1, softWrap: false),
             ),
           ),
         ],

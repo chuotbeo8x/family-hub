@@ -22,7 +22,7 @@ String _timeLabel(DateTime at, DateTime now) {
 
 extension _DemoExtras on FamilyHubState {
   void _addDemoExtras([DateTime? clock]) {
-    final now = clock ?? DateTime.now();
+    final now = clock ?? hubNow();
     final today = DateTime(now.year, now.month, now.day);
     DateTime ago(int days, [int hour = 9, int minute = 0]) => today
         .subtract(Duration(days: days))

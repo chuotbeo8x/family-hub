@@ -136,8 +136,10 @@ Future<HubDatePick?> showHubLunarDatePicker(
   final start = initial ??
       HubDatePick.fromSolar(SolarDate.fromDateTime(now),
           byLunar: lunarDayMonthOnly);
-  return showModalBottomSheet<HubDatePick>(
+  return showHubAdaptiveSheet<HubDatePick>(
     context: context,
+    dialogMaxWidth: 520,
+    sheetMaxWidth: HubBreakpoints.maxFormWidth,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (_) => _LunarPickerSheet(
@@ -206,6 +208,7 @@ class _LunarPickerSheetState extends State<_LunarPickerSheet> {
             ? 'Dương lịch: ${pick.solar.formatted} (${VietnameseLunarCalendar.getWeekdayVietnamese(pick.solar.toDateTime())})'
             : 'Âm lịch: ${pick.lunar.fullLabel}');
 
+    final isDialog = context.hubUsesDialogOverlay;
     return SafeArea(
       top: false,
       child: SingleChildScrollView(
@@ -215,8 +218,25 @@ class _LunarPickerSheetState extends State<_LunarPickerSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const HubSheetHandle(),
-            HubGap.sm,
+            if (!isDialog) ...[
+              const HubSheetHandle(),
+              HubGap.sm,
+            ] else ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Chọn ngày',
+                      style: HubText.title(context).copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  CloseButton(onPressed: () => Navigator.of(context).pop()),
+                ],
+              ),
+              HubGap.xs,
+            ],
             if (!widget.lunarDayMonthOnly)
               HubSegmentedBar<bool>(
                 value: _byLunar,
@@ -345,12 +365,14 @@ class _Grid extends StatelessWidget {
       childAspectRatio: 1.6,
       children: [
         for (var i = 1; i <= count; i++)
-          Material(
-            color: i == selected
-                ? AppTheme.tintSurface(context, accent)
-                : AppTheme.subtleBg(context),
-            borderRadius: HubRadius.smAll,
-            child: InkWell(
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: i == selected
+                  ? AppTheme.tintSurface(context, accent)
+                  : AppTheme.subtleBg(context),
+              borderRadius: HubRadius.smAll,
+            ),
+            child: HubClickable(
               borderRadius: HubRadius.smAll,
               onTap: () => onTap(i),
               child: Center(

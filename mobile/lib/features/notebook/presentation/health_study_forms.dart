@@ -6,6 +6,7 @@ import '../../../core/widgets/hub_components.dart';
 import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_select.dart';
 import '../../../core/widgets/member_picker.dart';
+import '../../../core/utils/hub_clock.dart';
 
 // Add / edit forms for health and study items, shared by Sổ tay, Hôm nay
 // and the member profile.
@@ -50,7 +51,7 @@ void showVaccineEditor(
       final who = state.resolveMemberName(ids.first, name);
       if (existing == null) {
         state.addVaccine(VaccineShot(
-          id: 'vac_${DateTime.now().millisecondsSinceEpoch}',
+          id: 'vac_${hubNow().millisecondsSinceEpoch}',
           memberName: who,
           memberIds: ids,
           name: nameCtrl.text.trim(),

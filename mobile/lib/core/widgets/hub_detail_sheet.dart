@@ -38,27 +38,36 @@ Future<void> showHubDetailSheet(
   VoidCallback? onDelete,
   String deleteLabel = 'Xoá',
 }) {
-  return showModalBottomSheet<void>(
+  return showHubAdaptiveSheet<void>(
     context: context,
+    dialogMaxWidth: 520,
+    sheetMaxWidth: HubBreakpoints.maxFormWidth,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (sheetCtx) {
+      final isDialog = sheetCtx.hubUsesDialogOverlay;
       final muted = AppTheme.muted(sheetCtx);
       return ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.9,
         ),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-              HubSpacing.md, HubSpacing.sm, HubSpacing.md, HubSpacing.lg),
+          padding: EdgeInsets.fromLTRB(
+            HubSpacing.md,
+            isDialog ? HubSpacing.md : HubSpacing.sm,
+            HubSpacing.md,
+            HubSpacing.lg,
+          ),
           child: SafeArea(
             top: false,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const HubSheetHandle(),
-                HubGap.md,
+                if (!isDialog) ...[
+                  const HubSheetHandle(),
+                  HubGap.md,
+                ],
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -80,6 +89,8 @@ Future<void> showHubDetailSheet(
                         ],
                       ),
                     ),
+                    if (isDialog)
+                      CloseButton(onPressed: () => Navigator.of(sheetCtx).pop()),
                   ],
                 ),
                 if (tags.isNotEmpty) ...[

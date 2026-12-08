@@ -12,6 +12,7 @@ import '../../../core/widgets/hub_date_time_picker.dart';
 import '../../../core/widgets/hub_detail_sheet.dart';
 import '../../../core/widgets/hub_remote_image.dart';
 import '../../../core/widgets/hub_select.dart';
+import '../../../core/utils/hub_clock.dart';
 
 // Gia dụng & thợ (DEC-014): each appliance has its warranty (reminded a
 // month ahead), the trusted repairer one tap away, photos of the warranty
@@ -22,12 +23,20 @@ int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
 String _dmy(DateTime d) => FamilyHubState.formatDdMmYyyy(d);
 
 DateTime _today() {
-  final n = DateTime.now();
+  final n = hubNow();
   return DateTime(n.year, n.month, n.day);
 }
 
-class AppliancesView extends StatelessWidget {
-  const AppliancesView({super.key});
+class AppliancesView extends StatefulWidget {
+  final bool embedded;
+  const AppliancesView({super.key, this.embedded = false});
+
+  @override
+  State<AppliancesView> createState() => _AppliancesViewState();
+}
+
+class _AppliancesViewState extends State<AppliancesView> {
+  String? _selectedApplianceId;
 
   @override
   Widget build(BuildContext context) {
@@ -35,65 +44,131 @@ class AppliancesView extends StatelessWidget {
     final list = state.appliances;
     final due = state.applianceDeadlines();
     final today = _today();
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Thêm thiết bị'),
-        onPressed: () => showApplianceForm(context),
-      ),
-      body: ListView(
-        padding: hubPagePadding(context, top: 8, bottom: HubSpacing.fabSafe),
-        children: [
-          if (due.isNotEmpty) ...[
-            SectionHeader(title: 'Sắp đến hạn (${due.length})'),
-            HubGap.xs,
-            HubListGroup(children: [
-              for (final d in due)
-                HubListRow(
-                  icon: d.what == 'Hết bảo hành' ? Icons.verified_user_outlined : Icons.cleaning_services_outlined,
-                  iconColor: d.daysLeft < 0 ? HubColors.danger(context).fg : HubColors.warning(context).fg,
-                  title: '${d.what}: ${d.assetName}',
-                  subtitle: FamilyHubState.deadlineText(d),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => openAppliance(context, d.assetId),
-                ),
-            ]),
-            HubGap.md,
-          ],
-          SectionHeader(title: 'Thiết bị (${list.length})'),
-          HubGap.xs,
-          if (list.isEmpty)
-            const HubEmptyState(
-              icon: Icons.kitchen_outlined,
-              title: 'Chưa có thiết bị nào',
-              subtitle: 'Thêm để nhớ hạn bảo hành, lịch vệ sinh và số thợ quen.',
-            )
-          else
-            HubPaged<HomeAppliance>(
-              items: list,
-              builder: (context, visible) => HubListGroup(children: [
-                for (final a in visible)
-                  Builder(builder: (_) {
-                    final w = FamilyHubState.parseDdMmYyyy(a.warrantyUntil);
-                    final inWarranty = w != null && !w.isBefore(today);
-                    return HubListRow(
-                      icon: Icons.kitchen_outlined,
-                      iconColor: AppTheme.royalIndigo,
-                      title: a.name,
-                      subtitle: [
-                        if (a.brand.isNotEmpty) a.brand,
-                        if (w != null) inWarranty ? 'Bảo hành tới ${a.warrantyUntil}' : 'Hết bảo hành',
-                      ].join(' · '),
-                      meta: a.repairerName.isEmpty ? null : 'Thợ: ${a.repairerName}',
-                      trailing: a.repairerPhone.isEmpty ? null : _callButton(context, a.repairerPhone),
-                      onTap: () => openAppliance(context, a.id),
-                    );
-                  }),
-              ]),
+    final selectedAppliance =
+        list.where((a) => a.id == _selectedApplianceId).firstOrNull ?? list.firstOrNull;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : HubLayoutScope.availableWidthOf(context);
+        final isWide = availableWidth >= HubBreakpoints.expanded;
+        final isSplit = !widget.embedded && isWide;
+        final showFab = !widget.embedded && !isWide;
+        final showInlineAdd = widget.embedded || isWide;
+
+        return Scaffold(
+          backgroundColor: Colors.transparent,
+          floatingActionButton: showFab
+              ? FloatingActionButton.extended(
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Thêm thiết bị'),
+                  onPressed: () => showApplianceForm(context),
+                )
+              : null,
+          body: HubListDetail(
+            forceSinglePane: widget.embedded,
+            listBuilder: (listCtx, split) => ListView(
+              padding: hubPagePadding(
+                listCtx,
+                top: 8,
+                bottom: showFab ? HubSpacing.fabSafe : HubSpacing.xl,
+                availableWidth: HubLayoutScope.availableWidthOf(listCtx),
+              ),
+              children: [
+                if (showInlineAdd) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: hubButtonLabel('Thêm thiết bị'),
+                      onPressed: () => showApplianceForm(listCtx),
+                    ),
+                  ),
+                  HubGap.sm,
+                ],
+                if (due.isNotEmpty) ...[
+                  SectionHeader(title: 'Sắp đến hạn (${due.length})'),
+                  HubGap.xs,
+                  HubListGroup(children: [
+                    for (final d in due)
+                      HubListRow(
+                        icon: d.what == 'Hết bảo hành'
+                            ? Icons.verified_user_outlined
+                            : Icons.cleaning_services_outlined,
+                        iconColor: d.daysLeft < 0
+                            ? HubColors.danger(listCtx).fg
+                            : HubColors.warning(listCtx).fg,
+                        title: '${d.what}: ${d.assetName}',
+                        subtitle: FamilyHubState.deadlineText(d),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: split
+                            ? () => setState(() => _selectedApplianceId = d.assetId)
+                            : () => openAppliance(listCtx, d.assetId),
+                      ),
+                  ]),
+                  HubGap.md,
+                ],
+                SectionHeader(title: 'Thiết bị (${list.length})'),
+                HubGap.xs,
+                if (list.isEmpty)
+                  const HubEmptyState(
+                    icon: Icons.kitchen_outlined,
+                    title: 'Chưa có thiết bị nào',
+                    subtitle: 'Thêm để nhớ hạn bảo hành, lịch vệ sinh và số thợ quen.',
+                  )
+                else
+                  HubPaged<HomeAppliance>(
+                    items: list,
+                    builder: (context, visible) => HubListGroup(children: [
+                      for (final a in visible)
+                        Builder(builder: (_) {
+                          final w = FamilyHubState.parseDdMmYyyy(a.warrantyUntil);
+                          final inWarranty = w != null && !w.isBefore(today);
+                          final isSelected = split && selectedAppliance?.id == a.id;
+                          return HubListRow(
+                            icon: Icons.kitchen_outlined,
+                            iconColor: AppTheme.royalIndigo,
+                            title: a.name,
+                            subtitle: [
+                              if (a.brand.isNotEmpty) a.brand,
+                              if (w != null) inWarranty ? 'Bảo hành tới ${a.warrantyUntil}' : 'Hết bảo hành',
+                            ].join(' · '),
+                            meta: a.repairerName.isEmpty ? null : 'Thợ: ${a.repairerName}',
+                            highlight: isSelected
+                                ? HubColors.accent(context, AppTheme.royalIndigo)
+                                : null,
+                            trailing: a.repairerPhone.isEmpty
+                                ? (split ? const Icon(Icons.chevron_right_rounded) : null)
+                                : _callButton(context, a.repairerPhone),
+                            onTap: split
+                                ? () => setState(() => _selectedApplianceId = a.id)
+                                : () => openAppliance(context, a.id),
+                          );
+                        }),
+                    ]),
+                  ),
+              ],
             ),
-        ],
-      ),
+            detailPane: isSplit
+                ? (selectedAppliance == null
+                    ? HubEmptyState(
+                        icon: Icons.kitchen_outlined,
+                        color: AppTheme.royalIndigo,
+                        title: 'Chưa có thiết bị nào',
+                        subtitle: 'Thêm để nhớ hạn bảo hành, lịch vệ sinh và số thợ quen.',
+                        actionLabel: 'Thêm thiết bị',
+                        onAction: () => showApplianceForm(context),
+                      )
+                    : ApplianceDetailBody(
+                        key: ValueKey(selectedAppliance.id),
+                        applianceId: selectedAppliance.id,
+                        embeddedInSplit: true,
+                      ))
+                : null,
+          ),
+        );
+      },
     );
   }
 }
@@ -115,14 +190,6 @@ class ApplianceDetailScreen extends StatelessWidget {
       });
       return Scaffold(appBar: AppBar());
     }
-    final today = _today();
-    final w = FamilyHubState.parseDdMmYyyy(a.warrantyUntil);
-    final wLeft = w?.difference(today).inDays;
-    final care = state.nextCareDate(a);
-    final careLeft = care?.difference(today).inDays;
-    final repairs = state.repairsFor(a.id);
-    final total = state.applianceCostTotal(a.id);
-
     return Scaffold(
       backgroundColor: AppTheme.canvasColor(context),
       appBar: AppBar(
@@ -140,122 +207,199 @@ class ApplianceDetailScreen extends StatelessWidget {
         label: const Text('Ghi sửa chữa'),
         onPressed: () => showRepairForm(context, a),
       ),
-      body: ListView(
-        physics: AppTheme.scrollPhysics,
-        padding: hubPagePadding(context, top: 8, bottom: HubSpacing.fabSafe),
-        children: [
-          HubListGroup(children: [
-            if (a.brand.isNotEmpty || a.boughtDate.isNotEmpty)
-              HubListRow(
-                icon: Icons.kitchen_outlined,
-                iconColor: AppTheme.royalIndigo,
-                title: a.brand.isEmpty ? a.name : a.brand,
-                subtitle: a.boughtDate.isEmpty ? '' : 'Mua ngày ${a.boughtDate}',
-              ),
+      body: ApplianceDetailBody(applianceId: applianceId),
+    );
+  }
+}
+
+class ApplianceDetailBody extends StatelessWidget {
+  final String applianceId;
+  final bool embeddedInSplit;
+  const ApplianceDetailBody({
+    super.key,
+    required this.applianceId,
+    this.embeddedInSplit = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final state = FamilyHubScope.of(context);
+    final a = state.applianceById(applianceId);
+    if (a == null) {
+      return const SizedBox.shrink();
+    }
+    final today = _today();
+    final w = FamilyHubState.parseDdMmYyyy(a.warrantyUntil);
+    final wLeft = w?.difference(today).inDays;
+    final care = state.nextCareDate(a);
+    final careLeft = care?.difference(today).inDays;
+    final repairs = state.repairsFor(a.id);
+    final total = state.applianceCostTotal(a.id);
+
+    return ListView(
+      physics: AppTheme.scrollPhysics,
+      padding: hubPagePadding(
+        context,
+        top: embeddedInSplit ? HubSpacing.lg : 8,
+        bottom: embeddedInSplit ? HubSpacing.xl : HubSpacing.fabSafe,
+        availableWidth: HubLayoutScope.availableWidthOf(context),
+      ),
+      children: [
+        if (embeddedInSplit) ...[
+          SoftSurfaceCard(
+            padding: const EdgeInsets.all(HubSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const SoftIconBadge(icon: Icons.kitchen_outlined, color: AppTheme.royalIndigo, size: 42),
+                    HubGap.sm,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(a.name, style: HubText.heading(context)),
+                          if (a.brand.isNotEmpty)
+                            Text(a.brand, style: HubText.caption(context)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                HubGap.sm,
+                Wrap(
+                  spacing: HubSpacing.xs,
+                  runSpacing: HubSpacing.xs,
+                  children: [
+                    FilledButton.icon(
+                      icon: const Icon(Icons.handyman_outlined, size: 18),
+                      label: hubButtonLabel('Ghi sửa chữa'),
+                      onPressed: () => showRepairForm(context, a),
+                    ),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: hubButtonLabel('Sửa thiết bị'),
+                      onPressed: () => showApplianceForm(context, existing: a),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          HubGap.md,
+        ],
+        HubListGroup(children: [
+          if (a.brand.isNotEmpty || a.boughtDate.isNotEmpty)
             HubListRow(
-              icon: Icons.verified_user_outlined,
-              iconColor: wLeft == null
+              icon: Icons.kitchen_outlined,
+              iconColor: AppTheme.royalIndigo,
+              title: a.brand.isEmpty ? a.name : a.brand,
+              subtitle: a.boughtDate.isEmpty ? '' : 'Mua ngày ${a.boughtDate}',
+            ),
+          HubListRow(
+            icon: Icons.verified_user_outlined,
+            iconColor: wLeft == null
+                ? AppTheme.muted(context)
+                : wLeft < 0
+                    ? AppTheme.muted(context)
+                    : wLeft <= 30
+                        ? HubColors.warning(context).fg
+                        : HubColors.success(context).fg,
+            title: w == null ? 'Bảo hành: chưa nhập' : (wLeft! < 0 ? 'Hết bảo hành' : 'Bảo hành tới ${a.warrantyUntil}'),
+            meta: wLeft == null || wLeft < 0 ? null : 'Còn $wLeft ngày',
+          ),
+          if (a.repairerName.isNotEmpty || a.repairerPhone.isNotEmpty)
+            HubListRow(
+              icon: Icons.engineering_outlined,
+              iconColor: AppTheme.accentTeal,
+              title: a.repairerName.isEmpty ? 'Thợ quen' : a.repairerName,
+              subtitle: a.repairerPhone,
+              trailing: a.repairerPhone.isEmpty ? null : _callButton(context, a.repairerPhone),
+            ),
+          HubListRow(
+            icon: Icons.payments_outlined,
+            iconColor: AppTheme.primaryEmerald,
+            title: 'Đã tốn cho sửa chữa, bảo dưỡng',
+            meta: state.maskMoney('${formatVndDigits(total)} đ'),
+          ),
+        ]),
+        if (a.careEveryMonths > 0) ...[
+          HubGap.md,
+          const SectionHeader(title: 'Việc định kỳ'),
+          HubGap.xs,
+          HubListGroup(children: [
+            HubListRow(
+              icon: Icons.cleaning_services_outlined,
+              iconColor: careLeft == null
                   ? AppTheme.muted(context)
-                  : wLeft < 0
-                      ? AppTheme.muted(context)
-                      : wLeft <= 30
+                  : careLeft < 0
+                      ? HubColors.danger(context).fg
+                      : careLeft <= 7
                           ? HubColors.warning(context).fg
                           : HubColors.success(context).fg,
-              title: w == null ? 'Bảo hành: chưa nhập' : (wLeft! < 0 ? 'Hết bảo hành' : 'Bảo hành tới ${a.warrantyUntil}'),
-              meta: wLeft == null || wLeft < 0 ? null : 'Còn $wLeft ngày',
-            ),
-            if (a.repairerName.isNotEmpty || a.repairerPhone.isNotEmpty)
-              HubListRow(
-                icon: Icons.engineering_outlined,
-                iconColor: AppTheme.accentTeal,
-                title: a.repairerName.isEmpty ? 'Thợ quen' : a.repairerName,
-                subtitle: a.repairerPhone,
-                trailing: a.repairerPhone.isEmpty ? null : _callButton(context, a.repairerPhone),
+              title: '${a.careTask.isEmpty ? 'Bảo dưỡng' : a.careTask} mỗi ${a.careEveryMonths} tháng',
+              subtitle: [
+                if (a.lastCareDate.isNotEmpty) 'Lần trước ${a.lastCareDate}',
+                if (care != null) 'lần tới ${_dmy(care)}',
+              ].join(', '),
+              trailing: TextButton(
+                onPressed: () => showRepairForm(context, a, care: true),
+                child: const Text('Đã làm'),
               ),
-            HubListRow(
-              icon: Icons.payments_outlined,
-              iconColor: AppTheme.primaryEmerald,
-              title: 'Đã tốn cho sửa chữa, bảo dưỡng',
-              meta: state.maskMoney('${formatVndDigits(total)} đ'),
             ),
           ]),
-          if (a.careEveryMonths > 0) ...[
-            HubGap.md,
-            const SectionHeader(title: 'Việc định kỳ'),
-            HubGap.xs,
-            HubListGroup(children: [
-              HubListRow(
-                icon: Icons.cleaning_services_outlined,
-                iconColor: careLeft == null
-                    ? AppTheme.muted(context)
-                    : careLeft < 0
-                        ? HubColors.danger(context).fg
-                        : careLeft <= 7
-                            ? HubColors.warning(context).fg
-                            : HubColors.success(context).fg,
-                title: '${a.careTask.isEmpty ? 'Bảo dưỡng' : a.careTask} mỗi ${a.careEveryMonths} tháng',
-                subtitle: [
-                  if (a.lastCareDate.isNotEmpty) 'Lần trước ${a.lastCareDate}',
-                  if (care != null) 'lần tới ${_dmy(care)}',
-                ].join(', '),
-                trailing: TextButton(
-                  onPressed: () => showRepairForm(context, a, care: true),
-                  child: const Text('Đã làm'),
-                ),
-              ),
-            ]),
-          ],
-          HubGap.md,
-          SectionHeader(title: 'Phiếu bảo hành, hoá đơn (${a.photos.length})'),
-          HubGap.xs,
-          _PhotoStrip(appliance: a),
-          if (a.note.isNotEmpty) ...[
-            HubGap.md,
-            const SectionHeader(title: 'Ghi chú'),
-            HubGap.xs,
-            SoftSurfaceCard(
-              padding: const EdgeInsets.all(HubSpacing.md),
-              child: Text(a.note, style: HubText.bodySmall(context)),
-            ),
-          ],
-          HubGap.md,
-          SectionHeader(title: 'Lịch sử (${repairs.length})'),
-          HubGap.xs,
-          if (repairs.isEmpty)
-            Text('Chưa sửa lần nào.', style: HubText.bodySmall(context))
-          else
-            HubPaged<ApplianceRepair>(
-              items: repairs,
-              builder: (context, visible) => HubListGroup(children: [
-                for (final r in visible)
-                  HubListRow(
-                    icon: r.isCare ? Icons.cleaning_services_outlined : Icons.handyman_outlined,
-                    iconColor: AppTheme.muted(context),
-                    title: r.issue,
-                    subtitle: [r.date, if (r.repairer.isNotEmpty) r.repairer].join(' · '),
-                    meta: r.cost > 0 ? state.maskMoney('${formatVndDigits(r.cost)} đ') : null,
-                    onTap: () => showHubDetailSheet(
-                      context,
-                      icon: r.isCare ? Icons.cleaning_services_outlined : Icons.handyman_outlined,
-                      accent: AppTheme.royalIndigo,
-                      title: r.issue,
-                      subtitle: a.name,
-                      lines: [
-                        HubDetailLine(Icons.event_outlined, 'Ngày', r.date),
-                        if (r.repairer.isNotEmpty) HubDetailLine(Icons.engineering_outlined, 'Ai làm', r.repairer),
-                        if (r.cost > 0)
-                          HubDetailLine(Icons.payments_outlined, 'Chi phí', state.maskMoney('${formatVndDigits(r.cost)} đ')),
-                      ],
-                      note: r.note.isEmpty ? null : r.note,
-                      deleteLabel: 'Xoá khỏi lịch sử',
-                      onDelete: () => deleteWithUndo(context,
-                          state: state, message: 'Đã xoá.', delete: () => state.removeApplianceRepair(r.id)),
-                    ),
-                  ),
-              ]),
-            ),
         ],
-      ),
+        HubGap.md,
+        SectionHeader(title: 'Phiếu bảo hành, hoá đơn (${a.photos.length})'),
+        HubGap.xs,
+        _PhotoStrip(appliance: a),
+        if (a.note.isNotEmpty) ...[
+          HubGap.md,
+          const SectionHeader(title: 'Ghi chú'),
+          HubGap.xs,
+          SoftSurfaceCard(
+            padding: const EdgeInsets.all(HubSpacing.md),
+            child: Text(a.note, style: HubText.bodySmall(context)),
+          ),
+        ],
+        HubGap.md,
+        SectionHeader(title: 'Lịch sử (${repairs.length})'),
+        HubGap.xs,
+        if (repairs.isEmpty)
+          Text('Chưa sửa lần nào.', style: HubText.bodySmall(context))
+        else
+          HubPaged<ApplianceRepair>(
+            items: repairs,
+            builder: (context, visible) => HubListGroup(children: [
+              for (final r in visible)
+                HubListRow(
+                  icon: r.isCare ? Icons.cleaning_services_outlined : Icons.handyman_outlined,
+                  iconColor: AppTheme.muted(context),
+                  title: r.issue,
+                  subtitle: [r.date, if (r.repairer.isNotEmpty) r.repairer].join(' · '),
+                  meta: r.cost > 0 ? state.maskMoney('${formatVndDigits(r.cost)} đ') : null,
+                  onTap: () => showHubDetailSheet(
+                    context,
+                    icon: r.isCare ? Icons.cleaning_services_outlined : Icons.handyman_outlined,
+                    accent: AppTheme.royalIndigo,
+                    title: r.issue,
+                    subtitle: a.name,
+                    lines: [
+                      HubDetailLine(Icons.event_outlined, 'Ngày', r.date),
+                      if (r.repairer.isNotEmpty) HubDetailLine(Icons.engineering_outlined, 'Ai làm', r.repairer),
+                      if (r.cost > 0)
+                        HubDetailLine(Icons.payments_outlined, 'Chi phí', state.maskMoney('${formatVndDigits(r.cost)} đ')),
+                    ],
+                    note: r.note.isEmpty ? null : r.note,
+                    deleteLabel: 'Xoá khỏi lịch sử',
+                    onDelete: () => deleteWithUndo(context,
+                        state: state, message: 'Đã xoá.', delete: () => state.removeApplianceRepair(r.id)),
+                  ),
+                ),
+            ]),
+          ),
+      ],
     );
   }
 }
@@ -402,7 +546,7 @@ Future<void> showRepairForm(BuildContext context, HomeAppliance a, {bool care = 
   final whoCtrl = TextEditingController(text: a.repairerName);
   final costCtrl = TextEditingController();
   final noteCtrl = TextEditingController();
-  var date = _dmy(DateTime.now());
+  var date = _dmy(hubNow());
   var toFinance = true;
   return openFullScreenForm(
     context: context,
@@ -437,7 +581,7 @@ Future<void> showRepairForm(BuildContext context, HomeAppliance a, {bool care = 
           HubDatePickerField(
             label: 'Ngày',
             value: date,
-            lastDate: DateTime.now(),
+            lastDate: hubNow(),
             onChanged: (x) => setForm(() => date = x),
           ),
           HubGap.sm,
@@ -501,7 +645,7 @@ Future<void> showApplianceForm(BuildContext context, {HomeAppliance? existing}) 
         return false;
       }
       state.saveAppliance(HomeAppliance(
-        id: existing?.id ?? 'ap_${DateTime.now().microsecondsSinceEpoch}',
+        id: existing?.id ?? 'ap_${hubNow().microsecondsSinceEpoch}',
         name: nameCtrl.text.trim(),
         brand: brandCtrl.text.trim(),
         boughtDate: bought,
@@ -535,7 +679,7 @@ Future<void> showApplianceForm(BuildContext context, {HomeAppliance? existing}) 
             label: 'Ngày mua',
             value: bought,
             allowClear: true,
-            lastDate: DateTime.now(),
+            lastDate: hubNow(),
             onChanged: (x) => setForm(() => bought = x),
           ),
           HubGap.sm,

@@ -5,11 +5,13 @@ import 'package:flutter/services.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 
+import 'hub_adaptive.dart';
 import 'hub_kit.dart';
 import 'hub_remote_image.dart';
 
 // Newer shared pieces (HubButton, HubListRow, showHubSheet…) live in
-// hub_kit.dart; screens keep importing only hub_components.dart.
+// hub_kit.dart and hub_adaptive.dart; screens keep importing only hub_components.dart.
+export 'hub_adaptive.dart';
 export 'hub_kit.dart';
 
 /// Restrained, tactile haptic cues for key interactions.
@@ -316,6 +318,143 @@ class HubSpaceFilterBar extends StatelessWidget {
   }
 }
 
+/// Wide-layout (>= 840) space filter: icon + label + `Tất cả` chip + 3 space
+/// chips, wrapping inline. Shared by Today ('Lọc hôm nay:') & Calendar
+/// ('Lọc lịch:'). `selectedSpace == null` means all spaces.
+class HubWideSpaceFilterBar extends StatelessWidget {
+  final FamilyHubState state;
+  final AppSpace? selectedSpace;
+  final String label;
+  final String allTooltip;
+  final ValueChanged<AppSpace?> onChanged;
+
+  /// Khoảng cách và đệm chip gọn hơn để vừa một dòng ở cột hẹp (Lịch 1180).
+  final bool dense;
+
+  const HubWideSpaceFilterBar({
+    super.key,
+    required this.state,
+    required this.selectedSpace,
+    required this.label,
+    required this.allTooltip,
+    required this.onChanged,
+    this.dense = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = AppTheme.isDark(context);
+    final season = HubSeasonalTheme.of(context);
+    final allColor = season.isActive
+        ? AppTheme.readableOnWhiteText(season.primaryFor(Brightness.light))
+        : (dark ? AppTheme.primaryEmerald : AppTheme.inkPrimary);
+    return Wrap(
+      spacing: dense ? 6 : HubSpacing.xs,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.filter_list_rounded,
+              size: 17,
+              color: AppTheme.muted(context),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: HubFontSize.small,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.muted(context),
+              ),
+            ),
+          ],
+        ),
+        Tooltip(
+          message: allTooltip,
+          child: _WideSpaceFilterChip(
+            label: 'Tất cả',
+            dense: dense,
+            accent: allColor,
+            selected: selectedSpace == null,
+            onTap: () {
+              if (selectedSpace != null) {
+                HubHaptics.selection();
+                onChanged(null);
+              }
+            },
+          ),
+        ),
+        for (final sp in AppSpace.values)
+          _WideSpaceFilterChip(
+            label: sp.shortLabel,
+            dense: dense,
+            accent: state.spaceSettings(sp).accentColor,
+            selected: selectedSpace == sp,
+            onTap: () {
+              HubHaptics.selection();
+              onChanged(selectedSpace == sp ? null : sp);
+            },
+          ),
+      ],
+    );
+  }
+}
+
+class _WideSpaceFilterChip extends StatelessWidget {
+  final String label;
+  final Color accent;
+  final bool selected;
+  final VoidCallback onTap;
+  final bool dense;
+
+  const _WideSpaceFilterChip({
+    required this.label,
+    required this.accent,
+    required this.selected,
+    required this.onTap,
+    this.dense = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textAccent = AppTheme.accentText(context, accent);
+    return HubClickable(
+      borderRadius: HubRadius.pillAll,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: HubMotion.of(context, HubMotion.fast),
+        curve: HubMotion.curve,
+        padding: EdgeInsets.symmetric(
+          horizontal: dense ? 10 : HubSpacing.sm,
+          vertical: 6,
+        ),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppTheme.tintSurface(context, accent)
+              : AppTheme.cardColor(context),
+          borderRadius: HubRadius.pillAll,
+          border: Border.all(
+            color: selected ? Colors.transparent : AppTheme.border(context),
+          ),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: HubFontSize.caption,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+            color: selected ? textAccent : AppTheme.inkSecondaryOf(context),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SpaceFilterChip extends StatelessWidget {
   final String label;
   final Color accent;
@@ -394,67 +533,75 @@ class HubSegmentedBar<T> extends StatelessWidget {
         children: [
           for (final item in items)
             Expanded(
-              child: GestureDetector(
-                onTap: () {
-                  if (item.value != value) {
-                    HubHaptics.selection();
-                    onChanged(item.value);
-                  }
-                },
-                behavior: HitTestBehavior.opaque,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.symmetric(vertical: HubSpacing.xs, horizontal: HubSpacing.xs),
-                  decoration: BoxDecoration(
-                    color: item.value == value
-                        ? (activeAccent ?? AppTheme.cardColor(context))
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(11),
-                    boxShadow: item.value == value && !dark
-                        ? [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.06),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
-                            ),
-                          ]
-                        : null,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (item.icon != null) ...[
-                        Icon(
-                          item.icon,
-                          size: 16,
-                          color: item.value == value
-                              ? (activeAccent != null
-                                  ? Colors.white
-                                  : AppTheme.ink(context))
-                              : AppTheme.muted(context),
-                        ),
-                        const SizedBox(width: HubSpacing.xxs),
-                      ],
-                      Flexible(
-                        child: Text(
-                          item.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: HubFontSize.small,
-                            fontWeight: item.value == value
-                                ? FontWeight.w700
-                                : FontWeight.w600,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                decoration: BoxDecoration(
+                  color: item.value == value
+                      ? (activeAccent ?? AppTheme.cardColor(context))
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(11),
+                  boxShadow: item.value == value && !dark
+                      ? [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.06),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: HubClickable(
+                  borderRadius: BorderRadius.circular(11),
+                  hoverColor: item.value == value && activeAccent != null
+                      ? Colors.white.withValues(alpha: 0.12)
+                      : null,
+                  onTap: () {
+                    if (item.value != value) {
+                      HubHaptics.selection();
+                      onChanged(item.value);
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: HubSpacing.xs,
+                      horizontal: HubSpacing.xs,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (item.icon != null) ...[
+                          Icon(
+                            item.icon,
+                            size: 16,
                             color: item.value == value
                                 ? (activeAccent != null
                                     ? Colors.white
                                     : AppTheme.ink(context))
                                 : AppTheme.muted(context),
                           ),
+                          const SizedBox(width: HubSpacing.xxs),
+                        ],
+                        Flexible(
+                          child: Text(
+                            item.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: HubFontSize.small,
+                              fontWeight: item.value == value
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                              color: item.value == value
+                                  ? (activeAccent != null
+                                      ? Colors.white
+                                      : AppTheme.ink(context))
+                                  : AppTheme.muted(context),
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -706,8 +853,11 @@ EdgeInsets hubPagePadding(
   bool hasFab = false,
   double? bottom,
   double maxWidth = HubSpacing.maxContentWidth,
+  double? availableWidth,
 }) {
-  final width = MediaQuery.sizeOf(context).width;
+  final width = availableWidth ??
+      HubLayoutScope.maybeWidthOf(context) ??
+      MediaQuery.sizeOf(context).width;
   final side = width > maxWidth + HubSpacing.md * 2
       ? (width - maxWidth) / 2
       : HubSpacing.md;
@@ -725,6 +875,7 @@ class HubPage extends StatelessWidget {
   final ScrollController? controller;
   final bool hasFab;
   final double top;
+  final double maxWidth;
 
   const HubPage({
     super.key,
@@ -732,15 +883,32 @@ class HubPage extends StatelessWidget {
     this.controller,
     this.hasFab = false,
     this.top = HubSpacing.xs,
+    this.maxWidth = HubSpacing.maxContentWidth,
   });
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      controller: controller,
-      physics: AppTheme.scrollPhysics,
-      padding: hubPagePadding(context, top: top, hasFab: hasFab),
-      children: children,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : HubLayoutScope.availableWidthOf(context);
+        final listView = ListView(
+          controller: controller,
+          physics: AppTheme.scrollPhysics,
+          padding: hubPagePadding(
+            context,
+            top: top,
+            hasFab: hasFab,
+            maxWidth: maxWidth,
+            availableWidth: width,
+          ),
+          children: children,
+        );
+        return constraints.hasBoundedWidth
+            ? listView
+            : SizedBox(width: width, child: listView);
+      },
     );
   }
 }
@@ -1059,6 +1227,42 @@ Future<void> openFullScreenForm({
           BuildContext pageContext, StateSetter setFormState)
       builder,
 }) {
+  final width = MediaQuery.sizeOf(context).width;
+  if (width >= HubBreakpoints.expanded) {
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) => Dialog(
+        backgroundColor: AppTheme.canvasColor(dialogCtx),
+        surfaceTintColor: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        insetPadding: const EdgeInsets.symmetric(
+          horizontal: HubSpacing.lg,
+          vertical: HubSpacing.lg,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: HubRadius.lgAll),
+        constraints: BoxConstraints(
+          minWidth: 360,
+          maxWidth: HubBreakpoints.maxFormWidth,
+          maxHeight: math.min(
+            MediaQuery.sizeOf(dialogCtx).height * 0.88,
+            760.0,
+          ),
+        ),
+        child: _FullScreenFormScaffold(
+          title: title,
+          saveLabel: saveLabel,
+          accentColor: accentColor,
+          deleteLabel: deleteLabel,
+          onDelete: onDelete,
+          extraBottomActions: extraBottomActions,
+          onSave: onSave,
+          builder: builder,
+          asDialog: true,
+        ),
+      ),
+    );
+  }
   return Navigator.of(context).push(
     HubPageRoute<void>(
       fullscreenDialog: true,
@@ -1090,6 +1294,7 @@ class _FullScreenFormScaffold extends StatefulWidget {
   final List<Widget> Function(
           BuildContext pageContext, StateSetter setFormState)
       builder;
+  final bool asDialog;
 
   const _FullScreenFormScaffold({
     required this.title,
@@ -1100,6 +1305,7 @@ class _FullScreenFormScaffold extends StatefulWidget {
     this.extraBottomActions,
     required this.onSave,
     required this.builder,
+    this.asDialog = false,
   });
 
   @override
@@ -1109,6 +1315,7 @@ class _FullScreenFormScaffold extends StatefulWidget {
 
 class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
   bool _saving = false;
+  bool _confirmingLeave = false;
 
   // Unsaved-changes check: a choice made through the form's setState
   // (chips, dates, pickers) or any text field differing from when the
@@ -1158,22 +1365,28 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
   }
 
   Future<void> _confirmLeave() async {
+    if (_confirmingLeave) return;
     if (!_hasChanges) {
       Navigator.of(context).pop();
       return;
     }
-    final leave = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Bỏ thay đổi?'),
-        content: const Text('Những gì bạn vừa nhập chưa được lưu.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Bỏ thay đổi')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Ở lại')),
-        ],
-      ),
-    );
-    if (leave == true && mounted) Navigator.of(context).pop();
+    _confirmingLeave = true;
+    try {
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Bỏ thay đổi?'),
+          content: const Text('Những gì bạn vừa nhập chưa được lưu.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Bỏ thay đổi')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Ở lại')),
+          ],
+        ),
+      );
+      if (leave == true && mounted) Navigator.of(context).pop();
+    } finally {
+      _confirmingLeave = false;
+    }
   }
 
   Future<void> _handleSave() async {
@@ -1198,6 +1411,147 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
       Theme.of(context).colorScheme.primary,
     );
     final extras = widget.extraBottomActions?.call(context, _formSetState) ?? const [];
+    final isMedium = !widget.asDialog &&
+        MediaQuery.sizeOf(context).width >= HubBreakpoints.medium;
+
+    final bodyColumn = Column(
+      key: _bodyKey,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ...widget.builder(context, _formSetState),
+        if (extras.isNotEmpty) ...[
+          HubGap.lg,
+          ...extras,
+        ],
+        if (widget.onDelete != null) ...[
+          HubGap.xl,
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppTheme.loveRoseDark,
+              side: BorderSide(
+                color: AppTheme.loveRose.withValues(alpha: 0.45),
+              ),
+              minimumSize: const Size(double.infinity, 48),
+            ),
+            icon: const Icon(Icons.delete_outline_rounded, size: 20),
+            label: Text(widget.deleteLabel ?? 'Xoá mục này'),
+            onPressed: () {
+              final navigator = Navigator.of(context);
+              deleteWithUndo(
+                context,
+                state: FamilyHubScope.of(context),
+                message: 'Đã xoá.',
+                delete: () => widget.onDelete!(),
+              );
+              navigator.pop();
+            },
+          ),
+        ],
+      ],
+    );
+
+    final saveButton = FilledButton(
+      style: FilledButton.styleFrom(
+        backgroundColor: color,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(double.infinity, 52),
+      ),
+      onPressed: _saving ? null : _handleSave,
+      child: _saving
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
+            )
+          : Text(widget.saveLabel),
+    );
+
+    final saveBar = DecoratedBox(
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        border: Border(
+          top: BorderSide(color: AppTheme.divider(context)),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          HubSpacing.md,
+          HubSpacing.sm,
+          HubSpacing.md,
+          HubSpacing.sm,
+        ),
+        child: isMedium
+            ? HubContentFrame(
+                maxWidth: HubBreakpoints.maxFormWidth,
+                child: saveButton,
+              )
+            : saveButton,
+      ),
+    );
+
+    final scrollBody = SingleChildScrollView(
+      physics: AppTheme.scrollPhysics,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.fromLTRB(
+        HubSpacing.md,
+        HubSpacing.sm,
+        HubSpacing.md,
+        HubSpacing.lg,
+      ),
+      child: isMedium
+          ? HubContentFrame(
+              maxWidth: HubBreakpoints.maxFormWidth,
+              child: bodyColumn,
+            )
+          : bodyColumn,
+    );
+
+    if (widget.asDialog) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _confirmLeave();
+        },
+        child: HubEscShortcut(
+          enabled: true,
+          trapFocusScope: true,
+          onEscape: _confirmLeave,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  HubSpacing.md,
+                  HubSpacing.xs,
+                  HubSpacing.xs,
+                  HubSpacing.xs,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        widget.title,
+                        style: HubText.title(context).copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    CloseButton(onPressed: _confirmLeave),
+                  ],
+                ),
+              ),
+              Divider(height: 1, color: AppTheme.divider(context)),
+              Flexible(child: scrollBody),
+              saveBar,
+            ],
+          ),
+        ),
+      );
+    }
 
     // One save button, pinned under the form: always reachable without
     // scrolling and lifted above the keyboard because it sits in the body
@@ -1208,96 +1562,16 @@ class _FullScreenFormScaffoldState extends State<_FullScreenFormScaffold> {
         if (!didPop) _confirmLeave();
       },
       child: Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                physics: AppTheme.scrollPhysics,
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(
-                  HubSpacing.md,
-                  HubSpacing.sm,
-                  HubSpacing.md,
-                  HubSpacing.lg,
-                ),
-                child: Column(
-                  key: _bodyKey,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ...widget.builder(context, _formSetState),
-                    if (extras.isNotEmpty) ...[
-                      HubGap.lg,
-                      ...extras,
-                    ],
-                    if (widget.onDelete != null) ...[
-                      HubGap.xl,
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppTheme.loveRoseDark,
-                          side: BorderSide(
-                            color: AppTheme.loveRose.withValues(alpha: 0.45),
-                          ),
-                          minimumSize: const Size(double.infinity, 48),
-                        ),
-                        icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                        label: Text(widget.deleteLabel ?? 'Xoá mục này'),
-                        onPressed: () {
-                          final navigator = Navigator.of(context);
-                          deleteWithUndo(
-                            context,
-                            state: FamilyHubScope.of(context),
-                            message: 'Đã xoá.',
-                            delete: () => widget.onDelete!(),
-                          );
-                          navigator.pop();
-                        },
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: Theme.of(context).scaffoldBackgroundColor,
-                border: Border(
-                  top: BorderSide(color: AppTheme.divider(context)),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  HubSpacing.md,
-                  HubSpacing.sm,
-                  HubSpacing.md,
-                  HubSpacing.sm,
-                ),
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: color,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(double.infinity, 52),
-                  ),
-                  onPressed: _saving ? null : _handleSave,
-                  child: _saving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text(widget.saveLabel),
-                ),
-              ),
-            ),
-          ],
+        appBar: AppBar(title: Text(widget.title)),
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: scrollBody),
+              saveBar,
+            ],
+          ),
         ),
-      ),
       ),
     );
   }

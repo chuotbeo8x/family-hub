@@ -177,14 +177,13 @@ class HubMemberPicker extends StatelessWidget {
   }
 
   Future<void> _openSheet(BuildContext context) async {
-    final result = await showModalBottomSheet<List<MemberCandidate>>(
+    final result = await showHubAdaptiveSheet<List<MemberCandidate>>(
       context: context,
+      dialogMaxWidth: 520,
+      sheetMaxWidth: HubBreakpoints.maxFormWidth,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: AppTheme.cardColor(context),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (sheetCtx) => _MemberPickerSheet(
         state: state,
         space: space,
@@ -502,6 +501,128 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
       groups.putIfAbsent(c.groupLabel, () => []).add(c);
     }
 
+    final isDialog = context.hubUsesDialogOverlay;
+
+    Widget buildHeader() => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            isDialog ? HubSpacing.sm : HubSpacing.md,
+            isDialog ? HubSpacing.xs : HubSpacing.md,
+            HubSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  widget.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: HubFontSize.title,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (widget.allowClear && _selectedIds.isNotEmpty)
+                TextButton(
+                  onPressed: () =>
+                      Navigator.of(context).pop(<MemberCandidate>[]),
+                  child: const Text('Bỏ chọn'),
+                ),
+              if (widget.multiSelect)
+                FilledButton(
+                  onPressed: () {
+                    final chosen = all
+                        .where((c) => _selectedIds.contains(c.id))
+                        .toList();
+                    Navigator.of(context).pop(chosen);
+                  },
+                  child: Text('Xong (${_selectedIds.length})'),
+                ),
+              if (isDialog) ...[
+                const SizedBox(width: HubSpacing.xxs),
+                CloseButton(onPressed: () => Navigator.of(context).pop()),
+              ],
+            ],
+          ),
+        );
+
+    final searchField = all.length > 4
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(
+                HubSpacing.md, 0, HubSpacing.md, HubSpacing.sm),
+            child: TextField(
+              decoration: const InputDecoration(
+                hintText: 'Tìm tên',
+                prefixIcon: Icon(Icons.search_rounded, size: 20),
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(
+                    horizontal: HubSpacing.sm, vertical: HubSpacing.sm),
+              ),
+              onChanged: (v) => setState(() => _query = v),
+            ),
+          )
+        : null;
+
+    final listChildren = <Widget>[
+      for (final entry in groups.entries) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              HubSpacing.xxs, HubSpacing.sm, HubSpacing.xxs, HubSpacing.xs),
+          child: Text(
+            entry.key,
+            style: TextStyle(
+              fontSize: HubFontSize.caption,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.muted(context),
+            ),
+          ),
+        ),
+        for (final c in entry.value)
+          Padding(
+            padding: const EdgeInsets.only(bottom: HubSpacing.xs),
+            child: _buildCandidateTile(context, c),
+          ),
+      ],
+      if (groups.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 28),
+          child: Center(
+            child: Text(
+              'Không tìm thấy.',
+              style: TextStyle(color: AppTheme.muted(context)),
+            ),
+          ),
+        ),
+      const SizedBox(height: HubSpacing.xs),
+      OutlinedButton.icon(
+        onPressed: _addQuickMember,
+        icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+        label: const Text('Thêm thành viên mới'),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(double.infinity, 48),
+        ),
+      ),
+    ];
+
+    if (isDialog) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          buildHeader(),
+          if (searchField != null) searchField,
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(
+                  HubSpacing.md, HubSpacing.xxs, HubSpacing.md, HubSpacing.md),
+              children: listChildren,
+            ),
+          ),
+        ],
+      );
+    }
+
     return DraggableScrollableSheet(
       initialChildSize: 0.78,
       minChildSize: 0.5,
@@ -510,103 +631,15 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
       builder: (ctx, scrollCtrl) => Column(
         children: [
           const SizedBox(height: HubSpacing.xs),
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: AppTheme.muted(context).withValues(alpha: 0.3),
-              borderRadius: HubRadius.xsAll,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, HubSpacing.md, HubSpacing.md, HubSpacing.sm),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.title,
-                    style: const TextStyle(
-                      fontSize: HubFontSize.title,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                if (widget.allowClear && _selectedIds.isNotEmpty)
-                  TextButton(
-                    onPressed: () =>
-                        Navigator.of(context).pop(<MemberCandidate>[]),
-                    child: const Text('Bỏ chọn'),
-                  ),
-                if (widget.multiSelect)
-                  FilledButton(
-                    onPressed: () {
-                      final chosen = all
-                          .where((c) => _selectedIds.contains(c.id))
-                          .toList();
-                      Navigator.of(context).pop(chosen);
-                    },
-                    child: Text('Xong (${_selectedIds.length})'),
-                  ),
-              ],
-            ),
-          ),
-          if (all.length > 4)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(HubSpacing.md, 0, HubSpacing.md, HubSpacing.sm),
-              child: TextField(
-                decoration: const InputDecoration(
-                  hintText: 'Tìm tên',
-                  prefixIcon: Icon(Icons.search_rounded, size: 20),
-                  isDense: true,
-                  contentPadding:
-                      EdgeInsets.symmetric(horizontal: HubSpacing.sm, vertical: HubSpacing.sm),
-                ),
-                onChanged: (v) => setState(() => _query = v),
-              ),
-            ),
+          const HubSheetHandle(),
+          buildHeader(),
+          if (searchField != null) searchField,
           Expanded(
             child: ListView(
               controller: scrollCtrl,
-              padding: const EdgeInsets.fromLTRB(HubSpacing.md, HubSpacing.xxs, HubSpacing.md, HubSpacing.md),
-              children: [
-                for (final entry in groups.entries) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(HubSpacing.xxs, HubSpacing.sm, HubSpacing.xxs, HubSpacing.xs),
-                    child: Text(
-                      entry.key,
-                      style: TextStyle(
-                        fontSize: HubFontSize.caption,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.muted(context),
-                      ),
-                    ),
-                  ),
-                  for (final c in entry.value)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: HubSpacing.xs),
-                      child: _buildCandidateTile(context, c),
-                    ),
-                ],
-                if (groups.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 28),
-                    child: Center(
-                      child: Text(
-                        'Không tìm thấy.',
-                        style: TextStyle(color: AppTheme.muted(context)),
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: HubSpacing.xs),
-                OutlinedButton.icon(
-                  onPressed: _addQuickMember,
-                  icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                  label: const Text('Thêm thành viên mới'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 48),
-                  ),
-                ),
-              ],
+              padding: const EdgeInsets.fromLTRB(
+                  HubSpacing.md, HubSpacing.xxs, HubSpacing.md, HubSpacing.md),
+              children: listChildren,
             ),
           ),
         ],

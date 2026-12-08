@@ -42,14 +42,13 @@ Future<HubSelectPickResult<T>?> showHubSelectSheet<T>({
   bool normalizePunctuationSearch = false,
 }) {
   final showSearch = searchable ?? (options.length >= 6);
-  return showModalBottomSheet<HubSelectPickResult<T>>(
+  return showHubAdaptiveSheet<HubSelectPickResult<T>>(
     context: context,
+    dialogMaxWidth: 520,
+    sheetMaxWidth: HubBreakpoints.maxFormWidth,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: AppTheme.cardColor(context),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (ctx) => _HubSelectSheet<T>(
       title: title,
       options: options,
@@ -332,8 +331,162 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
       grouped.putIfAbsent(o.group ?? '', () => []).add(o);
     }
 
+    final isDialog = context.hubUsesDialogOverlay;
     final initialSize =
         widget.options.length <= 5 ? 0.52 : (widget.showSearch ? 0.78 : 0.65);
+
+    Widget buildHeader() => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            isDialog ? HubSpacing.sm : HubSpacing.md,
+            isDialog ? HubSpacing.xs : HubSpacing.md,
+            HubSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  widget.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: HubFontSize.title,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (widget.allowClear && widget.selectedValue != null) ...[
+                const SizedBox(width: HubSpacing.xs),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: isDialog
+                        ? 200.0
+                        : MediaQuery.sizeOf(context).width * 0.45,
+                  ),
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context)
+                        .pop(HubSelectPickResult<T>(null)),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        widget.clearLabel ?? 'Bỏ chọn',
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              if (isDialog) ...[
+                const SizedBox(width: HubSpacing.xxs),
+                CloseButton(onPressed: () => Navigator.of(context).pop()),
+              ],
+            ],
+          ),
+        );
+
+    final searchField = widget.showSearch
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(
+                HubSpacing.md, 0, HubSpacing.md, HubSpacing.sm),
+            child: TextField(
+              decoration: InputDecoration(
+                hintText: widget.searchHint ?? 'Tìm',
+                prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                    horizontal: HubSpacing.sm, vertical: HubSpacing.sm),
+              ),
+              onChanged: (v) => setState(() => _query = v),
+            ),
+          )
+        : null;
+
+    final listChildren = <Widget>[
+      if (customCandidate != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: HubSpacing.xs),
+          child: SoftSurfaceCard(
+            padding: const EdgeInsets.symmetric(
+              horizontal: HubSpacing.md,
+              vertical: HubSpacing.sm,
+            ),
+            border: Border.all(
+              color: AppTheme.primaryEmerald.withValues(alpha: 0.45),
+            ),
+            onTap: () => Navigator.of(context)
+                .pop(HubSelectPickResult<T>(customCandidate)),
+            child: Row(
+              children: [
+                const SoftIconBadge(
+                  icon: Icons.edit_location_alt_outlined,
+                  color: AppTheme.primaryEmerald,
+                  size: 36,
+                ),
+                const SizedBox(width: HubSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Dùng "$trimmedQuery"',
+                    style: TextStyle(
+                      fontSize: HubFontSize.body,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.ink(context),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      for (final entry in grouped.entries) ...[
+        if (entry.key.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+                HubSpacing.xxs, HubSpacing.sm, HubSpacing.xxs, HubSpacing.xs),
+            child: Text(
+              entry.key,
+              style: TextStyle(
+                fontSize: HubFontSize.caption,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.muted(context),
+              ),
+            ),
+          ),
+        for (final o in entry.value)
+          Padding(
+            padding: const EdgeInsets.only(bottom: HubSpacing.xs),
+            child: _buildOptionCard(context, o),
+          ),
+      ],
+      if (filtered.isEmpty && customCandidate == null)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 28),
+          child: Center(
+            child: Text(
+              'Không tìm thấy.',
+              style: TextStyle(color: AppTheme.muted(context)),
+            ),
+          ),
+        ),
+    ];
+
+    if (isDialog) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          buildHeader(),
+          if (searchField != null) searchField,
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(
+                  HubSpacing.md, 2, HubSpacing.md, 20),
+              children: listChildren,
+            ),
+          ),
+        ],
+      );
+    }
 
     return DraggableScrollableSheet(
       initialChildSize: initialSize,
@@ -343,137 +496,15 @@ class _HubSelectSheetState<T> extends State<_HubSelectSheet<T>> {
       builder: (ctx, scrollCtrl) => Column(
         children: [
           const SizedBox(height: HubSpacing.xs),
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: AppTheme.muted(context).withValues(alpha: 0.3),
-              borderRadius: HubRadius.xsAll,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, HubSpacing.md, HubSpacing.md, HubSpacing.sm),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: HubFontSize.title,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                if (widget.allowClear && widget.selectedValue != null) ...[
-                  const SizedBox(width: HubSpacing.xs),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: MediaQuery.sizeOf(context).width * 0.45,
-                    ),
-                    child: TextButton(
-                      onPressed: () => Navigator.of(context)
-                          .pop(HubSelectPickResult<T>(null)),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          widget.clearLabel ?? 'Bỏ chọn',
-                          maxLines: 1,
-                          softWrap: false,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (widget.showSearch)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(HubSpacing.md, 0, HubSpacing.md, HubSpacing.sm),
-              child: TextField(
-                decoration: InputDecoration(
-                  hintText:
-                      widget.searchHint ?? 'Tìm',
-                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(
-                      horizontal: HubSpacing.sm, vertical: HubSpacing.sm),
-                ),
-                onChanged: (v) => setState(() => _query = v),
-              ),
-            ),
+          const HubSheetHandle(),
+          buildHeader(),
+          if (searchField != null) searchField,
           Expanded(
             child: ListView(
               controller: scrollCtrl,
-              padding: const EdgeInsets.fromLTRB(HubSpacing.md, 2, HubSpacing.md, 20),
-              children: [
-                if (customCandidate != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: HubSpacing.xs),
-                    child: SoftSurfaceCard(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: HubSpacing.md,
-                        vertical: HubSpacing.sm,
-                      ),
-                      border: Border.all(
-                        color: AppTheme.primaryEmerald.withValues(alpha: 0.45),
-                      ),
-                      onTap: () => Navigator.of(context)
-                          .pop(HubSelectPickResult<T>(customCandidate)),
-                      child: Row(
-                        children: [
-                          const SoftIconBadge(
-                            icon: Icons.edit_location_alt_outlined,
-                            color: AppTheme.primaryEmerald,
-                            size: 36,
-                          ),
-                          const SizedBox(width: HubSpacing.sm),
-                          Expanded(
-                            child: Text(
-                              'Dùng "$trimmedQuery"',
-                              style: TextStyle(
-                                fontSize: HubFontSize.body,
-                                fontWeight: FontWeight.w700,
-                                color: AppTheme.ink(context),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                for (final entry in grouped.entries) ...[
-                  if (entry.key.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(HubSpacing.xxs, HubSpacing.sm, HubSpacing.xxs, HubSpacing.xs),
-                      child: Text(
-                        entry.key,
-                        style: TextStyle(
-                          fontSize: HubFontSize.caption,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.muted(context),
-                        ),
-                      ),
-                    ),
-                  for (final o in entry.value)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: HubSpacing.xs),
-                      child: _buildOptionCard(context, o),
-                    ),
-                ],
-                if (filtered.isEmpty && customCandidate == null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 28),
-                    child: Center(
-                      child: Text(
-                        'Không tìm thấy.',
-                        style: TextStyle(color: AppTheme.muted(context)),
-                      ),
-                    ),
-                  ),
-              ],
+              padding: const EdgeInsets.fromLTRB(
+                  HubSpacing.md, 2, HubSpacing.md, 20),
+              children: listChildren,
             ),
           ),
         ],
@@ -705,7 +736,8 @@ class _HubChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = AppTheme.isDark(context);
     final c = color ?? AppTheme.primaryEmerald;
-    return GestureDetector(
+    return HubClickable(
+      borderRadius: HubRadius.pillAll,
       onTap: onTap,
       child: AnimatedContainer(
         duration: HubMotion.fast,
@@ -718,7 +750,7 @@ class _HubChip extends StatelessWidget {
           color: selected
               ? AppTheme.tintSurface(context, c)
               : (dark ? AppTheme.primaryDeepPine : AppTheme.warmIvoryBg),
-          borderRadius: BorderRadius.circular(100),
+          borderRadius: HubRadius.pillAll,
           border: Border.all(
             color: selected
                 ? Colors.transparent
