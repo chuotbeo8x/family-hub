@@ -1,22 +1,23 @@
 /// Theme riêng của trang quản trị: kiểu bảng điều khiển công việc,
 /// không dùng theme của app gia đình.
 ///
-/// Nền xám nhạt, mặt trắng, viền mảnh, chữ IBM Plex. Nút chính màu mực.
-/// Điểm nhấn duy nhất là con dấu đỏ son "GK" ở góc trái.
+/// Thanh bên tối, nội dung nền xám nhạt, khung trắng viền rõ.
+/// Chữ Google Sans Flex như app. Nút chính màu mực.
 library;
 
 import 'package:flutter/material.dart';
 
 abstract final class AdminColors {
-  static const canvas = Color(0xFFF5F6F8);
+  static const canvas = Color(0xFFF2F4F7);
   static const surface = Color(0xFFFFFFFF);
-  static const border = Color(0xFFE2E5EA);
-  static const rowHover = Color(0xFFF2F4F7);
-  static const selected = Color(0xFFE9ECF1);
-  static const ink = Color(0xFF18202C);
-  static const muted = Color(0xFF687083);
-  static const link = Color(0xFF2C55C7);
-  static const seal = Color(0xFFC0392B);
+  static const border = Color(0xFFD0D5DD);
+  static const rowHover = Color(0xFFEAECF0);
+  static const selected = Color(0x26FFFFFF);
+  static const ink = Color(0xFF101828);
+  static const muted = Color(0xFF475467);
+  static const link = Color(0xFF1D4ED8);
+  static const sidebar = Color(0xFF1D2939);
+  static const sidebarText = Color(0xFFD0D5DD);
 
   static const okFg = Color(0xFF1E6B45);
   static const okBg = Color(0xFFE5F3EB);
@@ -27,14 +28,13 @@ abstract final class AdminColors {
   static const neutralBg = Color(0xFFEEF0F3);
 }
 
-const adminSans = 'IBMPlexSans';
-const adminMono = 'IBMPlexMono';
+const adminSans = 'GoogleSansFlex';
 
-/// Chữ máy (mã tài khoản, mã nhà): font mono.
+/// Chữ máy (mã tài khoản, mã nhà): số đều cột, màu nhạt.
 const adminMonoStyle = TextStyle(
-  fontFamily: adminMono,
-  fontSize: 12.5,
+  fontSize: 13,
   color: AdminColors.muted,
+  fontFeatures: [FontFeature.tabularFigures()],
 );
 
 ThemeData buildAdminTheme() {
@@ -64,11 +64,11 @@ ThemeData buildAdminTheme() {
   return base.copyWith(
     textTheme: text.copyWith(
       headlineSmall: text.headlineSmall
-          ?.copyWith(fontSize: 22, fontWeight: FontWeight.w600, height: 1.25),
+          ?.copyWith(fontSize: 24, fontWeight: FontWeight.w700, height: 1.25),
       titleMedium:
           text.titleMedium?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
       titleSmall:
-          text.titleSmall?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+          text.titleSmall?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
       bodyMedium: text.bodyMedium?.copyWith(fontSize: 14, height: 1.4),
       bodySmall: text.bodySmall
           ?.copyWith(fontSize: 12.5, color: AdminColors.muted, height: 1.4),
@@ -170,29 +170,19 @@ ThemeData buildAdminTheme() {
   );
 }
 
-/// Con dấu đỏ son: logo trang quản trị.
-class AdminSeal extends StatelessWidget {
-  const AdminSeal({super.key, this.size = 30});
+/// Biểu tượng app Gia Ký.
+class AdminLogo extends StatelessWidget {
+  const AdminLogo({super.key, this.size = 32});
   final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: AdminColors.seal,
-          borderRadius: BorderRadius.circular(size * 0.16),
-        ),
-        child: Text(
-          'GK',
-          style: TextStyle(
-            fontFamily: adminSans,
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
-            fontSize: size * 0.4,
-            letterSpacing: 0.5,
-          ),
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(size * 0.22),
+        child: Image.asset(
+          'assets/brand/giaky_app_icon.png',
+          width: size,
+          height: size,
+          filterQuality: FilterQuality.medium,
         ),
       );
 }

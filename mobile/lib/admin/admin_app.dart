@@ -198,7 +198,7 @@ class _AdminGateState extends State<AdminGate> {
     final user = _user;
     if (user == null) {
       return _card([
-        const Row(children: [AdminSeal(size: 36)]),
+        const Row(children: [AdminLogo(size: 44)]),
         const SizedBox(height: 20),
         Text('Quản trị hệ thống', style: text.headlineSmall),
         const SizedBox(height: 4),
@@ -224,7 +224,7 @@ class _AdminGateState extends State<AdminGate> {
         if (snap.hasError || snap.data != true) {
           final err = snap.error;
           return _card([
-            const Row(children: [AdminSeal(size: 36)]),
+            const Row(children: [AdminLogo(size: 44)]),
             const SizedBox(height: 20),
             Text(
               err is AdminFailure
@@ -313,17 +313,14 @@ class _AdminShellState extends State<AdminShell> {
             icon: icon, label: label, selected: on, onTap: () => _reset(place));
     return Container(
       width: 232,
-      decoration: const BoxDecoration(
-        color: AdminColors.surface,
-        border: Border(right: BorderSide(color: AdminColors.border)),
-      ),
+      color: AdminColors.sidebar,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 16, 16, 20),
             child: Row(children: [
-              AdminSeal(),
+              AdminLogo(),
               SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -331,10 +328,12 @@ class _AdminShellState extends State<AdminShell> {
                   children: [
                     Text('Gia Ký',
                         style: TextStyle(
-                            fontWeight: FontWeight.w600, fontSize: 14)),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 16,
+                            color: Colors.white)),
                     Text('Quản trị hệ thống',
-                        style:
-                            TextStyle(fontSize: 12, color: AdminColors.muted)),
+                        style: TextStyle(
+                            fontSize: 12.5, color: AdminColors.sidebarText)),
                   ],
                 ),
               ),
@@ -347,7 +346,7 @@ class _AdminShellState extends State<AdminShell> {
           item(Icons.history_rounded, 'Nhật ký', const AuditPlace(),
               root is AuditPlace),
           const Spacer(),
-          const Divider(),
+          const Divider(color: Color(0x33FFFFFF)),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
             child: Row(children: [
@@ -356,12 +355,13 @@ class _AdminShellState extends State<AdminShell> {
                   widget.user.email ?? widget.user.uid,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style:
-                      const TextStyle(fontSize: 12.5, color: AdminColors.muted),
+                  style: const TextStyle(
+                      fontSize: 13, color: AdminColors.sidebarText),
                 ),
               ),
               IconButton(
                 tooltip: 'Đăng xuất',
+                color: Colors.white,
                 icon: const Icon(Icons.logout_rounded, size: 18),
                 onPressed: widget.onSignOut,
               ),
@@ -495,20 +495,20 @@ class _NavItem extends StatelessWidget {
           borderRadius: BorderRadius.circular(6),
           child: InkWell(
             borderRadius: BorderRadius.circular(6),
-            hoverColor: AdminColors.rowHover,
+            hoverColor: const Color(0x14FFFFFF),
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               child: Row(children: [
                 Icon(icon,
                     size: 18,
-                    color: selected ? AdminColors.ink : AdminColors.muted),
+                    color: selected ? Colors.white : AdminColors.sidebarText),
                 const SizedBox(width: 10),
                 Text(label,
                     style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                      color: selected ? AdminColors.ink : AdminColors.muted,
+                      fontSize: 14.5,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected ? Colors.white : AdminColors.sidebarText,
                     )),
               ]),
             ),
