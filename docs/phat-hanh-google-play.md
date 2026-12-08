@@ -161,10 +161,12 @@ Từng loại dữ liệu cần khai:
 
 Mục đích chọn chung cho tất cả: **Chức năng của app**. Riêng nhật ký lỗi chọn thêm **Phân tích**.
 
-### Khai báo quyền nhạy cảm (nếu Play hỏi)
+### Quyền gọi điện và vị trí
+
+Hai quyền này không thuộc nhóm Play bắt khai form riêng (nhóm đó là SMS, nhật ký cuộc gọi, vị trí nền...). Nếu người duyệt hỏi thì trả lời:
 
 - **Gọi điện (`CALL_PHONE`):**
-  > Nút SOS trong chế độ người cao tuổi gọi thẳng người nhà đã cài sẵn sau 5 giây đếm ngược, để người già không phải thao tác thêm. Cuộc gọi chỉ diễn ra khi người dùng bấm SOS.
+  > Chỉ xin khi người nhà thiết lập SOS cho người cao tuổi. Khi bấm SOS, sau 5 giây đếm ngược app gọi thẳng người nhà. Không cho quyền thì app chỉ mở bàn phím gọi với số điền sẵn.
 - **Vị trí:**
   > Chỉ dùng khi app đang mở: hiện thời tiết nơi đang đứng, và gửi vị trí cho người nhà khi bấm SOS. Không theo dõi vị trí ở chế độ nền.
 
