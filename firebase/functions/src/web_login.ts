@@ -10,7 +10,7 @@
 //
 // Bản web không có đăng ký: tài khoản chỉ đến từ app.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { getApps, initializeApp } from 'firebase-admin/app';
+import { ensureDefaultApp } from './firebase_app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
@@ -210,7 +210,7 @@ export async function handleClaimWebLogin(args: {
 }
 
 function ensureApp(): void {
-  if (getApps().length === 0) initializeApp();
+  ensureDefaultApp();
 }
 
 const opts = { region: 'asia-southeast1' } as const;

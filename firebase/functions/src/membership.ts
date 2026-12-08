@@ -1,4 +1,4 @@
-import { getApps, initializeApp } from 'firebase-admin/app';
+import { ensureDefaultApp } from './firebase_app';
 import {
   FieldValue,
   getFirestore,
@@ -13,9 +13,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 const REGION = 'asia-southeast1';
 
 function ensureApp(): void {
-  if (getApps().length === 0) {
-    initializeApp();
-  }
+  ensureDefaultApp();
 }
 
 function cleanString(raw: unknown): string {

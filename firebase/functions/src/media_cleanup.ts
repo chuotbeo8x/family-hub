@@ -1,4 +1,4 @@
-import { getApps, initializeApp } from 'firebase-admin/app';
+import { ensureDefaultApp } from './firebase_app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
@@ -91,9 +91,7 @@ const CLEANUP_RULES: Readonly<Record<string, CollectionCleanupRule>> = {
 };
 
 function ensureApp(): void {
-  if (getApps().length === 0) {
-    initializeApp();
-  }
+  ensureDefaultApp();
 }
 
 function cleanSegment(raw: unknown): string | null {

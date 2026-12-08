@@ -1,4 +1,4 @@
-import { getApps, initializeApp } from 'firebase-admin/app';
+import { ensureDefaultApp } from './firebase_app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
@@ -9,9 +9,7 @@ import {
 } from './fcm';
 
 function ensureApp(): void {
-  if (getApps().length === 0) {
-    initializeApp();
-  }
+  ensureDefaultApp();
 }
 
 export interface SosAlertDoc {

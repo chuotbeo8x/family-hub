@@ -1,4 +1,4 @@
-import { getApps, initializeApp } from 'firebase-admin/app';
+import { ensureDefaultApp } from './firebase_app';
 import {
   FieldValue,
   getFirestore,
@@ -26,9 +26,7 @@ const MAX_ANNIVERSARY_REMIND_DAYS = 365;
 const VEHICLE_REMIND_DAYS = new Set([30, 7, 1]);
 
 function ensureApp(): void {
-  if (getApps().length === 0) {
-    initializeApp();
-  }
+  ensureDefaultApp();
 }
 
 function cleanText(raw: unknown): string {

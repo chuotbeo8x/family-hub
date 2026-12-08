@@ -1,13 +1,11 @@
 import { randomBytes } from 'node:crypto';
-import { getApps, initializeApp } from 'firebase-admin/app';
+import { ensureDefaultApp } from './firebase_app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
 function ensureApp(): void {
-  if (getApps().length === 0) {
-    initializeApp();
-  }
+  ensureDefaultApp();
 }
 
 function normalizeCode(raw: unknown): string {

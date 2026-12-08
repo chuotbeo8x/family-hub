@@ -6,7 +6,7 @@
 //   trước, rồi ghi nhật ký vào `adminAudit`.
 // - Chỉ xem thông tin khung (tên nhà, số người, ai quản trị, gói). Không đọc
 //   nội dung bên trong nhà/họ (việc, thu chi, tin nhắn, Két, gia phả).
-import { getApps, initializeApp } from 'firebase-admin/app';
+import { ensureDefaultApp } from './firebase_app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
@@ -379,7 +379,7 @@ export async function handleSystemAdmin(
 }
 
 function ensureApp(): void {
-  if (getApps().length === 0) initializeApp();
+  ensureDefaultApp();
 }
 
 export const systemAdmin = onCall<Record<string, unknown>, Promise<Record<string, unknown>>>(

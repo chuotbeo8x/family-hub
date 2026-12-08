@@ -1,4 +1,4 @@
-import { getApps, initializeApp } from 'firebase-admin/app';
+import { ensureDefaultApp } from './firebase_app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
@@ -13,7 +13,7 @@ import {
 const REGION = 'asia-southeast1';
 
 function ensureApp(): void {
-  if (getApps().length === 0) initializeApp();
+  ensureDefaultApp();
 }
 
 /** Xoá tài khoản đăng nhập. Tách ra để test thay được. */
