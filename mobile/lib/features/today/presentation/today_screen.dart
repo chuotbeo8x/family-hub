@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import '../../../core/services/location_weather_service.dart';
 import '../today_summary.dart';
 import '../../hub/presentation/clan_start.dart';
 import '../../../core/platform/platform_capabilities.dart';
