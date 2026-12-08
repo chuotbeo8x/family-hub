@@ -178,6 +178,10 @@ describe('Cloud Functions sos.ts & fcm.ts', () => {
 
     expect(msg.android?.priority).toBe('high');
     expect(msg.android?.notification?.channelId).toBe('family_hub_emergency');
+    // Bản web: bấm mở Gia Ký, tin SOS không tự tắt.
+    expect(msg.webpush?.fcmOptions?.link).toBe('https://gia-ky.web.app/');
+    expect(msg.webpush?.notification?.requireInteraction).toBe(true);
+    expect(msg.webpush?.headers?.Urgency).toBe('high');
     expect(msg.data).toEqual({
       type: 'sos',
       space: 'family',

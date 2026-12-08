@@ -122,6 +122,12 @@ abstract class PushMessagingAdapter {
   Future<Map<String, dynamic>?> getInitialMessage();
 }
 
+/// Khoá công khai Web Push (VAPID) của dự án `gia-ky` (Firebase Console →
+/// Cloud Messaging → Web Push certificates). Công khai, không phải bí mật;
+/// vẫn đổi được bằng `--dart-define=FIREBASE_WEB_VAPID_KEY=...`.
+const String kGiaKyWebVapidKey =
+    'BEWUH4-cTF2AcUwxfodQV-vKYcd8kBMPPlZ96Cy_xvMrtD06HG0iejJjQzch8JYW5xnhvGgNO_M-bYTuD-iNHOA';
+
 /// Cài đặt thật dùng `FirebaseMessaging.instance`.
 ///
 /// Trên Web, bọc toàn bộ kiểm tra `isSupported()`, `Notification` API, Service
@@ -135,7 +141,10 @@ class FirebasePushMessagingAdapter implements PushMessagingAdapter {
     @visibleForTesting Future<bool> Function()? isSupportedOverride,
   })  : _override = messaging,
         _vapidKey = (vapidKey ??
-                const String.fromEnvironment('FIREBASE_WEB_VAPID_KEY'))
+                const String.fromEnvironment(
+                  'FIREBASE_WEB_VAPID_KEY',
+                  defaultValue: kGiaKyWebVapidKey,
+                ))
             .trim(),
         _isWebOverride = isWebOverride,
         _isSupportedOverride = isSupportedOverride;

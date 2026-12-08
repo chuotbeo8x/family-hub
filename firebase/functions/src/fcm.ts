@@ -6,6 +6,10 @@ import {
 import type { BatchResponse, MulticastMessage } from 'firebase-admin/messaging';
 import { toVnDateComponents } from './lunar';
 
+/** Địa chỉ bản web; bấm thông báo trên trình duyệt thì mở trang này. */
+export const WEB_APP_URL = 'https://gia-ky.web.app/';
+const WEB_PUSH_ICON = '/icons/Icon-192.png';
+
 export interface DeviceDoc {
   fcmToken?: unknown;
   platform?: unknown;
@@ -192,6 +196,15 @@ export async function sendPushToUids(
           notification: {
             channelId: params.channelId,
           },
+        },
+        // Bản web: bấm thông báo thì mở Gia Ký; tin khẩn cấp đòi bấm mới tắt.
+        webpush: {
+          headers: { Urgency: isEmergency ? 'high' : 'normal' },
+          notification: {
+            icon: WEB_PUSH_ICON,
+            requireInteraction: isEmergency,
+          },
+          fcmOptions: { link: WEB_APP_URL },
         },
       });
 
