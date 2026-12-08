@@ -191,7 +191,41 @@ class SyncEngine {
   QueryFilter? _filterFor(SyncRoute r) => _space.queryFilterFor?.call(r);
 
   bool _isSkippedRoute(SyncRoute r) =>
-      r.requiresFilter && _filterFor(r) == null;
+      (r.requiresFilter && _filterFor(r) == null) ||
+      (_space.skipRoute?.call(r) ?? false);
+
+  /// Bộ lọc đang dùng của từng route (theo jsonKey); '#skip' là bỏ qua.
+  final Map<String, Object?> _routeFilterSig = {};
+
+  Object? _filterSig(SyncRoute r) => _isSkippedRoute(r) ? '#skip' : _filterFor(r);
+
+  /// Vai trò hay nhiệm vụ đổi có thể đổi bộ lọc (ví dụ vào hoặc rời ban
+  /// khuyến học): nghe lại route đó và tải lại để bỏ hoặc lấy thêm bản ghi.
+  void _refreshRouteFilters() {
+    if (_spaceId == null || _routeFilterSig.isEmpty) return;
+    var changed = false;
+    for (final r in _space.routes) {
+      final sig = _filterSig(r);
+      if (_routeFilterSig[r.jsonKey] == sig) continue;
+      _routeFilterSig[r.jsonKey] = sig;
+      changed = true;
+      if (_isSkippedRoute(r)) {
+        _watchRetry.remove(r)?.cancel();
+        _watchBackoff.remove(r);
+        unawaited(_watchSubs.remove(r)?.cancel());
+      } else {
+        try {
+          _listen(r);
+        } catch (e) {
+          _onWatchError(r, _gen, e);
+        }
+      }
+    }
+    if (changed && _pulled) {
+      _pulled = false;
+      unawaited(_push().catchError((Object _) {}));
+    }
+  }
 
   Map<String, dynamic> _workingJson() {
     final raw = _state.toJson();
@@ -370,7 +404,9 @@ class SyncEngine {
     _hold++;
     try {
       await _loadSavedShadow(gen);
+      _routeFilterSig.clear();
       for (final r in _space.routes) {
+        _routeFilterSig[r.jsonKey] = _filterSig(r);
         if (_isSkippedRoute(r)) continue;
         _listen(r);
       }
@@ -441,6 +477,7 @@ class SyncEngine {
     _shadowFromDisk = false;
     _members = null;
     _membersNotifier.value = null;
+    _routeFilterSig.clear();
     _membersFetching = false;
     _membersDirty = false;
     _syncedMemberName = null;
@@ -1437,6 +1474,11 @@ class SyncEngine {
   }
 
   void _applyMembers() {
+    _applyMembersToSpace();
+    _refreshRouteFilters();
+  }
+
+  void _applyMembersToSpace() {
     final members = _members;
     if (members == null || _spaceId == null || !_pulled) return;
     _membersNotifier.value = List.unmodifiable(members.values);

@@ -1,5 +1,4 @@
 import 'package:family_hub/core/state/app_state.dart';
-import 'package:family_hub/core/state/identity_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Xưng hô trong lời hỏi thăm: so nguyên từ đầu của quan hệ, không nhầm

@@ -76,6 +76,7 @@ void main() {
 
   test('khuyến học không còn gửi vào nhà', () async {
     await engine.start(familyId: _fid);
+    state.openScholarshipRoundForTest();
     state.submitScholarship(studentName: 'Bé An', achievement: 'HSG');
     state.addScholarshipAward(const ScholarshipAward(
       id: 'aw_1',
@@ -192,6 +193,7 @@ void main() {
     final c = state.createFundCampaign(title: 'Tu sửa');
     state.recordFundContribution(
         campaignId: c.id, personName: 'Chú Hai', amount: 500000);
+    state.openScholarshipRoundForTest();
     state.submitScholarship(studentName: 'Bé Bình', achievement: 'HSG');
     state.addScholarshipAward(const ScholarshipAward(
       id: 'aw_keep',

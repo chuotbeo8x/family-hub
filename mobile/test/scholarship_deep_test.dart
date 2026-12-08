@@ -58,4 +58,52 @@ void main() {
     expect(notes.single.body, contains('Con tôi'));
     expect(s.scholarshipCeremonyNotes(day.subtract(const Duration(days: 10))), isEmpty);
   });
+
+  test('chưa mở đợt hoặc đợt đã đóng thì không nhận hồ sơ', () {
+    final s = FamilyHubState.sample();
+    final r = s.openScholarshipRound!;
+    expect(s.scholarshipSubmitClosedReason(), isNull);
+    expect(s.saveScholarshipRound(r.copyWith(closed: true)), isTrue);
+    expect(s.openScholarshipRound, isNull);
+    expect(s.scholarshipSubmitClosedReason(), contains('chưa mở đợt'));
+    expect(
+        s.submitScholarship(studentName: 'An', personId: 'm8', achievement: '', category: 'hsg_tinh'),
+        isNull);
+  });
+
+  test('hết hạn nộp: lý do ghi rõ ngày', () {
+    final s = FamilyHubState.sample();
+    final r = s.openScholarshipRound!;
+    final due = FamilyHubState.parseDdMmYyyy(r.deadline)!;
+    expect(s.scholarshipSubmitClosedReason(now: due), isNull);
+    expect(s.scholarshipSubmitClosedReason(now: due.add(const Duration(days: 1))),
+        contains(r.deadline));
+  });
+
+  test('mở đợt mới thì hồ sơ cũ chưa gắn đợt, cùng năm học, được gắn vào', () {
+    final s = FamilyHubState.sample();
+    final old = s.openScholarshipRound!;
+    s.saveScholarshipRound(old.copyWith(closed: true));
+    s.addScholarshipSubmissionForTest(const ScholarshipSubmission(
+      id: 'ss_old',
+      studentName: 'Bé Cũ',
+      achievement: 'HSG',
+      schoolYear: '2030-2031',
+      submittedBy: 'X',
+      submittedAtIso: '2030-09-01T00:00:00.000',
+    ));
+    s.addScholarshipSubmissionForTest(const ScholarshipSubmission(
+      id: 'ss_other_year',
+      studentName: 'Bé Khác',
+      achievement: 'HSG',
+      schoolYear: '2029-2030',
+      submittedBy: 'X',
+      submittedAtIso: '2029-09-01T00:00:00.000',
+    ));
+    expect(s.saveScholarshipRound(const ScholarshipRound(id: '', schoolYear: '2030-2031')), isTrue);
+    final round = s.openScholarshipRound!;
+    final subs = {for (final x in s.scholarshipSubmissions) x.id: x};
+    expect(subs['ss_old']!.roundId, round.id);
+    expect(subs['ss_other_year']!.roundId, isEmpty);
+  });
 }

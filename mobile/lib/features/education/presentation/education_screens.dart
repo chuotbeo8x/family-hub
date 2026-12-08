@@ -940,7 +940,9 @@ void _feeDetail(BuildContext context, SchoolFee f) {
 
 void _resultDetail(BuildContext context, TermResult r, SpaceMember child) {
   final state = FamilyHubScope.of(context);
-  final canSend = state.isModuleEnabled(OptionalModule.scholarship, AppSpace.clan);
+  // Chỉ gửi được khi ban khuyến học đang mở đợt và còn hạn.
+  final canSend = state.isModuleEnabled(OptionalModule.scholarship, AppSpace.clan) &&
+      state.scholarshipSubmitClosedReason() == null;
   showHubDetailSheet(
     context,
     icon: Icons.assignment_turned_in_outlined,

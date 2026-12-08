@@ -301,6 +301,7 @@ void main() {
 
   test('rút hồ sơ: B rút khi còn pending thì A không còn hồ sơ đó', () async {
     await setupClanBoardAndMember();
+    b.state.openScholarshipRoundForTest();
 
     final sub = b.state.submitScholarship(
       studentName: 'Cháu Lan',
@@ -919,7 +920,7 @@ void main() {
 
     expect200(
       'ss',
-      (s, i) => s
+      (s, i) => (s..openScholarshipRoundForTestOnce())
           .submitScholarship(
             studentName: 'Học sinh $i',
             personId: 'p_$i',
@@ -1149,7 +1150,8 @@ void main() {
       ..completeOnboardingCreateNew(
         fullName: 'Người kiểm tra',
         familyName: 'Nhà test',
-      );
+      )
+      ..openScholarshipRoundForTest();
     final sub = s.submitScholarship(
       studentName: 'Cháu A',
       personId: 'p_a',
@@ -1188,4 +1190,11 @@ void main() {
       'pending',
     );
   });
+}
+
+extension on FamilyHubState {
+  /// Mở một đợt nếu chưa có đợt nào đang mở (nộp cần có đợt).
+  void openScholarshipRoundForTestOnce() {
+    if (openScholarshipRound == null) openScholarshipRoundForTest();
+  }
 }

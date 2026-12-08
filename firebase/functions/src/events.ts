@@ -601,6 +601,62 @@ export async function handleEventInvitationCreated(params: {
   });
 }
 
+export interface ScholarshipRoundDoc {
+  schoolYear?: unknown;
+  deadline?: unknown;
+  closed?: unknown;
+}
+
+/**
+ * Ban khuyến học vừa mở đợt (tạo mới, hoặc mở lại đợt đã đóng): báo cả họ
+ * để nộp thành tích. Sửa đợt đang mở hay đóng đợt thì không gửi.
+ */
+export async function handleScholarshipRoundWritten(params: {
+  db: Firestore;
+  messaging: MessagingLike;
+  clanId: string;
+  roundId: string;
+  before: ScholarshipRoundDoc | null;
+  after: ScholarshipRoundDoc | null;
+  nowDate?: Date;
+}): Promise<SendPushResult> {
+  const clanId = params.clanId.trim();
+  const roundId = params.roundId.trim();
+  if (!clanId || !roundId || !params.after) return EMPTY_RESULT;
+  if (params.after.closed === true) return EMPTY_RESULT;
+  const justOpened =
+    params.before === null || params.before.closed === true;
+  if (!justOpened) return EMPTY_RESULT;
+
+  const members = await loadSpaceMembers(params.db, 'clan', clanId);
+  const recipientUids = members.map((m) => m.uid);
+  if (recipientUids.length === 0) return EMPTY_RESULT;
+
+  const year = cleanText(params.after.schoolYear);
+  const deadline = cleanText(params.after.deadline);
+  return sendPushToUids(params.db, params.messaging, {
+    uids: recipientUids,
+    title: year
+      ? `Đã mở đợt khuyến học ${year}`
+      : 'Đã mở đợt khuyến học',
+    body: deadline
+      ? `Nộp thành tích của con cháu trước ngày ${deadline}.`
+      : 'Mở ứng dụng để nộp thành tích của con cháu.',
+    channelId: CHANNEL_REMINDERS,
+    categoryKey: 'notifyMessages',
+    isEmergency: false,
+    nowDate: params.nowDate,
+    data: {
+      type: 'scholarship',
+      space: 'clan',
+      targetId: roundId,
+      familyId: '',
+      clanId,
+      alertId: '',
+    },
+  });
+}
+
 export async function handleTaskWritten(params: {
   db: Firestore;
   messaging: MessagingLike;
@@ -982,6 +1038,30 @@ export const onClanMemberJoined = onDocumentCreated(
       clanId: event.params.cid,
       uid: event.params.uid,
       member: (snap.data() ?? {}) as SpaceMemberDoc,
+    });
+  },
+);
+
+export const onClanScholarshipRoundWritten = onDocumentWritten(
+  {
+    document: 'clans/{cid}/scholarshipRounds/{roundId}',
+    region: REGION,
+  },
+  async (event) => {
+    ensureApp();
+    const beforeSnap = event.data?.before;
+    const afterSnap = event.data?.after;
+    await handleScholarshipRoundWritten({
+      db: getFirestore(),
+      messaging: getMessaging(),
+      clanId: event.params.cid,
+      roundId: event.params.roundId,
+      before: beforeSnap?.exists
+        ? (beforeSnap.data() as ScholarshipRoundDoc)
+        : null,
+      after: afterSnap?.exists
+        ? (afterSnap.data() as ScholarshipRoundDoc)
+        : null,
     });
   },
 );

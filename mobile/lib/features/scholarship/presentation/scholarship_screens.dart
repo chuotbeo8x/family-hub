@@ -311,13 +311,7 @@ class _ScholarshipViewState extends State<ScholarshipView> {
               else
                 _NoRoundCard(board: board),
               HubGap.md,
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 50)),
-                icon: const Icon(Icons.workspace_premium_outlined),
-                label: const Text('Nộp thành tích'),
-                onPressed: () => showScholarshipSubmitForm(listCtx),
-              ),
+              _SubmitArea(state: state),
               if (board) ...[
                 HubGap.xs,
                 OutlinedButton.icon(
@@ -410,13 +404,7 @@ class _ScholarshipViewState extends State<ScholarshipView> {
               ),
             ],
             HubGap.md,
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 50)),
-              icon: const Icon(Icons.workspace_premium_outlined),
-              label: const Text('Nộp thành tích'),
-              onPressed: () => showScholarshipSubmitForm(listCtx),
-            ),
+            _SubmitArea(state: state),
             if (board) ...[
               HubGap.xs,
               OutlinedButton.icon(
@@ -605,6 +593,36 @@ class _ScholarshipViewState extends State<ScholarshipView> {
   }
 }
 
+/// Nút nộp thành tích, chỉ khi đợt đang mở và còn hạn. Hết hạn thì ghi rõ;
+/// chưa mở đợt thì thẻ "Chưa mở đợt" ở trên đã nói, không hiện gì thêm.
+class _SubmitArea extends StatelessWidget {
+  final FamilyHubState state;
+  const _SubmitArea({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final closed = state.scholarshipSubmitClosedReason();
+    if (closed == null) {
+      return FilledButton.icon(
+        style: FilledButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
+        icon: const Icon(Icons.workspace_premium_outlined),
+        label: const Text('Nộp thành tích'),
+        onPressed: () => showScholarshipSubmitForm(context),
+      );
+    }
+    if (state.openScholarshipRound == null) return const SizedBox.shrink();
+    return Row(
+      children: [
+        Icon(Icons.event_busy_outlined, size: 18, color: AppTheme.muted(context)),
+        const SizedBox(width: HubSpacing.xs),
+        Expanded(
+          child: Text('$closed Không nhận thêm hồ sơ.', style: HubText.bodySmall(context)),
+        ),
+      ],
+    );
+  }
+}
+
 class _NoRoundCard extends StatelessWidget {
   final bool board;
   final VoidCallback? onTap;
@@ -622,7 +640,7 @@ class _NoRoundCard extends StatelessWidget {
             Text(
               board
                   ? 'Mở đợt cho năm học này: đặt hạn nộp, ngày trao và mức thưởng.'
-                  : 'Ban khuyến học chưa mở đợt năm nay. Bạn vẫn có thể nộp thành tích trước.',
+                  : 'Ban khuyến học chưa mở đợt năm nay. Khi mở đợt, cả họ sẽ nhận thông báo để nộp thành tích.',
               style: HubText.bodySmall(context),
             ),
             if (board) ...[
@@ -684,7 +702,11 @@ class _RoundCard extends StatelessWidget {
           Row(
             children: [
               _Stat(label: 'Đã duyệt', value: '${t.count} người'),
-              _Stat(label: 'Chờ duyệt', value: '$waitingCount hồ sơ'),
+              // Người ngoài ban chỉ tải được hồ sơ mình nộp.
+              _Stat(
+                label: state.canReviewScholarship ? 'Chờ duyệt' : 'Bạn chờ duyệt',
+                value: '$waitingCount hồ sơ',
+              ),
             ],
           ),
           HubGap.xs,
@@ -1266,6 +1288,13 @@ void showAwardDetail(BuildContext context, ScholarshipAward a) {
 Future<void> showScholarshipSubmitForm(BuildContext context,
     {ScholarshipSubmission? resubmit, String? personId, String? personName, String? photoPath}) {
   final state = FamilyHubScope.of(context);
+  if (resubmit == null) {
+    final closed = state.scholarshipSubmitClosedReason();
+    if (closed != null) {
+      showHubSnackBar(context, closed);
+      return Future.value();
+    }
+  }
   final submissionId = resubmit?.id ?? state.nextScholarshipSubmissionId();
   final round = state.openScholarshipRound;
   var ids = <String>[

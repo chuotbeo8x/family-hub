@@ -10,6 +10,7 @@ import {
   handleEventInvitationCreated,
   handleFamilyMemberJoined,
   handleFamilyMessageCreated,
+  handleScholarshipRoundWritten,
   handleTaskWritten,
   truncatePreview,
 } from '../src/events';
@@ -117,6 +118,7 @@ describe('Cloud Functions events.ts', () => {
     expect(functionsIndex.onClanEventInvitationCreated).toBeDefined();
     expect(functionsIndex.onFamilyTaskWritten).toBeDefined();
     expect(functionsIndex.onClanTaskWritten).toBeDefined();
+    expect(functionsIndex.onClanScholarshipRoundWritten).toBeDefined();
     expect(functionsIndex.onFamilyMemberJoined).toBeDefined();
     expect(functionsIndex.onClanMemberJoined).toBeDefined();
     // sos.ts
@@ -1745,5 +1747,70 @@ describe('Cloud Functions events.ts', () => {
     expect(outShort).toBe(surrogateChar);
     expect(outShort.length).toBeLessThanOrEqual(3);
     expect(LONE_SURROGATE_RE.test(outShort)).toBe(false);
+  });
+});
+
+describe('Khuyến học: báo cả họ khi mở đợt', () => {
+  beforeAll(() => {
+    if (!process.env.FIRESTORE_EMULATOR_HOST) {
+      throw new Error('Cần chạy với FIRESTORE_EMULATOR_HOST');
+    }
+  });
+
+  beforeEach(async () => {
+    await clearEmulatorFirestore();
+    await db.doc('clans/C1/members/u_a').set({ personId: 'm1', level: 'admin' });
+    await db.doc('clans/C1/members/u_b').set({ personId: 'm2', level: 'member' });
+    await db.doc('users/u_a/devices/d1').set({ fcmToken: 'tok_a', platform: 'android' });
+    await db.doc('users/u_b/devices/d1').set({ fcmToken: 'tok_b', platform: 'android' });
+  });
+
+  test('tạo đợt mới: gửi cho mọi thành viên họ, có năm học và hạn nộp', async () => {
+    const m = new FakeMessaging();
+    const res = await handleScholarshipRoundWritten({
+      db,
+      messaging: m,
+      clanId: 'C1',
+      roundId: 'sr_1',
+      before: null,
+      after: { schoolYear: '2026-2027', deadline: '30/06/2027', closed: false },
+      nowDate: DAYTIME_VN,
+    });
+    expect(res.attemptedTokens).toBe(2);
+    const msg = m.sent[0];
+    expect([...msg.tokens].sort()).toEqual(['tok_a', 'tok_b']);
+    expect(msg.notification?.title).toBe('Đã mở đợt khuyến học 2026-2027');
+    expect(msg.notification?.body).toContain('30/06/2027');
+    expect(msg.data?.type).toBe('scholarship');
+    expect(EMOJI_RE.test(`${msg.notification?.title}${msg.notification?.body}`)).toBe(false);
+  });
+
+  test('mở lại đợt đã đóng thì gửi; sửa đợt đang mở hoặc đóng đợt thì không', async () => {
+    const reopen = new FakeMessaging();
+    await handleScholarshipRoundWritten({
+      db, messaging: reopen, clanId: 'C1', roundId: 'sr_1',
+      before: { schoolYear: '2026-2027', closed: true },
+      after: { schoolYear: '2026-2027', closed: false },
+      nowDate: DAYTIME_VN,
+    });
+    expect(reopen.sent).toHaveLength(1);
+
+    const edit = new FakeMessaging();
+    await handleScholarshipRoundWritten({
+      db, messaging: edit, clanId: 'C1', roundId: 'sr_1',
+      before: { schoolYear: '2026-2027', deadline: '30/06/2027', closed: false },
+      after: { schoolYear: '2026-2027', deadline: '15/07/2027', closed: false },
+      nowDate: DAYTIME_VN,
+    });
+    expect(edit.sent).toHaveLength(0);
+
+    const close = new FakeMessaging();
+    await handleScholarshipRoundWritten({
+      db, messaging: close, clanId: 'C1', roundId: 'sr_1',
+      before: { schoolYear: '2026-2027', closed: false },
+      after: { schoolYear: '2026-2027', closed: true },
+      nowDate: DAYTIME_VN,
+    });
+    expect(close.sent).toHaveLength(0);
   });
 });

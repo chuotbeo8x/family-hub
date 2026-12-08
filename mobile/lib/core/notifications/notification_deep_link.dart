@@ -348,6 +348,12 @@ class NotificationDeepLinkRouter {
         unawaited(openConversation(routeCtx, key));
         return true;
 
+      case 'scholarship':
+        // Ban khuyến học vừa mở đợt: mở Khuyến học của dòng họ.
+        nav?.popUntil((route) => route.isFirst);
+        state.openNotebookModule('scholarship', space: AppSpace.clan);
+        return true;
+
       case 'invitation':
         final invId = link.targetId.trim();
         if (invId.isNotEmpty && state.invitationById(invId) != null) {

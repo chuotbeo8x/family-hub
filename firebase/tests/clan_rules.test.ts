@@ -13,6 +13,8 @@ import {
   getDoc,
   getDocs,
   increment,
+  query,
+  where,
   setDoc,
   updateDoc,
   writeBatch,
@@ -1614,6 +1616,35 @@ describe('Khuyến học và Lễ nghi', () => {
         ...stamp(),
       }),
     );
+  });
+});
+
+describe('Khuyến học: hồ sơ chỉ người nộp và ban đọc', () => {
+  it('người nộp đọc hồ sơ của mình; người khác trong họ không đọc được; ban và quản trị đọc hết', async () => {
+    const m = db('member');
+    await assertSucceeds(getDoc(doc(m, 'clans/C1/scholarshipSubmissions/ss_pending')));
+    await assertFails(getDoc(doc(m, 'clans/C1/scholarshipSubmissions/ss_other')));
+    await assertSucceeds(
+      getDocs(query(
+        collection(m, 'clans/C1/scholarshipSubmissions'),
+        where('submittedById', '==', 'p_mem'),
+      )),
+    );
+    // Không lọc theo mình, hoặc lọc theo người khác: bị chặn.
+    await assertFails(getDocs(collection(m, 'clans/C1/scholarshipSubmissions')));
+    await assertFails(
+      getDocs(query(
+        collection(m, 'clans/C1/scholarshipSubmissions'),
+        where('submittedById', '==', 'p_other'),
+      )),
+    );
+    // Thủ quỹ, thư ký, người xem không phải ban khuyến học.
+    for (const uid of ['tres', 'sec', 'viewer']) {
+      await assertFails(getDoc(doc(db(uid), 'clans/C1/scholarshipSubmissions/ss_other')));
+    }
+    for (const uid of ['sch', 'admin']) {
+      await assertSucceeds(getDocs(collection(db(uid), 'clans/C1/scholarshipSubmissions')));
+    }
   });
 });
 

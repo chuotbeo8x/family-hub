@@ -63,19 +63,34 @@ class RemoteChange {
 
 /// Bộ lọc truy vấn đơn giản cho một trường mảng trên collection.
 class QueryFilter {
-  const QueryFilter(this.field, {required this.arrayContains});
+  const QueryFilter(this.field, {required Object this.arrayContains})
+      : isEqualTo = null;
+
+  /// Chỉ lấy bản ghi có [field] đúng bằng [isEqualTo].
+  const QueryFilter.equals(this.field, Object this.isEqualTo)
+      : arrayContains = null;
 
   final String field;
-  final Object arrayContains;
+  final Object? arrayContains;
+  final Object? isEqualTo;
+
+  /// Bản ghi [doc] có khớp bộ lọc không (dùng cho kho nhớ và test).
+  bool matches(Map<String, dynamic>? doc) {
+    if (doc == null) return false;
+    final value = doc[field];
+    if (isEqualTo != null) return value == isEqualTo;
+    return value is List && value.contains(arrayContains);
+  }
 
   @override
   bool operator ==(Object other) =>
       other is QueryFilter &&
       other.field == field &&
-      other.arrayContains == arrayContains;
+      other.arrayContains == arrayContains &&
+      other.isEqualTo == isEqualTo;
 
   @override
-  int get hashCode => Object.hash(field, arrayContains);
+  int get hashCode => Object.hash(field, arrayContains, isEqualTo);
 }
 
 abstract class RemoteStore {

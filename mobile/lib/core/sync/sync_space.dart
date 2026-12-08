@@ -211,6 +211,7 @@ class SyncSpaceConfig {
     this.canWriteItem,
     this.canWriteItemWithShadow,
     this.queryFilterFor,
+    this.skipRoute,
     required this.blocksDirectSelfWrite,
     required this.selfPersonId,
     required this.selfDocKey,
@@ -228,6 +229,9 @@ class SyncSpaceConfig {
   final ItemWriteCheck? canWriteItem;
   final ShadowItemWriteCheck? canWriteItemWithShadow;
   final QueryFilter? Function(SyncRoute route)? queryFilterFor;
+
+  /// Route không được nghe hay tải (ví dụ chưa gắn hồ sơ nên chưa lọc được).
+  final bool Function(SyncRoute route)? skipRoute;
   final bool Function() blocksDirectSelfWrite;
   final String Function() selfPersonId;
   final String selfDocKey;
@@ -367,6 +371,19 @@ class SyncSpaceConfig {
         canWriteItemWithShadow: canWriteItem != null
             ? null
             : (shadow) => _clanItemWriteCheck(state, shadow: shadow),
+        // Hồ sơ khuyến học: ban (và quản trị) đọc hết; người khác chỉ
+        // đọc hồ sơ mình nộp. Chưa gắn hồ sơ thì không tải.
+        queryFilterFor: (route) {
+          if (route.jsonKey != 'scholarshipSubmissions') return null;
+          if (state.canReviewScholarship) return null;
+          final pid = state.myClanPersonId;
+          if (pid.isEmpty) return null;
+          return QueryFilter.equals('submittedById', pid);
+        },
+        skipRoute: (route) =>
+            route.jsonKey == 'scholarshipSubmissions' &&
+            !state.canReviewScholarship &&
+            state.myClanPersonId.isEmpty,
         blocksDirectSelfWrite:
             blocksDirectSelfWrite ?? () => _clanBlocksDirectSelfWrite(state),
         selfPersonId: selfPersonId ?? () => state.myClanPersonId,

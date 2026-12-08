@@ -634,6 +634,7 @@ void main() {
         expect(clearedAward.photoPath, isNull);
 
         // 2. resubmitScholarship(photoPath: null) xoá sạch ảnh cũ
+        state.openScholarshipRoundForTest();
         final sub = state.submitScholarship(
           studentName: 'Nguyễn Minh',
           achievement: 'Học sinh giỏi',

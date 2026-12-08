@@ -134,9 +134,7 @@ class _Event {
 
 bool _matchesFilter(Map<String, dynamic>? doc, QueryFilter? filter) {
   if (filter == null) return true;
-  if (doc == null) return false;
-  final value = doc[filter.field];
-  return value is List && value.contains(filter.arrayContains);
+  return filter.matches(doc);
 }
 
 class MemoryRemoteStore

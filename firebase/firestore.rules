@@ -479,7 +479,13 @@ service cloud.firestore {
       }
 
       match /scholarshipSubmissions/{id} {
-        allow read: if isClanMember(cid);
+        // Chỉ ban khuyến học (và quản trị) đọc hết; người khác chỉ đọc hồ sơ
+        // mình nộp. App lọc theo submittedById để truy vấn hợp lệ.
+        allow read: if hasDuty(cid, 'scholarship')
+          || (isClanMember(cid)
+              && myPerson(cid) is string
+              && myPerson(cid) != ''
+              && resource.data.submittedById == myPerson(cid));
         allow create: if hasDuty(cid, 'scholarship')
           || (isNonViewerClan(cid)
               && myPerson(cid) is string

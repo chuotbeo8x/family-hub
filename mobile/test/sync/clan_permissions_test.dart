@@ -8,6 +8,7 @@ import 'package:family_hub/core/sync/clan_permissions.dart';
 import 'package:family_hub/core/sync/cloud_member_info.dart';
 import 'package:family_hub/core/sync/genealogy_projection.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
+import 'package:family_hub/core/sync/remote_store.dart';
 import 'package:family_hub/core/sync/sync_engine.dart';
 import 'package:family_hub/core/sync/sync_space.dart';
 import 'package:family_hub/features/genealogy/data/genealogy_state.dart';
@@ -1670,5 +1671,79 @@ void main() {
       a.remote.getDoc('clans/$cid/members', 'uid_MGR'),
     );
     expect(mgrAfterAdmin!['personId'], 'p_claim_target');
+  });
+
+  group('Khuyến học: hồ sơ chỉ người nộp và ban đọc', () {
+    late MemoryBackend backend;
+    late _Clock clock;
+    late _Device a;
+    late _Device b;
+
+    setUp(() {
+      clock = _Clock();
+      backend = MemoryBackend(clock: clock.call);
+      a = _Device('A', backend, clock)..createFresh(fullName: 'Quản Trị A');
+      b = _Device('B', backend, clock)..createFresh(fullName: 'Thành Viên B');
+    });
+
+    tearDown(() async {
+      await a.dispose();
+      await b.dispose();
+    });
+
+    Map<String, dynamic> sub(String id, String by) => {
+          'id': id,
+          'roundId': 'sr_1',
+          'personId': 'p_child_$by',
+          'studentName': 'Cháu $by',
+          'schoolYear': '2026-2027',
+          'submittedById': by,
+          'achievement': 'HSG',
+          'category': 'hsg_tinh',
+          'status': 'pending',
+          'reviewNote': '',
+          'submittedAtIso': '2026-12-05T08:00:00.000Z',
+        };
+
+    test('thành viên chỉ tải hồ sơ mình nộp; vào ban thấy hết, rời ban thì ẩn lại',
+        () async {
+      final cid = await a.clanCloud.createClan(a.user);
+      final code = await a.clanCloud.createClanInvite();
+      await b.clanCloud.joinClanWithCode(b.user, code);
+      await _settle();
+      final bPid = b.state.myClanPersonId;
+      expect(bPid, isNotEmpty);
+
+      await a.remote.apply([
+        UpsertOp('clans/$cid/scholarshipSubmissions', 'ss_b', sub('ss_b', bPid)),
+        UpsertOp('clans/$cid/scholarshipSubmissions', 'ss_x',
+            sub('ss_x', 'p_someone_else')),
+      ], deviceId: 'A');
+      await _settle();
+
+      Set<String> ids(_Device d) =>
+          {for (final x in d.state.scholarshipSubmissions) x.id};
+
+      expect(ids(a), containsAll(['ss_b', 'ss_x']));
+      expect(ids(b), contains('ss_b'));
+      expect(ids(b), isNot(contains('ss_x')));
+
+      // Vào ban khuyến học: tải thêm hồ sơ người khác.
+      await a.clanCloud.setMemberDuties('uid_B', ['scholarship']);
+      await _settle();
+      expect(b.state.canReviewScholarship, isTrue);
+      expect(ids(b), containsAll(['ss_b', 'ss_x']));
+
+      // Rời ban: hồ sơ người khác bị bỏ khỏi máy, server vẫn còn.
+      await a.clanCloud.setMemberDuties('uid_B', []);
+      await _settle();
+      expect(b.state.canReviewScholarship, isFalse);
+      expect(ids(b), contains('ss_b'));
+      expect(ids(b), isNot(contains('ss_x')));
+      expect(
+        await a.remote.getDoc('clans/$cid/scholarshipSubmissions', 'ss_x'),
+        isNotNull,
+      );
+    });
   });
 }

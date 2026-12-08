@@ -148,6 +148,9 @@ class FirestoreRemoteStore
   Query<Map<String, dynamic>> _query(String path, QueryFilter? filter) {
     final coll = _coll(path);
     if (filter == null) return coll;
+    if (filter.isEqualTo != null) {
+      return coll.where(filter.field, isEqualTo: filter.isEqualTo);
+    }
     return coll.where(filter.field, arrayContains: filter.arrayContains);
   }
 

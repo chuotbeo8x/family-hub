@@ -1029,6 +1029,7 @@ class ScholarshipSubmission {
     String? status,
     String? reviewNote,
     String? submittedAtIso,
+    String? roundId,
   }) =>
       ScholarshipSubmission(
         id: id,
@@ -1042,7 +1043,7 @@ class ScholarshipSubmission {
         status: status ?? this.status,
         reviewNote: reviewNote ?? this.reviewNote,
         category: category ?? this.category,
-        roundId: roundId,
+        roundId: roundId ?? this.roundId,
         submittedById: submittedById,
       );
 

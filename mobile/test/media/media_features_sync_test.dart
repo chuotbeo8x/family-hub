@@ -1416,6 +1416,7 @@ void main() {
             photoPath: sharedCertRef,
           ),
         );
+        state.openScholarshipRoundForTest();
         final sub = state.submitScholarship(
           personId: state.myClanPersonId,
           studentName: 'Bé An',
