@@ -195,7 +195,7 @@ Mức độ:
 - **Ngày:** 07/12/2026.
 - **Bản:** APK v8 (b8adc41) và web.
 - **Mức độ:** Vừa. Đây là ấn tượng đầu tiên của mọi người dùng mới, kể cả người nhà được mời vào.
-- **Trạng thái:** Đã ghi. Cần viết đặc tả và người dùng duyệt trước khi giao, vì là thiết kế lại chứ không phải sửa một chỗ.
+- **Trạng thái:** Đã có đặc tả `docs/features/bat-dau-onboarding.md`, chờ người dùng duyệt.
 
 **Hiện trạng** (`mobile/lib/features/onboarding/presentation/onboarding_screen.dart`):
 
