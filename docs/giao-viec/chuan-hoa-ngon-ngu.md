@@ -1,7 +1,7 @@
 # Giao việc: chuẩn hoá ngôn ngữ
 
 **Người làm:** Neon
-**Nhánh gốc:** `claude/wonderful-sagan-es6zcz`. Tạo nhánh mới từ đây, ví dụ `claude/chuan-hoa-ngon-ngu`.
+**Nhánh gốc:** `main`. Tạo nhánh mới từ đây, ví dụ `claude/chuan-hoa-ngon-ngu`.
 
 ## Hiện trạng
 
