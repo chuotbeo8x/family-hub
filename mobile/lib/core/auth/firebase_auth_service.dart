@@ -174,6 +174,33 @@ class FirebaseAuthService implements AuthService {
       });
 
   @override
+  Future<AuthUser> setPassword(String password) => _guard(() async {
+        final user = _auth.currentUser;
+        if (user == null) throw AuthFailure(mapFirebaseAuthCode('unknown'));
+        final email = user.email ?? '';
+        if (email.isEmpty) throw const AuthFailure(setPasswordNoEmailMessage);
+        if (user.providerData.any((p) => p.providerId == 'password')) {
+          throw const AuthFailure(setPasswordAlreadyMessage);
+        }
+        final cred =
+            fb.EmailAuthProvider.credential(email: email, password: password);
+        try {
+          await user.linkWithCredential(cred);
+        } on fb.FirebaseAuthException catch (e) {
+          if (e.code != 'requires-recent-login') rethrow;
+          // Đăng nhập đã lâu: Firebase bắt xác nhận lại bằng Google trước.
+          if (_isWeb) {
+            await user.reauthenticateWithPopup(fb.GoogleAuthProvider());
+          } else {
+            await user.reauthenticateWithCredential(await _googleCredential());
+          }
+          await (_auth.currentUser ?? user).linkWithCredential(cred);
+        }
+        await _auth.currentUser?.reload();
+        return _required(_auth.currentUser);
+      });
+
+  @override
   Future<AuthUser> signInWithCustomToken(String token) => _guard(() async {
         final cleanToken = token.trim();
         if (cleanToken.isEmpty) {

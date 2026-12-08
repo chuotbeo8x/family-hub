@@ -298,6 +298,100 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     if (mounted) setState(() {});
   }
 
+  /// Thêm mật khẩu cho tài khoản Google: vào được bằng email + mật khẩu,
+  /// vẫn là cùng tài khoản, cùng nhà, cùng họ.
+  Future<void> _setPassword(CloudServices cloud, AuthUser user) async {
+    final pass = TextEditingController();
+    final again = TextEditingController();
+    String? error;
+    var done = false;
+    await openFullScreenForm(
+      context: context,
+      title: 'Đặt mật khẩu',
+      saveLabel: 'Đặt mật khẩu',
+      onSave: (pageCtx, setFormState) async {
+        if (pass.text.length < 6) {
+          setFormState(() => error = 'Mật khẩu cần ít nhất 6 ký tự.');
+          return false;
+        }
+        if (pass.text != again.text) {
+          setFormState(() => error = 'Hai lần nhập chưa giống nhau.');
+          return false;
+        }
+        try {
+          await cloud.auth.setPassword(pass.text);
+          done = true;
+          return true;
+        } on AuthCancelled {
+          return false;
+        } catch (e) {
+          setFormState(() => error = cloudErrorMessage(e));
+          return false;
+        }
+      },
+      builder: (pageCtx, setFormState) => [
+        HubContentFrame(
+          maxWidth: HubBreakpoints.maxFormWidth,
+          child: HubFormSection(
+            title: 'Mật khẩu mới',
+            children: [
+              Text(
+                'Sau khi đặt, bạn vào được bằng Google hoặc bằng email ${user.email} và mật khẩu này. Vẫn là tài khoản này, nhà và dòng họ giữ nguyên.',
+                style: TextStyle(
+                  fontSize: HubFontSize.small,
+                  color: AppTheme.muted(pageCtx),
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: HubSpacing.sm),
+              TextField(
+                controller: pass,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: const InputDecoration(
+                  labelText: 'Mật khẩu',
+                  prefixIcon: Icon(Icons.lock_outline_rounded),
+                ),
+                onChanged: (_) {
+                  if (error != null) setFormState(() => error = null);
+                },
+              ),
+              const SizedBox(height: HubSpacing.sm),
+              TextField(
+                controller: again,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: const InputDecoration(
+                  labelText: 'Nhập lại mật khẩu',
+                  prefixIcon: Icon(Icons.lock_outline_rounded),
+                ),
+                onChanged: (_) {
+                  if (error != null) setFormState(() => error = null);
+                },
+              ),
+              if (error != null) ...[
+                const SizedBox(height: HubSpacing.xs),
+                Text(
+                  error!,
+                  style: TextStyle(
+                    color: Theme.of(pageCtx).colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+    if (done) {
+      _snack('Đã đặt mật khẩu. Lần sau vào bằng email cũng được.');
+      if (mounted) setState(() {});
+    }
+  }
+
   Future<void> _signOut(CloudServices cloud, FamilyHubState state) async {
     final ok = await showHubDialog(
       context: context,
@@ -392,13 +486,21 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
 
   Future<void> _openAccountMenu(
       CloudServices cloud, FamilyHubState state) async {
+    final user = cloud.auth.currentUser;
+    final canSetPassword = user != null &&
+        (user.email ?? '').isNotEmpty &&
+        !user.providers.contains('password') &&
+        state.authAccount.cloudLevel != 'senior';
     final choice = await showHubActionSheet<String>(
       context: context,
       title: 'Tài khoản',
       actions: [
+        if (canSetPassword)
+          const HubSheetAction(
+              'setPassword', 'Đặt mật khẩu', Icons.password_rounded),
         if (!isWebBuild && cloud.webLogin != null)
-          const HubSheetAction('webLogin', 'Đăng nhập máy tính',
-              Icons.qr_code_scanner_rounded),
+          const HubSheetAction(
+              'webLogin', 'Đăng nhập máy tính', Icons.qr_code_scanner_rounded),
         const HubSheetAction(
             'privacy', 'Chính sách riêng tư', Icons.privacy_tip_outlined),
         const HubSheetAction(
@@ -408,6 +510,8 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
     );
     if (!mounted) return;
     switch (choice) {
+      case 'setPassword':
+        await _setPassword(cloud, user!);
       case 'webLogin':
         await approveWebLoginFromPhone(context, cloud.webLogin!);
       case 'privacy':

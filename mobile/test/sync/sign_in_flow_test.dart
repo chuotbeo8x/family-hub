@@ -437,6 +437,52 @@ void main() {
     });
 
     testWidgets(
+        'Đặt mật khẩu: tài khoản Google đặt được, vào lại bằng email ra đúng tài khoản cũ',
+        (t) async {
+      final d = _Device(MemoryBackend(), 'A')..withLocalBook();
+      final g = await d.auth.signInWithGoogle();
+      await _await(t, d.family.createFamily(g));
+      await _pump(t, d);
+      await _openSettings(t);
+      await _openAccountTab(t);
+
+      await t.tap(find.byTooltip('Thêm'));
+      await _settle(t);
+      expect(find.text('Đặt mật khẩu'), findsOneWidget);
+      await _tapText(t, 'Đặt mật khẩu');
+
+      final pass = find.widgetWithText(TextField, 'Mật khẩu');
+      final again = find.widgetWithText(TextField, 'Nhập lại mật khẩu');
+      final save = find.ancestor(
+          of: find.text('Đặt mật khẩu'),
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton));
+      await t.enterText(pass, 'matkhau1');
+      await t.enterText(again, 'matkhau2');
+      await t.tap(save.first);
+      await _settle(t);
+      expect(find.text('Hai lần nhập chưa giống nhau.'), findsOneWidget);
+
+      await t.enterText(again, 'matkhau1');
+      await t.tap(save.first);
+      await _settle(t);
+      expect(d.auth.currentUser!.providers,
+          containsAll(['google.com', 'password']));
+
+      // Đã có mật khẩu: menu không còn mục này.
+      await t.tap(find.byTooltip('Thêm'));
+      await _settle(t);
+      expect(find.text('Đặt mật khẩu'), findsNothing);
+      await t.tapAt(const Offset(5, 5));
+      await _settle(t);
+
+      await d.auth.signOut();
+      final viaEmail =
+          await d.auth.signInWithEmail('google@example.com', 'matkhau1');
+      expect(viaEmail.uid, g.uid);
+      await _stop(t, d);
+    });
+
+    testWidgets(
         'Tạo mã mời ở Không gian > Gia đình: quản trị thấy mã 6 ký tự; thẻ tài khoản không còn nút mời, rời hay xoá nhà',
         (t) async {
       final d = await boundEmail(t);
@@ -461,14 +507,16 @@ void main() {
         (t) async {
       final d = await boundEmail(t);
       d.state.addVaultDocument(_myDoc());
-      d.state.addSharedNote('Ghi chú riêng', 'Nội dung', spaceOwner: 'PERSONAL');
+      d.state
+          .addSharedNote('Ghi chú riêng', 'Nội dung', spaceOwner: 'PERSONAL');
       d.state.updateAppPin('1357');
 
       await _openAccountTab(t);
       _expectNeutralSignOut(t);
       await _tapText(t, 'Đăng xuất');
       expect(find.text(signOutWarning), findsOneWidget);
-      expect(find.textContaining('Nên sao lưu Két giấy tờ trước khi đăng xuất.'),
+      expect(
+          find.textContaining('Nên sao lưu Két giấy tờ trước khi đăng xuất.'),
           findsOneWidget);
       expect(find.textContaining('không phải rời nhà'), findsOneWidget);
       // Hộp thoại xác nhận không còn kiểu nguy hiểm (đỏ).
@@ -499,8 +547,8 @@ void main() {
         (t) async {
       final d = await boundEmail(t);
       d.state.addVaultDocument(_myDoc());
-      d.state.addSharedNote('Ghi chú riêng', 'Còn nguyên',
-          spaceOwner: 'PERSONAL');
+      d.state
+          .addSharedNote('Ghi chú riêng', 'Còn nguyên', spaceOwner: 'PERSONAL');
       d.state.addTask(const HouseholdTask(
         id: 't_pers_keep',
         title: 'Việc cá nhân giữ lại',
@@ -594,9 +642,12 @@ void main() {
       final code = await _await(t, a.family.createInviteCode());
 
       final bAuth = FakeAuthService(
-          fakeGoogleEmail: 'member@example.com', fakeGoogleName: 'Thành viên B');
+          fakeGoogleEmail: 'member@example.com',
+          fakeGoogleName: 'Thành viên B');
       await _await(
-          t, bAuth.registerWithEmail('skip@example.com', 'secret1', displayName: 'S'));
+          t,
+          bAuth.registerWithEmail('skip@example.com', 'secret1',
+              displayName: 'S'));
       await _await(t, bAuth.signOut());
       final b = _Device(backend, 'B', auth: bAuth)..withLocalBook();
       final ub = await _await(t, b.auth.signInWithGoogle());
@@ -623,7 +674,8 @@ void main() {
       await _openFamilyLeavePageFromSettings(t);
       final leaveFinder = find.widgetWithText(OutlinedButton, 'Rời nhà');
       expect(leaveFinder, findsOneWidget);
-      expect(t.widget<OutlinedButton>(leaveFinder).style?.side?.resolve({})?.color,
+      expect(
+          t.widget<OutlinedButton>(leaveFinder).style?.side?.resolve({})?.color,
           AppTheme.loveRose.withValues(alpha: 0.45));
       expect(find.text('Xoá nhà'), findsNothing);
       await _tapText(t, 'Rời nhà');

@@ -48,12 +48,20 @@ abstract class AuthService {
 
   /// Adds Google as another way into an existing (email) account.
   Future<AuthUser> linkGoogle();
+
+  /// Thêm mật khẩu cho tài khoản đang đăng nhập (vd. tài khoản Google), dùng
+  /// chính email của tài khoản. Sau đó vào bằng Google hay email + mật khẩu
+  /// đều ra cùng một tài khoản.
+  Future<AuthUser> setPassword(String password);
   Future<AuthUser> signInWithCustomToken(String token);
   Future<bool> verifySession();
   Future<void> signOut();
 }
 
 const String authNetworkMessage = 'Chưa có mạng. Kết nối rồi thử lại.';
+const String setPasswordNoEmailMessage =
+    'Tài khoản này không có email nên không đặt mật khẩu được.';
+const String setPasswordAlreadyMessage = 'Tài khoản đã có mật khẩu rồi.';
 const String authNotReadyMessage = 'Chưa kết nối được máy chủ. Thử lại sau.';
 
 /// Maps a Firebase Auth error code to a plain Vietnamese message.
@@ -252,6 +260,25 @@ class FakeAuthService implements AuthService {
       throw AuthFailure(mapFirebaseAuthCode('credential-already-in-use'));
     }
     cur.providers.add('google.com');
+    return _setCurrent(cur);
+  }
+
+  @override
+  Future<AuthUser> setPassword(String password) async {
+    _checkOnline();
+    final cur = _current;
+    if (cur == null) throw AuthFailure(mapFirebaseAuthCode('unknown'));
+    if ((cur.email ?? '').isEmpty) {
+      throw const AuthFailure(setPasswordNoEmailMessage);
+    }
+    if (cur.providers.contains('password')) {
+      throw const AuthFailure(setPasswordAlreadyMessage);
+    }
+    if (password.length < 6) {
+      throw AuthFailure(mapFirebaseAuthCode('weak-password'));
+    }
+    cur.password = password;
+    cur.providers.add('password');
     return _setCurrent(cur);
   }
 
