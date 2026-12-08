@@ -54,7 +54,6 @@ class NativeLocalAlarmService implements LocalAlarmService {
     priority: Priority.max,
     playSound: true,
     enableVibration: true,
-    fullScreenIntent: true,
   );
 
   static const AndroidNotificationDetails _reminderDetails =

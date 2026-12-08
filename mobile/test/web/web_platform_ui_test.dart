@@ -1380,9 +1380,12 @@ void main() {
       expect(fbJsonFile.existsSync(), isTrue);
       final parsed =
           jsonDecode(fbJsonFile.readAsStringSync()) as Map<String, dynamic>;
-      final hosting = parsed['hosting'] as Map<String, dynamic>?;
-      expect(hosting, isNotNull);
-      expect(hosting!['public'], 'web-build');
+      // Hai site: app web (gia-ky) và trang quản trị hệ thống (gia-ky-admin).
+      final sites = (parsed['hosting'] as List).cast<Map<String, dynamic>>();
+      expect(sites.map((s) => s['site']), ['gia-ky', 'gia-ky-admin']);
+      expect(sites.last['public'], 'admin-build');
+      final hosting = sites.first;
+      expect(hosting['public'], 'web-build');
       final rewrites = (hosting['rewrites'] as List).cast<Map<String, dynamic>>();
       expect(
         rewrites.any((r) => r['source'] == '**' && r['destination'] == '/index.html'),

@@ -1,9 +1,16 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Khoá upload Google Play (nếu có), xem ghi chú ở signingConfigs.
+val keyProps = Properties()
+val keyPropsFile = rootProject.file("key.properties")
+if (keyPropsFile.exists()) keyPropsFile.inputStream().use { keyProps.load(it) }
 
 android {
     namespace = "com.giaky.familyhub"
@@ -24,14 +31,24 @@ android {
         multiDexEnabled = true
     }
 
-    // Fixed dev key so every APK has the same SHA-1 (Firebase Google sign-in).
-    // A separate private release key will replace this before store release.
+    // Khoá dev cố định: APK nào cũng cùng SHA-1 (đăng nhập Google qua Firebase).
+    // Bản lên Google Play ký bằng khoá upload riêng, khai trong
+    // android/key.properties (không đưa lên git). Chưa có file đó thì
+    // bản release vẫn ký bằng khoá dev như trước.
     signingConfigs {
         create("dev") {
             storeFile = file("familyhub-dev.jks")
             storePassword = "familyhub-dev"
             keyAlias = "familyhub"
             keyPassword = "familyhub-dev"
+        }
+        if (keyPropsFile.exists()) {
+            create("upload") {
+                storeFile = rootProject.file(keyProps.getProperty("storeFile"))
+                storePassword = keyProps.getProperty("storePassword")
+                keyAlias = keyProps.getProperty("keyAlias")
+                keyPassword = keyProps.getProperty("keyPassword")
+            }
         }
     }
 
@@ -40,7 +57,9 @@ android {
             signingConfig = signingConfigs.getByName("dev")
         }
         release {
-            signingConfig = signingConfigs.getByName("dev")
+            signingConfig = signingConfigs.getByName(
+                if (keyPropsFile.exists()) "upload" else "dev"
+            )
         }
     }
 }

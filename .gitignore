@@ -34,3 +34,9 @@ firebase/web-build/
 firebase/admin-build/
 firebase/*-debug.log
 firebase/*-debug.*.log
+
+# Khoá ký Google Play: chỉ giữ trên máy, không bao giờ đưa lên git.
+mobile/android/key.properties
+mobile/android/*.jks
+mobile/android/*.keystore
+mobile/android/app/upload-*.jks
