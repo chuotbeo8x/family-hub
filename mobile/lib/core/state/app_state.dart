@@ -9565,78 +9565,116 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
     notifyListeners();
   }
 
-  static bool _isElderOrExtendedRelation(String relation) {
-    final r = normalizeVietnamese(relation);
-    return r.contains('bo') ||
-        r.contains('me') ||
-        r.contains('ong') ||
-        r.contains('ba') ||
-        r.contains('bac') ||
-        r.contains('chu') ||
-        r.contains('co') ||
-        r.contains('di') ||
-        r.contains('cau') ||
-        r.contains('truong ho');
+  /// Từ đầu của quan hệ, viết thường, giữ dấu: "Bà nội" -> "bà",
+  /// "Con gái" -> "con". So nguyên từ, không dùng contains (trước đây
+  /// "con gái" bị nhận nhầm là "cô", "chồng" thành "ông").
+  static String _relHead(String relation) {
+    final t = normalizeVietnameseNfc(relation).toLowerCase().trim();
+    if (t.isEmpty) return '';
+    return t.split(RegExp(r'\s+')).first;
   }
 
+  static const _elderHeads = {
+    'bố', 'cha', 'ba', 'mẹ', 'má', 'ông', 'bà', 'bác', 'chú', 'cô', 'dì',
+    'cậu', 'mợ', 'thím', 'dượng', 'trưởng',
+  };
+
+  static bool _isElderOrExtendedRelation(String relation) =>
+      _elderHeads.contains(_relHead(relation));
+
   static bool _isFemaleRelation(String relation) {
+    final head = _relHead(relation);
+    if (const {'vợ', 'mẹ', 'má', 'bà', 'chị', 'cô', 'dì', 'mợ', 'thím'}
+        .contains(head)) {
+      return true;
+    }
     final r = normalizeVietnamese(relation);
-    return r == 'vo' ||
-        r == 'me' ||
-        r.contains('ba ') ||
-        r == 'ba' ||
-        r.contains('chi') ||
-        r.contains('co') ||
-        r.contains('di') ||
+    return r.contains('con gai') ||
         r.contains('em gai') ||
-        r.contains('con gai') ||
+        r.contains('chau gai') ||
         r.contains('con dau');
   }
 
   static bool _isChildRelation(String relation) {
-    final r = normalizeVietnamese(relation);
-    return r.contains('con trai') ||
-        r.contains('con gai') ||
-        r.contains('chau');
+    final head = _relHead(relation);
+    return head == 'con' || head == 'cháu';
   }
 
-  static ({String selfPronoun, String targetCall}) _kinshipPronouns(
+  @visibleForTesting
+  static ({String selfPronoun, String targetCall, String you, String a})
+      kinshipPronounsForTest(String relation, String name,
+              {PersonGender? selfGender}) =>
+          _kinshipPronouns(relation, name, selfGender: selfGender);
+
+  @visibleForTesting
+  static bool isElderRelationForTest(String relation) =>
+      _isElderOrExtendedRelation(relation);
+
+  /// Cách xưng hô khi nhắn cho một người thân.
+  /// [targetCall]: lời gọi đầu câu ("Mẹ Lan", "Vy"); [you]: ngôi thứ hai
+  /// trong câu ("mẹ", "con"); [a]: " ạ" khi nhắn người lớn hơn mình.
+  static ({String selfPronoun, String targetCall, String you, String a})
+      _kinshipPronouns(
     String relation,
-    String name,
-  ) {
-    final r = normalizeVietnamese(relation);
-    final shortName = name.trim().split(' ').last;
-    if (r == 'me' || r.contains('me ')) {
-      return (selfPronoun: 'con', targetCall: 'Mẹ $shortName');
+    String name, {
+    PersonGender? selfGender,
+  }) {
+    final head = _relHead(relation);
+    final parts = name.trim().split(RegExp(r'\s+'));
+    final shortName = parts.isEmpty ? name : parts.last;
+    String cap(String w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1);
+    ({String selfPronoun, String targetCall, String you, String a}) elder(
+            String self, String kin) =>
+        (selfPronoun: self, targetCall: '${cap(kin)} $shortName', you: kin, a: ' ạ');
+    switch (head) {
+      case 'mẹ':
+      case 'má':
+      case 'bố':
+      case 'cha':
+      case 'ba':
+        return elder('con', head);
+      case 'ông':
+      case 'bà':
+      case 'bác':
+      case 'chú':
+      case 'cô':
+      case 'dì':
+      case 'cậu':
+      case 'mợ':
+      case 'thím':
+      case 'dượng':
+        return elder('cháu', head);
+      case 'trưởng':
+        return elder('cháu', 'bác');
+      case 'anh':
+      case 'chị':
+        return elder('em', head);
+      case 'vợ':
+        return (selfPronoun: 'anh', targetCall: shortName, you: 'em', a: '');
+      case 'chồng':
+        return (selfPronoun: 'em', targetCall: shortName, you: 'anh', a: '');
+      case 'em':
+        return (
+          selfPronoun: selfGender == PersonGender.female ? 'chị' : 'anh',
+          targetCall: shortName,
+          you: 'em',
+          a: '',
+        );
+      case 'con':
+        return (
+          selfPronoun: switch (selfGender) {
+            PersonGender.male => 'bố',
+            PersonGender.female => 'mẹ',
+            _ => 'bố mẹ',
+          },
+          targetCall: shortName,
+          you: 'con',
+          a: '',
+        );
+      case 'cháu':
+        return (selfPronoun: 'mình', targetCall: shortName, you: 'cháu', a: '');
     }
-    if (r == 'bo' || r.contains('bo ')) {
-      return (selfPronoun: 'con', targetCall: 'Bố $shortName');
-    }
-    if (r.contains('ong')) {
-      return (selfPronoun: 'cháu', targetCall: 'Ông $shortName');
-    }
-    if (r.contains('ba')) {
-      return (selfPronoun: 'cháu', targetCall: 'Bà $shortName');
-    }
-    if (r.contains('bac') || r.contains('truong ho')) {
-      return (selfPronoun: 'cháu', targetCall: 'Bác $shortName');
-    }
-    if (r.contains('chu')) {
-      return (selfPronoun: 'cháu', targetCall: 'Chú $shortName');
-    }
-    if (r.contains('co')) {
-      return (selfPronoun: 'cháu', targetCall: 'Cô $shortName');
-    }
-    if (r == 'vo') {
-      return (selfPronoun: 'anh', targetCall: 'em $shortName');
-    }
-    if (r == 'chong') {
-      return (selfPronoun: 'em', targetCall: 'anh $shortName');
-    }
-    if (r.contains('con')) {
-      return (selfPronoun: 'bố mẹ', targetCall: 'con $shortName');
-    }
-    return (selfPronoun: 'mình', targetCall: name);
+    return (selfPronoun: 'mình', targetCall: name, you: shortName, a: '');
   }
 
   int? _daysUntilBirthday(String? birthDate, DateTime now) {
@@ -9777,7 +9815,11 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
       final reasons = <String>[];
       var score = 0;
       var tag = 'Hỏi thăm';
-      final pron = _kinshipPronouns(p.relation, p.name);
+      final pron = _kinshipPronouns(
+        p.relation,
+        p.name,
+        selfGender: _userProfile.gender,
+      );
       String? customMsg;
 
       // 1. Severe weather at person's province (real Open-Meteo data)
@@ -9788,15 +9830,15 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         if (weather.isExtremeCold) {
           reasons.add('Ở $place hôm nay rét đậm ${weather.tempC.round()}°C');
           customMsg =
-              '${pron.targetCall} ơi, ở $place đang rét đậm ${weather.tempC.round()}°C, ${_kinWord(pron.targetCall)} nhớ giữ ấm và tắm sớm nhé ạ!';
+              '${pron.targetCall} ơi, ở $place đang rét đậm ${weather.tempC.round()}°C, ${pron.you} nhớ giữ ấm và tắm sớm nhé${pron.a}!';
         } else if (weather.isExtremeHeat) {
           reasons.add('Ở $place hôm nay nắng nóng ${weather.tempC.round()}°C');
           customMsg =
-              '${pron.targetCall} ơi, ở $place đang nắng nóng ${weather.tempC.round()}°C, nhớ uống đủ nước và hạn chế ra ngoài trưa nay nhé ạ!';
+              '${pron.targetCall} ơi, ở $place đang nắng nóng ${weather.tempC.round()}°C, nhớ uống đủ nước và hạn chế ra ngoài trưa nay nhé${pron.a}!';
         } else {
           reasons.add('Ở $place hôm nay đang có ${weather.conditionLabel}');
           customMsg =
-              '${pron.targetCall} ơi, nghe tin ở $place đang ${weather.conditionLabel}, nhà mình có an toàn không ạ?';
+              '${pron.targetCall} ơi, nghe tin ở $place đang ${weather.conditionLabel}, nhà mình có an toàn không${pron.a}?';
         }
       }
 
@@ -9809,7 +9851,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             ? 'Hôm nay là sinh nhật ${p.name}'
             : 'Còn $bdayIn ngày nữa là sinh nhật ${p.name}');
         customMsg ??=
-            'Chúc mừng sinh nhật ${pron.targetCall}! Chúc ${_kinWord(pron.targetCall)} luôn mạnh khỏe, bình an và nhiều niềm vui ạ!';
+            'Chúc mừng sinh nhật ${pron.targetCall}! Chúc ${pron.you} luôn mạnh khỏe, bình an và nhiều niềm vui${pron.a}!';
       }
 
       // 3. Upcoming Clan Anniversary within 0-5 days (for Clan head / elders)
@@ -9823,7 +9865,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
             ? 'Hôm nay giỗ ${nextAnniv.member.relation}'
             : 'Còn ${nextAnniv.daysUntil} ngày tới giỗ ${nextAnniv.member.relation}');
         customMsg ??=
-            '${pron.selfPronoun[0].toUpperCase()}${pron.selfPronoun.substring(1)} chào ${pron.targetCall} ạ, sắp tới lễ Giỗ ${nextAnniv.member.relation} (${nextAnniv.solarDate.formatted}), gia đình cần chuẩn bị gì để ${pron.selfPronoun} phụ giúp ạ!';
+            '${pron.selfPronoun[0].toUpperCase()}${pron.selfPronoun.substring(1)} chào ${pron.targetCall}${pron.a}, sắp tới lễ Giỗ ${nextAnniv.member.relation} (${nextAnniv.solarDate.formatted}), gia đình cần chuẩn bị gì để ${pron.selfPronoun} phụ giúp${pron.a}!';
       }
 
       // 4. Vietnamese Cultural Holiday / Solar Term context
@@ -9839,7 +9881,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           if (tag == 'Hỏi thăm') tag = 'Ngày lễ';
           reasons.add('Hôm nay là ${mk.title}');
           customMsg ??=
-              'Nhân dịp ${mk.title}, ${pron.selfPronoun} chúc ${pron.targetCall} luôn mạnh khỏe, vui vẻ và bình an!';
+              'Nhân dịp ${mk.title}, ${pron.selfPronoun} chúc ${pron.you} luôn mạnh khỏe, vui vẻ và bình an!';
           break;
         }
       }
@@ -9857,7 +9899,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
                   ? 'Hôm nay ${p.name} có kỳ thi ${ex.title}'
                   : 'Còn $diff ngày tới kỳ thi ${ex.title}');
               customMsg ??=
-                  'Chúc ${pron.targetCall} bình tĩnh, tự tin làm bài thi ${ex.title} thật tốt nhé!';
+                  'Chúc ${pron.you} bình tĩnh, tự tin làm bài thi ${ex.title} thật tốt nhé!';
               break;
             }
           }
@@ -9875,7 +9917,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         reasons.add(
             'Còn ${pendingMedsForPerson.length} cữ thuốc hôm nay chưa đánh dấu uống');
         customMsg ??=
-            '${pron.targetCall} ơi, ${_kinWord(pron.targetCall)} nhớ uống thuốc đúng giờ nhé. ${_capitalizeFirst(pron.selfPronoun)} mong ${_kinWord(pron.targetCall)} luôn khỏe.';
+            '${pron.targetCall} ơi, ${pron.you} nhớ uống thuốc đúng giờ nhé${pron.a}. ${_capitalizeFirst(pron.selfPronoun)} mong ${pron.you} luôn khỏe.';
       }
 
       // 7. Cadence Overdue + Distance awareness (General Rule!)
@@ -9916,7 +9958,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
         reason: '${reasons.join(' • ')}.',
         // Lời gửi vào Hộp thư: hỏi thăm ngắn, không hứa gọi điện.
         suggestedMessage: customMsg ??
-            '${pron.targetCall} ơi, dạo này ${_kinWord(pron.targetCall)} có khỏe không ạ? ${_capitalizeFirst(pron.selfPronoun)} nhớ ${_kinWord(pron.targetCall)} lắm.',
+            '${pron.targetCall} ơi, dạo này ${pron.you} có khỏe không${pron.a}? ${_capitalizeFirst(pron.selfPronoun)} nhớ ${pron.you} lắm.',
         contextTag: contactedToday ? 'Đã hỏi thăm' : tag,
         priorityScore: score,
         distanceKm: distKm,
@@ -17781,10 +17823,3 @@ class FamilyHubScope extends InheritedNotifier<FamilyHubState> {
 
 String _capitalizeFirst(String s) =>
     s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
-
-/// "Mẹ Lan" -> "mẹ": chỉ lấy từ xưng hô, không viết thường tên người.
-String _kinWord(String call) {
-  const kin = {'mẹ', 'bố', 'ông', 'bà', 'bác', 'chú', 'cô', 'em', 'anh', 'con'};
-  final first = call.trim().split(RegExp(r'\s+')).first.toLowerCase();
-  return kin.contains(first) ? first : call;
-}

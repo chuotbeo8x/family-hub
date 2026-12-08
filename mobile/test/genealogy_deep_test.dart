@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/features/genealogy/data/genealogy_state.dart';
 import 'package:family_hub/features/genealogy/data/genealogy_table.dart';
+import 'package:family_hub/features/genealogy/presentation/genealogy_table_screens.dart';
 
 // Gia phả: giới tính, mẹ, thứ tự anh em, thêm nhanh, đinh, thu gọn,
 // nhập/xuất bảng, lịch sử sửa, thứ tự in sách.
@@ -144,5 +145,19 @@ void main() {
     final back = GenealogyState()..loadFromJson(g.toJson());
     expect(back.history.length, g.history.length);
     expect(back.findMember('m4')!.birthYear, 1971);
+  });
+
+  test('repeated same edits on one day collapse into one history line', () {
+    final g = GenealogyState.sample()..actorName = () => 'Chuột Béo';
+    final m = g.findMember('m4')!;
+    for (var i = 0; i < 4; i++) {
+      g.updateMember(g.findMember('m4')!.copyWith(phone: '090000000$i'));
+    }
+    g.updateMember(g.findMember('m4')!.copyWith(birthYear: 1972));
+    final groups = groupedPersonHistory(g, m.id);
+    expect(groups.length, 2);
+    expect(groups.first.count, 1); // newest: năm sinh
+    expect(groups.last.count, 4); // 4 lần sửa số điện thoại gộp lại
+    expect(g.historyOf(m.id).length, 5);
   });
 }

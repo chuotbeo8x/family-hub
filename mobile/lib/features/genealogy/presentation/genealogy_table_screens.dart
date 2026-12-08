@@ -132,8 +132,114 @@ void showTreeHistory(BuildContext context, GenealogyState state) {
   );
 }
 
-/// The last changes to one person, as lines for a detail view.
-List<String> personHistoryLines(GenealogyState state, String personId) => [
-      for (final e in state.historyOf(personId).take(5))
-        '${e.actionLabel}${e.detail.isNotEmpty ? ' ${e.detail}' : ''} · ${e.byName.isNotEmpty ? '${e.byName} · ' : ''}${_when(e.atIso)}',
-    ];
+/// Lịch sử một người, gộp các lần sửa giống nhau (cùng việc, cùng người
+/// sửa, cùng ngày) thành một dòng "· N lần". Mới nhất trước.
+List<({TreeEdit last, int count})> groupedPersonHistory(
+  GenealogyState state,
+  String personId,
+) {
+  final out = <({TreeEdit last, int count})>[];
+  String key(TreeEdit e) =>
+      '${e.action}|${e.actionLabel}|${e.detail}|${e.byName}|${e.atIso.length >= 10 ? e.atIso.substring(0, 10) : e.atIso}';
+  for (final e in state.historyOf(personId)) {
+    if (out.isNotEmpty && key(out.last.last) == key(e)) {
+      out[out.length - 1] = (last: out.last.last, count: out.last.count + 1);
+    } else {
+      out.add((last: e, count: 1));
+    }
+  }
+  return out;
+}
+
+String _editLabel(TreeEdit e) =>
+    '${e.actionLabel}${e.detail.isNotEmpty ? ' ${e.detail}' : ''}';
+
+/// Toàn bộ lịch sử sửa của một người (mở từ dòng "Sửa lần cuối").
+void showPersonHistory(
+  BuildContext context,
+  GenealogyState state,
+  String personId,
+  String personName,
+) {
+  final groups = groupedPersonHistory(state, personId);
+  final total = state.historyOf(personId).length;
+  showHubDetailSheet(
+    context,
+    icon: Icons.history_rounded,
+    accent: AppTheme.primaryAmber,
+    title: 'Lịch sử sửa',
+    subtitle: '$personName · $total thay đổi',
+    lines: [
+      for (final g in groups)
+        HubDetailLine(
+          g.last.action == 'remove'
+              ? Icons.person_remove_outlined
+              : (g.last.action == 'add'
+                  ? Icons.person_add_alt_outlined
+                  : Icons.edit_outlined),
+          '${_editLabel(g.last)}${g.count > 1 ? ' · ${g.count} lần' : ''}',
+          [
+            if (g.last.byName.isNotEmpty) g.last.byName,
+            _when(g.last.atIso),
+          ].join(' · '),
+        ),
+    ],
+  );
+}
+
+/// Một dòng gọn trong chi tiết người: lần sửa cuối, bấm để xem hết.
+class PersonHistoryRow extends StatelessWidget {
+  const PersonHistoryRow({
+    super.key,
+    required this.state,
+    required this.personId,
+    required this.personName,
+  });
+
+  final GenealogyState state;
+  final String personId;
+  final String personName;
+
+  @override
+  Widget build(BuildContext context) {
+    final all = state.historyOf(personId);
+    if (all.isEmpty) return const SizedBox.shrink();
+    final last = all.first;
+    final muted = AppTheme.muted(context);
+    return HubClickable(
+      borderRadius: HubRadius.smAll,
+      onTap: () => showPersonHistory(context, state, personId, personName),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: HubSpacing.xs),
+        child: Row(
+          children: [
+            Icon(Icons.history_rounded, size: 18, color: muted),
+            const SizedBox(width: HubSpacing.xs),
+            Expanded(
+              child: Text(
+                'Sửa lần cuối ${_when(last.atIso)}'
+                '${last.byName.isNotEmpty ? ' · ${last.byName}' : ''}',
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: HubFontSize.caption, color: muted),
+              ),
+            ),
+            const SizedBox(width: HubSpacing.xs),
+            Text(
+              'Lịch sử (${all.length})',
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(
+                fontSize: HubFontSize.caption,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.accentText(context, AppTheme.primaryEmerald),
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, size: 18, color: muted),
+          ],
+        ),
+      ),
+    );
+  }
+}

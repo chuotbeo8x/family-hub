@@ -1054,12 +1054,13 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
                     ],
                   ),
                 ],
-                if (personHistoryLines(state, member.id).isNotEmpty) ...[
-                  Text('Lần sửa gần đây',
-                      style: TextStyle(fontSize: HubFontSize.caption, fontWeight: FontWeight.w700, color: AppTheme.muted(ctx))),
-                  for (final l in personHistoryLines(state, member.id))
-                    Text(l, style: TextStyle(fontSize: HubFontSize.caption, color: AppTheme.muted(ctx))),
-                  const SizedBox(height: HubSpacing.sm),
+                if (state.historyOf(member.id).isNotEmpty) ...[
+                  PersonHistoryRow(
+                    state: state,
+                    personId: member.id,
+                    personName: member.name,
+                  ),
+                  const SizedBox(height: HubSpacing.xs),
                 ],
                 if (appState?.canEditTreePerson(member.id) ?? true) ...[
                   const SizedBox(height: HubSpacing.xs),
