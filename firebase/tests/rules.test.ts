@@ -369,6 +369,12 @@ describe('Tạo nhà', () => {
     await assertFails(createBatch(db('newuser'), 'newuser', 'F9', 'someone'));
   });
 
+  it('quản trị sửa được tên nhà nhưng không đổi được người tạo (createdBy)', async () => {
+    const a = db('admin');
+    await assertSucceeds(updateDoc(doc(a, 'families/F1'), { name: 'Nhà Mới', ...stamp() }));
+    await assertFails(updateDoc(doc(a, 'families/F1'), { createdBy: 'someone', ...stamp() }));
+  });
+
   it('tạo nhà mà không thêm mình là quản trị thì không được', async () => {
     const f = db('newuser');
     await assertFails(setDoc(doc(f, 'families/F9'), { name: 'X', createdBy: 'newuser', ...stamp() }));

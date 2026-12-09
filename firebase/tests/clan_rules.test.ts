@@ -1727,6 +1727,10 @@ describe('Nhiệm vụ, quản trị thành viên và tài liệu họ', () => {
     await assertFails(
       updateDoc(doc(db('mgr2'), 'clans/C1'), { name: 'Hack', ...stamp() }),
     );
+    // Không đổi người tạo họ: số họ mỗi tài khoản đã tạo đếm theo trường này.
+    await assertFails(
+      updateDoc(doc(a, 'clans/C1'), { createdBy: 'someone', ...stamp() }),
+    );
     await assertFails(deleteDoc(doc(a, 'clans/C1')));
 
     // Chặn tự xoá members/{uid} trực tiếp từ client (kể cả admin, member, viewer).

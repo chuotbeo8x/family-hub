@@ -238,7 +238,9 @@ service cloud.firestore {
         && getAfter(memberPath(fid, request.auth.uid)).data.level == 'admin'
         && canCreateSpace('familiesCreated');
 
-      allow update: if isAdmin(fid);
+      // createdBy không đổi được: số nhà mỗi tài khoản đã tạo đếm theo trường này.
+      allow update: if isAdmin(fid)
+        && request.resource.data.get('createdBy', null) == resource.data.get('createdBy', null);
       // Không xoá nhà: xoá rồi tạo lại cùng mã sẽ chiếm được nhà cũ
       // (dữ liệu con vẫn còn).
       allow delete: if false;
@@ -378,7 +380,9 @@ service cloud.firestore {
         && getAfter(clanMemberPath(cid, request.auth.uid)).data.level == 'admin'
         && canCreateSpace('clansCreated');
 
-      allow update: if isClanMember(cid) && clanLevel(cid) == 'admin';
+      // createdBy không đổi được: số họ mỗi tài khoản đã tạo đếm theo trường này.
+      allow update: if isClanMember(cid) && clanLevel(cid) == 'admin'
+        && request.resource.data.get('createdBy', null) == resource.data.get('createdBy', null);
       allow delete: if false;
 
       match /members/{uid} {

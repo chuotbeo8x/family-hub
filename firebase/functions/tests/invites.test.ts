@@ -591,4 +591,82 @@ describe('Cloud Functions invites.ts', () => {
     const member = await db.doc('families/F1/members/u_other').get();
     expect(member.data()?.personId).toBe('p_fb');
   });
+
+  test('redeemFamilyInvite không cho gửi mã hồ sơ của người đang ở trong nhà (đọc trộm tin nhắn riêng)', async () => {
+    await seedPreviewFamily(Date.now());
+    const res = await callRedeemFamily(
+      makeRequest({ code: 'GOOD11', personId: 'p_admin', displayName: 'Kẻ lạ' }, 'u_bad'),
+    );
+    expect(res.status).toBe('joined');
+    expect(res.personId).not.toBe('p_admin');
+    expect(res.personId).toMatch(/^p_self_/);
+    const member = await db.doc('families/F1/members/u_bad').get();
+    expect(member.data()?.personId).toBe(res.personId);
+  });
+
+  test('redeemFamilyInvite bỏ mã hồ sơ sai dạng và cắt tên quá dài', async () => {
+    await seedPreviewFamily(Date.now());
+    const res = await callRedeemFamily(
+      makeRequest(
+        { code: 'GOOD11', personId: 'a/b', displayName: 'A'.repeat(500) },
+        'u_long',
+      ),
+    );
+    expect(res.status).toBe('joined');
+    expect(res.personId).toMatch(/^p_self_/);
+    const member = await db.doc('families/F1/members/u_long').get();
+    expect(member.data()?.name).toBe('A'.repeat(80));
+  });
+
+  async function seedClanForPersonIds(now: number): Promise<void> {
+    await db.doc('clans/C7').set({ name: 'Họ Thử', createdBy: 'u_c_admin' });
+    await db.doc('clans/C7/members/u_c_admin').set({
+      personId: 'p_c_admin',
+      name: 'Admin Họ',
+      level: 'admin',
+      duties: [],
+      branchKey: '',
+      joinedAt: new Date(now).toISOString(),
+    });
+    await db.doc('clans/C7/clanPersons/p_tree').set({ name: 'Cụ Tổ', branchKey: '' });
+    const base = {
+      clanId: 'C7',
+      createdBy: 'u_c_admin',
+      expiresAt: new Date(now + DAY).toISOString(),
+      expiresAtMs: now + DAY,
+      maxUses: 10,
+      uses: 0,
+      presetLevel: 'member',
+    };
+    await db.doc('clanInvites/CLAN77').set(base);
+    await db.doc('clanInvites/TAKEN7').set({ ...base, targetPersonId: 'p_c_admin' });
+  }
+
+  test('redeemClanInvite không cho gửi mã hồ sơ của thành viên khác hay người đã có trong gia phả', async () => {
+    await seedClanForPersonIds(Date.now());
+    const a = await callRedeemClan(
+      makeRequest({ code: 'CLAN77', personId: 'p_c_admin', displayName: 'Kẻ lạ' }, 'u_x1'),
+    );
+    expect(a.status).toBe('joined');
+    expect(a.personId).toMatch(/^p_self_/);
+
+    const b = await callRedeemClan(
+      makeRequest({ code: 'CLAN77', personId: 'p_tree', displayName: 'Kẻ lạ 2' }, 'u_x2'),
+    );
+    expect(b.status).toBe('joined');
+    expect(b.personId).toMatch(/^p_self_/);
+
+    const c = await callRedeemClan(
+      makeRequest({ code: 'CLAN77', personId: 'p_moi', displayName: 'Người mới' }, 'u_x3'),
+    );
+    expect(c).toMatchObject({ status: 'joined', personId: 'p_moi' });
+  });
+
+  test('redeemClanInvite mã gắn hồ sơ đã có người nối thì không nối thêm', async () => {
+    await seedClanForPersonIds(Date.now());
+    const res = await callRedeemClan(
+      makeRequest({ code: 'TAKEN7', personId: 'p_moi', displayName: 'Người khác' }, 'u_x4'),
+    );
+    expect(res).toMatchObject({ status: 'joined', personId: 'p_moi', targetPersonId: null });
+  });
 });
