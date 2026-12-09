@@ -496,7 +496,11 @@ export const limitsClanPersonWritten = onDocumentWritten(
 
 // Ghi đè một tệp: Storage báo "tệp mới" cho bản mới và "đã xoá" cho bản cũ,
 // nên cộng/trừ vẫn đúng.
-export const limitsStorageFinalized = onObjectFinalized({ region }, async (event) => {
+// Hàm theo dõi Storage phải cùng vùng với kho ảnh: kho gia-ky.firebasestorage.app
+// nằm ở us-east1 (các hàm khác vẫn ở asia-southeast1).
+const STORAGE_REGION = 'us-east1';
+
+export const limitsStorageFinalized = onObjectFinalized({ region: STORAGE_REGION }, async (event) => {
   ensureDefaultApp();
   await handleStorageChange({
     db: getFirestore(),
@@ -507,7 +511,7 @@ export const limitsStorageFinalized = onObjectFinalized({ region }, async (event
   });
 });
 
-export const limitsStorageDeleted = onObjectDeleted({ region }, async (event) => {
+export const limitsStorageDeleted = onObjectDeleted({ region: STORAGE_REGION }, async (event) => {
   ensureDefaultApp();
   await handleStorageChange({
     db: getFirestore(),
