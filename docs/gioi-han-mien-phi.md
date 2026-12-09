@@ -50,7 +50,7 @@ Máy chủ chặn thật; app đọc số để **báo trước** bằng một b
 
 ## Lần đầu bật (deploy)
 
-1. Kiểm vùng của bucket Storage trùng `asia-southeast1` (trigger Storage phải cùng vùng).
+1. Kho ảnh `gia-ky.firebasestorage.app` ở `us-east1`, nên 2 hàm theo dõi Storage (`limitsStorageFinalized`, `limitsStorageDeleted`) đặt ở `us-east1`; các hàm khác ở `asia-southeast1`.
 2. Bật gói cho nhà và họ của chủ dự án ở trang quản trị **trước** khi deploy luật, để Quỹ họ, Khuyến học không bị khoá.
 3. `npx firebase deploy --only functions,firestore:rules,storage --project gia-ky`.
 4. (Nên làm) Bật chính sách TTL cho collection `usageEvents`, trường `expireAt`, để Firestore tự dọn dấu sự kiện Storage đã xử lý.
