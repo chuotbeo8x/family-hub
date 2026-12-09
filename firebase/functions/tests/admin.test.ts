@@ -261,6 +261,46 @@ describe('systemAdmin: trang quản trị hệ thống', () => {
     expect(log.total).toBe(2); // dựng lại chỉ mục + đổi cấu hình
   });
 
+  test('số bản tối thiểu: đọc, lưu có nhật ký, từ chối số sai, người thường không sửa được', async () => {
+    expect(await call('boss', { action: 'getVersionPolicy' })).toEqual({
+      minBuild: { android: 0, web: 0 },
+    });
+    await call('boss', { action: 'setVersionPolicy', minBuild: { android: 7, web: 6 } });
+    expect((await db.doc('appConfig/version').get()).data()).toEqual({
+      minBuild: { android: 7, web: 6 },
+      updatedAtMs: NOW,
+      updatedBy: 'boss',
+    });
+    expect(await call('boss', { action: 'getVersionPolicy' })).toEqual({
+      minBuild: { android: 7, web: 6 },
+    });
+    const log = (await call('boss', { action: 'auditLog' })) as Page;
+    expect(log.items).toContainEqual(
+      expect.objectContaining({ by: 'boss', action: 'setVersionPolicy' }),
+    );
+
+    for (const bad of [
+      undefined,
+      { android: 7 },
+      { android: -1, web: 0 },
+      { android: 1.5, web: 0 },
+      { android: '7', web: 0 },
+      { android: 3_000_000_000, web: 0 },
+    ]) {
+      await expect(
+        call('boss', { action: 'setVersionPolicy', minBuild: bad }),
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
+    }
+    await expect(
+      call('lan', { action: 'setVersionPolicy', minBuild: { android: 0, web: 0 } }),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+    // Số sai lọt vào tài liệu (sửa tay trong Console) thì coi như 0, không chặn.
+    await db.doc('appConfig/version').set({ minBuild: { android: 'x', web: -3 } });
+    expect(await call('boss', { action: 'getVersionPolicy' })).toEqual({
+      minBuild: { android: 0, web: 0 },
+    });
+  });
+
   test('tìm và xem tài khoản kèm nhà đang ở', async () => {
     await rebuild();
     const byName = (await call('boss', { action: 'search', type: 'users', query: 'lan' })) as Page;

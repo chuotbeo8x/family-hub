@@ -48,6 +48,7 @@ import {
   type BucketLister,
   type Limits,
 } from './limits';
+import { VERSION_DOC, parseMinBuilds, readMinBuilds } from './app_version';
 
 export { fold } from './admin_index';
 export { isSysAdmin } from './limits';
@@ -607,6 +608,21 @@ export async function handleSystemAdmin(
       });
       await audit(deps, callerUid, 'setLimits', LIMITS_DOC, { ...limits });
       return { limits };
+    }
+
+    case 'getVersionPolicy': {
+      return { minBuild: readMinBuilds((await db.doc(VERSION_DOC).get()).data()) };
+    }
+
+    case 'setVersionPolicy': {
+      const minBuild = parseMinBuilds(data.minBuild);
+      await db.doc(VERSION_DOC).set({
+        minBuild,
+        updatedAtMs: deps.nowMs ?? Date.now(),
+        updatedBy: callerUid,
+      });
+      await audit(deps, callerUid, 'setVersionPolicy', VERSION_DOC, { ...minBuild });
+      return { minBuild };
     }
 
     case 'recountAllUsage': {
