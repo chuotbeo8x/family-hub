@@ -177,7 +177,9 @@ export async function countCreated(db: Firestore, kind: SpaceKind, uid: string):
 /**
  * Nhà/họ vừa được tạo hoặc xoá: đếm lại số tài khoản đó đã tạo.
  * Luật Firestore chặn tạo khi đủ số, nhưng tạo dồn nhiều cái cùng lúc có thể
- * lọt trước khi số kịp cập nhật: cái lọt quá số thì xoá luôn (vừa tạo, chưa có gì).
+ * lọt trước khi số kịp cập nhật. Xếp các nhà/họ của tài khoản theo lúc tạo
+ * (giờ máy chủ), giữ N cái đầu; cái vừa tạo nằm ngoài N thì xoá (vừa tạo, chưa có gì).
+ * Mỗi trigger chỉ xoá nhà/họ của chính nó, nên tạo dồn chỉ mất phần lọt quá số.
  */
 export async function handleSpaceCreatedOrDeleted(params: {
   db: Firestore;
@@ -200,6 +202,12 @@ export async function handleSpaceCreatedOrDeleted(params: {
   if (underLimit(count - 1, limit) || (await isSysAdmin(db, owner))) {
     return { removed: false };
   }
+  const owned = await db.collection(kind).where('createdBy', '==', owner).get();
+  const order = owned.docs
+    .map((d) => ({ id: d.id, at: d.createTime.toMillis() }))
+    .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
+  const rank = order.findIndex((d) => d.id === id);
+  if (rank < 0 || rank < limit) return { removed: false };
 
   await db.recursiveDelete(db.doc(`${kind}/${id}`));
   const pointerKey = kind === 'families' ? 'familyId' : 'clanId';
@@ -214,13 +222,14 @@ export async function handleSpaceCreatedOrDeleted(params: {
 
 // --- Đếm giấy tờ Két (users/{uid}/vaultDocs, bản xoá mềm deleted: true không tính) ---
 
+/** Giấy tờ còn dùng: mọi giấy trừ giấy đã xoá mềm (thiếu trường `deleted` = còn dùng, như luật). */
 export async function countVaultDocs(db: Firestore, uid: string): Promise<number> {
-  const snap = await db
-    .collection(`users/${uid}/vaultDocs`)
-    .where('deleted', '==', false)
-    .count()
-    .get();
-  return snap.data().count;
+  const col = db.collection(`users/${uid}/vaultDocs`);
+  const [all, deleted] = await Promise.all([
+    col.count().get(),
+    col.where('deleted', '==', true).count().get(),
+  ]);
+  return all.data().count - deleted.data().count;
 }
 
 export async function handleVaultDocWritten(db: Firestore, uid: string): Promise<void> {
@@ -229,6 +238,11 @@ export async function handleVaultDocWritten(db: Firestore, uid: string): Promise
 
 // --- Đếm người trong gia phả họ (clans/{cid}/clanPersons) ---
 
+export async function countClanPersons(db: Firestore, cid: string): Promise<number> {
+  return (await db.collection(`clans/${cid}/clanPersons`).count().get()).data().count;
+}
+
+/** Đếm lại (không cộng dồn) để sự kiện bị gửi lặp không làm lệch số. */
 export async function handleClanPersonWritten(
   db: Firestore,
   cid: string,
@@ -238,7 +252,7 @@ export async function handleClanPersonWritten(
   if (existedBefore === existsAfter) return;
   await db
     .doc(SPACE_USAGE_DOC('clans', cid))
-    .set({ persons: FieldValue.increment(existsAfter ? 1 : -1) }, { merge: true });
+    .set({ persons: await countClanPersons(db, cid) }, { merge: true });
 }
 
 // --- Dung lượng Storage ---
@@ -324,14 +338,25 @@ export async function handleStorageChange(params: {
   path: string;
   size: number;
   sign: 1 | -1;
+  /** Mã sự kiện: Storage có thể gửi lặp một sự kiện, mã đã xử lý thì bỏ qua. */
+  eventId: string;
   remove?: ObjectRemover;
+  nowMs?: number;
 }): Promise<{ removed: boolean }> {
-  const { db, path, size, sign } = params;
+  const { db, path, size, sign, eventId } = params;
   const target = usageTargetOf(path);
   if (!target || !Number.isFinite(size) || size <= 0) return { removed: false };
   const ref = db.doc(target.doc);
-  await ref.set({ [target.field]: FieldValue.increment(sign * size) }, { merge: true });
-  if (sign < 0) return { removed: false };
+  const marker = db.doc(`usageEvents/${eventId.replace(/\//g, '_')}`);
+  const fresh = await db.runTransaction(async (tx) => {
+    if ((await tx.get(marker)).exists) return false;
+    // expireAt: bật chính sách TTL cho usageEvents để Firestore tự dọn.
+    const nowMs = params.nowMs ?? Date.now();
+    tx.set(marker, { path, at: nowMs, expireAt: new Date(nowMs + 7 * 86_400_000) });
+    tx.set(ref, { [target.field]: FieldValue.increment(sign * size) }, { merge: true });
+    return true;
+  });
+  if (!fresh || sign < 0) return { removed: false };
 
   const [root, id] = path.split('/');
   const limit =
@@ -386,7 +411,7 @@ export async function recountSpaceUsage(
     storageBytes: await bucket.sumBytes(`${kind}/${id}/media/`),
   };
   if (kind === 'clans') {
-    usage.persons = (await db.collection(`clans/${id}/clanPersons`).count().get()).data().count;
+    usage.persons = await countClanPersons(db, id);
   }
   usage.storageLimitBytes = await spaceStorageLimitBytes(db, kind, id);
   await db.doc(SPACE_USAGE_DOC(kind, id)).set(usage, { merge: true });
@@ -478,6 +503,7 @@ export const limitsStorageFinalized = onObjectFinalized({ region }, async (event
     path: event.data.name,
     size: Number(event.data.size),
     sign: 1,
+    eventId: event.id,
   });
 });
 
@@ -488,6 +514,7 @@ export const limitsStorageDeleted = onObjectDeleted({ region }, async (event) =>
     path: event.data.name,
     size: Number(event.data.size),
     sign: -1,
+    eventId: event.id,
   });
 });
 

@@ -200,6 +200,19 @@ describe('Số nhà / họ đã tạo', () => {
     expect((await db.doc('userUsage/boss').get()).data()?.familiesCreated).toBe(2);
   });
 
+  test('tạo dồn 3 nhà cùng lúc khi được 2: chỉ xoá nhà tạo sau cùng', async () => {
+    for (const id of ['A', 'B', 'C']) await db.doc(`families/${id}`).set({ createdBy: 'u1' });
+    const results = await Promise.all(
+      ['C', 'A', 'B'].map((id) =>
+        handleSpaceCreatedOrDeleted({ db, kind: 'families', id, before: undefined, after: { createdBy: 'u1' } }),
+      ),
+    );
+    expect(results.map((r) => r.removed)).toEqual([true, false, false]);
+    expect((await db.doc('families/A').get()).exists).toBe(true);
+    expect((await db.doc('families/B').get()).exists).toBe(true);
+    expect((await db.doc('families/C').get()).exists).toBe(false);
+  });
+
   test('họ thứ 2 lọt quá số bị xoá', async () => {
     await db.doc('clans/A').set({ createdBy: 'u1' });
     await db.doc('clans/B').set({ createdBy: 'u1' });
@@ -210,18 +223,24 @@ describe('Số nhà / họ đã tạo', () => {
 });
 
 describe('Đếm Két và gia phả họ', () => {
-  test('Két chỉ đếm giấy tờ chưa xoá mềm', async () => {
+  test('Két chỉ đếm giấy tờ chưa xoá mềm (thiếu trường deleted = còn dùng)', async () => {
     await db.doc('users/u1/vaultDocs/a').set({ deleted: false });
     await db.doc('users/u1/vaultDocs/b').set({ deleted: false });
     await db.doc('users/u1/vaultDocs/c').set({ deleted: true });
+    await db.doc('users/u1/vaultDocs/d').set({ version: 2 });
     await handleVaultDocWritten(db, 'u1');
-    expect((await db.doc('userUsage/u1').get()).data()?.vaultDocs).toBe(2);
+    expect((await db.doc('userUsage/u1').get()).data()?.vaultDocs).toBe(3);
   });
 
-  test('gia phả họ: thêm thì cộng, xoá thì trừ, sửa không đổi', async () => {
+  test('gia phả họ: đếm lại số người, sự kiện gửi lặp không làm lệch', async () => {
+    await db.doc('clans/C1/clanPersons/p1').set({});
+    await db.doc('clans/C1/clanPersons/p2').set({});
     await handleClanPersonWritten(db, 'C1', false, true);
     await handleClanPersonWritten(db, 'C1', false, true);
-    await handleClanPersonWritten(db, 'C1', true, true);
+    await handleClanPersonWritten(db, 'C1', false, true);
+    expect((await db.doc('spaceUsage/clans_C1').get()).data()?.persons).toBe(2);
+    await db.doc('clans/C1/clanPersons/p2').delete();
+    await handleClanPersonWritten(db, 'C1', true, false);
     await handleClanPersonWritten(db, 'C1', true, false);
     expect((await db.doc('spaceUsage/clans_C1').get()).data()?.persons).toBe(1);
   });
@@ -241,28 +260,35 @@ describe('Dung lượng Storage', () => {
       removed.push(p);
     };
     const path = 'clans/C1/media/genealogy/p/a.jpg';
-    let r = await handleStorageChange({ db, path, size: 1000 * MB, sign: 1, remove });
+    let r = await handleStorageChange({ db, eventId: 'ev1', path, size: 1000 * MB, sign: 1, remove });
     expect(r.removed).toBe(false);
     let usage = (await db.doc('spaceUsage/clans_C1').get()).data();
     expect(usage).toMatchObject({ storageBytes: 1000 * MB, storageLimitBytes: 1024 * MB });
 
-    r = await handleStorageChange({ db, path: 'clans/C1/media/genealogy/p/b.jpg', size: 30 * MB, sign: 1, remove });
+    r = await handleStorageChange({ db, eventId: 'ev2', path: 'clans/C1/media/genealogy/p/b.jpg', size: 30 * MB, sign: 1, remove });
     expect(r.removed).toBe(true);
     expect(removed).toEqual(['clans/C1/media/genealogy/p/b.jpg']);
     // Storage báo xoá tệp đó: số trở lại như cũ.
-    await handleStorageChange({ db, path: 'clans/C1/media/genealogy/p/b.jpg', size: 30 * MB, sign: -1, remove });
+    await handleStorageChange({ db, eventId: 'ev3', path: 'clans/C1/media/genealogy/p/b.jpg', size: 30 * MB, sign: -1, remove });
     usage = (await db.doc('spaceUsage/clans_C1').get()).data();
     expect(usage?.storageBytes).toBe(1000 * MB);
 
     await db.doc('spacePlans/clans_C1').set({ plan: 'plus', untilMs: 0 });
-    r = await handleStorageChange({ db, path: 'clans/C1/media/genealogy/p/b.jpg', size: 30 * MB, sign: 1, remove });
+    r = await handleStorageChange({ db, eventId: 'ev4', path: 'clans/C1/media/genealogy/p/b.jpg', size: 30 * MB, sign: 1, remove });
     expect(r.removed).toBe(false);
     expect((await db.doc('spaceUsage/clans_C1').get()).data()?.storageLimitBytes).toBe(51200 * MB);
   });
 
+  test('sự kiện Storage gửi lặp chỉ tính một lần', async () => {
+    const path = 'families/F1/media/avatars/p/a.jpg';
+    await handleStorageChange({ db, eventId: 'same', path, size: 5 * MB, sign: 1, remove: async () => {} });
+    await handleStorageChange({ db, eventId: 'same', path, size: 5 * MB, sign: 1, remove: async () => {} });
+    expect((await db.doc('spaceUsage/families_F1').get()).data()?.storageBytes).toBe(5 * MB);
+  });
+
   test('Két: quản trị hệ thống không giới hạn', async () => {
     await db.doc('sysAdmins/boss').set({});
-    const r = await handleStorageChange({ db, path: 'users/boss/vault/d/p.enc', size: 500 * MB, sign: 1, remove: async () => {} });
+    const r = await handleStorageChange({ db, eventId: 'ev5', path: 'users/boss/vault/d/p.enc', size: 500 * MB, sign: 1, remove: async () => {} });
     expect(r.removed).toBe(false);
     expect((await db.doc('userUsage/boss').get()).data()).toMatchObject({ vaultBytes: 500 * MB, vaultLimitBytes: -1 });
   });

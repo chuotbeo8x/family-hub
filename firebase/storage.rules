@@ -189,8 +189,10 @@ service firebase.storage {
       return firestore.exists(path) ? firestore.get(path).data : {};
     }
 
+    // Ghi đè tệp cũ cùng chỗ: chỉ tính phần chênh lệch.
     function roomFor(used, limit) {
-      return limit < 0 || used + request.resource.size <= limit;
+      let replaced = resource == null ? 0 : resource.size;
+      return limit < 0 || used - replaced + request.resource.size <= limit;
     }
 
     function familyStorageRoom(fid) {

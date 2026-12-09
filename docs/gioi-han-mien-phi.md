@@ -35,4 +35,5 @@ account: { familiesCreated: 2, clansCreated: 1, vaultDocs: 10, vaultStorageMb: 2
 1. Kiểm vùng của bucket Storage trùng `asia-southeast1` (trigger Storage phải cùng vùng).
 2. Bật gói cho nhà và họ của chủ dự án ở trang quản trị **trước** khi deploy luật, để Quỹ họ, Khuyến học không bị khoá.
 3. `npx firebase deploy --only functions,firestore:rules,storage --project gia-ky`.
-4. Gọi lệnh quản trị `recountUsage` / `recountAllUsage` (hàm `systemAdmin`) để đếm dữ liệu đã có trước đó. Chưa đếm thì số cũ coi như 0.
+4. (Nên làm) Bật chính sách TTL cho collection `usageEvents`, trường `expireAt`, để Firestore tự dọn dấu sự kiện Storage đã xử lý.
+5. Gọi lệnh quản trị `recountUsage` / `recountAllUsage` (hàm `systemAdmin`) để đếm dữ liệu đã có trước đó. Chưa đếm thì số cũ coi như 0.

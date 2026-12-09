@@ -215,29 +215,41 @@ describe('Đọc số đã dùng', () => {
 });
 
 describe('Dung lượng Storage', () => {
-  const famPath = 'families/F1/media/avatars/p1/a.jpg';
+  // Mỗi lần tải một tên tệp mới (tệp từ test trước không bị xoá giữa các test),
+  // trừ test ghi đè dùng cùng một tên.
+  let n = 0;
+  const fresh = (base: string) => `${base}/f${++n}.jpg`;
+  const famDir = 'families/F1/media/avatars/p1';
 
   it('ảnh nhà: tải được khi còn chỗ, bị chặn khi vượt trần', async () => {
     await seed('spaceUsage/families_F1', { storageBytes: 0, storageLimitBytes: 4096 });
-    await assertSucceeds(uploadBytes(ref(storage('admin'), famPath), IMG, IMG_META));
+    await assertSucceeds(uploadBytes(ref(storage('admin'), fresh(famDir)), IMG, IMG_META));
     await seed('spaceUsage/families_F1', { storageBytes: 3500, storageLimitBytes: 4096 });
-    await assertFails(uploadBytes(ref(storage('admin'), famPath), IMG, IMG_META));
+    await assertFails(uploadBytes(ref(storage('admin'), fresh(famDir)), IMG, IMG_META));
+  });
+
+  it('ghi đè ảnh cùng chỗ: chỉ tính phần chênh lệch', async () => {
+    const famPath = fresh(famDir);
+    await assertSucceeds(uploadBytes(ref(storage('admin'), famPath), IMG, IMG_META));
+    // Đã dùng đúng bằng trần, gồm cả 1024 byte của ảnh cũ: thay bằng ảnh cùng cỡ vẫn được.
+    await seed('spaceUsage/families_F1', { storageBytes: 4096, storageLimitBytes: 4096 });
+    await assertSucceeds(uploadBytes(ref(storage('admin'), famPath), IMG, IMG_META));
+    await assertFails(uploadBytes(ref(storage('admin'), famPath), new Uint8Array(2048), IMG_META));
   });
 
   it('chưa có số thì dùng trần miễn phí mặc định 500 MB; trần âm = không giới hạn', async () => {
-    await assertSucceeds(uploadBytes(ref(storage('admin'), famPath), IMG, IMG_META));
+    await assertSucceeds(uploadBytes(ref(storage('admin'), fresh(famDir)), IMG, IMG_META));
     await seed('spaceUsage/families_F1', { storageBytes: 500 * MB });
-    await assertFails(uploadBytes(ref(storage('admin'), famPath), IMG, IMG_META));
+    await assertFails(uploadBytes(ref(storage('admin'), fresh(famDir)), IMG, IMG_META));
     await seed('spaceUsage/families_F1', { storageBytes: 500 * MB, storageLimitBytes: -1 });
-    await assertSucceeds(uploadBytes(ref(storage('admin'), famPath), IMG, IMG_META));
+    await assertSucceeds(uploadBytes(ref(storage('admin'), fresh(famDir)), IMG, IMG_META));
   });
 
   it('Két: bị chặn khi vượt trần của tài khoản', async () => {
-    const p = 'users/u1/vault/d1/page.enc';
-    await assertSucceeds(uploadBytes(ref(storage('u1'), p), IMG, VAULT_META));
+    await assertSucceeds(uploadBytes(ref(storage('u1'), fresh('users/u1/vault/d1')), IMG, VAULT_META));
     await seed('userUsage/u1', { vaultBytes: 200 * MB });
-    await assertFails(uploadBytes(ref(storage('u1'), p), IMG, VAULT_META));
+    await assertFails(uploadBytes(ref(storage('u1'), fresh('users/u1/vault/d1')), IMG, VAULT_META));
     await seed('userUsage/u1', { vaultBytes: 200 * MB, vaultLimitBytes: 300 * MB });
-    await assertSucceeds(uploadBytes(ref(storage('u1'), p), IMG, VAULT_META));
+    await assertSucceeds(uploadBytes(ref(storage('u1'), fresh('users/u1/vault/d1')), IMG, VAULT_META));
   });
 });
