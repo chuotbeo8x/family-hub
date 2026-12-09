@@ -214,6 +214,19 @@ class CloudVaultSyncService {
 
   StreamSubscription<List<RemoteChange>>? _watchSub;
   String? _watchingUid;
+
+  /// Lượt nghe thay đổi đã báo lỗi: coi như không còn nghe, lần tải sau phải
+  /// nghe lại.
+  bool _watchFailed = false;
+
+  /// Lần cuối tải hết giấy tờ từ server thành công (không tính các thay đổi
+  /// nhận qua lượt nghe).
+  DateTime? _lastFullPullAt;
+
+  /// Quay lại app trong khoảng này sau một lần tải hết thành công thì không
+  /// tải lại: lượt nghe thay đổi đã đưa bản mới về. Mỗi lần tải hết tính một
+  /// lượt đọc Firestore cho mỗi giấy tờ.
+  static const Duration resumePullInterval = Duration(minutes: 30);
   int _gen = 0;
   int _reencryptCounter = 0;
   Future<void> _opChain = Future<void>.value();
@@ -1408,6 +1421,7 @@ class CloudVaultSyncService {
         if (latestManifest.pendingPushIds.isEmpty &&
             latestManifest.pendingDeletes.isEmpty) {
           _lastSyncedAt = _now();
+          _lastFullPullAt = _lastSyncedAt;
           _lastError.value = null;
           _status.value = VaultSyncStatus.synced;
         } else {
@@ -1486,10 +1500,28 @@ class CloudVaultSyncService {
     final resolvedUid = _resolveCurrentUid(uid);
     if (resolvedUid == null || _state.isExploreMode) return;
     if (_syncEnabled && _crypto.hasActiveDek) {
+      if (await _canSkipResumePull(resolvedUid)) return;
       await pullAll(uid: resolvedUid);
     } else {
       await refreshAndSyncOnLaunch(uid: resolvedUid);
     }
+  }
+
+  /// Vừa tải hết thành công, lượt nghe còn sống và không còn gì chờ gửi:
+  /// không cần tải lại khi quay lại app.
+  Future<bool> _canSkipResumePull(String uid) async {
+    final last = _lastFullPullAt;
+    if (last == null ||
+        _status.value != VaultSyncStatus.synced ||
+        _activeUid != uid ||
+        _watchingUid != uid ||
+        _watchSub == null ||
+        _watchFailed) {
+      return false;
+    }
+    if (_now().difference(last) >= resumePullInterval) return false;
+    final manifest = await _loadManifest(uid);
+    return manifest.pendingPushIds.isEmpty && manifest.pendingDeletes.isEmpty;
   }
 
   /// Bật lắng nghe thay đổi realtime trên `users/{uid}/vaultDocs`.
@@ -1505,9 +1537,10 @@ class CloudVaultSyncService {
 
   Future<void> _startWatchingInternal(String uid, int gen) async {
     if (gen != _gen) return;
-    if (_watchingUid == uid && _watchSub != null) return;
+    if (_watchingUid == uid && _watchSub != null && !_watchFailed) return;
     await _watchSub?.cancel();
     _watchingUid = uid;
+    _watchFailed = false;
     _watchSub = _remote.watch(vaultDocsCollection(uid)).listen(
       (changes) {
         if (gen != _gen) return;
@@ -1515,6 +1548,7 @@ class CloudVaultSyncService {
       },
       onError: (Object e) {
         if (gen != _gen) return;
+        _watchFailed = true;
         _lastError.value = e;
         if (e is RemoteOfflineException) {
           _status.value = VaultSyncStatus.offline;
@@ -1575,6 +1609,8 @@ class CloudVaultSyncService {
     await _watchSub?.cancel();
     _watchSub = null;
     _watchingUid = null;
+    _watchFailed = false;
+    _lastFullPullAt = null;
     if (_inFlightOps > 0) {
       await _opChain;
     }
@@ -1590,6 +1626,8 @@ class CloudVaultSyncService {
     await _watchSub?.cancel();
     _watchSub = null;
     _watchingUid = null;
+    _watchFailed = false;
+    _lastFullPullAt = null;
     if (_inFlightOps > 0) {
       await _opChain;
     }
