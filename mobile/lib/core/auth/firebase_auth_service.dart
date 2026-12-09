@@ -240,12 +240,17 @@ class FirebaseAuthService implements AuthService {
         final auth = _signOutFirebase == null ? _auth : null;
         if (!_isWeb) {
           try {
-            if (_signOutGoogle != null) {
-              await _signOutGoogle();
-            } else {
-              final gsi = await _ensureGoogleInitialized();
-              await gsi.signOut();
+            // Đăng xuất Google có máy bị treo: không để nó chặn Firebase.
+            Future<void> google() async {
+              if (_signOutGoogle != null) {
+                await _signOutGoogle();
+              } else {
+                final gsi = await _ensureGoogleInitialized();
+                await gsi.signOut();
+              }
             }
+
+            await google().timeout(const Duration(seconds: 5));
           } catch (_) {}
         }
         if (_signOutFirebase != null) {

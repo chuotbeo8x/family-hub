@@ -25,6 +25,9 @@ import 'space_membership_client.dart';
 
 export 'invite_redeem_client.dart' show JoinResult;
 
+/// Giới hạn cho mỗi bước cần mạng khi đăng xuất: quá thì bỏ qua.
+const cloudSignOutStepLimit = Duration(seconds: 8);
+
 class ActiveInviteCode {
   const ActiveInviteCode({
     required this.familyId,
@@ -673,7 +676,8 @@ class CloudFamilyService {
   /// gọi làm (AuthService.signOut).
   Future<void> signOutAndClear() async {
     _activeInvite.value = null;
-    await _flush();
+    // Gửi nốt thay đổi nếu kịp; mất mạng thì không giữ người dùng lại.
+    await _flush().timeout(cloudSignOutStepLimit, onTimeout: () {});
     final fid = _state.cloudFamilyId;
     await _sync.stop();
     if (fid != null) await _sync.forgetShadow(fid);
