@@ -173,24 +173,27 @@ Future<T> _await<T>(WidgetTester t, Future<T> Function() body) async {
   return value;
 }
 
-/// Gọi đăng xuất trong thời gian giả, tua từng giây; trả số giây đã chờ.
-Future<int> _signOutTimed(WidgetTester t, CloudServices cloud,
-    {int maxSeconds = 120}) async {
+/// Gọi đăng xuất trong thời gian giả, tua từng bước nhỏ; trả thời gian đã
+/// chờ. Bước phải nhỏ: việc chạy bằng thời gian thật (mã hoá Két...) cần vài
+/// nhịp, mỗi nhịp lại tua thêm một bước, máy CI chậm thì nhịp nhiều hơn.
+Future<Duration> _signOutTimed(WidgetTester t, CloudServices cloud,
+    {Duration max = const Duration(seconds: 120)}) async {
   var done = false;
   Object? error;
   cloud.signOutAndClear().then((_) => done = true, onError: (Object e) {
     error = e;
     done = true;
   });
-  var seconds = 0;
+  const step = Duration(milliseconds: 50);
+  var waited = Duration.zero;
   await _tick(t, Duration.zero);
-  while (!done && seconds < maxSeconds) {
-    await _tick(t, const Duration(seconds: 1));
-    seconds++;
+  while (!done && waited < max) {
+    await _tick(t, step);
+    waited += step;
   }
-  if (!done) fail('Đăng xuất chưa xong sau $maxSeconds giây.');
+  if (!done) fail('Đăng xuất chưa xong sau ${max.inSeconds} giây.');
   if (error != null) throw error!;
-  return seconds;
+  return waited;
 }
 
 /// Nhà + họ trên server, đã đăng ký máy nhận thông báo, có việc chưa gửi.
@@ -223,14 +226,15 @@ void main() {
       'máy chủ không trả lời: đăng xuất vẫn xong trong giới hạn và xoá sạch máy',
       (t) async {
     final d = await _signedInWithPendingWork(t);
-    final seconds = await _signOutTimed(t, d.cloud);
+    final waited = await _signOutTimed(t, d.cloud);
 
     // Có ít nhất một bước thật sự phải chờ mạng (gỡ máy nhận thông báo,
     // gửi nốt thay đổi), nên phép thử này đúng là kiểm đường "hết giờ".
     expect(d.hungCalls, greaterThan(0));
     // Các bước cần mạng chạy lần lượt: gỡ máy nhận thông báo, dòng họ, nhà.
     // Mỗi bước tối đa cloudSignOutStepLimit; không được treo mãi.
-    expect(seconds, lessThanOrEqualTo(cloudSignOutStepLimit.inSeconds * 4));
+    expect(waited, lessThanOrEqualTo(cloudSignOutStepLimit * 4),
+        reason: 'đã chờ ${waited.inMilliseconds} ms');
     expect(d.state.needsOnboarding, isTrue);
     expect(d.state.isAnyCloudBound, isFalse);
     expect(d.state.tasks.map((x) => x.id), isNot(contains('t_pending')));
