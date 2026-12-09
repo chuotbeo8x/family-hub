@@ -61,6 +61,8 @@ Bản build nằm ở `mobile/build/app/outputs/bundle/release/app-release.aab`.
 
 Mỗi lần tải bản mới lên Play phải tăng số sau dấu `+` ở dòng `version:` trong `pubspec.yaml`, ví dụ `1.0.0+1` thành `1.0.0+2`.
 
+Sửa cùng số đó ở `mobile/lib/core/app_build.dart` (test kiểm). Số này cũng là "số bản" dùng để buộc cập nhật (`docs/buoc-cap-nhat.md`): bản mới đã lên Play rồi mới nâng số tối thiểu ở trang quản trị.
+
 Để Crashlytics hiện đúng tên hàm khi app văng (vì code đã bị làm rối), tải tệp symbols lên sau mỗi lần build:
 
 ```bash

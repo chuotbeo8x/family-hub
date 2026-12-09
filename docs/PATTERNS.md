@@ -19,6 +19,7 @@ Một vấn đề — một cách giải. Trước khi viết mới, xem bảng 
 | Ô nhập | `HubTextField(optional: true)` | `core/widgets/hub_kit.dart` |
 | Đang tải / mất mạng / chạm giới hạn gói | `HubSkeleton`, `HubOfflineBar`, `showHubUpgradeSheet` | `core/widgets/hub_kit.dart` |
 | Báo trước khi chạm giới hạn miễn phí (DEC-034) | `if (await stopIfOverLimit(context, (l) => l.checkXxx(...))) return;`; Quỹ họ/Khuyến học: `stopIfClanModuleLocked`, `ClanModuleLockedBanner`. Không đọc được thì không chặn | `core/widgets/usage_limit_sheet.dart`, `core/cloud/usage_limits.dart` |
+| Buộc cập nhật khi bản app quá cũ (DEC-035) | Số tối thiểu ở `appConfig/version`, sửa ở trang quản trị → Phiên bản app; `AppUpdateGate` bọc cả app. Không đọc được thì không chặn | `core/cloud/app_update_policy.dart`, `core/widgets/app_update_gate.dart`, `docs/buoc-cap-nhat.md` |
 | Chuyển động | `HubMotion.of(context, HubMotion.normal)` | `core/theme/app_theme.dart` |
 | Màu nhấn dùng làm chữ (đọc được ở chế độ tối) | `AppTheme.accentText(context, color)` | `core/theme/app_theme.dart` |
 | Chữ trên nền nhạt cùng màu (nhãn, nút tonal) | `AppTheme.onAccentTint(context, color)` | `core/theme/app_theme.dart` |

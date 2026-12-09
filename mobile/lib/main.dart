@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'core/auth/auth_service.dart';
 import 'core/auth/firebase_auth_service.dart';
+import 'core/cloud/app_update_policy.dart';
 import 'core/cloud/cloud_clan_service.dart';
 import 'core/cloud/cloud_family_service.dart';
 import 'core/cloud/cloud_scope.dart';
@@ -29,6 +30,7 @@ import 'core/notifications/local_alarm_service_factory.dart';
 import 'core/notifications/notification_deep_link.dart';
 import 'core/notifications/push_token_service.dart';
 import 'core/platform/platform_capabilities.dart';
+import 'core/platform/platform_runtime.dart';
 import 'core/security/vault_crypto_v2.dart';
 import 'core/state/app_state.dart';
 import 'core/storage/local_database.dart';
@@ -38,6 +40,7 @@ import 'core/sync/remote_store.dart';
 import 'core/sync/sync_engine.dart';
 import 'core/sync/sync_space.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/app_update_gate.dart';
 import 'core/widgets/hub_components.dart';
 import 'core/widgets/intro_splash.dart';
 import 'features/calendar/presentation/calendar_screen.dart';
@@ -92,7 +95,20 @@ Future<void> main() async {
   } catch (_) {
     cloud = null;
   }
-  runApp(FamilyHubApp(initialState: state, showIntro: true, cloud: cloud));
+  final updatePolicy = AppUpdatePolicy.forRuntime(
+    platform: kIsWeb
+        ? UpdatePlatform.web
+        : isAndroidNative
+            ? UpdatePlatform.android
+            : null,
+    db: FirebaseBootstrap.isReady ? FirebaseFirestore.instance : null,
+  );
+  runApp(FamilyHubApp(
+    initialState: state,
+    showIntro: true,
+    cloud: cloud,
+    updatePolicy: updatePolicy,
+  ));
 }
 
 /// Kho dữ liệu từ xa: Firestore khi Firebase đã sẵn sàng (đọc lúc gọi),
@@ -292,11 +308,15 @@ class FamilyHubApp extends StatefulWidget {
 
   /// Đăng nhập, nhà trên server và đồng bộ. Null: app chạy không có máy chủ.
   final CloudServices? cloud;
+
+  /// Buộc cập nhật khi bản app quá cũ. Null: không kiểm.
+  final AppUpdatePolicy? updatePolicy;
   const FamilyHubApp({
     super.key,
     this.initialState,
     this.showIntro = false,
     this.cloud,
+    this.updatePolicy,
   });
 
   @override
@@ -899,19 +919,22 @@ class _FamilyHubAppState extends State<FamilyHubApp>
                   data: mq.copyWith(
                     textScaler: combinedTextScaler(mq.textScaler, textScale),
                   ),
-                  child: Stack(
-                    children: [
-                      child ?? const SizedBox.shrink(),
-                      if (!_introDone)
-                        Positioned.fill(
-                          child: IntroSplash(
-                            key: _introKey,
-                            onDone: () {
-                              if (mounted) setState(() => _introDone = true);
-                            },
+                  child: AppUpdateGate(
+                    policy: widget.updatePolicy,
+                    child: Stack(
+                      children: [
+                        child ?? const SizedBox.shrink(),
+                        if (!_introDone)
+                          Positioned.fill(
+                            child: IntroSplash(
+                              key: _introKey,
+                              onDone: () {
+                                if (mounted) setState(() => _introDone = true);
+                              },
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               );

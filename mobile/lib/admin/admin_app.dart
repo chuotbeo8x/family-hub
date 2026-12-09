@@ -10,7 +10,9 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../core/app_build.dart';
 import '../core/auth/auth_service.dart';
+import '../core/cloud/app_update_policy.dart';
 import '../core/l10n/app_locale.dart';
 import 'admin_api.dart';
 import 'admin_theme.dart';
@@ -104,6 +106,12 @@ class LimitsPlace extends AdminPlace {
   String get label => 'Giới hạn miễn phí';
 }
 
+class VersionPlace extends AdminPlace {
+  const VersionPlace();
+  @override
+  String get label => 'Phiên bản app';
+}
+
 class IndexPlace extends AdminPlace {
   const IndexPlace();
   @override
@@ -155,6 +163,8 @@ const adminSections = [
       'Cấu hình', 'Đăng nhập', Icons.login_rounded, LoginConfigPlace()),
   AdminSection('Cấu hình', 'Giới hạn miễn phí', Icons.tune_rounded,
       LimitsPlace()),
+  AdminSection('Cấu hình', 'Phiên bản app', Icons.system_update_rounded,
+      VersionPlace()),
   AdminSection('Hệ thống', 'Dữ liệu tìm kiếm', Icons.manage_search_rounded,
       IndexPlace()),
   AdminSection('Hệ thống', 'Nhật ký', Icons.history_rounded, AuditPlace()),
@@ -371,6 +381,7 @@ class _AdminShellState extends State<AdminShell> {
         AuditPlace() => AuditPage(api: widget.api),
         LoginConfigPlace() => LoginConfigPage(api: widget.api),
         LimitsPlace() => LimitsPage(api: widget.api),
+        VersionPlace() => VersionPage(api: widget.api),
         IndexPlace() => IndexPage(api: widget.api),
         UserPlace(:final uid) => UserDetailPage(
             api: widget.api,
@@ -1638,6 +1649,7 @@ class AuditPage extends StatelessWidget {
         'setSpacePlan' => 'Đổi gói',
         'rebuildIndex' => 'Dựng lại dữ liệu tìm kiếm',
         'setLimits' => 'Đổi giới hạn miễn phí',
+        'setVersionPolicy' => 'Đổi bản tối thiểu',
         'recountUsage' => 'Đếm lại số đã dùng',
         'recountAllUsage' => 'Đếm lại số đã dùng (tất cả)',
         _ => a,
@@ -1987,6 +1999,178 @@ class _LimitsFormState extends State<_LimitsForm> {
                 onPressed: _counting ? null : _recountAll,
                 child: Text(_counting ? 'Đang đếm…' : 'Đếm lại tất cả'),
               ),
+            ]),
+          ),
+        ],
+      );
+}
+
+// ---------------------------------------------------------------------------
+
+/// Ô số bản tối thiểu: số nguyên từ 0 (0 = không buộc cập nhật).
+String? minBuildInputError(String raw) {
+  final v = int.tryParse(raw.trim());
+  if (v == null) return 'Nhập số nguyên';
+  if (v < 0) return 'Nhỏ nhất là 0 (không buộc)';
+  if (v > 2100000000) return 'Số quá lớn';
+  return null;
+}
+
+const Map<UpdatePlatform, String> _platformLabels = {
+  UpdatePlatform.android: 'App Android',
+  UpdatePlatform.web: 'Trang web',
+};
+
+class VersionPage extends StatelessWidget {
+  const VersionPage({super.key, required this.api});
+  final AdminApi api;
+
+  @override
+  Widget build(BuildContext context) => _Loader(
+        load: () => api.run('getVersionPolicy'),
+        builder: (context, d, reload) => _VersionForm(
+          api: api,
+          minBuild: asMap(d['minBuild']),
+          // Trang quản trị build cùng lúc với trang web của app, nên số bản
+          // của chính nó là bản web mới nhất.
+          webBuild: kAppBuildNumber,
+          onSaved: reload,
+        ),
+      );
+}
+
+class _VersionForm extends StatefulWidget {
+  const _VersionForm({
+    required this.api,
+    required this.minBuild,
+    required this.webBuild,
+    required this.onSaved,
+  });
+  final AdminApi api;
+  final Map<String, dynamic> minBuild;
+  final int webBuild;
+  final VoidCallback onSaved;
+
+  @override
+  State<_VersionForm> createState() => _VersionFormState();
+}
+
+class _VersionFormState extends State<_VersionForm> {
+  late final Map<UpdatePlatform, TextEditingController> _ctrl = {
+    for (final p in UpdatePlatform.values)
+      p: TextEditingController(
+          text: '${minBuildFor({'minBuild': widget.minBuild}, p)}'),
+  };
+  bool _saving = false;
+  bool _showErrors = false;
+
+  @override
+  void dispose() {
+    for (final c in _ctrl.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_ctrl.values.every((c) => minBuildInputError(c.text) == null)) {
+      setState(() => _showErrors = true);
+      return;
+    }
+    final next = {
+      for (final e in _ctrl.entries) e.key: int.parse(e.value.text.trim()),
+    };
+    final raised = [
+      for (final e in next.entries)
+        if (e.value > minBuildFor({'minBuild': widget.minBuild}, e.key))
+          _platformLabels[e.key]!,
+    ];
+    final web = widget.webBuild;
+    final webTooHigh = next[UpdatePlatform.web]! > web;
+    if (raised.isNotEmpty) {
+      final ok = await _confirm(
+        context,
+        title: 'Buộc cập nhật?',
+        message: [
+          'Ai đang dùng bản cũ hơn số mới (${raised.join(', ')}) sẽ không vào được app tới khi cập nhật.',
+          if (webTooHigh)
+            'Trang web mới nhất mới là bản $web: đặt cao hơn thì mọi người dùng web bị chặn.',
+          'Chỉ đặt số Android khi bản đó đã lên Google Play.',
+        ].join('\n\n'),
+        confirmLabel: 'Lưu',
+        danger: webTooHigh,
+      );
+      if (!ok || !mounted) return;
+    }
+    setState(() => _saving = true);
+    final ok = await _act(
+      context,
+      () => widget.api.run('setVersionPolicy', {
+        'minBuild': {for (final e in next.entries) e.key.name: e.value},
+      }),
+      'Đã lưu. App đang mở cũng nhận số mới ngay.',
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (ok) widget.onSaved();
+  }
+
+  Widget _row(UpdatePlatform p) {
+    final c = _ctrl[p]!;
+    final err = _showErrors ? minBuildInputError(c.text) : null;
+    final web = widget.webBuild;
+    return AdminField(
+      _platformLabels[p]!,
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(
+          width: 140,
+          child: TextField(
+            key: ValueKey('min_build_${p.name}'),
+            controller: c,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(isDense: true, errorText: err),
+            onChanged: (_) {
+              if (_showErrors) setState(() {});
+            },
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: _muted(p == UpdatePlatform.web
+                ? 'Bản web mới nhất: $web'
+                : 'Bản trên Google Play: xem Play Console'),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _PageHeader(
+            title: 'Phiên bản app',
+            subtitle: Text(
+              'Máy đang chạy bản thấp hơn số này sẽ phải cập nhật mới dùng tiếp. '
+              '0 là không buộc. Số bản là số sau dấu + trong mobile/pubspec.yaml (1.0.0+5 là bản 5).',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            actions: [
+              FilledButton(
+                key: const ValueKey('version_save'),
+                onPressed: _saving ? null : _save,
+                child: Text(_saving ? 'Đang lưu…' : 'Lưu'),
+              ),
+            ],
+          ),
+          AdminPanel(
+            title: 'Bản tối thiểu',
+            padded: true,
+            child: Column(children: [
+              for (final p in UpdatePlatform.values) _row(p),
             ]),
           ),
         ],

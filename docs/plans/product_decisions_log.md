@@ -439,3 +439,16 @@ Tài liệu ghi nhận các quyết định thiết kế sản phẩm đã thố
   - Quản trị nhà/họ không còn tự thêm thành viên thẳng từ app; chỉ vào qua mã mời để Cloud Function đếm được.
   - Chưa chặn ở máy chủ: số đời sơ đồ nhà, duyệt thành viên, ghép nhánh (không tốn tiền, để app chặn).
   - Cách bật và chỉnh số: `docs/gioi-han-mien-phi.md`.
+
+## DEC-035: Buộc cập nhật khi bản app quá cũ
+- **Trạng thái:** Đề xuất (09/12/2026), chờ duyệt cùng PR.
+- **Bối cảnh:** sắp lên Google Play. Khi máy chủ đổi cách lưu dữ liệu hoặc bản cũ có lỗi nặng, cần chặn bản cũ để không ghi hỏng dữ liệu. Tính năng phải có từ bản đầu tiên lên Play, vì bản không có nó thì không chặn được.
+- **Quyết định:**
+  - Số bản tối thiểu riêng cho Android và web ở Firestore `appConfig/version`, sửa ở trang quản trị (Cấu hình → Phiên bản app), có hiệu lực ngay.
+  - Bản thấp hơn: chỉ hiện màn chặn. Android có nút mở trang app trên Google Play; web có nút tải lại trang.
+  - Không đọc được thì không chặn (giống giới hạn miễn phí).
+- **Phương án đã loại:**
+  - Google Play In-App Updates: chỉ có trên Android bản tải từ Play, không có cho web, không có số tối thiểu do mình đặt; có thể thêm sau để cập nhật ngay trong app.
+  - Firebase Remote Config: thêm một dịch vụ và thư viện nữa trong khi `appConfig` đã có sẵn, đã có luật và trang quản trị.
+  - Nhắc cập nhật nhưng vẫn cho dùng: chưa làm, chưa cần.
+- **Cách dùng:** `docs/buoc-cap-nhat.md`.

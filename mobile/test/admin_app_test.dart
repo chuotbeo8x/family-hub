@@ -1,5 +1,6 @@
 import 'package:family_hub/admin/admin_api.dart';
 import 'package:family_hub/admin/admin_app.dart';
+import 'package:family_hub/core/app_build.dart';
 import 'package:family_hub/core/auth/auth_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,7 @@ class FakeAdminApi implements AdminApi {
   bool minhDisabled = false;
   String plan = 'free';
   Map<String, dynamic>? savedLimits;
+  Map<String, dynamic> minBuild = {'android': 3, 'web': 0};
   final List<String> calls = [];
   final List<Map<String, dynamic>> args = [];
 
@@ -71,6 +73,11 @@ class FakeAdminApi implements AdminApi {
         };
       case 'getConfig':
         return {'qrLoginOnly': qrOnly};
+      case 'getVersionPolicy':
+        return {'minBuild': minBuild};
+      case 'setVersionPolicy':
+        minBuild = Map<String, dynamic>.from(a['minBuild'] as Map);
+        return {'minBuild': minBuild};
       case 'setConfig':
         qrOnly = a['qrLoginOnly'] as bool;
         return {'ok': true};
@@ -475,6 +482,61 @@ void main() {
     await _settle(t);
     expect(api.calls.where((c) => c == 'recountAllUsage').length, 3);
     expect(find.text('Đã đếm lại xong.'), findsOneWidget);
+  });
+
+  testWidgets('phiên bản app: chặn số sai, hỏi lại khi nâng, báo bản web mới nhất',
+      (t) async {
+    final api = FakeAdminApi();
+    await _pump(t, await _signedIn(), api);
+    await t.tap(find.text('Phiên bản app'));
+    await _settle(t);
+    final android = find.byKey(const ValueKey('min_build_android'));
+    final web = find.byKey(const ValueKey('min_build_web'));
+    expect(t.widget<TextField>(android).controller!.text, '3');
+    expect(t.widget<TextField>(web).controller!.text, '0');
+    expect(find.text('Bản web mới nhất: $kAppBuildNumber'), findsOneWidget);
+
+    await t.enterText(android, '-1');
+    await t.tap(find.byKey(const ValueKey('version_save')));
+    await _settle(t);
+    expect(find.text('Nhỏ nhất là 0 (không buộc)'), findsOneWidget);
+    expect(api.calls, isNot(contains('setVersionPolicy')));
+
+    // Nâng số: hỏi lại; số web cao hơn bản web mới nhất thì cảnh báo thêm.
+    await t.enterText(android, '5');
+    await t.enterText(web, '${kAppBuildNumber + 3}');
+    await t.tap(find.byKey(const ValueKey('version_save')));
+    await _settle(t);
+    expect(find.text('Buộc cập nhật?'), findsOneWidget);
+    expect(find.textContaining('mọi người dùng web bị chặn'), findsOneWidget);
+    await t.tap(find.text('Huỷ'));
+    await _settle(t);
+    expect(api.calls, isNot(contains('setVersionPolicy')));
+
+    await t.enterText(web, '$kAppBuildNumber');
+    await t.tap(find.byKey(const ValueKey('version_save')));
+    await _settle(t);
+    expect(find.textContaining('mọi người dùng web bị chặn'), findsNothing);
+    await t.tap(find.widgetWithText(FilledButton, 'Lưu').last);
+    await _settle(t);
+    expect(api.minBuild, {'android': 5, 'web': kAppBuildNumber});
+    expect(find.text('Đã lưu. App đang mở cũng nhận số mới ngay.'),
+        findsOneWidget);
+
+    // Hạ số (gỡ chặn) thì lưu luôn, không hỏi.
+    await t.enterText(find.byKey(const ValueKey('min_build_android')), '0');
+    await t.tap(find.byKey(const ValueKey('version_save')));
+    await _settle(t);
+    expect(find.text('Buộc cập nhật?'), findsNothing);
+    expect(api.minBuild, {'android': 0, 'web': kAppBuildNumber});
+  });
+
+  test('ô số bản tối thiểu: chỉ nhận số nguyên từ 0', () {
+    expect(minBuildInputError('0'), isNull);
+    expect(minBuildInputError(' 12 '), isNull);
+    expect(minBuildInputError('-1'), isNotNull);
+    expect(minBuildInputError('1.5'), isNotNull);
+    expect(minBuildInputError(''), isNotNull);
   });
 
   test('ô số giới hạn: chỉ nhận số nguyên từ -1', () {
