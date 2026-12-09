@@ -379,3 +379,26 @@ export function toVnDateComponents(date: Date): VnDateComponents {
   const minutesOfDay = vn.getUTCHours() * 60 + vn.getUTCMinutes();
   return { day, month, year, isoDate, minutesOfDay };
 }
+
+export interface LunarDayMonthKey {
+  month: number;
+  days: number[];
+}
+
+/**
+ * Ngày/tháng âm đã lưu (bỏ qua cờ nhuận) mà lần giỗ hằng năm của nó rơi đúng
+ * vào ngày dương [solar], theo cùng quy tắc của lunarToSolarSafe: tháng nhuận
+ * không có thì về tháng thường cùng số; giỗ ngày 30 ở tháng thiếu thì về 29.
+ * Dùng để truy vấn đúng vài bản ghi thay vì quét hết.
+ */
+export function lunarAnniversaryKeysOn(solar: SolarDateParts): LunarDayMonthKey {
+  const lunar = solarToLunar(solar.day, solar.month, solar.year);
+  const days = [lunar.day];
+  if (
+    lunar.day === 29 &&
+    lunarToSolar(30, lunar.month, lunar.year, lunar.isLeap) === null
+  ) {
+    days.push(30);
+  }
+  return { month: lunar.month, days };
+}

@@ -1,7 +1,12 @@
 import { getApps, initializeApp } from 'firebase-admin/app';
-import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+import {
+  getFirestore,
+  Query,
+  type Firestore,
+  type QuerySnapshot,
+} from 'firebase-admin/firestore';
 import type { BatchResponse, MulticastMessage } from 'firebase-admin/messaging';
-import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { MessagingLike } from '../src/fcm';
 import * as functionsIndex from '../src/index';
 import { runDailyRemindersForDate } from '../src/daily_reminders';
@@ -88,6 +93,10 @@ describe('Cloud Functions daily_reminders.ts', () => {
 
   beforeEach(async () => {
     await clearEmulatorFirestore();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   test('index.ts export sendDailyReminders và runDailyRemindersForDate', () => {
@@ -686,5 +695,170 @@ describe('Cloud Functions daily_reminders.ts', () => {
     const vehMsg = messaging.sent.find((m) => m.data?.type === 'vehicle');
     expect(annivMsg?.tokens).toEqual(['tok_u2_anniv_only']);
     expect(vehMsg?.tokens).toEqual(['tok_u1_veh_only']);
+  });
+
+  async function seedMemberWithDevice(
+    root: 'clans' | 'families',
+    spaceId: string,
+    uid: string,
+  ): Promise<void> {
+    await db.doc(`${root}/${spaceId}/members/${uid}`).set({ name: uid });
+    await db.doc(`users/${uid}/devices/d1`).set({
+      fcmToken: `tok_${uid}`,
+      platform: 'android',
+      notifyAnniversary: true,
+      notifyBillsAndVehicles: true,
+    });
+  }
+
+  /** Đếm số bản ghi các truy vấn trả về, theo tên bộ sưu tập. */
+  function countDocsRead(): Map<string, number> {
+    const counts = new Map<string, number>();
+    const origGet = Query.prototype.get;
+    vi.spyOn(Query.prototype, 'get').mockImplementation(async function (
+      this: Query,
+    ) {
+      const snap = (await origGet.call(this)) as QuerySnapshot;
+      for (const doc of snap.docs) {
+        const coll = doc.ref.parent.id;
+        counts.set(coll, (counts.get(coll) ?? 0) + 1);
+      }
+      return snap;
+    });
+    return counts;
+  }
+
+  async function seedManyUnrelatedRecords(): Promise<void> {
+    const batch = db.batch();
+    for (let i = 0; i < 40; i++) {
+      // Ngày âm 1..20 tháng 3: không rơi vào khoảng nhắc của tháng 12 dương.
+      batch.set(db.doc(`clans/CX/clanPersons/p_${i}`), {
+        isAlive: false,
+        name: `Cụ ${i}`,
+        deathLunarDay: (i % 20) + 1,
+        deathLunarMonth: 3,
+      });
+      batch.set(db.doc(`families/FX/customEvents/e_${i}`), {
+        title: `Lễ ${i}`,
+        repeatYearlyLunar: true,
+        lunarDay: (i % 20) + 1,
+        lunarMonth: 3,
+      });
+      batch.set(db.doc(`families/FX/vehicles/v_${i}`), {
+        name: `Xe ${i}`,
+        kind: 'car',
+        inspectionDue: '15/06/2027',
+        roadFeeDue: '16/06/2027',
+        insuranceDue: '17/06/2027',
+      });
+    }
+    await batch.commit();
+  }
+
+  test('chỉ đọc bản ghi có ngày cần nhắc hôm nay, không quét hết mọi nhà/họ', async () => {
+    // Hôm nay 06/12/2026 = 28/10 âm. Họ C9 nhắc trước 10 ngày -> 08/11 âm.
+    await seedManyUnrelatedRecords();
+    await db.doc('clans/C9/spaceSettings/value').set({
+      value: { anniversaryRemindDaysBefore: 10 },
+    });
+    await seedMemberWithDevice('clans', 'C9', 'u_c9');
+    await seedMemberWithDevice('families', 'F9', 'u_f9');
+    await db.doc('clans/C9/clanPersons/p_10').set({
+      isAlive: false,
+      name: 'Cụ Mười',
+      deathLunarDay: 8,
+      deathLunarMonth: 11,
+    });
+    await db.doc('clans/C9/clanPersons/p_today').set({
+      isAlive: false,
+      name: 'Cụ Nay',
+      deathLunarDay: 28,
+      deathLunarMonth: 10,
+    });
+    await db.doc('families/F9/customEvents/e_3').set({
+      title: 'Cúng rằm',
+      repeatYearlyLunar: true,
+      lunarDay: 1, // 01/11 âm = 09/12/2026, còn 3 ngày (mặc định)
+      lunarMonth: 11,
+    });
+    await db.doc('families/F9/vehicles/v_due').set({
+      name: 'Xe nhà',
+      kind: 'car',
+      insuranceDue: '7/12/2026', // viết không có số 0 đầu, còn 1 ngày
+    });
+
+    const counts = countDocsRead();
+    const messaging = new FakeMessaging();
+    const res = await runDailyRemindersForDate(
+      db,
+      messaging,
+      new Date('2026-12-06T00:30:00.000Z'),
+    );
+
+    expect(res.sent).toBe(4);
+    const titles = messaging.sent.map((m) => m.notification?.title).sort();
+    expect(titles).toEqual([
+      'Bảo hiểm xe sắp hết hạn: Xe nhà',
+      'Còn 10 ngày tới giỗ Cụ Mười',
+      'Còn 3 ngày tới: Cúng rằm',
+      'Hôm nay giỗ Cụ Nay',
+    ]);
+    // 40 bản ghi mỗi loại không liên quan thì không đọc bản nào.
+    expect(counts.get('clanPersons')).toBe(2);
+    expect(counts.get('customEvents')).toBe(1);
+    expect(counts.get('vehicles')).toBe(1);
+    expect(counts.get('spaceSettings')).toBe(1);
+  });
+
+  test('giỗ ngày 30 ở tháng thiếu vẫn được nhắc vào ngày 29', async () => {
+    // Tháng Chạp năm Bính Ngọ chỉ 29 ngày: giỗ 30/12 âm rơi vào 05/02/2027.
+    await seedMemberWithDevice('clans', 'C30', 'u_c30');
+    await db.doc('clans/C30/clanPersons/p_30').set({
+      isAlive: false,
+      name: 'Cụ Ba Mươi',
+      deathLunarDay: 30,
+      deathLunarMonth: 12,
+    });
+
+    const messaging = new FakeMessaging();
+    const res = await runDailyRemindersForDate(
+      db,
+      messaging,
+      new Date('2027-02-05T00:30:00.000Z'),
+    );
+
+    expect(res.sent).toBe(1);
+    expect(messaging.sent[0].notification?.title).toBe('Hôm nay giỗ Cụ Ba Mươi');
+  });
+
+  test('chỉ mục chưa dựng xong thì tạm quét hết như cũ, vẫn nhắc đủ', async () => {
+    await seedMemberWithDevice('clans', 'C7', 'u_c7');
+    await db.doc('clans/C7/clanPersons/p_today').set({
+      isAlive: false,
+      name: 'Cụ Nay',
+      deathLunarDay: 28,
+      deathLunarMonth: 10,
+    });
+    const origGet = Query.prototype.get;
+    vi.spyOn(Query.prototype, 'get').mockImplementation(async function (
+      this: Query,
+    ) {
+      // Truy vấn có điều kiện lọc trên collectionGroup cần chỉ mục.
+      const proto = (this as unknown as { _queryOptions: { allDescendants: boolean; filters: unknown[] } })._queryOptions;
+      if (proto.allDescendants && proto.filters.length > 0) {
+        throw Object.assign(new Error('FAILED_PRECONDITION: The query requires an index.'), { code: 9 });
+      }
+      return origGet.call(this);
+    });
+
+    const messaging = new FakeMessaging();
+    const res = await runDailyRemindersForDate(
+      db,
+      messaging,
+      new Date('2026-12-06T00:30:00.000Z'),
+    );
+
+    expect(res.sent).toBe(1);
+    expect(messaging.sent[0].notification?.title).toBe('Hôm nay giỗ Cụ Nay');
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   daysUntilLunarAnniversary,
+  lunarAnniversaryKeysOn,
   lunarToSolar,
   lunarToSolarSafe,
   parseVnDate,
@@ -186,6 +187,37 @@ describe('lunar.ts', () => {
       year: 2027,
       isoDate: '2027-01-01',
       minutesOfDay: 0,
+    });
+  });
+
+  test('lunarAnniversaryKeysOn: mọi ngày giỗ âm (cả nhuận, cả ngày 30) đều tìm được qua ngày dương nó rơi vào, 1950-2100', () => {
+    const missed: string[] = [];
+    for (let year = 1950; year <= 2100; year++) {
+      for (let month = 1; month <= 12; month++) {
+        for (let day = 1; day <= 30; day++) {
+          for (const isLeap of [false, true]) {
+            const solar = lunarToSolarSafe({ day, month, year, isLeap });
+            const key = lunarAnniversaryKeysOn(solar);
+            if (key.month !== month || !key.days.includes(day)) {
+              missed.push(`${day}/${month}/${year}${isLeap ? ' nhuận' : ''}`);
+            }
+          }
+        }
+      }
+    }
+    expect(missed).toEqual([]);
+  });
+
+  test('lunarAnniversaryKeysOn: ngày 29 của tháng thiếu tìm cả giỗ ngày 30', () => {
+    // 05/02/2027 = 29/12 âm năm Bính Ngọ, tháng Chạp năm đó chỉ có 29 ngày.
+    expect(lunarAnniversaryKeysOn({ day: 5, month: 2, year: 2027 })).toEqual({
+      month: 12,
+      days: [29, 30],
+    });
+    // 07/12/2026 = 29/10 âm, tháng 10 có ngày 30 nên không tìm giỗ ngày 30.
+    expect(lunarAnniversaryKeysOn({ day: 7, month: 12, year: 2026 })).toEqual({
+      month: 10,
+      days: [29],
     });
   });
 });
