@@ -23,6 +23,8 @@ class MemoryBackend {
   final Map<String, Map<String, Map<String, dynamic>>> _docs = {};
   final Map<String, StreamController<List<_Event>>> _controllers = {};
 
+  DateTime? _lastAt;
+
   /// Tổng số thao tác (op) đã nhận và ghi thành công.
   int opsApplied = 0;
 
@@ -34,7 +36,14 @@ class MemoryBackend {
 
   /// Nhiều op trên cùng một id trong một lô gộp thành một RemoteChange.
   void _apply(List<RemoteOp> ops, String deviceId) {
-    final at = _clock().toUtc().toIso8601String();
+    // Như server thật: mỗi lần ghi sau có `_at` lớn hơn lần trước.
+    var t = _clock().toUtc();
+    final last = _lastAt;
+    if (last != null && !t.isAfter(last)) {
+      t = last.add(const Duration(microseconds: 1));
+    }
+    _lastAt = t;
+    final at = t.toIso8601String();
     // Bước 1: tính bản ghi mới trên bản nháp (lỗi thì chưa ghi gì).
     final staged = <String, Map<String, Map<String, dynamic>?>>{};
     Map<String, dynamic>? current(String path, String id) {
@@ -48,7 +57,8 @@ class MemoryBackend {
       switch (op) {
         case UpsertOp():
           coll[op.id] = {
-            if (op.merge) ...?_deepCopy(current(op.path, op.id)) as Map<String, dynamic>?,
+            if (op.merge)
+              ...?_deepCopy(current(op.path, op.id)) as Map<String, dynamic>?,
             ..._deepCopy(op.data) as Map<String, dynamic>,
             '_by': deviceId,
             '_at': at
@@ -138,7 +148,11 @@ bool _matchesFilter(Map<String, dynamic>? doc, QueryFilter? filter) {
 }
 
 class MemoryRemoteStore
-    implements RemoteStore, StrictOnlineRemoteStore, ServerReadableRemoteStore {
+    implements
+        RemoteStore,
+        StrictOnlineRemoteStore,
+        ServerReadableRemoteStore,
+        DeltaRemoteStore {
   MemoryRemoteStore.client(this._backend, this._deviceId);
 
   final MemoryBackend _backend;
@@ -218,12 +232,103 @@ class MemoryRemoteStore
   }) async {
     // Bộ nhớ không có bộ nhớ đệm: mất mạng thì luôn nem.
     if (offline) throw const RemoteOfflineException();
+    fullFetches++;
     final coll = _backend._docs[collectionPath] ?? const {};
-    return {
+    final out = {
       for (final e in coll.entries)
         if (_matchesFilter(e.value, filter))
           e.key: _deepCopy(e.value) as Map<String, dynamic>,
     };
+    docsRead += out.length;
+    return out;
+  }
+
+  /// Số lần đọc cả collection / đọc phần đổi (để test đo lượt đọc).
+  int fullFetches = 0;
+  int deltaFetches = 0;
+
+  /// Tổng số bản ghi đã trả về qua [fetchAll] và [fetchChangedSince].
+  int docsRead = 0;
+
+  static bool _changedSince(Map<String, dynamic>? doc, String? since) {
+    if (since == null) return true;
+    final at = doc?['_at'];
+    return at is String && at.compareTo(since) > 0;
+  }
+
+  @override
+  Future<Map<String, Map<String, dynamic>>> fetchChangedSince(
+    String collectionPath, {
+    required String? since,
+    QueryFilter? filter,
+  }) async {
+    if (offline) throw const RemoteOfflineException();
+    deltaFetches++;
+    final coll = _backend._docs[collectionPath] ?? const {};
+    final out = {
+      for (final e in coll.entries)
+        if (_matchesFilter(e.value, filter) && _changedSince(e.value, since))
+          e.key: _deepCopy(e.value) as Map<String, dynamic>,
+    };
+    docsRead += out.length;
+    return out;
+  }
+
+  @override
+  Future<String?> latestChangeAt(String collectionPath) async {
+    if (offline) throw const RemoteOfflineException();
+    deltaFetches++;
+    final coll = _backend._docs[collectionPath] ?? const {};
+    String? out;
+    for (final d in coll.values) {
+      final at = d['_at'];
+      if (at is String && (out == null || at.compareTo(out) > 0)) out = at;
+    }
+    if (out != null) docsRead++;
+    return out;
+  }
+
+  @override
+  Stream<List<RemoteChange>> watchChangedSince(
+    String collectionPath, {
+    required String? since,
+    QueryFilter? filter,
+  }) {
+    // Như Firestore: chỉ bản ghi nằm trong kết quả (khớp bộ lọc và đã đổi từ
+    // mốc [since]) mới được báo; bản rời kết quả báo là xoá.
+    bool inResult(Map<String, dynamic>? doc) =>
+        doc != null && _matchesFilter(doc, filter) && _changedSince(doc, since);
+    // Như Firestore: lần nghe đầu nhận ngay các bản ghi đang khớp.
+    List<RemoteChange> initial() => [
+          for (final e in (_backend._docs[collectionPath] ?? const {}).entries)
+            if (inResult(e.value))
+              RemoteChange(
+                path: collectionPath,
+                id: e.key,
+                data: _deepCopy(e.value) as Map<String, dynamic>,
+                fromThisDevice: e.value['_by'] == _deviceId,
+              ),
+        ];
+    final events = _backend._controller(collectionPath).stream.map((list) {
+      final out = <RemoteChange>[];
+      for (final c in list) {
+        final nowIn = inResult(c.data);
+        if (!nowIn && !inResult(c.oldData)) continue;
+        out.add(RemoteChange(
+          path: c.path,
+          id: c.id,
+          data: nowIn ? _deepCopy(c.data) as Map<String, dynamic>? : null,
+          fromThisDevice: c.by == _deviceId,
+        ));
+      }
+      return out;
+    });
+    return Stream<List<RemoteChange>>.multi((c) {
+      final first = initial();
+      if (first.isNotEmpty) c.add(first);
+      final sub = events.listen(c.add, onError: c.addError, onDone: c.close);
+      c.onCancel = sub.cancel;
+    }).where((changes) => changes.isNotEmpty);
   }
 
   @override
