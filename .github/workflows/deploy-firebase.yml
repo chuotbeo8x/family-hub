@@ -1,0 +1,88 @@
+name: Deploy Firebase (Rules & Functions)
+
+# Tự động deploy Firestore rules, Storage rules, indexes và Cloud Functions lên
+# project gia-ky khi có thay đổi trong firebase/ trên nhánh main. Cũng chạy tay
+# được ở tab Actions (có thể chọn chỉ deploy rules hoặc chỉ functions).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'firebase/firestore.rules'
+      - 'firebase/firestore.indexes.json'
+      - 'firebase/storage.rules'
+      - 'firebase/firebase.json'
+      - 'firebase/functions/**'
+      - '.github/workflows/deploy-firebase.yml'
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: 'Phần cần deploy'
+        type: choice
+        default: 'all'
+        options:
+          - 'all'
+          - 'rules'
+          - 'functions'
+
+concurrency:
+  group: deploy-firebase
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy Firebase Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kiểm tra khoá deploy
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GIA_KY }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "::error::Chưa có secret FIREBASE_SERVICE_ACCOUNT_GIA_KY."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: firebase/functions/package-lock.json
+
+      - name: Cài thư viện và build Cloud Functions
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.targets != 'rules' }}
+        working-directory: firebase/functions
+        run: |
+          npm ci
+          npm run build
+
+      - name: Deploy lên Firebase (gia-ky)
+        working-directory: firebase
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GIA_KY }}
+          SELECTED: ${{ github.event_name == 'workflow_dispatch' && inputs.targets || 'all' }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+
+          case "$SELECTED" in
+            rules)
+              TARGETS="firestore:rules,firestore:indexes,storage"
+              ;;
+            functions)
+              TARGETS="functions"
+              ;;
+            *)
+              TARGETS="firestore:rules,firestore:indexes,storage,functions"
+              ;;
+          esac
+
+          npx --yes firebase-tools@latest deploy \
+            --only "$TARGETS" \
+            --project gia-ky \
+            --non-interactive \
+            --force
