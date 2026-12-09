@@ -3,7 +3,7 @@
 library;
 
 /// Phạm vi đồng bộ của một dữ liệu.
-enum SyncScope { family, clan, localOnly }
+enum SyncScope { family, clan, personal, localOnly }
 
 /// Cách một khoá được lưu trên Firestore.
 enum RouteShape { list, mapOfDocs, singleDoc }
@@ -196,6 +196,28 @@ abstract final class SyncRoutes {
     'categoryBudgets',
   };
 
+  /// Các route nhiều không gian có thể mang bản ghi thuộc Sổ Cá Nhân (`users/{uid}/personal/v1`).
+  static const Set<String> _personalMultiSpaceKeys = {
+    'tasks',
+    'plans',
+    'expenses',
+    'recurringBills',
+    'loans',
+    'sharedNotes',
+    'customEvents',
+    'heritageArticles',
+    'medicalVisits',
+    'vitals',
+    'vaccines',
+    'vehicles',
+    'appliances',
+    'applianceRepairs',
+    'maintenanceLogs',
+    'shoppingList',
+    'spaceSettings',
+    'categoryBudgets',
+  };
+
   static List<SyncRoute> forScope(SyncScope s) {
     switch (s) {
       case SyncScope.family:
@@ -211,6 +233,11 @@ abstract final class SyncRoutes {
             if (r.defaultScope == SyncScope.clan ||
                 _clanMultiSpaceKeys.contains(r.jsonKey))
               r,
+        ];
+      case SyncScope.personal:
+        return [
+          for (final r in syncRoutes.values)
+            if (_personalMultiSpaceKeys.contains(r.jsonKey)) r,
         ];
       case SyncScope.localOnly:
         return const [];
@@ -238,7 +265,9 @@ SyncScope scopeOfItem(SyncRoute r, Map<String, dynamic> item) {
       case 'clan':
         return SyncScope.clan;
       case 'personal':
-        return SyncScope.localOnly;
+        return SyncRoutes._personalMultiSpaceKeys.contains(r.jsonKey)
+            ? SyncScope.personal
+            : SyncScope.localOnly;
     }
   }
   return r.defaultScope;
