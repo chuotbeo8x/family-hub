@@ -4,7 +4,9 @@ Khi máy chủ đổi cách lưu dữ liệu hoặc bản cũ có lỗi nặng, 
 
 ## Số bản là gì
 
-Số sau dấu `+` ở dòng `version:` trong `mobile/pubspec.yaml`: `1.0.0+5` là **bản 5**. Mỗi lần đưa bản mới lên Google Play phải tăng số này (Play cũng bắt buộc), xem `docs/phat-hanh-google-play.md`.
+Số sau dấu `+` ở dòng `version:` trong `mobile/pubspec.yaml`: `1.0.0+5` là **bản 5**. Mỗi lần đưa bản mới lên Google Play phải tăng số này (Play cũng bắt buộc), xem `docs/phat-hanh-google-play.md`, **và sửa cùng số đó ở `mobile/lib/core/app_build.dart`** (`kAppBuildNumber`). Quên thì test `app_build_test.dart` đỏ.
+
+App không đọc số bản bằng thư viện `package_info_plus` vì trên web thư viện đó đọc `version.json` mới nhất trên mạng, nên một tab còn chạy bản cũ sẽ tưởng mình là bản mới.
 
 ## Đặt số tối thiểu
 
@@ -20,7 +22,7 @@ Hoặc sửa tay tài liệu Firestore **`appConfig/version`**: `{ minBuild: { a
 
 - Code app: `mobile/lib/core/cloud/app_update_policy.dart` (đọc số, so), `mobile/lib/core/widgets/app_update_gate.dart` (màn chặn, bọc cả app trong `main.dart`). Máy chủ: lệnh `getVersionPolicy` / `setVersionPolicy` của hàm `systemAdmin` (`firebase/functions/src/app_version.ts`), có ghi nhật ký.
 - App nghe tài liệu `appConfig/version` (luật đã cho mọi người đọc `appConfig/*`, kể cả chưa đăng nhập), một lần đọc khi mở app và mỗi lần số đổi.
-- **Không chặn** khi: chưa có số / số 0; không có Firebase; không đọc được số bản đang chạy; lần đầu mở app mà mất mạng. Đã đọc được số một lần thì Firestore giữ trong bộ nhớ đệm, nên mất mạng sau đó vẫn chặn.
+- **Không chặn** khi: chưa có số / số 0; không có Firebase; lần đầu mở app mà mất mạng. Đã đọc được số một lần thì Firestore giữ trong bộ nhớ đệm, nên mất mạng sau đó vẫn chặn.
 - Chỉ kiểm Android và web. iOS, máy tính chưa phát hành nên chưa kiểm.
 
 ## Lần đầu bật

@@ -9,8 +9,8 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
+import '../core/app_build.dart';
 import '../core/auth/auth_service.dart';
 import '../core/cloud/app_update_policy.dart';
 import '../core/l10n/app_locale.dart';
@@ -2021,31 +2021,19 @@ const Map<UpdatePlatform, String> _platformLabels = {
   UpdatePlatform.web: 'Trang web',
 };
 
-/// Số bản của chính trang quản trị: build cùng lúc với trang web của app,
-/// nên đây cũng là bản web mới nhất. Không đọc được thì null.
-Future<int?> _ownBuild() async {
-  try {
-    return parseBuildNumber((await PackageInfo.fromPlatform()).buildNumber);
-  } catch (_) {
-    return null;
-  }
-}
-
 class VersionPage extends StatelessWidget {
-  const VersionPage({super.key, required this.api, this.ownBuild = _ownBuild});
+  const VersionPage({super.key, required this.api});
   final AdminApi api;
-  final Future<int?> Function() ownBuild;
 
   @override
   Widget build(BuildContext context) => _Loader(
-        load: () async {
-          final r = await api.run('getVersionPolicy');
-          return {...r, 'webBuild': await ownBuild()};
-        },
+        load: () => api.run('getVersionPolicy'),
         builder: (context, d, reload) => _VersionForm(
           api: api,
           minBuild: asMap(d['minBuild']),
-          webBuild: d['webBuild'] as int?,
+          // Trang quản trị build cùng lúc với trang web của app, nên số bản
+          // của chính nó là bản web mới nhất.
+          webBuild: kAppBuildNumber,
           onSaved: reload,
         ),
       );
@@ -2060,7 +2048,7 @@ class _VersionForm extends StatefulWidget {
   });
   final AdminApi api;
   final Map<String, dynamic> minBuild;
-  final int? webBuild;
+  final int webBuild;
   final VoidCallback onSaved;
 
   @override
@@ -2098,7 +2086,7 @@ class _VersionFormState extends State<_VersionForm> {
           _platformLabels[e.key]!,
     ];
     final web = widget.webBuild;
-    final webTooHigh = web != null && next[UpdatePlatform.web]! > web;
+    final webTooHigh = next[UpdatePlatform.web]! > web;
     if (raised.isNotEmpty) {
       final ok = await _confirm(
         context,
@@ -2150,7 +2138,7 @@ class _VersionFormState extends State<_VersionForm> {
         Expanded(
           child: Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: _muted(p == UpdatePlatform.web && web != null
+            child: _muted(p == UpdatePlatform.web
                 ? 'Bản web mới nhất: $web'
                 : 'Bản trên Google Play: xem Play Console'),
           ),

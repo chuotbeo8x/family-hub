@@ -6,17 +6,18 @@
 /// `mobile/pubspec.yaml` (1.0.0+5 → 5). Phải khớp
 /// `firebase/functions/src/app_version.ts`.
 ///
-/// Thiếu số, số 0, không đọc được số bản đang chạy hoặc không có mạng lần
-/// đầu: **không chặn**. Đã đọc được số thì Firestore giữ trong bộ nhớ đệm,
+/// Số bản đang chạy: [kAppBuildNumber] (nằm sẵn trong mã đã build).
+///
+/// Thiếu số, số 0 hoặc không có mạng lần đầu: **không chặn**. Đã đọc được số thì Firestore giữ trong bộ nhớ đệm,
 /// nên mất mạng sau đó vẫn chặn.
 library;
 
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../app_build.dart';
 import '../platform/page_reload.dart';
 
 /// Nền tảng có số bản tối thiểu riêng. Tên trùng khoá trong `minBuild`.
@@ -35,12 +36,6 @@ int minBuildFor(Map<String, dynamic>? config, UpdatePlatform platform) {
     return v.toInt();
   }
   return 0;
-}
-
-/// Số bản đang chạy từ chuỗi build ("5"); đọc không được thì null.
-int? parseBuildNumber(String raw) {
-  final n = int.tryParse(raw.trim());
-  return n != null && n > 0 ? n : null;
 }
 
 /// Mọi thứ màn chặn cần: số bản đang chạy, luồng cấu hình, và cách lấy bản
@@ -64,30 +59,20 @@ class AppUpdatePolicy {
   }
 
   /// Dựng cho app thật. Null khi không cần kiểm (nền tảng khác, không có
-  /// Firebase, không đọc được số bản đang chạy).
-  static Future<AppUpdatePolicy?> forRuntime({
+  /// Firebase).
+  static AppUpdatePolicy? forRuntime({
     required UpdatePlatform? platform,
     required FirebaseFirestore? db,
-  }) async {
+  }) {
     if (platform == null || db == null) return null;
-    final PackageInfo info;
-    try {
-      info = await PackageInfo.fromPlatform()
-          .timeout(const Duration(seconds: 3));
-    } catch (_) {
-      // Không biết bản đang chạy thì không thể so: để app chạy bình thường.
-      return null;
-    }
-    final build = parseBuildNumber(info.buildNumber);
-    if (build == null) return null;
     final storeUri = Uri.https(
       'play.google.com',
       '/store/apps/details',
-      {'id': info.packageName},
+      {'id': kAndroidPackageName},
     );
     return AppUpdatePolicy(
       platform: platform,
-      currentBuild: build,
+      currentBuild: kAppBuildNumber,
       config: db.doc(updateConfigDoc).snapshots().map((s) => s.data()),
       openUpdate: switch (platform) {
         UpdatePlatform.android => () async {

@@ -39,7 +39,6 @@ dependencies:
   web: ^1.1.2
   firebase_app_check: ^0.5.2
   firebase_crashlytics: ^6.1.0
-  package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_test:

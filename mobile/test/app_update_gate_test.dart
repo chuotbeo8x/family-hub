@@ -26,14 +26,6 @@ void main() {
       expect(minBuildFor(cfg(7.0), UpdatePlatform.android), 7);
     });
 
-    test('số bản đang chạy', () {
-      expect(parseBuildNumber('12'), 12);
-      expect(parseBuildNumber(' 3 '), 3);
-      expect(parseBuildNumber(''), isNull);
-      expect(parseBuildNumber('0'), isNull);
-      expect(parseBuildNumber('1.0.0'), isNull);
-    });
-
     test('chỉ chặn khi bản đang chạy thấp hơn số tối thiểu', () {
       final p = AppUpdatePolicy(
         platform: UpdatePlatform.android,

@@ -95,7 +95,7 @@ Future<void> main() async {
   } catch (_) {
     cloud = null;
   }
-  final updatePolicy = await AppUpdatePolicy.forRuntime(
+  final updatePolicy = AppUpdatePolicy.forRuntime(
     platform: kIsWeb
         ? UpdatePlatform.web
         : isAndroidNative
