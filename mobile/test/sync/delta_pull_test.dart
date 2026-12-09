@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:family_hub/core/state/app_state.dart';
 import 'package:family_hub/core/storage/local_database.dart';
 import 'package:family_hub/core/sync/memory_remote_store.dart';
@@ -15,8 +17,46 @@ class _Clock {
   DateTime call() => now;
 }
 
+/// Giữ các dòng sổ xoá lại tới khi [release]: giả cảnh sổ xoá tới chậm hơn
+/// lượt nghe của route.
+class _SlowLogRemote extends MemoryRemoteStore {
+  _SlowLogRemote(super.backend, super.deviceId) : super.client();
+
+  bool hold = false;
+  final _held = <List<RemoteChange>>[];
+  final _out = StreamController<List<RemoteChange>>.broadcast();
+
+  void release() {
+    hold = false;
+    for (final c in _held) {
+      _out.add(c);
+    }
+    _held.clear();
+  }
+
+  @override
+  Stream<List<RemoteChange>> watchChangedSince(
+    String collectionPath, {
+    required String? since,
+    QueryFilter? filter,
+  }) {
+    final inner =
+        super.watchChangedSince(collectionPath, since: since, filter: filter);
+    if (!collectionPath.endsWith('/$syncDeletesCollection')) return inner;
+    final sub = inner.listen((c) => hold ? _held.add(c) : _out.add(c));
+    return _out.stream.transform(StreamTransformer.fromHandlers(
+      handleDone: (sink) {
+        sub.cancel();
+        sink.close();
+      },
+    ));
+  }
+}
+
 class _Device {
-  _Device(this.id, this.backend, this.clock);
+  _Device(this.id, this.backend, this.clock, {this.slowLog = false});
+
+  final bool slowLog;
 
   final String id;
   final MemoryBackend backend;
@@ -27,7 +67,9 @@ class _Device {
   late SyncEngine engine;
 
   void _wire() {
-    remote = MemoryRemoteStore.client(backend, id);
+    remote = slowLog
+        ? _SlowLogRemote(backend, id)
+        : MemoryRemoteStore.client(backend, id);
     engine = SyncEngine(
       state: state,
       remote: remote,
@@ -97,8 +139,7 @@ void main() {
     await b.engine.stop();
   });
 
-  test('mở lại app không có gì đổi: gần như không đọc bản ghi nào',
-      () async {
+  test('mở lại app không có gì đổi: gần như không đọc bản ghi nào', () async {
     await b.close();
     clock.now = clock.now.add(const Duration(hours: 3));
     await b.reopen();
@@ -138,8 +179,7 @@ void main() {
     expect(b.remote.docsRead - before, lessThan(15));
   });
 
-  test('máy kia xoá bản ghi cũ lúc máy này đang mở: biết qua sổ xoá',
-      () async {
+  test('máy kia xoá bản ghi cũ lúc máy này đang mở: biết qua sổ xoá', () async {
     // Mở lại để B nghe theo mốc (chỉ bản ghi mới đổi).
     await b.close();
     clock.now = clock.now.add(const Duration(minutes: 1));
@@ -182,5 +222,33 @@ void main() {
     await a.start();
     await _settle();
     expect(_taskIds(a.state), isNot(contains('t5')));
+  });
+
+  test('xoá rồi tạo lại cùng mã, sổ xoá tới muộn: không xoá bản mới', () async {
+    final c = _Device('C', backend, clock, slowLog: true);
+    c.createFresh();
+    await c.start();
+    await _settle();
+    await c.close();
+    clock.now = clock.now.add(const Duration(minutes: 1));
+    await c.reopen();
+    await c.start();
+    await _settle();
+    final slow = c.remote as _SlowLogRemote;
+
+    slow.hold = true;
+    clock.now = clock.now.add(const Duration(minutes: 1));
+    a.state.removeTask('t2');
+    await a.engine.flush();
+    await _settle();
+    a.state.addTask(_task('t2', 'Tạo lại'));
+    await a.engine.flush();
+    await _settle();
+    expect(c.state.tasks.singleWhere((t) => t.id == 't2').title, 'Tạo lại');
+
+    slow.release();
+    await _settle();
+    expect(c.state.tasks.singleWhere((t) => t.id == 't2').title, 'Tạo lại');
+    await c.engine.stop();
   });
 }

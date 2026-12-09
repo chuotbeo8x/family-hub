@@ -821,10 +821,14 @@ class SyncEngine {
 
   /// Sổ xoá báo bản ghi đã bị xoá: áp như thay đổi xoá của route đó.
   void _onDeleteLog(List<RemoteChange> changes) {
-    // Chỉ dời mốc sổ xoá khi các lệnh xoá được áp ngay (không phải chờ hay
-    // bị bỏ để tải lại).
-    final appliesNow = _hold == 0 && _pulled;
-    final byRoute = <SyncRoute, List<RemoteChange>>{};
+    unawaited(_applyDeleteLog(changes, _gen));
+  }
+
+  /// Áp các dòng sổ xoá. Bản ghi có thể đã được tạo lại cùng mã sau lần xoá
+  /// (lượt nghe của route tới trước sổ xoá): hỏi server trước, bản đang có
+  /// mới hơn dòng sổ thì bỏ qua dòng đó.
+  Future<void> _applyDeleteLog(List<RemoteChange> changes, int gen) async {
+    final entries = <(SyncRoute, String, String?, bool)>[];
     for (final c in changes) {
       final data = c.data;
       if (data == null) continue;
@@ -833,13 +837,39 @@ class SyncEngine {
       if (coll is! String || docId is! String) continue;
       final r = _routeByCollection[coll];
       if (r == null || _isSkippedRoute(r)) continue;
-      byRoute.putIfAbsent(r, () => []).add(RemoteChange(
-            path: '$_base/$coll',
-            id: docId,
-            data: null,
-            fromThisDevice: c.fromThisDevice,
-          ));
+      final at = data['_at'];
+      entries.add((r, docId, at is String ? at : null, c.fromThisDevice));
     }
+    final byRoute = <SyncRoute, List<RemoteChange>>{};
+    try {
+      for (final (r, docId, at, mine) in entries) {
+        final path = '$_base/${r.collection}';
+        final remote = _remote;
+        final doc = remote is ServerReadableRemoteStore
+            ? await (remote as ServerReadableRemoteStore)
+                .getDocServerOnly(path, docId)
+            : await remote.getDoc(path, docId);
+        if (gen != _gen || _spaceId == null) return;
+        final docAt = doc?['_at'];
+        if (doc != null &&
+            (at == null || (docAt is String && docAt.compareTo(at) > 0))) {
+          continue; // đã tạo lại sau lần xoá
+        }
+        byRoute.putIfAbsent(r, () => []).add(RemoteChange(
+              path: path,
+              id: docId,
+              data: null,
+              fromThisDevice: mine,
+            ));
+      }
+    } catch (_) {
+      // Không hỏi được server: để lần tải sau (mốc sổ xoá chưa dời) lo.
+      return;
+    }
+    if (gen != _gen || _spaceId == null) return;
+    // Chỉ dời mốc sổ xoá khi các lệnh xoá được áp ngay (không phải chờ hay
+    // bị bỏ để tải lại).
+    final appliesNow = _hold == 0 && _pulled;
     byRoute.forEach(_onRemote);
     final m = _marks;
     final at = _maxAt([
