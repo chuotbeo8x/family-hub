@@ -11,6 +11,7 @@ import 'package:family_hub/core/utils/lunar_calendar.dart';
 import 'package:family_hub/core/widgets/hub_date_time_picker.dart';
 import 'package:family_hub/features/genealogy/data/genealogy_state.dart';
 import 'package:family_hub/main.dart';
+import 'support/tap_back.dart';
 
 void main() {
   group('Ho Ngoc Duc Lunar Calendar (Dart)', () {
@@ -1305,9 +1306,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Chuỗi trả lời'), findsOneWidget);
       expect(find.textContaining('để em đặt gà'), findsOneWidget);
-      await tester.pageBack();
+      await tester.tapBack();
       await tester.pumpAndSettle();
-      await tester.pageBack();
+      await tester.tapBack();
       await tester.pumpAndSettle();
 
       // Switch to Duyệt & RSVP tab

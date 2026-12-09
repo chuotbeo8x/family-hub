@@ -11,6 +11,7 @@ import 'package:family_hub/features/settings/presentation/settings_screen.dart';
 import 'package:family_hub/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/tap_back.dart';
 
 class _Device {
   _Device(this.backend, this.id, {FakeAuthService? auth})
@@ -399,9 +400,9 @@ void main() {
       expect(find.text('Tiếp tục với Google'), findsOneWidget);
       expect(find.text('686868'), findsNothing);
       expect(find.text('Số điện thoại'), findsNothing);
-      await t.pageBack();
+      await t.tapBack();
       await _settle(t);
-      await t.pageBack();
+      await t.tapBack();
       await _settle(t);
 
       // 2. Thẻ Cá nhân trên SpaceHub
@@ -418,7 +419,7 @@ void main() {
       expect(find.text('Tài khoản'), findsOneWidget);
       expect(find.text('Đăng nhập'), findsOneWidget);
 
-      await t.pageBack();
+      await t.tapBack();
       await _settle(t);
       d.state.bindCloudIdentity(
         uid: 'u_fb_1',
@@ -451,7 +452,7 @@ void main() {
       expect(find.text('Đăng nhập'), findsNothing);
       expect(find.text('Bắt đầu lại'), findsNothing);
 
-      await t.pageBack();
+      await t.tapBack();
       await _settle(t);
 
       // Thẻ Cá nhân trên SpaceHub

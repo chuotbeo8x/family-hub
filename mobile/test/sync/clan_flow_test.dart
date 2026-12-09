@@ -26,6 +26,7 @@ import 'package:family_hub/features/settings/presentation/space_leave_page.dart'
 import 'package:family_hub/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/tap_back.dart';
 
 class _Clock {
   DateTime now = DateTime.utc(2026, 12, 5, 9);
@@ -454,7 +455,7 @@ void main() {
     await _openClanLeavePageFromSettings(t);
     expect(find.widgetWithText(OutlinedButton, 'Rời dòng họ'), findsOneWidget);
     expect(find.text('Xoá họ'), findsNothing);
-    await t.pageBack();
+    await t.tapBack();
     await _settle(t);
 
     // Nếu vào lại bằng mã của họ khi chưa gắn máy (alreadyMember)
@@ -1188,7 +1189,7 @@ void main() {
     await _openClanLeavePageFromSettings(t);
     _expectSingleLineButton(t, 'Xoá họ');
     expect(t.takeException(), isNull);
-    await t.pageBack();
+    await t.tapBack();
     await _settle(t);
 
     // 11d. AccountSyncSection chỉ gắn họ (còn phiên + hết phiên)

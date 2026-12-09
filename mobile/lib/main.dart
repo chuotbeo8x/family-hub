@@ -16,6 +16,7 @@ import 'core/cloud/web_login_client.dart';
 import 'core/cloud/invite_redeem_client.dart';
 import 'core/cloud/sos_alert_service.dart';
 import 'core/cloud/space_membership_client.dart';
+import 'core/l10n/app_locale.dart';
 import 'core/media/cloud_media_service.dart';
 import 'core/media/firebase_storage_backend.dart';
 import 'core/media/media_local_cache.dart';
@@ -871,6 +872,9 @@ class _FamilyHubAppState extends State<FamilyHubApp>
             navigatorKey: _navKey,
             title: 'Gia Ký',
             debugShowCheckedModeBanner: false,
+            locale: kAppLocale,
+            supportedLocales: kAppSupportedLocales,
+            localizationsDelegates: kAppLocalizationsDelegates,
             scrollBehavior: const _HubDesktopScrollBehavior(),
             themeAnimationDuration: Duration.zero,
             theme: _state.isSeniorMode

@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/tap_back.dart';
 
 Future<void> _loadFonts() async {
   final loader = FontLoader(AppTheme.fontFamily);
@@ -146,7 +147,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(PlansModuleView), findsOneWidget);
 
-    await t.pageBack();
+    await t.tapBack();
     await t.pumpAndSettle();
     expect(find.byType(TasksModuleView), findsNothing);
     expect(find.byType(PlansModuleView), findsNothing);

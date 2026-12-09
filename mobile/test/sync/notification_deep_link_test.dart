@@ -24,6 +24,7 @@ import 'package:family_hub/features/vehicles/presentation/vehicle_screens.dart';
 import 'package:family_hub/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/tap_back.dart';
 
 final _emojiRegex = RegExp(
   r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]',
@@ -819,7 +820,7 @@ void main() {
     // 1. getInitialMessage() sau first frame mở đúng InvitationScreen.
     expect(find.byType(InvitationScreen), findsOneWidget);
     expect(find.text('Tiệc tất niên'), findsOneWidget);
-    await t.pageBack();
+    await t.tapBack();
     await _settle(t);
     expect(find.byType(InvitationScreen), findsNothing);
 
@@ -908,7 +909,7 @@ void main() {
     expect(state.currentTabIndex, 2);
     expect(state.activeSpace, AppSpace.personal);
     expect(find.byType(VaultScreen), findsOneWidget);
-    await t.pageBack();
+    await t.tapBack();
     await _settle(t);
 
     // 5. onMessageOpenedApp -> mở đúng cuộc trò chuyện DM.
@@ -922,7 +923,7 @@ void main() {
     });
     await _settle(t);
     expect(find.byType(ConversationScreen), findsOneWidget);
-    await t.pageBack();
+    await t.tapBack();
     await _settle(t);
 
     // 6. Dispose FamilyHubApp: dọn hết subscription & callback, không văng lỗi khi phát lại.
@@ -1428,7 +1429,7 @@ void main() {
     });
     await _settle(t);
     expect(find.byType(TasksModuleView), findsOneWidget);
-    await t.pageBack();
+    await t.tapBack();
     await _settle(t);
 
     // 2. anniversary -> đẩy CalendarScreen lên Navigator.
@@ -1441,7 +1442,7 @@ void main() {
     });
     await _settle(t);
     expect(find.byType(CalendarScreen), findsOneWidget);
-    await t.pageBack();
+    await t.tapBack();
     await _settle(t);
 
     // 3. vault -> đẩy VaultScreen lên Navigator.
@@ -1450,7 +1451,7 @@ void main() {
     );
     await _settle(t);
     expect(find.byType(VaultScreen), findsOneWidget);
-    await t.pageBack();
+    await t.tapBack();
     await _settle(t);
 
     // 4a. vehicle (không có id sẵn) -> đẩy VehiclesView lên Navigator.
@@ -1462,7 +1463,7 @@ void main() {
     });
     await _settle(t);
     expect(find.byType(VehiclesView), findsOneWidget);
-    await t.pageBack();
+    await t.tapBack();
     await _settle(t);
 
     // 4b. vehicle (có id sẵn) -> đẩy VehicleDetailScreen.
@@ -1475,7 +1476,7 @@ void main() {
     await _settle(t);
     expect(find.byType(VehicleDetailScreen), findsOneWidget);
     expect(find.text('Honda Lead'), findsOneWidget);
-    await t.pageBack();
+    await t.tapBack();
     await _settle(t);
 
     expect(t.takeException(), isNull);

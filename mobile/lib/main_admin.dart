@@ -6,6 +6,7 @@ import 'admin/admin_api.dart';
 import 'admin/admin_app.dart';
 import 'core/auth/firebase_auth_service.dart';
 import 'core/cloud/firebase_bootstrap.dart';
+import 'core/l10n/app_locale.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,6 +15,9 @@ Future<void> main() async {
       .catchError((_) => false);
   if (!FirebaseBootstrap.isReady) {
     runApp(const MaterialApp(
+      locale: kAppLocale,
+      supportedLocales: kAppSupportedLocales,
+      localizationsDelegates: kAppLocalizationsDelegates,
       home: Scaffold(
         body: Center(child: Text('Chưa kết nối được Firebase. Tải lại trang.')),
       ),
