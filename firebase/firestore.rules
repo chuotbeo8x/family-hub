@@ -740,6 +740,23 @@ service cloud.firestore {
       );
     }
 
+    function validUserFamilyIds(uid) {
+      let ids = request.resource.data.get('familyIds', null);
+      let active = request.resource.data.get('familyId', null);
+      let prevIds = resource != null ? resource.data.get('familyIds', []) : [];
+      let prevActive = resource != null ? resource.data.get('familyId', null) : null;
+      let known = prevActive is string && prevActive.size() > 0
+        ? prevIds.concat([prevActive])
+        : prevIds;
+      let allowedNew = active is string && active.size() > 0 ? [active] : [];
+      return ids == null || (
+        ids is list
+        && ids.size() <= 20
+        && (active == null || active in ids)
+        && ids.removeAll(known).hasOnly(allowedNew)
+      );
+    }
+
     function validUserClanPointer(uid) {
       let v = request.resource.data.get('clanId', null);
       return v == null || (
@@ -824,8 +841,9 @@ service cloud.firestore {
       // hoặc đổi, để không kẹt nếu quản trị không gian kia đã xoá thành viên.
       allow create, update: if signedIn()
         && uid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['familyId', 'clanId', '_by', '_at'])
+        && request.resource.data.keys().hasOnly(['familyId', 'familyIds', 'clanId', '_by', '_at'])
         && validUserFamilyPointer(uid)
+        && validUserFamilyIds(uid)
         && validUserClanPointer(uid)
         && hasActiveUserSpacePointer();
 

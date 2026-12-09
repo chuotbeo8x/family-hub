@@ -1,0 +1,220 @@
+// Đồng bộ nhiều nhà (DEC-034): tạo 2 nhà -> chuyển qua lại không ghi đè ->
+// đăng xuất -> đăng nhập lại vẫn đủ cả 2 nhà; chặn + báo rõ khi chạm giới hạn
+// hoặc không có quyền tạo thêm.
+import 'package:family_hub/core/auth/auth_service.dart';
+import 'package:family_hub/core/cloud/cloud_scope.dart';
+import 'package:family_hub/core/cloud/usage_limits.dart';
+import 'package:family_hub/core/state/app_state.dart';
+import 'package:family_hub/core/storage/local_database.dart';
+import 'package:family_hub/core/sync/memory_remote_store.dart';
+import 'package:family_hub/core/sync/remote_store.dart';
+import 'package:family_hub/core/theme/app_theme.dart';
+import 'package:family_hub/features/onboarding/presentation/account_identity_sheets.dart';
+import 'package:family_hub/main.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Future<({CloudServices cloud, FamilyHubState state, FakeAuthService auth})>
+    _buildSetup(MemoryBackend backend, [WidgetTester? t]) async {
+  final appStore = MemoryKeyValueStore();
+  final syncStore = MemoryKeyValueStore();
+  final auth = FakeAuthService(
+    fakeGoogleEmail: 'hung@example.com',
+    fakeGoogleName: 'Nguyễn Hùng',
+  );
+  final state = FamilyHubState(storage: appStore);
+  final cloud = await buildCloudServicesWith(
+    state: state,
+    appStore: appStore,
+    syncStore: syncStore,
+    auth: auth,
+    remoteFactory: (id) => MemoryRemoteStore.client(backend, id),
+  );
+  addTearDown(() async {
+    if (t != null) {
+      await t.runAsync(() async {
+        await cloud.clanSync?.stop();
+        await cloud.sync.stop();
+      });
+    } else {
+      await cloud.clanSync?.stop();
+      await cloud.sync.stop();
+    }
+    state.dispose();
+  });
+  return (cloud: cloud, state: state, auth: auth);
+}
+
+void main() {
+  test(
+      'tạo 2 nhà -> chuyển qua lại không ghi đè -> đăng xuất -> đăng nhập lại vẫn đủ 2 nhà',
+      () async {
+    final backend = MemoryBackend();
+    final setup = await _buildSetup(backend);
+    final cloud = setup.cloud;
+    final state = setup.state;
+    final user = await setup.auth.signInWithGoogle();
+
+    // Tạo Nhà 1
+    state.completeOnboardingCreateNew(
+      fullName: 'Nguyễn Hùng',
+      familyName: 'Nhà Nội',
+    );
+    final fid1 = await cloud.family.createFamily(user);
+    state.addTask(HouseholdTask(
+      id: 'task_noi',
+      title: 'Mua hoa cúng nhà nội',
+      assignee: 'Nguyễn Hùng',
+      dueDate: '09/12/2026',
+    ));
+    await cloud.sync.flush();
+
+    // Tạo Nhà 2
+    final fid2 = await cloud.family.createAdditionalFamily(
+      user,
+      name: 'Nhà Ngoại',
+    );
+    expect(fid2, isNot(fid1));
+    expect(state.cloudFamilyId, fid2);
+    expect(state.spaceSettings(AppSpace.family).name, 'Nhà Ngoại');
+    // Dữ liệu nhà 1 không lẫn sang nhà 2.
+    expect(state.tasks.where((x) => x.id == 'task_noi'), isEmpty);
+
+    state.addTask(HouseholdTask(
+      id: 'task_ngoai',
+      title: 'Thăm ông bà ngoại',
+      assignee: 'Nguyễn Hùng',
+      dueDate: '09/12/2026',
+    ));
+    await cloud.sync.flush();
+
+    // Bộ chọn không gian có đủ cả 2 nhà.
+    final famSpaces = state.spacesOfType(AppSpace.family);
+    expect(famSpaces.map((s) => s.id), containsAll([fid1, fid2]));
+
+    // Chuyển lại Nhà 1 -> dữ liệu Nhà 1 còn nguyên vẹn.
+    await cloud.family.switchFamily(user, fid1);
+    expect(state.cloudFamilyId, fid1);
+    expect(state.spaceSettings(AppSpace.family).name, 'Nhà Nội');
+    expect(state.tasks.any((x) => x.id == 'task_noi'), isTrue);
+    expect(state.tasks.any((x) => x.id == 'task_ngoai'), isFalse);
+
+    // Đăng xuất sạch dữ liệu trên máy.
+    await cloud.family.signOutAndClear();
+    expect(state.isCloudBound, isFalse);
+
+    // Đăng nhập lại -> tìm thấy và khôi phục đủ cả 2 nhà!
+    final found = await cloud.family.findFamily(user);
+    expect(found, isNotNull);
+    await cloud.family.enterFamily(user, found!);
+
+    final restoredSpaces = state.spacesOfType(AppSpace.family);
+    expect(restoredSpaces, hasLength(2));
+    expect(restoredSpaces.map((s) => s.id), containsAll([fid1, fid2]));
+    expect(
+      restoredSpaces.map((s) => s.settings.name),
+      containsAll(['Nhà Nội', 'Nhà Ngoại']),
+    );
+
+    // Chuyển sang Nhà 2 sau khi đăng nhập lại -> vẫn đủ dữ liệu Nhà 2.
+    await cloud.family.switchFamily(user, fid2);
+    expect(state.spaceSettings(AppSpace.family).name, 'Nhà Ngoại');
+    expect(state.tasks.any((x) => x.id == 'task_ngoai'), isTrue);
+  });
+
+  testWidgets(
+      'chạm giới hạn 2 nhà (DEC-034): showCreateSpaceSheet chặn và hiện bảng thông báo, không tạo nhà thứ 3',
+      (t) async {
+    final backend = MemoryBackend();
+    late CloudServices cloud;
+    late FamilyHubState state;
+    await t.runAsync(() async {
+      final setup = await _buildSetup(backend, t);
+      cloud = setup.cloud;
+      state = setup.state;
+      final user = await setup.auth.signInWithGoogle();
+      state.completeOnboardingCreateNew(
+        fullName: 'Nguyễn Hùng',
+        familyName: 'Nhà 1',
+      );
+      await cloud.family.createFamily(user);
+      await cloud.family.createAdditionalFamily(user, name: 'Nhà 2');
+      // Server ghi nhận tài khoản đã tạo đủ 2 nhà (mặc định DEC-034 = 2).
+      final writer = MemoryRemoteStore.client(backend, 'srv');
+      await writer.apply([
+        UpsertOp('userUsage', user.uid, {'familiesCreated': 2}),
+      ], deviceId: 'srv');
+    });
+
+    await t.pumpWidget(
+      CloudScope(
+        services: cloud,
+        child: FamilyHubScope(
+          state: state,
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Builder(
+              builder: (ctx) => Scaffold(
+                body: Center(
+                  child: FilledButton(
+                    onPressed: () => showCreateSpaceSheet(ctx, state),
+                    child: const Text('Mở tạo nhà'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await t.tap(find.text('Mở tạo nhà'));
+    await t.pumpAndSettle();
+
+    await t.enterText(find.byType(TextField).first, 'Nhà 3');
+    await t.tap(find.text('Tạo không gian'));
+    for (var i = 0; i < 10; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.pump(const Duration(milliseconds: 50));
+    }
+
+    // Hiện bảng báo giới hạn và KHÔNG tạo thêm nhà thứ 3.
+    expect(find.textContaining('2'), findsWidgets);
+    expect(state.spacesOfType(AppSpace.family), hasLength(2));
+    expect(
+      state.spacesOfType(AppSpace.family).map((s) => s.settings.name),
+      isNot(contains('Nhà 3')),
+    );
+  });
+
+  test(
+      'quản trị hệ thống (sysAdmins) không bị chặn giới hạn 2 nhà, tạo được nhà thứ 3',
+      () async {
+    final backend = MemoryBackend();
+    final setup = await _buildSetup(backend);
+    final cloud = setup.cloud;
+    final state = setup.state;
+    final user = await setup.auth.signInWithGoogle();
+
+    state.completeOnboardingCreateNew(
+      fullName: 'Nguyễn Hùng',
+      familyName: 'Nhà 1',
+    );
+    await cloud.family.createFamily(user);
+    await cloud.family.createAdditionalFamily(user, name: 'Nhà 2');
+
+    final writer = MemoryRemoteStore.client(backend, 'srv');
+    await writer.apply([
+      UpsertOp('userUsage', user.uid, {'familiesCreated': 2}),
+      UpsertOp('sysAdmins', user.uid, {'active': true}),
+    ], deviceId: 'srv');
+
+    final blocked =
+        await cloud.usageLimits!.checkCreateSpace(LimitSpace.family);
+    expect(blocked, isNull);
+
+    await cloud.family.createAdditionalFamily(user, name: 'Nhà 3');
+    expect(state.spacesOfType(AppSpace.family), hasLength(3));
+    expect(state.spaceSettings(AppSpace.family).name, 'Nhà 3');
+  });
+}
