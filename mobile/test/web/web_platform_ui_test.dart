@@ -342,8 +342,8 @@ void main() {
           );
           expect(find.text('Mở két'), findsNothing);
           expect(find.text('Cần quyền Quản trị để mở'), findsNothing);
-          expect(find.text('Bật đồng bộ Két'), findsNothing);
-          expect(find.text('Mở khoá Két đồng bộ'), findsNothing);
+          expect(find.text('Lưu Két lên tài khoản'), findsNothing);
+          expect(find.text('Mở khoá Két trên tài khoản'), findsNothing);
           expect(find.text('Mở két khẩn cấp'), findsNothing);
           expect(find.byIcon(Icons.add_rounded), findsNothing);
           expect(find.byTooltip('Thêm giấy tờ & chụp ảnh'), findsNothing);
@@ -692,8 +692,8 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Bật đồng bộ Két'), findsNothing);
-        expect(find.text('Đồng bộ Két riêng theo tài khoản'), findsNothing);
+        expect(find.text('Lưu Két lên tài khoản'), findsNothing);
+        expect(find.text('Lưu Két riêng theo tài khoản'), findsNothing);
         await tester.tap(find.text('Thử bật sync Két'));
         await tester.pumpAndSettle();
         expect(find.textContaining('Mật khẩu Két'), findsNothing);

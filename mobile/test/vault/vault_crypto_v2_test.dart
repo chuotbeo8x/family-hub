@@ -1140,7 +1140,7 @@ void main() {
       state.lockSecurityNow();
       await tester.pumpAndSettle();
       expect(state.canManageVaultBreakGlass(), isTrue);
-      expect(find.text('Xác thực'), findsOneWidget);
+      expect(find.text('Cần PIN'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Mở két khẩn cấp'));
       await tester.tap(find.text('Mở két khẩn cấp'));
@@ -1148,7 +1148,7 @@ void main() {
 
       // Phải yêu cầu xác thực PIN, không mở thẳng form Ủy quyền khẩn cấp
       expect(find.text('Uỷ quyền khẩn cấp'), findsNothing);
-      expect(find.text('Xác thực mở két khẩn cấp'), findsOneWidget);
+      expect(find.text('Xác nhận mở két khẩn cấp'), findsOneWidget);
       expect(find.text('Mã PIN ứng dụng (4–6 số)'), findsOneWidget);
 
       // Nhập sai PIN -> vẫn khoá

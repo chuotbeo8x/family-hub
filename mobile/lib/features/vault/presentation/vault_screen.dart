@@ -949,7 +949,7 @@ class _VaultScreenState extends State<VaultScreen> {
       final ok = await verifySensitiveAccess(
         context,
         state,
-        title: 'Xác thực mở két khẩn cấp',
+        title: 'Xác nhận mở két khẩn cấp',
         forcePrompt: true,
       );
       if (!mounted || !ok) return;
@@ -1765,7 +1765,7 @@ class _VaultScreenState extends State<VaultScreen> {
                                   grantValid
                                       ? 'Đang bật cho ${grant.grantedToName}'
                                       : (canManageBreakGlass
-                                          ? 'Cần xác thực PIN để cài đặt'
+                                          ? 'Nhập mã PIN để đổi cài đặt'
                                           : 'Chỉ quản trị được cài đặt'),
                                   style: TextStyle(
                                     fontSize: HubFontSize.caption,
@@ -1776,7 +1776,7 @@ class _VaultScreenState extends State<VaultScreen> {
                             ),
                           ),
                           StatusPill(
-                            label: canManageBreakGlass ? 'Xác thực' : 'Quản trị',
+                            label: canManageBreakGlass ? 'Cần PIN' : 'Quản trị',
                             backgroundColor: AppTheme.surfaceSecondary(context),
                             textColor: AppTheme.ink(context),
                           ),

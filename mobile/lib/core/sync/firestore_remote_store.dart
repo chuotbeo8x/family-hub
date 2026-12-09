@@ -216,7 +216,7 @@ class FirestoreRemoteStore
         }
         if (snap.exists) {
           throw const RemotePermissionException(
-            'Bản ghi đã tồn tại trên máy chủ.',
+            'Mục này đã có rồi.',
           );
         }
         tx.set(ref, {

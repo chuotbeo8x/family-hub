@@ -7142,7 +7142,7 @@ Mẹo nhỏ: Chuẩn bị sẵn đĩa, bát, đũa và gia vị chấm ra bàn p
           success: true,
           linkedPersonId: target.id,
           message:
-              'Khớp SĐT xác thực! Đã tự động nhận hồ sơ "${target.fullName}".',
+              'Khớp số điện thoại! Đã tự động nhận hồ sơ "${target.fullName}".',
         );
       }
     }

@@ -2483,7 +2483,7 @@ class SessionExpiredBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Text(
-      'Phiên đăng nhập đã hết, đăng nhập lại',
+      'Bạn cần đăng nhập lại',
       style: TextStyle(
         fontSize: HubFontSize.caption,
         fontWeight: FontWeight.w700,

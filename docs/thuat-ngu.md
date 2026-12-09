@@ -1,4 +1,6 @@
-# Bảng thuật ngữ Gia Ký (bản đề xuất, chờ duyệt)
+# Bảng thuật ngữ Gia Ký
+
+**Đã duyệt 09/12/2026:** người dùng đồng ý toàn bộ đề xuất, kể cả 4 chỗ cần chốt. Chữ trong app đã sửa theo bảng (PR #7). Phần "Ngoại lệ" cuối file ghi các chỗ cố ý giữ nguyên.
 
 Quét ngày 09/12/2026 trên `mobile/lib` và `firebase/functions/src`: 7.937 chỗ có chữ tiếng Việt, 5.359 câu khác nhau. Số "chỗ" bên dưới là số dòng code có từ đó (một câu lặp ở nhiều nơi tính nhiều lần), đủ để thấy từ nào đang chiếm ưu thế.
 
@@ -6,7 +8,6 @@ Quét ngày 09/12/2026 trên `mobile/lib` và `firebase/functions/src`: 7.937 ch
 
 Bảng này nối tiếp bảng thuật ngữ đã chốt ngày 29/11 trong `docs/PATTERNS.md` (Cá nhân · Gia đình · Dòng họ, Gia phả, Quỹ họ, Két giấy tờ, Thành viên, Huỷ/Tuỳ...). Chỗ nào app đang làm trái bảng đó, mình ghi rõ.
 
-**Chưa sửa chữ nào trong code.** Bạn duyệt xong mới sửa theo bảng (việc 3).
 
 ---
 
@@ -255,7 +256,12 @@ Cách xử lý khi làm bản tiếng Anh (việc "để sau" trong giao việc)
 
 ---
 
-## Sau khi duyệt
+## Ngoại lệ: cố ý giữ nguyên khi sửa (09/12/2026)
 
-1. Sửa chữ trong code theo bảng, mỗi khu vực một commit, sửa test tìm theo chữ cho khớp.
-2. Chuyển các dòng đã chốt vào bảng thuật ngữ ở `docs/PATTERNS.md` để chỉ còn một chỗ ghi.
+- **Chữ là dữ liệu đã lưu**, đổi sẽ làm dữ liệu cũ của người dùng lệch: danh mục thu chi "Hóa đơn", "Tu sửa từ đường"; loại việc "Từ đường"; vai trò "Người khởi tạo" lưu trong hồ sơ thành viên; từ khoá "chủ hộ" dùng để đoán quan hệ. Muốn đổi phải có bước chuyển dữ liệu cũ.
+- **Tên riêng:** Thanh Hóa, Khánh Hòa, Hòa Bình, tên sao và mệnh trong Tử vi (Hỏa), "tên húy".
+- **Giấy tờ "Đất từ đường"**: tên loại giấy tờ quen dùng.
+- **Trang quản trị hệ thống**: giữ từ kỹ thuật (máy chủ, deploy, cấu hình) và nhãn "Nhà".
+- **Lỗi nội bộ** người dùng gần như không thấy (lỗi chế độ dùng thử, lỗi mã hoá Két, ghi log): còn chữ "server", "đồng bộ", "xác thực".
+- **Dữ liệu mẫu** (demo): giữ nguyên nội dung, chỉ sửa cách bỏ dấu.
+- **"Đồng bộ Két"** đổi thành "lưu Két lên tài khoản"; trạng thái "đồng bộ" đổi thành "cập nhật"; "trên máy chủ" đổi thành "trên mạng".

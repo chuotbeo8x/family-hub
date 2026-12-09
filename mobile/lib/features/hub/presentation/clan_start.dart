@@ -175,7 +175,7 @@ Future<void> showCreateClanForm(
   await openFullScreenForm(
     context: context,
     title: 'Tạo dòng họ',
-    saveLabel: 'Khởi tạo',
+    saveLabel: 'Tạo',
     accentColor: AppSpace.clan.defaultColor,
     onSave: (pageCtx, setFormState) async {
       if (nameCtrl.text.trim().isEmpty) {

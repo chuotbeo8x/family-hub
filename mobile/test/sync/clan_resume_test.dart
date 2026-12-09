@@ -378,7 +378,7 @@ void main() {
 
       expect(b.state.cloudSessionExpired, isTrue);
       expect(b.clanSync.status.value, SyncStatus.off);
-      expect(find.text('Phiên đăng nhập đã hết, đăng nhập lại'), findsOneWidget);
+      expect(find.text('Bạn cần đăng nhập lại'), findsOneWidget);
 
       // Đăng nhập nhầm tài khoản khác -> vẫn giữ trạng thái hết phiên, không bật clanSync.
       await _await(
@@ -408,7 +408,7 @@ void main() {
 
       expect(b.state.cloudSessionExpired, isTrue);
       expect(b.clanSync.status.value, SyncStatus.off);
-      expect(find.text('Phiên đăng nhập đã hết, đăng nhập lại'), findsOneWidget);
+      expect(find.text('Bạn cần đăng nhập lại'), findsOneWidget);
       await _unmountApp(t);
       await _stop(t, b);
     });

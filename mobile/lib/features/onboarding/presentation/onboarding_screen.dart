@@ -398,7 +398,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           if (mounted) {
             showHubSnackBar(
               context,
-              'Chưa tạo được nhà trên máy chủ. ${cloudErrorMessage(e)}',
+              'Chưa tạo được nhà trên mạng. ${cloudErrorMessage(e)}',
             );
           }
           return;

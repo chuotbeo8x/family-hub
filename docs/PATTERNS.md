@@ -49,9 +49,16 @@ Một vấn đề — một cách giải. Trước khi viết mới, xem bảng 
 | Người trong nhóm | **Thành viên**; "người thân" chỉ trong câu tình cảm | |
 | Phần trong Sổ tay | **Mục** | mô-đun, chức năng |
 | Màn theo tab | **Lịch**, **Hôm nay** | "Tab Lịch" |
-| Bỏ dấu | **Huỷ**, **Tuỳ chọn**, **thuỷ**… (dấu trên chữ cái thứ hai) | Hủy, tùy chọn |
+| Bỏ dấu | **Huỷ**, **Tuỳ chọn**, **thuỷ**, **Xoá**, **Khoá**, **khoẻ**, **uỷ**… (dấu trên chữ cái thứ hai) | Hủy, tùy chọn, Xóa, Khóa |
 | Trả lời lời mời | **Đi dự**, **Chưa chắc**, **Không đi** | RSVP |
 | Mã đăng nhập | **Mã 6 số** | OTP, mã xác thực |
 | Xe, thiết bị | **Phương tiện**, **Gia dụng**; chi phí xe vào danh mục **Xe cộ** | |
+| Quyền (09/12) | **Quản trị**, **Đồng quản trị** (nhà), **Phụ trách chi** (họ), **Thành viên**, **Chỉ xem** | quản trị viên, quản trị viên số, biên tập viên chi, người quản lý |
+| Vào nhóm (09/12) | **Mã mời**; động từ **vào** (vào nhà, vào họ) | tham gia, gia nhập, mã gia đình |
+| Nút sửa, lưu (09/12) | **Sửa**, **Lưu**, **Xong** (bước cuối không có gì để lưu) | Chỉnh sửa, Cập nhật (làm nút) |
+| Nơi thờ, người mất (09/12) | **nhà thờ họ**, **đã khuất** | từ đường (trừ dữ liệu cũ), đã mất |
+| Mạng (09/12) | **trên mạng**, **cập nhật**, **lưu Két lên tài khoản**, **Bạn cần đăng nhập lại** | máy chủ, đồng bộ, phiên, xác thực |
+
+Bảng đầy đủ (số chỗ, lý do, tiếng Anh, khái niệm không dịch thẳng, ngoại lệ): `docs/thuat-ngu.md`.
 
 **Viết hoa:** tiêu đề, tên mục, tên nhóm, nút chỉ viết hoa chữ đầu ("Tài sản & giấy tờ", "Ghi chú nhanh"). Giữ viết hoa cho tên riêng: tên người, địa danh, ngày lễ (Tết Trung Thu, Rằm Tháng Giêng), tiết khí, sao trong Tử vi, "Sổ vàng".

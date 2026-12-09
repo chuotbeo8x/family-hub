@@ -96,7 +96,7 @@ class CloudFunctionsMembershipClient implements SpaceMembershipClient {
       rethrow;
     } on TimeoutException {
       throw const MembershipCallFailureException(
-        'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
+        'Chưa kết nối được. Kiểm tra mạng rồi thử lại.',
         code: 'deadline-exceeded',
       );
     } on FirebaseFunctionsException catch (e) {
@@ -114,7 +114,7 @@ class CloudFunctionsMembershipClient implements SpaceMembershipClient {
         );
       }
       throw const MembershipCallFailureException(
-        'Máy chủ đang gặp sự cố khi xử lý yêu cầu. Thử lại sau.',
+        'Có lỗi xảy ra. Bạn thử lại sau ít phút nhé.',
         code: 'unknown',
       );
     }
@@ -128,7 +128,7 @@ class CloudFunctionsMembershipClient implements SpaceMembershipClient {
       };
     }
     throw const MembershipCallFailureException(
-      'Máy chủ trả về dữ liệu không hợp lệ. Thử lại sau.',
+      'Có lỗi xảy ra. Bạn thử lại sau ít phút nhé.',
       code: 'internal',
     );
   }
@@ -140,18 +140,18 @@ class CloudFunctionsMembershipClient implements SpaceMembershipClient {
       case 'unimplemented':
       case 'not-found':
         return MembershipCallFailureException(
-          'Máy chủ chưa bật tính năng rời hoặc xoá không gian. Cập nhật hoặc thử lại sau.',
+          'Tính năng rời hoặc xoá nhóm chưa sẵn sàng. Bạn thử lại sau nhé.',
           code: e.code,
         );
       case 'unavailable':
       case 'deadline-exceeded':
         return MembershipCallFailureException(
-          'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
+          'Chưa kết nối được. Kiểm tra mạng rồi thử lại.',
           code: e.code,
         );
       case 'unauthenticated':
         return MembershipCallFailureException(
-          'Phiên đăng nhập đã hết. Hãy đăng nhập lại rồi thử lại.',
+          'Bạn cần đăng nhập lại rồi thử lại.',
           code: e.code,
         );
       case 'permission-denied':
@@ -183,7 +183,7 @@ class CloudFunctionsMembershipClient implements SpaceMembershipClient {
         );
       default:
         return MembershipCallFailureException(
-          'Máy chủ đang gặp sự cố khi xử lý yêu cầu. Thử lại sau.',
+          'Có lỗi xảy ra. Bạn thử lại sau ít phút nhé.',
           code: e.code,
         );
     }
@@ -724,7 +724,7 @@ class MemorySpaceMembershipClient implements SpaceMembershipClient {
   @override
   Future<void> deleteMyAccount({required AuthUser user}) async {
     throw const MembershipCallFailureException(
-      'Xoá tài khoản cần kết nối máy chủ thật.',
+      'Xoá tài khoản cần đăng nhập và có mạng.',
       code: 'failed-precondition',
     );
   }

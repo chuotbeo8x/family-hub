@@ -291,7 +291,7 @@ describe('Cloud Functions membership.ts', () => {
   });
 
   describe('Nhóm 1: Quản trị duy nhất gọi rời khi còn người khác nhưng thiếu hoặc sai successorUid', () => {
-    test('leaveFamily từ chối failed-precondition với thông báo yêu cầu chọn người quản lý thay, giữ nguyên dữ liệu', async () => {
+    test('leaveFamily từ chối failed-precondition với thông báo yêu cầu chọn người quản trị thay, giữ nguyên dữ liệu', async () => {
       await seedFamily('F1', 'Nhà 1', [
         { uid: 'u_admin', level: 'admin' },
         { uid: 'u_mem', level: 'member' },
@@ -301,14 +301,14 @@ describe('Cloud Functions membership.ts', () => {
         callLeaveFamily(makeRequest({ familyId: 'F1' }, 'u_admin')),
       ).rejects.toMatchObject({
         code: 'failed-precondition',
-        message: 'Hãy chọn người quản lý thay bạn trước khi rời.',
+        message: 'Hãy chọn người quản trị thay bạn trước khi rời.',
       });
 
       await expect(
         callLeaveFamily(makeRequest({ familyId: 'F1', successorUid: '   ' }, 'u_admin')),
       ).rejects.toMatchObject({
         code: 'failed-precondition',
-        message: 'Hãy chọn người quản lý thay bạn trước khi rời.',
+        message: 'Hãy chọn người quản trị thay bạn trước khi rời.',
       });
 
       // successorUid sai (tự chọn mình, đường dẫn bẩn, hoặc không có trong nhà).
@@ -327,7 +327,7 @@ describe('Cloud Functions membership.ts', () => {
       expect((await db.doc('users/u_admin').get()).data()?.familyId).toBe('F1');
     });
 
-    test('leaveClan từ chối failed-precondition với thông báo yêu cầu chọn người quản lý thay, giữ nguyên dữ liệu', async () => {
+    test('leaveClan từ chối failed-precondition với thông báo yêu cầu chọn người quản trị thay, giữ nguyên dữ liệu', async () => {
       await seedClan('C1', 'Họ 1', [
         { uid: 'u_admin', level: 'admin' },
         { uid: 'u_mgr', level: 'manager' },
@@ -337,7 +337,7 @@ describe('Cloud Functions membership.ts', () => {
         callLeaveClan(makeRequest({ clanId: 'C1' }, 'u_admin')),
       ).rejects.toMatchObject({
         code: 'failed-precondition',
-        message: 'Hãy chọn người quản lý thay bạn trước khi rời.',
+        message: 'Hãy chọn người quản trị thay bạn trước khi rời.',
       });
 
       await expect(
@@ -463,7 +463,7 @@ describe('Cloud Functions membership.ts', () => {
       expect(rejected).toHaveLength(1);
       expect((rejected[0] as PromiseRejectedResult).reason).toMatchObject({
         code: 'failed-precondition',
-        message: 'Hãy chọn người quản lý thay bạn trước khi rời.',
+        message: 'Hãy chọn người quản trị thay bạn trước khi rời.',
       });
 
       const membersSnap = await db.collection('families/F_RACE/members').get();
@@ -490,7 +490,7 @@ describe('Cloud Functions membership.ts', () => {
       expect(rejected).toHaveLength(1);
       expect((rejected[0] as PromiseRejectedResult).reason).toMatchObject({
         code: 'failed-precondition',
-        message: 'Hãy chọn người quản lý thay bạn trước khi rời.',
+        message: 'Hãy chọn người quản trị thay bạn trước khi rời.',
       });
 
       const membersSnap = await db.collection('clans/C_RACE/members').get();
@@ -612,7 +612,7 @@ describe('Cloud Functions membership.ts', () => {
         ),
       ).rejects.toMatchObject({
         code: 'invalid-argument',
-        message: 'Người được chọn quản lý thay không tồn tại trong nhóm.',
+        message: 'Người được chọn quản trị thay không tồn tại trong nhóm.',
       });
       await expect(
         callLeaveFamily(
@@ -620,7 +620,7 @@ describe('Cloud Functions membership.ts', () => {
         ),
       ).rejects.toMatchObject({
         code: 'invalid-argument',
-        message: 'Người được chọn quản lý thay không tồn tại trong nhóm.',
+        message: 'Người được chọn quản trị thay không tồn tại trong nhóm.',
       });
       await expect(
         callLeaveFamily(
@@ -628,7 +628,7 @@ describe('Cloud Functions membership.ts', () => {
         ),
       ).rejects.toMatchObject({
         code: 'invalid-argument',
-        message: 'Người được chọn quản lý thay không tồn tại trong nhóm.',
+        message: 'Người được chọn quản trị thay không tồn tại trong nhóm.',
       });
       expect((await db.doc('families/F_MULTI/members/u_a1').get()).exists).toBe(true);
 
@@ -654,7 +654,7 @@ describe('Cloud Functions membership.ts', () => {
         ),
       ).rejects.toMatchObject({
         code: 'invalid-argument',
-        message: 'Người được chọn quản lý thay không tồn tại trong nhóm.',
+        message: 'Người được chọn quản trị thay không tồn tại trong nhóm.',
       });
       await expect(
         callLeaveClan(
@@ -662,7 +662,7 @@ describe('Cloud Functions membership.ts', () => {
         ),
       ).rejects.toMatchObject({
         code: 'invalid-argument',
-        message: 'Người được chọn quản lý thay không tồn tại trong nhóm.',
+        message: 'Người được chọn quản trị thay không tồn tại trong nhóm.',
       });
 
       // Truyền admin khác làm successorUid -> giữ admin cho u_ca2 và rời.
@@ -902,7 +902,7 @@ describe('Cloud Functions membership.ts', () => {
         }),
       ).rejects.toMatchObject({
         code: 'failed-precondition',
-        message: 'Nhà vẫn còn thành viên khác. Hãy trao quyền quản lý rồi rời nhà.',
+        message: 'Nhà vẫn còn thành viên khác. Hãy trao quyền quản trị rồi rời nhà.',
       });
 
       await expect(
@@ -914,7 +914,7 @@ describe('Cloud Functions membership.ts', () => {
         }),
       ).rejects.toMatchObject({
         code: 'permission-denied',
-        message: 'Chỉ quản trị viên mới được xoá nhà.',
+        message: 'Chỉ quản trị mới được xoá nhà.',
       });
 
       await expect(
@@ -926,7 +926,7 @@ describe('Cloud Functions membership.ts', () => {
         }),
       ).rejects.toMatchObject({
         code: 'permission-denied',
-        message: 'Chỉ quản trị viên mới được xoá nhà.',
+        message: 'Chỉ quản trị mới được xoá nhà.',
       });
 
       await expect(

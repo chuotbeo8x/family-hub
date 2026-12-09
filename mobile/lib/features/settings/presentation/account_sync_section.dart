@@ -21,7 +21,7 @@ const signOutWarning =
     'Đăng xuất chỉ thoát tài khoản trên máy này, không phải rời nhà. '
     'Bạn vẫn là thành viên của nhà, đăng nhập lại là thấy đủ dữ liệu.\n\n'
     'Dữ liệu trên máy này sẽ được dọn đi, dữ liệu của nhà vẫn còn trên '
-    'máy chủ. Nên sao lưu Két giấy tờ trước khi đăng xuất.';
+    'mạng. Nên sao lưu Két giấy tờ trước khi đăng xuất.';
 
 /// Mở trang "Rời hoặc xoá nhà" (L-001: giấu sâu, chỉ mở từ Không gian >
 /// Gia đình).
@@ -67,16 +67,16 @@ String syncStatusText(SyncStatus status, DateTime? lastSyncedAt) {
     case SyncStatus.synced:
       final t = lastSyncedAt?.toLocal();
       return t == null
-          ? 'Đã đồng bộ'
-          : 'Đã đồng bộ lúc ${_two(t.hour)}:${_two(t.minute)}';
+          ? 'Đã cập nhật'
+          : 'Đã cập nhật lúc ${_two(t.hour)}:${_two(t.minute)}';
     case SyncStatus.offline:
       return 'Chưa có mạng, sẽ gửi khi có mạng';
     case SyncStatus.syncing:
-      return 'Đang đồng bộ';
+      return 'Đang cập nhật';
     case SyncStatus.error:
-      return 'Đồng bộ lỗi, thử lại';
+      return 'Chưa cập nhật được, thử lại';
     case SyncStatus.off:
-      return 'Chưa bật đồng bộ';
+      return 'Chưa lưu lên mạng';
   }
 }
 
@@ -233,7 +233,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           HubButton(
-            label: 'Đưa sổ này lên máy chủ',
+            label: 'Đưa sổ này lên mạng',
             icon: Icons.cloud_upload_rounded,
             expand: true,
             size: HubButtonSize.lg,
@@ -257,7 +257,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
           await cloud.family.createFamily(user);
           if (!mounted) return;
           unawaited(requestNotificationPermissionAfterCloudJoin(cloud, state));
-          _snack('Đã đưa sổ lên máy chủ.');
+          _snack('Đã đưa sổ lên mạng.');
         } catch (e) {
           _snack(cloudErrorMessage(e));
         }
@@ -680,7 +680,7 @@ class _AccountSyncSectionState extends State<AccountSyncSection> {
               const SizedBox(width: HubSpacing.xs),
               Expanded(
                 child: Text(
-                  'Phiên đăng nhập đã hết, đăng nhập lại',
+                  'Bạn cần đăng nhập lại',
                   style: TextStyle(
                     fontSize: HubFontSize.small,
                     fontWeight: FontWeight.w600,

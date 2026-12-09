@@ -303,7 +303,7 @@ void _expectSingleLineButton(WidgetTester t, String label) {
 
 void main() {
   testWidgets(
-      '1. Lập họ từ Cài đặt -> Không gian -> Dòng họ: tạo trên máy rồi bấm "Lập dòng họ trên máy chủ"',
+      '1. Lập họ từ Cài đặt -> Không gian -> Dòng họ: tạo trên máy rồi bấm "Lập dòng họ trên mạng"',
       (t) async {
     final clock = _Clock();
     final backend = MemoryBackend(clock: clock.call);
@@ -314,10 +314,10 @@ void main() {
 
     await _pumpSettingsClanTab(t, a);
     expect(find.byType(ClanCloudSection), findsOneWidget);
-    expect(find.text('Dòng họ trên máy chủ'), findsOneWidget);
-    expect(find.text('Lập dòng họ trên máy chủ'), findsOneWidget);
+    expect(find.text('Dòng họ trên mạng'), findsOneWidget);
+    expect(find.text('Lập dòng họ trên mạng'), findsOneWidget);
 
-    await _tapText(t, 'Lập dòng họ trên máy chủ');
+    await _tapText(t, 'Lập dòng họ trên mạng');
 
     expect(a.state.isClanCloudBound, isTrue);
     final cid = a.state.cloudClanId!;
@@ -327,7 +327,7 @@ void main() {
     expect(serverClan!['name'], 'Họ Lê làng Đông');
     expect(find.text('Họ Lê làng Đông'), findsWidgets);
     expect(find.text('Quản trị'), findsWidgets);
-    expect(find.textContaining('Đã đồng bộ'), findsOneWidget);
+    expect(find.textContaining('Đã cập nhật'), findsOneWidget);
     expect(find.text('Tạo mã mời họ'), findsOneWidget);
     // Nút Xoá họ không còn trong ClanCloudSection, chỉ ở trang riêng.
     expect(find.text('Xoá họ'), findsNothing);
@@ -347,8 +347,8 @@ void main() {
     await _pumpApp(t, a);
     await _openSettingsClanTabFromApp(t);
 
-    expect(find.text('Đăng nhập để đồng bộ dòng họ'), findsNothing);
-    expect(find.text('Lập dòng họ trên máy chủ'), findsNothing);
+    expect(find.text('Đăng nhập để dùng dòng họ trên mạng'), findsNothing);
+    expect(find.text('Lập dòng họ trên mạng'), findsNothing);
     expect(find.text('Vào họ bằng mã mời'), findsOneWidget);
 
     await _tapText(t, 'Tạo dòng họ mới');
@@ -356,7 +356,7 @@ void main() {
       find.widgetWithText(TextField, 'Tên dòng họ'),
       'Họ Nguyễn Hữu',
     );
-    await _tapText(t, 'Khởi tạo');
+    await _tapText(t, 'Tạo');
 
     expect(a.state.hasClan, isTrue);
     expect(a.state.isClanCloudBound, isTrue);
@@ -419,8 +419,8 @@ void main() {
     addTearDown(() => _stop(t, b));
 
     await _pumpSettingsClanTab(t, b);
-    expect(find.text('Đăng nhập để đồng bộ dòng họ'), findsOneWidget);
-    await _tapText(t, 'Đăng nhập để đồng bộ dòng họ');
+    expect(find.text('Đăng nhập để dùng dòng họ trên mạng'), findsOneWidget);
+    await _tapText(t, 'Đăng nhập để dùng dòng họ trên mạng');
     await _tapText(t, 'Tiếp tục với Google');
 
     expect(find.text('Vào họ bằng mã mời'), findsOneWidget);
@@ -511,7 +511,7 @@ void main() {
     // Lỗi thường (không phải quyền) -> hiện "Đồng bộ lỗi, thử lại"
     a.clanSync.reportLateError(StateError('boom'));
     await _settle(t);
-    expect(find.text('Đồng bộ lỗi, thử lại'), findsOneWidget);
+    expect(find.text('Chưa cập nhật được, thử lại'), findsOneWidget);
     expect(find.text('Thử lại'), findsOneWidget);
 
     // Đang chờ mạng (offline) -> hiện "Chưa có mạng, sẽ gửi khi có mạng" + "Thử lại"
@@ -675,7 +675,7 @@ void main() {
     await _await(t, d.auth.signOut());
     await _await(t, d.clanSync.stop());
     await _settle(t);
-    expect(find.text('Phiên đăng nhập đã hết, đăng nhập lại'), findsOneWidget);
+    expect(find.text('Bạn cần đăng nhập lại'), findsOneWidget);
     expect(find.text('Đăng nhập lại'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Đăng xuất'), findsOneWidget);
     expect(find.text('Đăng nhập'), findsNothing);
@@ -684,7 +684,7 @@ void main() {
     // họ, dòng Rời hoặc xoá dòng họ, Thử lại
     d.state.setCloudSessionExpired(true);
     await _pumpSettingsClanTab(t, d);
-    expect(find.text('Phiên đăng nhập đã hết, đăng nhập lại'), findsOneWidget);
+    expect(find.text('Bạn cần đăng nhập lại'), findsOneWidget);
     expect(find.text('Đăng nhập lại'), findsOneWidget);
     expect(find.text('Tạo mã mời họ'), findsNothing);
     expect(find.text('Rời dòng họ'), findsNothing);
@@ -781,7 +781,7 @@ void main() {
     // ClanCloudSection ở Dùng thử: không có nút lập/vào họ server, có nút Thoát dùng thử
     await _pumpSettingsClanTab(t, d);
     expect(find.textContaining('Đang ở bản Dùng thử.'), findsOneWidget);
-    expect(find.text('Lập dòng họ trên máy chủ'), findsNothing);
+    expect(find.text('Lập dòng họ trên mạng'), findsNothing);
     expect(find.text('Vào họ bằng mã mời'), findsNothing);
     expect(find.text('Thoát dùng thử'), findsOneWidget);
 
@@ -1168,14 +1168,14 @@ void main() {
     final d = _Device(backend, 'A', clock)..withLocalBook(fullName: 'Ông A');
     addTearDown(() => _stop(t, d));
     await _pumpSettingsClanTab(t, d, size: phoneSize, textScale: 1.6, senior: true);
-    _expectSingleLineButton(t, 'Đăng nhập để đồng bộ dòng họ');
+    _expectSingleLineButton(t, 'Đăng nhập để dùng dòng họ trên mạng');
     expect(t.takeException(), isNull);
 
     // 11b. Đã đăng nhập, có họ cục bộ
     final u = await _await(t, d.auth.signInWithGoogle());
     d.state.createClan(name: 'Họ Đặng');
     await _settle(t);
-    _expectSingleLineButton(t, 'Lập dòng họ trên máy chủ');
+    _expectSingleLineButton(t, 'Lập dòng họ trên mạng');
     _expectSingleLineButton(t, 'Vào họ bằng mã mời');
     expect(t.takeException(), isNull);
 
@@ -1373,9 +1373,9 @@ void main() {
 
     // 13a. ClanCloudSection hiện banner "Đăng nhập lại" (không hiện "Đăng nhập để đồng bộ dòng họ").
     await _pumpSettingsClanTab(t, b);
-    expect(find.text('Phiên đăng nhập đã hết, đăng nhập lại'), findsOneWidget);
+    expect(find.text('Bạn cần đăng nhập lại'), findsOneWidget);
     expect(find.text('Đăng nhập lại'), findsOneWidget);
-    expect(find.text('Đăng nhập để đồng bộ dòng họ'), findsNothing);
+    expect(find.text('Đăng nhập để dùng dòng họ trên mạng'), findsNothing);
 
     // Thử đăng nhập nhầm tài khoản khác -> bị chặn ở reSignInExpiredSession.
     await _tapText(t, 'Đăng nhập lại');
@@ -1480,7 +1480,7 @@ void main() {
 
     pendingSheet.completeError(
       const InviteCallFailureException(
-        'Máy chủ chưa bật tính năng kiểm tra mã mời. Cập nhật hoặc thử lại sau.',
+        'Tính năng mã mời chưa sẵn sàng. Bạn thử lại sau nhé.',
         code: 'unimplemented',
       ),
     );
@@ -1488,7 +1488,7 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(
       find.text(
-        'Máy chủ chưa bật tính năng kiểm tra mã mời. Cập nhật hoặc thử lại sau.',
+        'Tính năng mã mời chưa sẵn sàng. Bạn thử lại sau nhé.',
       ),
       findsOneWidget,
     );
@@ -1513,14 +1513,14 @@ void main() {
 
     pendingForm.completeError(
       const InviteCallFailureException(
-        'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.',
+        'Chưa kết nối được. Kiểm tra mạng rồi thử lại.',
         code: 'deadline-exceeded',
       ),
     );
     await _settle(t);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(
-      find.text('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'),
+      find.text('Chưa kết nối được. Kiểm tra mạng rồi thử lại.'),
       findsOneWidget,
     );
     expect(d.state.isClanCloudBound, isFalse);
@@ -1530,14 +1530,14 @@ void main() {
     // Thử tiếp lỗi internal ngay trên form đang mở vẫn hoạt động bình thường.
     scripted.onRedeemClan = () => Future.error(
           const InviteCallFailureException(
-            'Máy chủ đang gặp sự cố khi kiểm tra mã mời. Thử lại sau.',
+            'Chưa kiểm tra được mã mời. Bạn thử lại sau ít phút nhé.',
             code: 'internal',
           ),
         );
     await _tapText(t, 'Vào họ');
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(
-      find.text('Máy chủ đang gặp sự cố khi kiểm tra mã mời. Thử lại sau.'),
+      find.text('Chưa kiểm tra được mã mời. Bạn thử lại sau ít phút nhé.'),
       findsOneWidget,
     );
     expect(d.state.isClanCloudBound, isFalse);

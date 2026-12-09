@@ -62,7 +62,7 @@ const String authNetworkMessage = 'Chưa có mạng. Kết nối rồi thử l�
 const String setPasswordNoEmailMessage =
     'Tài khoản này không có email nên không đặt mật khẩu được.';
 const String setPasswordAlreadyMessage = 'Tài khoản đã có mật khẩu rồi.';
-const String authNotReadyMessage = 'Chưa kết nối được máy chủ. Thử lại sau.';
+const String authNotReadyMessage = 'Chưa kết nối được. Kiểm tra mạng rồi thử lại.';
 
 /// Maps a Firebase Auth error code to a plain Vietnamese message.
 String mapFirebaseAuthCode(String code) {
