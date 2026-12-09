@@ -1136,7 +1136,7 @@ class SpaceSettings {
         AppSpace.personal: const SpaceSettings(
           space: AppSpace.personal,
           name: 'Sổ Cá Nhân',
-          subtitle: 'Thu chi riêng, sức khỏe, giấy tờ cá nhân',
+          subtitle: 'Thu chi riêng, sức khoẻ, giấy tờ cá nhân',
           accentColorValue: 0xFF059669,
           monthlyBudget: 0,
           billingCutoffDay: 1,
@@ -1217,7 +1217,7 @@ class SpaceSettings {
         AppSpace.personal: const SpaceSettings(
           space: AppSpace.personal,
           name: 'Sổ Cá Nhân',
-          subtitle: 'Thu chi riêng, sức khỏe, giấy tờ cá nhân',
+          subtitle: 'Thu chi riêng, sức khoẻ, giấy tờ cá nhân',
           accentColorValue: 0xFF059669,
           monthlyBudget: 8000000,
           billingCutoffDay: 1,
@@ -1440,7 +1440,7 @@ extension CalendarSourceTypeX on CalendarSourceType {
       case CalendarSourceType.finance:
         return 'Tài chính';
       case CalendarSourceType.health:
-        return 'Sức khỏe';
+        return 'Sức khoẻ';
       case CalendarSourceType.education:
         return 'Học tập';
       case CalendarSourceType.vehicle:

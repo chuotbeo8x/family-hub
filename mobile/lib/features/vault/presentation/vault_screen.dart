@@ -205,11 +205,11 @@ class _VaultScreenState extends State<VaultScreen> {
     final ok = await verifySensitiveAccess(
       context,
       state,
-      title: 'Mở khóa két giấy tờ',
+      title: 'Mở khoá két giấy tờ',
     );
     if (!mounted || !ok) return;
-    state.logVaultAudit('Mở khóa két giấy tờ');
-    showHubSnackBar(context, 'Đã mở khóa Két giấy tờ.');
+    state.logVaultAudit('Mở khoá két giấy tờ');
+    showHubSnackBar(context, 'Đã mở khoá Két giấy tờ.');
   }
 
   Future<void> _showDocumentEditorDialog(
@@ -242,7 +242,7 @@ class _VaultScreenState extends State<VaultScreen> {
       title: existing == null ? 'Thêm giấy tờ mới' : 'Chỉnh sửa giấy tờ',
       saveLabel: 'Lưu bảo mật',
       accentColor: AppTheme.accentIndigo,
-      deleteLabel: 'Xóa vĩnh viễn giấy tờ này',
+      deleteLabel: 'Xoá vĩnh viễn giấy tờ này',
       onDelete: existing == null
           ? null
           : () => state.removeVaultDocument(existing.id),
@@ -830,13 +830,13 @@ class _VaultScreenState extends State<VaultScreen> {
                       child: OutlinedButton.icon(
                         style: hubDangerOutlinedStyle(ctx),
                         icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                        label: hubButtonLabel('Xóa vĩnh viễn'),
+                        label: hubButtonLabel('Xoá vĩnh viễn'),
                         onPressed: () async {
                           final ok = await confirmDeleteDialog(
                             ctx,
-                            title: 'Xóa vĩnh viễn giấy tờ?',
+                            title: 'Xoá vĩnh viễn giấy tờ?',
                             message: 'Xoá "${item.title}" và ảnh kèm theo.',
-                            confirmLabel: 'Xóa vĩnh viễn',
+                            confirmLabel: 'Xoá vĩnh viễn',
                           );
                           if (!ok) return;
                           await state.removeVaultDocument(item.id);
@@ -968,7 +968,7 @@ class _VaultScreenState extends State<VaultScreen> {
 
     await openFullScreenForm(
       context: context,
-      title: 'Ủy quyền khẩn cấp',
+      title: 'Uỷ quyền khẩn cấp',
       saveLabel: 'Cập nhật',
       accentColor: AppTheme.loveRose,
       onSave: (pageCtx, setFormState) {
@@ -1006,7 +1006,7 @@ class _VaultScreenState extends State<VaultScreen> {
             HubMemberPicker(
               state: state,
               space: AppSpace.family,
-              label: 'Người thân được ủy quyền',
+              label: 'Người thân được uỷ quyền',
               selectedIds: delegateIds,
               fallbackSelectedText: delegateName,
               onSelected: (picked) {
@@ -1307,9 +1307,9 @@ class _VaultScreenState extends State<VaultScreen> {
                   onPressed: () async {
                     final ok = await confirmDeleteDialog(
                       context,
-                      title: 'Xóa vĩnh viễn giấy tờ?',
+                      title: 'Xoá vĩnh viễn giấy tờ?',
                       message: 'Xoá "${item.title}" và ảnh kèm theo.',
-                      confirmLabel: 'Xóa vĩnh viễn',
+                      confirmLabel: 'Xoá vĩnh viễn',
                     );
                     if (!ok || !mounted) return;
                     _decryptGen++;
@@ -1385,12 +1385,12 @@ class _VaultScreenState extends State<VaultScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: HubSpacing.sm),
                   ),
                   icon: const Icon(Icons.lock_rounded, size: 16),
-                  label: const Text('Khóa'),
+                  label: const Text('Khoá'),
                   onPressed: () {
                     HubHaptics.light();
                     _decryptGen++;
                     _wipeDecryptedBuffers();
-                    state.logVaultAudit('Khóa két giấy tờ');
+                    state.logVaultAudit('Khoá két giấy tờ');
                     state.lockSecurityNow();
                   },
                 ),
@@ -1666,7 +1666,7 @@ class _VaultScreenState extends State<VaultScreen> {
                                 const SizedBox(height: HubSpacing.md),
                                 StatusPill(
                                   label: canAccessVault
-                                      ? 'KHÓA BẢO MẬT RIÊNG TƯ'
+                                      ? 'KHOÁ BẢO MẬT RIÊNG TƯ'
                                       : 'GIỚI HẠN QUYỀN TRUY CẬP',
                                   backgroundColor: canAccessVault
                                       ? const Color(0x2210B981)

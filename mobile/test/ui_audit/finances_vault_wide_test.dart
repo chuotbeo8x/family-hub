@@ -321,13 +321,13 @@ void main() {
     // Xoá giấy tờ có xác nhận -> fallback sạch
     await t.tap(find.text('Xoá'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Xóa vĩnh viễn'));
+    await t.tap(find.text('Xoá vĩnh viễn'));
     await t.pumpAndSettle();
     expect(find.text('Sổ Đỏ Nhà Đất Thổ Cư Căn hộ A12'), findsNothing);
     expect(t.takeException(), isNull);
 
     // Khoá két không lỗi
-    await t.tap(find.text('Khóa'));
+    await t.tap(find.text('Khoá'));
     await t.pumpAndSettle();
     expect(state.isSecuritySessionUnlocked, isFalse);
     expect(find.text('Mở két'), findsOneWidget);

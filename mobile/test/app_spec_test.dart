@@ -545,15 +545,15 @@ void main() {
       // Delete removes the article at once and offers "Hoàn tác"
       // (no "are you sure?" dialog); Hoàn tác brings it back.
       final before = state.heritageArticles.length;
-      await tester.scrollUntilVisible(find.text('Xóa bài viết này'), 300,
+      await tester.scrollUntilVisible(find.text('Xoá bài viết này'), 300,
           scrollable: find
               .descendant(
                   of: find.byType(ListView).first,
                   matching: find.byType(Scrollable))
               .first);
-      await tester.ensureVisible(find.text('Xóa bài viết này'));
+      await tester.ensureVisible(find.text('Xoá bài viết này'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Xóa bài viết này'));
+      await tester.tap(find.text('Xoá bài viết này'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(state.heritageArticles.length, before - 1);
@@ -583,13 +583,13 @@ void main() {
       await tester.pumpAndSettle();
 
       // Sensitive seed note is masked and secret password is NOT exposed in list
-      expect(find.text('Mật Khẩu Wifi & Khóa Cửa Thông Minh'), findsOneWidget);
+      expect(find.text('Mật Khẩu Wifi & Khoá Cửa Thông Minh'), findsOneWidget);
       expect(find.text('Nhạy cảm'), findsOneWidget);
       expect(find.text('•••••••• • Chạm để mở'), findsOneWidget);
       expect(find.textContaining('HungMai2026@'), findsNothing);
 
       // Tap sensitive note -> prompts Method A App PIN dialog (biometrics unsupported in test)
-      await tester.tap(find.text('Mật Khẩu Wifi & Khóa Cửa Thông Minh'));
+      await tester.tap(find.text('Mật Khẩu Wifi & Khoá Cửa Thông Minh'));
       await tester.pumpAndSettle();
       expect(find.text('Mở ghi chú nhạy cảm'), findsOneWidget);
 
@@ -597,7 +597,7 @@ void main() {
       await tester.enterText(find.byType(TextField).last, '1234');
       await tester.tap(find.text('Xác nhận'));
       await tester.pumpAndSettle();
-      expect(find.text('Đã mở khóa'), findsOneWidget);
+      expect(find.text('Đã mở khoá'), findsOneWidget);
       expect(find.textContaining('HungMai2026@'), findsOneWidget);
       expect(state.isSecuritySessionUnlocked, isTrue);
     });

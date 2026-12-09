@@ -313,7 +313,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
                         child: OutlinedButton.icon(
                           style: hubDangerOutlinedStyle(ctx),
                           icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                          label: hubButtonLabel('Xóa'),
+                          label: hubButtonLabel('Xoá'),
                           onPressed: () async {
                             deleteWithUndo(
                               ctx,
@@ -364,7 +364,7 @@ class _FinancesScreenState extends State<FinancesScreen> {
       context: context,
       title: existing == null ? 'Thêm thu / chi' : 'Chỉnh sửa giao dịch',
       accentColor: AppTheme.primaryEmeraldDark,
-      deleteLabel: existing != null ? 'Xóa giao dịch này' : null,
+      deleteLabel: existing != null ? 'Xoá giao dịch này' : null,
       onDelete:
           existing != null ? () => state.removeExpense(existing.id) : null,
       onSave: (pageCtx, _) {

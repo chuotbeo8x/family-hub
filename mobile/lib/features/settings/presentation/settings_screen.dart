@@ -968,7 +968,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: HubSpacing.xs),
               HubChoiceChips<int>(
-                label: 'Tự khóa sau',
+                label: 'Tự khoá sau',
                 value: cfg.autoLockMinutes,
                 options: const [
                   HubSelectOption(value: 0, label: 'Ngay lập tức'),
@@ -1394,7 +1394,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: HubSpacing.md),
-        const SectionHeader(title: 'Liên hệ khẩn cấp & Ủy quyền'),
+        const SectionHeader(title: 'Liên hệ khẩn cấp & Uỷ quyền'),
         const SizedBox(height: HubSpacing.xs),
         SoftSurfaceCard(
           padding: const EdgeInsets.all(HubSpacing.md),
@@ -1431,7 +1431,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     size: 42,
                   ),
                   title: const Text(
-                    'Người thân được ủy quyền mở Két giấy tờ',
+                    'Người thân được uỷ quyền mở Két giấy tờ',
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: HubFontSize.small),
                   ),
                   subtitle: Text(
@@ -2718,7 +2718,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     openFullScreenForm(
       context: context,
       title: canManageBreakGlass
-          ? 'Khẩn cấp & Ủy quyền Két'
+          ? 'Khẩn cấp & Uỷ quyền Két'
           : 'Thông tin khẩn cấp',
       saveLabel: 'Lưu',
       accentColor: AppTheme.loveRose,
@@ -2926,12 +2926,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (canManageBreakGlass) ...[
           const SizedBox(height: HubSpacing.md),
           HubFormSection(
-            title: 'Ủy quyền mở Két giấy tờ khi khẩn cấp',
+            title: 'Uỷ quyền mở Két giấy tờ khi khẩn cấp',
             children: [
               HubMemberPicker(
                 state: state,
                 space: AppSpace.family,
-                label: 'Người thân được ủy quyền',
+                label: 'Người thân được uỷ quyền',
                 selectedIds: delegateIds,
                 fallbackSelectedText: delegateName,
                 onSelected: (picked) {
@@ -3259,7 +3259,7 @@ void showSpaceMemberEditor(
     title: existing == null ? 'Thêm thành viên' : 'Sửa thành viên',
     saveLabel: 'Lưu',
     accentColor: state.spaceSettings(space).accentColor,
-    deleteLabel: 'Xóa thành viên này',
+    deleteLabel: 'Xoá thành viên này',
     onDelete: !canRemove
         ? null
         : () => state.removeSpaceMember(space, existing.id),

@@ -456,13 +456,13 @@ void main() {
         );
         await tester.pumpAndSettle();
         await tester.scrollUntilVisible(
-          find.text('Liên hệ khẩn cấp & Ủy quyền'),
+          find.text('Liên hệ khẩn cấp & Uỷ quyền'),
           300,
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pumpAndSettle();
         expect(
-          find.text('Người thân được ủy quyền mở Két giấy tờ'),
+          find.text('Người thân được uỷ quyền mở Két giấy tờ'),
           findsNothing,
         );
 

@@ -184,7 +184,7 @@ class HubDatePickerField extends StatelessWidget {
                               onChanged('');
                               Navigator.of(ctx).pop();
                             },
-                            child: const Text('Xóa ngày'),
+                            child: const Text('Xoá ngày'),
                           ),
                         ),
                         const SizedBox(width: HubSpacing.xs),

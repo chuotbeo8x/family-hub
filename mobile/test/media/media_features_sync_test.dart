@@ -1252,8 +1252,8 @@ void main() {
         await _awaitFuture(t, cloud.sync.start(familyId: fid));
         await t.tap(find.text('Mở bài viết'));
         await _settle(t);
-        await t.ensureVisible(find.text('Xóa bài viết này'));
-        await t.tap(find.text('Xóa bài viết này'));
+        await t.ensureVisible(find.text('Xoá bài viết này'));
+        await t.tap(find.text('Xoá bài viết này'));
         await _settle(t);
         expect(
           state.heritageArticles.any((a) => a.id == 'her_local'),
@@ -1276,9 +1276,9 @@ void main() {
         deleteOps.clear();
         await t.tap(find.text('Mở bài viết'));
         await _settle(t);
-        await t.ensureVisible(find.text('Xóa bài viết này'));
+        await t.ensureVisible(find.text('Xoá bài viết này'));
         await t.pumpAndSettle();
-        await t.tap(find.text('Xóa bài viết này'));
+        await t.tap(find.text('Xoá bài viết này'));
         await t.pump();
         expect(
           state.heritageArticles.any((a) => a.id == 'her_local'),

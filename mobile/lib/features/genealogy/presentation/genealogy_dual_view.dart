@@ -1044,7 +1044,7 @@ class _GenealogyDualViewState extends State<GenealogyDualView> {
           if (!ctx.mounted) return;
           final ok = await confirmDeleteDialog(
             ctx,
-            title: 'Xóa hồ sơ thành viên?',
+            title: 'Xoá hồ sơ thành viên?',
             message: 'Xoá "${member.name}" khỏi gia phả? Không hoàn tác được.',
           );
           if (!ok) return;

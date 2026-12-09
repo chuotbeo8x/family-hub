@@ -400,7 +400,7 @@ class HeritageModuleView extends StatefulWidget {
       title: existing == null ? 'Viết bài Nếp Nhà mới' : 'Chỉnh sửa bài viết',
       saveLabel: 'Lưu bài',
       accentColor: AppTheme.primaryAmberDark,
-      deleteLabel: 'Xóa bài viết này',
+      deleteLabel: 'Xoá bài viết này',
       onDelete: (existing == null || !state.canDeleteRecords(spaceOwner) || !state.canEditHeritage(spaceOwner))
           ? null
           : () => state.removeHeritageArticle(existing.id),
@@ -1068,7 +1068,7 @@ class _HeritageArticleReaderPageState extends State<HeritageArticleReaderPage> {
         if (found.isEmpty) {
           return Scaffold(
             appBar: AppBar(title: const Text('Nếp nhà')),
-            body: const Center(child: Text('Bài viết đã được xóa.')),
+            body: const Center(child: Text('Bài viết đã được xoá.')),
           );
         }
         final article = found.first;
@@ -1202,7 +1202,7 @@ class _HeritageArticleReaderBodyState extends State<HeritageArticleReaderBody> {
             .where((a) => a.id == widget.articleId)
             .toList();
         if (found.isEmpty) {
-          return const Center(child: Text('Bài viết đã được xóa.'));
+          return const Center(child: Text('Bài viết đã được xoá.'));
         }
         final article = found.first;
         final authorName =
@@ -1391,7 +1391,7 @@ class _HeritageArticleReaderBodyState extends State<HeritageArticleReaderBody> {
                   minimumSize: const Size(double.infinity, 48),
                 ),
                 icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                label: const Text('Xóa bài viết này'),
+                label: const Text('Xoá bài viết này'),
                 onPressed: () async {
                   deleteWithUndo(
                     context,

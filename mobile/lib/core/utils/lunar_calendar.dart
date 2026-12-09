@@ -492,7 +492,7 @@ class VietnameseLunarCalendar {
         markers.add(const VietnameseCalendarMarker(
           id: 'lunar_tet_3',
           title: 'Mùng 3 Tết Nguyên Đán',
-          subtitle: 'Lễ hóa vàng & chúc Tết thầy cô',
+          subtitle: 'Lễ hoá vàng & chúc Tết thầy cô',
           kind: CulturalMarkerKind.lunarHoliday,
           heritageKeyword: 'Tết',
         ));
@@ -607,7 +607,7 @@ class VietnameseLunarCalendar {
         subtitle: isThanhMinh
             ? 'Dịp tảo mộ, thăm viếng mộ phần tổ tiên dòng họ'
             : (isSeasonalShift
-                ? 'Thời điểm giao mùa — chú ý giữ gìn sức khỏe cho ông bà, cha mẹ'
+                ? 'Thời điểm giao mùa — chú ý giữ gìn sức khoẻ cho ông bà, cha mẹ'
                 : 'Ngày khởi đầu Tiết $termStart trong 24 Tiết Khí'),
         kind: CulturalMarkerKind.solarTerm,
         heritageKeyword: isThanhMinh ? 'Giỗ' : null,
@@ -680,7 +680,7 @@ class VietnameseLunarCalendar {
       '1/10': const VietnameseCalendarMarker(
         id: 'sol_1_10',
         title: 'Ngày Quốc tế Người cao tuổi (1/10)',
-        subtitle: 'Gọi điện hỏi thăm sức khỏe Ông Bà, Bố Mẹ',
+        subtitle: 'Gọi điện hỏi thăm sức khoẻ Ông Bà, Bố Mẹ',
         kind: CulturalMarkerKind.solarHoliday,
         careAudience: 'parents_elders',
       ),
