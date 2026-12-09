@@ -687,4 +687,106 @@ describe('Cloud Functions daily_reminders.ts', () => {
     expect(annivMsg?.tokens).toEqual(['tok_u2_anniv_only']);
     expect(vehMsg?.tokens).toEqual(['tok_u1_veh_only']);
   });
+
+  test('chỉ đọc mục đến hạn hôm nay, không quét cả nhóm clanPersons/customEvents/vehicles', async () => {
+    // Quét cả nhóm (collectionGroup(...).get() không lọc) sẽ ném lỗi.
+    const strictDb = new Proxy(db, {
+      get(target, prop) {
+        if (prop === 'collectionGroup') {
+          return (group: string) => {
+            const cg = target.collectionGroup(group);
+            cg.get = () => {
+              throw new Error(`quét cả nhóm ${group}`);
+            };
+            return cg;
+          };
+        }
+        const v = Reflect.get(target, prop, target);
+        return typeof v === 'function' ? v.bind(target) : v;
+      },
+    }) as Firestore;
+
+    const addMember = async (path: string, uid: string, token: string) => {
+      await db.doc(`${path}/members/${uid}`).set({ level: 'admin' });
+      await db.doc(`users/${uid}/devices/d1`).set({
+        fcmToken: token,
+        platform: 'android',
+        notifyAnniversary: true,
+        notifyBillsAndVehicles: true,
+      });
+    };
+
+    // Ngày chạy 05/05/2027 = 29/3 âm, tháng 3 âm năm 2027 thiếu (29 ngày).
+    await addMember('clans/C9', 'u9', 'tok9');
+    await db.doc('clans/C9/clanPersons/p30').set({
+      name: 'Giỗ ba mươi',
+      isAlive: false,
+      deathLunarDay: 30,
+      deathLunarMonth: 3,
+    });
+    await db.doc('clans/C9/clanPersons/p_khac').set({
+      name: 'Giỗ tháng khác',
+      isAlive: false,
+      deathLunarDay: 15,
+      deathLunarMonth: 7,
+    });
+
+    // Họ C8 nhắc trước 5 ngày (số không có trong app): 10/05/2027 = 5/4 âm.
+    await addMember('clans/C8', 'u8', 'tok8');
+    await db.doc('clans/C8/spaceSettings/value').set({
+      value: { anniversaryRemindDaysBefore: 5 },
+    });
+    await db.doc('clans/C8/clanPersons/p5').set({
+      name: 'Nhắc trước năm ngày',
+      isAlive: false,
+      deathLunarDay: 5,
+      deathLunarMonth: 4,
+    });
+    // Họ C7 mặc định 3 ngày: cùng ngày giỗ thì chưa nhắc.
+    await addMember('clans/C7', 'u7', 'tok7');
+    await db.doc('clans/C7/clanPersons/p5').set({
+      name: 'Chưa tới mốc',
+      isAlive: false,
+      deathLunarDay: 5,
+      deathLunarMonth: 4,
+    });
+
+    // Sự kiện âm lịch của nhà, đúng hôm nay.
+    await addMember('families/F9', 'uf9', 'tokf9');
+    await db.doc('families/F9/customEvents/e1').set({
+      title: 'Lễ ông bà',
+      repeatYearlyLunar: true,
+      remindBefore: null,
+      lunarDay: 29,
+      lunarMonth: 3,
+      spaceOwner: 'family',
+    });
+    // Hạn xe viết không có số 0 đầu, còn 1 ngày.
+    await db.doc('families/F9/vehicles/v1').set({
+      name: 'Xe máy',
+      kind: 'moto',
+      insuranceDue: '6/5/2027',
+      spaceOwner: 'family',
+    });
+    await db.doc('families/F9/vehicles/v_xa').set({
+      name: 'Xe xa hạn',
+      kind: 'moto',
+      insuranceDue: '20/08/2027',
+      spaceOwner: 'family',
+    });
+
+    const messaging = new FakeMessaging();
+    const res = await runDailyRemindersForDate(
+      strictDb,
+      messaging,
+      new Date('2027-05-05T00:30:00.000Z'),
+    );
+
+    const targets = messaging.sent.map((m) => m.data?.targetId).sort();
+    expect(targets).toEqual(['e1', 'p30', 'p5', 'v1']);
+    expect(res.sent).toBe(4);
+    const p5 = messaging.sent.find((m) => m.data?.targetId === 'p5');
+    expect(p5?.tokens).toEqual(['tok8']);
+    expect(p5?.notification?.title).toContain('Còn 5 ngày');
+  });
 });
