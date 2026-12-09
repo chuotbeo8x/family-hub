@@ -1453,7 +1453,11 @@ class ScholarshipReviewRow extends StatelessWidget {
   }
 }
 
-Future<void> showScholarshipReview(BuildContext context, ScholarshipSubmission s) {
+Future<void> showScholarshipReview(BuildContext context, ScholarshipSubmission s) async {
+  if (await stopIfClanModuleLocked(context, 'Khuyến học') ||
+      !context.mounted) {
+    return;
+  }
   final state = FamilyHubScope.of(context);
   final round = state.scholarshipRoundById(s.roundId) ?? state.openScholarshipRound;
   final rate = round?.rateFor(s.category) ?? 0;

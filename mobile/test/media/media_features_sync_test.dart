@@ -1041,6 +1041,13 @@ void main() {
         });
         await _awaitFuture(t, cloud.family.createFamily(user));
         final cid = await _awaitFuture(t, cloud.clan!.createClan(user));
+        // Quỹ họ chỉ ghi được khi họ đã bật gói Dòng họ (DEC-034).
+        await _awaitFuture(
+          t,
+          MemoryRemoteStore.client(backend, 'server').apply([
+            UpsertOp('spacePlans', 'clans_$cid', {'plan': 'plus', 'untilMs': 0}),
+          ], deviceId: 'server'),
+        );
 
         final campaign = state.createFundCampaign(title: 'Giỗ Tổ 2026', goal: 5000000);
         state.recordFundContribution(

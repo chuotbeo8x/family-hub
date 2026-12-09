@@ -124,8 +124,10 @@ class MediaPickHelper {
     required String recordId,
     required String fieldName,
     int maxLongEdge = MediaCompressService.defaultMaxLongEdge,
-  }) {
-    if (rawBytes.isEmpty) return Future.value(null);
+  }) async {
+    if (rawBytes.isEmpty) return null;
+    if (await _storageFull(context, state, spaceScope, spaceId)) return null;
+    if (!context.mounted) return null;
     return _stage(
       resolveMedia(context, state),
       state: state,

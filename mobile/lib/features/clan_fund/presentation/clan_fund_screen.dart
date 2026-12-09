@@ -1087,7 +1087,11 @@ Future<void> showFundCampaignForm(BuildContext context, {FundCampaign? existing}
   );
 }
 
-Future<void> showFundExpenseForm(BuildContext context, FundCampaign c) {
+Future<void> showFundExpenseForm(BuildContext context, FundCampaign c) async {
+  if (await stopIfClanModuleLocked(context, 'Quỹ họ') ||
+      !context.mounted) {
+    return;
+  }
   final state = FamilyHubScope.of(context);
   final entryId = state.nextFundEntryId();
   final titleCtrl = TextEditingController();

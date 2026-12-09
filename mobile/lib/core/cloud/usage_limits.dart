@@ -111,9 +111,15 @@ class UsageLimitsService {
   final String? Function() _uid;
   final DateTime Function() _now;
 
+  /// Chỉ tin số đọc từ máy chủ: số trong bộ nhớ đệm có thể cũ, báo sai thì
+  /// chặn oan, nên đọc từ đệm (mất mạng) coi như chưa biết.
   Future<Map<String, dynamic>?> _doc(String collection, String id) async {
+    final remote = _remote;
     try {
-      return await _remote.getDoc(collection, id);
+      if (remote case final ServerReadableRemoteStore server) {
+        return await server.getDocServerOnly(collection, id);
+      }
+      return await remote.getDoc(collection, id);
     } catch (_) {
       throw const _Unknown();
     }
@@ -179,7 +185,8 @@ class UsageLimitsService {
         if (limit < 0) return null;
         final Map<String, Map<String, dynamic>> members;
         try {
-          members = await _remote.fetchAll('${space.collection}/$id/members');
+          members = await _remote.fetchAll('${space.collection}/$id/members',
+              serverOnly: true);
         } catch (_) {
           throw const _Unknown();
         }
